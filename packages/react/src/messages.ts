@@ -184,6 +184,7 @@ export const toolbarMessages = [
   "Column",
   "Column break",
   "Column width",
+  "Column widths do not change while changes are tracked.",
   "Column width…",
   "Columns",
   "Combo box",

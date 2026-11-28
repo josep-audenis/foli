@@ -27,7 +27,7 @@ type Measure = "length" | "percent";
 /** A preferred width's box: its text and whether it is a length or a percent. */
 function measureText(width: MeasureJSON | null | undefined, unit: LengthUnit): [string, Measure] {
   if (!width) return ["", "length"];
-  if (width.type === "pct") return [`${Math.round(width.value / 50)}%`, "percent"];
+  if (width.type === "pct") return [`${Math.round(width.value / 5) / 10}%`, "percent"];
   return [formatLength(width.value, unit), "length"];
 }
 
@@ -77,39 +77,45 @@ export function TablePropertiesDialog({
   const t = useT();
   const id = useId();
   const [initial] = useState(() => tablePropertiesAt(editor.state) as TableProperties);
+  // Columns do not change while tracking (Foli does not record them).
+  const [tracked] = useState(() => !setTableProperties({ columnWidth: 1440 })(editor.state));
+  // What each box showed: a box left as it was changes nothing (its text rounds the value).
+  const [shown] = useState(() => ({
+    tableWidth: measureText(initial.width, unit),
+    indent: formatLength(initial.indent, unit),
+    height: initial.rowHeight ? formatLength(initial.rowHeight.value, unit) : "",
+    columnWidth: initial.columnWidth === undefined ? "" : formatLength(initial.columnWidth, unit),
+    cellWidth: measureText(initial.cellWidth, unit),
+    // The cells' own margins, a side they do not set the table's (as Word fills them).
+    margins: Object.fromEntries(
+      SIDES.map((side) => {
+        const v = initial.cellMargins?.[side] ?? initial.tableMargins[side];
+        return [side, initial.cellMargins === undefined ? "" : formatLength(v, unit)];
+      }),
+    ) as Record<(typeof SIDES)[number], string>,
+  }));
   const [tab, setTab] = useState("table");
   const [tableWidthOn, setTableWidthOn] = useState(initial.width !== null);
-  const [tableWidth, setTableWidth] = useState(() => measureText(initial.width, unit));
+  const [tableWidth, setTableWidth] = useState(shown.tableWidth);
   const [justification, setJustification] = useState(initial.justification);
-  const [indent, setIndent] = useState(formatLength(initial.indent, unit));
+  const [indent, setIndent] = useState(shown.indent);
   const [heightOn, setHeightOn] = useState(
     initial.rowHeight === undefined ? null : initial.rowHeight !== null,
   );
-  const [height, setHeight] = useState(
-    initial.rowHeight ? formatLength(initial.rowHeight.value, unit) : "",
-  );
+  const [height, setHeight] = useState(shown.height);
   const [rule, setRule] = useState(initial.rowHeight?.rule ?? "atLeast");
   const [allowBreak, setAllowBreak] = useState(initial.allowBreak);
   const [header, setHeader] = useState(initial.header);
-  const [columnWidth, setColumnWidth] = useState(
-    initial.columnWidth === undefined ? "" : formatLength(initial.columnWidth, unit),
-  );
+  const [columnWidth, setColumnWidth] = useState(shown.columnWidth);
   const [cellWidthOn, setCellWidthOn] = useState(
     initial.cellWidth === undefined ? null : initial.cellWidth !== null,
   );
-  const [cellWidth, setCellWidth] = useState(() => measureText(initial.cellWidth, unit));
+  const [cellWidth, setCellWidth] = useState(shown.cellWidth);
   const [verticalAlign, setVerticalAlign] = useState(initial.verticalAlign);
   const [sameMargins, setSameMargins] = useState(
     initial.cellMargins === undefined ? null : initial.cellMargins === null,
   );
-  const [margins, setMargins] = useState(() =>
-    Object.fromEntries(
-      SIDES.map((side) => {
-        const v = initial.cellMargins?.[side];
-        return [side, v === undefined ? "" : formatLength(v, unit)];
-      }),
-    ),
-  );
+  const [margins, setMargins] = useState(shown.margins);
   const [wrapText, setWrapText] = useState(initial.wrapText);
   const [error, setError] = useState<ToolbarMessage | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -128,49 +134,81 @@ export function TablePropertiesDialog({
       setError(field as ToolbarMessage);
     };
     // Table
-    const width = tableWidthOn ? measureOf(tableWidth[0], tableWidth[1], unit) : null;
-    if (width === undefined) return fail("Preferred width", "table");
-    if (JSON.stringify(width) !== JSON.stringify(initial.width)) change.width = width;
+    const widthAsShown =
+      tableWidthOn === (initial.width !== null) &&
+      tableWidth[0] === shown.tableWidth[0] &&
+      tableWidth[1] === shown.tableWidth[1];
+    if (!widthAsShown) {
+      const width = tableWidthOn ? measureOf(tableWidth[0], tableWidth[1], unit) : null;
+      if (width === undefined) return fail("Preferred width", "table");
+      change.width = width;
+    }
     if (justification !== initial.justification) change.justification = justification;
-    const indentTwips = parseLength(indent, unit);
-    if (indentTwips === null || Math.abs(indentTwips) > MAX_TWIPS)
-      return fail("Indent from left", "table");
-    if (indentTwips !== initial.indent) change.indent = indentTwips;
+    if (indent !== shown.indent) {
+      const value = parseLength(indent, unit);
+      if (value === null || Math.abs(value) > MAX_TWIPS) return fail("Indent from left", "table");
+      change.indent = value;
+    }
     // Row
     if (heightOn !== null) {
-      const value = heightOn ? twipsOf(height, unit, 1) : 0;
-      if (value === undefined) return fail("Specify height", "row");
-      const next = heightOn ? { value, rule } : null;
-      if (JSON.stringify(next) !== JSON.stringify(initial.rowHeight)) change.rowHeight = next;
+      const asShown =
+        heightOn === (initial.rowHeight !== null) &&
+        height === shown.height &&
+        rule === (initial.rowHeight?.rule ?? "atLeast");
+      if (!asShown) {
+        if (!heightOn) change.rowHeight = null;
+        else {
+          const value =
+            height === shown.height && initial.rowHeight
+              ? initial.rowHeight.value
+              : twipsOf(height, unit, 1);
+          if (value === undefined) return fail("Specify height", "row");
+          change.rowHeight = { value, rule };
+        }
+      }
     }
     if (allowBreak !== undefined && allowBreak !== initial.allowBreak)
       change.allowBreak = allowBreak;
     if (header !== undefined && header !== initial.header) change.header = header;
     // Column
-    if (columnWidth.trim() && columnWidth !== formatLength(initial.columnWidth ?? -1, unit)) {
+    if (columnWidth.trim() && columnWidth !== shown.columnWidth) {
       const value = twipsOf(columnWidth, unit, 144);
       if (value === undefined) return fail("Column width", "column");
-      if (value !== initial.columnWidth) change.columnWidth = value;
+      change.columnWidth = value;
     }
     // Cell
     if (cellWidthOn !== null) {
-      const next = cellWidthOn ? measureOf(cellWidth[0], cellWidth[1], unit) : null;
-      if (next === undefined) return fail("Cell width", "cell");
-      if (JSON.stringify(next) !== JSON.stringify(initial.cellWidth)) change.cellWidth = next;
+      const asShown =
+        cellWidthOn === (initial.cellWidth !== null) &&
+        cellWidth[0] === shown.cellWidth[0] &&
+        cellWidth[1] === shown.cellWidth[1];
+      if (!asShown) {
+        const next = cellWidthOn ? measureOf(cellWidth[0], cellWidth[1], unit) : null;
+        if (next === undefined) return fail("Cell width", "cell");
+        change.cellWidth = next;
+      }
     }
     if (verticalAlign !== undefined && verticalAlign !== initial.verticalAlign)
       change.verticalAlign = verticalAlign;
     if (sameMargins !== null) {
-      let next: Partial<Record<(typeof SIDES)[number], number>> | null = null;
-      if (!sameMargins) {
-        next = {};
-        for (const side of SIDES) {
-          const value = twipsOf(margins[side] ?? "", unit);
-          if (value === undefined) return fail(SIDE_LABELS[side], "cell");
-          next[side] = value;
+      const asShown =
+        sameMargins === (initial.cellMargins === null) &&
+        SIDES.every((side) => margins[side] === shown.margins[side]);
+      if (!asShown) {
+        if (sameMargins) change.cellMargins = null;
+        else {
+          const next: Partial<Record<(typeof SIDES)[number], number>> = {};
+          for (const side of SIDES) {
+            const value =
+              margins[side] === shown.margins[side] && initial.cellMargins
+                ? (initial.cellMargins[side] ?? initial.tableMargins[side])
+                : twipsOf(margins[side], unit);
+            if (value === undefined) return fail(SIDE_LABELS[side], "cell");
+            next[side] = value;
+          }
+          change.cellMargins = next;
         }
       }
-      if (JSON.stringify(next) !== JSON.stringify(initial.cellMargins)) change.cellMargins = next;
     }
     if (wrapText !== undefined && wrapText !== initial.wrapText) change.wrapText = wrapText;
     if (!Object.keys(change).length) return onClose(false);
@@ -215,7 +253,21 @@ export function TablePropertiesDialog({
       <select
         id={`${id}-${key}-in`}
         value={value[1]}
-        onChange={(e) => set([value[0], e.target.value as Measure])}
+        onChange={(e) => {
+          // The box's value in the other measure, against the grid's width (as Word converts it).
+          const next = e.target.value as Measure;
+          const now = measureOf(value[0], value[1], unit);
+          const total = initial.gridWidth || 1;
+          const twips = now ? (now.type === "pct" ? (now.value / 5000) * total : now.value) : 0;
+          set([
+            !now
+              ? ""
+              : next === "percent"
+                ? `${Math.round((twips / total) * 1000) / 10}%`
+                : formatLength(twips, unit),
+            next,
+          ]);
+        }}
       >
         <option value="length">{unit === "in" ? t("Inches") : t("Centimeters")}</option>
         <option value="percent">{t("Percent")}</option>
@@ -334,7 +386,12 @@ export function TablePropertiesDialog({
       content: (
         <fieldset className="foli-dialog-section">
           <legend>{t("Size")}</legend>
-          {box("column-width", "Column width", columnWidth, setColumnWidth)}
+          {box("column-width", "Column width", columnWidth, setColumnWidth, tracked)}
+          {tracked && (
+            <p className="foli-dialog-note">
+              {t("Column widths do not change while changes are tracked.")}
+            </p>
+          )}
         </fieldset>
       ),
     },
@@ -368,7 +425,16 @@ export function TablePropertiesDialog({
           )}
           <fieldset className="foli-dialog-section">
             <legend>{t("Cell margins")}</legend>
-            {check("same", tr("Same as the whole table"), sameMargins, setSameMargins)}
+            {check("same", tr("Same as the whole table"), sameMargins, (same) => {
+              setSameMargins(same);
+              // Word's boxes show the table's margins to start from.
+              if (!same && SIDES.every((side) => !margins[side]))
+                setMargins(
+                  Object.fromEntries(
+                    SIDES.map((side) => [side, formatLength(initial.tableMargins[side], unit)]),
+                  ) as Record<(typeof SIDES)[number], string>,
+                );
+            })}
             {SIDES.map((side) => (
               <div key={side}>
                 {box(

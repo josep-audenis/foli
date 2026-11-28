@@ -1034,6 +1034,20 @@ describe("Table Properties (36.3)", () => {
     expect(editor.getDocument()).toEqual(before);
   });
 
+  it("keeps a negative indent (Word's -108 hangs the cell text into the margin)", () => {
+    const editor = editorOf([TABLE, p("after")]);
+    select(editor, inside(editor, "a1"));
+    expect(editor.run(setTableProperties({ indent: -108 }))).toBe(true);
+    expect(tableOf(editor)?.attrs?.indent).toEqual({ value: -108, type: "dxa" });
+    expect(tablePropertiesAt(editor.state)?.indent).toBe(-108);
+    expect(tablePropertiesAt(editor.state)?.tableMargins).toEqual({
+      top: 0,
+      left: 108,
+      bottom: 0,
+      right: 108,
+    });
+  });
+
   it("sets a column's width in every row, the table's twips width following; not while tracking", () => {
     const grid = {
       type: "table",

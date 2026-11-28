@@ -206,6 +206,22 @@ test.describe("Table Properties (36.3)", () => {
     expect(undone.cell.verticalAlign ?? null).toBe(null);
   });
 
+  test("OK with nothing changed changes nothing (the boxes' rounding is no change)", async ({
+    page,
+  }) => {
+    await withTable(page);
+    const before = await page.evaluate(() => JSON.stringify(window.foliEdit.editor.getDocument()));
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "Properties" }).click();
+    const dialog = page.getByRole("dialog", { name: "Table Properties" });
+    await dialog.getByRole("tab", { name: "Cell" }).click();
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify(window.foliEdit.editor.getDocument()))).toBe(
+      before,
+    );
+  });
+
   test("a value out of range is marked and said, on its tab", async ({ page }) => {
     await withTable(page);
     await page.getByRole("tab", { name: "Table Layout" }).click();

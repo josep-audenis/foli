@@ -906,11 +906,18 @@ export interface TableProperties {
   cellMargins: Margins | null | undefined;
   /** Wrap text (not `w:noWrap`). */
   wrapText: boolean | undefined;
+  /** The table's default cell margins (`w:tblCellMar`, else Word's 0.08 inch left and right). */
+  tableMargins: Required<Margins>;
+  /** The grid's width, twips: what a percent of a cell or the table is reckoned against. */
+  gridWidth: number;
 }
 
 /** What `setTableProperties` changes: any of `TableProperties` (undefined: as it is). */
 export type TablePropertiesChange = Partial<{
-  [K in keyof TableProperties]: Exclude<TableProperties[K], undefined>;
+  [K in Exclude<keyof TableProperties, "tableMargins" | "gridWidth" | "wrapping">]: Exclude<
+    TableProperties[K],
+    undefined
+  >;
 }>;
 
 /** The selection's rows and its cells (those a merge covers too), with their positions. */
@@ -997,6 +1004,20 @@ export function tablePropertiesAt(state: EditorState): TableProperties | null {
       }),
     ),
     wrapText: shared(cells.map(({ node }) => node.attrs.noWrap !== true)),
+    tableMargins: (() => {
+      const m = (a.cellMargins ?? {}) as Record<string, MeasureJSON | undefined>;
+      const side = (s: string, alt: string, fallback: number) => {
+        const v = m[s] ?? m[alt];
+        return v?.type === "dxa" ? v.value : fallback;
+      };
+      return {
+        top: side("top", "top", 0),
+        left: side("left", "start", 108),
+        bottom: side("bottom", "bottom", 0),
+        right: side("right", "end", 108),
+      };
+    })(),
+    gridWidth: grid.reduce((x, y) => x + y, 0),
   };
 }
 
@@ -1013,8 +1034,9 @@ export function setTableProperties(change: TablePropertiesChange): Command {
     if (!found) return false;
     const { table, pos } = found;
     if (change.columnWidth !== undefined) {
-      if (tracking(state)) return false;
-      if (!Number.isFinite(change.columnWidth)) return false;
+      if (tracking(state) || !Number.isFinite(change.columnWidth)) return false;
+      // A table without a grid for those columns (widths left to Word): none to set.
+      if ((table.attrs.grid as number[]).length <= found.right) return false;
     }
     const { rows, cells } = selected(found);
     const twips = (v: number) => Math.min(Math.max(Math.round(v), 0), MAX_TWIPS);
@@ -1024,7 +1046,13 @@ export function setTableProperties(change: TablePropertiesChange): Command {
       if (change.justification !== undefined)
         t.justification = change.justification === "left" ? null : change.justification;
       if (change.indent !== undefined)
-        t.indent = change.indent ? { value: twips(change.indent), type: "dxa" } : null;
+        // Word's indent may be negative (older files' -108 hangs the cell text in the margin).
+        t.indent = change.indent
+          ? {
+              value: Math.min(Math.max(Math.round(change.indent), -MAX_TWIPS), MAX_TWIPS),
+              type: "dxa",
+            }
+          : null;
       let grid = table.attrs.grid as number[];
       if (change.columnWidth !== undefined && grid.length > found.right) {
         const width = Math.max(twips(change.columnWidth), MIN_COLUMN);

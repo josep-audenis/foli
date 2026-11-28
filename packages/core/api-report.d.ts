@@ -3109,10 +3109,14 @@ export interface TableProperties {
     cellMargins: Margins | null | undefined;
     /** Wrap text (not `w:noWrap`). */
     wrapText: boolean | undefined;
+    /** The table's default cell margins (`w:tblCellMar`, else Word's 0.08 inch left and right). */
+    tableMargins: Required<Margins>;
+    /** The grid's width, twips: what a percent of a cell or the table is reckoned against. */
+    gridWidth: number;
 }
 /** What `setTableProperties` changes: any of `TableProperties` (undefined: as it is). */
 export type TablePropertiesChange = Partial<{
-    [K in keyof TableProperties]: Exclude<TableProperties[K], undefined>;
+    [K in Exclude<keyof TableProperties, "tableMargins" | "gridWidth" | "wrapping">]: Exclude<TableProperties[K], undefined>;
 }>;
 /** The Table Properties of the selection's table, rows and cells (null outside a table). */
 export declare function tablePropertiesAt(state: EditorState): TableProperties | null;
