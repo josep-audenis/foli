@@ -2155,3 +2155,82 @@
     display: none;
   }
 }
+
+/* Word's Outline view (FoliOutline, 37.5): its toolbar over the tree of the body's paragraphs. */
+.foli-outline-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--foli-page-background);
+  color: var(--foli-text-color);
+}
+.foli-outline-view-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--foli-border-color);
+  background: var(--foli-toolbar-background);
+  color: var(--foli-toolbar-color);
+  font:
+    13px / 1.2 system-ui,
+    sans-serif;
+}
+.foli-outline-view-title {
+  margin-inline-end: 8px;
+  font-weight: 600;
+}
+.foli-outline-view-button {
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.foli-outline-view-button:hover {
+  background: var(--foli-toolbar-hover);
+}
+.foli-outline-view-button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.foli-outline-view-level {
+  margin-inline-start: 8px;
+}
+.foli-outline-view-tree {
+  margin: 0;
+  padding: 12px 0;
+  overflow: auto;
+}
+.foli-outline-view-tree [role="treeitem"] {
+  padding-block: 3px;
+  padding-inline-end: 12px;
+  cursor: default;
+}
+.foli-outline-view-heading {
+  font-weight: 600;
+}
+.foli-outline-view-tree [role="treeitem"][aria-selected="true"] {
+  background: var(--foli-toolbar-pressed);
+}
+.foli-outline-view-symbol {
+  display: inline-block;
+  width: 1.5em;
+  margin-inline-start: -1.5em;
+  text-align: center;
+  cursor: pointer;
+}
+.foli-outline-view-button:focus-visible,
+.foli-outline-view-tree [role="treeitem"]:focus-visible {
+  outline: 2px solid var(--foli-focus-ring);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .foli-outline-view-tree [role="treeitem"][aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

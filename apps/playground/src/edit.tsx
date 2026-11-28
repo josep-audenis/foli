@@ -35,6 +35,7 @@ import {
   FoliLayoutOptions,
   FoliMiniToolbar,
   FoliNavigation,
+  FoliOutline,
   FoliPrintPreview,
   FoliRuler,
   type FoliRulerProps,
@@ -164,12 +165,26 @@ const makeView = () =>
     ...(images ? { resource: images.url } : {}),
   });
 let view = makeView();
+/** Word's Outline view (37.5): `FoliOutline` in place of the pages. */
+const outlinePane = createRoot(document.getElementById("outline") as HTMLElement);
+const showOutline = () => {
+  const on = viewLayout(editor.state) === "outline";
+  host.style.display = on ? "none" : "";
+  outlinePane.render(on ? <FoliOutline editor={editor} readOnly={commenting} /> : null);
+};
 /** Another layout asked for (`setViewLayout`): another view, the focus kept where it was. */
+let outlineShown = false;
 const followLayout = () => {
   // Destroying a view with a story open tells the editor's listeners (this one too): not again.
   let switching = false;
   return editor.subscribe((state) => {
-    if (switching || viewLayout(state) === view.layout) return;
+    // The outline is shown beside a view of the pages, hidden.
+    const wanted = viewLayout(state) === "outline" ? "print" : viewLayout(state);
+    if (outlineShown !== (viewLayout(state) === "outline")) {
+      outlineShown = !outlineShown;
+      showOutline();
+    }
+    if (switching || wanted === view.layout) return;
     switching = true;
     try {
       const focused = host.contains(document.activeElement);
@@ -337,6 +352,8 @@ function load(document: FoliDocument, from?: DocxPackage, trackChanges = false):
   view = makeView();
   unfollow();
   unfollow = followLayout();
+  outlineShown = false;
+  showOutline();
   original = from;
   showToolbar();
 }

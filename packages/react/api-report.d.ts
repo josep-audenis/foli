@@ -93,8 +93,9 @@ export interface FoliCanvasProps {
     onZoomChange?: ((zoom: number) => void) | undefined;
     /**
      * Word's view of the document (37.4): `"print"` its pages, `"web"` one flow at the canvas's
-     * width, `"read"` Read Mode. Default: the editor's (`viewLayout`, which `setViewLayout`
-     * sets). Another layout is another view on the same editor: the document, undo
+     * width, `"read"` Read Mode (`"outline"` draws the pages: the outline is `FoliOutline`'s, which
+     * `FoliEditor` shows in their place). Default: the editor's (`viewLayout`, which
+     * `setViewLayout` sets). Another layout is another view on the same editor: the document, undo
      * and the selection go on, and the focus stays in the document if it was there.
      */
     layout?: ViewLayout | undefined;
@@ -427,6 +428,31 @@ export interface FoliNavigationProps {
  * elsewhere on the page Ctrl+F stays the browser's. The toolbar's Navigate menu opens them too.
  */
 export declare function FoliNavigation({ editor: given, readOnly }: FoliNavigationProps): import("react").JSX.Element;
+
+// FoliOutline.d.ts
+import { type Editor } from "@folijs/core";
+/** Every string the outline shows, in English; each is its own key in `messages`. */
+export declare const outlineMessages: readonly ["Outline", "Outlining", "Promote", "Demote", "Demote to Body Text", "Move Up", "Move Down", "Expand", "Collapse", "Show Level", "All Levels", "Level {level}", "Table"];
+/** Translations of the outline's strings, by their English text (`outlineMessages`). */
+export type OutlineMessages = Partial<Readonly<Record<(typeof outlineMessages)[number], string>>>;
+export interface FoliOutlineProps {
+    /** Default: the editor of the nearest `FoliEditorProvider`. */
+    editor?: Editor | undefined;
+    /** The outline is read, not changed (a read-only or comment-only editor). */
+    readOnly?: boolean | undefined;
+    messages?: OutlineMessages | undefined;
+    className?: string | undefined;
+}
+/**
+ * Word's Outline view (37.5): the body's paragraphs as a tree, each heading over what it holds,
+ * body text under the heading before it. Collapse and expand a heading, show the levels up to
+ * one; Promote and Demote (Heading 1 to 9, or the outline level), Demote to Body Text, Move Up and
+ * Move Down with what a heading holds (core's `changeOutlineLevel`, `demoteToBodyText`,
+ * `moveOutlineItem`: one undo step each). An item picked puts the editor's caret in it. Keys as
+ * Word's: Alt+Shift+Left and Right promote and demote, Alt+Shift+Up and Down move, Alt+Shift+Plus
+ * and Minus expand and collapse; the tree's own: Up, Down, Home, End, Left and Right.
+ */
+export declare function FoliOutline({ editor: given, readOnly, messages, className, }: FoliOutlineProps): import("react").JSX.Element;
 
 // FoliPrintPreview.d.ts
 import { type Editor, type ResourceJSON } from "@folijs/core";
@@ -1076,6 +1102,7 @@ export { type FoliChange, FoliEditor, type FoliEditorHandle, type FoliEditorProp
 export { FoliLayoutOptions, type FoliLayoutOptionsProps } from "./FoliLayoutOptions.js";
 export { FoliMiniToolbar, type FoliMiniToolbarProps, miniToolbarItems, } from "./FoliMiniToolbar.js";
 export { FoliNavigation, type FoliNavigationProps } from "./FoliNavigation.js";
+export { FoliOutline, type FoliOutlineProps, type OutlineMessages, outlineMessages, } from "./FoliOutline.js";
 export { FoliPrintPreview, type FoliPrintPreviewProps, type PrintPreviewMessages, printPreviewMessages, } from "./FoliPrintPreview.js";
 export { FoliRuler, type FoliRulerProps, type RulerMessages, rulerMessages, } from "./FoliRuler.js";
 export { FoliStatusBar, type FoliStatusBarProps, type StatusBarMessages, statusBarMessages, } from "./FoliStatusBar.js";

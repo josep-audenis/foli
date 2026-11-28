@@ -48,7 +48,7 @@ place that says what is in progress; check it before starting work.
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1–37.3 merged (#373–#375); 37.4 in review                                                                                                                                                  |
+| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1–37.4 merged (#373–#376); 37.5 in review                                                                                                                                                  |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5176,8 +5176,17 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
   `setViewLayout` (`views.spec.ts`: Web Layout's width, typing at the kept caret, undo across
   switches, Read Mode's turning keys and read-only, back to the pages at the caret; three
   engines), `views.test.tsx`.
-- [ ] 37.5 Outline view: headings as a tree, collapse and expand, promote and demote (outline
+- [x] 37.5 Outline view: headings as a tree, collapse and expand, promote and demote (outline
   level and heading styles), move up and down with their content.
+  Built: core's `outlineItems`, `outlineLevelAt`, `changeOutlineLevel` (Heading 1 to 9 or the
+  outline level; body text promoted to the level before it), `demoteToBodyText`,
+  `moveOutlineItem` (a heading with what it holds past its neighbour at its level, else one
+  block; never across a section's end or into Word's table rules); `"outline"` among
+  `viewLayout`'s values. React's `FoliOutline` (a tree of the body's paragraphs: collapse,
+  expand, Show Level, Promote, Demote, Demote to Body Text, Move Up, Move Down, Word's
+  Alt+Shift keys; an item picked moves the caret), shown by `FoliEditor` in place of the pages
+  while the layout is `"outline"`. Also 37.4's re-review (Read Mode turns only as asked) merged
+  with it. `outline.test.ts`, `outline.spec.ts` (three engines, axe).
 - [ ] 37.6 Focus mode (the chrome hidden), full screen, multiple pages side by side; View tab's
   Views and Zoom groups; the try page's File tab; e2e; docs; changesets.
 

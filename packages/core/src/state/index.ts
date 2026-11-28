@@ -262,6 +262,14 @@ export {
   setNoteProperties,
 } from "./notes.js";
 export {
+  changeOutlineLevel,
+  demoteToBodyText,
+  moveOutlineItem,
+  type OutlineItem,
+  outlineItems,
+  outlineLevelAt,
+} from "./outline.js";
+export {
   insertPicture,
   type NewPicture,
   type PictureCrop,

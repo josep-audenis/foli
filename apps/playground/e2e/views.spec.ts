@@ -114,6 +114,8 @@ test("Read Mode: read-only columns the keys turn; back to the pages at the caret
 });
 
 test("fields update and the story open closes when the layout changes", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
   await open(page);
   await editor(page).click();
   // F9 (update fields) in Web Layout: the view of the body updates them.
@@ -133,6 +135,7 @@ test("fields update and the story open closes when the layout changes", async ({
   await expect(page.locator("#editor > .foli-story-flow")).toHaveCount(1);
   await layout(page, "print");
   await expect(page.locator("#editor .foli-page").first()).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test("Read Mode: going to a place turns to its screen; Shift with the arrows selects", async ({

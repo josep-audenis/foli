@@ -11,6 +11,7 @@ import {
   rulerShown,
   setRulerShown,
   type Transaction,
+  viewLayout,
 } from "@folijs/core";
 import { documentJSON, wordContext } from "@folijs/core/internal";
 import { forwardRef, type ReactNode, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import { FoliContextMenu, type FoliContextMenuProps } from "./FoliContextMenu.js
 import { FoliLayoutOptions } from "./FoliLayoutOptions.js";
 import { FoliMiniToolbar, type FoliMiniToolbarProps } from "./FoliMiniToolbar.js";
 import { FoliNavigation } from "./FoliNavigation.js";
+import { FoliOutline } from "./FoliOutline.js";
 import { FoliRuler, type FoliRulerProps } from "./FoliRuler.js";
 import { FoliStatusBar, type FoliStatusBarProps } from "./FoliStatusBar.js";
 import {
@@ -214,6 +216,8 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   );
   const onChangeRef = useRef(onChange);
   const canvasRef = useRef<FoliCanvasHandle>(null);
+  const editorLayout = useEditorState(viewLayout, { editor });
+  const layout = canvas.layout ?? editorLayout;
 
   useImperativeHandle(
     ref,
@@ -261,6 +265,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     if (rulerOn) editor.run(setRulerShown(true));
   }, [editor]);
   const rulersShown = useEditorState(rulerShown, { editor }) && ruler !== false;
+  // (In the outline there are no pages to measure: no rulers, below.)
   // The status bar's zoom, unless the app gives one.
   const [ownZoom, setOwnZoom] = useState(1);
   const zoomed = canvas.zoom === undefined && statusBar !== false;
@@ -299,7 +304,9 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         />
       )}
       {children}
-      {rulersShown && <FoliRuler {...rulerProps} className="foli-editor-ruler" />}
+      {rulersShown && layout !== "outline" && (
+        <FoliRuler {...rulerProps} className="foli-editor-ruler" />
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the document's own menu event, from the keyboard too (the menu key, Shift+F10). */}
       <div
         className="foli-editor-body"
@@ -347,15 +354,22 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         }}
       >
         <FoliNavigation editor={editor} readOnly={readOnly || commentOnly} />
-        {rulersShown && <FoliRuler {...rulerProps} orientation="vertical" />}
-        <FoliCanvas
-          ref={canvasRef}
-          editor={editor}
-          {...canvas}
-          zoom={zoom}
-          onZoomChange={onZoomChange}
-          readOnly={readOnly || commentOnly}
-        />
+        {rulersShown && layout !== "outline" && (
+          <FoliRuler {...rulerProps} orientation="vertical" />
+        )}
+        {layout === "outline" ? (
+          // Word's Outline view (37.5) in place of the pages.
+          <FoliOutline editor={editor} readOnly={readOnly || commentOnly} />
+        ) : (
+          <FoliCanvas
+            ref={canvasRef}
+            editor={editor}
+            {...canvas}
+            zoom={zoom}
+            onZoomChange={onZoomChange}
+            readOnly={readOnly || commentOnly}
+          />
+        )}
         {/* "auto": mounted while hidden, so a comment made from the toolbar opens for writing. */}
         {comments !== false && (
           <FoliComments

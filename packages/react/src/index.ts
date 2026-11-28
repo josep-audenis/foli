@@ -45,6 +45,12 @@ export {
 } from "./FoliMiniToolbar.js";
 export { FoliNavigation, type FoliNavigationProps } from "./FoliNavigation.js";
 export {
+  FoliOutline,
+  type FoliOutlineProps,
+  type OutlineMessages,
+  outlineMessages,
+} from "./FoliOutline.js";
+export {
   FoliPrintPreview,
   type FoliPrintPreviewProps,
   type PrintPreviewMessages,
