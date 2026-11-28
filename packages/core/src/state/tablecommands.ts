@@ -1484,14 +1484,23 @@ function paint(
     }
   }
   const changes = new Map<number, Record<string, BorderJSON>>();
-  const set = (cell: GridCell, side: CellSide) => {
+  /** `side` of `cell`, on the rows of it from `from` to `to` (its own by default). */
+  const set = (
+    cell: GridCell,
+    side: CellSide,
+    from = cell.row,
+    to = cell.row + cell.rowSpan - 1,
+  ) => {
     const last = cell.row + cell.rowSpan - 1;
+    // A merge's bottom on its first cell too (what Foli draws it from) and on its last row's.
     const rows =
       side === "top" || side === "tl2br" || side === "tr2bl"
         ? [cell.row]
         : side === "bottom"
-          ? [last]
-          : [...Array(cell.rowSpan).keys()].map((i) => cell.row + i);
+          ? [...new Set([cell.row, last])]
+          : [...Array(cell.rowSpan).keys()]
+              .map((i) => cell.row + i)
+              .filter((r) => r >= from && r <= to);
     for (const r of rows) {
       const pos = r === cell.row ? cell.pos : at.get(`${r}:${cell.column}`);
       if (pos === undefined) continue;
@@ -1504,7 +1513,10 @@ function paint(
     for (const side of list) {
       set(cell, side);
       const facing = FACING[side];
-      if (facing) for (const next of across(grid, cell, side)) set(next, facing);
+      // The neighbour's facing edge beside this cell's rows only (a taller merge keeps the rest).
+      if (facing)
+        for (const next of across(grid, cell, side))
+          set(next, facing, cell.row, cell.row + cell.rowSpan - 1);
     }
   if (!changes.size) return false;
   return apply(state, dispatch, (tr) => {

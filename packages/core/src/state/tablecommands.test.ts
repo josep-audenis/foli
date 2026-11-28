@@ -1252,11 +1252,26 @@ describe("cell borders, text direction and Table Options (36.5)", () => {
     const editor = editorOf([merged, p("after")]);
     select(editor, inside(editor, "m"));
     expect(editor.run(setCellBorders("all", pen))).toBe(true);
-    expect(cellAttrs(editor, 0, 0).borders).toEqual({ top: pen, left: pen, right: pen });
+    expect(cellAttrs(editor, 0, 0).borders).toEqual({
+      top: pen,
+      left: pen,
+      bottom: pen,
+      right: pen,
+    });
     expect(cellAttrs(editor, 1, 0).borders).toEqual({ left: pen, right: pen, bottom: pen });
     // The neighbours: both rows' right cells, the cell below.
     expect(cellAttrs(editor, 1, 1).borders).toEqual({ left: pen });
     expect(cellAttrs(editor, 2, 0).borders).toEqual({ top: pen });
+    // Checked now, and again takes them off (review).
+    expect(cellsHaveBorder(editor.state, "all")).toBe(true);
+    expect(editor.run(setCellBorders("all", pen))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toMatchObject({ bottom: { style: "nil" } });
+    // A single row's edge beside the merge: the merge's facing edge on that row only.
+    editor.commands.undo();
+    editor.commands.undo();
+    expect(editor.run(setCellBorder(cellPos(editor, "b1"), "left", pen))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toEqual({ right: pen });
+    expect(cellAttrs(editor, 1, 0).borders ?? null).toBe(null);
   });
 
   it("checks and toggles the edges as drawn: a Table Grid table's own (review)", () => {

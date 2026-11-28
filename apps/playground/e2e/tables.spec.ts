@@ -382,7 +382,7 @@ test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)",
     const diagonal = await page.evaluate(
       () => getComputedStyle(document.querySelector("#editor td") as Element).backgroundImage,
     );
-    expect(diagonal).toContain("linear-gradient");
+    expect(diagonal).toContain("svg");
     // The painter: a press near the second cell's bottom edge.
     await painter.click();
     const td = page.locator("#editor td").nth(1);
