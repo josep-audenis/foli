@@ -178,6 +178,23 @@ text, `statusBarMessages`), `className`. `FoliEditor`'s `statusBar` puts it unde
 It is a `role="group"` named "Status bar", not a live region: the count is not announced at
 each keystroke. Lines and the document's language are not shown (Foli does not keep `w:lang`).
 
+### `<FoliPrintPreview>`
+
+Word's Print pane (37.2): the pages as they print, one at a time (Previous page, Next page,
+`Page X of Y`), scaled to show a whole page, beside the Print button and the page setup they
+print with (the page count, orientation, paper size and margins of the caret's section, shown
+as text; the Layout tab's commands change them). The pages are drawn by the read-only renderer
+(`renderDocument` of `@folijs/view`) with the tracked changes as the editor shows them and the
+fields updated from those pages on a copy (as printing does it: the document stays as it is),
+again after each change of the document (its headers, footers, notes, styles and page setup
+too). Print calls `onPrint`, by default the editor's view (`editor.storyView.print()`: the
+fields updated in the document, one undo step, then the browser's print dialog; without a view
+that prints, the window's `print()`): the printer, the pages, the copies and two-sided printing
+are the browser's dialog's. Props: `editor`, `onPrint`, `resource` (as `FoliCanvas`'s), `units`,
+`messages` (by the English text, `printPreviewMessages`), `className`. A `section` named by its
+"Print" heading; the pages are a focusable `region` named "Print preview". Hidden in print: an
+app showing it over its page hides its own overlay in print too, so the document's pages print.
+
 ### `<FoliComments>`
 
 The comments pane: the document's threads beside the pages, each level with its text and moved
@@ -1618,7 +1635,7 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   Alt+F9 shows and hides codes for the whole document, headers and footers too (results and
   paragraphs wholly inside them then take no room). `view.updateFields(options?, editor?)` does it
   from code: `updateFields` with this view's pages, then once more for what depends on the pages
-  those results moved, in one undo step. `view.print()` updates every field and opens the browser's
+  those results moved, in one undo step. `view.print()` (also `editor.storyView.print()`, 37.2) updates every field and opens the browser's
   print dialog, which prints the pages `@folijs/pdf`'s `exportPdf` gives (the same print rules); a
   browser's own Print menu does not update them.
 - Finding (11.11): `view.showMatches({ query, matchCase, wholeWord, matches, current, scroll })`

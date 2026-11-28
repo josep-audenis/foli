@@ -1875,3 +1875,113 @@
     forced-color-adjust: none;
   }
 }
+
+/* Word's Print pane (FoliPrintPreview, 37.2): the settings beside the pages as they print. */
+.foli-print-preview {
+  display: flex;
+  gap: 24px;
+  min-height: 0;
+  height: 100%;
+  color: var(--foli-toolbar-color);
+}
+.foli-print-settings {
+  flex: 0 0 18rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+.foli-print-settings h2 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 400;
+}
+.foli-print-settings h3 {
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+.foli-print-button {
+  min-width: 6rem;
+  height: 64px;
+  padding: 0 16px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: var(--foli-dialog-radius);
+  background: var(--foli-toolbar-background);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.foli-print-button:hover,
+.foli-print-nav button:hover {
+  background: var(--foli-toolbar-hover);
+}
+.foli-print-note {
+  margin: 0;
+  color: inherit;
+  opacity: 0.8;
+}
+.foli-print-setup {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.foli-print-setup dd {
+  margin: 0;
+}
+.foli-print-pane {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.foli-print-pages {
+  flex: 1 1 auto;
+  min-height: 24rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: auto;
+  padding: 16px;
+  background: var(--foli-canvas-background);
+}
+.foli-print-sheets .foli-word-page {
+  background: var(--foli-page-background);
+  box-shadow: var(--foli-page-shadow);
+}
+.foli-print-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px;
+  font-size: 13px;
+}
+.foli-print-nav button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.foli-print-button:focus-visible,
+.foli-print-nav button:focus-visible,
+.foli-print-pages:focus-visible {
+  outline: 2px solid var(--foli-focus-ring);
+  outline-offset: 1px;
+}
+.foli-print-nav button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+@media print {
+  .foli-print-preview {
+    display: none;
+  }
+}

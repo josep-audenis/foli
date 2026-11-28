@@ -17,6 +17,7 @@ import {
   parseDocument,
   rulerShown,
   setRulerShown,
+  setSectionSetup,
 } from "@folijs/core";
 import {
   type DocxPackage,
@@ -31,6 +32,7 @@ import {
   FoliLayoutOptions,
   FoliMiniToolbar,
   FoliNavigation,
+  FoliPrintPreview,
   FoliRuler,
   type FoliRulerProps,
   FoliStatusBar,
@@ -301,6 +303,34 @@ function load(document: FoliDocument, from?: DocxPackage, trackChanges = false):
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+// Word's Print pane (37.2) over the page; Escape or Close gives the focus back to its button.
+const previewButton = document.getElementById("preview") as HTMLButtonElement;
+const printPane = createRoot(document.getElementById("print") as HTMLElement);
+const closePreview = () => {
+  printPane.render(null);
+  previewButton.setAttribute("aria-expanded", "false");
+  previewButton.focus();
+};
+previewButton.addEventListener("click", () => {
+  previewButton.setAttribute("aria-expanded", "true");
+  printPane.render(
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape anywhere in the pane closes it.
+    <div
+      style={{ display: "contents" }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") closePreview();
+      }}
+    >
+      <button type="button" onClick={closePreview} style={{ alignSelf: "flex-start" }}>
+        Close
+      </button>
+      <FoliPrintPreview editor={editor} {...(images ? { resource: images.url } : {})} />
+    </div>,
+  );
+  // As Word's Print pane: the focus on Print.
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(".foli-print-button")?.focus());
+});
+
 declare global {
   interface Window {
     /** For the e2e tests: the editor, and loading a document into it. */
@@ -320,6 +350,7 @@ declare global {
         insertPicture: typeof insertPicture;
         insertTable: typeof insertTable;
         insertControl: typeof insertControl;
+        setSectionSetup: typeof setSectionSetup;
       };
       /** The keys the `?keys=override` plugin took. */
       overridden: string[];
@@ -347,7 +378,7 @@ window.foliEdit = {
     parseDocument(editor.getDocument());
     return true;
   },
-  commands: { insertPicture, insertTable, insertControl },
+  commands: { insertPicture, insertTable, insertControl, setSectionSetup },
   overridden,
   zoom: (next) => onZoom(next),
 };

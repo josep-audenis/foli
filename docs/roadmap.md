@@ -48,7 +48,7 @@ place that says what is in progress; check it before starting work.
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1 in review                                                                                                                                                                                |
+| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1 merged (#373); 37.2 in review                                                                                                                                                            |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5138,8 +5138,16 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
   (`picture`); fields as results; text boxes' text after their paragraph; equations as their
   characters. `export.test.ts` (core) and `exports.test.ts` (docx, the corpus: 01, 02, 04, 06,
   07, 11, 13 and the rest exported in every format).
-- [ ] 37.2 Print preview and Print: the pages as printed beside print settings (pages, copies
+- [x] 37.2 Print preview and Print: the pages as printed beside print settings (pages, copies
   are the browser's), through `view.print()`.
+  Built: React's `FoliPrintPreview` (Word's Print pane): the pages drawn by `renderDocument` with
+  the editor's review view and the fields updated on a copy from those pages (twice, as
+  `exportPdf`), one page at a time scaled to the pane, Previous and Next page, `Page X of Y`,
+  drawn again after a change (to headers, footers, styles and the page setup too); beside them Print (`onPrint`, default `editor.storyView.print()`,
+  new on `StoryView`: fields updated in one undo step, then the browser's dialog), a note that
+  the printer, pages and copies are the browser's, and the page setup (pages, orientation,
+  paper, margins). The playground's Print preview button shows it (`print-preview.spec.ts`:
+  fields, pages, Print, undo, axe, Escape; three engines).
 - [ ] 37.3 `FoliBackstage`: New, Open, Save, Save As (docx, PDF, HTML, Markdown, text), Print,
   Info (properties: title, author, subject, keywords from `docProps/core.xml`, editable; the
   statistics of 29.7), Close; the File tab in `wordRibbonTabs` opening it.

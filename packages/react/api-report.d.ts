@@ -367,6 +367,36 @@ export interface FoliNavigationProps {
  */
 export declare function FoliNavigation({ editor: given, readOnly }: FoliNavigationProps): import("react").JSX.Element;
 
+// FoliPrintPreview.d.ts
+import { type Editor, type ResourceJSON } from "@folijs/core";
+import { type LengthUnit } from "./units.js";
+/** Every string the print preview shows, in English; each is its own key in `messages`. */
+export declare const printPreviewMessages: readonly ["Print", "Print preview", "The printer, the pages, the copies and two-sided printing are chosen in the browser's print dialog.", "Settings", "Orientation", "Portrait", "Landscape", "Paper size", "Margins", "Top {top}, bottom {bottom}, left {left}, right {right}", "Page count", "Page {page} of {pages}", "Previous page", "Next page"];
+/** Translations of the print preview's strings, by their English text (`printPreviewMessages`). */
+export type PrintPreviewMessages = Partial<Readonly<Record<(typeof printPreviewMessages)[number], string>>>;
+export interface FoliPrintPreviewProps {
+    /** Default: the editor of the nearest `FoliEditorProvider`. */
+    editor?: Editor | undefined;
+    /**
+     * Prints. Default: the editor's view prints (`editor.storyView.print()`: fields updated, one
+     * undo step, then the browser's dialog).
+     */
+    onPrint?: (() => void) | undefined;
+    /** The URL a picture is drawn from, as `FoliCanvas`'s `resource`. */
+    resource?: ((key: string, resource: ResourceJSON) => string | null | undefined) | undefined;
+    /** Lengths in inches or centimetres (default: the locale's). */
+    units?: LengthUnit | undefined;
+    messages?: PrintPreviewMessages | undefined;
+    className?: string | undefined;
+}
+/**
+ * Word's Print pane: the pages as they print, one at a time, beside the Print button and the
+ * page setup they print with. The printer, the pages and the copies are the browser's print
+ * dialog's. The pages are drawn by the read-only renderer (`renderDocument`) with the tracked
+ * changes as the editor shows them, drawn again when the document changes.
+ */
+export declare function FoliPrintPreview({ editor: given, onPrint, resource, units, messages, className, }: FoliPrintPreviewProps): import("react").JSX.Element;
+
 // FoliRuler.d.ts
 import { type Editor } from "@folijs/core";
 import { type LengthUnit } from "./units.js";
@@ -976,6 +1006,7 @@ export { type FoliChange, FoliEditor, type FoliEditorHandle, type FoliEditorProp
 export { FoliLayoutOptions, type FoliLayoutOptionsProps } from "./FoliLayoutOptions.js";
 export { FoliMiniToolbar, type FoliMiniToolbarProps, miniToolbarItems, } from "./FoliMiniToolbar.js";
 export { FoliNavigation, type FoliNavigationProps } from "./FoliNavigation.js";
+export { FoliPrintPreview, type FoliPrintPreviewProps, type PrintPreviewMessages, printPreviewMessages, } from "./FoliPrintPreview.js";
 export { FoliRuler, type FoliRulerProps, type RulerMessages, rulerMessages, } from "./FoliRuler.js";
 export { FoliStatusBar, type FoliStatusBarProps, type StatusBarMessages, statusBarMessages, } from "./FoliStatusBar.js";
 export { defaultToolbarItems, defaultToolbarTabs, FoliToolbar, type FoliToolbarProps, selectionInTable, type ToolbarAction, type ToolbarButton, type ToolbarColor, type ToolbarColorMenu, type ToolbarCustom, type ToolbarCustomProps, type ToolbarDialog, type ToolbarDialogName, type ToolbarDialogProps, type ToolbarGroup, type ToolbarGroups, type ToolbarItem, type ToolbarItemName, type ToolbarMenu, type ToolbarOption, type ToolbarSelect, type ToolbarTab, toolbarItems, wordRibbonTabs, } from "./FoliToolbar.js";

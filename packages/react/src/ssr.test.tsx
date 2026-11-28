@@ -4,7 +4,14 @@ import { useEffect } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useIsomorphicLayoutEffect } from "./editor.js";
-import { FoliCanvas, FoliEditor, FoliEditorProvider, FoliToolbar, useFoliEditor } from "./index.js";
+import {
+  FoliCanvas,
+  FoliEditor,
+  FoliEditorProvider,
+  FoliPrintPreview,
+  FoliToolbar,
+  useFoliEditor,
+} from "./index.js";
 
 const doc = createDocument({
   type: "doc",
@@ -19,6 +26,11 @@ function Composed() {
       <FoliCanvas label="Body" />
     </FoliEditorProvider>
   );
+}
+
+function Preview() {
+  const editor = useFoliEditor({ initialContent: doc });
+  return <FoliPrintPreview editor={editor} units="cm" />;
 }
 
 describe("server rendering (Node, no DOM)", () => {
@@ -38,6 +50,8 @@ describe("server rendering (Node, no DOM)", () => {
     expect(html).toContain('aria-label="Notes"');
     expect(html).not.toContain("Hello");
     expect(renderToString(<Composed />)).toContain('aria-label="Body"');
+    // The print preview: its pane, the pages drawn only in the browser.
+    expect(renderToString(<Preview />)).toContain('aria-label="Print preview"');
     for (const spy of warnings) expect(spy).not.toHaveBeenCalled();
   });
 });

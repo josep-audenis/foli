@@ -2128,6 +2128,7 @@ export class EditorView {
     goToPage: (page, options) => view.goToPage(page, options),
     focus: () => view.focus(),
     rulerGeometry: () => view.rulerGeometry(),
+    print: () => view.print(),
   }))(this);
 
   /** Makes this view the one `Editor.storyView` speaks for, telling listeners if it was not. */
