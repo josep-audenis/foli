@@ -138,5 +138,10 @@ test("after Select All; collapsed stays collapsed when moved; Ctrl+Z undoes", as
   await item(page, "Beta").focus();
   await page.keyboard.press("ControlOrMeta+z");
   expect((await titles(page))[0]).toBe("Alpha");
+  // The focus stays in the tree, on the item, after a move by the keys and after undo.
+  await expect(item(page, "Beta")).toBeFocused();
+  await page.keyboard.press("Alt+Shift+ArrowUp");
+  expect((await titles(page))[0]).toBe("Beta");
+  await expect(item(page, "Beta")).toBeFocused();
   expect(errors).toEqual([]);
 });

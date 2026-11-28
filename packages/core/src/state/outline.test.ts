@@ -146,6 +146,56 @@ describe("Outline view (37.5)", () => {
     expect(editor.run(moveOutlineItem(-1))).toBe(false);
   });
 
+  it("moves nothing into or out of a field's result, nor across a content control", () => {
+    const toc = [
+      p("Title"),
+      {
+        type: "paragraph",
+        content: [
+          { type: "fieldStart" },
+          { type: "fieldCode", attrs: { text: " TOC " } },
+          { type: "fieldSeparator" },
+          { type: "text", text: "toc line 1" },
+        ],
+      },
+      { type: "paragraph", content: [{ type: "text", text: "toc line 2" }, { type: "fieldEnd" }] },
+      h(1, "Intro"),
+      p("intro text"),
+    ] as NodeJSON[];
+    expect(editorAt(toc, "Intro").run(moveOutlineItem(-1))).toBe(false);
+    const controlled = [
+      { type: "paragraph", attrs: { controls: ["7"] }, content: [{ type: "text", text: "c one" }] },
+      { type: "paragraph", attrs: { controls: ["7"] }, content: [{ type: "text", text: "c two" }] },
+      h(1, "H"),
+      p("h text"),
+    ] as NodeJSON[];
+    const editor = createEditor({
+      document: {
+        ...createDocument({ type: "doc", content: controlled }),
+        controls: { "7": { kind: "richText" } },
+      },
+    });
+    let pos = -1;
+    editor.state.doc.forEach((node, offset) => {
+      if (node.textContent === "H") pos = offset + 1;
+    });
+    editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos)));
+    expect(editor.run(moveOutlineItem(-1))).toBe(false);
+  });
+
+  it("says no change where none happens; body text promoted takes the level before", () => {
+    const editor = editorAt([h(1, "A"), p("a text")], "A");
+    expect(editor.can(changeOutlineLevel(-1))).toBe(false);
+    editor.dispatch(
+      editor.state.tr.setSelection(
+        TextSelection.create(editor.state.doc, 1, editor.state.doc.content.size - 1),
+      ),
+    );
+    // Heading 1 stays; the text after it becomes a heading of its level (not "heading 0").
+    expect(editor.run(changeOutlineLevel(-1))).toBe(true);
+    expect(outline(editor)).toEqual(["1 A", "1 a text"]);
+  });
+
   it("moves body text one block; a heading without a neighbour at its level moves past one block", () => {
     const editor = editorAt(doc, "a text");
     expect(editor.run(moveOutlineItem(1))).toBe(true);

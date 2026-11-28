@@ -91,6 +91,18 @@ function selectedBlocks(state: EditorState): { node: Node; pos: number }[] {
   return out;
 }
 
+/** `command` only where it changes the document (a chain whose steps all refused does not). */
+const changing =
+  (command: Command): Command =>
+  (state, dispatch) => {
+    let made: Parameters<NonNullable<Parameters<Command>[1]>>[0] | null = null;
+    if (!command(state, (tr) => (made = tr)) || !made) return false;
+    const tr = made as Parameters<NonNullable<Parameters<Command>[1]>>[0];
+    if (!tr.docChanged) return false;
+    dispatch?.(tr);
+    return true;
+  };
+
 /** A command that keeps the selection where it is: the first of a chain, so the chain's ends there. */
 const keepSelection: Command = (state, dispatch) => {
   dispatch?.(state.tr.setSelection(state.selection));
@@ -137,11 +149,11 @@ export function changeOutlineLevel(by: 1 | -1): Command {
             ? setStyleNamed(`heading ${level + by}`)
             : setOutlineLevel(level + by - 1);
       }
-      if (level !== null) before = level + by;
+      if (level !== null) before = change ? level + by : level;
       if (change) steps.push(caretIn(pos), change);
     }
     if (!steps.length) return false;
-    return chainCommands([keepSelection, ...steps])(state, dispatch);
+    return changing(chainCommands([keepSelection, ...steps]))(state, dispatch);
   };
 }
 
@@ -161,8 +173,20 @@ export const demoteToBodyText: Command = (state, dispatch) => {
     setStyleNamed("Normal"),
     setOutlineLevel(null),
   ]);
-  return chainCommands([keepSelection, ...steps])(state, dispatch);
+  return changing(chainCommands([keepSelection, ...steps]))(state, dispatch);
 };
+
+/** How many fields are open at `pos` (a position between the body's blocks). */
+function fieldDepth(doc: Node, pos: number): number {
+  let depth = 0;
+  doc.nodesBetween(0, pos, (node, at) => {
+    if (at >= pos) return false;
+    if (node.type.name === "fieldStart") depth++;
+    if (node.type.name === "fieldEnd" && depth) depth--;
+    return true;
+  });
+  return depth;
+}
 
 /** Markers that open and close a range by id, which a move must not part. */
 const RANGES: Readonly<Record<string, [string, string]>> = {
@@ -219,10 +243,8 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
   const word = wordContext(state);
   if (!word || storyBody(state)) return false;
   const { doc, selection } = state;
-  const blocks: { node: Node; pos: number; level: number | null }[] = [];
-  doc.forEach((node, pos) => {
-    blocks.push({ node, pos, level: levelOf(word, node) });
-  });
+  // The levels as the outline has them (kept per tree: a dry run per render is cheap).
+  const blocks = outlineItems(state);
   const levelAt = (i: number) => blocks[i]?.level ?? 10;
   /** Where the unit starting at `i` ends (exclusive): a heading's holds what is below it. */
   const unitEnd = (i: number) => {
@@ -280,6 +302,8 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
     return false;
   });
   if (partsRanges(moved)) return false;
+  // Not out of, nor into, a field's result (a table of contents' lines, rebuilt on update).
+  if (fieldDepth(doc, from) || fieldDepth(doc, insertAt)) return false;
   const slice = doc.slice(from, to).content;
   const tr = state.tr;
   if (direction < 0) {
@@ -295,6 +319,15 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
   out.forEach((node, _pos, index) => {
     if (index && node.type.name === "table" && out.child(index - 1).type.name === "table")
       refused = true;
+  });
+  // A content control around blocks stays one run of them (no block moved into or out of it).
+  const runs = new Map<string, number>();
+  out.forEach((node, _pos, index) => {
+    for (const id of (node.attrs.controls as string[] | null) ?? []) {
+      const lastSeen = runs.get(id);
+      if (lastSeen !== undefined && lastSeen !== index - 1) refused = true;
+      runs.set(id, index);
+    }
   });
   if (refused) return false;
   // The selection with what it is in: what moved by the move's shift, the rest as the steps map it.

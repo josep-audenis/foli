@@ -10,7 +10,7 @@ import {
   TextSelection,
 } from "@folijs/core";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { useEditorOrContext, useEditorState } from "./editor.js";
+import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
 
 /** Every string the outline shows, in English; each is its own key in `messages`. */
 export const outlineMessages = [
@@ -79,6 +79,19 @@ export function FoliOutline({
   const from = useEditorState(selectionOf, { editor });
   const id = useId();
   const tree = useRef<HTMLDivElement>(null);
+  // Items keyed by their block: one moved stays the same element (and keeps the focus).
+  const keys = useRef(new WeakMap<Node, number>());
+  const keyOf = (node: Node) => {
+    let key = keys.current.get(node);
+    if (key === undefined) {
+      key = ++lastKey.current;
+      keys.current.set(node, key);
+    }
+    return key;
+  };
+  const lastKey = useRef(0);
+  // The tree had the focus when its keys changed the document: its current item takes it again.
+  const hadFocus = useRef(false);
   // Collapsed headings by their node: a heading moved keeps it (one changed, a new node, opens).
   const [collapsed, setCollapsed] = useState<ReadonlySet<Node>>(new Set());
   const isCollapsed = (i: number) => {
@@ -120,9 +133,11 @@ export function FoliOutline({
     editor.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(pos))));
   };
   // The focus follows the current item while the tree has it.
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const list = tree.current;
-    if (!list?.contains(list.ownerDocument.activeElement)) return;
+    const focused = list?.contains(list.ownerDocument.activeElement);
+    if (!list || (!focused && !hadFocus.current)) return;
+    hadFocus.current = false;
     list.querySelector<HTMLElement>(`[data-index="${active}"]`)?.focus();
   });
   const toggle = (i: number, open?: boolean) => {
@@ -140,6 +155,11 @@ export function FoliOutline({
   const run = (command: Parameters<Editor["run"]>[0]) => !readOnly && editor.run(command);
   const can = (command: Parameters<Editor["run"]>[0]) => !readOnly && editor.can(command);
   const onKeyDown = (event: KeyboardEvent) => {
+    // Until what the key does has been drawn (synchronously, in the layout effect above).
+    hadFocus.current = true;
+    setTimeout(() => {
+      hadFocus.current = false;
+    });
     const at = visible.indexOf(active);
     // Undo and redo, as in the document (its view is not there in the outline).
     const mod = event.ctrlKey || event.metaKey;
@@ -248,7 +268,7 @@ export function FoliOutline({
           return (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the tree's keys are on each item (onKeyDown).
             <div
-              key={item.pos}
+              key={keyOf(item.node)}
               data-index={i}
               role="treeitem"
               aria-level={level[i]}

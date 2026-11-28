@@ -215,8 +215,8 @@ each), Expand, Collapse, Show Level (All Levels or 1 to 9). An item picked (a cl
 puts the editor's caret in it; the keys are Word's: Alt+Shift+Left and Right promote and demote,
 Alt+Shift+Up and Down move, Alt+Shift+Plus and Minus expand and collapse, and the tree's own (Up,
 Down, Home, End, Right and Left into and out of a heading), and Ctrl+Z and Ctrl+Y (the document's
-view, which has them, is not shown). A collapsed heading stays collapsed when it moves; one
-opened under Show Level shows what it holds. Props: `editor`, `readOnly` (shown,
+view, which has them, is not shown). A collapsed heading stays collapsed when it moves;
+Expanding one under Show Level shows all levels again (Word opens that heading only). Props: `editor`, `readOnly` (shown,
 not changed), `messages` (by the English text, `outlineMessages`), `className`. `FoliEditor`
 shows it in place of the pages while the editor's `viewLayout` is `"outline"`.
 
@@ -822,8 +822,8 @@ a direct outline level taken away); `moveOutlineItem(-1 | 1)` (the selected bloc
 block after a heading among them up to the next heading of its level or above, past their
 neighbour: a heading of the first one's level with what that holds, else one block; Word moves
 an expanded heading alone, here it always takes what it holds; not across a section's end, not
-parting a comment's, bookmark's or field's range, not where a table would follow a table or end
-the body; the selection, of any kind, moves with what it is in; never throws). `outlineItems`
+parting a comment's, bookmark's or field's range, nothing into or out of a field's result or a
+block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws). `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 
