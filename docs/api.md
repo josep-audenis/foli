@@ -536,8 +536,10 @@ captioned; then the tabs of the selection: Table Design (Table Style Options: si
 `bandedColumns`; Table Styles: `toolbarItems.tableStyleGallery`, a listbox of the document's own
 table styles and Word's 105, each drawn on a five by five sample with the table's options, named
 as Word names it, "Grid Table 4 - Accent 1", Up and Down to move, Enter or a click to apply,
-Alt+Down or its arrow to show them all; Shading) and Table Layout (Repeat Header Rows in its
-Data group) while it is in a table
+Alt+Down or its arrow to show them all; Shading) and Table Layout (Properties, the toolbar's
+`"tableProperties"` dialog: Word's Table Properties, its Table, Row, Column and Cell tabs, a value
+out of range marked and said with the focus on it; Repeat Header Rows in its Data group) while it
+is in a table
 (`selectionInTable(state)`), Picture Format while a picture is selected (`selectedPicture` of
 `@folijs/core`). An item is in more than one tab where Word has it so (indents, line spacing,
 cross-reference).
@@ -1213,7 +1215,13 @@ as `styles.xml` has it, "Grid Table 4 Accent 1", added made for the document's t
 `setTableStyleOptions(change)` and `tableStyleOptions(state)` (Table Design's Table Style
 Options, `headerRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`, `bandedColumns`:
 the table's `look`, `w:tblLook`; a new table has Word's, header row, first column and banded
-rows), `setCellShading(fill | null)` (`RRGGBB`),
+rows), `setTableProperties(change)` and `tablePropertiesAt(state)` (Word's Table Properties,
+36.3: the table's preferred `width`, `justification`, `indent`; the selected rows' `rowHeight`
+with its rule, `header`, `allowBreak`; the selected columns' `columnWidth` in the grid, every
+row's cells and a table width in twips following, not while tracking; the selected cells'
+`cellWidth`, `verticalAlign`, `cellMargins`, `wrapText`; one undo step, tracked as formatting
+changes; a value the selected rows or cells differ in reads `undefined`; `wrapping` says whether
+the table floats), `setCellShading(fill | null)` (`RRGGBB`),
 `setColumnWidth(tablePos, column, twips)` (`columnAt(state)`: the selection's column, its table
 and width, 19.4); `CellSelection`, `extendCellSelection(axis, dir)`,
 `goToCell(dir)`, `goToCellVertically(dir)`, `cellsAsTable(selection)`, `pasteCells(tr, table)`.

@@ -14,6 +14,7 @@ import {
   insertTable,
   parseDocument,
   type StyleJSON,
+  setTableProperties,
   setTableStyle,
   tableStyleGallery,
 } from "@folijs/core";
@@ -189,5 +190,58 @@ describe("tints a document saved before schema 13 kept in its elements (36.2 rev
     const styles = await part(out, "/word/styles.xml");
     const quote = /<w:style [^>]*w:styleId="IntenseQuote"[\s\S]*?<\/w:style>/.exec(styles)?.[0];
     expect(quote).toContain('w:themeShade="BF"');
+  });
+});
+
+describe("Table Properties through .docx (36.3)", () => {
+  it("writes what the dialog sets as Word's elements and reads it back", async () => {
+    const editor = createEditor({ document: createDocument() });
+    editor.select(1);
+    editor.run(insertTable(2, 2));
+    expect(
+      editor.run(
+        setTableProperties({
+          width: { value: 4000, type: "pct" },
+          justification: "center",
+          rowHeight: { value: 720, rule: "exact" },
+          allowBreak: false,
+          header: true,
+          columnWidth: 3000,
+          cellWidth: { value: 3000, type: "dxa" },
+          verticalAlign: "center",
+          cellMargins: { top: 72, bottom: 72, left: 144, right: 144 },
+          wrapText: false,
+        }),
+      ),
+    ).toBe(true);
+    const saved = editor.getDocument();
+    const out = await exportDocx(saved);
+    const { readPackage } = await import("./package.js");
+    const xml = (await readPackage(out)).text("/word/document.xml");
+    for (const element of [
+      '<w:tblW w:w="4000" w:type="pct"/>',
+      '<w:jc w:val="center"/>',
+      '<w:trHeight w:val="720" w:hRule="exact"/>',
+      "<w:cantSplit/>",
+      "<w:tblHeader/>",
+      '<w:vAlign w:val="center"/>',
+      "<w:noWrap/>",
+    ])
+      expect(xml).toContain(element);
+    const back = (await importDocx(out)).document;
+    const table = (doc: FoliDocument) =>
+      (doc.content.content ?? []).find((b) => b.type === "table");
+    expect(table(back)?.attrs).toMatchObject({
+      width: { value: 4000, type: "pct" },
+      justification: "center",
+    });
+    expect(table(back)?.content?.[0]?.attrs).toMatchObject(
+      table(saved)?.content?.[0]?.attrs as object,
+    );
+    expect(table(back)?.content?.[0]?.content?.[0]?.attrs).toMatchObject({
+      verticalAlign: "center",
+      noWrap: true,
+      margins: { left: { value: 144, type: "dxa" } },
+    });
   });
 });

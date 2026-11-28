@@ -10,6 +10,7 @@ const sources = [
   "packages/react/src/WordDialogs.tsx",
   "packages/react/src/DesignDialogs.tsx",
   "packages/react/src/InsertDialogs.tsx",
+  "packages/react/src/TableDialogs.tsx",
 ];
 const source = sources.join(" and ");
 const target = "packages/react/src/messages.ts";

@@ -225,6 +225,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   differently from Word; a style's whole-table conditional format (`wholeTable`) is kept
   and exported but not applied; where Word lets a table style's paragraph properties win over
   the Normal style's, Foli uses Normal's.
+- Table Properties (36.3): Text wrapping is shown, not set (a floating table, `w:tblpPr`, is kept
+  as read; Foli makes none), and there is no Positioning… or Options… (cell spacing and default
+  margins). A column's width is not set while tracking changes (Word records it; Foli does not).
+  Preferred widths are lengths or percents, not Word's Auto for a cell. A table's alignment of
+  Right uses `right`, not the bidirectional `end`.
 - Word's table style gallery (36.2): a style's colors are computed from the theme when it is
   added, within one level per channel of Word's own (its rounding is not public); changing the
   theme afterwards (not a Foli command) leaves them. An added style has no `w:uiPriority` or

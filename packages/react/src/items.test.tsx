@@ -164,6 +164,7 @@ const NAMES = {
   ruler: 1,
   styleGallery: 1,
   tableStyleGallery: 1,
+  tableProperties: 1,
   styleHeaderRow: 1,
   totalRow: 1,
   bandedRows: 1,
