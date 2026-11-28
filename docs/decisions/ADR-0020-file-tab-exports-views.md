@@ -32,14 +32,16 @@
      letter or roman type; a number a list cannot show, "1.2" or "(a)", is the paragraph's text),
      tables (header rows in `thead`, merged cells as `colspan` and `rowspan`, cells' blocks),
      links (unsafe targets left out) and bookmarks (ids), bold, italic, underline,
-     strikethrough, superscript, subscript, highlight, line and page breaks, pictures, notes
-     after the text, comments and tracked changes as asked (`changes: "shown"` writes `ins` and
+     strikethrough, superscript, subscript, highlight, line breaks (a web page has no pages: a page
+     break is a line break, and reported), pictures, notes after the text, comments and tracked changes as asked (`changes: "shown"` writes `ins` and
      `del`). Fonts, sizes, colors, spacing and indents are not written.
    - **Markdown** (CommonMark with GitHub's tables, strikethrough and footnotes; no raw HTML, so
      it can be shown with HTML off): headings, paragraphs, bullet and decimal lists nested by
      their indent (other numbers as text), tables (the first row as the header, a cell's blocks
      on one line), links, bold, italic, strikethrough, line breaks, pictures, notes and comments
-     as footnotes. Markdown's characters are escaped.
+     as footnotes. Markdown's characters are escaped; emphasis is closed before a break or a
+     reference, and left out where a run's edge is punctuation against a letter, as
+     CommonMark would not read it (reported); lists Word numbers apart stay apart.
    - **Text** (as Word's Plain Text save): a line per paragraph and per line break, list numbers
      and bullets as Word shows them, a table's cells parted by tabs, notes and comments after
      the text with `[1]` where each is.

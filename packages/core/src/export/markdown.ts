@@ -27,9 +27,16 @@ const escapeLineStart = (line: string) =>
 
 /** A link's or an image's destination, in angle brackets (spaces and parentheses allowed). */
 const destination = (url: string) =>
-  `<${url.replace(/[<>\\]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}>`;
+  `<${url.replace(
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point.
+    /[\s\u0000-\u001f\u007f<>\\]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+  )}>`;
 
 type Delimiter = "**" | "*" | "~~";
+/** What a delimiter beside punctuation must not touch to count (CommonMark's flanking rules). */
+const WORD = /[\p{L}\p{N}]/u;
+const PUNCTUATION = /[\p{P}\p{S}]/u;
 
 /**
  * The document as Markdown: headings (`#`, Word's outline levels 1–6), paragraphs, lists
@@ -73,7 +80,11 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
     return out;
   };
 
-  /** Runs with their emphasis, delimiters nested and kept off spaces (CommonMark's rules). */
+  /**
+   * Runs with their emphasis as CommonMark reads it: delimiters nested, kept off spaces, closed
+   * before anything that is not text (a break, a note's reference), and left out where a run's
+   * edge is punctuation against a letter (`a**(b)**c` is no emphasis).
+   */
   const emphasis = (content: readonly Inline[], line: boolean): string => {
     let out = "";
     const open: Delimiter[] = [];
@@ -83,16 +94,17 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
       if (at < 0) return;
       while (open.length > at) out += open.pop();
     };
-    for (const piece of content) {
+    content.forEach((piece, index) => {
       if (piece.kind !== "text") {
+        closeTo(new Set());
         out += pending + atom(piece, line);
         pending = "";
-        continue;
+        return;
       }
       const { look } = piece;
       if (look.underline || look.superscript || look.subscript || look.highlight)
         lost.add("formatting");
-      const wanted = new Set<Delimiter>();
+      let wanted = new Set<Delimiter>();
       if (look.bold) wanted.add("**");
       if (look.italic) wanted.add("*");
       if (look.strike) wanted.add("~~");
@@ -100,10 +112,21 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
       const core = text.trim();
       if (!core) {
         pending += text;
-        continue;
+        return;
       }
       const lead = text.slice(0, text.indexOf(core));
       const trail = text.slice(text.indexOf(core) + core.length);
+      const next = content[index + 1];
+      const before = lead || pending ? " " : (out.at(-1) ?? " ");
+      const after = trail ? " " : next?.kind === "text" ? (next.text[0] ?? " ") : " ";
+      if (
+        wanted.size &&
+        ((PUNCTUATION.test(core[0] ?? "") && WORD.test(before)) ||
+          (PUNCTUATION.test(core.at(-1) ?? "") && WORD.test(after)))
+      ) {
+        wanted = new Set();
+        lost.add("formatting");
+      }
       closeTo(wanted);
       out += pending + lead;
       for (const d of ["**", "*", "~~"] as const)
@@ -113,7 +136,7 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
         }
       out += escapeText(core);
       pending = trail;
-    }
+    });
     closeTo(new Set());
     return out + pending;
   };
@@ -156,7 +179,10 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
       if (b.kind === "table") {
         lost.add("tableLayout");
         parts.push(...b.rows.flatMap((r) => r.cells.map((c) => cellText(c.blocks))));
-      } else parts.push(`${b.number ? `${escapeText(b.number)} ` : ""}${inline(b.content, true)}`);
+      } else {
+        const number = b.list?.text ?? b.number;
+        parts.push(`${number ? `${escapeText(number)} ` : ""}${inline(b.content, true)}`);
+      }
     }
     if (parts.length > 1) lost.add("tableLayout");
     return parts.filter(Boolean).join(" ").trim();
@@ -180,8 +206,14 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
 
   const blocks = (list: readonly Block[]): string => {
     const out: string[] = [];
-    /** The open lists' indents (the text's column under each marker). */
-    let indents: { indent: number; width: number }[] = [];
+    /** The open lists: their indent, the text's column under their markers, their last item. */
+    let indents: {
+      indent: number;
+      width: number;
+      ordered: boolean;
+      value: number;
+      delimiter: "." | ")";
+    }[] = [];
     let items: string[] = [];
     const endList = () => {
       if (items.length) out.push(items.join("\n"));
@@ -201,9 +233,19 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
         out.push(paragraph(item ? { ...block, list: null, number: item.text } : block));
         continue;
       }
-      while ((indents[indents.length - 1]?.indent ?? -1) >= item.indent) indents.pop();
+      while ((indents[indents.length - 1]?.indent ?? -1) > item.indent) indents.pop();
+      const same = indents[indents.length - 1]?.indent === item.indent ? indents.pop() : undefined;
+      // Another list where one was (a bullet after a number, a number that does not follow):
+      // a blank line, and for numbers the other delimiter, so Markdown starts a new list.
+      const fresh =
+        !!same &&
+        (same.ordered !== item.ordered || (item.ordered && item.value !== same.value + 1));
+      let delimiter: "." | ")" = same?.delimiter ?? ".";
+      if (fresh && item.ordered && same?.ordered) delimiter = delimiter === "." ? ")" : ".";
+      // A list numbered from other than 1 cannot start right under a line of text.
+      if ((fresh || (!same && item.ordered && item.value !== 1)) && items.length) items.push("");
       const pad = indents[indents.length - 1]?.width ?? 0;
-      const marker = item.ordered ? `${item.value}.` : "-";
+      const marker = item.ordered ? `${item.value}${delimiter}` : "-";
       const [first = "", ...rest] = paragraph({ ...block, list: null }).split("\n");
       const under = " ".repeat(pad + marker.length + 1);
       items.push(
@@ -211,7 +253,13 @@ export function exportMarkdown(document: FoliDocument, options: ExportOptions = 
           .join("\n")
           .trimEnd(),
       );
-      indents.push({ indent: item.indent, width: pad + marker.length + 1 });
+      indents.push({
+        indent: item.indent,
+        width: pad + marker.length + 1,
+        ordered: item.ordered,
+        value: item.value,
+        delimiter,
+      });
     }
     endList();
     // Empty paragraphs (Word's spacing) are no Markdown block.

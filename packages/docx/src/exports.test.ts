@@ -59,7 +59,7 @@ describe("exports of the corpus (37.1)", () => {
     const html = exportHtml(doc).content;
     expect(html).toContain("<ul><li>Revenue: EUR 48.3 million (+14%)");
     expect(html).toContain("<ol><li>four data engineers for the platform programme;");
-    expect(html).toMatch(/<h3><a id="_Toc\d+"><\/a>Staff costs<\/h3>/);
+    expect(html).toMatch(/<h3><span id="_Toc\d+"><\/span>Staff costs<\/h3>/);
     expect(html).toMatch(/11\.2%<sup><a href="#footnote-1" id="footnote-1-ref">1<\/a><\/sup>/);
     expect(html).toContain('<section class="footnotes">');
     // The table of contents' field result, not its code; its headings' bookmarks as ids.

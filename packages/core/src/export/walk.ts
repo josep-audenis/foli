@@ -257,17 +257,23 @@ const lostLook = (run: RunFormat, base: RunFormat): boolean =>
  * @internal
  */
 export function xmlText(xml: string): string {
-  return xml
-    .replace(/<(?:[\w.-]+:)?(?:instrText|delText)(?:\s[^>]*)?>[^<]*</g, "<")
-    .replace(/<(?:[\w.-]+:)?tab(?:\s[^>]*)?\/>/g, "\t")
-    .replace(/<\/(?:[\w.-]+:)?p>/g, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(lt|gt|amp|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);/g, (_, e: string) => {
-      if (e[0] !== "#") return { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }[e] ?? "";
-      const code = e[1] === "x" ? Number.parseInt(e.slice(2), 16) : Number.parseInt(e.slice(1), 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
-    })
-    .replace(/\n+$/, "");
+  return (
+    xml
+      // Markup compatibility: the Choice is read, its Fallback is the same content again.
+      .replace(/<(?:[\w.-]+:)?Fallback(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w.-]+:)?Fallback>/g, "")
+      .replace(/<(?:[\w.-]+:)?(?:br|cr)(?:\s[^>]*)?\/>/g, "\n")
+      .replace(/<(?:[\w.-]+:)?(?:instrText|delText)(?:\s[^>]*)?>[^<]*</g, "<")
+      .replace(/<(?:[\w.-]+:)?tab(?:\s[^>]*)?\/>/g, "\t")
+      .replace(/<\/(?:[\w.-]+:)?p>/g, "\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/&(lt|gt|amp|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);/g, (_, e: string) => {
+        if (e[0] !== "#") return { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }[e] ?? "";
+        const code =
+          e[1] === "x" ? Number.parseInt(e.slice(2), 16) : Number.parseInt(e.slice(1), 10);
+        return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+      })
+      .replace(/\n+$/, "")
+  );
 }
 
 const markOf = (marks: readonly Mark[], name: string) => marks.find((m) => m.type.name === name);
@@ -294,12 +300,17 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
   const numbers = new Map(
     noteNumbers(doc, document, { hideDeleted: changes === "final" }).map((n) => [n.story, n]),
   );
+  // As rejected, a kind's kept notes take its numbers in order: the inserted ones count none.
+  // shortcut: numbers restarting per section or page are taken in document order; renumber per section if a document needs it.
+  const numbered = { footnote: [] as string[], endnote: [] as string[] };
+  for (const n of numbers.values()) if (!n.customMark) numbered[n.kind].push(n.text);
+  const kept = { footnote: 0, endnote: 0 };
 
   // List markers are counted over every paragraph of the body in order, tables' included.
   const paragraphs: Node[] = [];
   doc.descendants((node) => {
     if (node.type.name !== "paragraph") return true;
-    paragraphs.push(node);
+    if (!goneParagraph(node)) paragraphs.push(node);
     return false;
   });
   const markers = new Map<Node, ListMarker>();
@@ -309,9 +320,28 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
   });
 
   /** Whether a node is out of the version shown (deleted, as `changes` says). */
-  const gone = (marks: readonly Mark[]) =>
-    (changes === "final" && !!markOf(marks, "deletion")) ||
-    (changes === "original" && !!markOf(marks, "insertion"));
+  function gone(marks: readonly Mark[]): boolean {
+    return (
+      (changes === "final" && !!markOf(marks, "deletion")) ||
+      (changes === "original" && !!markOf(marks, "insertion"))
+    );
+  }
+  /** A paragraph whose mark and content are all out of the version shown: no paragraph there. */
+  function goneParagraph(node: Node): boolean {
+    const revision = node.attrs.revision as { insertion?: unknown; deletion?: unknown } | null;
+    const mark =
+      changes === "final"
+        ? revision?.deletion
+        : changes === "original"
+          ? revision?.insertion
+          : null;
+    if (!mark) return false;
+    let all = true;
+    node.forEach((child) => {
+      if (!gone(child.marks)) all = false;
+    });
+    return all;
+  }
   const changeOf = (marks: readonly Mark[]): Change => {
     if (markOf(marks, "insertion") || markOf(marks, "deletion")) lost.add("trackedChanges");
     if (changes !== "shown") return null;
@@ -334,7 +364,10 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
     const given = options.picture?.(key, resource);
     const src = given === undefined ? (resource.url ?? resource.data ?? null) : given || null;
     // An app's URL as a resource's would be checked: an image `data:` URL, `blob:` or a safe link.
-    return src && (/^(?:data:image\/|blob:)/i.test(src) || isSafeHref(src)) ? src : null;
+    // No space or control character: a Markdown destination or an attribute must not end in it.
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point.
+    if (!src || /[\s\u0000-\u001f\u007f]/.test(src)) return null;
+    return /^(?:data:image\/|blob:)/i.test(src) || isSafeHref(src) ? src : null;
   };
 
   const storyBlocks = (id: string | null | undefined): Block[] => {
@@ -434,6 +467,8 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
       content: [],
     };
     const after: Block[] = [];
+    /** A note with a custom mark, waiting for the text that is its mark. */
+    let custom: Note | null = null;
     // Fields being read: whether each is still in its code (before its separator).
     const fields: boolean[] = [];
     node.forEach((child) => {
@@ -452,7 +487,15 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
         return;
       }
       if (fields.includes(true) || name === "fieldCode") return;
+      if (markOf(child.marks, "insertion") || markOf(child.marks, "deletion"))
+        lost.add("trackedChanges");
       if (gone(child.marks)) return;
+      // A custom note mark (`w:customMarkFollows`) is the text after the reference.
+      if (custom && child.isText) {
+        custom.mark = child.text ?? "";
+        custom = null;
+        return;
+      }
       const link = linkOf(child.marks);
       const content = block.content;
       if (child.isText) {
@@ -508,7 +551,7 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
             break;
           }
           const index = comment(id);
-          if (index !== null) content.push({ kind: "comment", comment: index, link });
+          if (index !== null) content.push({ kind: "comment", comment: index, link: null });
           break;
         }
         case "noteReference": {
@@ -517,15 +560,19 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
           if (index === undefined) {
             index = notes.length;
             noteIndex.set(story, index);
-            notes.push({
-              kind: story.startsWith("endnote:") ? "endnote" : "footnote",
-              mark: numbers.get(story)?.text || "*",
-              blocks: [],
-            });
-            const note = notes[index];
-            if (note) note.blocks = storyBlocks(story);
+            const kind = story.startsWith("endnote:") ? "endnote" : "footnote";
+            const number = numbers.get(story);
+            const mark = number?.customMark
+              ? "*"
+              : changes === "original"
+                ? (numbered[kind][kept[kind]++] ?? "*")
+                : number?.text || "*";
+            const note: Note = { kind, mark, blocks: storyBlocks(story) };
+            notes.push(note);
+            if (number?.customMark) custom = note;
           }
-          content.push({ kind: "note", note: index, link });
+          // Never inside a link: a reference is a link of its own.
+          content.push({ kind: "note", note: index, link: null });
           break;
         }
         case "picture": {
@@ -601,7 +648,9 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
         }
       }
     });
-    out.push(block, ...after);
+    if (goneParagraph(node)) lost.add("trackedChanges");
+    else out.push(block);
+    out.push(...after);
   }
 
   function table(node: Node, out: Block[]): void {
@@ -620,6 +669,9 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
         return;
       let column = (row.attrs.gridBefore as number | null) ?? 0;
       const cells: Cell[] = [];
+      // The grid columns a row leaves empty before and after its cells keep their place.
+      const space = (colspan: number): Cell => ({ colspan, rowspan: 1, merged: false, blocks: [] });
+      if (column) cells.push(space(column));
       const placed = new Map<number, Cell & { restart: boolean }>();
       row.forEach((cell) => {
         const colspan = Math.max(1, (cell.attrs.gridSpan as number | null) ?? 1);
@@ -646,7 +698,9 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
         cells.push(entry);
         column += colspan;
       });
-      columns = Math.max(columns, column);
+      const gridAfter = (row.attrs.gridAfter as number | null) ?? 0;
+      if (gridAfter) cells.push(space(gridAfter));
+      columns = Math.max(columns, column + gridAfter);
       starts.push(placed);
       const header = heading && row.attrs.header === true;
       heading = header;

@@ -31,7 +31,7 @@ const TYPES: Readonly<Record<string, string>> = {
  * The document as an HTML page: headings `h1`–`h6` (Word's outline levels), paragraphs with
  * their alignment, lists (`ul`, `ol` with their start and letter or roman type), tables (header
  * rows, merged cells), links and bookmarks, bold, italic, underline, strikethrough, superscript,
- * subscript and highlight, line and page breaks, pictures (`picture` gives their URLs),
+ * subscript and highlight, line breaks, pictures (`picture` gives their URLs),
  * footnotes and endnotes after the text, and comments and tracked changes as `options` asks.
  * `dropped` lists what the document held that the page cannot. No DOM.
  */
@@ -73,7 +73,9 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
       case "break":
         return "<br>";
       case "pageBreak":
-        return '<br style="break-before: page">';
+        // A page has no place in a page of the web: the break is a line break.
+        lost.add("breaks");
+        return "<br>";
       case "picture":
         return `<img src="${escapeHtml(piece.src ?? "")}" alt="${escapeHtml(piece.alt)}" width="${piece.width}" height="${piece.height}">`;
       case "note": {
@@ -84,7 +86,8 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
       case "comment":
         return `<sup><a href="#comment-${piece.comment + 1}" id="comment-${piece.comment + 1}-ref">[${piece.comment + 1}]</a></sup>`;
       case "bookmark":
-        return `<a id="${escapeHtml(piece.name)}"></a>`;
+        // A span: an `a` inside a link would end the link.
+        return `<span id="${escapeHtml(piece.name)}"></span>`;
     }
   };
 
@@ -119,7 +122,7 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
   const blocks = (list: readonly Block[]): string => {
     const out: string[] = [];
     // The lists open, innermost last: their text's indent and tag.
-    const lists: { indent: number; tag: "ul" | "ol" }[] = [];
+    const lists: { indent: number; tag: "ul" | "ol"; value: number }[] = [];
     const close = (to: number) => {
       while (lists.length > to) out.push(`</li></${lists.pop()?.tag}>`);
     };
@@ -143,13 +146,16 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
       const same = lists[lists.length - 1];
       const content = inline(block.content);
       if (same && same.indent === item.indent) {
-        out.push(`</li><li>${content}`);
+        // A number that does not follow (a list restarting, another list's) is the item's own.
+        const value = item.ordered && item.value !== same.value + 1 ? ` value="${item.value}"` : "";
+        same.value = item.value;
+        out.push(`</li><li${value}>${content}`);
         continue;
       }
       // A list further in (or the first): its start and number type as Word's.
       const type = item.ordered && TYPES[item.format] ? ` type="${TYPES[item.format]}"` : "";
       const start = item.ordered && item.value !== 1 ? ` start="${item.value}"` : "";
-      lists.push({ indent: item.indent, tag });
+      lists.push({ indent: item.indent, tag, value: item.value });
       out.push(`<${tag}${type}${start}><li>${content}`);
     }
     close(0);

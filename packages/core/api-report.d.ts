@@ -46,7 +46,7 @@ import { type ExportResult, type HtmlExportOptions } from "./walk.js";
  * The document as an HTML page: headings `h1`–`h6` (Word's outline levels), paragraphs with
  * their alignment, lists (`ul`, `ol` with their start and letter or roman type), tables (header
  * rows, merged cells), links and bookmarks, bold, italic, underline, strikethrough, superscript,
- * subscript and highlight, line and page breaks, pictures (`picture` gives their URLs),
+ * subscript and highlight, line breaks, pictures (`picture` gives their URLs),
  * footnotes and endnotes after the text, and comments and tracked changes as `options` asks.
  * `dropped` lists what the document held that the page cannot. No DOM.
  */

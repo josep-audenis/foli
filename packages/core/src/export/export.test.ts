@@ -215,9 +215,67 @@ describe("exportMarkdown (37.1)", () => {
         "",
         "- one",
         "- two",
+        // A list from 3 cannot start under a line of text: a blank line first.
+        "",
         "  3. inner",
         "",
       ].join("\n"),
+    );
+  });
+
+  it("closes emphasis before breaks and notes, and leaves it out beside punctuation", () => {
+    const bold = { type: "bold" };
+    const doc = createDocument({
+      type: "doc",
+      content: [
+        p(t("Name:", bold), { type: "tab" }, t("value")),
+        p(t("a", bold), { type: "hardBreak" }, t("b", bold)),
+        p(t("a"), t("(b)", bold), t("c")),
+        p(t("Note.", bold), t("next")),
+      ],
+    });
+    expect(exportMarkdown(doc).content).toBe(
+      ["**Name:** value", "", "**a**\\", "**b**", "", "a(b)c", "", "Note.next", ""].join("\n"),
+    );
+    expect(exportMarkdown(doc).dropped).toEqual(["formatting"]);
+  });
+
+  it("starts a new list where Word's numbers start again", () => {
+    const list = (texts: string[]) => ({
+      type: "orderedList",
+      content: texts.map((text) => ({
+        type: "listItem",
+        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+      })),
+    });
+    const doc = fromV2([list(["a", "b"]), list(["c", "d"])]);
+    expect(exportMarkdown(doc).content).toBe("1. a\n2. b\n\n1) c\n2) d\n");
+    expect(body(exportHtml(doc).content)).toBe(
+      '<ol><li>a\n</li><li>b\n</li><li value="1">c\n</li><li>d\n</li></ol>',
+    );
+    expect(exportText(doc).content).toBe("1.\ta\n2.\tb\n1.\tc\n2.\td\n");
+  });
+
+  it("never writes a destination that a space or a line end could close", () => {
+    const doc = createDocument({
+      type: "doc",
+      content: [p({ type: "picture", attrs: { resource: "r", width: 9525, height: 9525 } })],
+    });
+    doc.resources = {
+      r: {
+        contentType: "image/png",
+        size: 1,
+        data: "data:image/png,x\n\n[click](javascript:alert(1))",
+      },
+    };
+    expect(exportMarkdown(doc).content).not.toContain("javascript");
+    expect(exportMarkdown(doc).dropped).toEqual(["pictures"]);
+    expect(
+      exportMarkdown(doc, { picture: () => "blob:x\n[click](javascript:alert(1))" }).content,
+    ).not.toContain("javascript");
+    expect(exportMarkdown(doc, { picture: () => "media/a b.png" }).content).toBe("\n");
+    expect(exportMarkdown(doc, { picture: () => "media/a(b).png" }).content).toBe(
+      "![](<media/a(b).png>)\n",
     );
   });
 
@@ -268,6 +326,81 @@ describe("exportMarkdown (37.1)", () => {
       '<p style="text-align: center"><u>u</u><br>next</p>',
     );
     expect(exportHtml(doc).dropped).toEqual([]);
+  });
+});
+
+describe("tracked paragraphs, notes and links (37.1)", () => {
+  const ins = { type: "insertion", attrs: { id: 1, author: "A" } };
+  const del = { type: "deletion", attrs: { id: 2, author: "A" } };
+
+  it("leaves out a paragraph inserted or deleted whole, and its number", () => {
+    const doc = fromV2([
+      {
+        type: "orderedList",
+        content: ["one", "two"].map((text) => ({
+          type: "listItem",
+          content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+        })),
+      },
+    ]);
+    const first = (doc.content.content as NodeJSON[])[0] as NodeJSON & { attrs: object };
+    first.attrs = { ...first.attrs, revision: { insertion: ins.attrs } };
+    first.content = [t("one", ins)];
+    expect(exportText(doc, { changes: "original" }).content).toBe("1.\ttwo\n");
+    expect(exportText(doc).content).toBe("1.\tone\n2.\ttwo\n");
+    expect(exportText(doc).dropped).toContain("trackedChanges");
+  });
+
+  it("says a document's deletions were applied", () => {
+    const doc = createDocument({ type: "doc", content: [p(t("gone", del), t("kept"))] });
+    expect(exportText(doc).dropped).toEqual(["trackedChanges"]);
+  });
+
+  it("numbers the notes kept as rejected, and writes a custom mark once", () => {
+    const note = (id: string, text: string) => ({
+      kind: "footnote" as const,
+      content: { type: "doc", content: [p({ type: "noteMark" }, t(text))] },
+      id,
+    });
+    const doc = createDocument({
+      type: "doc",
+      content: [
+        p(
+          t("x"),
+          { type: "noteReference", attrs: { story: "footnote:1" }, marks: [ins] },
+          { type: "noteReference", attrs: { story: "footnote:2" } },
+          t(" y"),
+          { type: "noteReference", attrs: { story: "footnote:3", customMark: true } },
+          t("†"),
+        ),
+      ],
+    });
+    doc.stories = {
+      "footnote:1": note("1", "inserted"),
+      "footnote:2": note("2", "kept"),
+      "footnote:3": note("3", "custom"),
+    };
+    for (const s of Object.values(doc.stories)) delete (s as { id?: string }).id;
+    expect(exportText(doc, { changes: "original" }).content).toBe(
+      "x[1] y[†]\n\n[1] kept\n[†] custom\n",
+    );
+  });
+
+  it("never puts an element of a link inside it", () => {
+    const link = { type: "link", attrs: { href: "https://e.org" } };
+    const doc = createDocument({
+      type: "doc",
+      content: [
+        p(
+          t("a", link),
+          { type: "bookmarkStart", attrs: { id: 1, name: "bm" }, marks: [link] },
+          t("b", link),
+        ),
+      ],
+    });
+    expect(body(exportHtml(doc).content)).toBe(
+      '<p><a href="https://e.org">a<span id="bm"></span>b</a></p>',
+    );
   });
 });
 

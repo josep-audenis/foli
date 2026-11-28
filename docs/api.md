@@ -754,8 +754,8 @@ the document held that the format cannot, empty when nothing was left out.
   `h1`–`h6` (Word's outline levels), paragraphs with their alignment, lists (`ul`, `ol` with the
   start and a letter or roman type; numbers no list can show, "1.2" or "(a)", as the paragraph's
   text), tables (header rows, `colspan`, `rowspan`), links (not unsafe ones) and bookmarks,
-  bold, italic, underline, strikethrough, superscript, subscript, highlight, line and page
-  breaks, pictures, footnotes and endnotes after the text. `title` sets the `<title>` (default:
+  bold, italic, underline, strikethrough, superscript, subscript, highlight, line breaks
+  (a page break is one, and reported), pictures, footnotes and endnotes after the text. `title` sets the `<title>` (default:
   the first heading); `changes: "shown"` writes tracked changes as `ins` and `del`.
 - `exportMarkdown(document, options?: ExportOptions): ExportResult`: CommonMark with GitHub's
   tables, strikethrough and footnotes, no raw HTML. Headings, paragraphs, bullet and decimal
