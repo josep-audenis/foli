@@ -25,9 +25,11 @@ import {
   mergeCells,
   setCellShading,
   setColumnWidth,
+  setTableProperties,
   setTableStyle,
   setTableStyleOptions,
   splitCell,
+  tablePropertiesAt,
   tableStyleAt,
   tableStyleOptions,
   tableStyles,
@@ -943,5 +945,130 @@ describe("Table Style Options and Word's styles (36.2)", () => {
     expect(editor.run(setTableStyleOptions({ headerRow: true }))).toBe(true);
     const table = editor.getDocument().content.content?.[0];
     expect(table?.attrs?.formatChange).toBeTruthy();
+  });
+});
+
+describe("Table Properties (36.3)", () => {
+  const tableOf = (editor: Editor) =>
+    editor.getDocument().content.content?.find((b) => b.type === "table");
+
+  it("reads the selection's table, rows and cells; blank where they differ", () => {
+    const editor = editorOf([
+      table(
+        {
+          type: "tableRow",
+          attrs: { height: { value: 400, rule: "exact" } },
+          content: [cell("a1"), cell("b1")],
+        },
+        row(cell("a2"), {
+          type: "tableCell",
+          attrs: { verticalAlign: "center" },
+          content: [p("b2")],
+        }),
+      ),
+      p("after"),
+    ]);
+    select(editor, inside(editor, "a1"));
+    expect(tablePropertiesAt(editor.state)).toMatchObject({
+      width: null,
+      justification: "left",
+      indent: 0,
+      wrapping: "none",
+      rowHeight: { value: 400, rule: "exact" },
+      header: false,
+      allowBreak: true,
+      verticalAlign: "top",
+      cellMargins: null,
+      wrapText: true,
+    });
+    selectCells(editor, "a1", "b2");
+    const both = tablePropertiesAt(editor.state);
+    expect(both?.rowHeight).toBeUndefined();
+    expect(both?.verticalAlign).toBeUndefined();
+    select(editor, inside(editor, "after"));
+    expect(tablePropertiesAt(editor.state)).toBe(null);
+  });
+
+  it("sets the table's, rows' and cells' properties in one undo step", () => {
+    const editor = editorOf([TABLE, p("after")]);
+    selectCells(editor, "a1", "a2");
+    const before = editor.getDocument();
+    expect(
+      editor.run(
+        setTableProperties({
+          width: { value: 2500, type: "pct" },
+          justification: "center",
+          rowHeight: { value: 600, rule: "atLeast" },
+          allowBreak: false,
+          header: true,
+          cellWidth: { value: 2000, type: "dxa" },
+          verticalAlign: "bottom",
+          cellMargins: { top: 0, bottom: 0, left: 144, right: 144 },
+          wrapText: false,
+        }),
+      ),
+    ).toBe(true);
+    const t = tableOf(editor);
+    expect(t?.attrs).toMatchObject({
+      width: { value: 2500, type: "pct" },
+      justification: "center",
+    });
+    const [r1, r2, r3] = t?.content ?? [];
+    expect(r1?.attrs).toMatchObject({
+      height: { value: 600, rule: "atLeast" },
+      cantSplit: true,
+      header: true,
+    });
+    expect(r2?.attrs).toMatchObject({ header: true, cantSplit: true });
+    expect(r3?.attrs?.header ?? null).toBe(null);
+    expect(r1?.content?.[0]?.attrs).toMatchObject({
+      width: { value: 2000, type: "dxa" },
+      verticalAlign: "bottom",
+      noWrap: true,
+      margins: { left: { value: 144, type: "dxa" } },
+    });
+    // Only the selected column's cells.
+    expect(r1?.content?.[1]?.attrs?.verticalAlign ?? null).toBe(null);
+    expect(() => valid(editor)).not.toThrow();
+    editor.commands.undo();
+    expect(editor.getDocument()).toEqual(before);
+  });
+
+  it("keeps a negative indent (Word's -108 hangs the cell text into the margin)", () => {
+    const editor = editorOf([TABLE, p("after")]);
+    select(editor, inside(editor, "a1"));
+    expect(editor.run(setTableProperties({ indent: -108 }))).toBe(true);
+    expect(tableOf(editor)?.attrs?.indent).toEqual({ value: -108, type: "dxa" });
+    expect(tablePropertiesAt(editor.state)?.indent).toBe(-108);
+    expect(tablePropertiesAt(editor.state)?.tableMargins).toEqual({
+      top: 0,
+      left: 108,
+      bottom: 0,
+      right: 108,
+    });
+  });
+
+  it("sets a column's width in every row, the table's twips width following; not while tracking", () => {
+    const grid = {
+      type: "table",
+      attrs: { grid: [2000, 3000], width: { value: 5000, type: "dxa" } },
+    };
+    const editor = editorOf([
+      { ...grid, content: [row(cell("a1"), cell("b1")), row(cell("a2"), cell("b2"))] },
+      p("after"),
+    ]);
+    select(editor, inside(editor, "a1"));
+    expect(editor.run(setTableProperties({ columnWidth: 2500 }))).toBe(true);
+    const t = tableOf(editor);
+    expect(t?.attrs?.grid).toEqual([2500, 3000]);
+    expect(t?.attrs?.width).toEqual({ value: 5500, type: "dxa" });
+    const tracked = editorOf(
+      [{ ...grid, content: [row(cell("a1"), cell("b1"))] }, p("after")],
+      true,
+    );
+    select(tracked, inside(tracked, "a1"));
+    expect(tracked.run(setTableProperties({ columnWidth: 2500 }))).toBe(false);
+    expect(tracked.run(setTableProperties({ justification: "right" }))).toBe(true);
+    expect(tableOf(tracked)?.attrs?.formatChange).toBeTruthy();
   });
 });

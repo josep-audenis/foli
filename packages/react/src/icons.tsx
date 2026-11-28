@@ -248,6 +248,14 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
     ["path", { d: "M3 9h18" }],
     ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
   ],
+  tableProperties: /* table-2 */ [
+    [
+      "path",
+      {
+        d: "M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18",
+      },
+    ],
+  ],
   columnWidth: /* move-horizontal */ [
     ["path", { d: "m18 8 4 4-4 4" }],
     ["path", { d: "M2 12h20" }],

@@ -5,6 +5,7 @@
 
 import {
   type CaptionNumbering,
+  CellSelection,
   type Command,
   type Editor,
   type EditorState,
@@ -728,9 +729,11 @@ export function CaptionDialog({
   const t = useT();
   const id = useId();
   const [labels, setLabels] = useState(() => captionLabels(editor));
-  const [label, setLabel] = useState("Figure");
+  // Selected cells caption their table: Word's dialog then offers Table, above it (36.3).
+  const [cells] = useState(() => editor.state.selection instanceof CellSelection);
+  const [label, setLabel] = useState(cells ? "Table" : "Figure");
   const [text, setText] = useState("");
-  const [position, setPosition] = useState<"above" | "below">("below");
+  const [position, setPosition] = useState<"above" | "below">(cells ? "above" : "below");
   const [exclude, setExclude] = useState(false);
   const [numbering, setNumbering] = useState<CaptionNumbering>("ARABIC");
   const [newLabel, setNewLabel] = useState<string | null>(null);

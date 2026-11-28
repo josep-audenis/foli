@@ -227,6 +227,7 @@ import {
 import { shade, shadesOf } from "./palette.js";
 import { ShapeGallery } from "./ShapeGallery.js";
 import { StyleGallery } from "./StyleGallery.js";
+import { TablePropertiesDialog } from "./TableDialogs.js";
 import { TableStyleGallery } from "./TableStyleGallery.js";
 import { defaultUnit, formatLength, type LengthUnit, parseLength } from "./units.js";
 import {
@@ -534,10 +535,12 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * selected paragraphs), `"lineNumbers"` (its Line Numbers dialog, the caret's section),
  * `"symbol"` (its Symbol dialog: symbols by font and subset, special characters), `"dateTime"`
  * (its Date and Time dialog: the language's formats, as a field or as text), `"caption"` (its
- * Caption dialog), `"tableOfFigures"` (its Table of Figures dialog) and `"equation"` (an
- * equation's linear form: a new one at the selection, or the selected one).
+ * Caption dialog), `"tableOfFigures"` (its Table of Figures dialog), `"equation"` (an
+ * equation's linear form: a new one at the selection, or the selected one) and
+ * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells).
  */
 export type ToolbarDialogName =
+  | "tableProperties"
   | "symbol"
   | "equation"
   | "caption"
@@ -840,6 +843,13 @@ const TABLE_ACTIONS: readonly Action[] = [
     label: "Column width…",
     dialog: "columnWidth",
     command: canFormatTable,
+  },
+  // Word's Table Properties (36.3).
+  {
+    key: "tableProperties",
+    label: "Table properties…",
+    dialog: "tableProperties",
+    command: inTable,
   },
   {
     key: "headerRow",
@@ -2456,6 +2466,7 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: (state) => canFormatTable(state) && splitCell(state),
   }),
   fromEntry(TABLE_ACTIONS, "columnWidth", {}),
+  fromEntry(TABLE_ACTIONS, "tableProperties", { text: "Properties" }),
   fromEntry(TABLE_ACTIONS, "headerRow", { text: "Repeat Header Rows", ...rowsOf }),
   fromEntry(SECTION_ACTIONS, "pageSetup", {}),
   // Word's Paragraph group's launcher (Home and Layout).
@@ -3062,6 +3073,7 @@ export type ToolbarItemName =
   | "mergeCells"
   | "splitCell"
   | "columnWidth"
+  | "tableProperties"
   | "headerRow"
   | "pageSetup"
   | "controlProperties"
@@ -3171,6 +3183,7 @@ type ToolbarDialogItemName =
   | "paragraphSettings"
   | "fontSettings"
   | "columnWidth"
+  | "tableProperties"
   | "pageSetup"
   | "controlProperties"
   | "noteOptions"
@@ -3483,6 +3496,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       contextual: true,
       visible: inTable,
       items: [
+        group("Table", t.tableProperties),
         group("Delete", t.deleteRows, t.deleteColumns, t.deleteTable),
         group("Rows & Columns", t.rowAbove, t.rowBelow, t.columnLeft, t.columnRight),
         group("Merge", t.mergeCells, t.splitCell),
@@ -3589,6 +3603,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   controlProperties: (state) => selectedControl(state) !== null,
   noteOptions: (state) => wordContext(state) !== null,
   columnWidth: canFormatTable,
+  tableProperties: inTable,
   paragraph: isWord,
   font: isWord,
   tabs: isWord,
@@ -4335,6 +4350,7 @@ export function FoliToolbar({
       | "equation"
       | "caption"
       | "tableOfFigures"
+      | "tableProperties"
       | "dateTime"
       | "paragraph"
       | "font"
@@ -4453,6 +4469,7 @@ export function FoliToolbar({
         name === "equation" ||
         name === "caption" ||
         name === "tableOfFigures" ||
+        name === "tableProperties" ||
         name === "dateTime" ||
         name === "paragraph" ||
         name === "font" ||
@@ -5457,6 +5474,17 @@ export function FoliToolbar({
         {wordDialog?.name === "dateTime" && !disabled && (
           <DateTimeDialog
             editor={editor}
+            onClose={(applied) => {
+              const { restore } = wordDialog;
+              setWordDialog(null);
+              closed(applied, restore);
+            }}
+          />
+        )}
+        {wordDialog?.name === "tableProperties" && !disabled && (
+          <TablePropertiesDialog
+            editor={editor}
+            unit={unit}
             onClose={(applied) => {
               const { restore } = wordDialog;
               setWordDialog(null);

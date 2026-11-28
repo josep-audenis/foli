@@ -8,6 +8,7 @@
  * while tracking.
  */
 import { FoliDocumentError, Fragment, type Node, type NodeType, Slice } from "../model/index.js";
+import type { MeasureJSON } from "../v3/document.js";
 import { attempt } from "./attempt.js";
 import { deleteSelectionKeepingTables } from "./commands.js";
 import { closeHistory } from "./history.js";
@@ -867,6 +868,252 @@ export function setColumnWidth(pos: number, column: number, width: number): Comm
       tr.replace(pos, pos + table.nodeSize, new Slice(Fragment.from(rebuilt), 0, 0));
       // The same shape: the selection stays where it was.
       tr.setSelection(Selection.fromJSON(tr.doc, selection));
+    });
+  };
+}
+
+// ---- Table Properties (36.3) -------------------------------------------------------------------
+
+/** A side's measure (`w:tblCellMar`, `w:tcMar`): twips. */
+type Margins = Partial<Record<"top" | "left" | "bottom" | "right", number>>;
+
+/**
+ * What Word's Table Properties dialog shows for the selection (36.3): the table's, the selected
+ * rows' and the selected cells' properties as their own attributes give them; a value the
+ * selected rows or cells differ in is `undefined` (Word's blank field). Widths are `MeasureJSON`
+ * (twips, or fiftieths of a percent), null for none set.
+ */
+export interface TableProperties {
+  /** Preferred width (`w:tblW`); null: none (auto). */
+  width: MeasureJSON | null;
+  justification: "left" | "center" | "right";
+  /** Indent from left (`w:tblInd`), twips. */
+  indent: number;
+  /** Word's Text wrapping: around for a floating table (`w:tblpPr`, kept as read). */
+  wrapping: "none" | "around";
+  /** The rows' height (`w:trHeight`): null for none (as the text needs). */
+  rowHeight: { value: number; rule: "atLeast" | "exact" } | null | undefined;
+  /** Repeat as header row at the top of each page. */
+  header: boolean | undefined;
+  /** Allow row to break across pages (not `w:cantSplit`). */
+  allowBreak: boolean | undefined;
+  /** The selected columns' width in the grid, twips. */
+  columnWidth: number | undefined;
+  /** The cells' preferred width (`w:tcW`); null: none. */
+  cellWidth: MeasureJSON | null | undefined;
+  verticalAlign: "top" | "center" | "bottom" | undefined;
+  /** The cells' own margins (`w:tcMar`), twips; null: the table's. */
+  cellMargins: Margins | null | undefined;
+  /** Wrap text (not `w:noWrap`). */
+  wrapText: boolean | undefined;
+  /** The table's default cell margins (`w:tblCellMar`, else Word's 0.08 inch left and right). */
+  tableMargins: Required<Margins>;
+  /** The grid's width, twips: what a percent of a cell or the table is reckoned against. */
+  gridWidth: number;
+}
+
+/** What `setTableProperties` changes: any of `TableProperties` (undefined: as it is). */
+export type TablePropertiesChange = Partial<{
+  [K in Exclude<keyof TableProperties, "tableMargins" | "gridWidth" | "wrapping">]: Exclude<
+    TableProperties[K],
+    undefined
+  >;
+}>;
+
+/** The selection's rows and its cells (those a merge covers too), with their positions. */
+function selected(found: Around) {
+  const rows: { node: Node; pos: number }[] = [];
+  const cells: { node: Node; pos: number; column: number; span: number }[] = [];
+  for (let r = found.top; r <= found.bottom; r++) {
+    const pos = rowPos(found.table, found.pos, r);
+    const row = found.table.child(r);
+    rows.push({ node: row, pos });
+    let at = pos + 1;
+    for (const c of placed(row)) {
+      if (c.column + c.span - 1 >= found.left && c.column <= found.right)
+        cells.push({ node: c.cell, pos: at, column: c.column, span: c.span });
+      at += c.cell.nodeSize;
+    }
+  }
+  return { rows, cells };
+}
+
+/** The value all `values` share, else undefined. */
+function shared<T>(values: readonly T[]): T | undefined {
+  const first = JSON.stringify(values[0]);
+  return values.every((v) => JSON.stringify(v) === first) ? values[0] : undefined;
+}
+
+const SIDES = ["top", "left", "bottom", "right"] as const;
+
+/** The Table Properties of the selection's table, rows and cells (null outside a table). */
+export function tablePropertiesAt(state: EditorState): TableProperties | null {
+  const found = around(state);
+  if (!found) return null;
+  const { table } = found;
+  const { rows, cells } = selected(found);
+  const a = table.attrs;
+  const justification = a.justification as string | null;
+  const indent = a.indent as MeasureJSON | null;
+  const ext = a.ext as string | null;
+  const grid = a.grid as number[];
+  return {
+    width:
+      (a.width as MeasureJSON | null)?.type === "auto" ? null : ((a.width as MeasureJSON) ?? null),
+    justification:
+      justification === "center"
+        ? "center"
+        : justification === "right" || justification === "end"
+          ? "right"
+          : "left",
+    indent: indent?.type === "dxa" ? indent.value : 0,
+    wrapping: ext && /<(?:\w+:)?tblpPr\b/.test(ext) ? "around" : "none",
+    rowHeight: shared(
+      rows.map(({ node }) => {
+        const h = node.attrs.height as { value: number; rule?: string } | null;
+        return h && h.rule !== "auto" && h.value > 0
+          ? { value: h.value, rule: h.rule === "exact" ? ("exact" as const) : ("atLeast" as const) }
+          : null;
+      }),
+    ),
+    header: shared(rows.map(({ node }) => node.attrs.header === true)),
+    allowBreak: shared(rows.map(({ node }) => node.attrs.cantSplit !== true)),
+    columnWidth: shared(grid.slice(found.left, found.right + 1)),
+    cellWidth: shared(
+      cells.map(({ node }) => {
+        const w = node.attrs.width as MeasureJSON | null;
+        return w && (w.type === "dxa" || w.type === "pct") ? w : null;
+      }),
+    ),
+    verticalAlign: shared(
+      cells.map(({ node }) => {
+        const v = node.attrs.verticalAlign as string | null;
+        return v === "center" || v === "bottom" ? v : ("top" as const);
+      }),
+    ),
+    cellMargins: shared(
+      cells.map(({ node }) => {
+        const m = node.attrs.margins as Record<string, MeasureJSON> | null;
+        if (!m) return null;
+        const out: Margins = {};
+        for (const side of SIDES) {
+          const v = m[side] ?? m[side === "left" ? "start" : side === "right" ? "end" : side];
+          if (v?.type === "dxa") out[side] = v.value;
+        }
+        return out;
+      }),
+    ),
+    wrapText: shared(cells.map(({ node }) => node.attrs.noWrap !== true)),
+    tableMargins: (() => {
+      const m = (a.cellMargins ?? {}) as Record<string, MeasureJSON | undefined>;
+      const side = (s: string, alt: string, fallback: number) => {
+        const v = m[s] ?? m[alt];
+        return v?.type === "dxa" ? v.value : fallback;
+      };
+      return {
+        top: side("top", "top", 0),
+        left: side("left", "start", 108),
+        bottom: side("bottom", "bottom", 0),
+        right: side("right", "end", 108),
+      };
+    })(),
+    gridWidth: grid.reduce((x, y) => x + y, 0),
+  };
+}
+
+/**
+ * Word's Table Properties (36.3): sets the table's preferred width, alignment and indent, the
+ * selected rows' height, header and break, the selected columns' width (the grid, the cells over
+ * them and a table width in twips following), and the selected cells' preferred width, vertical
+ * alignment, margins and wrapping, in one undo step. While tracking, each is a tracked formatting
+ * change of its table, row or cell, but a column's width (not recorded: refused).
+ */
+export function setTableProperties(change: TablePropertiesChange): Command {
+  return (state, dispatch) => {
+    const found = around(state);
+    if (!found) return false;
+    const { table, pos } = found;
+    if (change.columnWidth !== undefined) {
+      if (tracking(state) || !Number.isFinite(change.columnWidth)) return false;
+      // A table without a grid for those columns (widths left to Word): none to set.
+      if ((table.attrs.grid as number[]).length <= found.right) return false;
+    }
+    const { rows, cells } = selected(found);
+    const twips = (v: number) => Math.min(Math.max(Math.round(v), 0), MAX_TWIPS);
+    return apply(state, dispatch, (tr) => {
+      const t: Record<string, unknown> = { ...table.attrs };
+      if (change.width !== undefined) t.width = change.width;
+      if (change.justification !== undefined)
+        t.justification = change.justification === "left" ? null : change.justification;
+      if (change.indent !== undefined)
+        // Word's indent may be negative (older files' -108 hangs the cell text in the margin).
+        t.indent = change.indent
+          ? {
+              value: Math.min(Math.max(Math.round(change.indent), -MAX_TWIPS), MAX_TWIPS),
+              type: "dxa",
+            }
+          : null;
+      let grid = table.attrs.grid as number[];
+      if (change.columnWidth !== undefined && grid.length > found.right) {
+        const width = Math.max(twips(change.columnWidth), MIN_COLUMN);
+        const before = grid.slice(found.left, found.right + 1).reduce((x, y) => x + y, 0);
+        grid = grid.map((w, i) => (i >= found.left && i <= found.right ? width : w));
+        t.grid = grid;
+        t.gridExt = null;
+        const tableWidth = table.attrs.width as MeasureJSON | null;
+        if (tableWidth?.type === "dxa" && change.width === undefined)
+          t.width = {
+            value: twips(tableWidth.value + width * (found.right - found.left + 1) - before),
+            type: "dxa",
+          };
+      }
+      tr.setNodeMarkup(pos, table.type, t);
+      for (const { node, pos: at } of rows) {
+        const r: Record<string, unknown> = { ...node.attrs };
+        if (change.rowHeight !== undefined)
+          r.height = change.rowHeight
+            ? { value: Math.max(twips(change.rowHeight.value), 1), rule: change.rowHeight.rule }
+            : null;
+        if (change.allowBreak !== undefined) r.cantSplit = change.allowBreak ? null : true;
+        tr.setNodeMarkup(at, node.type, r);
+      }
+      // Header rows are a run from the table's top (as toggleHeaderRow sets them).
+      if (change.header !== undefined)
+        for (let i = 0; i < table.childCount; i++) {
+          const row = tr.doc.nodeAt(rowPos(tr.doc.nodeAt(pos) as Node, pos, i)) as Node;
+          const was = row.attrs.header === true;
+          const value = change.header ? i <= found.bottom || was : i >= found.top ? false : was;
+          if (value !== was)
+            tr.setNodeMarkup(rowPos(tr.doc.nodeAt(pos) as Node, pos, i), row.type, {
+              ...row.attrs,
+              header: value || null,
+            });
+        }
+      // A column's width: every cell over the columns changed follows the grid, in every row.
+      if (change.columnWidth !== undefined)
+        for (const g of gridOf(tr.doc.nodeAt(pos) as Node, pos))
+          if (g.column + g.span - 1 >= found.left && g.column <= found.right) {
+            const node = tr.doc.nodeAt(g.pos) as Node;
+            tr.setNodeMarkup(g.pos, node.type, widthFor(node.attrs, grid, g.column, g.span));
+          }
+      for (const { pos: at } of cells) {
+        const node = tr.doc.nodeAt(at) as Node;
+        const c: Record<string, unknown> = { ...node.attrs };
+        if (change.cellWidth !== undefined) c.width = change.cellWidth;
+        if (change.verticalAlign !== undefined)
+          c.verticalAlign = change.verticalAlign === "top" ? null : change.verticalAlign;
+        if (change.cellMargins !== undefined)
+          c.margins = change.cellMargins
+            ? Object.fromEntries(
+                Object.entries(change.cellMargins).map(([side, v]) => [
+                  side,
+                  { value: twips(v as number), type: "dxa" },
+                ]),
+              )
+            : null;
+        if (change.wrapText !== undefined) c.noWrap = change.wrapText ? null : true;
+        tr.setNodeMarkup(at, node.type, c);
+      }
     });
   };
 }

@@ -58,8 +58,8 @@ import { formatLength, type LengthUnit, parseLength } from "./units.js";
 /** The toolbar's unit (`FoliToolbarProps.units`), for its custom items. @internal */
 export const UnitContext = createContext<LengthUnit>("in");
 
-/** A checkbox that can show mixed (null): a click turns it on, then off and on again. */
-function TriCheck({
+/** A checkbox that can show mixed (null): a click turns it on, then off and on again. @internal */
+export function TriCheck({
   id,
   label,
   value,

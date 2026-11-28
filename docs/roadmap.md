@@ -47,7 +47,7 @@ place that says what is in progress; check it before starting work.
 | 33 Text boxes & layout        | In review                | `phase-33/textboxes`      | 33.1–33.6 merged (#343–#349); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
-| 36 Tables as Word's           | In progress              | `phase-36/tables`         | 36.1 merged (#367); 36.2 in review                                                                                                                                                            |
+| 36 Tables as Word's           | In progress              | `phase-36/tables`         | 36.1–36.2 merged (#367, #368); 36.3 in review                                                                                                                                                 |
 | 37 File tab & views           | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5028,8 +5028,17 @@ column widths by dragging a border or the dialog; Table Design and Table Layout 
   `tablestyles.test.ts` (docx: each style against Word's, round trip, schema 13),
   `tablecommands.test.ts`, `tables.spec.ts` (gallery by pointer and keyboard, options, undo, axe;
   three engines).
-- [ ] 36.3 Table Properties dialog: table (width, alignment, indent, text wrapping), row (height
+- [x] 36.3 Table Properties dialog: table (width, alignment, indent, text wrapping), row (height
   and rule, header row, allow break), column (width), cell (width, vertical alignment, margins).
+  Built: core's `setTableProperties(change)` and `tablePropertiesAt(state)` (the selection's
+  table, rows, columns and cells; mixed values blank; one undo step; tracked as formatting
+  changes, a column's width refused while tracking); React's Table Properties dialog
+  (`TableDialogs.tsx`, Table Layout ▸ Table ▸ Properties and the Table menu's Table properties…:
+  Table, Row, Column and Cell tabs as Word's, a value out of range marked, said and focused on its
+  tab); text wrapping shown, not set (a floating table is kept as read). Also (Phase 35's open
+  point): Insert Caption on selected cells offers Table, above the table (core already put it
+  there). `tablecommands.test.ts`, `tablestyles.test.ts` (docx: Word's elements written and read
+  back), `tables.spec.ts` (dialog, undo, error, caption, axe; three engines).
 - [ ] 36.4 AutoFit (contents, window, fixed), Distribute Rows and Columns, row heights by
   dragging a row's bottom border, the whole table by its corner handle.
 - [ ] 36.5 Borders for cells: Borders menu and Border Painter (style, width, color), Shading

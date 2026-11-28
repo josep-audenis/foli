@@ -155,3 +155,115 @@ test.describe("Table Design ▸ Table Styles and Table Style Options (36.2)", ()
     expect(await style(page)).toBe("Plain Table 1");
   });
 });
+
+test.describe("Table Properties (36.3)", () => {
+  /** A 3x3 table at the document's start from Insert ▸ Table, the caret in its first cell. */
+  async function withTable(page: Page) {
+    await open(page);
+    await page.getByRole("tab", { name: "Insert" }).click();
+    await page.evaluate(() => window.foliEdit.editor.select(1));
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("menuitem", { name: "3x3 Table" }).click();
+  }
+  const attrs = (page: Page) =>
+    page.evaluate(() => {
+      const table = window.foliEdit.editor.state.doc.child(0);
+      return {
+        table: table.attrs,
+        row: table.child(0).attrs,
+        cell: table.child(0).child(0).attrs,
+      };
+    });
+
+  test("the dialog sets the table, row and cell, in one undo step; axe", async ({ page }) => {
+    test.slow(); // axe takes several seconds per run in Firefox
+    await withTable(page);
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "Properties" }).click();
+    const dialog = page.getByRole("dialog", { name: "Table Properties" });
+    await expect(dialog).toBeVisible();
+    expect(await axe(page, ".foli-table-properties-dialog")).toEqual([]);
+    await dialog.getByRole("radio", { name: "Center" }).first().check();
+    await dialog.getByRole("tab", { name: "Row" }).click();
+    await dialog.getByRole("checkbox", { name: "Specify height" }).check();
+    await dialog.getByRole("textbox", { name: "Specify height" }).fill('0.5"');
+    await dialog.getByLabel("Row height is").selectOption("exact");
+    await dialog.getByRole("checkbox", { name: "Allow row to break across pages" }).uncheck();
+    await dialog.getByRole("tab", { name: "Cell" }).click();
+    expect(await axe(page, ".foli-table-properties-dialog")).toEqual([]);
+    await dialog.getByRole("radio", { name: "Bottom" }).check();
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await expect(dialog).toHaveCount(0);
+    const after = await attrs(page);
+    expect(after.table.justification).toBe("center");
+    expect(after.row).toMatchObject({ height: { value: 720, rule: "exact" }, cantSplit: true });
+    expect(after.cell.verticalAlign).toBe("bottom");
+    expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+    await page.keyboard.press("ControlOrMeta+z");
+    const undone = await attrs(page);
+    expect(undone.table.justification ?? null).toBe(null);
+    expect(undone.row.height ?? null).toBe(null);
+    expect(undone.cell.verticalAlign ?? null).toBe(null);
+  });
+
+  test("OK with nothing changed changes nothing (the boxes' rounding is no change)", async ({
+    page,
+  }) => {
+    await withTable(page);
+    const before = await page.evaluate(() => JSON.stringify(window.foliEdit.editor.getDocument()));
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "Properties" }).click();
+    const dialog = page.getByRole("dialog", { name: "Table Properties" });
+    await dialog.getByRole("tab", { name: "Cell" }).click();
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify(window.foliEdit.editor.getDocument()))).toBe(
+      before,
+    );
+  });
+
+  test("a value out of range is marked and said, on its tab", async ({ page }) => {
+    await withTable(page);
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "Properties" }).click();
+    const dialog = page.getByRole("dialog", { name: "Table Properties" });
+    await dialog.getByRole("tab", { name: "Column" }).click();
+    await dialog.getByRole("textbox", { name: "Column width" }).fill("99 cm");
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Column width");
+    await expect(dialog.getByRole("textbox", { name: "Column width" })).toBeFocused();
+    await expect(dialog.getByRole("textbox", { name: "Column width" })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("Insert Caption on selected cells offers Table, above the table (35's open point)", async ({
+    page,
+  }) => {
+    await withTable(page);
+    const first = page.locator("#editor td").nth(0);
+    const second = page.locator("#editor td").nth(1);
+    await first.click();
+    const a = await first.boundingBox();
+    const b = await second.boundingBox();
+    if (!a || !b) throw new Error("no cells");
+    await page.mouse.move(a.x + 5, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.getByRole("tab", { name: "References" }).click();
+    await page.getByRole("button", { name: "Insert Caption" }).click();
+    const dialog = page.getByRole("dialog", { name: "Caption" });
+    await expect(dialog.getByLabel("Label", { exact: true })).toHaveValue("Table");
+    await expect(dialog.getByLabel("Position", { exact: true })).toHaveValue("above");
+    await dialog.getByRole("button", { name: "OK" }).click();
+    const kinds = await page.evaluate(() => {
+      const { doc } = window.foliEdit.editor.state;
+      return [doc.child(0).type.name, doc.child(0).textContent, doc.child(1).type.name];
+    });
+    expect(kinds).toEqual(["paragraph", "Table 1", "table"]);
+  });
+});
