@@ -348,6 +348,11 @@ export interface FoliToolbarProps {
    */
   keyTips?: boolean | undefined;
   /**
+   * Not shown (Word's Focus, 37.6): its dialogs and the requests it answers (`openDialog`, the
+   * link editor) still work; no KeyTips.
+   */
+  hidden?: boolean | undefined;
+  /**
    * The pages' zoom, for the View tab's Zoom group (37.6: 100%, One Page, Multiple Pages, Page
    * Width): `FoliEditor` gives its own. Without it those buttons are disabled.
    */
@@ -2850,10 +2855,10 @@ const RIBBON_ITEMS: readonly Item[] = [
     command: toggleRuler,
   },
   // View ▸ Views (37.6): the editor's layout (`viewLayout`), Focus and the window full screen.
-  layoutItem({ key: "readMode", label: "Read Mode", layout: "read" }),
-  layoutItem({ key: "printLayout", label: "Print Layout", layout: "print" }),
-  layoutItem({ key: "webLayout", label: "Web Layout", layout: "web" }),
-  layoutItem({ key: "outlineView", label: "Outline", layout: "outline" }),
+  { ...layoutItem({ key: "readMode", label: "Read Mode", layout: "read" }), keyTip: "F" },
+  { ...layoutItem({ key: "printLayout", label: "Print Layout", layout: "print" }), keyTip: "P" },
+  { ...layoutItem({ key: "webLayout", label: "Web Layout", layout: "web" }), keyTip: "L" },
+  { ...layoutItem({ key: "outlineView", label: "Outline", layout: "outline" }), keyTip: "U" },
   {
     key: "focusMode",
     label: "Focus",
@@ -2866,7 +2871,7 @@ const RIBBON_ITEMS: readonly Item[] = [
   { key: "zoom100", label: "100%", render: ZoomFullButton },
   { key: "onePage", label: "One Page", render: OnePageButton },
   { key: "multiplePages", label: "Multiple Pages", render: MultiplePagesButton },
-  { key: "pageWidth", label: "Page Width", render: PageWidthButton },
+  { key: "pageWidth", label: "Page Width", render: PageWidthButton, keyTip: "I" },
   {
     key: "styleGallery",
     label: "Styles",
@@ -4009,6 +4014,7 @@ export function FoliToolbar({
   keyTips = true,
   backstage,
   zoom,
+  hidden = false,
   overflow = "wrap",
   messages,
 }: FoliToolbarProps) {
@@ -4902,7 +4908,7 @@ export function FoliToolbar({
   };
   const showTabNow = useRef(showTab);
   showTabNow.current = showTab;
-  const useTips = hasRibbon && keyTips;
+  const useTips = hasRibbon && keyTips && !hidden;
   useEffect(() => {
     if (!useTips) return;
     // Alt pressed and released with nothing between: armed by its keydown.
@@ -5033,6 +5039,7 @@ export function FoliToolbar({
       // biome-ignore lint/a11y/noStaticElementInteractions: it only notes whether the focus is inside.
       <div
         ref={ribbon}
+        hidden={hidden || undefined}
         className={[
           "foli-ribbon",
           collapsed && "foli-ribbon-collapsed",
@@ -5240,6 +5247,7 @@ export function FoliToolbar({
               role="toolbar"
               aria-label={label}
               ref={bar}
+              hidden={(hidden && !tabs) || undefined}
               // With tabs, `className` is the ribbon's.
               className={[
                 "foli-toolbar",

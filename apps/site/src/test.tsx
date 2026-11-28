@@ -149,6 +149,7 @@ function Try() {
       return;
     }
     if (!exported) return;
+    setSaved(null);
     const [extension, type] =
       format === "html"
         ? ["html", "text/html"]

@@ -99,12 +99,27 @@ test("the View tab's Views and Zoom: layouts, Focus, pages side by side, page wi
   await tab(page, "View").click();
   await button(page, "100%").click();
   await expect(page.getByRole("group", { name: "Status bar" }).getByText("100%")).toBeVisible();
-  // Focus: the document alone, Escape back.
+  // Web Layout: the pages' zooms do not apply.
   await tab(page, "View").click();
-  await button(page, "Focus").click();
-  await expect(page.getByRole("toolbar", { name: "Formatting" })).toHaveCount(0);
+  await button(page, "Web Layout").click();
+  await tab(page, "View").click();
+  await expect(button(page, "One Page")).toHaveAttribute("aria-disabled", "true");
+  await button(page, "Print Layout").click();
+  // Focus from the keyboard: the document alone, with the focus; Ctrl+D still opens Font.
+  await tab(page, "View").click();
+  await button(page, "Focus").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Leave Focus" })).toBeVisible();
+  await expect(content).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(page.getByRole("dialog", { name: "Font" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Font" })).toHaveCount(0);
   await axe(page);
+  await content.focus();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
+  // Back on the View tab it was left from.
+  await expect(tab(page, "View")).toHaveAttribute("aria-selected", "true");
 });

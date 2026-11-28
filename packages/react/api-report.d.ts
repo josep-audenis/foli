@@ -640,6 +640,11 @@ export interface FoliToolbarProps {
      */
     keyTips?: boolean | undefined;
     /**
+     * Not shown (Word's Focus, 37.6): its dialogs and the requests it answers (`openDialog`, the
+     * link editor) still work; no KeyTips.
+     */
+    hidden?: boolean | undefined;
+    /**
      * The pages' zoom, for the View tab's Zoom group (37.6: 100%, One Page, Multiple Pages, Page
      * Width): `FoliEditor` gives its own. Without it those buttons are disabled.
      */
@@ -974,7 +979,7 @@ export declare const selectionInTable: (state: EditorState) => boolean;
  * `FoliEditor`'s `toolbar`); a tab, a group or an item is left out or added as with any tabs.
  */
 export declare const wordRibbonTabs: readonly ToolbarTab[];
-export declare function FoliToolbar({ editor: given, disabled, commentOnly, onClickCommand: givenClickCommand, label: givenLabel, className, comments, localFonts, units, upload, items: givenGroups, tabs: allTabs, tab: givenTab, defaultTab, onTabChange, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, keyTips, backstage, zoom, overflow, messages, }: FoliToolbarProps): import("react").JSX.Element;
+export declare function FoliToolbar({ editor: given, disabled, commentOnly, onClickCommand: givenClickCommand, label: givenLabel, className, comments, localFonts, units, upload, items: givenGroups, tabs: allTabs, tab: givenTab, defaultTab, onTabChange, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, keyTips, backstage, zoom, hidden, overflow, messages, }: FoliToolbarProps): import("react").JSX.Element;
 export {};
 
 // InsertDialogs.d.ts

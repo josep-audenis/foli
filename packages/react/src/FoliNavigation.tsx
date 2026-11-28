@@ -950,8 +950,11 @@ function OutlinePanel({ body, onClose }: { body: Editor; onClose(): void }) {
   });
   const onKeyDown = (event: KeyboardEvent) => {
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
-    if (event.key === "Escape") onClose();
-    else if (step) {
+    if (event.key === "Escape") {
+      // Its own: not Focus's too (37.6).
+      event.preventDefault();
+      onClose();
+    } else if (step) {
       const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
       const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
       buttons[Math.max(0, Math.min(at + step, buttons.length - 1))]?.focus();

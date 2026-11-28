@@ -2,8 +2,9 @@
  * Word's View tab (37.6): Full Screen and the Zoom group's buttons, custom items because what
  * they change is the app's (the window, the zoom), not the document.
  */
-import { setPagesSideBySide } from "@folijs/core";
+import { type EditorState, setPagesSideBySide, viewLayout } from "@folijs/core";
 import { createContext, useContext, useEffect, useState } from "react";
+import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 
@@ -64,22 +65,28 @@ function ViewButton({
   );
 }
 
-/** Whether the page is shown full screen (the Fullscreen API), followed. */
-function useFullScreen(): boolean {
-  const [on, setOn] = useState(false);
+/**
+ * Whether the page is shown full screen (the Fullscreen API: the page itself, not a video in it),
+ * followed, and whether it can be (read once mounted: the server knows neither).
+ */
+function useFullScreen(): { on: boolean; can: boolean } {
+  const [state, setState] = useState({ on: false, can: false });
   useEffect(() => {
-    const update = () => setOn(!!document.fullscreenElement);
+    const update = () =>
+      setState({
+        on: document.fullscreenElement === document.documentElement,
+        can: document.fullscreenEnabled === true,
+      });
     update();
     document.addEventListener("fullscreenchange", update);
     return () => document.removeEventListener("fullscreenchange", update);
   }, []);
-  return on;
+  return state;
 }
 
 /** View ▸ Full Screen: the page full screen (the browser's), or back. @internal */
 export function FullScreenButton(props: ToolbarCustomProps) {
-  const on = useFullScreen();
-  const can = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
+  const { on, can } = useFullScreen();
   return (
     <ViewButton
       props={props}
@@ -109,6 +116,8 @@ export function ZoomFullButton(props: ToolbarCustomProps) {
   );
 }
 
+const printLayoutOf = (state: EditorState) => viewLayout(state) === "print";
+
 /** View ▸ Zoom ▸ One Page, Multiple Pages, Page Width: the zoom and the pages' arrangement. */
 function ZoomFitButton({
   props,
@@ -119,6 +128,8 @@ function ZoomFitButton({
 }) {
   const zoom = useContext(ZoomContext);
   const fit = zoom?.fit;
+  // The pages' zooms: Word's are for Print Layout only.
+  const paged = useEditorState(printLayoutOf, { editor: props.editor });
   const label =
     kind === "page"
       ? tr("One Page")
@@ -130,13 +141,18 @@ function ZoomFitButton({
       props={props}
       className={`foli-toolbar-zoom-${kind}`}
       label={label}
-      enabled={!!zoom && !!fit}
+      enabled={!!zoom && !!fit && paged}
       onClick={() => {
         if (!zoom || !fit) return;
         props.editor.run(setPagesSideBySide(kind === "multiple"));
         // Two pages a row: half the width that fits one (the gap between them taken off).
+        // Multiple Pages: two a row, each whole on the screen.
         const next =
-          kind === "width" ? fit("width") : kind === "page" ? fit("page") : fit("width") * 0.48;
+          kind === "width"
+            ? fit("width")
+            : kind === "page"
+              ? fit("page")
+              : Math.min(fit("width") * 0.48, fit("page"));
         zoom.onChange(Math.max(0.1, Math.min(5, Math.round(next * 100) / 100)));
       }}
     />
