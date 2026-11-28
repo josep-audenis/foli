@@ -22,7 +22,7 @@ const marked = Object.fromEntries(
 
 /** Boxes whose entries are the document's (styles, fonts, table styles) or numbers. */
 const DATA = [".foli-toolbar-style", ".foli-toolbar-font", ".foli-toolbar-size"]
-  .concat([".foli-toolbar-lineSpacing", ".foli-toolbar-tableStyle"])
+  .concat([".foli-toolbar-lineSpacing", ".foli-toolbar-tableStyle", ".foli-table-gallery"])
   .join(", ");
 
 /** The text shown and announced on the page that is not a marked message. */

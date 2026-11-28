@@ -531,7 +531,13 @@ An empty `tabs` shows `items`.
 Home (Undo, Font, Paragraph, Styles, Editing), Insert (Pages, Tables, Illustrations, Links,
 Header & Footer, Text), Layout (Page Setup, Paragraph), References (Table of Contents,
 Footnotes, Captions), Review (Comments, Tracking, Changes) and View (Show), each group
-captioned; then the tabs of the selection: Table Design and Table Layout while it is in a table
+captioned; then the tabs of the selection: Table Design (Table Style Options: six toggles,
+`toolbarItems.styleHeaderRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`,
+`bandedColumns`; Table Styles: `toolbarItems.tableStyleGallery`, a listbox of the document's own
+table styles and Word's 105, each drawn on a five by five sample with the table's options, named
+as Word names it, "Grid Table 4 - Accent 1", Up and Down to move, Enter or a click to apply,
+Alt+Down or its arrow to show them all; Shading) and Table Layout (Repeat Header Rows in its
+Data group) while it is in a table
 (`selectionInTable(state)`), Picture Format while a picture is selected (`selectedPicture` of
 `@folijs/core`). An item is in more than one tab where Word has it so (indents, line spacing,
 cross-reference).
@@ -1201,7 +1207,13 @@ Tables (on the table around the selection: a cell selection's rectangle, or the 
 a table would go),
 `insertRow(dir)`, `deleteRows`, `insertColumn(dir)`, `deleteColumns`, `deleteTable`,
 `mergeCells`, `splitCell`, `toggleHeaderRow` (`isHeaderRow(state)`), `setTableStyle(name |
-null)` (`tableStyles(state)`, `tableStyleAt(state)`), `setCellShading(fill | null)` (`RRGGBB`),
+null)` (`tableStyles(state)`, `tableStyleAt(state)`; any of Word's 105 gallery styles by its name
+as `styles.xml` has it, "Grid Table 4 Accent 1", added made for the document's theme, 36.2:
+`tableStyleGallery()` lists them in Word's order with their family and accent),
+`setTableStyleOptions(change)` and `tableStyleOptions(state)` (Table Design's Table Style
+Options, `headerRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`, `bandedColumns`:
+the table's `look`, `w:tblLook`; a new table has Word's, header row, first column and banded
+rows), `setCellShading(fill | null)` (`RRGGBB`),
 `setColumnWidth(tablePos, column, twips)` (`columnAt(state)`: the selection's column, its table
 and width, 19.4); `CellSelection`, `extendCellSelection(axis, dir)`,
 `goToCell(dir)`, `goToCellVertically(dir)`, `cellsAsTable(selection)`, `pasteCells(tr, table)`.

@@ -60,7 +60,8 @@ const vmlDocx = () =>
 describe("text boxes (Phase 33)", () => {
   it("reads the corpus's text boxes as stories in floating anchors (11)", async () => {
     const { document, report } = await importDocx(corpus("11-text-box-flyer.docx"));
-    expect(document.schemaVersion).toBe(10);
+    // 10 for text boxes; 13 for Word's theme tints on its borders and shading (ADR-0019).
+    expect(document.schemaVersion).toBe(13);
     const found = boxes(document);
     expect(found.map((b) => b.alt)).toEqual([
       "Programme box",

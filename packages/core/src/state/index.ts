@@ -356,8 +356,11 @@ export {
   setCellShading,
   setColumnWidth,
   setTableStyle,
+  setTableStyleOptions,
   splitCell,
+  type TableStyleOptions,
   tableStyleAt,
+  tableStyleOptions,
   tableStyles,
   toggleHeaderRow,
 } from "./tablecommands.js";
@@ -370,6 +373,7 @@ export {
   keepTablesApart,
   pasteCells,
 } from "./tables.js";
+export { tableStyleGallery } from "./tablestyles.js";
 export {
   type InsertTextBoxOptions,
   insertTextBox,

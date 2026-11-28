@@ -18,6 +18,7 @@ and compares them; `src/formats.test.ts` (docx) takes them through `.docx` too.
 | `v10-11-text-box-flyer.json`             |     10 | (Phase 33) | The corpus's 11 as Phase 33's `@folijs/docx` read it: text boxes in the body and a header      |
 | `v11-12-shapes-poster.json`              |     11 | (Phase 34) | The corpus's 12 as Phase 34's `@folijs/docx` read it: shapes, lines, a freeform, a header line |
 | `v12-13-equations.json`                  |     12 | (Phase 35) | The corpus's 13 as Phase 35's `@folijs/docx` read it: ten display equations and an inline one  |
+| `v13-06-price-schedule.json`             |     13 | (Phase 36) | The corpus's 06 as Phase 36's `@folijs/docx` read it: Word's table style with its theme tints  |
 
 `migrated/v1.json` and `migrated/v2.json` are what 1.x saves from the v1 and v2 fixtures (the
 migration to Word's model), reviewed when recorded in 12.11: a change to them is a change to

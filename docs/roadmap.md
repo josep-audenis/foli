@@ -47,7 +47,7 @@ place that says what is in progress; check it before starting work.
 | 33 Text boxes & layout        | In review                | `phase-33/textboxes`      | 33.1–33.6 merged (#343–#349); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
-| 36 Tables as Word's           | In progress              | `phase-36/tables`         | 36.1 in review                                                                                                                                                                                |
+| 36 Tables as Word's           | In progress              | `phase-36/tables`         | 36.1 merged (#367); 36.2 in review                                                                                                                                                            |
 | 37 File tab & views           | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5010,9 +5010,24 @@ column widths by dragging a border or the dialog; Table Design and Table Layout 
   break disabled there, the agent's insert refused saying where one goes), where the document
   then failed `parseDocument`. `word-toolbar.test.tsx`, `tablecommands.test.ts`,
   `tables.spec.ts` (pointer, drag, keyboard, undo, axe; three engines).
-- [ ] 36.2 Table Styles gallery with previews (each style drawn on a sample), and Table Style
+- [x] 36.2 Table Styles gallery with previews (each style drawn on a sample), and Table Style
   Options (header row, total row, banded rows, first and last column, banded columns:
-  `tblLook`).
+  `tblLook`). Built (ADR-0019, schema 13): Word 16's 105 gallery styles from its own definitions
+  (`scripts/corpus/table-styles-word.ps1` writes them, `scripts/corpus/table-styles.mjs` makes
+  core's 25 templates, `corpus/reference/word/table-styles/`), each made for the document's theme
+  by `setTableStyle(name)` (`tableStyleGallery()` lists them; Word's tints within one level per
+  channel); borders' and shadings' theme tints and shades in the model, read and written by
+  `@folijs/docx`, and a new table style written with its conditional formats; core's
+  `setTableStyleOptions`/`tableStyleOptions` (one undo step; tracked as a table formatting change),
+  a new table with Word's options; React's Table Design: Table Style Options (six toggles) and the
+  Table Styles gallery (`toolbarItems.tableStyleGallery`, each style drawn on a five by five
+  sample from its resolved formats with the table's options, named as Word's), Repeat Header Rows
+  moved to Table Layout ▸ Data. Visual compare against Word (`tablestyles.word.ts`): each of the
+  105 tables Foli draws against Word's PDF of it by ink, tolerance 0.65 (2026-11-28: lowest 0.695,
+  mean 0.929; the colors and borders match, Foli's rows are about a pixel taller than Word's).
+  `tablestyles.test.ts` (docx: each style against Word's, round trip, schema 13),
+  `tablecommands.test.ts`, `tables.spec.ts` (gallery by pointer and keyboard, options, undo, axe;
+  three engines).
 - [ ] 36.3 Table Properties dialog: table (width, alignment, indent, text wrapping), row (height
   and rule, header row, allow break), column (width), cell (width, vertical alignment, margins).
 - [ ] 36.4 AutoFit (contents, window, fixed), Distribute Rows and Columns, row heights by

@@ -100,6 +100,24 @@ could not be measured, keeping that document's earlier JSON. Regenerate the comm
 the corpus changes or Word updates (the `word` field), and delete the JSON of a document removed
 from the corpus.
 
+## Word's table styles (`reference/word/table-styles/`)
+
+Word 16's table style gallery (Phase 36, ADR-0019), written by Word itself:
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts/corpus/table-styles-word.ps1 -Out corpus/reference/word/table-styles
+node scripts/corpus/table-styles.mjs corpus/reference/word/table-styles
+```
+
+`table-styles.docx` has one table per style of Word's gallery (105: Table Grid, Grid Table Light,
+the Plain, Grid and List Tables; a header row, five rows and a total row of five cells, every
+Table Style Option on), each on its own page; `table-styles.pdf` is Word's PDF of it and
+`table-styles.json` the styles in Word's order. `table-styles.mjs` turns the definitions into
+core's templates (`packages/core/src/state/tablegallery.ts`; `--check` says whether it is up to
+date); `packages/docx/src/tablestyles.test.ts` checks each style core makes against Word's, and
+`apps/playground/word/tablestyles.word.ts` (`pnpm corpus:pages`) compares each table Foli draws
+with Word's PDF by ink. Written 2026-11-28 by Word 16.0 with Office's 2023 theme.
+
 ## Checking Foli's writing with Word
 
 `scripts/corpus/rewrite-corpus.mjs` (after `pnpm build`) writes each document back through

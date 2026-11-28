@@ -25,6 +25,7 @@ export {
   type RowPropertiesJSON,
   SCHEMA_VERSION,
   type SectionJSON,
+  type ShadingJSON,
   type StoryJSON,
   type StyleJSON,
   TABLE_CONDITIONS,

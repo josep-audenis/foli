@@ -26,8 +26,10 @@ import {
   setCellShading,
   setColumnWidth,
   setTableStyle,
+  setTableStyleOptions,
   splitCell,
   tableStyleAt,
+  tableStyleOptions,
   tableStyles,
   toggleHeaderRow,
 } from "./tablecommands.js";
@@ -884,5 +886,62 @@ describe("breaks in a cell (35.6's finding)", () => {
     select(editor, inside(editor, "after", 2));
     expect(editor.run(insertPageBreak)).toBe(true);
     expect(() => valid(editor)).not.toThrow();
+  });
+});
+
+describe("Table Style Options and Word's styles (36.2)", () => {
+  it("gives a new table Word's options and turns each on or off in one undo step", () => {
+    const editor = editorOf([p("x")]);
+    select(editor, 1);
+    expect(editor.run(insertTable(2, 2))).toBe(true);
+    expect(tableStyleOptions(editor.state)).toEqual({
+      headerRow: true,
+      totalRow: false,
+      bandedRows: true,
+      firstColumn: true,
+      lastColumn: false,
+      bandedColumns: false,
+    });
+    expect(editor.run(setTableStyleOptions({ totalRow: true, bandedRows: false }))).toBe(true);
+    const table = editor.getDocument().content.content?.find((b) => b.type === "table");
+    expect(table?.attrs?.look).toEqual({
+      firstRow: true,
+      lastRow: true,
+      firstColumn: true,
+      lastColumn: false,
+      noHBand: true,
+      noVBand: true,
+    });
+    editor.commands.undo();
+    expect(tableStyleOptions(editor.state)?.totalRow).toBe(false);
+    select(editor, inside(editor, "x"));
+    expect(tableStyleOptions(editor.state)).toBe(null);
+    expect(setTableStyleOptions({ totalRow: true })(editor.state)).toBe(false);
+  });
+
+  it("adds any of Word's gallery styles by its name, in one undo step", () => {
+    const editor = editorOf([p("x")]);
+    select(editor, 1);
+    editor.run(insertTable(2, 2));
+    expect(editor.run(setTableStyle("Grid Table 5 Dark Accent 3"))).toBe(true);
+    expect(tableStyleAt(editor.state)).toBe("Grid Table 5 Dark Accent 3");
+    const style = editor.getDocument().styles.find((s) => s.name === "Grid Table 5 Dark Accent 3");
+    expect(style?.id).toBe("GridTable5Dark-Accent3");
+    expect(style?.conditions?.some((c) => c.type === "firstRow")).toBe(true);
+    expect(() => valid(editor)).not.toThrow();
+    editor.commands.undo();
+    expect(tableStyleAt(editor.state)).toBe("Table Grid");
+    expect(editor.run(setTableStyle("Grid Table 99"))).toBe(false);
+    // Names match without case, as Word's do: the style gets Word's own name.
+    expect(editor.run(setTableStyle("list table 3 accent 2"))).toBe(true);
+    expect(tableStyleAt(editor.state)).toBe("List Table 3 Accent 2");
+  });
+
+  it("is a tracked formatting change of the table while tracking", () => {
+    const editor = editorOf([TABLE, p("after")], true);
+    select(editor, inside(editor, "a1"));
+    expect(editor.run(setTableStyleOptions({ headerRow: true }))).toBe(true);
+    const table = editor.getDocument().content.content?.[0];
+    expect(table?.attrs?.formatChange).toBeTruthy();
   });
 });

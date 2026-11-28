@@ -14,6 +14,7 @@ import type {
   NumberingLevelJSON,
   StoryJSON,
   StyleJSON,
+  TableConditionJSON,
 } from "@folijs/core";
 import { attr, child, integer, isW, W, W15 } from "../import/ooxml.js";
 import {
@@ -218,15 +219,16 @@ function styleXml(style: StyleJSON, ns: Namespaces): string {
   }
   if (reread && same(normalizeStyle(style), normalizeStyle(reread))) return style.ext as string;
   // A table style read from the file has its parts written as read (`w:tblPr`… kept): a change
-  // would be lost. A new one (Word's Table Grid, added by a command) is written from the model,
-  // without conditional formats.
-  for (const key of o ? TABLE_STYLE_KEYS : (["conditions"] as const)) {
-    if (!same(style[key], reread?.[key])) {
-      throw new DocxError(
-        `Style ${style.id}: a changed table style (${key}) cannot be exported yet`,
-      );
+  // would be lost. A new one (Word's, added by a command: ADR-0019) is written from the model,
+  // its conditional formats too.
+  if (o)
+    for (const key of TABLE_STYLE_KEYS) {
+      if (!same(style[key], reread?.[key])) {
+        throw new DocxError(
+          `Style ${style.id}: a changed table style (${key}) cannot be exported yet`,
+        );
+      }
     }
-  }
   const generated = new Map<string, string>([
     ["name", val("name", style.name)],
     ["basedOn", val("basedOn", style.basedOn)],
@@ -249,6 +251,14 @@ function styleXml(style: StyleJSON, ns: Namespaces): string {
       runPropertiesXml(style.run ?? [], childSource(o, "rPr"), ns, "w:rPr", false, undefined, true),
     ],
     ...(o ? [] : Object.entries(stylePartsXml(style, ns))),
+    ...(o
+      ? []
+      : [
+          [
+            "tblStylePr",
+            (style.conditions ?? []).map((c) => conditionXml(c, ns)).join(""),
+          ] as const,
+        ]),
   ]);
   const children = merged(STYLE_ORDER, new Set(generated.keys()), generated, o);
   const open =
@@ -259,6 +269,16 @@ function styleXml(style: StyleJSON, ns: Namespaces): string {
     }).slice(0, -2) +
     otherAttributes(o?.element, o?.source ?? "", ["w:type", "w:default", "w:styleId"]);
   return `${open}>${children}</w:style>`;
+}
+
+/** A new table style's conditional format (`w:tblStylePr`), its parts in CT_TblStylePr's order. */
+function conditionXml(c: TableConditionJSON, ns: Namespaces): string {
+  const pPr = c.paragraph
+    ? paragraphPropertiesXml({ ...c.paragraph }, ns, "w:pPr", false, true)
+    : "";
+  const rPr = runPropertiesXml(c.run ?? [], undefined, ns, "w:rPr", false, undefined, true);
+  const { tblPr, trPr, tcPr } = stylePartsXml(c, ns);
+  return `<w:tblStylePr w:type="${c.type}">${pPr}${rPr}${tblPr}${trPr}${tcPr}</w:tblStylePr>`;
 }
 
 /** A style as compared: run properties canonical, the verbatim element aside. */

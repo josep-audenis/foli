@@ -91,3 +91,67 @@ test.describe("Insert ▸ Table (36.1)", () => {
     expect(await tables(page)).toEqual([[2, 2, 2], ...before]);
   });
 });
+
+test.describe("Table Design ▸ Table Styles and Table Style Options (36.2)", () => {
+  const style = (page: Page) =>
+    page.evaluate(() => {
+      const { doc } = window.foliEdit.editor.state;
+      const id = doc.child(0).attrs.style as string;
+      return window.foliEdit.editor.getDocument().styles.find((s) => s.id === id)?.name;
+    });
+
+  test("the gallery draws Word's styles and applies one; the options turn parts on; undo", async ({
+    page,
+  }) => {
+    test.slow(); // axe takes several seconds per run in Firefox
+    await open(page);
+    await page.getByRole("tab", { name: "Insert" }).click();
+    await page.evaluate(() => window.foliEdit.editor.select(1));
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("menuitem", { name: "3x3 Table" }).click();
+    await page.getByRole("tab", { name: "Table Design" }).click();
+    const gallery = page.getByRole("listbox", { name: "Table Styles" });
+    await expect(gallery.getByRole("option")).toHaveCount(105);
+    await expect(gallery.getByRole("option", { selected: true })).toHaveAccessibleName(
+      "Table Grid",
+    );
+    await page.locator(".foli-table-gallery .foli-style-gallery-more").click();
+    expect(await axe(page, ".foli-ribbon")).toEqual([]);
+    await gallery.getByRole("option", { name: "Grid Table 4 - Accent 1" }).click();
+    expect(await style(page)).toBe("Grid Table 4 Accent 1");
+    // The header row drawn in the accent: Word's first row filled.
+    const fill = await page.evaluate(
+      () => getComputedStyle(document.querySelector("#editor td") as Element).backgroundColor,
+    );
+    expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+    const total = page.getByRole("button", { name: "Total Row" });
+    await expect(total).toHaveAttribute("aria-pressed", "false");
+    await total.click();
+    await expect(total).toHaveAttribute("aria-pressed", "true");
+    expect(
+      await page.evaluate(() => window.foliEdit.editor.state.doc.child(0).attrs.look),
+    ).toMatchObject({
+      lastRow: true,
+    });
+    expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(total).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(await style(page)).toBe("Table Grid");
+  });
+
+  test("the gallery from the keyboard: Down moves, Enter applies", async ({ page }) => {
+    await open(page);
+    await page.getByRole("tab", { name: "Insert" }).click();
+    await page.evaluate(() => window.foliEdit.editor.select(1));
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("menuitem", { name: "2x2 Table" }).click();
+    await page.getByRole("tab", { name: "Table Design" }).click();
+    const gallery = page.getByRole("listbox", { name: "Table Styles" });
+    await gallery.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    expect(await style(page)).toBe("Plain Table 1");
+  });
+});

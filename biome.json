@@ -14,7 +14,8 @@
       "!corpus/reference",
       "!corpus/external.json",
       "!packages/core/fixtures/formats/migrated",
-      "!packages/*/api-report.d.ts"
+      "!packages/*/api-report.d.ts",
+      "!packages/core/src/state/tablegallery.ts"
     ]
   },
   "formatter": {

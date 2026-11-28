@@ -40,6 +40,7 @@ import {
 import { drawingXml, Media, pictureBytes } from "./pictures.js";
 import { same, sectionXml } from "./properties.js";
 import { textBoxXml } from "./textboxes.js";
+import { adoptKeptTints } from "./tints.js";
 import {
   DEFAULT_NAMESPACES,
   declarationsOf,
@@ -305,7 +306,8 @@ export async function exportDocx(
   options: ExportOptions = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   // Custom nodes and marks become tagged content controls first (ADR-0008).
-  const parsed = parseDocument(document, { extensions: options.extensions ?? [] });
+  // A document saved before schema 13 gets the theme tints its elements kept (ADR-0019).
+  const parsed = adoptKeptTints(parseDocument(document, { extensions: options.extensions ?? [] }));
   const doc = balanced(withThreadIds(customToWord(parsed, options.extensions), original), original);
   // Before the app is asked for any picture's bytes.
   const reference = original ? undefined : packageReference(doc);

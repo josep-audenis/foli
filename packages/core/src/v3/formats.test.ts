@@ -14,6 +14,7 @@ import v9 from "../../fixtures/formats/v9.json" with { type: "json" };
 import v10 from "../../fixtures/formats/v10-11-text-box-flyer.json" with { type: "json" };
 import v11 from "../../fixtures/formats/v11-12-shapes-poster.json" with { type: "json" };
 import v12 from "../../fixtures/formats/v12-13-equations.json" with { type: "json" };
+import v13 from "../../fixtures/formats/v13-06-price-schedule.json" with { type: "json" };
 import type { NodeJSON } from "../model/index.js";
 import { createEditor } from "../state/index.js";
 import { parseDocument, SCHEMA_VERSION } from "./document.js";
@@ -26,7 +27,7 @@ import { parseDocument, SCHEMA_VERSION } from "./document.js";
  * v9 (v7's with a page color, page borders and line numbers, Phase 32) for the minor after 1.9,
  * v10 (the corpus's 11 with text boxes, Phase 33) for the minor after that, v11 (the corpus's
  * 12 with shapes, Phase 34) for the one after, v12 (the corpus's 13 with equations, Phase 35) for
- * the one after that.
+ * the one after that, v13 (the corpus's 06 with Word's theme tints, Phase 36) for the next.
  * Never regenerate
  * them with the current code: they stand for documents already saved. A new format adds one.
  */
@@ -44,6 +45,7 @@ const fixtures: { name: string; json: { schemaVersion: number; content: unknown 
   { name: "v10 (text boxes)", json: v10 },
   { name: "v11 (shapes)", json: v11 },
   { name: "v12 (equations)", json: v12 },
+  { name: "v13 (theme tints)", json: v13 },
 ];
 
 /** JSON with sorted keys, so key order does not count. */
@@ -61,8 +63,8 @@ const text = (node: NodeJSON): string =>
 describe("0.x formats", () => {
   it("has a fixture for every version", () => {
     const versions = new Set(fixtures.map((f) => f.json.schemaVersion));
-    expect([...versions].sort()).toEqual([1, 10, 11, 12, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(SCHEMA_VERSION).toBe(12);
+    expect([...versions].sort()).toEqual([1, 10, 11, 12, 13, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(SCHEMA_VERSION).toBe(13);
   });
 
   for (const { name, json } of fixtures) {
@@ -75,7 +77,7 @@ describe("0.x formats", () => {
       expect(canonical(saved)).toBe(canonical(loaded));
       expect(canonical(parseDocument(structuredClone(saved)))).toBe(canonical(saved));
       if (json.schemaVersion >= 3) {
-        // v3 → v4 → … → v12 change the version only.
+        // v3 → v4 → … → v13 change the version only.
         expect(canonical({ ...saved, schemaVersion: json.schemaVersion })).toBe(canonical(json));
         expect(saved.schemaVersion).toBe(Math.max(json.schemaVersion, 5));
       } else {

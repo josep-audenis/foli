@@ -34,6 +34,8 @@ export {
   withEnvelope,
   wordContext,
 } from "./state/index.js";
+// Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
+export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
 export type { Check } from "./v3/check.js";

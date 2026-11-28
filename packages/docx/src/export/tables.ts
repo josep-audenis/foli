@@ -59,6 +59,8 @@ function borderXml(local: string, b: unknown): string {
     "w:space": s(v.space),
     "w:color": s(v.color),
     "w:themeColor": s(v.themeColor),
+    "w:themeTint": s(v.themeTint),
+    "w:themeShade": s(v.themeShade),
   });
 }
 
@@ -100,6 +102,8 @@ function shadingXml(value: unknown): string {
     "w:color": s(v.color),
     "w:fill": s(v.fill),
     "w:themeFill": s(v.themeFill),
+    "w:themeFillTint": s(v.themeFillTint),
+    "w:themeFillShade": s(v.themeFillShade),
   });
 }
 

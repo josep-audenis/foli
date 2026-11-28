@@ -136,6 +136,10 @@ export const THEME_FONTS = [
   "minorBidi",
 ] as const;
 
+/** A theme color's tint or shade as Word writes it (`w:themeTint="99"`): a hex byte. */
+const tint: Check = (v) =>
+  typeof v === "string" && /^[0-9A-Fa-f]{2}$/.test(v) ? undefined : "must be a hex byte";
+
 const border = shape(
   {
     style: token,
@@ -143,11 +147,25 @@ const border = shape(
     space: int(0, 31), // points
     color,
     themeColor: token,
+    /** Of `themeColor` (schema 13, ADR-0019); `color` is what it gives in the theme. */
+    themeTint: tint,
+    themeShade: tint,
   },
   ["style"],
 );
 
-const shading = shape({ pattern: token, color, fill: color, themeFill: token }, ["pattern"]);
+const shading = shape(
+  {
+    pattern: token,
+    color,
+    fill: color,
+    themeFill: token,
+    /** Of `themeFill` (schema 13, ADR-0019); `fill` is what it gives in the theme. */
+    themeFillTint: tint,
+    themeFillShade: tint,
+  },
+  ["pattern"],
+);
 
 const nullableAttr = (check: Check): AttributeSpec => ({
   default: null,

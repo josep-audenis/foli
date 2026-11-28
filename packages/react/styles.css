@@ -1848,3 +1848,30 @@
   border: 1px solid var(--foli-border-color);
   font-family: "Cambria Math", "STIX Two Math", math, serif;
 }
+
+/* Word's Table Styles gallery (36.2): each style drawn on a five by five sample. */
+.foli-table-gallery-item {
+  width: 72px;
+  padding: 4px;
+}
+.foli-table-preview {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  width: 60px;
+  height: 42px;
+  background: #ffffff;
+}
+.foli-table-preview > span {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.foli-table-preview > span > span {
+  width: 60%;
+}
+@media (forced-colors: active) {
+  .foli-table-preview {
+    forced-color-adjust: none;
+  }
+}

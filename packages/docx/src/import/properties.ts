@@ -11,6 +11,10 @@ import type { XmlElement } from "../xml.js";
 import { attr, child, compact, elements, integer, isW, R, toggle, W } from "./ooxml.js";
 import type { Recorder } from "./report.js";
 
+/** A theme tint or shade (`w:themeTint="99"`): a hex byte, else left out. */
+const byte = (value: string | undefined) =>
+  value !== undefined && /^[0-9A-Fa-f]{2}$/.test(value) ? value : undefined;
+
 /** @internal */
 export interface Context {
   readonly source: string;
@@ -471,6 +475,8 @@ export function paragraphProperties(
         color: attr(shd, "color"),
         fill: attr(shd, "fill"),
         themeFill: attr(shd, "themeFill"),
+        themeFillTint: byte(attr(shd, "themeFillTint")),
+        themeFillShade: byte(attr(shd, "themeFillShade")),
       }),
       "shd",
     );
@@ -542,6 +548,8 @@ function borderOf(side: XmlElement, context: Context) {
     space: whole(side, "space", context),
     color: attr(side, "color"),
     themeColor: attr(side, "themeColor"),
+    themeTint: byte(attr(side, "themeTint")),
+    themeShade: byte(attr(side, "themeShade")),
   });
 }
 
