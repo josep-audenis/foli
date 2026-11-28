@@ -59,6 +59,9 @@ test("shows Word's tabs in captioned groups, without axe violations", async ({ p
 test("shows the table tabs while the caret is in a table, and runs their buttons", async ({
   page,
 }) => {
+  // Table Layout's groups (Phase 36) fit at 1920 px; narrower, the last go to More (the ribbon
+  // does not shrink its groups as Word's does yet).
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await open(page, "06-price-schedule.docx");
   await expect(tab(page, "Table Layout")).toHaveCount(0);
   await editor(page).locator("td").first().click();

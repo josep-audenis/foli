@@ -1796,6 +1796,41 @@ export function borderJsonCss(
 }
 
 /**
+ * A cell's diagonal borders (`w:tl2br`, `w:tr2bl`, its own) as a CSS background image: a line
+ * corner to corner in the border's color and width; undefined for none (36.5).
+ * @internal
+ */
+export function diagonalCss(borders: unknown): string | undefined {
+  const own = (borders ?? {}) as Record<string, { style?: string; size?: number; color?: string }>;
+  const lines: string[] = [];
+  for (const [side, path] of [
+    ["tl2br", "M0 0L100 100"],
+    ["tr2bl", "M100 0L0 100"],
+  ] as const) {
+    const border = own[side];
+    if (!border || border.style === "nil" || border.style === "none") continue;
+    const width = Math.max(((border.size ?? 4) / 8) * (96 / 72), 0.5);
+    const color =
+      border.color && /^[0-9A-Fa-f]{6}$/.test(border.color) ? `#${border.color}` : "#000";
+    lines.push(
+      `<path d="${path}" stroke="${color}" stroke-width="${width}" vector-effect="non-scaling-stroke"/>`,
+    );
+  }
+  if (!lines.length) return undefined;
+  // An image (not a gradient): forced colors keep it, and the cell's own colors stay forced.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join("")}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+/** A cell's diagonals drawn (`diagonalCss`), kept in print (a browser leaves backgrounds out). @internal */
+export function diagonalStyle(style: CSSStyleDeclaration, diagonals: string): void {
+  style.backgroundImage = diagonals;
+  style.backgroundSize = "100% 100%";
+  style.setProperty("print-color-adjust", "exact");
+  style.setProperty("-webkit-print-color-adjust", "exact");
+}
+
+/**
  * A table of the model (schema v4), read-only, as opaque tables are shown: rows, cells with
  * their table style's formatting (`Resolver.cell`), their paragraphs and nested tables.
  *
@@ -1868,6 +1903,8 @@ function modelTable(
         const css = borderJsonCss(format.borders[side]);
         if (css) cell.style.setProperty(`border-${side}`, css);
       }
+      const diagonals = diagonalCss(cellAttrs.borders);
+      if (diagonals) diagonalStyle(cell.style, diagonals);
       row.append(cell);
       if (cellAttrs.vMerge === "continue") return;
       let above = 0;

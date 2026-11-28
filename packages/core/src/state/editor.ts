@@ -2,6 +2,7 @@ import type { DocumentSettings, FoliDocumentV2 } from "../document.js";
 import { type Attrs, type Node, type Schema, Slice } from "../model/index.js";
 import type { Alignment } from "../schema.js";
 import {
+  type BorderJSON,
   createDocument,
   type FoliDocument,
   parseContent,
@@ -237,6 +238,12 @@ export interface StoryView {
    * what Distribute Rows evens out). Optional: a view made before Phase 36 has none.
    */
   rowHeights?(pos: number): Record<number, number>;
+  /**
+   * Word's Border Painter (36.5): while `pen` is given, a press near a table cell's edge draws
+   * it with the pen (null: stops). `ended` is called when it stops (Escape, or a later call).
+   * Optional: a view made before Phase 36 has none.
+   */
+  paintBorders?(pen: BorderJSON | null, ended?: () => void): void;
   /** Back from the note being edited to its reference, the caret after it. */
   toReference(): boolean;
   close(): void;

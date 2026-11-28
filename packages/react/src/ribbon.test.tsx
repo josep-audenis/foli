@@ -174,6 +174,8 @@ describe("wordRibbonTabs", () => {
     const boxes = new Set([
       ...["style", "font", "size", "lineSpacing", "reviewView", "tableStyle"],
       ...["styleGallery", "tableStyleGallery"],
+      // The table pen's boxes and the Border Painter: the app's own kind of control.
+      ...["tablePen", "borderPainter"],
       // Table Style Options: Word's check boxes, drawn as their text.
       ...["styleHeaderRow", "totalRow", "bandedRows", "firstColumn", "lastColumn", "bandedColumns"],
       ...["indentLeft", "indentRight", "spaceBefore", "spaceAfter"],

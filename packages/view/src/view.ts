@@ -3,6 +3,7 @@ import {
   addShapeText,
   arrowAcrossLeaf,
   autolinkHref,
+  type BorderJSON,
   CellSelection,
   type Command,
   type ControlRange,
@@ -73,6 +74,7 @@ import {
   type StorySide,
   type StoryView,
   sectionSettings,
+  setCellBorder,
   setColumnWidth,
   setLink,
   setObjectSize,
@@ -96,6 +98,7 @@ import {
 } from "@folijs/core";
 import {
   caretStop,
+  cellDepth,
   controlSpot,
   deleteSelectionKeepingTables,
   fitPaste,
@@ -1086,6 +1089,7 @@ export class EditorView {
     this.closeStory(false);
     this.showFound(null);
     this.endHint();
+    if (this.painter) this.paintBorders(null);
     this.controlChrome.destroy();
     if (this.editor.storyView === this.stories) this.editor.storyView = null;
     this.destroyed = true;
@@ -2111,6 +2115,7 @@ export class EditorView {
     objectRect: (pos) => view.objectRect(pos),
     drawShape: (geometry) => view.drawShape(geometry),
     rowHeights: (pos) => view.rowHeights(pos),
+    paintBorders: (pen, ended) => view.paintBorders(pen, ended),
     toReference: () => view.toReference(),
     close: () => view.closeStory(),
     get fieldLayout() {
@@ -4804,6 +4809,8 @@ export class EditorView {
     if (this.drag) return;
     if (event.buttons === 1) this.dragOverEquation(event);
     if (event.buttons === 0) this.controlChrome.hover(event.target);
+    // The Border Painter keeps its own cursor.
+    if (this.painter) return;
     const cursor =
       event.buttons !== 0
         ? ""
@@ -5808,12 +5815,70 @@ export class EditorView {
     return { span, pos: before ? pos : pos + 1, before };
   }
 
+  // ---------- Border Painter (36.5) ----------
+
+  /** The Border Painter's pen while it paints, and what to call when it stops. */
+  private painter: { pen: BorderJSON; ended: (() => void) | undefined } | null = null;
+
+  /** Starts (`pen`) or stops (null) painting table cell edges. */
+  private paintBorders(pen: BorderJSON | null, ended?: () => void): void {
+    const was = this.painter;
+    this.painter = pen ? { pen, ended } : null;
+    this.host.style.cursor = pen ? "crosshair" : "";
+    // Stopped, or another caller's painting taken over: the one before is told it ended (a new
+    // pen from the same caller is no stop).
+    if (was?.ended && (!pen || was.ended !== ended)) was.ended();
+  }
+
+  /**
+   * With the Border Painter on, a press in a table cell draws the pen on its edge nearest the
+   * pointer (and the neighbour's facing edge). Whether it painted.
+   */
+  private paintMouseDown(event: MouseEvent): boolean {
+    if (!this.painter || !this.editable) return false;
+    const td = (event.target as Element | null)?.closest?.(`td[${FRAME_ATTR}]`);
+    if (!td || td.closest(`[${REPEATED_ATTR}]`) || !this.host.contains(td)) return false;
+    const box = td.getBoundingClientRect();
+    const distances = {
+      top: Math.abs(event.clientY - box.top),
+      bottom: Math.abs(event.clientY - box.bottom),
+      left: Math.abs(event.clientX - box.left),
+      right: Math.abs(event.clientX - box.right),
+    };
+    const side = (Object.keys(distances) as (keyof typeof distances)[]).reduce((a, b) =>
+      distances[a] <= distances[b] ? a : b,
+    );
+    // Near an edge only (Word paints where its pen touches a line).
+    if (distances[side] > 8) return false;
+    // The cell pressed: its first block's position (not its middle, which a nested table, a
+    // floating object or the window's edge may cover).
+    const block = td.firstElementChild;
+    const at = block ? this.posFromDOM(block, 0) : null;
+    if (at === null) return false;
+    const $pos = this.state.doc.resolve(at);
+    // The pressed cell's depth: as many cells out as the td has cells around it on the page.
+    let outer = 0;
+    let up = td.parentElement?.closest("td");
+    while (up && this.host.contains(up)) {
+      outer++;
+      up = up.parentElement?.closest("td");
+    }
+    const cells: number[] = [];
+    for (let d = 1; d <= $pos.depth; d++) if ($pos.node(d).type.name === "tableCell") cells.push(d);
+    const depth = cells[outer] ?? cellDepth($pos);
+    if (depth < 0) return false;
+    event.preventDefault();
+    this.run(setCellBorder($pos.before(depth), side, this.painter.pen));
+    return true;
+  }
+
   private onMouseDown = (event: MouseEvent): void => {
     this.pointerFocus = !this.hasFocus();
     // Focus from a mousedown happens in its default action, before this timer. A mousedown that
     // focuses nothing (prevented, middle button) must not skip the next keyboard focus.
     if (this.pointerFocus) setTimeout(() => (this.pointerFocus = false));
     if (event.button !== 0) return;
+    if (this.paintMouseDown(event)) return;
     if (this.startColumnDrag(event)) return;
     // The mouse events a touch on the resize handle brings after it: already handled.
     const target = event.target as Element | null;
@@ -5946,6 +6011,12 @@ export class EditorView {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    // Escape puts the Border Painter down (36.5).
+    if (this.painter && event.key === "Escape") {
+      event.preventDefault();
+      this.paintBorders(null);
+      return;
+    }
     // The host itself focused while a story is open (Shift+Tab): it is read-only, and its selection
     // is what leaving the story comes back to.
     if (this.mount) {

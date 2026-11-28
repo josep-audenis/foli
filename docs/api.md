@@ -533,13 +533,17 @@ Header & Footer, Text), Layout (Page Setup, Paragraph), References (Table of Con
 Footnotes, Captions), Review (Comments, Tracking, Changes) and View (Show), each group
 captioned; then the tabs of the selection: Table Design (Table Style Options: six toggles,
 `toolbarItems.styleHeaderRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`,
-`bandedColumns`; Table Styles: `toolbarItems.tableStyleGallery`, a listbox of the document's own
+`bandedColumns`; Borders: `toolbarItems.tablePen`, Word's Line Style, Line Weight and Pen
+Color boxes, choosing one picking up the Border Painter, `cellBorders`, the Borders menu with
+its checked entries, and `borderPainter`, a toggle, Escape putting it down; Table Styles: `toolbarItems.tableStyleGallery`, a listbox of the document's own
 table styles and Word's 105, each drawn on a five by five sample with the table's options, named
 as Word names it, "Grid Table 4 - Accent 1", Up and Down to move, Enter or a click to apply,
 Alt+Down or its arrow to show them all; Shading) and Table Layout (Properties, the toolbar's
 `"tableProperties"` dialog: Word's Table Properties, its Table, Row, Column and Cell tabs, a value
 out of range marked and said with the focus on it; Cell Size: `toolbarItems.autoFit`, a menu of
 AutoFit Contents, AutoFit Window and Fixed Column Width, `distributeRows`, `distributeColumns`;
+Alignment: `textDirection`, Word's three directions in turn, and `cellMargins`, the
+`"tableOptions"` dialog: default cell margins, spacing between cells, automatic resizing;
 Repeat Header Rows in its Data group) while it is in a table
 (`selectionInTable(state)`), Picture Format while a picture is selected (`selectedPicture` of
 `@folijs/core`). An item is in more than one tab where Word has it so (indents, line spacing,
@@ -1228,7 +1232,15 @@ the columns' widths kept in twips, the layout fixed), `distributeColumns` and
 `distributeRows(heights)` (the selected columns or rows, all for a caret, evened out; rows at
 least their average drawn height, which the view's `storyView.rowHeights(tablePos)` measures),
 `setRowHeight(tablePos, row, twips)` and `resizeTable(tablePos, width, heights?)` (what dragging a
-row's bottom border and the table's corner handle run; the view does both), `setCellShading(fill | null)` (`RRGGBB`),
+row's bottom border and the table's corner handle run; the view does both),
+`setCellBorders(preset, pen?)` (Word's Borders menu for the selected cells, 36.5: `"bottom"`,
+`"top"`, `"left"`, `"right"`, `"none"`, `"all"`, `"outside"`, `"inside"`, `"insideH"`,
+`"insideV"`, `"diagonalDown"`, `"diagonalUp"`, drawn with `pen`, a `BorderJSON`, `DEFAULT_PEN`
+by default; again takes them off; the neighbour across an edge gets the same; `nil` overrides
+the table style), `cellsHaveBorder(state, preset)`, `setCellBorder(cellPos, side, pen | null)`
+(the Border Painter's, which `storyView.paintBorders(pen | null, ended?)` runs on a press near a
+cell's edge), `setTextDirection("lrTb" | "tbRl" | "btLr")` and `textDirectionAt(state)`, and
+`setTableProperties`' `tableMargins`, `cellSpacing` and `autoResize` (Word's Table Options), `setCellShading(fill | null)` (`RRGGBB`),
 `setColumnWidth(tablePos, column, twips)` (`columnAt(state)`: the selection's column, its table
 and width, 19.4); `CellSelection`, `extendCellSelection(axis, dir)`,
 `goToCell(dir)`, `goToCellVertically(dir)`, `cellsAsTable(selection)`, `pasteCells(tr, table)`.

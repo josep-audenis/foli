@@ -14,10 +14,7 @@ import { trackState, untracked } from "./track.js";
 
 const isTable = (node: Node) => node.type.name === "table";
 
-/**
- * The depth of the innermost table cell around `$pos`, or -1.
- * @internal
- */
+/** The depth of the innermost table cell around `$pos`, or -1. */
 export function cellDepth($pos: ResolvedPos): number {
   for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).type.name === "tableCell") return d;
   return -1;
