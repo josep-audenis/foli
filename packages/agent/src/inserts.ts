@@ -222,6 +222,8 @@ export function insertItem(
 
   switch (item.kind) {
     case "pageBreak": {
+      if (editor.state.doc.resolve(target.pos).depth !== 0)
+        return refuse("invalid", "A page break goes in a paragraph of the body, not in a table.");
       editor.select(caret);
       if (!editor.run(insertPageBreak) || editor.state.doc === before)
         return failed("A page break");

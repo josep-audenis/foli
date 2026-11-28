@@ -876,7 +876,7 @@ export declare const insertTab: Command;
 export declare const insertHardBreak: Command;
 /**
  * Inserts an explicit page break in place of the selection (Mod-Enter); not in a table's cell,
- * which holds none in Word's files.
+ * where Foli's model holds none (`parseContent` refuses one).
  */
 export declare const insertPageBreak: Command;
 /** A column break at the selection: what follows it starts the next column (not in a cell). */

@@ -492,7 +492,7 @@ export const insertHardBreak: Command = (state, dispatch) =>
 
 /**
  * Inserts an explicit page break in place of the selection (Mod-Enter); not in a table's cell,
- * which holds none in Word's files.
+ * where Foli's model holds none (`parseContent` refuses one).
  */
 export const insertPageBreak: Command = (state, dispatch) =>
   insertLeaf("pageBreak", state, dispatch);

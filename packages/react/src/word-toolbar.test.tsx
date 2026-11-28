@@ -14,7 +14,7 @@ import {
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { FoliCanvas, FoliToolbar } from "./index.js";
+import { FoliCanvas, FoliToolbar, toolbarItems } from "./index.js";
 import { resetLocalFonts } from "./localFonts.js";
 
 const document3: FoliDocument = {
@@ -368,20 +368,30 @@ describe("FoliToolbar's table menu", () => {
     const menu = screen.getByRole("menu", { name: "Table" });
     const squares = menu.querySelectorAll(".foli-table-square");
     expect(squares).toHaveLength(80);
-    // The first square has the focus: a 1x1 table; the pointer off the grid lights none.
+    // The first square has the focus: a 1x1 table; the focus off the grid lights none.
     expect(menu.textContent).toContain("1x1 Table");
-    fireEvent.mouseLeave(squares[0]?.parentElement as Element);
+    act(() => item("Insert table…").focus());
     expect(menu.querySelectorAll(".foli-table-square-on")).toHaveLength(0);
     expect(menu.textContent).toContain("Insert Table");
-    // The pointer over the third column of the second row: six squares lit, the size shown.
+    // The pointer over the third column of the second row takes the focus: six squares lit,
+    // the size shown, what Enter would insert.
     fireEvent.mouseEnter(item("3x2 Table"));
+    expect(document.activeElement).toBe(item("3x2 Table"));
     expect(menu.querySelectorAll(".foli-table-square-on")).toHaveLength(6);
     expect(menu.textContent).toContain("3x2 Table");
-    // By the keyboard too: the focus lights them.
-    act(() => item("3x2 Table").focus());
+    // By the keyboard too; the arrows stop at the grid's edges.
     fireEvent.keyDown(item("3x2 Table"), { key: "ArrowRight" });
     expect(document.activeElement).toBe(item("4x2 Table"));
     expect(menu.querySelectorAll(".foli-table-square-on")).toHaveLength(8);
+    act(() => item("10x1 Table").focus());
+    fireEvent.keyDown(item("10x1 Table"), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(item("10x1 Table"));
+    fireEvent.keyDown(item("10x1 Table"), { key: "ArrowUp" });
+    expect(document.activeElement).toBe(item("10x1 Table"));
+    act(() => item("1x2 Table").focus());
+    fireEvent.keyDown(item("1x2 Table"), { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(item("1x2 Table"));
+    act(() => item("4x2 Table").focus());
     fireEvent.click(item("4x2 Table"));
     expect(screen.queryByRole("menu")).toBe(null);
     const table = tableIn(editor);
@@ -392,6 +402,23 @@ describe("FoliToolbar's table menu", () => {
       editor.commands.undo();
     });
     expect(tableIn(editor)).toBeUndefined();
+  });
+
+  it("keeps Date & Time, cross-references and fields usable in a cell (no page break there)", () => {
+    const editor = createEditor({ document: document3 });
+    render(
+      <FoliToolbar
+        editor={editor}
+        items={[[toolbarItems.dateTime, toolbarItems.crossReference, toolbarItems.pageBreak]]}
+      />,
+    );
+    act(() => {
+      editor.select(6);
+      editor.run(insertTable(1, 1));
+    });
+    const button = (name: string) => screen.getByRole("button", { name });
+    expect(button("Date & Time").getAttribute("aria-disabled")).toBe(null);
+    expect(button("Page break").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("runs row and header commands in a table; shows the header row as checked", () => {

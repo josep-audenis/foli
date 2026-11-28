@@ -5006,7 +5006,8 @@ column widths by dragging a border or the dialog; Table Design and Table Layout 
   to the one under the pointer or the focus are lit and the size is shown above them; the arrow
   keys move in the grid and down from its last row to Insert table… and the other entries; a
   press, or a drag let go over a square, inserts that table (`insertTable`, one undo step). Also (Phase 35.6's finding): core's
-  `insertPageBreak` and `insertColumnBreak` no longer apply in a table's cell, where the document
+  `insertPageBreak` and `insertColumnBreak` no longer apply in a table's cell (the toolbar's Page
+  break disabled there, the agent's insert refused saying where one goes), where the document
   then failed `parseDocument`. `word-toolbar.test.tsx`, `tablecommands.test.ts`,
   `tables.spec.ts` (pointer, drag, keyboard, undo, axe; three engines).
 - [ ] 36.2 Table Styles gallery with previews (each style drawn on a sample), and Table Style

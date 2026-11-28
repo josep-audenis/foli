@@ -144,6 +144,28 @@ describe("inserting what is not text (23.6)", () => {
     expect(done.ok && done.blocks.map((b) => b.text)).toEqual(["A", ""]);
   });
 
+  it("refuses a page break in a table's cell, saying where one goes (36.1)", () => {
+    const p = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const session = openSession(
+      createDocument({
+        type: "doc",
+        content: [
+          {
+            type: "table",
+            content: [{ type: "tableRow", content: [{ type: "tableCell", content: [p("in")] }] }],
+          },
+          p("after"),
+        ],
+      }),
+      { author: "Agent" },
+    );
+    const blocks = (session.read() as { blocks: { handle: string; text: string }[] }).blocks;
+    const cell = blocks.find((b) => b.text === "in")?.handle as string;
+    const done = session.insertItem(cell, { kind: "pageBreak" });
+    expect(done.ok).toBe(false);
+    expect(JSON.stringify(done)).toContain("not in a table");
+  });
+
   it("refuses a picture whose header gives no size; takes one at the largest given size", () => {
     const session = open("x");
     const [x] = handles(session) as [string];
