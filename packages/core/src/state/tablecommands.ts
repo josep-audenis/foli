@@ -8,7 +8,7 @@
  * while tracking.
  */
 import { FoliDocumentError, Fragment, type Node, type NodeType, Slice } from "../model/index.js";
-import type { MeasureJSON } from "../v3/document.js";
+import type { BorderJSON, MeasureJSON } from "../v3/document.js";
 import { attempt } from "./attempt.js";
 import { deleteSelectionKeepingTables } from "./commands.js";
 import { closeHistory } from "./history.js";
@@ -930,11 +930,15 @@ export interface TableProperties {
   tableMargins: Required<Margins>;
   /** The grid's width, twips: what a percent of a cell or the table is reckoned against. */
   gridWidth: number;
+  /** Word's Table Options (36.5): space between cells (`w:tblCellSpacing`), twips; null none. */
+  cellSpacing: number | null;
+  /** Automatically resize to fit contents: the layout autofits (not `w:tblLayout` fixed). */
+  autoResize: boolean;
 }
 
 /** What `setTableProperties` changes: any of `TableProperties` (undefined: as it is). */
 export type TablePropertiesChange = Partial<{
-  [K in Exclude<keyof TableProperties, "tableMargins" | "gridWidth" | "wrapping">]: Exclude<
+  [K in Exclude<keyof TableProperties, "gridWidth" | "wrapping">]: Exclude<
     TableProperties[K],
     undefined
   >;
@@ -1038,6 +1042,11 @@ export function tablePropertiesAt(state: EditorState): TableProperties | null {
       };
     })(),
     gridWidth: grid.reduce((x, y) => x + y, 0),
+    cellSpacing: (() => {
+      const spacing = a.cellSpacing as MeasureJSON | null;
+      return spacing?.type === "dxa" && spacing.value > 0 ? spacing.value : null;
+    })(),
+    autoResize: a.layout !== "fixed",
   };
 }
 
@@ -1065,6 +1074,18 @@ export function setTableProperties(change: TablePropertiesChange): Command {
       if (change.width !== undefined) t.width = change.width;
       if (change.justification !== undefined)
         t.justification = change.justification === "left" ? null : change.justification;
+      if (change.tableMargins !== undefined)
+        t.cellMargins = Object.fromEntries(
+          Object.entries(change.tableMargins).map(([side, v]) => [
+            side,
+            { value: twips(v as number), type: "dxa" },
+          ]),
+        );
+      if (change.cellSpacing !== undefined)
+        t.cellSpacing = change.cellSpacing
+          ? { value: twips(change.cellSpacing), type: "dxa" }
+          : null;
+      if (change.autoResize !== undefined) t.layout = change.autoResize ? null : "fixed";
       if (change.indent !== undefined)
         // Word's indent may be negative (older files' -108 hangs the cell text in the margin).
         t.indent = change.indent
@@ -1354,5 +1375,213 @@ export function resizeTable(
         return h === undefined || !Number.isFinite(h) ? row.attrs : withHeight(row, h);
       },
     );
+  };
+}
+
+// ---- Cell borders, text direction (36.5) -------------------------------------------------------
+
+/** Word's Borders menu for cells: which edges of the selected cells (36.5). */
+export type CellBorderPreset =
+  | "bottom"
+  | "top"
+  | "left"
+  | "right"
+  | "none"
+  | "all"
+  | "outside"
+  | "inside"
+  | "insideH"
+  | "insideV"
+  | "diagonalDown"
+  | "diagonalUp";
+
+type CellSide = "top" | "left" | "bottom" | "right" | "tl2br" | "tr2bl";
+
+/** Word's pen: a single line, ½ point, automatic color. */
+export const DEFAULT_PEN: BorderJSON = { style: "single", size: 4, space: 0, color: "auto" };
+
+/** A border that draws: not none, nil or missing. */
+const drawn = (border: BorderJSON | undefined) =>
+  !!border && border.style !== "none" && border.style !== "nil";
+
+/** The selection's cells as the grid places them, each with the edges `preset` gives it. */
+function presetSides(found: Around, preset: CellBorderPreset): Map<GridCell, CellSide[]> {
+  const out = new Map<GridCell, CellSide[]>();
+  const { top, bottom, left, right } = found;
+  for (const c of found.grid) {
+    const last = c.row + c.rowSpan - 1;
+    const end = c.column + c.span - 1;
+    if (c.row > bottom || last < top || c.column > right || end < left) continue;
+    const at = {
+      top: c.row === top,
+      bottom: last === bottom,
+      left: c.column === left,
+      right: end === right,
+    };
+    const sides: CellSide[] = [];
+    const add = (side: CellSide, when: boolean) => {
+      if (when) sides.push(side);
+    };
+    // Outer edges for a side's own entry and the outline; inner ones for the inside entries.
+    const outer = preset === "all" || preset === "outside" || preset === "none";
+    const innerH =
+      preset === "all" || preset === "inside" || preset === "insideH" || preset === "none";
+    const innerV =
+      preset === "all" || preset === "inside" || preset === "insideV" || preset === "none";
+    add("top", ((preset === "top" || outer) && at.top) || (innerH && !at.top));
+    add("bottom", ((preset === "bottom" || outer) && at.bottom) || (innerH && !at.bottom));
+    add("left", ((preset === "left" || outer) && at.left) || (innerV && !at.left));
+    add("right", ((preset === "right" || outer) && at.right) || (innerV && !at.right));
+    if (preset === "diagonalDown" || preset === "none") sides.push("tl2br");
+    if (preset === "diagonalUp" || preset === "none") sides.push("tr2bl");
+    if (sides.length) out.set(c, [...new Set(sides)]);
+  }
+  return out;
+}
+
+/** The cell beside `cell` across `side` that shares that edge, if any (rows overlapping). */
+function across(grid: readonly GridCell[], cell: GridCell, side: CellSide) {
+  const rows = (g: GridCell) =>
+    g.row <= cell.row + cell.rowSpan - 1 && cell.row <= g.row + g.rowSpan - 1;
+  const columns = (g: GridCell) =>
+    g.column <= cell.column + cell.span - 1 && cell.column <= g.column + g.span - 1;
+  if (side === "left") return grid.filter((g) => g.column + g.span === cell.column && rows(g));
+  if (side === "right") return grid.filter((g) => g.column === cell.column + cell.span && rows(g));
+  if (side === "top") return grid.filter((g) => g.row + g.rowSpan === cell.row && columns(g));
+  if (side === "bottom") return grid.filter((g) => g.row === cell.row + cell.rowSpan && columns(g));
+  return [];
+}
+
+const FACING: Partial<Record<CellSide, CellSide>> = {
+  left: "right",
+  right: "left",
+  top: "bottom",
+  bottom: "top",
+};
+
+/**
+ * Sets `sides` of grid cells to `border` (null: none, `nil` overriding the table's) and the facing
+ * edge of each neighbour across them, as Word keeps both cells of an edge alike; one undo step.
+ */
+function paint(
+  state: EditorState,
+  dispatch: ((tr: Transaction) => void) | undefined,
+  grid: readonly GridCell[],
+  sides: ReadonlyMap<GridCell, readonly CellSide[]>,
+  border: BorderJSON | null,
+): boolean {
+  const value = border ?? { style: "nil" };
+  const changes = new Map<number, Record<string, BorderJSON>>();
+  const set = (cell: GridCell, side: CellSide) => {
+    const now = changes.get(cell.pos) ?? {};
+    now[side] = value;
+    changes.set(cell.pos, now);
+  };
+  for (const [cell, list] of sides)
+    for (const side of list) {
+      set(cell, side);
+      const facing = FACING[side];
+      if (facing) for (const next of across(grid, cell, side)) set(next, facing);
+    }
+  if (!changes.size) return false;
+  return apply(state, dispatch, (tr) => {
+    for (const [pos, change] of changes) {
+      const node = tr.doc.nodeAt(pos) as Node;
+      const borders = {
+        ...((node.attrs.borders as Record<string, BorderJSON> | null) ?? {}),
+        ...change,
+      };
+      tr.setNodeMarkup(pos, node.type, { ...node.attrs, borders });
+    }
+  });
+}
+
+/**
+ * Whether the selected cells all have the edges `preset` names, drawn (Word's checked entries of
+ * its Borders menu); "none" when none of their own edges draws.
+ */
+export function cellsHaveBorder(state: EditorState, preset: CellBorderPreset): boolean {
+  const found = around(state);
+  if (!found) return false;
+  const sides = presetSides(found, preset);
+  const own = (c: GridCell) =>
+    (state.doc.nodeAt(c.pos)?.attrs.borders as Record<string, BorderJSON> | null) ?? {};
+  if (preset === "none")
+    return [...sides.keys()].every((c) => !Object.values(own(c)).some((b) => drawn(b)));
+  return (
+    sides.size > 0 && [...sides].every(([c, list]) => list.every((side) => drawn(own(c)[side])))
+  );
+}
+
+/**
+ * Word's Borders menu on the selected cells (36.5): the edges `preset` names drawn with `pen`
+ * (Word's ½ pt single line by default), or taken off when they all have one already (Word's
+ * toggle; "none" always takes every edge and diagonal off, `nil` over the table style's). The
+ * neighbour across an edge gets the same. One undo step; tracked as the cells' formatting.
+ */
+export function setCellBorders(preset: CellBorderPreset, pen: BorderJSON = DEFAULT_PEN): Command {
+  return (state, dispatch) => {
+    const found = around(state);
+    if (!found) return false;
+    const sides = presetSides(found, preset);
+    const off = preset === "none" || cellsHaveBorder(state, preset);
+    return paint(state, dispatch, found.grid, sides, off ? null : pen);
+  };
+}
+
+/**
+ * Word's Border Painter (36.5): edge `side` of the cell at `cellPos` (and its neighbour's facing
+ * edge) drawn with `pen`, or taken off (null). One undo step.
+ */
+export function setCellBorder(
+  cellPos: number,
+  side: "top" | "left" | "bottom" | "right",
+  pen: BorderJSON | null,
+): Command {
+  return (state, dispatch) => {
+    const $cell = state.doc.resolve(cellPos);
+    const cell = state.doc.nodeAt(cellPos);
+    if (cell?.type.name !== "tableCell") return false;
+    const table = $cell.parent.type.name === "tableRow" ? $cell.node($cell.depth - 1) : null;
+    if (!table) return false;
+    const pos = $cell.before($cell.depth - 1);
+    const grid = gridOf(table, pos);
+    const at = grid.find((g) => g.pos === cellPos);
+    if (!at) return false;
+    return paint(state, dispatch, grid, new Map([[at, [side]]]), pen);
+  };
+}
+
+/** Word's text directions for a cell: horizontal, top to bottom, bottom to top. */
+export type CellTextDirection = "lrTb" | "tbRl" | "btLr";
+
+/** The selected cells' text direction (undefined: they differ). */
+export function textDirectionAt(state: EditorState): CellTextDirection | undefined | null {
+  const found = around(state);
+  if (!found) return null;
+  return shared(
+    selected(found).cells.map(({ node }) => {
+      const v = node.attrs.textDirection as string | null;
+      return v === "tbRl" || v === "tbRlV" ? "tbRl" : v === "btLr" ? "btLr" : ("lrTb" as const);
+    }),
+  );
+}
+
+/**
+ * Sets the selected cells' text direction (`w:textDirection`; horizontal leaves none), as Word's
+ * Text Direction button cycles it (36.5). One undo step.
+ */
+export function setTextDirection(direction: CellTextDirection): Command {
+  return (state, dispatch) => {
+    const found = around(state);
+    if (!found) return false;
+    const { cells } = selected(found);
+    return apply(state, dispatch, (tr) => {
+      for (const { node, pos } of cells)
+        tr.setNodeMarkup(pos, node.type, {
+          ...node.attrs,
+          textDirection: direction === "lrTb" ? null : direction,
+        });
+    });
   };
 }

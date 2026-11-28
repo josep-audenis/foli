@@ -344,7 +344,11 @@ export {
 } from "./state.js";
 export {
   autoFitTable,
+  type CellBorderPreset,
+  type CellTextDirection,
+  cellsHaveBorder,
   columnAt,
+  DEFAULT_PEN,
   deleteColumns,
   deleteRows,
   deleteTable,
@@ -357,12 +361,15 @@ export {
   isHeaderRow,
   mergeCells,
   resizeTable,
+  setCellBorder,
+  setCellBorders,
   setCellShading,
   setColumnWidth,
   setRowHeight,
   setTableProperties,
   setTableStyle,
   setTableStyleOptions,
+  setTextDirection,
   splitCell,
   type TableProperties,
   type TablePropertiesChange,
@@ -371,6 +378,7 @@ export {
   tableStyleAt,
   tableStyleOptions,
   tableStyles,
+  textDirectionAt,
   toggleHeaderRow,
 } from "./tablecommands.js";
 export {

@@ -912,6 +912,15 @@ export declare class EditorView {
     private dragOverEquation;
     /** The equation under a pointer event, and the position on the side of its glyphs it is on. */
     private equationSide;
+    /** The Border Painter's pen while it paints, and what to call when it stops. */
+    private painter;
+    /** Starts (`pen`) or stops (null) painting table cell edges. */
+    private paintBorders;
+    /**
+     * With the Border Painter on, a press in a table cell draws the pen on its edge nearest the
+     * pointer (and the neighbour's facing edge). Whether it painted.
+     */
+    private paintMouseDown;
     private onMouseDown;
     /**
      * A click on a link in the document does not navigate (it places the caret, also in read-only

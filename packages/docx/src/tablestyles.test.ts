@@ -14,8 +14,10 @@ import {
   insertTable,
   parseDocument,
   type StyleJSON,
+  setCellBorders,
   setTableProperties,
   setTableStyle,
+  setTextDirection,
   tableStyleGallery,
 } from "@folijs/core";
 import { galleryStyle, tinted } from "@folijs/core/internal";
@@ -242,6 +244,49 @@ describe("Table Properties through .docx (36.3)", () => {
       verticalAlign: "center",
       noWrap: true,
       margins: { left: { value: 144, type: "dxa" } },
+    });
+  });
+});
+
+describe("cell borders, text direction and Table Options through .docx (36.5)", () => {
+  it("writes Word's elements and reads them back", async () => {
+    const editor = createEditor({ document: createDocument() });
+    editor.select(1);
+    editor.run(insertTable(2, 2));
+    const pen = { style: "double", size: 6, space: 0, color: "FF0000" };
+    expect(editor.run(setCellBorders("all", pen))).toBe(true);
+    expect(editor.run(setCellBorders("diagonalUp", pen))).toBe(true);
+    expect(editor.run(setTextDirection("btLr"))).toBe(true);
+    expect(
+      editor.run(
+        setTableProperties({
+          tableMargins: { top: 0, left: 144, bottom: 0, right: 144 },
+          cellSpacing: 20,
+        }),
+      ),
+    ).toBe(true);
+    const saved = editor.getDocument();
+    const out = await exportDocx(saved);
+    const { readPackage } = await import("./package.js");
+    const xml = (await readPackage(out)).text("/word/document.xml");
+    for (const element of [
+      '<w:top w:val="double" w:sz="6" w:space="0" w:color="FF0000"/>',
+      '<w:tr2bl w:val="double" w:sz="6" w:space="0" w:color="FF0000"/>',
+      '<w:textDirection w:val="btLr"/>',
+      '<w:tblCellSpacing w:w="20" w:type="dxa"/>',
+      '<w:left w:w="144" w:type="dxa"/>',
+    ])
+      expect(xml).toContain(element);
+    const back = (await importDocx(out)).document;
+    const table = (doc: FoliDocument) =>
+      (doc.content.content ?? []).find((b) => b.type === "table");
+    expect(table(back)?.attrs).toMatchObject({
+      cellSpacing: { value: 20, type: "dxa" },
+      cellMargins: { left: { value: 144, type: "dxa" } },
+    });
+    expect(table(back)?.content?.[0]?.content?.[0]?.attrs).toMatchObject({
+      textDirection: "btLr",
+      borders: { top: pen, tr2bl: pen },
     });
   });
 });

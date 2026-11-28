@@ -14,7 +14,9 @@ import {
 import { TextSelection } from "./selection.js";
 import {
   autoFitTable,
+  cellsHaveBorder,
   columnAt,
+  DEFAULT_PEN,
   deleteColumns,
   deleteRows,
   deleteTable,
@@ -27,17 +29,21 @@ import {
   isHeaderRow,
   mergeCells,
   resizeTable,
+  setCellBorder,
+  setCellBorders,
   setCellShading,
   setColumnWidth,
   setRowHeight,
   setTableProperties,
   setTableStyle,
   setTableStyleOptions,
+  setTextDirection,
   splitCell,
   tablePropertiesAt,
   tableStyleAt,
   tableStyleOptions,
   tableStyles,
+  textDirectionAt,
   toggleHeaderRow,
 } from "./tablecommands.js";
 import { CellSelection } from "./tables.js";
@@ -1182,5 +1188,103 @@ describe("AutoFit, Distribute, row heights and the table's size (36.4)", () => {
     const tracked = editorOf([sized([2000, 2000]), p("after")], true);
     expect(tracked.run(resizeTable(0, 6000))).toBe(false);
     expect(tracked.run(setRowHeight(0, 0, 720))).toBe(true);
+  });
+});
+
+describe("cell borders, text direction and Table Options (36.5)", () => {
+  const tableOf = (editor: Editor) =>
+    editor.getDocument().content.content?.find((b) => b.type === "table");
+  const cellAttrs = (editor: Editor, r: number, c: number) =>
+    tableOf(editor)?.content?.[r]?.content?.[c]?.attrs ?? {};
+  const GRID3 = table(
+    row(cell("a1"), cell("b1"), cell("c1")),
+    row(cell("a2"), cell("b2"), cell("c2")),
+    row(cell("a3"), cell("b3"), cell("c3")),
+  );
+  const pen = { style: "double", size: 6, space: 0, color: "FF0000" };
+
+  it("Outside Borders on the selected cells: their outer edges, and the neighbours' facing ones", () => {
+    const editor = editorOf([GRID3, p("after")]);
+    selectCells(editor, "a1", "b2");
+    expect(editor.run(setCellBorders("outside", pen))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toEqual({ top: pen, left: pen });
+    expect(cellAttrs(editor, 1, 1).borders).toEqual({ bottom: pen, right: pen });
+    // Beside the rectangle: the right neighbour's left edge, the one below's top.
+    expect(cellAttrs(editor, 0, 2).borders).toEqual({ left: pen });
+    expect(cellAttrs(editor, 2, 0).borders).toEqual({ top: pen });
+    expect(cellsHaveBorder(editor.state, "outside")).toBe(true);
+    expect(cellsHaveBorder(editor.state, "all")).toBe(false);
+    expect(() => valid(editor)).not.toThrow();
+    // Again: Word's toggle takes them off (nil over the table style's).
+    expect(editor.run(setCellBorders("outside", pen))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toEqual({
+      top: { style: "nil" },
+      left: { style: "nil" },
+    });
+    editor.commands.undo();
+    editor.commands.undo();
+    expect(cellAttrs(editor, 0, 0).borders ?? null).toBe(null);
+  });
+
+  it("Inside Horizontal, the diagonals and No Border; the caret's cell for a caret", () => {
+    const editor = editorOf([GRID3, p("after")]);
+    selectCells(editor, "a1", "a3");
+    expect(editor.run(setCellBorders("insideH"))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toEqual({ bottom: DEFAULT_PEN });
+    expect(cellAttrs(editor, 1, 0).borders).toEqual({ top: DEFAULT_PEN, bottom: DEFAULT_PEN });
+    expect(cellAttrs(editor, 2, 0).borders).toEqual({ top: DEFAULT_PEN });
+    select(editor, inside(editor, "b2"));
+    expect(editor.run(setCellBorders("diagonalDown"))).toBe(true);
+    expect(cellAttrs(editor, 1, 1).borders).toEqual({ tl2br: DEFAULT_PEN });
+    expect(editor.run(setCellBorders("none"))).toBe(true);
+    const none = cellAttrs(editor, 1, 1).borders as Record<string, { style: string }>;
+    for (const side of ["top", "left", "bottom", "right", "tl2br", "tr2bl"])
+      expect(none[side]).toEqual({ style: "nil" });
+    expect(cellsHaveBorder(editor.state, "none")).toBe(true);
+  });
+
+  it("the Border Painter draws one edge and its neighbour's", () => {
+    const editor = editorOf([GRID3, p("after")]);
+    expect(editor.run(setCellBorder(cellPos(editor, "b2"), "left", pen))).toBe(true);
+    expect(cellAttrs(editor, 1, 1).borders).toEqual({ left: pen });
+    expect(cellAttrs(editor, 1, 0).borders).toEqual({ right: pen });
+    expect(editor.run(setCellBorder(inside(editor, "after"), "left", pen))).toBe(false);
+  });
+
+  it("Text Direction turns the selected cells, one undo step", () => {
+    const editor = editorOf([GRID3, p("after")]);
+    selectCells(editor, "a1", "b1");
+    expect(textDirectionAt(editor.state)).toBe("lrTb");
+    expect(editor.run(setTextDirection("tbRl"))).toBe(true);
+    expect(cellAttrs(editor, 0, 1).textDirection).toBe("tbRl");
+    expect(textDirectionAt(editor.state)).toBe("tbRl");
+    expect(editor.run(setTextDirection("lrTb"))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).textDirection ?? null).toBe(null);
+  });
+
+  it("Table Options: default cell margins, spacing and resizing", () => {
+    const editor = editorOf([GRID3, p("after")]);
+    select(editor, inside(editor, "a1"));
+    expect(
+      editor.run(
+        setTableProperties({
+          tableMargins: { top: 72, left: 144, bottom: 72, right: 144 },
+          cellSpacing: 20,
+          autoResize: false,
+        }),
+      ),
+    ).toBe(true);
+    const t = tableOf(editor);
+    expect(t?.attrs?.cellMargins).toEqual({
+      top: { value: 72, type: "dxa" },
+      left: { value: 144, type: "dxa" },
+      bottom: { value: 72, type: "dxa" },
+      right: { value: 144, type: "dxa" },
+    });
+    expect(t?.attrs?.cellSpacing).toEqual({ value: 20, type: "dxa" });
+    expect(t?.attrs?.layout).toBe("fixed");
+    const read = tablePropertiesAt(editor.state);
+    expect(read).toMatchObject({ cellSpacing: 20, autoResize: false });
+    expect(read?.tableMargins).toEqual({ top: 72, left: 144, bottom: 72, right: 144 });
   });
 });

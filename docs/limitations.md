@@ -225,6 +225,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   differently from Word; a style's whole-table conditional format (`wholeTable`) is kept
   and exported but not applied; where Word lets a table style's paragraph properties win over
   the Normal style's, Foli uses Normal's.
+- Cell borders (36.5): a cell's text direction is written (`w:textDirection`) but drawn
+  horizontal; diagonal borders are drawn from the cell's own, not a table style's. The pen's
+  colors are Word's standard ones and Automatic (no theme colors or More Colors…), and its line
+  styles nine of Word's. The Border Painter paints with a mouse press near a cell's edge (not by
+  touch, not by dragging along edges). Cell spacing is drawn as none.
 - AutoFit Contents (36.4) writes what Word writes for it (no preferred widths, an autofit
   layout), but Foli's pages keep the columns' widths: Word fits them to their text when it opens
   the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The

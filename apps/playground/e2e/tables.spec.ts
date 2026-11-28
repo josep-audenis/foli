@@ -343,3 +343,77 @@ test.describe("AutoFit, Distribute and sizing by dragging (36.4)", () => {
     expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
   });
 });
+
+test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)", () => {
+  async function withTable(page: Page) {
+    await open(page);
+    await page.getByRole("tab", { name: "Insert" }).click();
+    await page.evaluate(() => window.foliEdit.editor.select(1));
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("menuitem", { name: "3x3 Table" }).click();
+  }
+  const cell = (page: Page, r: number, c: number) =>
+    page.evaluate(
+      ([r, c]) =>
+        window.foliEdit.editor.state.doc
+          .child(0)
+          .child(r as number)
+          .child(c as number).attrs,
+      [r, c],
+    );
+
+  test("the pen and the Borders menu; the Border Painter paints an edge; axe", async ({ page }) => {
+    test.slow(); // axe takes several seconds per run in Firefox
+    await withTable(page);
+    await page.getByRole("tab", { name: "Table Design" }).click();
+    await page.getByRole("combobox", { name: "Line Style" }).selectOption("double");
+    // Choosing a pen picks up the Border Painter, as Word's does.
+    const painter = page.getByRole("button", { name: "Border Painter" });
+    await expect(painter).toHaveAttribute("aria-pressed", "true");
+    await painter.click();
+    await expect(painter).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("button", { name: "Borders", exact: true }).click();
+    expect(await axe(page, ".foli-ribbon")).toEqual([]);
+    await page.getByRole("menuitemcheckbox", { name: "Diagonal Down Border" }).click();
+    expect((await cell(page, 0, 0)).borders).toMatchObject({ tl2br: { style: "double" } });
+    const diagonal = await page.evaluate(
+      () => getComputedStyle(document.querySelector("#editor td") as Element).backgroundImage,
+    );
+    expect(diagonal).toContain("linear-gradient");
+    // The painter: a press near the second cell's bottom edge.
+    await painter.click();
+    const td = page.locator("#editor td").nth(1);
+    const box = await td.boundingBox();
+    if (!box) throw new Error("no cell");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 2);
+    expect((await cell(page, 0, 1)).borders).toMatchObject({ bottom: { style: "double" } });
+    expect((await cell(page, 1, 1)).borders).toMatchObject({ top: { style: "double" } });
+    await page.keyboard.press("Escape");
+    await expect(painter).toHaveAttribute("aria-pressed", "false");
+    expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await cell(page, 0, 1)).borders ?? null).toBe(null);
+  });
+
+  test("Text Direction turns the cell; Cell Margins sets the table's; axe", async ({ page }) => {
+    test.slow();
+    await withTable(page);
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "Text Direction" }).click();
+    expect((await cell(page, 0, 0)).textDirection).toBe("tbRl");
+    await page.getByRole("button", { name: "Text Direction" }).click();
+    expect((await cell(page, 0, 0)).textDirection).toBe("btLr");
+    await page.getByRole("button", { name: "Cell Margins" }).click();
+    const dialog = page.getByRole("dialog", { name: "Table Options" });
+    expect(await axe(page, ".foli-table-options-dialog")).toEqual([]);
+    await dialog.getByRole("textbox", { name: "Left" }).fill("0.2");
+    await dialog.getByRole("button", { name: "OK" }).click();
+    await expect(dialog).toHaveCount(0);
+    const margins = await page.evaluate(
+      () => window.foliEdit.editor.state.doc.child(0).attrs.cellMargins,
+    );
+    // 0.2 in the toolbar's unit (inches: 288 twips; centimetres: 113); the others as they were.
+    expect([288, 113]).toContain(margins.left.value);
+    expect(margins.right).toEqual({ value: 108, type: "dxa" });
+  });
+});

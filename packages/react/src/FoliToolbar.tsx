@@ -12,6 +12,7 @@ import {
   type Command,
   type ControlJSON,
   canOutdent,
+  cellsHaveBorder,
   changeCase,
   changeIndent,
   clearFormatting,
@@ -111,6 +112,7 @@ import {
   selectedPicture,
   selectedTextBox,
   setAlign,
+  setCellBorders,
   setCellShading,
   setColumnWidth,
   setControlProperties,
@@ -142,6 +144,7 @@ import {
   setTableStyle,
   setTableStyleOptions,
   setTextColor,
+  setTextDirection,
   setTrackChanges,
   setUnderline,
   setWatermark,
@@ -152,6 +155,7 @@ import {
   tableStyleAt,
   tableStyleOptions,
   tableStyles,
+  textDirectionAt,
   toggleCrop,
   toggleFieldCodes,
   toggleFormattingMarks,
@@ -230,6 +234,7 @@ import {
 import { shade, shadesOf } from "./palette.js";
 import { ShapeGallery } from "./ShapeGallery.js";
 import { StyleGallery } from "./StyleGallery.js";
+import { BorderPainterButton, TableOptionsDialog, TablePen, tablePen } from "./TableBorders.js";
 import { TablePropertiesDialog } from "./TableDialogs.js";
 import { TableStyleGallery } from "./TableStyleGallery.js";
 import { defaultUnit, formatLength, type LengthUnit, parseLength } from "./units.js";
@@ -540,10 +545,12 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * (its Date and Time dialog: the language's formats, as a field or as text), `"caption"` (its
  * Caption dialog), `"tableOfFigures"` (its Table of Figures dialog), `"equation"` (an
  * equation's linear form: a new one at the selection, or the selected one) and
- * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells).
+ * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells)
+ * and `"tableOptions"` (its Table Options: the table's default cell margins and spacing).
  */
 export type ToolbarDialogName =
   | "tableProperties"
+  | "tableOptions"
   | "symbol"
   | "equation"
   | "caption"
@@ -1423,6 +1430,33 @@ const BORDER_ACTIONS: readonly Action[] = [
     dialog: "bordersShading",
   },
 ];
+
+/** Table Design ▸ Borders (36.5): Word's Borders menu for cells, drawn with the pen. */
+const CELL_BORDER_ACTIONS: readonly Action[] = (
+  [
+    ["bottom", "Bottom Border"],
+    ["top", "Top Border"],
+    ["left", "Left Border"],
+    ["right", "Right Border"],
+    ["none", "No Border"],
+    ["all", "All Borders"],
+    ["outside", "Outside Borders"],
+    ["inside", "Inside Borders"],
+    ["insideH", "Inside Horizontal Border"],
+    ["insideV", "Inside Vertical Border"],
+    ["diagonalDown", "Diagonal Down Border"],
+    ["diagonalUp", "Diagonal Up Border"],
+  ] as const
+).map(
+  ([preset, label]): Action => ({
+    key: `cellBorder-${preset}`,
+    label,
+    command: (state, dispatch) => setCellBorders(preset, tablePen())(state, dispatch),
+    ...(preset === "none"
+      ? {}
+      : { checked: (state: EditorState) => cellsHaveBorder(state, preset) }),
+  }),
+);
 
 /** Design ▸ Watermark: Word's gallery (its diagonal ones), Custom…, Remove. */
 const WATERMARK_ACTIONS: readonly Action[] = [
@@ -2783,6 +2817,29 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: inTable,
     render: TableStyleGallery,
   },
+  // Table Design ▸ Borders (36.5): Word's pen, its Borders menu for cells, the Border Painter.
+  { key: "tablePen", label: "Pen", enabled: inTable, render: TablePen },
+  {
+    key: "cellBorders",
+    label: "Cell borders",
+    text: "Borders",
+    enabled: inTable,
+    actions: CELL_BORDER_ACTIONS,
+  },
+  { key: "borderPainter", label: "Border Painter", enabled: inTable, render: BorderPainterButton },
+  // Table Layout ▸ Alignment (36.5): Text Direction (Word's three, in turn) and Cell Margins.
+  {
+    key: "textDirection",
+    label: "Text direction",
+    text: "Text Direction",
+    enabled: inTable,
+    command: (state, dispatch) => {
+      const now = textDirectionAt(state);
+      const next = now === "lrTb" || now === undefined ? "tbRl" : now === "tbRl" ? "btLr" : "lrTb";
+      return setTextDirection(next)(state, dispatch);
+    },
+  },
+  { key: "cellMargins", label: "Cell margins", text: "Cell Margins", dialog: "tableOptions" },
   // Table Design ▸ Table Style Options (36.2): which of the style's parts apply (`w:tblLook`).
   ...(
     [
@@ -3191,6 +3248,11 @@ export type ToolbarItemName =
   | "ruler"
   | "styleGallery"
   | "tableStyleGallery"
+  | "tablePen"
+  | "cellBorders"
+  | "borderPainter"
+  | "textDirection"
+  | "cellMargins"
   | "autoFit"
   | "distributeRows"
   | "distributeColumns"
@@ -3221,6 +3283,7 @@ export type ToolbarItemName =
 /** The built-in menu buttons of `actions`. */
 type ToolbarMenuName =
   | "autoFit"
+  | "cellBorders"
   | "coverPage"
   | "equation"
   | "symbol"
@@ -3252,6 +3315,7 @@ type ToolbarDialogItemName =
   | "fontSettings"
   | "columnWidth"
   | "tableProperties"
+  | "cellMargins"
   | "pageSetup"
   | "controlProperties"
   | "noteOptions"
@@ -3276,7 +3340,7 @@ export const toolbarItems = Object.fromEntries(
         ? ToolbarColorMenu
         : Name extends ToolbarDialogItemName
           ? ToolbarDialog
-          : Name extends "styleGallery" | "tableStyleGallery"
+          : Name extends "styleGallery" | "tableStyleGallery" | "tablePen" | "borderPainter"
             ? ToolbarCustom
             : ToolbarButton;
 };
@@ -3556,6 +3620,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
           t.bandedColumns,
         ),
         group("Table Styles", t.tableStyleGallery, t.cellShading),
+        group("Borders", t.tablePen, t.cellBorders, t.borderPainter),
       ],
     },
     {
@@ -3569,6 +3634,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
         group("Rows & Columns", t.rowAbove, t.rowBelow, t.columnLeft, t.columnRight),
         group("Merge", t.mergeCells, t.splitCell),
         group("Cell Size", t.autoFit, t.columnWidth, t.distributeRows, t.distributeColumns),
+        group("Alignment", t.textDirection, t.cellMargins),
         group("Data", t.headerRow),
       ],
     },
@@ -3672,6 +3738,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   noteOptions: (state) => wordContext(state) !== null,
   columnWidth: canFormatTable,
   tableProperties: inTable,
+  tableOptions: inTable,
   paragraph: isWord,
   font: isWord,
   tabs: isWord,
@@ -4419,6 +4486,7 @@ export function FoliToolbar({
       | "caption"
       | "tableOfFigures"
       | "tableProperties"
+      | "tableOptions"
       | "dateTime"
       | "paragraph"
       | "font"
@@ -4538,6 +4606,7 @@ export function FoliToolbar({
         name === "caption" ||
         name === "tableOfFigures" ||
         name === "tableProperties" ||
+        name === "tableOptions" ||
         name === "dateTime" ||
         name === "paragraph" ||
         name === "font" ||
@@ -5542,6 +5611,17 @@ export function FoliToolbar({
         {wordDialog?.name === "dateTime" && !disabled && (
           <DateTimeDialog
             editor={editor}
+            onClose={(applied) => {
+              const { restore } = wordDialog;
+              setWordDialog(null);
+              closed(applied, restore);
+            }}
+          />
+        )}
+        {wordDialog?.name === "tableOptions" && !disabled && (
+          <TableOptionsDialog
+            editor={editor}
+            unit={unit}
             onClose={(applied) => {
               const { restore } = wordDialog;
               setWordDialog(null);

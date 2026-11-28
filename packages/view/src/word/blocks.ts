@@ -1796,6 +1796,29 @@ export function borderJsonCss(
 }
 
 /**
+ * A cell's diagonal borders (`w:tl2br`, `w:tr2bl`, its own) as a CSS background image: a line
+ * corner to corner in the border's color and width; undefined for none (36.5).
+ * @internal
+ */
+export function diagonalCss(borders: unknown): string | undefined {
+  const own = (borders ?? {}) as Record<string, { style?: string; size?: number; color?: string }>;
+  const lines: string[] = [];
+  for (const [side, direction] of [
+    ["tl2br", "to top right"],
+    ["tr2bl", "to bottom right"],
+  ] as const) {
+    const border = own[side];
+    if (!border || border.style === "nil" || border.style === "none") continue;
+    const half = Math.max(((border.size ?? 4) / 8) * (96 / 72), 0.5) / 2;
+    const color = border.color && border.color !== "auto" ? `#${border.color}` : "#000";
+    lines.push(
+      `linear-gradient(${direction}, transparent calc(50% - ${half}px), ${color} calc(50% - ${half}px), ${color} calc(50% + ${half}px), transparent calc(50% + ${half}px))`,
+    );
+  }
+  return lines.length ? lines.join(", ") : undefined;
+}
+
+/**
  * A table of the model (schema v4), read-only, as opaque tables are shown: rows, cells with
  * their table style's formatting (`Resolver.cell`), their paragraphs and nested tables.
  *
@@ -1868,6 +1891,8 @@ function modelTable(
         const css = borderJsonCss(format.borders[side]);
         if (css) cell.style.setProperty(`border-${side}`, css);
       }
+      const diagonals = diagonalCss(cellAttrs.borders);
+      if (diagonals) cell.style.backgroundImage = diagonals;
       row.append(cell);
       if (cellAttrs.vMerge === "continue") return;
       let above = 0;
