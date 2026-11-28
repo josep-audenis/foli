@@ -370,12 +370,15 @@ test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)",
     // Choosing a pen picks up the Border Painter, as Word's does.
     const painter = page.getByRole("button", { name: "Border Painter" });
     await expect(painter).toHaveAttribute("aria-pressed", "true");
-    await painter.click();
+    // A second box: still painting (review), and Escape there puts it down.
+    await page.getByRole("combobox", { name: "Line Weight" }).selectOption("6");
+    await expect(painter).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("combobox", { name: "Line Weight" }).press("Escape");
     await expect(painter).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: "Borders", exact: true }).click();
     expect(await axe(page, ".foli-ribbon")).toEqual([]);
     await page.getByRole("menuitemcheckbox", { name: "Diagonal Down Border" }).click();
-    expect((await cell(page, 0, 0)).borders).toMatchObject({ tl2br: { style: "double" } });
+    expect((await cell(page, 0, 0)).borders).toMatchObject({ tl2br: { style: "double", size: 6 } });
     const diagonal = await page.evaluate(
       () => getComputedStyle(document.querySelector("#editor td") as Element).backgroundImage,
     );

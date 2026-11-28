@@ -1466,16 +1466,39 @@ const FACING: Partial<Record<CellSide, CellSide>> = {
 function paint(
   state: EditorState,
   dispatch: ((tr: Transaction) => void) | undefined,
+  table: Node,
+  tablePos: number,
   grid: readonly GridCell[],
   sides: ReadonlyMap<GridCell, readonly CellSide[]>,
   border: BorderJSON | null,
 ): boolean {
   const value = border ?? { style: "nil" };
+  // Each row's cell at each grid column: a vertical merge's rows each have one (Word draws a
+  // merged cell's edges on each row from that row's cell, as its shading).
+  const at = new Map<string, number>();
+  for (let r = 0; r < table.childCount; r++) {
+    let pos = rowPos(table, tablePos, r) + 1;
+    for (const c of placed(table.child(r))) {
+      at.set(`${r}:${c.column}`, pos);
+      pos += c.cell.nodeSize;
+    }
+  }
   const changes = new Map<number, Record<string, BorderJSON>>();
   const set = (cell: GridCell, side: CellSide) => {
-    const now = changes.get(cell.pos) ?? {};
-    now[side] = value;
-    changes.set(cell.pos, now);
+    const last = cell.row + cell.rowSpan - 1;
+    const rows =
+      side === "top" || side === "tl2br" || side === "tr2bl"
+        ? [cell.row]
+        : side === "bottom"
+          ? [last]
+          : [...Array(cell.rowSpan).keys()].map((i) => cell.row + i);
+    for (const r of rows) {
+      const pos = r === cell.row ? cell.pos : at.get(`${r}:${cell.column}`);
+      if (pos === undefined) continue;
+      const now = changes.get(pos) ?? {};
+      now[side] = value;
+      changes.set(pos, now);
+    }
   };
   for (const [cell, list] of sides)
     for (const side of list) {
@@ -1503,20 +1526,55 @@ function paint(
 export function cellsHaveBorder(state: EditorState, preset: CellBorderPreset): boolean {
   const found = around(state);
   if (!found) return false;
+  return edgesAsDrawn(state, found, preset, drawn);
+}
+
+/** Whether `test` holds for every edge `preset` names of the selected cells, as they are drawn. */
+function edgesAsDrawn(
+  state: EditorState,
+  found: Around,
+  preset: CellBorderPreset,
+  test: (border: BorderJSON | undefined) => boolean,
+): boolean {
   const sides = presetSides(found, preset);
-  const own = (c: GridCell) =>
-    (state.doc.nodeAt(c.pos)?.attrs.borders as Record<string, BorderJSON> | null) ?? {};
+  const resolver = wordContext(state)?.resolver;
+  const { table } = found;
+  // The edges as drawn (the table's and its style's too, as Word's menu shows them); the
+  // diagonals the cell's own.
+  const own = (c: GridCell) => {
+    const node = state.doc.nodeAt(c.pos) as Node;
+    const mine = (node.attrs.borders as Record<string, BorderJSON> | null) ?? {};
+    const row = table.child(c.row);
+    let index = 0;
+    row.forEach((cell, _o, i) => {
+      if (cell === node) index = i;
+    });
+    const drawnEdges = resolver?.cell(table.attrs, row.attrs, node.attrs, {
+      row: c.row,
+      rows: table.childCount,
+      cell: index,
+      cells: row.childCount,
+    }).borders;
+    return { ...mine, ...(drawnEdges ?? {}) } as Record<string, BorderJSON>;
+  };
   if (preset === "none")
     return [...sides.keys()].every((c) => !Object.values(own(c)).some((b) => drawn(b)));
   return (
-    sides.size > 0 && [...sides].every(([c, list]) => list.every((side) => drawn(own(c)[side])))
+    sides.size > 0 && [...sides].every(([c, list]) => list.every((side) => test(own(c)[side])))
   );
 }
 
+/** A border drawn as `pen` draws (its line, width and color). */
+const asPen = (pen: BorderJSON) => (border: BorderJSON | undefined) =>
+  drawn(border) &&
+  border?.style === pen.style &&
+  (border.size ?? 4) === (pen.size ?? 4) &&
+  (border.color ?? "auto").toUpperCase() === (pen.color ?? "auto").toUpperCase();
+
 /**
  * Word's Borders menu on the selected cells (36.5): the edges `preset` names drawn with `pen`
- * (Word's ½ pt single line by default), or taken off when they all have one already (Word's
- * toggle; "none" always takes every edge and diagonal off, `nil` over the table style's). The
+ * (Word's ½ pt single line by default), or taken off when they are all drawn as the pen draws
+ * already, the table style's too (Word's toggle; "none" always takes every edge and diagonal off, `nil` over the table style's). The
  * neighbour across an edge gets the same. One undo step; tracked as the cells' formatting.
  */
 export function setCellBorders(preset: CellBorderPreset, pen: BorderJSON = DEFAULT_PEN): Command {
@@ -1524,8 +1582,9 @@ export function setCellBorders(preset: CellBorderPreset, pen: BorderJSON = DEFAU
     const found = around(state);
     if (!found) return false;
     const sides = presetSides(found, preset);
-    const off = preset === "none" || cellsHaveBorder(state, preset);
-    return paint(state, dispatch, found.grid, sides, off ? null : pen);
+    // Word's toggle: edges already drawn as the pen draws come off; another pen draws over them.
+    const off = preset === "none" || edgesAsDrawn(state, found, preset, asPen(pen));
+    return paint(state, dispatch, found.table, found.pos, found.grid, sides, off ? null : pen);
   };
 }
 
@@ -1548,7 +1607,7 @@ export function setCellBorder(
     const grid = gridOf(table, pos);
     const at = grid.find((g) => g.pos === cellPos);
     if (!at) return false;
-    return paint(state, dispatch, grid, new Map([[at, [side]]]), pen);
+    return paint(state, dispatch, table, pos, grid, new Map([[at, [side]]]), pen);
   };
 }
 

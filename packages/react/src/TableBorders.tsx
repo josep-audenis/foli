@@ -21,8 +21,11 @@ const tr = (message: string) => message as ToolbarMessage;
 
 // ---------- the pen ----------
 
+// The pen is the page's, as Word's is the application's; painting is each editor's.
 let pen: BorderJSON = DEFAULT_PEN;
-let painting = false;
+const painting = new WeakSet<Editor>();
+/** Each editor's one "it ended" callback: a new pen from it is no stop. */
+const endings = new WeakMap<Editor, () => void>();
 const listeners = new Set<() => void>();
 const changed = () => {
   for (const listener of listeners) listener();
@@ -84,9 +87,10 @@ export function TablePen({ editor, disabled, tabIndex, ref, onFocus }: ToolbarCu
   const id = useId();
   const now = useSyncExternalStore(subscribe, tablePen, tablePen);
   const choose = (next: Partial<BorderJSON>) => {
+    if (disabled) return;
     pen = { ...pen, ...next };
     changed();
-    if (!disabled) startPainting(editor);
+    startPainting(editor);
   };
   const box = (
     key: string,
@@ -106,6 +110,14 @@ export function TablePen({ editor, disabled, tabIndex, ref, onFocus }: ToolbarCu
       aria-disabled={disabled || undefined}
       value={value}
       onChange={(event) => set(event.target.value)}
+      // Escape puts the Border Painter down, as in the document.
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && painting.has(editor)) {
+          event.preventDefault();
+          event.stopPropagation();
+          editor.storyView?.paintBorders?.(null);
+        }
+      }}
     >
       {options.map(([v, name]) => (
         <option key={v} value={v}>
@@ -128,12 +140,17 @@ export function TablePen({ editor, disabled, tabIndex, ref, onFocus }: ToolbarCu
 const startPainting = (editor: Editor) => {
   const view = editor.storyView;
   if (!view?.paintBorders) return;
-  painting = true;
+  let ended = endings.get(editor);
+  if (!ended) {
+    ended = () => {
+      painting.delete(editor);
+      changed();
+    };
+    endings.set(editor, ended);
+  }
+  view.paintBorders(pen, ended);
+  painting.add(editor);
   changed();
-  view.paintBorders(pen, () => {
-    painting = false;
-    changed();
-  });
 };
 
 /**
@@ -151,12 +168,12 @@ export function BorderPainterButton({
   const t = useT();
   const on = useSyncExternalStore(
     subscribe,
-    () => painting,
+    () => painting.has(editor),
     () => false,
   );
-  // A toolbar going away (or disabled) puts the painter down.
+  // A toolbar disabled puts the painter down.
   useEffect(() => {
-    if (disabled && painting) editor.storyView?.paintBorders?.(null);
+    if (disabled && painting.has(editor)) editor.storyView?.paintBorders?.(null);
   }, [disabled, editor]);
   return (
     <button
@@ -168,6 +185,13 @@ export function BorderPainterButton({
       aria-pressed={on}
       aria-disabled={disabled || undefined}
       onMouseDown={(event) => event.preventDefault()}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && on) {
+          event.preventDefault();
+          event.stopPropagation();
+          editor.storyView?.paintBorders?.(null);
+        }
+      }}
       onClick={() => {
         if (disabled) return;
         if (on) editor.storyView?.paintBorders?.(null);
@@ -191,8 +215,8 @@ const SIDE_LABELS: Record<(typeof SIDES)[number], ToolbarMessage> = {
 
 /**
  * Word's Table Options (Table Layout ▸ Cell Margins, 36.5): the table's default cell margins,
- * the space between cells (Word shows twice what `w:tblCellSpacing` says: it is each cell's
- * share) and whether it resizes to fit its contents. OK applies what changed, one undo step.
+ * the space between cells (Word shows twice what `w:tblCellSpacing` says, its object model's
+ * Spacing too: checked with Word 16) and whether it resizes to fit its contents. OK applies what changed, one undo step.
  * @internal
  */
 export function TableOptionsDialog({
@@ -246,7 +270,7 @@ export function TableOptionsDialog({
             ? initial.cellSpacing * 2
             : parseLength(spacing, unit);
         if (value === null || value <= 0 || value > 31_680)
-          return setError(tr("Allow spacing between cells"));
+          return setError(tr("Spacing between cells"));
         change.cellSpacing = Math.max(Math.round(value / 2), 1);
       }
     }
@@ -310,7 +334,7 @@ export function TableOptionsDialog({
               value={spacingOn}
               onChange={setSpacingOn}
             />
-            {box("spacing", tr("Allow spacing between cells"), spacing, setSpacing, !spacingOn)}
+            {box("spacing", tr("Spacing between cells"), spacing, setSpacing, !spacingOn)}
           </fieldset>
           <fieldset className="foli-dialog-section">
             <legend>{t("Options")}</legend>

@@ -673,6 +673,7 @@ export const toolbarMessages = [
   "Spacing Modifier Letters",
   "Spacing after",
   "Spacing before",
+  "Spacing between cells",
   "Spanish (Spain)",
   "Special",
   "Special Characters",

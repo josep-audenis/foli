@@ -3186,8 +3186,8 @@ export declare const DEFAULT_PEN: BorderJSON;
 export declare function cellsHaveBorder(state: EditorState, preset: CellBorderPreset): boolean;
 /**
  * Word's Borders menu on the selected cells (36.5): the edges `preset` names drawn with `pen`
- * (Word's ½ pt single line by default), or taken off when they all have one already (Word's
- * toggle; "none" always takes every edge and diagonal off, `nil` over the table style's). The
+ * (Word's ½ pt single line by default), or taken off when they are all drawn as the pen draws
+ * already, the table style's too (Word's toggle; "none" always takes every edge and diagonal off, `nil` over the table style's). The
  * neighbour across an edge gets the same. One undo step; tracked as the cells' formatting.
  */
 export declare function setCellBorders(preset: CellBorderPreset, pen?: BorderJSON): Command;

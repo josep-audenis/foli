@@ -1243,6 +1243,33 @@ describe("cell borders, text direction and Table Options (36.5)", () => {
     expect(cellsHaveBorder(editor.state, "none")).toBe(true);
   });
 
+  it("a vertical merge gets its edges on each row's cell, as Word draws them (review)", () => {
+    const merged = table(
+      row({ type: "tableCell", attrs: { vMerge: "restart" }, content: [p("m")] }, cell("b1")),
+      row({ type: "tableCell", attrs: { vMerge: "continue" }, content: [p()] }, cell("b2")),
+      row(cell("a3"), cell("b3")),
+    );
+    const editor = editorOf([merged, p("after")]);
+    select(editor, inside(editor, "m"));
+    expect(editor.run(setCellBorders("all", pen))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toEqual({ top: pen, left: pen, right: pen });
+    expect(cellAttrs(editor, 1, 0).borders).toEqual({ left: pen, right: pen, bottom: pen });
+    // The neighbours: both rows' right cells, the cell below.
+    expect(cellAttrs(editor, 1, 1).borders).toEqual({ left: pen });
+    expect(cellAttrs(editor, 2, 0).borders).toEqual({ top: pen });
+  });
+
+  it("checks and toggles the edges as drawn: a Table Grid table's own (review)", () => {
+    const editor = editorOf([p("x")]);
+    select(editor, 1);
+    editor.run(insertTable(2, 2));
+    expect(cellsHaveBorder(editor.state, "bottom")).toBe(true);
+    expect(cellsHaveBorder(editor.state, "none")).toBe(false);
+    // The first press takes the style's edge off, as Word's does.
+    expect(editor.run(setCellBorders("bottom"))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toEqual({ bottom: { style: "nil" } });
+  });
+
   it("the Border Painter draws one edge and its neighbour's", () => {
     const editor = editorOf([GRID3, p("after")]);
     expect(editor.run(setCellBorder(cellPos(editor, "b2"), "left", pen))).toBe(true);

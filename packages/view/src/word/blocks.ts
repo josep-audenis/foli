@@ -1819,6 +1819,17 @@ export function diagonalCss(borders: unknown): string | undefined {
 }
 
 /**
+ * A cell's diagonals drawn (`diagonalCss`): kept in print (a browser leaves backgrounds out) and
+ * in forced colors (which would take a gradient away). @internal
+ */
+export function diagonalStyle(style: CSSStyleDeclaration, diagonals: string): void {
+  style.backgroundImage = diagonals;
+  style.setProperty("print-color-adjust", "exact");
+  style.setProperty("-webkit-print-color-adjust", "exact");
+  style.setProperty("forced-color-adjust", "none");
+}
+
+/**
  * A table of the model (schema v4), read-only, as opaque tables are shown: rows, cells with
  * their table style's formatting (`Resolver.cell`), their paragraphs and nested tables.
  *
@@ -1892,7 +1903,7 @@ function modelTable(
         if (css) cell.style.setProperty(`border-${side}`, css);
       }
       const diagonals = diagonalCss(cellAttrs.borders);
-      if (diagonals) cell.style.backgroundImage = diagonals;
+      if (diagonals) diagonalStyle(cell.style, diagonals);
       row.append(cell);
       if (cellAttrs.vMerge === "continue") return;
       let above = 0;

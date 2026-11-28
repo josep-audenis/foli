@@ -7,7 +7,7 @@
  */
 import type { Node as ModelNode } from "@folijs/core";
 import type { CellFormat, Resolver } from "@folijs/core/internal";
-import { borderJsonCss, diagonalCss, PX_PER_TWIP, tableLayout } from "./blocks.js";
+import { borderJsonCss, diagonalCss, diagonalStyle, PX_PER_TWIP, tableLayout } from "./blocks.js";
 
 /**
  * A block the view renders: its node, the position before it, and the cell format it is in.
@@ -270,7 +270,7 @@ function rowElement(
       if (css) s.setProperty(`border-${side}`, css);
     }
     const diagonals = diagonalCss(cell.node.attrs.borders);
-    if (diagonals) s.backgroundImage = diagonals;
+    if (diagonals) diagonalStyle(s, diagonals);
     td.append(...content(r, c));
     tr.append(td);
   });

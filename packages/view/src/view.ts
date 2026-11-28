@@ -5825,9 +5825,9 @@ export class EditorView {
     const was = this.painter;
     this.painter = pen ? { pen, ended } : null;
     this.host.style.cursor = pen ? "crosshair" : "";
-    this.host.toggleAttribute("data-foli-painting", pen !== null);
-    if (was && was.ended !== ended) was.ended?.();
-    if (!pen) was?.ended?.();
+    // Stopped, or another caller's painting taken over: the one before is told it ended (a new
+    // pen from the same caller is no stop).
+    if (was?.ended && (!pen || was.ended !== ended)) was.ended();
   }
 
   /**
@@ -5848,10 +5848,24 @@ export class EditorView {
     const side = (Object.keys(distances) as (keyof typeof distances)[]).reduce((a, b) =>
       distances[a] <= distances[b] ? a : b,
     );
-    const at = this.posAtPoint(box.left + box.width / 2, box.top + box.height / 2);
+    // Near an edge only (Word paints where its pen touches a line).
+    if (distances[side] > 8) return false;
+    // The cell pressed: its first block's position (not its middle, which a nested table, a
+    // floating object or the window's edge may cover).
+    const block = td.firstElementChild;
+    const at = block ? this.posFromDOM(block, 0) : null;
     if (at === null) return false;
     const $pos = this.state.doc.resolve(at);
-    const depth = cellDepth($pos);
+    // The pressed cell's depth: as many cells out as the td has cells around it on the page.
+    let outer = 0;
+    let up = td.parentElement?.closest("td");
+    while (up && this.host.contains(up)) {
+      outer++;
+      up = up.parentElement?.closest("td");
+    }
+    const cells: number[] = [];
+    for (let d = 1; d <= $pos.depth; d++) if ($pos.node(d).type.name === "tableCell") cells.push(d);
+    const depth = cells[outer] ?? cellDepth($pos);
     if (depth < 0) return false;
     event.preventDefault();
     this.run(setCellBorder($pos.before(depth), side, this.painter.pen));
