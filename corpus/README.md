@@ -132,6 +132,21 @@ node scripts/corpus/rewrite-corpus.mjs <folder>
 powershell -ExecutionPolicy Bypass -File scripts/corpus/word-reference.ps1 -In <folder> -Out <folder>
 ```
 
+Table tools (Phase 36): `scripts/corpus/table-tools.mjs make` edits the first table of every
+corpus document with tables, and one from Insert ▸ Table in a new document, as a person would:
+Grid Table 4 - Accent 1 from the gallery, Header Row, Total Row and Banded Columns on, centered,
+its first row at least half an inch, the first cell's outside borders a red ¾ pt double line and
+its text turned downwards, then AutoFit Window; `table-tools-word.ps1` records what Word reads of
+each first table, and `check` compares. On 2026-11-28 Word 16 opened all five and read every one
+as Foli set it (style, options, alignment, percent widths, row height and rule, the border, the
+text orientation); `table-roundtrip.mjs` (10.4) still passed on all ten of its files.
+
+```bash
+node scripts/corpus/table-tools.mjs make <folder>
+powershell -ExecutionPolicy Bypass -File scripts/corpus/table-tools-word.ps1 -In <folder> -Out <folder>/word.json
+node scripts/corpus/table-tools.mjs check <folder>
+```
+
 Text boxes (Phase 33): `scripts/corpus/textbox-roundtrip.mjs make` writes the documents with
 text boxes back unchanged and edited (every box's text, the first box moved, widened, wrapped
 tight, refilled; a new box), `word-reference.ps1` records what Word makes of them (its
