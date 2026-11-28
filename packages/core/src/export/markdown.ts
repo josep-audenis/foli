@@ -30,7 +30,7 @@ const destination = (url: string) =>
   `<${url.replace(
     // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point.
     /[\s\u0000-\u001f\u007f<>\\]/g,
-    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
+    (c) => encodeURIComponent(c),
   )}>`;
 
 type Delimiter = "**" | "*" | "~~";

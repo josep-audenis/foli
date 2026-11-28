@@ -384,6 +384,12 @@ describe("tracked paragraphs, notes and links (37.1)", () => {
     expect(exportText(doc, { changes: "original" }).content).toBe(
       "x[1] y[†]\n\n[1] kept\n[†] custom\n",
     );
+    // A mark run on into the text after it: only its first characters are the mark.
+    const runOn = (doc.content.content as NodeJSON[])[0] as NodeJSON;
+    runOn.content = [...(runOn.content ?? []).slice(0, -1), t("† and more")];
+    expect(exportText(doc).content).toBe(
+      "x[2] y[†] and more\n\n[1] inserted\n[2] kept\n[†] custom\n",
+    );
   });
 
   it("never puts an element of a link inside it", () => {

@@ -122,7 +122,7 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
   const blocks = (list: readonly Block[]): string => {
     const out: string[] = [];
     // The lists open, innermost last: their text's indent and tag.
-    const lists: { indent: number; tag: "ul" | "ol"; value: number }[] = [];
+    const lists: { indent: number; tag: "ul" | "ol"; format: string; value: number }[] = [];
     const close = (to: number) => {
       while (lists.length > to) out.push(`</li></${lists.pop()?.tag}>`);
     };
@@ -142,7 +142,9 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
       const tag = item.ordered ? "ol" : "ul";
       while ((lists[lists.length - 1]?.indent ?? -1) > item.indent) close(lists.length - 1);
       const top = lists[lists.length - 1];
-      if (top && top.indent === item.indent && top.tag !== tag) close(lists.length - 1);
+      // Another kind of list at the same place (bullets after numbers, letters after numbers).
+      if (top && top.indent === item.indent && (top.tag !== tag || top.format !== item.format))
+        close(lists.length - 1);
       const same = lists[lists.length - 1];
       const content = inline(block.content);
       if (same && same.indent === item.indent) {
@@ -155,7 +157,7 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
       // A list further in (or the first): its start and number type as Word's.
       const type = item.ordered && TYPES[item.format] ? ` type="${TYPES[item.format]}"` : "";
       const start = item.ordered && item.value !== 1 ? ` start="${item.value}"` : "";
-      lists.push({ indent: item.indent, tag, value: item.value });
+      lists.push({ indent: item.indent, tag, format: item.format, value: item.value });
       out.push(`<${tag}${type}${start}><li>${content}`);
     }
     close(0);

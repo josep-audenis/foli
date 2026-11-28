@@ -240,6 +240,19 @@ export const SYMBOL_BULLETS: Readonly<Record<string, string>> = {
 
 const EMU_PER_PX = 9525;
 
+/** Inline nodes that mark a place, holding no content of their own. */
+const MARKERS = new Set([
+  "bookmarkStart",
+  "bookmarkEnd",
+  "commentStart",
+  "commentEnd",
+  "fieldStart",
+  "fieldSeparator",
+  "fieldEnd",
+  "controlStart",
+  "controlEnd",
+]);
+
 /** Run looks the formats can hold, and those beyond them: compared with body text. */
 const lostLook = (run: RunFormat, base: RunFormat): boolean =>
   run.font.ascii !== base.font.ascii ||
@@ -338,7 +351,8 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
     if (!mark) return false;
     let all = true;
     node.forEach((child) => {
-      if (!gone(child.marks)) all = false;
+      // Bookmarks, comment ranges and field parts are no text of their own.
+      if (!gone(child.marks) && !MARKERS.has(child.type.name)) all = false;
     });
     return all;
   }
@@ -491,10 +505,14 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
         lost.add("trackedChanges");
       if (gone(child.marks)) return;
       // A custom note mark (`w:customMarkFollows`) is the text after the reference.
+      let text = child.text ?? "";
       if (custom && child.isText) {
-        custom.mark = child.text ?? "";
+        // Its first characters (Word allows ten), the rest the body's.
+        const mark = /^\S{1,10}/u.exec(text)?.[0] ?? "";
+        if (mark) custom.mark = mark;
         custom = null;
-        return;
+        text = text.slice(mark.length);
+        if (!text) return;
       }
       const link = linkOf(child.marks);
       const content = block.content;
@@ -509,7 +527,7 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
         }
         const piece = {
           kind: "text" as const,
-          text: child.text ?? "",
+          text,
           look: lookOf(run, paragraphRun, heading > 0, link !== null),
           link,
           change: changeOf(child.marks),
