@@ -291,6 +291,11 @@
     border-color: Highlight;
     background: Highlight;
   }
+
+  /* The focused square is lit too: its ring in the text color, seen on Highlight. */
+  .foli-menu-cell.foli-table-square-on:focus-visible {
+    outline-color: CanvasText;
+  }
 }
 
 /* The checked color: a ring around its swatch (an outline also shows in forced colors). */
