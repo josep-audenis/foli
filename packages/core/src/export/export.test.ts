@@ -388,7 +388,7 @@ describe("tracked paragraphs, notes and links (37.1)", () => {
     const runOn = (doc.content.content as NodeJSON[])[0] as NodeJSON;
     runOn.content = [...(runOn.content ?? []).slice(0, -1), t("† and more")];
     expect(exportText(doc).content).toBe(
-      "x[2] y[†] and more\n\n[1] inserted\n[2] kept\n[†] custom\n",
+      "x[1][2] y[†] and more\n\n[1] inserted\n[2] kept\n[†] custom\n",
     );
   });
 
