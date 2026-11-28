@@ -229,7 +229,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   added, within one level per channel of Word's own (its rounding is not public); changing the
   theme afterwards (not a Foli command) leaves them. An added style has no `w:uiPriority` or
   revision id, and conditional formats Word writes with an empty `w:tblPr` are written without
-  it. The gallery shows the document's own table styles and Word's 105 (not Word's older styles
+  it; a new style's conditional formats are written from the model (what a condition copied from
+  another style kept only in its `ext` is not). The gallery shows the document's own table styles and Word's 105 (not Word's older styles
   it hides, nor Modify, Clear or New Table Style). Its previews are drawn from the styles'
   resolved fills, borders and text colors, not Word's thumbnails. The Table Style Options are
   toggle buttons, not check boxes.

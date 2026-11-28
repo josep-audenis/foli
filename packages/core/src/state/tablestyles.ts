@@ -129,9 +129,10 @@ export function galleryStyle(
   name: string,
   theme: Readonly<Record<string, string>> | undefined,
 ): StyleJSON | null {
-  const entry = TABLE_GALLERY.find((e) => e[0] === name);
+  // Word matches style names without case, as `styleNamed` does.
+  const entry = TABLE_GALLERY.find((e) => e[0].toLowerCase() === name.toLowerCase());
   if (!entry) return null;
-  const [, id, index, accent] = entry;
+  const [own, id, index, accent] = entry;
   const body = made(TABLE_TEMPLATES[index], accent ? `accent${accent}` : "text1", theme ?? OFFICE);
-  return { id, type: "table", name, ...(body as Omit<StyleJSON, "id" | "type">) };
+  return { id, type: "table", name: own, ...(body as Omit<StyleJSON, "id" | "type">) };
 }

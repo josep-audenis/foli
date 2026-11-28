@@ -61,32 +61,36 @@ function tiles(state: EditorState): Tile[] {
         noVBand: !options.bandedColumns,
       }
     : { firstRow: true, firstColumn: true, noVBand: true };
-  const key = JSON.stringify(look);
+  const lookKey = JSON.stringify(look);
   const { envelope } = context;
   let known = cache.get(envelope);
   if (!known) {
     known = new Map();
     cache.set(envelope, known);
   }
-  const hit = known.get(key);
+  const hit = known.get(lookKey);
   if (hit) return hit;
   const gallery = tableStyleGallery().map((s) => s.name);
-  const inGallery = new Set(gallery);
-  const own = tableStyles(state).filter((n) => !inGallery.has(n) && n !== "Normal Table");
-  const present = new Set(envelope.styles.map((s) => s.name));
+  // Names match without case, as Word's (and `setTableStyle`) do.
+  const key = (name: string) => name.toLowerCase();
+  const inGallery = new Set(gallery.map(key));
+  const own = tableStyles(state).filter((n) => !inGallery.has(key(n)) && key(n) !== "normal table");
+  const tables = envelope.styles.filter((s) => s.type === "table" && s.name);
+  const present = new Set(tables.map((s) => key(s.name as string)));
   const plain = envelope.styles.find((s) => s.type === "table" && s.isDefault)?.id;
   // The gallery's styles the document lacks, as `setTableStyle` would add them.
   const added = gallery
-    .filter((name) => !present.has(name))
+    .filter((name) => !present.has(key(name)))
     .map((name) => galleryStyle(name, envelope.theme?.colors))
     .filter((s) => s !== null)
     .map((s) => ({ ...s, id: `foli-gallery-${s.id}`, ...(plain ? { basedOn: plain } : {}) }));
   const resolver = new Resolver({ ...envelope, styles: [...envelope.styles, ...added] });
   const idOf = new Map<string, string>();
-  for (const s of envelope.styles) if (s.type === "table" && s.name) idOf.set(s.name, s.id);
-  for (const s of added) idOf.set(s.name as string, s.id);
+  for (const s of tables)
+    if (!idOf.has(key(s.name as string))) idOf.set(key(s.name as string), s.id);
+  for (const s of added) idOf.set(key(s.name as string), s.id);
   const made = [...own, ...gallery].map((name) => {
-    const table = { style: idOf.get(name) ?? null, look };
+    const table = { style: idOf.get(key(name)) ?? null, look };
     const cells = Array.from({ length: SIZE }, (_, row) =>
       Array.from({ length: SIZE }, (_, cell) => {
         const format = resolver.cell(table, {}, {}, { row, rows: SIZE, cell, cells: SIZE });
@@ -108,7 +112,7 @@ function tiles(state: EditorState): Tile[] {
     );
     return { name, label: inGallery.has(name) ? shown(name) : name, cells };
   });
-  known.set(key, made);
+  known.set(lookKey, made);
   return made;
 }
 
@@ -136,7 +140,7 @@ export function TableStyleGallery({
   const list = useRef<HTMLDivElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
-  const at = all.findIndex((s) => s.name === (active ?? current));
+  const at = all.findIndex((s) => s.name.toLowerCase() === (active ?? current)?.toLowerCase());
   // The active style stays in view: the list scrolls, never the page.
   useEffect(() => {
     const element = list.current;
@@ -213,7 +217,7 @@ export function TableStyleGallery({
             key={tile.name}
             id={`${id}-${i}`}
             role="option"
-            aria-selected={tile.name === current}
+            aria-selected={tile.name.toLowerCase() === current?.toLowerCase()}
             aria-label={tile.label}
             title={tile.label}
             className={`foli-style-gallery-item foli-table-gallery-item${i === at ? " foli-style-gallery-active" : ""}`}

@@ -198,13 +198,15 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * and 116.3 kB; 120.0, 284.0, 284.0, 116.0 and 120.0 allowed): Word's 105 table styles (their
  * templates, 2.9 kB gzipped, made for the theme), schema 13's theme tints, the Table Styles
  * gallery and Table Style Options, with room for Phase 36's Table Properties, AutoFit and borders.
+ * Docx raised in 36.2's review (84.0 kB; 88.0 allowed): theme tints read and written, a new table
+ * style's conditional formats written, an earlier release's kept tints taken back before export.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 122_880 },
   { name: "@folijs/view", entry: dist("view"), budget: 165_888 },
   { name: "@folijs/react", entry: dist("react"), budget: 290_816 },
   { name: "FoliEditor only", entry: appEntry, budget: 290_816 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 86_016 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 90_112 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 23_040 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 82_000 },

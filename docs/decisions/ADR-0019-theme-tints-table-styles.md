@@ -29,10 +29,14 @@
    Office theme reads as the one Word wrote, and Foli draws each as Word does within the
    tolerance `tablestyles.word.ts` sets.
 3. **A new table style is written with its conditional formats** (`w:tblStylePr` from the
-   model's `conditions`), as a read one with its conditions changed still is not (refused).
+   model's `conditions`; a condition's own `ext` is not used, its unmodelled parts are not
+   written), as a read one with its conditions changed still is not (refused).
 4. **Schema 13.** A tint or shade on a border or a shading needs it; a document saying 12 or
    less holding one is refused. v12 → v13 changes the version only: what an earlier release
-   read without the tints keeps them in its elements' `ext` until imported again.
+   read without the tints keeps them in its elements' `ext`; `@folijs/docx` takes them from
+   there into the model before export where the model's border or shading is still the
+   element's (same style, color and theme color), so the element is written as it was read
+   (an earlier document's table styles, refused otherwise as changed, export again).
 
 ## Options rejected
 

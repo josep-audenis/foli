@@ -228,8 +228,8 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
   const table = galleryStyle(name, context.envelope.theme?.colors);
   if (table) {
     const plain = styleNamed(context, "Normal Table", "table");
-    const { id, type, name: _name, ...rest } = table;
-    return { id, type, name, ...(plain ? { basedOn: plain } : {}), ...rest };
+    const { id, type, ...rest } = table;
+    return { id, type, ...(plain ? { basedOn: plain } : {}), ...rest };
   }
   const note = /^(foot|end)note (text|reference)$/.exec(name);
   const textChar = /^(Foot|End)note Text Char$/.exec(name);

@@ -15,3 +15,6 @@ style exported with its conditional formats. React: Table Design's Table Styles 
 Repeat Header Rows moved to Table Layout ▸ Data. New messages: `Table Style Options`, `Header
 Row`, `Total Row`, `Banded Rows`, `First Column`, `Last Column`, `Banded Columns`, `Repeat Header
 Rows`, `Data`.
+Reworded: `Header row` (the ribbon's Repeat as header row button) is now `Repeat Header Rows`.
+`@folijs/docx` takes a document saved before schema 13 with the theme tints its elements kept,
+so it is written as it was read.

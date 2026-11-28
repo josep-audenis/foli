@@ -141,6 +141,9 @@ export {};
  */
 export {};
 
+// export/tints.d.ts
+export {};
+
 // export/xmlout.d.ts
 /** Writing XML: escaping, elements, and reading back the verbatim fragments the model keeps. */
 export {};

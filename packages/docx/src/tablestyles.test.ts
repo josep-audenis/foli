@@ -151,3 +151,43 @@ describe("Word's table style gallery (36.2)", () => {
     expect(() => parseDocument(tinted12)).toThrow(/schema 13/);
   });
 });
+
+describe("tints a document saved before schema 13 kept in its elements (36.2 review)", () => {
+  /** `json` as an earlier release saved it: no tint in its model, only in its `ext`. */
+  const untinted = (json: unknown): unknown => {
+    if (Array.isArray(json)) return json.map(untinted);
+    if (!json || typeof json !== "object") return json;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(json)) {
+      if (key === "themeFillTint" || key === "themeFillShade") continue;
+      if ((key === "themeTint" || key === "themeShade") && "style" in json) continue;
+      out[key] = untinted(value);
+    }
+    return out;
+  };
+  const FORMATS = join(import.meta.dirname, "..", "..", "core", "fixtures", "formats");
+  const part = async (bytes: Uint8Array, name: string) => {
+    const { readPackage } = await import("./package.js");
+    return (await readPackage(bytes)).text(name);
+  };
+
+  it("writes a v12 document's table styles and borders as they were read", async () => {
+    const json = JSON.parse(readFileSync(join(FORMATS, "v13-06-price-schedule.json"), "utf8"));
+    const original = await importDocx(
+      new Uint8Array(readFileSync(join(DIR, "..", "..", "word", "06-price-schedule.docx"))),
+    );
+    const old = parseDocument({ ...(untinted(json) as object), schemaVersion: 12 });
+    const out = await exportDocx(old, original.package);
+    const now = await exportDocx(parseDocument(json), original.package);
+    expect(await part(out, "/word/styles.xml")).toBe(await part(now, "/word/styles.xml"));
+    expect(await part(out, "/word/document.xml")).toBe(await part(now, "/word/document.xml"));
+  });
+
+  it("keeps a v12 paragraph style's border shade (Intense Quote)", async () => {
+    const json = JSON.parse(readFileSync(join(FORMATS, "v12-13-equations.json"), "utf8"));
+    const out = await exportDocx(parseDocument(json));
+    const styles = await part(out, "/word/styles.xml");
+    const quote = /<w:style [^>]*w:styleId="IntenseQuote"[\s\S]*?<\/w:style>/.exec(styles)?.[0];
+    expect(quote).toContain('w:themeShade="BF"');
+  });
+});

@@ -932,6 +932,9 @@ describe("Table Style Options and Word's styles (36.2)", () => {
     editor.commands.undo();
     expect(tableStyleAt(editor.state)).toBe("Table Grid");
     expect(editor.run(setTableStyle("Grid Table 99"))).toBe(false);
+    // Names match without case, as Word's do: the style gets Word's own name.
+    expect(editor.run(setTableStyle("list table 3 accent 2"))).toBe(true);
+    expect(tableStyleAt(editor.state)).toBe("List Table 3 Accent 2");
   });
 
   it("is a tracked formatting change of the table while tracking", () => {
