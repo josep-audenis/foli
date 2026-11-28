@@ -74,6 +74,12 @@ describe("Outline view (37.5)", () => {
     expect(down.run(moveOutlineItem(1))).toBe(true);
     expect(outline(down)).toEqual(["1 B", "- b text", "1 A", "- a text", "2 A.1", "- a1 text"]);
     expect(down.run(moveOutlineItem(1))).toBe(false);
+    // Two moves straight after each other: two undo steps.
+    const twice = editorAt(doc, "B");
+    twice.run(moveOutlineItem(-1));
+    twice.run(moveOutlineItem(1));
+    twice.commands.undo();
+    expect(outline(twice)[0]).toBe("1 B");
   });
 
   it("promotes and demotes each selected paragraph from its own level; Demote leaves body text", () => {

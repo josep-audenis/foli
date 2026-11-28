@@ -6,6 +6,7 @@ import type { Node } from "../model/index.js";
 import type { Mappable } from "../transform/index.js";
 import { chainCommands } from "./dialogs.js";
 import { headingLevel } from "./fieldupdate.js";
+import { closeHistory } from "./history.js";
 import { TextSelection } from "./selection.js";
 import type { Command, EditorState } from "./state.js";
 import { storyBody, type WordContext, wordContext } from "./word.js";
@@ -99,7 +100,8 @@ const changing =
     if (!command(state, (tr) => (made = tr)) || !made) return false;
     const tr = made as Parameters<NonNullable<Parameters<Command>[1]>>[0];
     if (!tr.docChanged) return false;
-    dispatch?.(tr);
+    // Each its own undo step, however quickly they follow each other (as Word's).
+    dispatch?.(tr.setMeta(closeHistory, true));
     return true;
   };
 
@@ -341,6 +343,6 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
         : tr.mapping.mapResult(pos, assoc),
   };
   tr.setSelection(selection.map(out, mapping));
-  dispatch?.(tr);
+  dispatch?.(tr.setMeta(closeHistory, true));
   return true;
 }

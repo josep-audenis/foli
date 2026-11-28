@@ -116,6 +116,11 @@ export function FoliOutline({
     for (let j = i + 1; j < items.length && (level[j] ?? 0) > depth; j++) shown[j] = false;
   }
   const visible = items.map((_, i) => i).filter((i) => shown[i]);
+  /** Where each block is first in the outline. */
+  const firstAt = new Map<Node, number>();
+  items.forEach((item, i) => {
+    if (!firstAt.has(item.node)) firstAt.set(item.node, i);
+  });
   // The caret's item hidden in a collapsed heading: the heading shown before it, else the first.
   let active = current;
   while (active > 0 && !shown[active]) active--;
@@ -268,7 +273,12 @@ export function FoliOutline({
           return (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the tree's keys are on each item (onKeyDown).
             <div
-              key={keyOf(item.node)}
+              // The block's key; its position where one block shows twice (never two the same).
+              key={
+                keys.current.get(item.node) === undefined || firstAt.get(item.node) === i
+                  ? keyOf(item.node)
+                  : `at${item.pos}`
+              }
               data-index={i}
               role="treeitem"
               aria-level={level[i]}
