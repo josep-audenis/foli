@@ -90,7 +90,11 @@ a document of any version too).
 The pages alone, for your own layout. Props: `editor` (default: the nearest
 `FoliEditorProvider`'s), `readOnly`, `placeholder`, `label`, `className`, `upload`, `resource`,
 `zoom`, `onZoomChange`, as above (`upload` and `resource` are the view's options, in place from its first render; give
-`resource` a stable function: a new one draws every picture again).
+`resource` a stable function: a new one draws every picture again), `layout` (Word's view,
+37.4: `"print"` the pages, `"web"` Web Layout, `"read"` Read Mode; default the editor's
+`viewLayout`, which `setViewLayout` and the View tab set; another layout makes another view on
+the same editor, the document, undo and the caret kept, the focus too if the document had it;
+the canvas gets the class `foli-canvas-web` or `foli-canvas-read`).
 `ref` → `FoliCanvasHandle`: `{ focus(): void, fitZoom(kind): number }` (`focus` focuses the
 document, shows the editor's selection and scrolls it into view; `fitZoom("width" | "page")` is
 the zoom that fits a page's width, or the whole page, in the part of the screen the canvas has).
@@ -782,6 +786,13 @@ Documents are schema v5, Word's model with tables, pictures, stories, fields and
 - Schema v2, kept to read 0.2.0 documents and pasted HTML: `FoliDocumentV2`, `parseContentV2`,
   `migrateToV3(document)`, and its JSON types (`DocJSON`, `ParagraphJSON`, `HeadingJSON`,
   `TextJSON`…, with `MARK_TYPES`, `SIMPLE_MARK_TYPES`, `HEADING_LEVELS`, `ALIGNMENTS`).
+
+### Views
+
+37.4. `viewLayout(state): ViewLayout` (`"print" | "web" | "read"`; the body's from a story's
+editor) and `setViewLayout(layout): Command`: the layout the app shows the document in (Word's
+View ▸ Views), a built-in plugin's state as the ruler's switch: no step, nothing to undo; false
+when it already is. `FoliCanvas` follows it ([`<FoliCanvas>`](#folicanvas)).
 
 ### Document properties
 
@@ -1658,6 +1669,15 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   leaves it, as Escape and a press on the page do. Meanwhile the host has the class
   `foli-in-story`, is read-only and the text is dimmed; `view.focus()` focuses the story.
   `paged: false` (when the view is made) gives one flow without pages, what the open story uses.
+- `layout` (37.4, when the view is made: `"print"` by default): `"web"` draws the body in one
+  flow as wide as the host (Web Layout: no pages, headers, footers or notes; the host gets
+  `data-foli-layout="web"`); `"read"` (Read Mode) is read-only whatever `editable` says, the text
+  in columns as high as `--foli-read-height` (default the window's less 160px), turned a screen
+  at a time by the arrows (as they point), Page Up, Page Down and Space (in reading order), Home
+  and End to the ends; going to a place (find, the navigation pane, `reveal`) turns to its
+  screen, and a resize keeps a whole screen shown. `view.layout` says which. Without pages,
+  headers, footers and notes cannot be opened (Word switches to Print Layout for them; the app
+  does: `setViewLayout("print")`). A story's view (`paged: false`) has none.
 - Footnotes sit at the foot of their references' pages, endnotes after the text. Double click a
   note or its reference's number, or press Shift+Alt+N at the reference, to edit the note where it
   is (`view.openNote(id?)`); Shift+Alt+N goes back to the reference, Escape to where the caret was.

@@ -81,6 +81,7 @@ import {
   trackState,
   trackTransaction,
 } from "./track.js";
+import { viewLayoutPlugin } from "./views.js";
 import {
   documentJSON,
   storyBody,
@@ -726,6 +727,7 @@ export function createEditor({
     formatPainterPlugin(),
     formattingMarksPlugin(),
     rulerPlugin(),
+    viewLayoutPlugin(),
     tableKeymap(),
     listKeymap(),
     baseKeymap(),
@@ -784,6 +786,7 @@ export function createEditor({
         formatPainterPlugin(),
         formattingMarksPlugin(),
         rulerPlugin(),
+        viewLayoutPlugin(),
         cropPlugin(),
         tableKeymap(),
         listKeymap(),

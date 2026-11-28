@@ -93,6 +93,7 @@ import {
   type UpdateFieldsOptions,
   undo,
   updateFields,
+  type ViewLayout,
   type WatermarkJSON,
   type WordSettingsJSON,
 } from "@folijs/core";
@@ -298,6 +299,16 @@ export interface EditorViewOptions {
    * on its page, ADR-0007). Set when the view is made. Default true.
    */
   paged?: boolean;
+  /**
+   * Word's view of the body (37.4, ADR-0020): `"print"` (the default) its pages; `"web"` (Web
+   * Layout) one flow at the width of the view's element, without pages, headers, footers or
+   * notes; `"read"` (Read Mode) read-only whatever `editable` says, the text in columns as high
+   * as `--foli-read-height` (default the window's less 160px), the arrow keys, Page Up, Page Down
+   * and Space turning a screen, going to a place turning to its screen. Set when the view is made: for another one,
+   * make another view on the same editor (its document, history and selection go on). A story's
+   * view (`paged: false`) has none.
+   */
+  layout?: ViewLayout;
   /** What a note's own mark shows, for the view of a note being edited. */
   noteMark?: () => string;
   /**
@@ -329,6 +340,10 @@ const zoomIn = (zoom: number) =>
   Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom * 100) / 100)) || 1;
 
 const PLACEHOLDER_ATTR = "data-foli-placeholder";
+/** On the host: the layout it shows the body in, when not the pages (37.4). */
+const LAYOUT_ATTR = "data-foli-layout";
+/** Word's views of the body (37.4): Web Layout one flow, Read Mode columns of the screen's height. */
+const LAYOUT_STYLES = `[${LAYOUT_ATTR}=web]>.foli-story-flow{box-sizing:border-box;width:100%;padding:16px 24px}[${LAYOUT_ATTR}=read]>.foli-story-flow{box-sizing:border-box;width:auto;height:var(--foli-read-height,calc(100vh - 160px));margin:0 32px;padding:24px 0;column-width:30em;column-gap:64px;column-fill:auto;overflow:hidden}@media print{[${LAYOUT_ATTR}=read]>.foli-story-flow{height:auto;columns:auto;overflow:visible}}`;
 /** On the span of a selected picture (it holds the resize handle). */
 const PICTURE_SELECTED_ATTR = "data-foli-picture-selected";
 /** Shapes drawn from corner to corner: Shift turns them by 45° (34.3). */
@@ -352,7 +367,7 @@ const MIN_PICTURE = 8;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;cursor:nwse-resize;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}@media (any-pointer:coarse){[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{right:-12px;bottom:-12px;width:24px;height:24px}}@media print{[${PICTURE_SELECTED_ATTR}]{outline:none}[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${CONTROL_STYLES}${MATCH_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;cursor:nwse-resize;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}@media (any-pointer:coarse){[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{right:-12px;bottom:-12px;width:24px;height:24px}}@media print{[${PICTURE_SELECTED_ATTR}]{outline:none}[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -818,8 +833,12 @@ export class EditorView {
   private readonly ratios = new Map<string, number>();
   /** Web fonts loaded since the v3 blocks were drawn: the next render draws them again. */
   private fontsChanged = false;
-  /** Whether content goes on pages (`EditorViewOptions.paged`). */
+  /** Whether content goes on pages (`EditorViewOptions.paged`, Print Layout). */
   private readonly paged: boolean;
+  /** A story's view (`paged: false`): it speaks for no editor's stories. */
+  private readonly story: boolean;
+  /** How the body is shown (`EditorViewOptions.layout`). */
+  readonly layout: ViewLayout;
   /** The headers and footers of the pages; none without pages. */
   private readonly regions: PageRegions | null;
   /** Each page as last flowed. */
@@ -908,7 +927,11 @@ export class EditorView {
     this.peerMarks = new PeerMarks(host.ownerDocument);
     this.formattingMarks = new FormattingMarks(host.ownerDocument);
     this.hintMarks = new HintMarks(host.ownerDocument);
-    this.paged = options.paged !== false;
+    this.story = options.paged === false;
+    this.layout = this.story ? "print" : (options.layout ?? "print");
+    this.paged = !this.story && this.layout === "print";
+    // Read Mode reads, `editable` given or not.
+    this.editable = this.layout !== "read";
     this.noteMark = options.noteMark;
     const view = this;
     this.controlChrome = new ControlChrome({
@@ -948,6 +971,12 @@ export class EditorView {
     this.ownTranslate = host.getAttribute("translate");
     host.setAttribute("translate", "no");
     host.setAttribute(VIEW_ATTR, this.id);
+    if (this.layout !== "print") {
+      host.setAttribute(LAYOUT_ATTR, this.layout);
+      injectStyles(host);
+    }
+    if (this.layout === "read")
+      host.ownerDocument.defaultView?.addEventListener("resize", this.onReadResize);
     this.addedTabIndex = !host.hasAttribute("tabindex");
     if (this.addedTabIndex) host.tabIndex = 0;
     // Spaces typed into the model must stay visible and caret-addressable.
@@ -1113,6 +1142,7 @@ export class EditorView {
     this.endShapeGesture();
     this.endResize();
     host.ownerDocument.removeEventListener("selectionchange", this.onSelectionChange);
+    host.ownerDocument.defaultView?.removeEventListener("resize", this.onReadResize);
     const owned = [
       CELLS_ATTR,
       "contenteditable",
@@ -1121,6 +1151,7 @@ export class EditorView {
       "aria-readonly",
       "aria-placeholder",
       VIEW_ATTR,
+      LAYOUT_ATTR,
     ];
     if (this.addedTabIndex) owned.push("tabindex");
     if (this.ownTranslate === null) owned.push("translate");
@@ -1152,7 +1183,8 @@ export class EditorView {
     if (options.editable !== undefined) {
       // Finish a running composition while its text can still go into the model.
       if (!options.editable && this.composing) this.onCompositionEnd();
-      this.editable = options.editable;
+      // Read Mode reads: nothing is typed into it (code may still change the document).
+      this.editable = options.editable && this.layout !== "read";
       if (!this.editable) this.closeStory(false);
       // A selected picture's handle only while it can be resized.
       this.endResize();
@@ -1306,7 +1338,7 @@ export class EditorView {
           ? (node as Element)
           : node.parentElement;
     const rect = range.getClientRects?.()[0] ?? element?.getBoundingClientRect();
-    if (rect) scrollRectIntoView(this.host, rect);
+    if (rect) scrollRectIntoView(this.host, this.showColumn(rect));
   }
 
   /**
@@ -2131,9 +2163,86 @@ export class EditorView {
     print: () => view.print(),
   }))(this);
 
+  /** Read Mode's flow, the width of a screen of its columns and its direction (1, or -1 RTL). */
+  private readFlow(): { flow: HTMLElement; step: number; dir: 1 | -1 } | null {
+    const flow = this.layout === "read" ? this.pages[0] : undefined;
+    const win = this.host.ownerDocument.defaultView;
+    if (!flow || !win) return null;
+    const style = win.getComputedStyle(flow);
+    // The next screen starts a column gap after this one ends (the flow has no inline padding).
+    const step = flow.clientWidth + (Number.parseFloat(style.columnGap) || 0);
+    return { flow, step, dir: style.direction === "rtl" ? -1 : 1 };
+  }
+
+  /** Read Mode: the flow turned to screen `index` (from the start, in reading order), kept in range. */
+  private turnTo(index: number): void {
+    const read = this.readFlow();
+    if (!read) return;
+    const { flow, step, dir } = read;
+    const last = Math.max(0, Math.ceil((flow.scrollWidth - flow.clientWidth) / step - 0.01));
+    flow.scrollLeft = dir * Math.min(last, Math.max(0, index)) * step;
+  }
+
+  /** Read Mode: the screen shown now, from the start (rounded: a resize may have moved it). */
+  private screenShown(): number {
+    const read = this.readFlow();
+    return read ? Math.round((read.dir * read.flow.scrollLeft) / read.step) : 0;
+  }
+
+  /**
+   * Read Mode: turns to the screen holding `rect` (a place on the page, as the browser drew it in
+   * its column), and gives where it now is. Elsewhere, `rect` as it is.
+   */
+  private showColumn(rect: DOMRect): Pick<DOMRect, "top" | "bottom"> {
+    const read = this.readFlow();
+    if (!read) return rect;
+    const { flow, step, dir } = read;
+    const box = flow.getBoundingClientRect();
+    const offset = dir > 0 ? rect.left - box.left : box.right - rect.right;
+    const at = Math.floor((offset + dir * flow.scrollLeft) / step);
+    this.turnTo(at);
+    return rect;
+  }
+
+  /** Read Mode keeps a whole screen shown when the window's size changes. */
+  private onReadResize = (): void => {
+    this.turnTo(this.screenShown());
+  };
+
+  /**
+   * Read Mode's keys (37.4): the arrows (as they point), Page Up and Page Down, Space and
+   * Shift+Space (in reading order) turn the columns a screen at a time, Home and End to the start
+   * and the end. Shift with the others extends a selection, as anywhere. Whether the key turned.
+   */
+  private turnPage(event: KeyboardEvent): boolean {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (event.shiftKey && event.key !== " ") return false;
+    const read = this.readFlow();
+    if (!read) return false;
+    const { dir } = read;
+    // Physical keys go as they point; the others in reading order (backwards in RTL screens).
+    const by: Record<string, number> = {
+      ArrowRight: dir,
+      ArrowLeft: -dir,
+      ArrowDown: 1,
+      PageDown: 1,
+      " ": event.shiftKey ? -1 : 1,
+      ArrowUp: -1,
+      PageUp: -1,
+    };
+    if (event.key === "Home" || event.key === "End") {
+      this.turnTo(event.key === "Home" ? 0 : Number.MAX_SAFE_INTEGER);
+      return true;
+    }
+    const turn = by[event.key];
+    if (turn === undefined) return false;
+    this.turnTo(this.screenShown() + turn);
+    return true;
+  }
+
   /** Makes this view the one `Editor.storyView` speaks for, telling listeners if it was not. */
   private claimStories(): void {
-    if (!this.paged || this.editor.storyView === this.stories) return;
+    if (this.story || this.editor.storyView === this.stories) return;
     const first = !this.editor.storyView;
     this.editor.storyView = this.stories;
     if (!first) this.editor.storyChanged();
@@ -2695,8 +2804,13 @@ export class EditorView {
       rect = (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect();
     }
     // With room around it: a panel may float over the top of the window.
-    if (rect)
-      scrollRectIntoView(this.host, { top: rect.top - REVEAL_ABOVE, bottom: rect.bottom + below });
+    if (rect) {
+      const shown = this.showColumn(rect);
+      scrollRectIntoView(this.host, {
+        top: shown.top - REVEAL_ABOVE,
+        bottom: shown.bottom + below,
+      });
+    }
   }
 
   /** Opens story `id` where a page shows it, leaving the focus where it is. */
@@ -2754,7 +2868,7 @@ export class EditorView {
       }
     }
     if (focus) this.focus();
-    scrollRectIntoView(this.host, element.getBoundingClientRect());
+    scrollRectIntoView(this.host, this.showColumn(element.getBoundingClientRect()));
     return true;
   }
 
@@ -2880,8 +2994,8 @@ export class EditorView {
    */
   updateFields(options: UpdateFieldsOptions = {}, editor: Editor = this.editor): FieldsReport {
     // A story's view has no pages: the view of the body has.
-    const main = this.regions ? null : this.editor.storyView;
-    if (main) return main.updateFields(options, editor);
+    const main = this.story ? this.editor.storyView : null;
+    if (main && main !== this.stories) return main.updateFields(options, editor);
     if (this.composing) this.onCompositionEnd();
     const report = updateFields(editor, { ...options, layout: this.fieldLayout() });
     const { only } = options;
@@ -6012,6 +6126,10 @@ export class EditorView {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    if (this.layout === "read" && this.turnPage(event)) {
+      event.preventDefault();
+      return;
+    }
     // Escape puts the Border Painter down (36.5).
     if (this.painter && event.key === "Escape") {
       event.preventDefault();

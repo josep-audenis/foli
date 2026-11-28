@@ -62,7 +62,7 @@ export interface FoliBackstageProps {
 export declare function FoliBackstage({ editor: given, onBack, page: first, onNew, onOpen, onSave, onClose, onSaveAs, formats, exportOptions, readOnly, onPrint, resource, units, messages, className, }: FoliBackstageProps): import("react").JSX.Element;
 
 // FoliCanvas.d.ts
-import type { Editor } from "@folijs/core";
+import { type Editor, type ViewLayout } from "@folijs/core";
 import { type EditorViewOptions } from "@folijs/view";
 export interface FoliCanvasProps {
     /** Default: the editor of the nearest `FoliEditorProvider`. */
@@ -91,6 +91,13 @@ export interface FoliCanvasProps {
      * `zoom` to it. Without it the wheel stays the browser's.
      */
     onZoomChange?: ((zoom: number) => void) | undefined;
+    /**
+     * Word's view of the document (37.4): `"print"` its pages, `"web"` one flow at the canvas's
+     * width, `"read"` Read Mode. Default: the editor's (`viewLayout`, which `setViewLayout`
+     * sets). Another layout is another view on the same editor: the document, undo
+     * and the selection go on, and the focus stays in the document if it was there.
+     */
+    layout?: ViewLayout | undefined;
     className?: string | undefined;
 }
 /** What a `ref` on `FoliCanvas` gives. */
