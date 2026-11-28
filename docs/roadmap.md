@@ -48,7 +48,7 @@ place that says what is in progress; check it before starting work.
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1 merged (#373); 37.2 in review                                                                                                                                                            |
+| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1–37.2 merged (#373, #374); 37.3 in review                                                                                                                                                 |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5148,9 +5148,23 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
   the printer, pages and copies are the browser's, and the page setup (pages, orientation,
   paper, margins). The playground's Print preview button shows it (`print-preview.spec.ts`:
   fields, pages, Print, undo, axe, Escape; three engines).
-- [ ] 37.3 `FoliBackstage`: New, Open, Save, Save As (docx, PDF, HTML, Markdown, text), Print,
+- [x] 37.3 `FoliBackstage`: New, Open, Save, Save As (docx, PDF, HTML, Markdown, text), Print,
   Info (properties: title, author, subject, keywords from `docProps/core.xml`, editable; the
   statistics of 29.7), Close; the File tab in `wordRibbonTabs` opening it.
+  Built (ADR-0020 decisions 1 and 4, schema 14): core's `properties` envelope key
+  (`DocumentPropertiesJSON`: title, subject, creator, keywords, description, category,
+  lastModifiedBy, created, modified), `documentProperties` and `setDocumentProperties` (an
+  `EnvelopeStep`, one undo step, untracked); `@folijs/docx` reads `docProps/core.xml` and writes
+  the elements that changed back into it (the rest verbatim), or adds the part and its root
+  relationship; Word's files import as 14 (fixture `v14-05-business-letter.json`). React's
+  `FoliBackstage` (a modal dialog: Back, New, Open, Info, Save, Save As, Print, Close; Info's
+  properties and statistics; Save As with what each format leaves out; Print is
+  `FoliPrintPreview`; New, Open, Save, Save As and Close are the app's hooks) and
+  `FoliToolbar`'s `backstage`: Word's File button before the tabs, KeyTip F, the focus back on
+  it. Also: the ribbon no longer takes the focus back to its tab while a dialog an item opened
+  has it (Phase 35's finding). The playground's ribbon has the File tab (`backstage.spec.ts`,
+  `ribbon.spec.ts`; three engines, axe), `properties.test.ts`, `docprops.test.ts`; Word 16 reads
+  the properties of an edited corpus file and of a new one (`BuiltInDocumentProperties`).
 - [ ] 37.4 Web Layout (one flow without pages, the width of the window) and Read Mode (read-only,
   columns of the screen's height, arrows turn) for the body.
 - [ ] 37.5 Outline view: headings as a tree, collapse and expand, promote and demote (outline

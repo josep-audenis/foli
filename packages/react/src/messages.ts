@@ -315,6 +315,7 @@ export const toolbarMessages = [
   "Field codes",
   "Fields",
   "Figure",
+  "File",
   "Fill",
   "Find and go to",
   "Find…",

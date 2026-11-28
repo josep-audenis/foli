@@ -183,7 +183,8 @@ test("KeyTips: Alt, a tab's letter, an item's letter", async ({ page }) => {
   await editor(page).click();
   const text = await editor(page).innerText();
   await page.keyboard.press("Alt");
-  await expect(page.locator(".foli-keytip")).toHaveCount(7);
+  // File's (37.3) and the seven tabs'.
+  await expect(page.locator(".foli-keytip")).toHaveCount(8);
   await page.keyboard.press("n");
   await expect(tab(page, "Insert")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".foli-keytip").first()).toBeVisible();
@@ -253,4 +254,18 @@ test("shows formatting marks over the text, the document's text unchanged", asyn
   expect(await editor(page).innerText()).toBe(before);
   await button.click();
   await expect(layer).toHaveCount(0);
+});
+
+test("a menu entry opening a dialog gives the dialog the focus, not the tab", async ({ page }) => {
+  await open(page);
+  await editor(page).click();
+  await tab(page, "Layout").click();
+  await page.getByRole("button", { name: /Line Numbers/ }).click();
+  await page.getByRole("menuitem", { name: "Line numbering options…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Line Numbers" });
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]")))
+    .toBe(true);
+  await expect(tab(page, "Layout")).not.toBeFocused();
 });

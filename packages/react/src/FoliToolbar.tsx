@@ -210,6 +210,7 @@ import {
   useEditorState,
   useIsomorphicLayoutEffect,
 } from "./editor.js";
+import { FoliBackstage, type FoliBackstageProps } from "./FoliBackstage.js";
 import {
   CaptionDialog,
   DateTimeDialog,
@@ -332,6 +333,13 @@ export interface FoliToolbarProps {
    * key or a press puts them away. Default true.
    */
   keyTips?: boolean | undefined;
+  /**
+   * With tabs: Word's File tab before the others (37.3), opening `FoliBackstage` over the page
+   * with these props (the app's New, Open, Save, Save As and Close, Print's options); its KeyTip
+   * is F. It stays usable when the toolbar is `disabled` or `commentOnly` (Print, Save As), the
+   * properties then read-only. Without it, no File tab.
+   */
+  backstage?: Omit<FoliBackstageProps, "editor" | "onBack"> | undefined;
   /**
    * What happens to items that do not fit the toolbar's width: `"wrap"` (the default) puts
    * them on more rows; `"menu"` keeps one row and puts the groups that do not fit, whole, in a
@@ -3913,6 +3921,7 @@ export function FoliToolbar({
   defaultCollapsed = false,
   onCollapsedChange,
   keyTips = true,
+  backstage,
   overflow = "wrap",
   messages,
 }: FoliToolbarProps) {
@@ -3929,6 +3938,13 @@ export function FoliToolbar({
   const label = givenLabel ?? tr("Formatting");
   const id = useId();
   const body = useEditorOrContext(given, "FoliToolbar");
+  // Word's File tab (37.3): the backstage over the page while open, the focus back on File after.
+  const [backstageOpen, setBackstageOpen] = useState(false);
+  const fileButton = useRef<HTMLButtonElement>(null);
+  const closeBackstage = () => {
+    setBackstageOpen(false);
+    fileButton.current?.focus();
+  };
   // A story open on its page takes the formatting commands; the body otherwise.
   const editor = useActiveEditor(body);
   // The tabs shown now (a tab with `visible` comes and goes with the selection), as their keys.
@@ -4669,7 +4685,17 @@ export function FoliToolbar({
   const ribbonFocused = useRef(false);
   useEffect(() => {
     const element = ribbon.current;
-    if (!ribbonFocused.current || !element || element.contains(document.activeElement)) return;
+    const focused = document.activeElement;
+    // Only when the focus is lost (on the body): a dialog an item opened has it (Phase 35's
+    // finding: its first field lost the focus to the tab).
+    // The backstage over the page keeps it while open (a box remade loses it to the body).
+    if (
+      backstageOpen ||
+      !ribbonFocused.current ||
+      !element ||
+      (focused && focused !== document.body)
+    )
+      return;
     tabButtons.current[tabs?.findIndex((t) => t.key === tabNow) ?? -1]?.focus();
   });
   // The tab list's keys (WAI-ARIA tabs, automatic activation: the tab focused is the one shown).
@@ -4748,10 +4774,16 @@ export function FoliToolbar({
   }, [hasRibbon]);
   // KeyTips: none, the tabs', or the shown tab's items'.
   const [tips, setTips] = useState<null | "tabs" | "items">(null);
-  const tabTips =
+  const withFile = !!backstage;
+  const headTips =
     tips && tabs
-      ? keyTipsFor(tabs.map((t) => ({ tip: t.keyTip ?? TAB_TIPS[t.key], name: trLabel(t.label) })))
+      ? keyTipsFor([
+          ...(withFile ? [{ tip: "F", name: tr("File") }] : []),
+          ...tabs.map((t) => ({ tip: t.keyTip ?? TAB_TIPS[t.key], name: trLabel(t.label) })),
+        ])
       : [];
+  const fileTip = withFile ? (headTips[0] ?? "") : "";
+  const tabTips = withFile ? headTips.slice(1) : headTips;
   const itemTips =
     tips === "items"
       ? keyTipsFor(items.map((i) => ({ tip: i.keyTip, name: trLabel(i.text ?? i.label) })))
@@ -4759,6 +4791,8 @@ export function FoliToolbar({
   /** What the keys see, as rendered last. */
   const tipsNow = useRef({
     tips,
+    backstageOpen,
+    fileTip,
     tabTips,
     itemTips,
     tabs,
@@ -4769,6 +4803,8 @@ export function FoliToolbar({
   });
   tipsNow.current = {
     tips,
+    backstageOpen,
+    fileTip,
     tabTips,
     itemTips,
     tabs,
@@ -4807,6 +4843,8 @@ export function FoliToolbar({
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const now = tipsNow.current;
+      // The backstage is modal: no KeyTips for the ribbon behind it.
+      if (now.backstageOpen) return;
       if (!now.tips) {
         armed =
           event.key === "Alt" &&
@@ -4832,6 +4870,11 @@ export function FoliToolbar({
       event.preventDefault();
       event.stopPropagation();
       if (now.tips === "tabs") {
+        if (now.fileTip && key === now.fileTip) {
+          setTips(null);
+          setBackstageOpen(true);
+          return;
+        }
         const t = now.tabs?.[now.tabTips.indexOf(key)];
         if (!t) return;
         // Its panel shows (over the document when collapsed), also when it already did.
@@ -4890,7 +4933,10 @@ export function FoliToolbar({
     };
     setBadges(
       tips === "tabs"
-        ? tabTips.flatMap((tip, n) => place(tabButtons.current[n], tip))
+        ? [
+            ...place(fileButton.current, fileTip),
+            ...tabTips.flatMap((tip, n) => place(tabButtons.current[n], tip)),
+          ]
         : itemTips.flatMap((tip, i) => place(buttons.current[i], tip)),
     );
   }, [tips, tab?.key, floating, items, fit, small]);
@@ -4937,6 +4983,18 @@ export function FoliToolbar({
           </div>
         )}
         <div className="foli-ribbon-head">
+          {backstage && (
+            <button
+              ref={fileButton}
+              type="button"
+              className="foli-ribbon-file"
+              aria-haspopup="dialog"
+              aria-expanded={backstageOpen}
+              onClick={() => setBackstageOpen(true)}
+            >
+              {tr("File")}
+            </button>
+          )}
           <div
             role="tablist"
             aria-label={label}
@@ -4990,6 +5048,14 @@ export function FoliToolbar({
         >
           {collapsed ? PIN_ICON : COLLAPSE_ICON}
         </button>
+        {backstage && backstageOpen && (
+          <FoliBackstage
+            {...backstage}
+            readOnly={backstage.readOnly || disabled || commentOnly}
+            editor={body}
+            onBack={closeBackstage}
+          />
+        )}
       </div>
     ) : (
       bar

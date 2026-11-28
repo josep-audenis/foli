@@ -196,6 +196,7 @@ export const ENVELOPE_KEYS: readonly EnvelopeKey[] = [
   "numbering",
   "resources",
   "controls",
+  "properties",
 ];
 /** What `EnvelopeStep` can change (ADR-0012). */
 export type EnvelopeKey =
@@ -206,7 +207,8 @@ export type EnvelopeKey =
   | "styles"
   | "numbering"
   | "resources"
-  | "controls";
+  | "controls"
+  | "properties";
 
 /** How deep a step's path goes into each key: one setting, one style, one resource… */
 const DEPTH: Readonly<Record<EnvelopeKey, number>> = {
@@ -218,6 +220,7 @@ const DEPTH: Readonly<Record<EnvelopeKey, number>> = {
   numbering: 2,
   resources: 1,
   controls: 1,
+  properties: 1,
 };
 /** Keys the formatting resolver reads: a change rebuilds it. */
 const FORMATTING = new Set<EnvelopeKey>(["defaults", "theme", "styles", "numbering", "settings"]);

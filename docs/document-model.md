@@ -246,6 +246,14 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   `themeColor`, a shading `themeFillTint` and `themeFillShade` beside its `themeFill` (hex bytes as
   Word writes them, "99"); `color` and `fill` stay the colors they give in the theme. Saved by a
   release before Phase 36, they are only in their elements' `ext`.
+- **Document properties** (v14, ADR-0020): `properties` holds what `docProps/core.xml` says,
+  Word's File ▸ Info: `title`, `subject`, `creator` (Author), `keywords`, `description`
+  (Comments), `category`, `lastModifiedBy` (text, no control character), `created` and
+  `modified` (ISO 8601). Left out: a `.docx` keeps its part as it is (a document saved before
+  schema 14 never had them; nothing of them was in an `ext`); given, export writes each modelled
+  element that differs into the part (an empty one for none), keeping the rest (`cp:revision`…),
+  or adds the part. `setDocumentProperties` changes them (one undo step, never tracked). Taking
+  the last one away leaves `{}` (the part emptied), which is schema 14 too.
 - **Equations** (v12, ADR-0018): an `equation` is an inline atom whose `xml` is Word's OMML, an
   `m:oMath` (in its line) or `m:oMathPara` (a display equation) element, as the file has it or as
   Foli wrote it from the equation's linear form; written back as it is. Drawn as MathML by the
@@ -295,6 +303,7 @@ interface FoliDocument {
   controls?: Record<string, ControlJSON>; // kind, tag, alias, lock, items, dateFormat, date, checked,
   //   checkedState, uncheckedState, multiLine, placeholder (showing, docPart, text), binding, ext
   settings?: WordSettingsJSON; // evenAndOddHeaders, footnotes, endnotes
+  properties?: DocumentPropertiesJSON; // title, creator, subject, keywords… (v14)
   content: NodeJSON; // a doc
 }
 ```
@@ -547,7 +556,10 @@ Migrations never drop content. A published version never changes in place.
 | 8       | 1.7.0       | v8 → v9: what `ext` kept is adopted (a section's `w:pgBorders`, `w:lnNumType`, a paragraph's `w:suppressLineNumbers`) |
 | 9       | next minor  | v9 → v10: only the version changes (a text box kept opaque stays so until its `.docx` is imported again)              |
 | 10      | next minor  | v10 → v11: only the version changes (a shape kept opaque stays so until its `.docx` is imported again)                |
-| 11      | next minor  | — (the current version: shapes, the `shape` node, 34.1)                                                               |
+| 11      | next minor  | v11 → v12: only the version changes (an equation kept opaque stays so until its `.docx` is imported again)            |
+| 12      | next minor  | v12 → v13: only the version changes (`@folijs/docx` adopts the theme tints an element's `ext` kept, ADR-0019)         |
+| 13      | next minor  | v13 → v14: only the version changes (a `.docx`'s `core.xml` stays in its package until it is imported again)          |
+| 14      | next minor  | — (the current version: the document's properties, `properties`, 37.3)                                                |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
 picture is rotated or cropped, so 1.0 to 1.3 keep reading what 1.4 saves without those; one that
@@ -562,7 +574,9 @@ or `lineNumbers` (the envelope's, a paragraph's `section`, or the setup a tracke
 recorded) needs 9, and a document that says 8 or less holding one is refused. From Phase 33 a
 text box (a `textBox` node, or a story of kind `textBox`) needs 10, and a document that says 9
 or less holding one is refused. From Phase 34 a shape (a `shape` node) needs 11, and a document
-that says 10 or less holding one is refused.
+that says 10 or less holding one is refused; from Phase 35 an equation needs 12, from Phase 36 a
+theme tint or shade 13, and from Phase 37 the document's properties (`properties`) 14, each
+refused in a document that says less.
 
 0.1.0 reads only version 1: it rejects documents saved by 0.2.0 ("Unsupported schemaVersion: 2").
 0.2.0 reads versions 1 and 2: it rejects documents saved by 0.3.0.

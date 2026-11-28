@@ -46,7 +46,7 @@ import {
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
  * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018).
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -423,6 +423,24 @@ export interface ControlJSON {
   ext?: string;
 }
 
+/**
+ * The document's properties (schema 14, 37.3): what `docProps/core.xml` says, Word's File ▸ Info.
+ * Each is text; a date (`created`, `modified`) is ISO 8601. Left out: the file has none.
+ */
+export interface DocumentPropertiesJSON {
+  title?: string;
+  subject?: string;
+  /** Word's Author. */
+  creator?: string;
+  keywords?: string;
+  /** Word's Comments. */
+  description?: string;
+  category?: string;
+  lastModifiedBy?: string;
+  created?: string;
+  modified?: string;
+}
+
 /** What `word/settings.xml` says about pages and notes (schema v5). */
 export interface WordSettingsJSON {
   /**
@@ -482,7 +500,7 @@ export interface FoliDocument {
    * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
    * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations).
    */
-  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | typeof SCHEMA_VERSION;
+  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
   /** Document defaults (`w:docDefaults`). */
@@ -503,6 +521,11 @@ export interface FoliDocument {
   /** Content controls' properties, by the id their nodes refer to. */
   controls?: Record<string, ControlJSON>;
   settings?: WordSettingsJSON;
+  /**
+   * Its properties (schema 14): title, author, subject… as `docProps/core.xml` has them. Left out,
+   * a `.docx` keeps the part it has (a document saved before schema 14 never had them).
+   */
+  properties?: DocumentPropertiesJSON;
   content: NodeJSON;
 }
 
@@ -537,6 +560,7 @@ export function migrateToV5(doc: FoliDocumentV4): FoliDocument {
 export function schemaVersionOf(
   doc: Pick<FoliDocument, "content" | "comments" | "stories"> & {
     settings?: WordSettingsJSON | undefined;
+    properties?: DocumentPropertiesJSON | undefined;
     section?: SectionJSON | undefined;
     styles?: unknown;
     defaults?: unknown;
@@ -548,6 +572,7 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  if (doc.properties !== undefined) return 14;
   if (hasThemeTints(doc)) return 13;
   if (trees.some((tree) => laterNode(tree, 11))) return 12;
   if (trees.some((tree) => laterNode(tree, 10))) return 11;
@@ -633,13 +658,16 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 9 ||
     version === 10 ||
     version === 11 ||
-    version === 12
+    version === 12 ||
+    version === 13
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
     if (version < 5)
       for (const key of V5_KEYS)
         if (Object.hasOwn(input, key)) fail(key, "unknown key (schema 5 and later)");
+    if (Object.hasOwn(input, "properties"))
+      fail("properties", `is of schema 14 (the document says schema ${String(version)})`);
     const doc = parseDocument({ ...input, schemaVersion: SCHEMA_VERSION }, options);
     // What a later schema added is not in a document that says it is of an earlier one.
     const later = version < 5 ? laterSection(doc.section) : undefined;
@@ -732,6 +760,7 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
   if (input.stories !== undefined) check("stories", input.stories, checkStories);
   if (input.controls !== undefined) check("controls", input.controls, checkControls);
   if (input.settings !== undefined) check("settings", input.settings, checkSettings);
+  if (input.properties !== undefined) check("properties", input.properties, checkProperties);
   const styles = input.styles as StyleJSON[];
   const distinct = distinctComments(input.comments as CommentJSON[], input.content);
   const comments = distinct.comments;
@@ -789,6 +818,7 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     resources: input.resources,
     controls: input.controls,
     settings: input.settings,
+    properties: input.properties,
   }) as Pick<
     FoliDocument,
     | "section"
@@ -799,6 +829,7 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     | "resources"
     | "controls"
     | "settings"
+    | "properties"
   >;
   const parsed: FoliDocument = {
     schemaVersion: SCHEMA_VERSION,
@@ -824,6 +855,7 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     ...(input.stories === undefined ? {} : { stories: Object.fromEntries(stories) }),
     ...(envelope.controls === undefined ? {} : { controls: envelope.controls }),
     ...(envelope.settings === undefined ? {} : { settings: envelope.settings }),
+    ...(envelope.properties === undefined ? {} : { properties: envelope.properties }),
     content: copied(content),
   };
   parsed.schemaVersion = schemaVersionOf(parsed);
@@ -1041,6 +1073,7 @@ const ENVELOPE_KEYS = [
   "stories",
   "controls",
   "settings",
+  "properties",
   "content",
 ];
 
@@ -1309,6 +1342,32 @@ const checkControls = recordOf(checkControl, "control");
 const hexByte: Check = (v) =>
   typeof v === "string" && /^[0-9A-Fa-f]{2}$/.test(v) ? undefined : "must be two hex digits";
 
+/** A property's text: what XML (and so `core.xml`) can hold, as long as Word allows. */
+const propertyText: Check = (v) =>
+  str(65_535)(v) ??
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point.
+  (/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|\p{Cs}/u.test(v as string)
+    ? "must hold no control character"
+    : undefined);
+
+/** The document's properties as `parseDocument` checks them (on `@folijs/core/internal`). */
+export const checkProperties: Check = shape(
+  {
+    title: propertyText,
+    subject: propertyText,
+    creator: propertyText,
+    keywords: propertyText,
+    description: propertyText,
+    category: propertyText,
+    lastModifiedBy: propertyText,
+    created: date,
+    modified: date,
+  },
+  [],
+  // None at all: what a document whose properties were all taken away says (`core.xml` emptied).
+  true,
+);
+
 const checkSettings: Check = shape(
   {
     doNotUseHTMLParagraphAutoSpacing: bool,
@@ -1454,6 +1513,12 @@ const ENVELOPE_CHECKS: Record<
     optional: true,
     entry: (path) =>
       path.length === 1 ? (v) => checkSettings({ [path[0] as string]: v }) : undefined,
+  },
+  properties: {
+    whole: checkProperties,
+    optional: true,
+    entry: (path) =>
+      path.length === 1 ? (v) => checkProperties({ [path[0] as string]: v }) : undefined,
   },
 };
 

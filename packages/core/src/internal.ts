@@ -43,6 +43,8 @@ export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
 export type { Check } from "./v3/check.js";
+// The document's properties as `parseDocument` checks them (37.3): what `.docx` import keeps.
+export { checkProperties } from "./v3/document.js";
 export {
   type CellFormat,
   type CellPlace,
