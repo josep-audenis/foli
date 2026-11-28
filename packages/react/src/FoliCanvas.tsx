@@ -1,7 +1,7 @@
-import type { Editor } from "@folijs/core";
+import { type Editor, type ViewLayout, viewLayout } from "@folijs/core";
 import { EditorView, type EditorViewOptions } from "@folijs/view";
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import { useEditorOrContext, useIsomorphicLayoutEffect } from "./editor.js";
+import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
 
 export interface FoliCanvasProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
@@ -30,6 +30,13 @@ export interface FoliCanvasProps {
    * `zoom` to it. Without it the wheel stays the browser's.
    */
   onZoomChange?: ((zoom: number) => void) | undefined;
+  /**
+   * Word's view of the document (37.4): `"print"` its pages, `"web"` one flow at the canvas's
+   * width, `"read"` Read Mode. Default: the editor's (`viewLayout`, which the View tab and
+   * `setViewLayout` set). Another layout is another view on the same editor: the document, undo
+   * and the selection go on, and the focus stays in the document if it was there.
+   */
+  layout?: ViewLayout | undefined;
   className?: string | undefined;
 }
 
@@ -56,10 +63,13 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     resource = null,
     zoom = 1,
     onZoomChange,
+    layout: givenLayout,
   },
   ref,
 ) {
   const editor = useEditorOrContext(given, "FoliCanvas");
+  const editorLayout = useEditorState(viewLayout, { editor });
+  const layout = givenLayout ?? editorLayout;
   const contentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
 
@@ -100,17 +110,23 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
   };
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  /** Whether the view being replaced had the focus. */
+  const focused = useRef(false);
 
   useIsomorphicLayoutEffect(() => {
     const host = contentRef.current;
     if (!host) return;
-    const view = new EditorView(host, editor, optionsRef.current);
+    const view = new EditorView(host, editor, { ...optionsRef.current, layout });
     viewRef.current = view;
+    // Another layout: the document keeps the focus it had (at the editor's selection).
+    if (focused.current) view.focus();
+    focused.current = false;
     return () => {
+      focused.current = host.contains(host.ownerDocument.activeElement);
       view.destroy();
       viewRef.current = null;
     };
-  }, [editor]);
+  }, [editor, layout]);
 
   // Runs after the view is created (effects run in order): for a new view, and when the props change.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new editor means a new view, which needs the options too.
@@ -123,10 +139,14 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
       zoom,
       onZoom: wheel.current,
     });
-  }, [editor, readOnly, placeholder, uploadOption, resourceOption, zoom, wheel.current]);
+  }, [editor, layout, readOnly, placeholder, uploadOption, resourceOption, zoom, wheel.current]);
 
   return (
-    <div className={className ? `foli-canvas ${className}` : "foli-canvas"}>
+    <div
+      className={["foli-canvas", layout === "print" ? "" : `foli-canvas-${layout}`, className ?? ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {/* biome-ignore lint/a11y/useSemanticElements: EditorView makes this div a contenteditable rich-text box. */}
       <div
         ref={contentRef}

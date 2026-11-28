@@ -131,7 +131,7 @@ export {};
 export {};
 
 // view.d.ts
-import { type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions } from "@folijs/core";
+import { type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
 interface DomPoint {
     node: Node;
     offset: number;
@@ -165,6 +165,15 @@ export interface EditorViewOptions {
      * on its page, ADR-0007). Set when the view is made. Default true.
      */
     paged?: boolean;
+    /**
+     * Word's view of the body (37.4, ADR-0020): `"print"` (the default) its pages; `"web"` (Web
+     * Layout) one flow at the width of the view's element, without pages, headers, footers or
+     * notes; `"read"` (Read Mode) read-only, the text in columns as high as the element, the arrow
+     * keys, Page Up and Page Down turning a screen. Set when the view is made: for another one,
+     * make another view on the same editor (its document, history and selection go on). A story's
+     * view (`paged: false`) has none.
+     */
+    layout?: ViewLayout;
     /** What a note's own mark shows, for the view of a note being edited. */
     noteMark?: () => string;
     /**
@@ -311,8 +320,12 @@ export declare class EditorView {
     private readonly ratios;
     /** Web fonts loaded since the v3 blocks were drawn: the next render draws them again. */
     private fontsChanged;
-    /** Whether content goes on pages (`EditorViewOptions.paged`). */
+    /** Whether content goes on pages (`EditorViewOptions.paged`, Print Layout). */
     private readonly paged;
+    /** A story's view (`paged: false`): it speaks for no editor's stories. */
+    private readonly story;
+    /** How the body is shown (`EditorViewOptions.layout`). */
+    readonly layout: ViewLayout;
     /** The headers and footers of the pages; none without pages. */
     private readonly regions;
     /** Each page as last flowed. */
@@ -447,6 +460,11 @@ export declare class EditorView {
     private afterPlace;
     /** What the toolbar and code open stories through (`Editor.storyView`). */
     private readonly stories;
+    /**
+     * Read Mode's keys (37.4): the arrows, Page Up and Page Down, Space turn the columns a screen
+     * at a time, Home and End to the start and the end. Whether the key turned.
+     */
+    private turnPage;
     /** Makes this view the one `Editor.storyView` speaks for, telling listeners if it was not. */
     private claimStories;
     /**

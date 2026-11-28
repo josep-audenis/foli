@@ -19,6 +19,8 @@ import {
   rulerShown,
   setRulerShown,
   setSectionSetup,
+  setViewLayout,
+  viewLayout,
 } from "@folijs/core";
 import {
   type DocxPackage,
@@ -147,7 +149,31 @@ const onZoom = (next: number) => {
   view.setOptions({ zoom });
   showStatus();
 };
-let view = new EditorView(host, editor, { upload, editable: !commenting, onZoom });
+/** The package the document came from: export writes what Foli does not edit back from it. */
+let original: DocxPackage | undefined;
+/** Object URLs for its pictures' images. */
+let images: PackageImages | undefined;
+/** The view of the current editor, in the layout it asks for (37.4: Web Layout, Read Mode). */
+const makeView = () =>
+  new EditorView(host, editor, {
+    upload,
+    editable: !commenting,
+    onZoom,
+    layout: viewLayout(editor.state),
+    ...(images ? { resource: images.url } : {}),
+  });
+let view = makeView();
+/** Another layout asked for (`setViewLayout`): another view, the focus kept where it was. */
+const followLayout = () =>
+  editor.subscribe((state) => {
+    if (viewLayout(state) === view.layout) return;
+    const focused = host.contains(document.activeElement);
+    view.destroy();
+    view = makeView();
+    if (focused) view.focus();
+    showStatus();
+  });
+let unfollow = followLayout();
 const toolbar = createRoot(document.getElementById("toolbar") as HTMLElement);
 const commentsPane = createRoot(document.getElementById("comments") as HTMLElement);
 const navigation = createRoot(document.getElementById("navigation") as HTMLElement);
@@ -286,10 +312,6 @@ const showToolbar = () => {
   showStatus();
 };
 showToolbar();
-/** The package the document came from: export writes what Foli does not edit back from it. */
-let original: DocxPackage | undefined;
-/** Object URLs for its pictures' images. */
-let images: PackageImages | undefined;
 
 /** Shows a v3 document in a new editor (and view), with a fresh history. */
 function load(document: FoliDocument, from?: DocxPackage, trackChanges = false): void {
@@ -303,12 +325,9 @@ function load(document: FoliDocument, from?: DocxPackage, trackChanges = false):
     plugins,
   });
   if (showsRuler) editor.run(setRulerShown(true));
-  view = new EditorView(host, editor, {
-    upload,
-    editable: !commenting,
-    onZoom,
-    ...(images ? { resource: images.url } : {}),
-  });
+  view = makeView();
+  unfollow();
+  unfollow = followLayout();
   original = from;
   showToolbar();
 }
@@ -389,6 +408,7 @@ declare global {
         insertTable: typeof insertTable;
         insertControl: typeof insertControl;
         setSectionSetup: typeof setSectionSetup;
+        setViewLayout: typeof setViewLayout;
       };
       /** The keys the `?keys=override` plugin took. */
       overridden: string[];
@@ -418,7 +438,7 @@ window.foliEdit = {
     parseDocument(editor.getDocument());
     return true;
   },
-  commands: { insertPicture, insertTable, insertControl, setSectionSetup },
+  commands: { insertPicture, insertTable, insertControl, setSectionSetup, setViewLayout },
   overridden,
   zoom: (next) => onZoom(next),
 };

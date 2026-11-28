@@ -406,6 +406,7 @@ export {
   trackTransaction,
   untracked,
 } from "./track.js";
+export { setViewLayout, type ViewLayout, viewLayout } from "./views.js";
 export {
   CommentStep,
   documentJSON,

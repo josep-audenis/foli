@@ -55,14 +55,18 @@
      custom nodes as their `text(attrs)`. Pictures need a URL: the resource's own `url` or `data`,
      or the app's `picture(key, resource)` (a `.docx`'s images have neither: the app gives
      object URLs, its own, or `data:` URLs). Headers, footers and page setup have nowhere to go.
-3. **Views are a view option, `layout: "print" | "web" | "read" | "outline" | "draft"`**, set
-   when the view is made and changed later (`setOptions`) on the same editor, so its state, its
-   history and its selection go on across a switch: "print" is the pages (today's, the default);
-   "web" one flow without pages at the window's width (`paged: false`, ADR-0007, with the
-   body's floats and tables); "read" read-only, the text in columns of the screen's height that
-   the arrows turn; "outline" the headings as a tree; "draft" one flow at the page's text width,
-   no headers, footers or floats. Focus mode and full screen are the app's chrome (React), not a
-   view.
+3. **Views are a view option, `layout`**, set when the view is made (as `paged`, which much
+   of the view is built around); another layout is another view on the same editor, so the
+   document, its history and its selection go on across a switch. Which one the app shows is
+   the editor's setting, as the ruler's switch is (core's `viewLayout`, `setViewLayout`: a
+   built-in plugin's state, no step, nothing to undo), so the View tab's buttons are commands;
+   React's `FoliCanvas` makes the view again when it changes (its `layout` prop wins), the focus
+   kept in the document. Built in 37.4: `"print"`, the pages (the default); `"web"`, one flow
+   without pages at the view's width (the story flow of ADR-0007; no headers, footers or notes);
+   `"read"`, read-only, the text in columns of the screen's height that the arrows, Page Up and
+   Page Down turn. The outline (37.5) is the headings as a tree beside or in place of the
+   pages; focus mode and full screen (37.6) are the app's chrome (React), not a layout. Word's
+   Draft view is not built (Web Layout is the one flow).
 4. **Document properties (Info) are the envelope's `properties` (schema 14, 37.3)**: title,
    subject, creator, keywords, description, category, lastModifiedBy, created and modified, as
    `docProps/core.xml` has them; `setDocumentProperties` changes them through an `EnvelopeStep`
