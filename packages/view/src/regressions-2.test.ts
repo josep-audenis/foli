@@ -102,7 +102,8 @@ describe("destroy", () => {
     host
       .querySelector('[data-foli-frame="table"]')
       ?.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 0 }));
-    expect(host.style.cursor).toBe("col-resize");
+    // The corner handle and the borders all meet there: a resize cursor of some kind.
+    expect(host.style.cursor).toMatch(/resize$/);
     views.splice(0);
     view.destroy();
     expect(host.style.cursor).toBe("");

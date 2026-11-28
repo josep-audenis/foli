@@ -248,6 +248,26 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
     ["path", { d: "M3 9h18" }],
     ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
   ],
+  autoFit: /* fold-horizontal */ [
+    ["path", { d: "M2 12h6" }],
+    ["path", { d: "M22 12h-6" }],
+    ["path", { d: "M12 2v2" }],
+    ["path", { d: "M12 8v2" }],
+    ["path", { d: "M12 14v2" }],
+    ["path", { d: "M12 20v2" }],
+    ["path", { d: "m19 9-3 3 3 3" }],
+    ["path", { d: "m5 15 3-3-3-3" }],
+  ],
+  distributeRows: /* align-vertical-space-around */ [
+    ["rect", { width: "10", height: "6", x: "7", y: "9", rx: "2" }],
+    ["path", { d: "M22 20H2" }],
+    ["path", { d: "M22 4H2" }],
+  ],
+  distributeColumns: /* align-horizontal-space-around */ [
+    ["rect", { width: "6", height: "10", x: "9", y: "7", rx: "2" }],
+    ["path", { d: "M4 22V2" }],
+    ["path", { d: "M20 22V2" }],
+  ],
   tableProperties: /* table-2 */ [
     [
       "path",

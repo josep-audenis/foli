@@ -13,18 +13,23 @@ import {
 } from "./review.js";
 import { TextSelection } from "./selection.js";
 import {
+  autoFitTable,
   columnAt,
   deleteColumns,
   deleteRows,
   deleteTable,
+  distributeColumns,
+  distributeRows,
   insertColumn,
   insertHorizontalRule,
   insertRow,
   insertTable,
   isHeaderRow,
   mergeCells,
+  resizeTable,
   setCellShading,
   setColumnWidth,
+  setRowHeight,
   setTableProperties,
   setTableStyle,
   setTableStyleOptions,
@@ -1070,5 +1075,112 @@ describe("Table Properties (36.3)", () => {
     expect(tracked.run(setTableProperties({ columnWidth: 2500 }))).toBe(false);
     expect(tracked.run(setTableProperties({ justification: "right" }))).toBe(true);
     expect(tableOf(tracked)?.attrs?.formatChange).toBeTruthy();
+  });
+});
+
+describe("AutoFit, Distribute, row heights and the table's size (36.4)", () => {
+  const tableOf = (editor: Editor) =>
+    editor.getDocument().content.content?.find((b) => b.type === "table");
+  const sized = (grid: number[], rows = 2) => ({
+    type: "table",
+    attrs: { grid, width: { value: grid.reduce((a, b) => a + b, 0), type: "dxa" } },
+    content: Array.from({ length: rows }, (_, r) =>
+      row(
+        ...grid.map((w, c) => ({
+          type: "tableCell",
+          attrs: { width: { value: w, type: "dxa" } },
+          content: [p(`r${r}c${c}`)],
+        })),
+      ),
+    ),
+  });
+
+  it("AutoFit Window: 100 % of the page, each cell its share; Contents: no widths; Fixed: twips", () => {
+    const editor = editorOf([sized([1000, 3000]), p("after")]);
+    select(editor, inside(editor, "r0c0"));
+    expect(editor.run(autoFitTable("window"))).toBe(true);
+    let t = tableOf(editor);
+    expect(t?.attrs?.width).toEqual({ value: 5000, type: "pct" });
+    expect(t?.content?.[0]?.content?.map((c) => c.attrs?.width)).toEqual([
+      { value: 1250, type: "pct" },
+      { value: 3750, type: "pct" },
+    ]);
+    expect(editor.run(autoFitTable("contents"))).toBe(true);
+    t = tableOf(editor);
+    expect(t?.attrs?.width).toEqual({ value: 0, type: "auto" });
+    expect(t?.content?.[1]?.content?.[1]?.attrs?.width).toEqual({ value: 0, type: "auto" });
+    expect(editor.run(autoFitTable("fixed"))).toBe(true);
+    t = tableOf(editor);
+    expect(t?.attrs?.layout).toBe("fixed");
+    expect(t?.content?.[0]?.content?.[0]?.attrs?.width).toMatchObject({ type: "dxa" });
+    expect(() => valid(editor)).not.toThrow();
+    editor.commands.undo();
+    expect(tableOf(editor)?.attrs?.width).toEqual({ value: 0, type: "auto" });
+  });
+
+  it("Distribute Columns shares the selected columns' width; all of them for a caret", () => {
+    const editor = editorOf([sized([1000, 3000, 2000]), p("after")]);
+    select(editor, inside(editor, "r0c0"));
+    expect(editor.run(distributeColumns)).toBe(true);
+    expect(tableOf(editor)?.attrs?.grid).toEqual([2000, 2000, 2000]);
+    editor.commands.undo();
+    selectCells(editor, "r0c0", "r1c1");
+    expect(editor.run(distributeColumns)).toBe(true);
+    expect(tableOf(editor)?.attrs?.grid).toEqual([2000, 2000, 2000]);
+    expect(tableOf(editor)?.content?.[1]?.content?.[0]?.attrs?.width).toEqual({
+      value: 2000,
+      type: "dxa",
+    });
+  });
+
+  it("Distribute Columns after AutoFit Window sets the cells in twips, so Word shows it (review)", () => {
+    const editor = editorOf([sized([1000, 3000]), p("after")]);
+    select(editor, inside(editor, "r0c0"));
+    editor.run(autoFitTable("window"));
+    expect(editor.run(distributeColumns)).toBe(true);
+    const t = tableOf(editor);
+    const [a, b] = t?.content?.[0]?.content ?? [];
+    expect(a?.attrs?.width).toMatchObject({ type: "dxa" });
+    expect(a?.attrs?.width).toEqual(b?.attrs?.width);
+  });
+
+  it("the corner moved only down keeps the columns and their widths", () => {
+    const editor = editorOf([sized([2000, 2000]), p("after")]);
+    const before = tableOf(editor);
+    expect(editor.run(resizeTable(0, 4000, { 0: 900 }))).toBe(true);
+    const t = tableOf(editor);
+    expect(t?.attrs?.grid).toEqual([2000, 2000]);
+    expect(t?.content?.[0]?.content?.[0]?.attrs).toEqual(before?.content?.[0]?.content?.[0]?.attrs);
+    expect(t?.content?.[0]?.attrs?.height).toEqual({ value: 900, rule: "atLeast" });
+  });
+
+  it("Distribute Rows gives the rows their average drawn height, at least", () => {
+    const editor = editorOf([sized([2000, 2000], 3), p("after")]);
+    select(editor, inside(editor, "r0c0"));
+    expect(editor.run(distributeRows({}))).toBe(false);
+    expect(editor.run(distributeRows({ 0: 300, 1: 600, 2: 900 }))).toBe(true);
+    expect(tableOf(editor)?.content?.map((r) => r.attrs?.height)).toEqual([
+      { value: 600, rule: "atLeast" },
+      { value: 600, rule: "atLeast" },
+      { value: 600, rule: "atLeast" },
+    ]);
+  });
+
+  it("a row's border dragged sets its height (exact stays exact); the corner scales the table", () => {
+    const editor = editorOf([sized([2000, 2000]), p("after")]);
+    expect(editor.run(setRowHeight(0, 1, 720))).toBe(true);
+    expect(tableOf(editor)?.content?.[1]?.attrs?.height).toEqual({ value: 720, rule: "atLeast" });
+    expect(editor.run(resizeTable(0, 6000, { 0: 500 }))).toBe(true);
+    const t = tableOf(editor);
+    expect(t?.attrs?.grid).toEqual([3000, 3000]);
+    expect(t?.attrs?.width).toEqual({ value: 6000, type: "dxa" });
+    expect(t?.content?.[0]?.content?.[1]?.attrs?.width).toEqual({ value: 3000, type: "dxa" });
+    expect(t?.content?.[0]?.attrs?.height).toEqual({ value: 500, rule: "atLeast" });
+    expect(t?.content?.[1]?.attrs?.height).toEqual({ value: 720, rule: "atLeast" });
+    editor.commands.undo();
+    expect(tableOf(editor)?.attrs?.grid).toEqual([2000, 2000]);
+    const tracked = editorOf([sized([2000, 2000]), p("after")], true);
+    expect(tracked.run(resizeTable(0, 6000))).toBe(false);
+    expect(tracked.run(setRowHeight(0, 0, 720))).toBe(true);
   });
 });

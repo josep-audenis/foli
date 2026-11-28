@@ -751,7 +751,11 @@ export declare class EditorView {
      * same name runs first.
      */
     private viewKey;
-    /** A column border being dragged: its table and column, the column's width, the press, the guide. */
+    /**
+     * A table border being dragged (a column's, 10.7c; a row's bottom or the table's corner
+     * handle, 36.4): its table, which column or row, the size it had (twips), the press, px per
+     * twip, the table's box, the guide.
+     */
     private drag;
     /** Whether this view set the host's cursor (an embedder's own cursor is left alone). */
     private resizeCursor;
@@ -768,7 +772,25 @@ export declare class EditorView {
      * mode, during a composition, or while tracking (column widths do not change then).
      */
     private columnBorder;
-    /** The pointer over a column border shows that it can be dragged. */
+    /** The table's rows drawn in `element` (not repeated headers): index, element. */
+    private drawnRows;
+    /**
+     * A row's bottom border near the pointer (within 3 px) of a top-level table (36.4). None in
+     * read-only mode or during a composition.
+     */
+    private rowBorder;
+    /**
+     * The table's corner handle near the pointer (its bottom right corner, within 6 px): Word's
+     * handle resizing the whole table (36.4). None where columns do not change (read-only, a
+     * composition, tracked changes).
+     */
+    private tableCorner;
+    /**
+     * The rows of the top-level table at `pos` as drawn, by index: their height in twips (36.4:
+     * Distribute Rows measures them); a row on no page drawn now is left out.
+     */
+    private rowHeights;
+    /** The pointer over a table border or its corner shows that it can be dragged. */
     private onMouseMove;
     /**
      * A press on a column border (no Shift: Shift-click extends the selection) starts dragging it:

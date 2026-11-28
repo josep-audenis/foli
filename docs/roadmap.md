@@ -47,7 +47,7 @@ place that says what is in progress; check it before starting work.
 | 33 Text boxes & layout        | In review                | `phase-33/textboxes`      | 33.1–33.6 merged (#343–#349); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
-| 36 Tables as Word's           | In progress              | `phase-36/tables`         | 36.1–36.2 merged (#367, #368); 36.3 in review                                                                                                                                                 |
+| 36 Tables as Word's           | In progress              | `phase-36/tables`         | 36.1–36.3 merged (#367–#369); 36.4 in review                                                                                                                                                  |
 | 37 File tab & views           | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5039,8 +5039,18 @@ column widths by dragging a border or the dialog; Table Design and Table Layout 
   point): Insert Caption on selected cells offers Table, above the table (core already put it
   there). `tablecommands.test.ts`, `tablestyles.test.ts` (docx: Word's elements written and read
   back), `tables.spec.ts` (dialog, undo, error, caption, axe; three engines).
-- [ ] 36.4 AutoFit (contents, window, fixed), Distribute Rows and Columns, row heights by
-  dragging a row's bottom border, the whole table by its corner handle.
+- [x] 36.4 AutoFit (contents, window, fixed), Distribute Rows and Columns, row heights by
+  dragging a row's bottom border, the whole table by its corner handle. Built: core's
+  `autoFitTable(mode)` (Contents: no preferred widths, autofit layout; Window: 100 % and each
+  cell its share in percent; Fixed: the widths in twips, fixed layout), `distributeColumns`,
+  `distributeRows(heights)` (at least the rows' average drawn height), `setRowHeight` and
+  `resizeTable` (one undo step each; the grid's not while tracking); the view's row border drag
+  (row-resize cursor, a guide line, at least the new height, exact kept exact) and Word's corner
+  handle (the table scaled, its rows on that page with it), `storyView.rowHeights`; React's Table
+  Layout ▸ Cell Size: AutoFit menu, Distribute Rows, Distribute Columns. Foli's pages keep the
+  columns' widths after AutoFit Contents (Word fits them when it opens the file:
+  limitations.md). `tablecommands.test.ts`, `tables.spec.ts` (drags, menu, buttons, undo, axe;
+  three engines).
 - [ ] 36.5 Borders for cells: Borders menu and Border Painter (style, width, color), Shading
   (exists) beside them; Cell Margins; Text Direction.
 - [ ] 36.6 e2e; corpus tables through import, edit, export; docs; changesets.
