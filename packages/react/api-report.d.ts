@@ -37,6 +37,11 @@ export interface FoliBackstageProps {
     onSaveAs?: ((format: SaveFormat, exported?: ExportResult) => void) | undefined;
     /** The formats Save As lists (default all five). */
     formats?: readonly SaveFormat[] | undefined;
+    /**
+     * The properties are shown, not edited (a read-only or comment-only editor: the document's
+     * properties are not a comment).
+     */
+    readOnly?: boolean | undefined;
     /** How HTML, Markdown and text are made (`ExportOptions`: pictures' URLs, comments…). */
     exportOptions?: ExportOptions | undefined;
     /** Print: as `FoliPrintPreview`'s. */
@@ -54,7 +59,7 @@ export interface FoliBackstageProps {
  * writes no file: New, Open, Save, Save As and Close call the app's hooks. A modal dialog over the
  * page: the focus goes to its first entry, Escape and Back give it back (`onBack`).
  */
-export declare function FoliBackstage({ editor: given, onBack, page: first, onNew, onOpen, onSave, onClose, onSaveAs, formats, exportOptions, onPrint, resource, units, messages, className, }: FoliBackstageProps): import("react").JSX.Element;
+export declare function FoliBackstage({ editor: given, onBack, page: first, onNew, onOpen, onSave, onClose, onSaveAs, formats, exportOptions, readOnly, onPrint, resource, units, messages, className, }: FoliBackstageProps): import("react").JSX.Element;
 
 // FoliCanvas.d.ts
 import type { Editor } from "@folijs/core";
@@ -603,7 +608,8 @@ export interface FoliToolbarProps {
     /**
      * With tabs: Word's File tab before the others (37.3), opening `FoliBackstage` over the page
      * with these props (the app's New, Open, Save, Save As and Close, Print's options); its KeyTip
-     * is F. Without it, no File tab.
+     * is F. It stays usable when the toolbar is `disabled` or `commentOnly` (Print, Save As), the
+     * properties then read-only. Without it, no File tab.
      */
     backstage?: Omit<FoliBackstageProps, "editor" | "onBack"> | undefined;
     /**

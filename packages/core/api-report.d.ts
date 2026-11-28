@@ -175,6 +175,7 @@ export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
 export type { Check } from "./v3/check.js";
+export { checkProperties } from "./v3/document.js";
 export { type CellFormat, type CellPlace, CUSTOM_TYPE, checkControl, checkSection, foreignTextOf, formatNumber, type ListMarker, type ParagraphFormat, Resolver, RUN_PROPERTY_MARKS, type RunFormat, schema, schemaWith, type TableFormat, tableConditions, withForeignText, } from "./v3/index.js";
 
 // model/attrs.d.ts
@@ -2642,8 +2643,9 @@ import type { Command, EditorState } from "./state.js";
 /** The document's properties (empty when it has none): the body's, from a story's editor too. */
 export declare function documentProperties(state: EditorState): DocumentPropertiesJSON;
 /**
- * Sets properties of the document: each given one to its text, `""` or `null` taking it away;
- * the others as they are. One undo step, never a tracked change (Word does not track them).
+ * Sets properties of the document: each given one to its text (spaces around it dropped, line
+ * ends as line feeds, as `core.xml` reads back), `""` or `null` taking it away; the others as
+ * they are. One undo step, never a tracked change (Word does not track them).
  * False where nothing would change, or for a value the document cannot hold (a control
  * character, a date that is not ISO 8601: `parseDocument`'s rules).
  */
