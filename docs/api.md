@@ -182,6 +182,14 @@ text, `statusBarMessages`), `className`. `FoliEditor`'s `statusBar` puts it unde
 It is a `role="group"` named "Status bar", not a live region: the count is not announced at
 each keystroke. Lines and the document's language are not shown (Foli does not keep `w:lang`).
 
+### The View tab's zoom
+
+`FoliToolbarProps.zoom` (37.6): `{ value, onChange, fit? }`, the pages' zoom for the View tab's
+Zoom group (100%, One Page and Page Width: `fit("page" | "width")`; Multiple Pages: the pages side
+by side at about half a page's width each). `FoliEditor` gives its own (the status bar's) when
+it has one. Without it those buttons are disabled. Full Screen asks the browser
+(`requestFullscreen` on the page).
+
 ### `<FoliBackstage>`
 
 Word's File tab (37.3, [ADR-0020](decisions/ADR-0020-file-tab-exports-views.md)): a modal dialog
@@ -589,7 +597,10 @@ An empty `tabs` shows `items`.
 `wordRibbonTabs` (1.9) is Word's ribbon made of the built-in items, every one of them in it:
 Home (Undo, Font, Paragraph, Styles, Editing), Insert (Pages, Tables, Illustrations, Links,
 Header & Footer, Text), Layout (Page Setup, Paragraph), References (Table of Contents,
-Footnotes, Captions), Review (Comments, Tracking, Changes) and View (Show), each group
+Footnotes, Captions), Review (Comments, Tracking, Changes) and View (Views: `readMode`,
+`printLayout`, `webLayout`, `outlineView`, toggles of the editor's `viewLayout`, `focusMode`,
+`fullScreen`, the browser's full screen; Show; Zoom: `zoom100`, `onePage`, `multiplePages`, the
+pages side by side, `pageWidth`, which set the toolbar's `zoom`: 37.6), each group
 captioned; then the tabs of the selection: Table Design (Table Style Options: six toggles,
 `toolbarItems.styleHeaderRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`,
 `bandedColumns`; Borders: `toolbarItems.tablePen`, Word's Line Style, Line Weight and Pen
@@ -803,6 +814,11 @@ Documents are schema v5, Word's model with tables, pictures, stories, fields and
   `TextJSON`…, with `MARK_TYPES`, `SIMPLE_MARK_TYPES`, `HEADING_LEVELS`, `ALIGNMENTS`).
 
 ### Views
+
+37.6: `focusModeOn(state)` and `setFocusMode(on | null)` (Word's Focus: `FoliEditor` hides its
+toolbar, rulers and status bar and shows a Leave Focus button, Escape leaving too),
+`pagesSideBySide(state)` and `setPagesSideBySide(on | null)` (View ▸ Zoom ▸ Multiple Pages:
+`FoliCanvas` gets `foli-canvas-side-by-side`, the pages in rows), settings as the layout is.
 
 37.4. `viewLayout(state): ViewLayout` (`"print" | "web" | "read" | "outline"`; the body's from a story's
 editor) and `setViewLayout(layout): Command`: the layout the app shows the document in (Word's

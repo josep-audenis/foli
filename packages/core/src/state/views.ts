@@ -42,3 +42,49 @@ export const setViewLayout =
     dispatch?.(state.tr.setMeta(key, layout));
     return true;
   };
+
+/** A switch of how the app shows the document, kept as the layout is (no step, nothing to undo). */
+function viewSetting(name: string) {
+  const switchKey = new PluginKey<boolean>(name);
+  const plugin = (): Plugin<boolean> =>
+    new Plugin<boolean>({
+      key: switchKey,
+      state: {
+        init: () => false,
+        apply: (tr, value) => (tr.getMeta(switchKey) as boolean | undefined) ?? value,
+      },
+    });
+  const on = (state: EditorState): boolean =>
+    switchKey.getState(storyBody(state)?.state ?? state) === true;
+  const set =
+    (value: boolean | null): Command =>
+    (state, dispatch) => {
+      const body = storyBody(state);
+      if (body) return dispatch ? body.run(set(value)) : body.can(set(value));
+      const now = switchKey.getState(state);
+      if (now === undefined || now === value) return false;
+      dispatch?.(state.tr.setMeta(switchKey, value ?? !now));
+      return true;
+    };
+  return { plugin, on, set };
+}
+
+const focus = viewSetting("focusMode");
+const sideBySide = viewSetting("pagesSideBySide");
+
+/** @internal Word's Focus (built in; a story asks its body's). */
+export const focusModePlugin = focus.plugin;
+/** @internal Multiple Pages (built in; a story asks its body's). */
+export const sideBySidePlugin = sideBySide.plugin;
+
+/**
+ * Word's View ▸ Focus (37.6): the app shows the document alone, its toolbars, rulers and status
+ * bar hidden, until it is turned off (Escape, in `FoliEditor`).
+ */
+export const focusModeOn = focus.on;
+/** Turns Focus on (true), off (false) or over (null). False when it already is. */
+export const setFocusMode = (on: boolean | null): Command => focus.set(on);
+/** Word's View ▸ Zoom ▸ Multiple Pages (37.6): the pages side by side, as many as fit a row. */
+export const pagesSideBySide = sideBySide.on;
+/** Shows the pages side by side (true), one under another (false) or over (null). */
+export const setPagesSideBySide = (on: boolean | null): Command => sideBySide.set(on);

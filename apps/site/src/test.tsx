@@ -1,9 +1,10 @@
-import { type EditorDocument, wordKeymap } from "@folijs/core";
+import { createDocument, type EditorDocument, type ExportResult, wordKeymap } from "@folijs/core";
 import type { DocxPackage, PackageImages } from "@folijs/docx";
 import {
   FoliEditor,
   type FoliEditorHandle,
   type FoliEditorProps,
+  type SaveFormat,
   wordRibbonTabs,
 } from "@folijs/react";
 import "@folijs/react/styles.css";
@@ -129,6 +130,47 @@ function Try() {
     }
   }
 
+  /** Word's File ▸ New: an empty document (the opened file's pictures stay until another opens). */
+  function startNew() {
+    setMessage("");
+    setSaved(null);
+    setOpened({
+      id: ++request.current,
+      name: "New document",
+      document: createDocument(),
+      trackChanges: false,
+    });
+  }
+
+  /** File ▸ Save As: `.docx` as Save does; HTML, Markdown and text as Foli made them. */
+  function saveAs(format: SaveFormat, exported?: ExportResult) {
+    if (format === "docx") {
+      void save();
+      return;
+    }
+    if (!exported) return;
+    const [extension, type] =
+      format === "html"
+        ? ["html", "text/html"]
+        : format === "markdown"
+          ? ["md", "text/markdown"]
+          : ["txt", "text/plain"];
+    const base = (opened?.name ?? "document").replace(/\.docx$/i, "");
+    const url = URL.createObjectURL(
+      new Blob([exported.content], { type: `${type};charset=utf-8` }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${base}.${extension}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage(
+      exported.dropped.length
+        ? `Saved ${link.download}. Left out: ${exported.dropped.join(", ")}.`
+        : `Saved ${link.download}.`,
+    );
+  }
+
   async function save() {
     const editor = editorRef.current?.editor;
     if (!editor || !opened) return;
@@ -250,7 +292,18 @@ function Try() {
             resource={resource}
             className="try-canvas"
             toolbar={wordRibbonTabs}
-            toolbarProps={{ overflow: "menu" }}
+            toolbarProps={{
+              overflow: "menu",
+              // Word's File tab (37.3): no PDF here (it needs a headless browser, an app's server).
+              backstage: {
+                onNew: startNew,
+                onOpen: () => fileRef.current?.click(),
+                onSave: () => void save(),
+                onSaveAs: saveAs,
+                formats: ["docx", "html", "markdown", "text"],
+                resource,
+              },
+            }}
             plugins={PLUGINS}
             statusBar
             contextMenu

@@ -1,4 +1,4 @@
-import { type Editor, type ViewLayout, viewLayout } from "@folijs/core";
+import { type Editor, pagesSideBySide, type ViewLayout, viewLayout } from "@folijs/core";
 import { EditorView, type EditorViewOptions } from "@folijs/view";
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
@@ -71,6 +71,8 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
   const editor = useEditorOrContext(given, "FoliCanvas");
   const editorLayout = useEditorState(viewLayout, { editor });
   const layout = givenLayout ?? editorLayout;
+  // View ▸ Zoom ▸ Multiple Pages (37.6): the pages side by side.
+  const sideBySide = useEditorState(pagesSideBySide, { editor });
   const contentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
 
@@ -147,6 +149,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
       className={[
         "foli-canvas",
         layout === "print" || layout === "outline" ? "" : `foli-canvas-${layout}`,
+        sideBySide && layout !== "web" && layout !== "read" ? "foli-canvas-side-by-side" : "",
         className ?? "",
       ]
         .filter(Boolean)

@@ -19,6 +19,8 @@
   --foli-formatting-marks: #4a6fa5;
   --foli-error-color: #b3261e;
   --foli-ribbon-contextual: #7a2e9e;
+  /* The File tab's button and its backstage's entries (white text on it). */
+  --foli-file-background: #185abd;
   --foli-dialog-input-height: 32px;
   --foli-dialog-radius: 4px;
   /* The main button's defaults match the others; set these to make it stand out. */
@@ -1993,7 +1995,7 @@
   padding: 6px 12px;
   border: none;
   border-radius: 4px 4px 0 0;
-  background: var(--foli-focus-ring);
+  background: var(--foli-file-background);
   color: #ffffff;
   font:
     14px / 1 system-ui,
@@ -2023,7 +2025,7 @@
   display: flex;
   flex-direction: column;
   padding: 12px 0;
-  background: var(--foli-focus-ring);
+  background: var(--foli-file-background);
   color: #ffffff;
 }
 .foli-backstage-nav ul {
@@ -2232,5 +2234,44 @@
   .foli-outline-view-tree [role="treeitem"][aria-selected="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+}
+
+/* View ▸ Zoom ▸ Multiple Pages (37.6): the pages side by side, as many as a row holds. */
+.foli-canvas.foli-canvas-side-by-side .foli-content {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--foli-page-gap);
+}
+.foli-canvas.foli-canvas-side-by-side .foli-content > .foli-page {
+  margin: 0;
+}
+
+/* View ▸ Focus (37.6): the button that leaves it, over the page's top corner. */
+.foli-editor-leave-focus {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  z-index: 10;
+  padding: 6px 12px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: var(--foli-dialog-radius);
+  background: var(--foli-toolbar-background);
+  color: var(--foli-toolbar-color);
+  font:
+    13px / 1.2 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.foli-editor-leave-focus:focus-visible {
+  outline: 2px solid var(--foli-focus-ring);
+  outline-offset: 2px;
+}
+@media print {
+  .foli-editor-leave-focus {
+    display: none;
   }
 }

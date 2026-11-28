@@ -42,3 +42,69 @@ test("the status bar counts the words and zooms the pages", async ({ page }) => 
   await bar.getByRole("button", { name: "Zoom in" }).click();
   await expect(bar.getByText("125%")).toBeVisible();
 });
+
+// Phase 37: the File tab (Save As in the formats Foli makes) and the View tab's Views and Zoom.
+const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const button = (page: Page, name: string) =>
+  page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name, exact: true });
+
+test("the File tab saves as Markdown, saying what Markdown leaves out", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  const file = page.getByRole("dialog", { name: "File" });
+  await expect(file.getByRole("heading", { name: "Info" })).toBeVisible();
+  await file.getByRole("button", { name: "Save As" }).click();
+  await expect(file.getByRole("button", { name: "PDF (*.pdf)" })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await file.getByRole("button", { name: "Markdown (*.md)" }).click();
+  expect((await download).suggestedFilename()).toBe("services-agreement-redlined.md");
+  await expect(file).toHaveCount(0);
+  await expect(page.getByText(/^Saved services-agreement-redlined\.md\. Left out: /)).toBeVisible();
+});
+
+test("the View tab's Views and Zoom: layouts, Focus, pages side by side, page width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page);
+  const content = page.locator(".foli-content");
+  await tab(page, "View").click();
+  await button(page, "Web Layout").click();
+  await expect(content.locator(".foli-page")).toHaveCount(0);
+  await expect(content).toHaveAttribute("data-foli-layout", "web");
+  await tab(page, "View").click();
+  await button(page, "Read Mode").click();
+  await expect(content).toHaveAttribute("contenteditable", "false");
+  await tab(page, "View").click();
+  await button(page, "Outline").click();
+  await expect(page.getByRole("tree", { name: "Outline" })).toBeVisible();
+  await tab(page, "View").click();
+  await button(page, "Print Layout").click();
+  await expect(content.locator(".foli-page").first()).toBeVisible();
+  await expect(button(page, "Print Layout")).toHaveAttribute("aria-pressed", "true");
+  // Multiple Pages: two pages on one row.
+  await tab(page, "View").click();
+  await button(page, "Multiple Pages").click();
+  await expect(page.locator(".foli-canvas")).toHaveClass(/foli-canvas-side-by-side/);
+  const tops = await content
+    .locator(".foli-page")
+    .evaluateAll((pages) =>
+      pages.slice(0, 2).map((p) => Math.round(p.getBoundingClientRect().top)),
+    );
+  expect(tops[0]).toBe(tops[1]);
+  // Page Width: one page a row again, as wide as the canvas lets it.
+  await tab(page, "View").click();
+  await button(page, "Page Width").click();
+  await expect(page.locator(".foli-canvas")).not.toHaveClass(/foli-canvas-side-by-side/);
+  await tab(page, "View").click();
+  await button(page, "100%").click();
+  await expect(page.getByRole("group", { name: "Status bar" }).getByText("100%")).toBeVisible();
+  // Focus: the document alone, Escape back.
+  await tab(page, "View").click();
+  await button(page, "Focus").click();
+  await expect(page.getByRole("toolbar", { name: "Formatting" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Leave Focus" })).toBeVisible();
+  await axe(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
+});
