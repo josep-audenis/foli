@@ -132,12 +132,13 @@ export function FoliOutline({
   const onKeyDown = (event: KeyboardEvent) => {
     const at = visible.indexOf(active);
     const word = event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey;
+    // By the key's name in lower case (the arrows' and Plus's and Minus's).
     const keys: Record<string, () => void> = word
       ? {
-          ArrowLeft: () => run(changeOutlineLevel(-1)),
-          ArrowRight: () => run(changeOutlineLevel(1)),
-          ArrowUp: () => run(moveOutlineItem(-1)),
-          ArrowDown: () => run(moveOutlineItem(1)),
+          arrowleft: () => run(changeOutlineLevel(-1)),
+          arrowright: () => run(changeOutlineLevel(1)),
+          arrowup: () => run(moveOutlineItem(-1)),
+          arrowdown: () => run(moveOutlineItem(1)),
           "+": () => toggle(active, true),
           "=": () => toggle(active, true),
           "-": () => toggle(active, false),
@@ -146,15 +147,15 @@ export function FoliOutline({
       : event.altKey || event.ctrlKey || event.metaKey
         ? {}
         : {
-            ArrowUp: () => pick(visible[Math.max(0, at - 1)] ?? active),
-            ArrowDown: () => pick(visible[Math.min(visible.length - 1, at + 1)] ?? active),
-            Home: () => pick(visible[0] ?? 0),
-            End: () => pick(visible[visible.length - 1] ?? 0),
-            ArrowRight: () => {
+            arrowup: () => pick(visible[Math.max(0, at - 1)] ?? active),
+            arrowdown: () => pick(visible[Math.min(visible.length - 1, at + 1)] ?? active),
+            home: () => pick(visible[0] ?? 0),
+            end: () => pick(visible[visible.length - 1] ?? 0),
+            arrowright: () => {
               if (holds(active) && collapsed.has(items[active]?.pos ?? -1)) toggle(active, true);
               else if (holds(active)) pick(visible[at + 1] ?? active);
             },
-            ArrowLeft: () => {
+            arrowleft: () => {
               if (holds(active) && !collapsed.has(items[active]?.pos ?? -1)) toggle(active, false);
               else {
                 // To the heading it is under.
@@ -164,7 +165,7 @@ export function FoliOutline({
               }
             },
           };
-    const act = keys[event.key];
+    const act = keys[event.key.toLowerCase()];
     if (!act) return;
     event.preventDefault();
     act();
