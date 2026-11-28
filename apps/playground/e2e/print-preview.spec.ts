@@ -101,3 +101,45 @@ test("draws the pages again when the document changes", async ({ page }) => {
   await expect(pane(page).getByText("Page 1 of 1")).toBeVisible();
   await expect(page.getByRole("region", { name: "Print preview" })).toContainText("One page now.");
 });
+
+test("draws the pages again when the page setup changes, and fits the page shown", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Print preview" }).click();
+  await expect(pane(page).getByText("Page 1 of 2")).toBeVisible();
+  const shown = () =>
+    page.evaluate(() => {
+      const sheet = [...document.querySelectorAll<HTMLElement>(".foli-print-sheets > *")].find(
+        (p) => p.style.display !== "none",
+      );
+      const area = document.querySelector(".foli-print-pages") as HTMLElement;
+      const zoom = Number(
+        (document.querySelector(".foli-print-sheets") as HTMLElement).style.zoom || 1,
+      );
+      return {
+        landscape: !!sheet && sheet.offsetWidth > sheet.offsetHeight,
+        // Laid out at 100% (offsetWidth), drawn at the zoom.
+        fits: !!sheet && sheet.offsetWidth * zoom <= area.clientWidth + 1,
+        zoom,
+      };
+    });
+  expect((await shown()).landscape).toBe(false);
+  // The last section's setup is the envelope's: no change to the body's content.
+  await page.evaluate(() => {
+    const { editor, commands } = window.foliEdit;
+    editor.run(
+      commands.setSectionSetup({
+        pageSize: { width: 16838, height: 11906, orientation: "landscape" },
+      }),
+    );
+  });
+  await expect(pane(page).locator(".foli-print-setup")).toContainText("Landscape");
+  await expect.poll(async () => (await shown()).landscape).toBe(true);
+  // Past the first page, a narrower pane still fits the page shown.
+  await pane(page).getByRole("button", { name: "Next page" }).click();
+  await expect(pane(page).getByText("Page 2 of 2")).toBeVisible();
+  await page.setViewportSize({ width: 900, height: 700 });
+  await expect.poll(async () => (await shown()).fits).toBe(true);
+  expect((await shown()).zoom).toBeLessThan(1);
+});

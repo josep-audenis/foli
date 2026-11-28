@@ -17,6 +17,7 @@ import {
   parseDocument,
   rulerShown,
   setRulerShown,
+  setSectionSetup,
 } from "@folijs/core";
 import {
   type DocxPackage,
@@ -349,6 +350,7 @@ declare global {
         insertPicture: typeof insertPicture;
         insertTable: typeof insertTable;
         insertControl: typeof insertControl;
+        setSectionSetup: typeof setSectionSetup;
       };
       /** The keys the `?keys=override` plugin took. */
       overridden: string[];
@@ -376,7 +378,7 @@ window.foliEdit = {
     parseDocument(editor.getDocument());
     return true;
   },
-  commands: { insertPicture, insertTable, insertControl },
+  commands: { insertPicture, insertTable, insertControl, setSectionSetup },
   overridden,
   zoom: (next) => onZoom(next),
 };

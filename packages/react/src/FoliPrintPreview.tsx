@@ -9,6 +9,7 @@ import {
   trackState,
   updateFields,
 } from "@folijs/core";
+import { wordContext } from "@folijs/core/internal";
 import { type DocumentPages, renderDocument } from "@folijs/view";
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
@@ -20,12 +21,13 @@ export const printPreviewMessages = [
   "Print preview",
   "The printer, the pages, the copies and two-sided printing are chosen in the browser's print dialog.",
   "Settings",
+  "Orientation",
   "Portrait",
   "Landscape",
   "Paper size",
   "Margins",
   "Top {top}, bottom {bottom}, left {left}, right {right}",
-  "Pages",
+  "Page count",
   "Page {page} of {pages}",
   "Previous page",
   "Next page",
@@ -66,6 +68,8 @@ const PAPER = [
 ];
 
 const versionOf = (state: EditorState) => state.doc;
+/** The envelope: headers, footers, notes, styles and the last section's setup change it. */
+const envelopeOf = (state: EditorState) => wordContext(state)?.envelope ?? null;
 const reviewOf = (state: EditorState) => trackState(state)?.view ?? "markup";
 const setupOf = (state: EditorState) => sectionAt(state)?.setup ?? null;
 
@@ -117,6 +121,7 @@ export function FoliPrintPreview({
       : text;
   };
   const doc = useEditorState(versionOf, { editor });
+  const envelope = useEditorState(envelopeOf, { editor });
   const review = useEditorState(reviewOf, { editor });
   const setup = useEditorState(setupOf, { editor });
   const pagesRef = useRef<HTMLDivElement>(null);
@@ -125,11 +130,14 @@ export function FoliPrintPreview({
   /** Counts the drawings: each new one shows its current page. */
   const [drawn, setDrawn] = useState(0);
   const [page, setPage] = useState(0);
+  /** The page shown, for `fit` (called from an observer). */
+  const pageRef = useRef(0);
+  pageRef.current = page;
   const [scale, setScale] = useState(1);
   const rendered = useRef<DocumentPages | null>(null);
   const heading = useId();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn again for a new document (`doc`).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: drawn again for a new document (`doc`, `envelope`).
   useIsomorphicLayoutEffect(() => {
     const container = pagesRef.current;
     if (!container) return;
@@ -150,22 +158,28 @@ export function FoliPrintPreview({
       fit();
     };
     draw();
-    // Laid out in the document's fonts once they have loaded.
-    void container.ownerDocument.fonts?.ready.then(draw);
+    // Laid out again in the document's fonts once they have loaded (not again when they have).
+    const fonts = container.ownerDocument.fonts;
+    if (fonts && fonts.status !== "loaded") void fonts.ready.then(draw);
     return () => {
       cancelled = true;
       rendered.current?.destroy();
       rendered.current = null;
     };
-  }, [editor, doc, review, resource]);
+  }, [editor, doc, envelope, review, resource]);
 
-  /** The zoom that shows a whole page in the preview's area. */
+  /** The zoom that shows the page shown whole in the preview's area. */
   const fit = () => {
     const area = areaRef.current;
-    const first = rendered.current?.pages[0];
-    if (!area || !first) return;
-    const width = first.offsetWidth || 1;
-    const height = first.offsetHeight || 1;
+    const pages = rendered.current?.pages ?? [];
+    const shown = pages[Math.min(pageRef.current, pages.length - 1)];
+    if (!area || !shown) return;
+    // Measured as laid out: shown, at 100% (the container's zoom does not count).
+    const display = shown.style.display;
+    shown.style.display = "";
+    const width = shown.offsetWidth || 1;
+    const height = shown.offsetHeight || 1;
+    shown.style.display = display;
     const room = { width: area.clientWidth - 32, height: area.clientHeight - 32 };
     setScale(Math.max(0.1, Math.min(1, room.width / width, room.height / height)));
   };
@@ -187,6 +201,9 @@ export function FoliPrintPreview({
     });
     if (pagesRef.current) pagesRef.current.style.zoom = scale === 1 ? "" : String(scale);
   }, [page, scale, drawn]);
+  // A page of another size (a landscape section) is fitted when it shows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `fit` reads refs only.
+  useEffect(() => fit(), [page]);
 
   const width = setup?.pageSize?.width ?? 12_240;
   const height = setup?.pageSize?.height ?? 15_840;
@@ -198,7 +215,12 @@ export function FoliPrintPreview({
   );
   const size = `${formatLength(width, units)} × ${formatLength(height, units)}`;
   const margins = setup?.margins;
-  const print = () => (onPrint ? onPrint() : editor.storyView?.print?.());
+  // Without a view that prints (none mounted, or one older than 37.2), the browser's own print.
+  const print = () => {
+    if (onPrint) onPrint();
+    else if (editor.storyView?.print) editor.storyView.print();
+    else window.print();
+  };
   return (
     <section
       aria-labelledby={heading}
@@ -216,10 +238,10 @@ export function FoliPrintPreview({
         </p>
         <h3>{t("Settings")}</h3>
         <dl className="foli-print-setup">
-          <dt>{t("Pages")}</dt>
+          <dt>{t("Page count")}</dt>
           <dd>{count}</dd>
-          <dt>{t(landscape ? "Landscape" : "Portrait")}</dt>
-          <dd />
+          <dt>{t("Orientation")}</dt>
+          <dd>{t(landscape ? "Landscape" : "Portrait")}</dd>
           <dt>{t("Paper size")}</dt>
           <dd>{paper ? `${paper.name}, ${size}` : size}</dd>
           <dt>{t("Margins")}</dt>
@@ -254,14 +276,14 @@ export function FoliPrintPreview({
             ‹
           </button>
           <span aria-live="polite">
-            {t("Page {page} of {pages}", { page: page + 1, pages: count })}
+            {t("Page {page} of {pages}", { page: Math.min(page + 1, count), pages: count })}
           </span>
           <button
             type="button"
             aria-label={t("Next page")}
             title={t("Next page")}
             aria-disabled={page >= count - 1}
-            onClick={() => setPage((p) => Math.min(count - 1, p + 1))}
+            onClick={() => setPage((p) => Math.max(0, Math.min(count - 1, p + 1)))}
           >
             ›
           </button>

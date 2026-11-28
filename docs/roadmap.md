@@ -5143,7 +5143,7 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
   Built: React's `FoliPrintPreview` (Word's Print pane): the pages drawn by `renderDocument` with
   the editor's review view and the fields updated on a copy from those pages (twice, as
   `exportPdf`), one page at a time scaled to the pane, Previous and Next page, `Page X of Y`,
-  drawn again after a change; beside them Print (`onPrint`, default `editor.storyView.print()`,
+  drawn again after a change (to headers, footers, styles and the page setup too); beside them Print (`onPrint`, default `editor.storyView.print()`,
   new on `StoryView`: fields updated in one undo step, then the browser's dialog), a note that
   the printer, pages and copies are the browser's, and the page setup (pages, orientation,
   paper, margins). The playground's Print preview button shows it (`print-preview.spec.ts`:

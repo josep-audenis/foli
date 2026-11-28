@@ -371,7 +371,7 @@ export declare function FoliNavigation({ editor: given, readOnly }: FoliNavigati
 import { type Editor, type ResourceJSON } from "@folijs/core";
 import { type LengthUnit } from "./units.js";
 /** Every string the print preview shows, in English; each is its own key in `messages`. */
-export declare const printPreviewMessages: readonly ["Print", "Print preview", "The printer, the pages, the copies and two-sided printing are chosen in the browser's print dialog.", "Settings", "Portrait", "Landscape", "Paper size", "Margins", "Top {top}, bottom {bottom}, left {left}, right {right}", "Pages", "Page {page} of {pages}", "Previous page", "Next page"];
+export declare const printPreviewMessages: readonly ["Print", "Print preview", "The printer, the pages, the copies and two-sided printing are chosen in the browser's print dialog.", "Settings", "Orientation", "Portrait", "Landscape", "Paper size", "Margins", "Top {top}, bottom {bottom}, left {left}, right {right}", "Page count", "Page {page} of {pages}", "Previous page", "Next page"];
 /** Translations of the print preview's strings, by their English text (`printPreviewMessages`). */
 export type PrintPreviewMessages = Partial<Readonly<Record<(typeof printPreviewMessages)[number], string>>>;
 export interface FoliPrintPreviewProps {
