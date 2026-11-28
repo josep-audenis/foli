@@ -51,7 +51,7 @@ async function open(page: Page): Promise<void> {
 
 const titles = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll(".foli-outline-tree [role=treeitem]")].map((li) =>
+    [...document.querySelectorAll(".foli-outline-view-tree [role=treeitem]")].map((li) =>
       li.textContent?.slice(1).trim(),
     ),
   );
@@ -106,7 +106,7 @@ test("the body as a tree: collapse, promote, move with what it holds, undo, keys
   await expect(item(page, "Alpha one")).toHaveAttribute("aria-level", "1");
   await page.keyboard.press("Alt+Shift+ArrowRight");
   await expect(item(page, "Alpha one")).toHaveAttribute("aria-level", "2");
-  const results = await new AxeBuilder({ page }).include(".foli-outline").analyze();
+  const results = await new AxeBuilder({ page }).include(".foli-outline-view").analyze();
   expect(results.violations).toEqual([]);
   // Back to the pages, the caret in the heading picked.
   await page.evaluate(() => {
@@ -118,4 +118,25 @@ test("the body as a tree: collapse, promote, move with what it holds, undo, keys
   expect(
     await page.evaluate(() => window.foliEdit.editor.state.selection.$from.parent.textContent),
   ).toBe("Alpha one");
+});
+
+test("after Select All; collapsed stays collapsed when moved; Ctrl+Z undoes", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.goto("/edit.html?toolbar");
+  await page.waitForFunction(() => "foliEdit" in window);
+  await page.evaluate(() => window.foliEdit.editor.commands.selectAll());
+  await open(page);
+  await page.evaluate(() => window.foliEdit.editor.commands.selectAll());
+  await expect(tree(page)).toBeVisible();
+  await item(page, "Beta").click();
+  await page.getByRole("button", { name: "Collapse" }).click();
+  await expect(item(page, "Beta")).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Move Up" }).click();
+  expect((await titles(page))[0]).toBe("Beta");
+  await expect(item(page, "Beta")).toHaveAttribute("aria-expanded", "false");
+  await item(page, "Beta").focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  expect((await titles(page))[0]).toBe("Alpha");
+  expect(errors).toEqual([]);
 });

@@ -9,7 +9,8 @@ import {
   outlineItems,
   outlineLevelAt,
 } from "./outline.js";
-import { TextSelection } from "./selection.js";
+import { AllSelection, TextSelection } from "./selection.js";
+import { setOutlineLevel } from "./wordformat.js";
 
 const h = (level: number, text: string): NodeJSON => ({
   type: "paragraph",
@@ -73,6 +74,76 @@ describe("Outline view (37.5)", () => {
     expect(down.run(moveOutlineItem(1))).toBe(true);
     expect(outline(down)).toEqual(["1 B", "- b text", "1 A", "- a text", "2 A.1", "- a1 text"]);
     expect(down.run(moveOutlineItem(1))).toBe(false);
+  });
+
+  it("promotes and demotes each selected paragraph from its own level; Demote leaves body text", () => {
+    const editor = editorAt(doc, "A");
+    // From "A.1" to "a1 text": a heading of level 2 and body text.
+    let from = -1;
+    let to = -1;
+    editor.state.doc.forEach((node, pos) => {
+      if (node.textContent === "A") from = pos + 1;
+      if (node.textContent === "a1 text") to = pos + 3;
+    });
+    editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, from, to)));
+    expect(editor.run(changeOutlineLevel(1))).toBe(true);
+    expect(outline(editor)).toEqual(["2 A", "- a text", "3 A.1", "- a1 text", "1 B", "- b text"]);
+    // One undo step; the selection where it was.
+    expect(editor.state.selection.from).toBe(from);
+    editor.commands.undo();
+    expect(outline(editor)).toEqual(["1 A", "- a text", "2 A.1", "- a1 text", "1 B", "- b text"]);
+  });
+
+  it("takes away an outline level given directly with Demote to Body Text", () => {
+    const editor = editorAt([p("x"), p("y")], "x");
+    editor.run(setOutlineLevel(1));
+    expect(outlineLevelAt(editor.state)).toBe(2);
+    expect(editor.run(demoteToBodyText)).toBe(true);
+    expect(outlineLevelAt(editor.state)).toBeNull();
+  });
+
+  it("moves every selected block, keeps the selection's ends, and never throws", () => {
+    const editor = editorAt(doc, "a text");
+    let to = -1;
+    editor.state.doc.forEach((node, pos) => {
+      if (node.textContent === "a1 text") to = pos + 3;
+    });
+    const from = editor.state.selection.from;
+    editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, from, to)));
+    // a text, A.1 (with its text): past the block after them (as body text first, one block).
+    expect(editor.run(moveOutlineItem(1))).toBe(true);
+    expect(outline(editor)).toEqual(["1 A", "1 B", "- a text", "2 A.1", "- a1 text", "- b text"]);
+    const { $from, $to } = editor.state.selection;
+    expect($from.parent.textContent).toBe("a text");
+    expect($to.parent.textContent).toBe("a1 text");
+    // Select All: nothing to move past, no throw.
+    editor.dispatch(editor.state.tr.setSelection(new AllSelection(editor.state.doc)));
+    expect(editor.can(moveOutlineItem(1))).toBe(false);
+    expect(editor.can(moveOutlineItem(-1))).toBe(false);
+  });
+
+  it("does not part a comment's or a bookmark's range", () => {
+    const ranged = [
+      h(1, "A"),
+      {
+        type: "paragraph",
+        content: [
+          { type: "commentStart", attrs: { id: 1 } },
+          { type: "text", text: "a text" },
+        ],
+      },
+      h(1, "B"),
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "b text" },
+          { type: "commentEnd", attrs: { id: 1 } },
+          { type: "commentReference", attrs: { id: 1 } },
+        ],
+      },
+    ] as NodeJSON[];
+    const editor = editorAt(ranged, "B");
+    expect(editor.run(moveOutlineItem(-1))).toBe(false);
   });
 
   it("moves body text one block; a heading without a neighbour at its level moves past one block", () => {

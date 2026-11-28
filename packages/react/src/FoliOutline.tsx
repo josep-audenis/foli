@@ -4,6 +4,7 @@ import {
   type Editor,
   type EditorState,
   moveOutlineItem,
+  type Node,
   type OutlineItem,
   outlineItems,
   TextSelection,
@@ -78,7 +79,12 @@ export function FoliOutline({
   const from = useEditorState(selectionOf, { editor });
   const id = useId();
   const tree = useRef<HTMLDivElement>(null);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
+  // Collapsed headings by their node: a heading moved keeps it (one changed, a new node, opens).
+  const [collapsed, setCollapsed] = useState<ReadonlySet<Node>>(new Set());
+  const isCollapsed = (i: number) => {
+    const node = items[i]?.node;
+    return node !== undefined && collapsed.has(node);
+  };
   const [shownLevel, setShownLevel] = useState(10);
   const level = depths(items);
   // The item the caret is in: the tree's current one.
@@ -89,19 +95,21 @@ export function FoliOutline({
   /** Whether item `i` holds the ones after it (a heading over deeper items). */
   const holds = (i: number) =>
     items[i]?.level !== null && i + 1 < items.length && (level[i + 1] ?? 0) > (level[i] ?? 0);
-  // shortcut: collapsed headings are kept by position: one moved or edited above them may open or
-  // close another; keep them by the node's identity if that matters.
   const shown = items.map(() => true);
   for (let i = 0; i < items.length; i++) {
     const depth = level[i] ?? 0;
     if (depth > shownLevel || (items[i]?.level === null && shownLevel < 10)) shown[i] = false;
-    if (!collapsed.has(items[i]?.pos ?? -1) || !holds(i)) continue;
+    if (!isCollapsed(i) || !holds(i)) continue;
     for (let j = i + 1; j < items.length && (level[j] ?? 0) > depth; j++) shown[j] = false;
   }
   const visible = items.map((_, i) => i).filter((i) => shown[i]);
-  // The caret's item hidden in a collapsed heading: the heading is the tree's current one.
+  // The caret's item hidden in a collapsed heading: the heading shown before it, else the first.
   let active = current;
   while (active > 0 && !shown[active]) active--;
+  if (!shown[active]) active = visible[0] ?? 0;
+  /** Whether item `i`'s children show (a heading collapsed, or deeper than Show Level, does not). */
+  const expanded = (i: number) =>
+    holds(i) && !isCollapsed(i) && items[i + 1] !== undefined && shown[i + 1] === true;
 
   /** Puts the caret in item `i` (the editor's selection; the focus stays in the tree). */
   const pick = (i: number) => {
@@ -118,12 +126,14 @@ export function FoliOutline({
     list.querySelector<HTMLElement>(`[data-index="${active}"]`)?.focus();
   });
   const toggle = (i: number, open?: boolean) => {
-    const pos = items[i]?.pos;
-    if (pos === undefined || !holds(i)) return;
+    const node = items[i]?.node;
+    if (node === undefined || !holds(i)) return;
+    // Opened under Show Level: what it holds shows whatever its level.
+    if (open ?? !expanded(i)) setShownLevel(10);
     setCollapsed((now) => {
       const next = new Set(now);
-      if (open ?? next.has(pos)) next.delete(pos);
-      else next.add(pos);
+      if (open ?? !expanded(i)) next.delete(node);
+      else next.add(node);
       return next;
     });
   };
@@ -131,6 +141,21 @@ export function FoliOutline({
   const can = (command: Parameters<Editor["run"]>[0]) => !readOnly && editor.can(command);
   const onKeyDown = (event: KeyboardEvent) => {
     const at = visible.indexOf(active);
+    // Undo and redo, as in the document (its view is not there in the outline).
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && !event.altKey && !readOnly) {
+      const key = event.key.toLowerCase();
+      const redo = key === "y" || (key === "z" && event.shiftKey);
+      if (key === "z" || redo) {
+        event.preventDefault();
+        if (redo) editor.commands.redo();
+        else editor.commands.undo();
+        return;
+      }
+    }
+    // Plus and Minus by where they are on the keyboard (Alt+Shift changes what they type).
+    const plus = ["Equal", "NumpadAdd"].includes(event.code);
+    const minus = ["Minus", "NumpadSubtract"].includes(event.code);
     const word = event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey;
     // By the key's name in lower case (the arrows' and Plus's and Minus's).
     const keys: Record<string, () => void> = word
@@ -139,10 +164,8 @@ export function FoliOutline({
           arrowright: () => run(changeOutlineLevel(1)),
           arrowup: () => run(moveOutlineItem(-1)),
           arrowdown: () => run(moveOutlineItem(1)),
-          "+": () => toggle(active, true),
-          "=": () => toggle(active, true),
-          "-": () => toggle(active, false),
-          _: () => toggle(active, false),
+          ...(plus ? { [event.key.toLowerCase()]: () => toggle(active, true) } : {}),
+          ...(minus ? { [event.key.toLowerCase()]: () => toggle(active, false) } : {}),
         }
       : event.altKey || event.ctrlKey || event.metaKey
         ? {}
@@ -152,11 +175,11 @@ export function FoliOutline({
             home: () => pick(visible[0] ?? 0),
             end: () => pick(visible[visible.length - 1] ?? 0),
             arrowright: () => {
-              if (holds(active) && collapsed.has(items[active]?.pos ?? -1)) toggle(active, true);
+              if (holds(active) && !expanded(active)) toggle(active, true);
               else if (holds(active)) pick(visible[at + 1] ?? active);
             },
             arrowleft: () => {
-              if (holds(active) && !collapsed.has(items[active]?.pos ?? -1)) toggle(active, false);
+              if (expanded(active)) toggle(active, false);
               else {
                 // To the heading it is under.
                 const depth = level[active] ?? 0;
@@ -173,7 +196,7 @@ export function FoliOutline({
   const button = (label: (typeof outlineMessages)[number], onClick: () => void, can = true) => (
     <button
       type="button"
-      className="foli-outline-button"
+      className="foli-outline-view-button"
       aria-disabled={!can}
       onClick={() => {
         if (can) onClick();
@@ -185,10 +208,10 @@ export function FoliOutline({
   return (
     <section
       aria-labelledby={`${id}-label`}
-      className={className ? `foli-outline ${className}` : "foli-outline"}
+      className={className ? `foli-outline-view ${className}` : "foli-outline-view"}
     >
-      <div role="toolbar" aria-label={t("Outlining")} className="foli-outline-toolbar">
-        <span id={`${id}-label`} className="foli-outline-title">
+      <div role="toolbar" aria-label={t("Outlining")} className="foli-outline-view-toolbar">
+        <span id={`${id}-label`} className="foli-outline-view-title">
           {t("Outline")}
         </span>
         {button("Promote", () => run(changeOutlineLevel(-1)), can(changeOutlineLevel(-1)))}
@@ -196,9 +219,9 @@ export function FoliOutline({
         {button("Demote to Body Text", () => run(demoteToBodyText), can(demoteToBodyText))}
         {button("Move Up", () => run(moveOutlineItem(-1)), can(moveOutlineItem(-1)))}
         {button("Move Down", () => run(moveOutlineItem(1)), can(moveOutlineItem(1)))}
-        {button("Expand", () => toggle(active, true), holds(active))}
-        {button("Collapse", () => toggle(active, false), holds(active))}
-        <label className="foli-outline-level">
+        {button("Expand", () => toggle(active, true), holds(active) && !expanded(active))}
+        {button("Collapse", () => toggle(active, false), expanded(active))}
+        <label className="foli-outline-view-level">
           {t("Show Level")}{" "}
           <select
             value={shownLevel}
@@ -213,10 +236,15 @@ export function FoliOutline({
           </select>
         </label>
       </div>
-      <div ref={tree} role="tree" aria-labelledby={`${id}-label`} className="foli-outline-tree">
-        {visible.map((i, n) => {
+      <div
+        ref={tree}
+        role="tree"
+        aria-labelledby={`${id}-label`}
+        className="foli-outline-view-tree"
+      >
+        {visible.map((i) => {
           const item = items[i] as OutlineItem;
-          const open = holds(i) ? !collapsed.has(item.pos) : undefined;
+          const open = holds(i) ? expanded(i) : undefined;
           return (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the tree's keys are on each item (onKeyDown).
             <div
@@ -224,19 +252,19 @@ export function FoliOutline({
               data-index={i}
               role="treeitem"
               aria-level={level[i]}
-              aria-setsize={visible.length}
-              aria-posinset={n + 1}
               aria-expanded={open}
               aria-selected={i === active}
               tabIndex={i === active ? 0 : -1}
-              className={item.level === null ? "foli-outline-body" : "foli-outline-heading"}
+              className={
+                item.level === null ? "foli-outline-view-body" : "foli-outline-view-heading"
+              }
               style={{ paddingInlineStart: `${((level[i] ?? 1) - 1) * 1.5 + 1.5}em` }}
               onClick={() => pick(i)}
               onKeyDown={onKeyDown}
             >
               <span
                 aria-hidden="true"
-                className="foli-outline-symbol"
+                className="foli-outline-view-symbol"
                 onClick={(event) => {
                   event.stopPropagation();
                   toggle(i);

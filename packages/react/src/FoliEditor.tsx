@@ -265,6 +265,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     if (rulerOn) editor.run(setRulerShown(true));
   }, [editor]);
   const rulersShown = useEditorState(rulerShown, { editor }) && ruler !== false;
+  // (In the outline there are no pages to measure: no rulers, below.)
   // The status bar's zoom, unless the app gives one.
   const [ownZoom, setOwnZoom] = useState(1);
   const zoomed = canvas.zoom === undefined && statusBar !== false;
@@ -303,7 +304,9 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         />
       )}
       {children}
-      {rulersShown && <FoliRuler {...rulerProps} className="foli-editor-ruler" />}
+      {rulersShown && layout !== "outline" && (
+        <FoliRuler {...rulerProps} className="foli-editor-ruler" />
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the document's own menu event, from the keyboard too (the menu key, Shift+F10). */}
       <div
         className="foli-editor-body"
@@ -351,7 +354,9 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         }}
       >
         <FoliNavigation editor={editor} readOnly={readOnly || commentOnly} />
-        {rulersShown && <FoliRuler {...rulerProps} orientation="vertical" />}
+        {rulersShown && layout !== "outline" && (
+          <FoliRuler {...rulerProps} orientation="vertical" />
+        )}
         {layout === "outline" ? (
           // Word's Outline view (37.5) in place of the pages.
           <FoliOutline editor={editor} readOnly={readOnly || commentOnly} />

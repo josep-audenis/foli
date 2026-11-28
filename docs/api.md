@@ -214,7 +214,9 @@ Promote, Demote, Demote to Body Text, Move Up, Move Down (core's commands below,
 each), Expand, Collapse, Show Level (All Levels or 1 to 9). An item picked (a click, the arrows)
 puts the editor's caret in it; the keys are Word's: Alt+Shift+Left and Right promote and demote,
 Alt+Shift+Up and Down move, Alt+Shift+Plus and Minus expand and collapse, and the tree's own (Up,
-Down, Home, End, Right and Left into and out of a heading). Props: `editor`, `readOnly` (shown,
+Down, Home, End, Right and Left into and out of a heading), and Ctrl+Z and Ctrl+Y (the document's
+view, which has them, is not shown). A collapsed heading stays collapsed when it moves; one
+opened under Show Level shows what it holds. Props: `editor`, `readOnly` (shown,
 not changed), `messages` (by the English text, `outlineMessages`), `className`. `FoliEditor`
 shows it in place of the pages while the editor's `viewLayout` is `"outline"`.
 
@@ -812,14 +814,18 @@ when it already is. `FoliCanvas` follows it ([`<FoliCanvas>`](#folicanvas)).
 37.5. `outlineItems(state): OutlineItem[]` (the body's blocks in order: `pos`, `level` 1 to 9
 for a heading, a heading style's level else the paragraph's outline level, null for body text,
 `text`, `table`), `outlineLevelAt(state)` (the caret's paragraph's). Commands, Word's Outline
-view's, one undo step each: `changeOutlineLevel(-1 | 1)` (Promote and Demote the selected
-paragraphs: a heading through Heading 1 to 9, Word's built-in styles added as needed; a
-paragraph with a level of its own through its outline level; body text promoted takes the level
-of the heading before it); `demoteToBodyText` (the Normal style); `moveOutlineItem(-1 | 1)`
-(the caret's block, with every block after it up to the next heading of its level or above when
-it is a heading, past its neighbour: a heading of its level with what that holds, else one
-block; not across a section's end or where a table would follow a table or end the body; the
-selection moves with it).
+view's, one undo step each: `changeOutlineLevel(-1 | 1)` (Promote and Demote each selected
+paragraph from its own level: a heading through Heading 1 to 9, Word's built-in styles added as
+needed; a paragraph with a level of its own through its outline level; body text promoted takes
+the level of the heading before it, and Demote leaves it); `demoteToBodyText` (the Normal style,
+a direct outline level taken away); `moveOutlineItem(-1 | 1)` (the selected blocks, with every
+block after a heading among them up to the next heading of its level or above, past their
+neighbour: a heading of the first one's level with what that holds, else one block; Word moves
+an expanded heading alone, here it always takes what it holds; not across a section's end, not
+parting a comment's, bookmark's or field's range, not where a table would follow a table or end
+the body; the selection, of any kind, moves with what it is in; never throws). `outlineItems`
+is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
+text is left out).
 
 ### Document properties
 

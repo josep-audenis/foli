@@ -32,8 +32,9 @@ export interface FoliCanvasProps {
   onZoomChange?: ((zoom: number) => void) | undefined;
   /**
    * Word's view of the document (37.4): `"print"` its pages, `"web"` one flow at the canvas's
-   * width, `"read"` Read Mode. Default: the editor's (`viewLayout`, which `setViewLayout`
-   * sets). Another layout is another view on the same editor: the document, undo
+   * width, `"read"` Read Mode (`"outline"` draws the pages: the outline is `FoliOutline`'s, which
+   * `FoliEditor` shows in their place). Default: the editor's (`viewLayout`, which
+   * `setViewLayout` sets). Another layout is another view on the same editor: the document, undo
    * and the selection go on, and the focus stays in the document if it was there.
    */
   layout?: ViewLayout | undefined;
@@ -143,7 +144,11 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
 
   return (
     <div
-      className={["foli-canvas", layout === "print" ? "" : `foli-canvas-${layout}`, className ?? ""]
+      className={[
+        "foli-canvas",
+        layout === "print" || layout === "outline" ? "" : `foli-canvas-${layout}`,
+        className ?? "",
+      ]
         .filter(Boolean)
         .join(" ")}
     >

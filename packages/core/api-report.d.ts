@@ -2565,14 +2565,21 @@ export declare function convertNotes(to: NoteKind, story?: string): Command;
 export {};
 
 // state/outline.d.ts
+/**
+ * Word's Outline view (37.5): the body's paragraphs by their outline level (a heading style's
+ * level, else the paragraph's own), promoted, demoted and moved with what they hold.
+ */
+import type { Node } from "../model/index.js";
 import type { Command, EditorState } from "./state.js";
 /** One of the body's blocks as the Outline view lists it. */
 export interface OutlineItem {
     /** Before the block. */
     pos: number;
+    /** The block (the same node while it is unchanged, moved or not). */
+    node: Node;
     /** 1 to 9 for a heading (a heading style's level, else the paragraph's outline level); null for body text. */
     level: number | null;
-    /** Its text; "" for a table. */
+    /** Its text (a tracked deletion's left out); a table's is "", content Foli keeps opaque its label. */
     text: string;
     /** A table (body text, moved with its heading). */
     table: boolean;
@@ -2583,21 +2590,27 @@ export declare function outlineItems(state: EditorState): OutlineItem[];
 export declare function outlineLevelAt(state: EditorState): number | null;
 /**
  * Word's Promote and Demote (Alt+Shift+Left and Right in its Outline view) on the paragraphs of
- * the selection: a heading (a heading style) goes one level up or down in Heading 1 to 9 (Word's
- * built-in styles, added when the document has none); a paragraph given its level directly
- * changes its outline level; body text promoted becomes a heading of the level of the heading
- * before it (Heading 1 at the start), demoted it stays body text. One undo step.
+ * the selection, each from its own level: a heading (a heading style) one level up or down in
+ * Heading 1 to 9 (Word's built-in styles, added when the document has none); a paragraph given
+ * its level directly through its outline level; body text promoted becomes a heading of the level
+ * of the heading before it (Heading 1 at the start), and is left as it is by Demote. One undo
+ * step; false when no paragraph would change.
  */
 export declare function changeOutlineLevel(by: 1 | -1): Command;
-/** Word's Demote to Body Text: the selected paragraphs in the Normal style, no outline level. */
+/**
+ * Word's Demote to Body Text: the selected paragraphs in the Normal style, an outline level given
+ * them directly taken away. One undo step.
+ */
 export declare const demoteToBodyText: Command;
 /**
- * Word's Move Up and Move Down (Alt+Shift+Up and Down) in its Outline view: the body's block the
- * caret is in, with what it holds when it is a heading (every block after it to the next heading
- * of its level or above), goes before the one before it or after the one after it: a heading's
- * neighbour at its level with what that holds, else the block next to it. Not across a section's
- * end, and not where Word's rules forbid it (a table after a table, a table last). One undo step;
- * the selection moves with it.
+ * Word's Move Up and Move Down (Alt+Shift+Up and Down) in its Outline view: the body's blocks of
+ * the selection, with what a heading among them holds (every block after it to the next heading
+ * of its level or above), go before the block before them or after the one after them: a
+ * heading's neighbour at its level with what that holds, else that one block. (Word moves an
+ * expanded heading alone; here a heading always takes what it holds, as a collapsed one does.)
+ * Not across a section's end, not parting a comment's, bookmark's or field's range, and not where
+ * Word's rules forbid it (a table after a table, a table last). One undo step; the selection
+ * moves with what it is in.
  */
 export declare function moveOutlineItem(direction: -1 | 1): Command;
 

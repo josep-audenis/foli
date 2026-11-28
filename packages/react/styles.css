@@ -2157,14 +2157,14 @@
 }
 
 /* Word's Outline view (FoliOutline, 37.5): its toolbar over the tree of the body's paragraphs. */
-.foli-outline {
+.foli-outline-view {
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--foli-page-background);
   color: var(--foli-text-color);
 }
-.foli-outline-toolbar {
+.foli-outline-view-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2177,11 +2177,11 @@
     13px / 1.2 system-ui,
     sans-serif;
 }
-.foli-outline-title {
+.foli-outline-view-title {
   margin-inline-end: 8px;
   font-weight: 600;
 }
-.foli-outline-button {
+.foli-outline-view-button {
   padding: 4px 8px;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -2190,47 +2190,46 @@
   font: inherit;
   cursor: pointer;
 }
-.foli-outline-button:hover {
+.foli-outline-view-button:hover {
   background: var(--foli-toolbar-hover);
 }
-.foli-outline-button[aria-disabled="true"] {
+.foli-outline-view-button[aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
 }
-.foli-outline-level {
+.foli-outline-view-level {
   margin-inline-start: 8px;
 }
-.foli-outline-tree {
+.foli-outline-view-tree {
   margin: 0;
   padding: 12px 0;
   overflow: auto;
-  list-style: none;
 }
-.foli-outline-tree [role="treeitem"] {
+.foli-outline-view-tree [role="treeitem"] {
   padding-block: 3px;
   padding-inline-end: 12px;
   cursor: default;
 }
-.foli-outline-heading {
+.foli-outline-view-heading {
   font-weight: 600;
 }
-.foli-outline-tree [role="treeitem"][aria-selected="true"] {
+.foli-outline-view-tree [role="treeitem"][aria-selected="true"] {
   background: var(--foli-toolbar-pressed);
 }
-.foli-outline-symbol {
+.foli-outline-view-symbol {
   display: inline-block;
   width: 1.5em;
   margin-inline-start: -1.5em;
   text-align: center;
   cursor: pointer;
 }
-.foli-outline-button:focus-visible,
-.foli-outline-tree [role="treeitem"]:focus-visible {
+.foli-outline-view-button:focus-visible,
+.foli-outline-view-tree [role="treeitem"]:focus-visible {
   outline: 2px solid var(--foli-focus-ring);
   outline-offset: -2px;
 }
 @media (forced-colors: active) {
-  .foli-outline-tree [role="treeitem"][aria-selected="true"] {
+  .foli-outline-view-tree [role="treeitem"][aria-selected="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
