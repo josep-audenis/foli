@@ -204,12 +204,15 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * carries, and its own row border and corner handle drags.
  * Core raised in 37.1 (123.1 kB; 128.0 allowed): HTML, Markdown and text export (`exportHtml`,
  * `exportMarkdown`, `exportText`, about 3 kB gzipped), with room for 37.3's document properties.
+ * React and FoliEditor raised in 37.2 (286.8 and 277.1 kB; 296.0 allowed): the print preview draws
+ * the pages with the view's read-only renderer (`renderDocument`), which `FoliEditor` takes with
+ * 37.3's File tab.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 131_072 },
   { name: "@folijs/view", entry: dist("view"), budget: 172_032 },
-  { name: "@folijs/react", entry: dist("react"), budget: 290_816 },
-  { name: "FoliEditor only", entry: appEntry, budget: 290_816 },
+  { name: "@folijs/react", entry: dist("react"), budget: 303_104 },
+  { name: "FoliEditor only", entry: appEntry, budget: 303_104 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 90_112 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 23_040 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },

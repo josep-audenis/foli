@@ -38,6 +38,12 @@ export {
 } from "./FoliMiniToolbar.js";
 export { FoliNavigation, type FoliNavigationProps } from "./FoliNavigation.js";
 export {
+  FoliPrintPreview,
+  type FoliPrintPreviewProps,
+  type PrintPreviewMessages,
+  printPreviewMessages,
+} from "./FoliPrintPreview.js";
+export {
   FoliRuler,
   type FoliRulerProps,
   type RulerMessages,

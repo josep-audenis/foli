@@ -1511,6 +1511,12 @@ export interface StoryView {
      * not laid out. Optional: a view older than this one has none.
      */
     rulerGeometry?(): RulerGeometry | null;
+    /**
+     * Prints the document as its pages show it: fields updated (one undo step), then the
+     * browser's print dialog (37.2, `EditorView.print`). Optional: a view made before Phase 37
+     * has none.
+     */
+    print?(): void;
 }
 /** The built-in commands on `editor.commands`. */
 export interface BuiltInCommands {
