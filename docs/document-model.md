@@ -252,7 +252,8 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   `modified` (ISO 8601). Left out: a `.docx` keeps its part as it is (a document saved before
   schema 14 never had them; nothing of them was in an `ext`); given, export writes each modelled
   element that differs into the part (an empty one for none), keeping the rest (`cp:revision`…),
-  or adds the part. `setDocumentProperties` changes them (one undo step, never tracked).
+  or adds the part. `setDocumentProperties` changes them (one undo step, never tracked). Taking
+  the last one away leaves `{}` (the part emptied), which is schema 14 too.
 - **Equations** (v12, ADR-0018): an `equation` is an inline atom whose `xml` is Word's OMML, an
   `m:oMath` (in its line) or `m:oMathPara` (a display equation) element, as the file has it or as
   Foli wrote it from the equation's linear form; written back as it is. Drawn as MathML by the
