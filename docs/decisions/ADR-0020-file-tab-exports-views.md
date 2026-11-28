@@ -64,8 +64,9 @@
    kept in the document. Built in 37.4: `"print"`, the pages (the default); `"web"`, one flow
    without pages at the view's width (the story flow of ADR-0007; no headers, footers or notes);
    `"read"`, read-only, the text in columns of the screen's height that the arrows, Page Up and
-   Page Down turn. The outline (37.5) is the headings as a tree beside or in place of the
-   pages; focus mode and full screen (37.6) are the app's chrome (React), not a layout. Word's
+   Page Down turn. `"outline"` (37.5) is React's `FoliOutline`, the body as a tree of headings
+   and text, in place of the pages (`FoliEditor` swaps them; a view asked for it draws the
+   pages), its Promote, Demote and Move commands core's; focus mode and full screen (37.6) are the app's chrome (React), not a layout. Word's
    Draft view is not built (Web Layout is the one flow).
 4. **Document properties (Info) are the envelope's `properties` (schema 14, 37.3)**: title,
    subject, creator, keywords, description, category, lastModifiedBy, created and modified, as

@@ -11,6 +11,7 @@ import {
   rulerShown,
   setRulerShown,
   type Transaction,
+  viewLayout,
 } from "@folijs/core";
 import { documentJSON, wordContext } from "@folijs/core/internal";
 import { forwardRef, type ReactNode, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import { FoliContextMenu, type FoliContextMenuProps } from "./FoliContextMenu.js
 import { FoliLayoutOptions } from "./FoliLayoutOptions.js";
 import { FoliMiniToolbar, type FoliMiniToolbarProps } from "./FoliMiniToolbar.js";
 import { FoliNavigation } from "./FoliNavigation.js";
+import { FoliOutline } from "./FoliOutline.js";
 import { FoliRuler, type FoliRulerProps } from "./FoliRuler.js";
 import { FoliStatusBar, type FoliStatusBarProps } from "./FoliStatusBar.js";
 import {
@@ -214,6 +216,8 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   );
   const onChangeRef = useRef(onChange);
   const canvasRef = useRef<FoliCanvasHandle>(null);
+  const editorLayout = useEditorState(viewLayout, { editor });
+  const layout = canvas.layout ?? editorLayout;
 
   useImperativeHandle(
     ref,
@@ -348,14 +352,19 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
       >
         <FoliNavigation editor={editor} readOnly={readOnly || commentOnly} />
         {rulersShown && <FoliRuler {...rulerProps} orientation="vertical" />}
-        <FoliCanvas
-          ref={canvasRef}
-          editor={editor}
-          {...canvas}
-          zoom={zoom}
-          onZoomChange={onZoomChange}
-          readOnly={readOnly || commentOnly}
-        />
+        {layout === "outline" ? (
+          // Word's Outline view (37.5) in place of the pages.
+          <FoliOutline editor={editor} readOnly={readOnly || commentOnly} />
+        ) : (
+          <FoliCanvas
+            ref={canvasRef}
+            editor={editor}
+            {...canvas}
+            zoom={zoom}
+            onZoomChange={onZoomChange}
+            readOnly={readOnly || commentOnly}
+          />
+        )}
         {/* "auto": mounted while hidden, so a comment made from the toolbar opens for writing. */}
         {comments !== false && (
           <FoliComments

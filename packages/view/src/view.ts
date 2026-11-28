@@ -928,7 +928,9 @@ export class EditorView {
     this.formattingMarks = new FormattingMarks(host.ownerDocument);
     this.hintMarks = new HintMarks(host.ownerDocument);
     this.story = options.paged === false;
-    this.layout = this.story ? "print" : (options.layout ?? "print");
+    // The outline is the app's (React's `FoliOutline`): a view of it shows the pages.
+    this.layout =
+      this.story || !options.layout || options.layout === "outline" ? "print" : options.layout;
     this.paged = !this.story && this.layout === "print";
     // Read Mode reads, `editable` given or not.
     this.editable = this.layout !== "read";

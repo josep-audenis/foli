@@ -8,10 +8,13 @@
 import { type Command, type EditorState, Plugin, PluginKey } from "./state.js";
 import { storyBody } from "./word.js";
 
-/** Print Layout (the pages), Web Layout (one flow at the window's width), Read Mode. */
-export type ViewLayout = "print" | "web" | "read";
+/**
+ * Print Layout (the pages), Web Layout (one flow at the window's width), Read Mode, Outline (the
+ * body's headings and text as a tree, React's `FoliOutline`, 37.5).
+ */
+export type ViewLayout = "print" | "web" | "read" | "outline";
 
-const LAYOUTS: readonly ViewLayout[] = ["print", "web", "read"];
+const LAYOUTS: readonly ViewLayout[] = ["print", "web", "read", "outline"];
 const key = new PluginKey<ViewLayout>("viewLayout");
 
 /** @internal The layout the document is shown in (built in; a story asks its body's). */
