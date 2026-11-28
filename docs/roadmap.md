@@ -47,7 +47,7 @@ place that says what is in progress; check it before starting work.
 | 33 Text boxes & layout        | In review                | `phase-33/textboxes`      | 33.1–33.6 merged (#343–#349); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
-| 36 Tables as Word's           | In progress              | `phase-36/tables`         | 36.1–36.4 merged (#367–#370); 36.5 in review                                                                                                                                                  |
+| 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 37 File tab & views           | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5063,7 +5063,15 @@ column widths by dragging a border or the dialog; Table Design and Table Layout 
   horizontal (limitations.md). `tablecommands.test.ts`, `tablestyles.test.ts` (docx: Word's
   elements written and read back), `tables.spec.ts` (menu, painter, direction, dialog, undo, axe;
   three engines).
-- [ ] 36.6 e2e; corpus tables through import, edit, export; docs; changesets.
+- [x] 36.6 e2e; corpus tables through import, edit, export; docs; changesets. Built: each task's
+  e2e (`tables.spec.ts`, three engines, axe), docs (api.md, limitations.md, document-model.md,
+  ADR-0019, corpus/README.md) and changesets with its PR; `scripts/corpus/table-tools.mjs` with
+  `table-tools-word.ps1`: the corpus's first tables (01, 02, 04, 06) and a new one edited with
+  Phase 36's commands (a gallery style, Header Row, Total Row and Banded Columns, centered, a row
+  height, a red double outside border, text turned downwards, AutoFit Window), which Word 16 read
+  back as Foli set them, every one; `table-roundtrip.mjs` (10.4) passing again on its ten files;
+  the full e2e run and the bench at the close (below); `ribbon.spec.ts`'s table tabs test on a
+  1920 px page (Table Layout's groups no longer all fit at 1280 px).
 
 ### Acceptance
 
@@ -5072,6 +5080,34 @@ column widths by dragging a border or the dialog; Table Design and Table Layout 
   36.2.
 
 - `pnpm check` green; axe finds no new violation.
+
+Closed 2026-11-28: 36.1–36.5 merged (#367, #368, #369, #370, #371), each reviewed by a subagent
+and fixed before merging (36.1's review found the page-break probe disabling Date & Time and
+fields in cells and the grid's keys wrapping; 36.2's an earlier release's documents losing their
+kept tints on export, their table styles refused, and gallery names matched by case; 36.3's an
+untouched OK rewriting every width by its rounding, a negative indent clamped and partial cell
+margins blocking OK; 36.4's columns set by a command lost in Word after AutoFit Window, Distribute
+Rows measuring the body's rows for a header's table and a row cut across pages shrunk; 36.5's a
+vertical merge's edges on its first row only, the menu ignoring the table style's edges, the
+Border Painter's pressed state lost across pen boxes, and diagonals hidden in forced colors).
+Acceptance: each command writes what Word reads as its own (Word 16 through automation: the
+gallery's 105 styles against Word's own definitions, colors within one level per channel; the
+table tools on four corpus tables and a new one; Table Properties', borders', text direction's
+and Table Options' elements) and undoes in one step; the gallery's styles drawn as Word draws
+them within the ink tolerance 0.65 set in 36.2 (lowest 0.695, mean 0.929: Foli's rows a pixel
+taller). `pnpm check` green on every push; axe on the grid picker, the gallery and ribbon tabs,
+Table Properties, AutoFit and Table Options finds nothing. The full e2e run (2026-11-28, three
+engines, after #370 with 36.5's first fixes): 1378 passed, 99 skipped, 14 failed: 36.5's two
+tests (edited during the run), the ribbon's table tabs test (Table Layout's new groups past
+1280 px: run at 1920 px since) and, in Chromium only, line numbers, a link click, three page
+breaks and pdf.spec 11/12, all passing when run again alone (load). `pnpm bench --engines
+chromium` (2026-11-28, after #371, a busy machine, twice): `exportPdf` of the corpus 1251–1257 ms
+against a 675 ms baseline (past its threshold, as at Phases 34 and 35's closes, thirteen
+documents); the 200-section typing P95 past its threshold once (42.8 ms, +52 %) and within it the
+second time (34.7 ms); the rest within their ranges. Baseline not changed; a quiet machine's run
+is still owed. Not done (limitations.md): AutoFit Contents' columns fitted only by Word, a cell's
+text direction drawn horizontal, text wrapping and positioning of floating tables, the Border
+Painter in stories, the pen's theme colors.
 ## Phase 37 — File tab, export and views · L → next minor
 
 Word's File tab (backstage) and View tab's views, and export to the formats Umo Editor offers.
