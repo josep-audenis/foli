@@ -361,6 +361,39 @@ describe("FoliToolbar's table menu", () => {
     expect(table?.content?.[0]?.content).toHaveLength(2);
   });
 
+  it("inserts a table from Word's grid: 10 by 8 squares, those up to the pointer lit", () => {
+    const editor = setup();
+    act(() => editor.select(6));
+    openMenu();
+    const menu = screen.getByRole("menu", { name: "Table" });
+    const squares = menu.querySelectorAll(".foli-table-square");
+    expect(squares).toHaveLength(80);
+    // The first square has the focus: a 1x1 table; the pointer off the grid lights none.
+    expect(menu.textContent).toContain("1x1 Table");
+    fireEvent.mouseLeave(squares[0]?.parentElement as Element);
+    expect(menu.querySelectorAll(".foli-table-square-on")).toHaveLength(0);
+    expect(menu.textContent).toContain("Insert Table");
+    // The pointer over the third column of the second row: six squares lit, the size shown.
+    fireEvent.mouseEnter(item("3x2 Table"));
+    expect(menu.querySelectorAll(".foli-table-square-on")).toHaveLength(6);
+    expect(menu.textContent).toContain("3x2 Table");
+    // By the keyboard too: the focus lights them.
+    act(() => item("3x2 Table").focus());
+    fireEvent.keyDown(item("3x2 Table"), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(item("4x2 Table"));
+    expect(menu.querySelectorAll(".foli-table-square-on")).toHaveLength(8);
+    fireEvent.click(item("4x2 Table"));
+    expect(screen.queryByRole("menu")).toBe(null);
+    const table = tableIn(editor);
+    expect(table?.content).toHaveLength(2);
+    expect(table?.content?.[0]?.content).toHaveLength(4);
+    // One undo step takes it away.
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(tableIn(editor)).toBeUndefined();
+  });
+
   it("runs row and header commands in a table; shows the header row as checked", () => {
     const editor = setup();
     act(() => {
@@ -436,6 +469,10 @@ describe("FoliToolbar's table menu", () => {
     const button = screen.getByRole("button", { name: "Table" });
     fireEvent.keyDown(button, { key: "ArrowDown" });
     expect(screen.getByRole("menu", { name: "Table" })).toBeTruthy();
+    // Word's grid first: its first square, then down its eight rows to Insert Table….
+    expect(document.activeElement).toBe(item("1x1 Table"));
+    for (let i = 0; i < 8; i++)
+      fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
     expect(document.activeElement).toBe(item("Insert table…"));
     fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
     expect(document.activeElement).toBe(item("Insert row above"));

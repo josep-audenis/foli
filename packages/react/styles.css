@@ -259,6 +259,26 @@
   outline-offset: -1px;
 }
 
+/* The table grid picker (Insert ▸ Table): Word's squares, those up to the pointer lit. */
+.foli-table-picker-caption {
+  padding: 4px 6px 0;
+  font-size: 0.85em;
+}
+
+.foli-menu-cell.foli-table-square {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid #a0a0a0;
+  border-radius: 0;
+  background: Canvas;
+}
+
+.foli-menu-cell.foli-table-square-on {
+  border-color: var(--foli-focus-ring);
+  background: var(--foli-toolbar-hover);
+}
+
 /* The checked color: a ring around its swatch (an outline also shows in forced colors). */
 .foli-menu-cell[aria-checked="true"] .foli-menu-swatch,
 .foli-menu-item[aria-checked="true"] .foli-menu-swatch {

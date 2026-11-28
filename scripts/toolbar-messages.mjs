@@ -48,12 +48,12 @@ const from = code.indexOf("const SETUP_LABELS");
 for (const match of code.slice(from, code.indexOf("};", from)).matchAll(new RegExp(string, "g")))
   found.add(JSON.parse(`"${match[1]}"`));
 
-// Shown text starts with a capital, a digit, a symbol (`1, 2, 3`, `*, †, ‡`) or a parenthesis
-// (`(normal text)`), or is a list of
+// Shown text starts with a capital, a digit, a symbol (`1, 2, 3`, `*, †, ‡`), a parenthesis
+// (`(normal text)`) or a value filled in (`{columns}x{rows} Table`), or is a list of
 // letters (`a, b, c`); keys and values (`"nextPage"`, `"#c00000"`) are not.
 // Word's Change Case entries show their own case.
 const CASES = new Set(["lowercase", "tOGGLE cASE"]);
-const shown = (text) => /^[A-Z0-9*…(]/.test(text) || /^[a-z], [a-z]/.test(text) || CASES.has(text);
+const shown = (text) => /^[A-Z0-9*…({]/.test(text) || /^[a-z], [a-z]/.test(text) || CASES.has(text);
 // By code point: the same order on every machine.
 const list = [...found].filter(shown).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 

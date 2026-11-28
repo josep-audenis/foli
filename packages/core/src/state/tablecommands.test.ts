@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { NodeJSON } from "../model/index.js";
 import type { FoliDocument } from "../v3/document.js";
 import { parseContent } from "../v3/document.js";
-import { insertText } from "./commands.js";
+import { insertColumnBreak, insertPageBreak, insertText } from "./commands.js";
 import { createEditor } from "./editor.js";
 import {
   acceptAllChanges,
@@ -864,5 +864,25 @@ describe("cell commands: review findings", () => {
     editor.run(splitCell);
     editor.commands.undo();
     expect(editor.state.doc.child(1).child(0).childCount).toBe(1);
+  });
+});
+
+describe("breaks in a cell (35.6's finding)", () => {
+  it("puts no page or column break in a cell: Word's files hold none there", () => {
+    const editor = editorOf([p("before"), TABLE, p("after")]);
+    select(editor, inside(editor, "a1", 1));
+    expect(editor.run(insertPageBreak)).toBe(false);
+    expect(editor.run(insertColumnBreak)).toBe(false);
+    // A selection from a cell out of the table: refused too.
+    select(editor, inside(editor, "a1", 1), inside(editor, "after", 2));
+    expect(editor.run(insertPageBreak)).toBe(false);
+    // From the body into a cell: the break goes where the body's text was cut.
+    select(editor, inside(editor, "before", 2), inside(editor, "a1", 1));
+    expect(editor.run(insertPageBreak)).toBe(true);
+    expect(() => valid(editor)).not.toThrow();
+    // Outside the table it still breaks.
+    select(editor, inside(editor, "after", 2));
+    expect(editor.run(insertPageBreak)).toBe(true);
+    expect(() => valid(editor)).not.toThrow();
   });
 });

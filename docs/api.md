@@ -296,7 +296,12 @@ to note or reference, Convert footnotes to endnotes and back, and Note options�
 that do not restart) and numbering; Apply (Enter), Cancel (Escape). It applies to the whole document.
 
 Table is a menu button (WAI-ARIA menu: `menuitem` items, "Repeat as header row" a
-`menuitemcheckbox` checked when the selection's rows are header rows): Insert table…, insert row
+`menuitemcheckbox` checked when the selection's rows are header rows): Word's grid picker first,
+ten columns by eight rows of squares (each a `menuitem` named by its table, "3x2 Table": three
+columns, two rows; those up to the one under the pointer or the focus lit,
+`.foli-table-square-on`, the size shown above them; the arrow keys move in the grid, down from
+its last row to the entries; a press, or a drag let go over a square, inserts that table, one undo
+step), then Insert table…, insert row
 above or below, insert column left or right, delete rows, columns or the table, merge cells,
 split cell. An item that cannot apply at the selection is `aria-disabled` (still focusable);
 arrow keys, Home and End move, Enter runs, Escape closes back to the button. Insert table… opens
@@ -1137,7 +1142,7 @@ caret, for the next typed text). `toggleMark("link", { href })` refuses an unsaf
 Commands are `(state, dispatch?) => boolean` and run with `editor.run(command)`:
 `insertText(text)`, `deleteSelection`, `deleteBackward(unit?)`, `deleteForward(unit?)` (unit
 `"char"` or `"word"`), `joinBackward`, `joinForward`, `splitBlock`, `insertHardBreak`,
-`insertPageBreak`, `selectAll`, `toggleMark(type, attrs?)`, `setBlockType(type, attrs?)`,
+`insertPageBreak` (not in a table's cell, as `insertColumnBreak`), `selectAll`, `toggleMark(type, attrs?)`, `setBlockType(type, attrs?)`,
 `undo`, `redo`; lists: `toggleList(kind)`, `wrapInList(kind)`, `splitListItem` (Enter in an
 empty list paragraph), `sinkListItem` (Tab), `liftListItem` (Shift+Tab), `liftListItemAtStart`
 (Backspace at a list paragraph's start), and `listKeymap()` binding them (part of every editor,
