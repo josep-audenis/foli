@@ -536,16 +536,18 @@ test("the table menu inserts a row from the keyboard; the menu, dialog and table
       (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`,
     );
   expect(await scan(".foli-toolbar")).toEqual([]);
-  // "Insert row below": the third item.
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
+  // "Insert row below": the third item after Word's grid of eight rows.
+  await expect(page.getByRole("menuitem", { name: "1x1 Table" })).toBeFocused();
+  for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Insert row below" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => rowCount(page)).toBe(rows + 1);
   await expect(menu).toHaveCount(0);
   await expect(table).toBeFocused();
-  // The insert table dialog.
+  // The insert table dialog: under the grid.
   await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Insert table…" })).toBeFocused();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Insert table" });
   await expect(dialog).toBeVisible();

@@ -259,6 +259,45 @@
   outline-offset: -1px;
 }
 
+/* The table grid picker (Insert ▸ Table): Word's squares, those up to the pointer lit. */
+.foli-table-picker-caption {
+  padding: 4px 6px 0;
+  font-size: 0.85em;
+}
+
+.foli-menu-cell.foli-table-square {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  /* 3:1 against the menu at least (WCAG 1.4.11), in the toolbar's own colors. */
+  border: 1px solid
+    color-mix(in srgb, var(--foli-toolbar-color) 55%, var(--foli-toolbar-background));
+  border-radius: 0;
+  background: var(--foli-toolbar-background);
+}
+
+.foli-menu-cell.foli-table-square-on {
+  border-color: var(--foli-focus-ring);
+  background: var(--foli-toolbar-pressed);
+}
+
+@media (forced-colors: active) {
+  .foli-menu-cell.foli-table-square {
+    border-color: CanvasText;
+  }
+
+  .foli-menu-cell.foli-table-square-on {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  /* The focused square is lit too: its ring in the text color, seen on Highlight. */
+  .foli-menu-cell.foli-table-square-on:focus-visible {
+    outline-color: CanvasText;
+  }
+}
+
 /* The checked color: a ring around its swatch (an outline also shows in forced colors). */
 .foli-menu-cell[aria-checked="true"] .foli-menu-swatch,
 .foli-menu-item[aria-checked="true"] .foli-menu-swatch {

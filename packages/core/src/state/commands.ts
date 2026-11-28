@@ -490,13 +490,22 @@ export const insertTab: Command = (state, dispatch) => insertLeaf("tab", state, 
 export const insertHardBreak: Command = (state, dispatch) =>
   insertLeaf("hardBreak", state, dispatch);
 
-/** Inserts an explicit page break in place of the selection (Mod-Enter). */
+/**
+ * Inserts an explicit page break in place of the selection (Mod-Enter); not in a table's cell,
+ * where Foli's model holds none (`parseContent` refuses one).
+ */
 export const insertPageBreak: Command = (state, dispatch) =>
   insertLeaf("pageBreak", state, dispatch);
 
-/** A column break at the selection: what follows it starts the next column. */
+/** A column break at the selection: what follows it starts the next column (not in a cell). */
 export const insertColumnBreak: Command = (state, dispatch) =>
   insertLeaf("columnBreak", state, dispatch);
+
+/** Whether `$pos` is inside a table's cell. */
+function inCell($pos: ResolvedPos): boolean {
+  for (let d = $pos.depth; d > 0; d--) if ($pos.node(d).type.name === "tableCell") return true;
+  return false;
+}
 
 /** Replaces the selection with an inline leaf node of `name`, keeping the marks typing gets. */
 function insertLeaf(name: string, ...[state, dispatch]: Parameters<Command>): boolean {
@@ -505,11 +514,15 @@ function insertLeaf(name: string, ...[state, dispatch]: Parameters<Command>): bo
   if (!type || (!(selection instanceof AllSelection) && !selection.$from.parent.inlineContent)) {
     return false;
   }
+  // A cell holds no page or column break (`parseContent` refuses one).
+  const breaks = name === "pageBreak" || name === "columnBreak";
+  if (breaks && inCell(selection.$from)) return false;
   return attempt(state, dispatch, (tr) => {
     const marks = state.storedMarks ?? marksAt(selection.$from);
     if (!selection.empty) deleteSelectionKeepingTables(tr);
     if (!tr.selection.$from.parent.inlineContent)
       throw new TransformError("No text where the selection was");
+    if (breaks && inCell(tr.selection.$from)) throw new TransformError("No break in a cell");
     const pos = tr.selection.from;
     tr.insert(
       pos,

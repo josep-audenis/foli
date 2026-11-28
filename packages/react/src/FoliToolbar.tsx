@@ -691,6 +691,8 @@ interface Action extends ToolbarAction {
   movesFocus?: boolean;
   /** Drawn in this font, which its name also says (a recent symbol's). */
   font?: string | undefined;
+  /** A square of the table grid picker: the table its press inserts (`label` takes these). */
+  grid?: { rows: number; columns: number } | undefined;
 }
 
 /** Office's default theme (2023) for a document without one: its colors as `RRGGBB`. */
@@ -805,6 +807,19 @@ function cellAt(state: EditorState) {
 const inTable = (state: EditorState) => cellAt(state) !== null;
 /** Column widths change only when not tracking (Foli does not record them; style, shading do). */
 const canFormatTable = (state: EditorState) => inTable(state) && trackState(state)?.on !== true;
+
+/** Word's table grid picker (Insert ▸ Table): ten columns by eight rows, row by row. */
+const GRID_COLUMNS = 10;
+const TABLE_GRID: readonly Action[] = Array.from({ length: 8 * GRID_COLUMNS }, (_, i) => {
+  const rows = Math.floor(i / GRID_COLUMNS) + 1;
+  const columns = (i % GRID_COLUMNS) + 1;
+  return {
+    key: `grid-${rows}-${columns}`,
+    label: "{columns}x{rows} Table",
+    command: insertTable(rows, columns),
+    grid: { rows, columns },
+  };
+});
 
 const TABLE_ACTIONS: readonly Action[] = [
   { key: "insertTable", label: "Insert table…", command: insertTable(1, 1), dialog: "insertTable" },
@@ -1824,7 +1839,7 @@ function fieldActions(body: Editor): readonly Action[] {
       dialog: "crossReference",
       command: (state) => {
         const { bookmarks, headings } = crossReferenceTargets(state);
-        return insertPageBreak(state) && bookmarks.length + headings.length > 0;
+        return insertHardBreak(state) && bookmarks.length + headings.length > 0;
       },
     },
     {
@@ -2252,7 +2267,8 @@ const GROUPS: Item[][] = [
       label: "Table",
       text: "Table",
       enabled: (state) => wordContext(state) !== null && "table" in state.schema.nodes,
-      actions: TABLE_ACTIONS,
+      columns: GRID_COLUMNS,
+      actions: [...TABLE_GRID, ...TABLE_ACTIONS],
     },
     {
       key: "tableStyle",
@@ -2296,7 +2312,8 @@ const GROUPS: Item[][] = [
       key: "pageBreak",
       label: "Page break",
       text: "Page break",
-      enabled: always,
+      // Not in a cell, which holds no page break (cheap: the selection's ancestors).
+      enabled: (state) => !inTable(state),
       command: insertPageBreak,
     },
     {
@@ -2471,7 +2488,7 @@ const RIBBON_ITEMS: readonly Item[] = [
   bodyEntry(fieldActions, "tableOfContents", {
     key: "tableOfContents",
     label: "Table of contents",
-    enabled: (state) => isWord(state) && insertPageBreak(state),
+    enabled: (state) => isWord(state) && insertHardBreak(state),
     command: insertTableOfContents({ layout: null }),
   }),
   bodyEntry(fieldActions, "updateAll", {
@@ -2484,13 +2501,13 @@ const RIBBON_ITEMS: readonly Item[] = [
   bodyEntry(fieldActions, "pageNumber", {
     key: "pageNumber",
     label: "Page number",
-    enabled: (state) => isWord(state) && insertPageBreak(state),
+    enabled: (state) => isWord(state) && insertHardBreak(state),
     command: insertPageNumber({ layout: null }),
   }),
   {
     key: "date",
     label: "Date",
-    enabled: (state) => isWord(state) && insertPageBreak(state),
+    enabled: (state) => isWord(state) && insertHardBreak(state),
     command: insertDate(),
   },
   { key: "crossReference", label: "Cross-reference…", dialog: "crossReference" },
@@ -3518,7 +3535,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   // A Word document has a section everywhere.
   pageSetup: (state) => wordContext(state) !== null,
   // Whether there is something to refer to is asked when it opens (that reads the document).
-  crossReference: (state) => wordContext(state) !== null && insertPageBreak(state),
+  crossReference: (state) => wordContext(state) !== null && insertHardBreak(state),
   controlProperties: (state) => selectedControl(state) !== null,
   noteOptions: (state) => wordContext(state) !== null,
   columnWidth: canFormatTable,
@@ -3530,7 +3547,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   bordersShading: (state) => paragraphBordersAt(state) !== null,
   lineNumbers: (state) => sectionAt(state) !== null,
   symbol: (state) => isWord(state) && insertSymbol(" ")(state),
-  dateTime: (state) => isWord(state) && insertPageBreak(state),
+  dateTime: (state) => isWord(state) && insertHardBreak(state),
   equation: (state) => equationApplies(state),
   caption: (state) => insertCaption()(state),
   tableOfFigures: (state) => insertTableOfFigures()(state),
@@ -5904,9 +5921,16 @@ function ActionMenu({
 }) {
   const t = useT();
   const items = useRef<(HTMLButtonElement | null)[]>([]);
-  // Dry runs, once per opening (not after every transaction).
+  // The grid square under the pointer or focus (the table picker lights the squares up to it).
+  const [hot, setHot] = useState<{ rows: number; columns: number } | null>(null);
+  // Dry runs, once per opening (not after every transaction); the table picker's squares
+  // share one (they apply in the same places).
   // biome-ignore lint/correctness/useExhaustiveDependencies: the actions are a constant list.
-  const enabled = useMemo(() => actions.map((action) => action.command(state)), [state]);
+  const enabled = useMemo(() => {
+    const square = actions.find((action) => action.grid);
+    const grid = square ? square.command(state) : false;
+    return actions.map((action) => (action.grid ? grid : action.command(state)));
+  }, [state]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus once, on open.
   useEffect(() => {
     items.current[0]?.focus();
@@ -5914,7 +5938,12 @@ function ActionMenu({
 
   let cells = 0;
   if (columns)
-    while (cells < actions.length && [...(actions[cells]?.label ?? "")].length === 1) cells++;
+    while (
+      cells < actions.length &&
+      (actions[cells]?.grid || [...(actions[cells]?.label ?? "")].length === 1)
+    )
+      cells++;
+  const picker = cells > 0 && actions[0]?.grid !== undefined;
   const onKeyDown = (event: KeyboardEvent) => {
     const count = actions.length;
     const at = items.current.indexOf(event.target as HTMLButtonElement);
@@ -5929,6 +5958,13 @@ function ActionMenu({
       moves.ArrowLeft = Math.max(0, at - 1);
       moves.ArrowDown = Math.min(at + columns, cells) % count;
       if (at >= columns) moves.ArrowUp = at - columns;
+      if (picker) {
+        // Word's size picker stops at its edges: no wrapping to the next or last row.
+        const start = at - (at % columns);
+        moves.ArrowRight = Math.min(start + columns - 1, cells - 1, at + 1);
+        moves.ArrowLeft = Math.max(start, at - 1);
+        if (at < columns) moves.ArrowUp = at;
+      }
     } else if (columns && at === cells) moves.ArrowUp = Math.max(0, cells - 1);
     const next = moves[event.key];
     event.stopPropagation();
@@ -5973,7 +6009,30 @@ function ActionMenu({
             onClick: (event: MouseEvent) => {
               if (enabled[i]) onPick(action, event.detail > 0);
             },
+            onFocus: () => setHot(action.grid ?? null),
           };
+          const { grid } = action;
+          if (grid) {
+            const lit = hot && grid.rows <= hot.rows && grid.columns <= hot.columns;
+            return (
+              <button
+                key={action.key}
+                {...props}
+                role="menuitem"
+                className={`foli-menu-cell foli-table-square${lit ? " foli-table-square-on" : ""}`}
+                aria-label={t(action.label as ToolbarMessage, grid)}
+                // The pointer moves the focus: what is lit is what Enter inserts.
+                onMouseEnter={(event: MouseEvent<HTMLButtonElement>) => event.currentTarget.focus()}
+                // A press, or a drag over the grid, inserts where the button is let go (Word's).
+                onMouseUp={(event: MouseEvent) => {
+                  if (event.button === 0 && enabled[i]) onPick(action, true);
+                }}
+                onClick={(event: MouseEvent) => {
+                  if (event.detail === 0 && enabled[i]) onPick(action, false);
+                }}
+              />
+            );
+          }
           return action.checked ? (
             <button
               key={action.key}
@@ -5990,14 +6049,22 @@ function ActionMenu({
           );
         });
         return cells && !p ? (
-          <div
-            key="grid"
-            role="none"
-            className="foli-menu-grid"
-            style={{ gridTemplateColumns: `repeat(${columns}, auto)` }}
-          >
-            {entries}
-          </div>
+          <Fragment key="grid">
+            {picker && (
+              // Word's caption over its grid: the size the squares lit up give. Each square's
+              // name says it too.
+              <div className="foli-table-picker-caption" aria-hidden="true">
+                {hot ? t("{columns}x{rows} Table", hot) : t("Insert Table")}
+              </div>
+            )}
+            <div
+              role="none"
+              className="foli-menu-grid"
+              style={{ gridTemplateColumns: `repeat(${columns}, auto)` }}
+            >
+              {entries}
+            </div>
+          </Fragment>
         ) : (
           entries
         );

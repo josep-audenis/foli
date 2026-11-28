@@ -874,9 +874,12 @@ export declare function arrowAcrossLeaf(dir: -1 | 1, from: "char" | "line" | "no
 export declare const insertTab: Command;
 /** Inserts a hard break (a line break inside the block) in place of the selection. */
 export declare const insertHardBreak: Command;
-/** Inserts an explicit page break in place of the selection (Mod-Enter). */
+/**
+ * Inserts an explicit page break in place of the selection (Mod-Enter); not in a table's cell,
+ * where Foli's model holds none (`parseContent` refuses one).
+ */
 export declare const insertPageBreak: Command;
-/** A column break at the selection: what follows it starts the next column. */
+/** A column break at the selection: what follows it starts the next column (not in a cell). */
 export declare const insertColumnBreak: Command;
 export declare const selectAll: Command;
 /**

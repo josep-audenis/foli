@@ -350,6 +350,7 @@ export const toolbarMessages = [
   "Insert Caption",
   "Insert New Equation…",
   "Insert Shapes",
+  "Insert Table",
   "Insert Table of Figures",
   "Insert a picture, or edit the selected one",
   "Insert above",
@@ -738,6 +739,7 @@ export const toolbarMessages = [
   "i, ii, iii, …",
   "lowercase",
   "tOGGLE cASE",
+  "{columns}x{rows} Table",
 ] as const;
 
 /** One of `toolbarMessages`. */
