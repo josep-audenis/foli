@@ -116,7 +116,9 @@ export function moveOutlineItem(direction: -1 | 1): Command {
     if (!word || storyBody(state)) return false;
     const { doc, selection } = state;
     const blocks: { node: Node; pos: number; level: number | null }[] = [];
-    doc.forEach((node, pos) => blocks.push({ node, pos, level: levelOf(word, node) }));
+    doc.forEach((node, pos) => {
+      blocks.push({ node, pos, level: levelOf(word, node) });
+    });
     const at = blocks.findIndex((b) => b.pos + b.node.nodeSize > selection.from);
     const here = blocks[at];
     if (!here) return false;
