@@ -4961,6 +4961,8 @@ export declare function parseDocument(input: unknown, options?: ParseOptions): F
 export declare function parseContent(value: unknown, options?: ContentOptions): Node;
 /** A content control's properties. */
 export declare const checkControl: Check;
+/** The document's properties as `parseDocument` checks them (on `@folijs/core/internal`). */
+export declare const checkProperties: Check;
 export {};
 
 // v3/extensions.d.ts

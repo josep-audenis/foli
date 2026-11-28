@@ -1350,7 +1350,7 @@ const propertyText: Check = (v) =>
     ? "must hold no control character"
     : undefined);
 
-/** @internal */
+/** The document's properties as `parseDocument` checks them (on `@folijs/core/internal`). */
 export const checkProperties: Check = shape(
   {
     title: propertyText,
