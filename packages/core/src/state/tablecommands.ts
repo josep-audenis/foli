@@ -1117,3 +1117,223 @@ export function setTableProperties(change: TablePropertiesChange): Command {
     });
   };
 }
+
+// ---- AutoFit, Distribute, row heights and the table's size (36.4) -----------------------------
+
+/** The table node at `pos`, or null. */
+const tableAt = (state: EditorState, pos: number) => {
+  const node = state.doc.nodeAt(pos);
+  return node?.type.name === "table" ? node : null;
+};
+
+/**
+ * Replaces the table at `pos` with it rebuilt: `attrs` over its own, each row's attributes from
+ * `row`, each cell's from `cell` (its grid column and span); the selection stays. False when the
+ * schema refuses the result.
+ */
+function rebuilt(
+  state: EditorState,
+  dispatch: ((tr: Transaction) => void) | undefined,
+  pos: number,
+  table: Node,
+  attrs: Record<string, unknown>,
+  cell: (attrs: Node["attrs"], column: number, span: number) => Node["attrs"],
+  row: (row: Node, index: number) => Node["attrs"] = (r) => r.attrs,
+): boolean {
+  let next: Node | null;
+  try {
+    next = rebuild(table, { ...table.attrs, ...attrs }, (r, i) =>
+      r.type.create(
+        row(r, i),
+        placed(r).map((c) =>
+          c.cell.type.create(cell(c.cell.attrs, c.column, c.span), c.cell.content),
+        ),
+      ),
+    );
+  } catch (error) {
+    if (error instanceof FoliDocumentError) return false;
+    throw error;
+  }
+  if (!next) return false;
+  const built = next;
+  return apply(state, dispatch, (tr) => {
+    const selection = tr.selection.toJSON();
+    tr.replace(pos, pos + table.nodeSize, new Slice(Fragment.from(built), 0, 0));
+    tr.setSelection(Selection.fromJSON(tr.doc, selection));
+  });
+}
+
+const sum = (widths: readonly number[]) => widths.reduce((a, b) => a + b, 0);
+const twips = (value: number) => ({ value: Math.min(Math.round(value), MAX_TWIPS), type: "dxa" });
+
+/**
+ * Word's AutoFit for the table around the selection (36.4): `"contents"` (the table and its
+ * cells take no preferred width and the layout autofits: the columns follow their text, as Word
+ * lays them out), `"window"` (the table 100 % of the text width, each cell its share of it in
+ * percent) or `"fixed"` (Fixed Column Width: the columns keep the widths they have, in twips, the
+ * layout fixed). One undo step; not while tracking (the grid changes).
+ */
+export function autoFitTable(mode: "contents" | "window" | "fixed"): Command {
+  return (state, dispatch) => {
+    if (tracking(state)) return false;
+    const found = around(state);
+    if (!found) return false;
+    const { table, pos } = found;
+    const grid = [...(table.attrs.grid as number[])];
+    const total = sum(grid);
+    if (!total) return false;
+    const share = (c: number, s: number) => sum(grid.slice(c, c + s));
+    if (mode === "fixed")
+      return rebuilt(
+        state,
+        dispatch,
+        pos,
+        table,
+        { layout: "fixed", width: twips(total) },
+        (a, c, s) => ({
+          ...a,
+          width: twips(share(c, s)),
+        }),
+      );
+    if (mode === "window") {
+      // The text width, shared as the columns share the table now.
+      const text = textWidth(state);
+      const scaled = grid.map((w) => Math.max(Math.round((w * text) / total), MIN_COLUMN));
+      return rebuilt(
+        state,
+        dispatch,
+        pos,
+        table,
+        { layout: null, width: { value: 5000, type: "pct" }, grid: scaled, gridExt: null },
+        (a, c, s) => ({
+          ...a,
+          width: { value: Math.round((5000 * share(c, s)) / total), type: "pct" },
+        }),
+      );
+    }
+    return rebuilt(
+      state,
+      dispatch,
+      pos,
+      table,
+      { layout: null, width: { value: 0, type: "auto" } },
+      (a) => ({ ...a, width: { value: 0, type: "auto" } }),
+    );
+  };
+}
+
+/**
+ * Word's Distribute Columns (36.4): the selected columns (all of the table's for a caret) share
+ * their width equally, the cells over them following. One undo step; not while tracking.
+ */
+export const distributeColumns: Command = (state, dispatch) => {
+  if (tracking(state)) return false;
+  const found = around(state);
+  if (!found) return false;
+  const { table, pos } = found;
+  const grid = [...(table.attrs.grid as number[])];
+  const caret = !(state.selection instanceof CellSelection);
+  const left = caret ? 0 : found.left;
+  const right = caret ? grid.length - 1 : Math.min(found.right, grid.length - 1);
+  if (right <= left) return false;
+  const span = grid.slice(left, right + 1);
+  const each = Math.floor(sum(span) / span.length);
+  const next = grid.map((w, i) =>
+    i < left || i > right ? w : i === right ? sum(span) - each * (span.length - 1) : each,
+  );
+  if (next.every((w, i) => w === grid[i])) return false;
+  return rebuilt(state, dispatch, pos, table, { grid: next, gridExt: null }, (a, c, s) =>
+    widthFor(a, next, c, s),
+  );
+};
+
+/**
+ * Word's Distribute Rows (36.4): the selected rows (all of the table's for a caret) take the same
+ * height, at least the average of their `heights` as drawn (twips, by row index: the view
+ * measures them; rows not given count for nothing). One undo step.
+ */
+export function distributeRows(heights: Readonly<Record<number, number>>): Command {
+  return (state, dispatch) => {
+    const found = around(state);
+    if (!found) return false;
+    const { table, pos } = found;
+    const caret = !(state.selection instanceof CellSelection);
+    const top = caret ? 0 : found.top;
+    const bottom = caret ? table.childCount - 1 : found.bottom;
+    const rows = [...Array(bottom - top + 1).keys()].map((i) => i + top);
+    const known = rows.map((r) => heights[r]).filter((h): h is number => Number.isFinite(h));
+    if (rows.length < 2 || !known.length) return false;
+    const value = Math.min(Math.max(Math.round(sum(known) / known.length), 1), MAX_TWIPS);
+    return apply(state, dispatch, (tr) => {
+      for (const r of rows) {
+        const row = table.child(r);
+        tr.setNodeMarkup(rowPos(table, pos, r), row.type, {
+          ...row.attrs,
+          height: { value, rule: "atLeast" },
+        });
+      }
+    });
+  };
+}
+
+/** A row's attributes with `height` twips: at least, or exactly when it was exact. */
+function withHeight(row: Node, height: number): Node["attrs"] {
+  const old = row.attrs.height as { value: number; rule?: string } | null;
+  const value = Math.min(Math.max(Math.round(height), 1), MAX_TWIPS);
+  return { ...row.attrs, height: { value, rule: old?.rule === "exact" ? "exact" : "atLeast" } };
+}
+
+/**
+ * Sets row `row` of the table at `pos` to `height` twips, as dragging its bottom border in Word
+ * does (36.4): at least that high, or exactly when its height was exact. One undo step.
+ */
+export function setRowHeight(pos: number, row: number, height: number): Command {
+  return (state, dispatch) => {
+    const table = tableAt(state, pos);
+    const node = table?.maybeChild(row);
+    if (!table || !node || !Number.isFinite(height)) return false;
+    const attrs = withHeight(node, height);
+    if (JSON.stringify(attrs.height) === JSON.stringify(node.attrs.height)) return false;
+    return apply(state, dispatch, (tr) => {
+      tr.setNodeMarkup(rowPos(table, pos, row), node.type, attrs);
+    });
+  };
+}
+
+/**
+ * Resizes the table at `pos` as dragging its corner handle in Word does (36.4): its columns
+ * scaled to `width` twips (each 0.1 inch at least; the table's width then in twips, cells with
+ * a width in percent or auto letting the grid decide), and the rows given in `heights` (by
+ * index, twips) at least that high. One undo step; not while tracking (the grid changes).
+ */
+export function resizeTable(
+  pos: number,
+  width: number,
+  heights: Readonly<Record<number, number>> = {},
+): Command {
+  return (state, dispatch) => {
+    if (tracking(state)) return false;
+    const table = tableAt(state, pos);
+    if (!table || !Number.isFinite(width)) return false;
+    const grid = table.attrs.grid as number[];
+    const total = sum(grid);
+    if (!total) return false;
+    const scale = Math.min(Math.max(width, MIN_COLUMN * grid.length), MAX_TWIPS) / total;
+    const next = grid.map((w) => Math.max(Math.round(w * scale), MIN_COLUMN));
+    return rebuilt(
+      state,
+      dispatch,
+      pos,
+      table,
+      { grid: next, gridExt: null, width: twips(sum(next)) },
+      (a, c, s) => {
+        const own = a.width as MeasureJSON | null;
+        return own && own.type !== "dxa" ? { ...a, width: null } : widthFor(a, next, c, s);
+      },
+      (row, r) => {
+        const h = heights[r];
+        return h === undefined || !Number.isFinite(h) ? row.attrs : withHeight(row, h);
+      },
+    );
+  };
+}

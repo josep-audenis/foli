@@ -200,10 +200,12 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * gallery and Table Style Options, with room for Phase 36's Table Properties, AutoFit and borders.
  * Docx raised in 36.2's review (84.0 kB; 88.0 allowed): theme tints read and written, a new table
  * style's conditional formats written, an earlier release's kept tints taken back before export.
+ * View raised in 36.4 (162.8 kB; 168.0 allowed): core's table styles and Table Properties it
+ * carries, and its own row border and corner handle drags.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 122_880 },
-  { name: "@folijs/view", entry: dist("view"), budget: 165_888 },
+  { name: "@folijs/view", entry: dist("view"), budget: 172_032 },
   { name: "@folijs/react", entry: dist("react"), budget: 290_816 },
   { name: "FoliEditor only", entry: appEntry, budget: 290_816 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 90_112 },

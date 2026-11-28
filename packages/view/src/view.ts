@@ -65,6 +65,7 @@ import {
   type ReviewView,
   type RulerGeometry,
   redo,
+  resizeTable,
   revealSelection,
   type SectionJSON,
   Selection,
@@ -76,6 +77,7 @@ import {
   setLink,
   setObjectSize,
   setPictureCrop,
+  setRowHeight,
   setShapeAdjust,
   splitBlock,
   stopFormatPainter,
@@ -2108,6 +2110,7 @@ export class EditorView {
     objectPlacement: (pos) => view.objectPlacement(pos),
     objectRect: (pos) => view.objectRect(pos),
     drawShape: (geometry) => view.drawShape(geometry),
+    rowHeights: (pos) => view.rowHeights(pos),
     toReference: () => view.toReference(),
     close: () => view.closeStory(),
     get fieldLayout() {
@@ -4645,13 +4648,23 @@ export class EditorView {
 
   // ---------- column borders (10.7c) ----------
 
-  /** A column border being dragged: its table and column, the column's width, the press, the guide. */
+  /**
+   * A table border being dragged (a column's, 10.7c; a row's bottom or the table's corner
+   * handle, 36.4): its table, which column or row, the size it had (twips), the press, px per
+   * twip, the table's box, the guide.
+   */
   private drag: {
+    kind: "column" | "row" | "corner";
     table: ModelNode;
     column: number;
+    row: number;
     width: number;
     startX: number;
+    startY: number;
     perTwip: number;
+    rect: DOMRect;
+    /** The corner's: each row drawn on its page, by index, and its height in px. */
+    rows: ReadonlyMap<number, number>;
     guide: HTMLElement;
   } | null = null;
   /** Whether this view set the host's cursor (an embedder's own cursor is left alone). */
@@ -4718,15 +4731,92 @@ export class EditorView {
       : { table, column, perTwip, rect, width: grid[column] as number };
   }
 
-  /** The pointer over a column border shows that it can be dragged. */
+  /** The table's rows drawn in `element` (not repeated headers): index, element. */
+  private drawnRows(element: Element): [number, HTMLTableRowElement][] {
+    return [...element.querySelectorAll<HTMLTableRowElement>(":scope > tbody > tr[data-foli-row]")]
+      .filter((tr) => !tr.hasAttribute(REPEATED_ATTR))
+      .map((tr) => [Number(tr.dataset.foliRow), tr]);
+  }
+
+  /**
+   * A row's bottom border near the pointer (within 3 px) of a top-level table (36.4). None in
+   * read-only mode or during a composition.
+   */
+  private rowBorder(event: MouseEvent) {
+    if (!this.editable || this.composing) return null;
+    const drawn = this.drawnTable(event.target as Element | null);
+    if (!drawn) return null;
+    for (const [row, tr] of this.drawnRows(drawn.element)) {
+      const box = tr.getBoundingClientRect();
+      if (
+        Math.abs(event.clientY - box.bottom) <= 3 &&
+        event.clientX >= drawn.rect.left &&
+        event.clientX <= drawn.rect.right
+      )
+        return {
+          table: drawn.table,
+          row,
+          height: box.height,
+          perTwip: drawn.perTwip,
+          rect: drawn.rect,
+        };
+    }
+    return null;
+  }
+
+  /**
+   * The table's corner handle near the pointer (its bottom right corner, within 6 px): Word's
+   * handle resizing the whole table (36.4). None where columns do not change (read-only, a
+   * composition, tracked changes).
+   */
+  private tableCorner(event: MouseEvent) {
+    if (!this.editable || this.composing || trackState(this.state)?.on) return null;
+    const drawn = this.drawnTable(event.target as Element | null);
+    if (!drawn) return null;
+    const { rect } = drawn;
+    if (Math.abs(event.clientX - rect.right) > 6 || Math.abs(event.clientY - rect.bottom) > 6)
+      return null;
+    const rows = new Map(
+      this.drawnRows(drawn.element).map(([r, tr]) => [r, tr.getBoundingClientRect().height]),
+    );
+    return { table: drawn.table, perTwip: drawn.perTwip, rect, rows };
+  }
+
+  /**
+   * The rows of the top-level table at `pos` as drawn, by index: their height in twips (36.4:
+   * Distribute Rows measures them); a row on no page drawn now is left out.
+   */
+  private rowHeights(pos: number): Record<number, number> {
+    const table = this.state.doc.nodeAt(pos);
+    const out: Record<number, number> = {};
+    const frame = table ? this.frames.get(table) : undefined;
+    for (const wrapper of frame?.wrappers ?? []) {
+      const drawn = this.drawnTable(wrapper.querySelector("table"));
+      if (!drawn) continue;
+      for (const [row, tr] of this.drawnRows(drawn.element))
+        out[row] = (out[row] ?? 0) + tr.getBoundingClientRect().height / drawn.perTwip;
+    }
+    return out;
+  }
+
+  /** The pointer over a table border or its corner shows that it can be dragged. */
   private onMouseMove = (event: MouseEvent): void => {
     if (this.drag) return;
     if (event.buttons === 1) this.dragOverEquation(event);
     if (event.buttons === 0) this.controlChrome.hover(event.target);
-    const near = event.buttons === 0 && this.columnBorder(event) !== null;
-    if (near === this.resizeCursor) return;
-    this.resizeCursor = near;
-    this.host.style.cursor = near ? "col-resize" : "";
+    const cursor =
+      event.buttons !== 0
+        ? ""
+        : this.tableCorner(event)
+          ? "nwse-resize"
+          : this.columnBorder(event)
+            ? "col-resize"
+            : this.rowBorder(event)
+              ? "row-resize"
+              : "";
+    if (!cursor && !this.resizeCursor) return;
+    this.resizeCursor = cursor !== "";
+    this.host.style.cursor = cursor;
   };
 
   /**
@@ -4738,8 +4828,11 @@ export class EditorView {
   private startColumnDrag(event: MouseEvent): boolean {
     this.endDrag();
     if (event.shiftKey) return false;
-    const border = this.columnBorder(event);
-    if (!border) return false;
+    const corner = this.tableCorner(event);
+    const border = corner ? null : this.columnBorder(event);
+    const rowBorder = corner || border ? null : this.rowBorder(event);
+    const found = corner ?? border ?? rowBorder;
+    if (!found) return false;
     // No caret or text selection from this press. Focus taken by it keeps the selection the
     // model has (the press places none).
     event.preventDefault();
@@ -4750,18 +4843,54 @@ export class EditorView {
     const doc = this.host.ownerDocument;
     const guide = doc.createElement("div");
     guide.setAttribute("aria-hidden", "true");
+    const { rect } = found;
     Object.assign(guide.style, {
       position: "fixed",
-      top: `${border.rect.top}px`,
-      height: `${border.rect.height}px`,
-      left: `${event.clientX}px`,
-      width: "0",
-      borderLeft: "1px dashed GrayText",
       pointerEvents: "none",
       zIndex: "2147483647",
+      borderStyle: "dashed",
+      borderColor: "GrayText",
+      borderWidth: "0",
     });
+    // A column's line down the table, a row's across it, the corner's the table's new box.
+    if (border)
+      Object.assign(guide.style, {
+        top: `${rect.top}px`,
+        height: `${rect.height}px`,
+        left: `${event.clientX}px`,
+        width: "0",
+        borderLeftWidth: "1px",
+      });
+    else if (rowBorder)
+      Object.assign(guide.style, {
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        top: `${event.clientY}px`,
+        height: "0",
+        borderTopWidth: "1px",
+      });
+    else
+      Object.assign(guide.style, {
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        borderWidth: "1px",
+      });
     doc.body.append(guide);
-    this.drag = { ...border, startX: event.clientX, guide };
+    this.drag = {
+      kind: corner ? "corner" : border ? "column" : "row",
+      table: found.table,
+      column: border?.column ?? 0,
+      row: rowBorder?.row ?? 0,
+      width: border?.width ?? (rowBorder ? rowBorder.height / rowBorder.perTwip : 0),
+      startX: event.clientX,
+      startY: event.clientY,
+      perTwip: found.perTwip,
+      rect,
+      rows: corner?.rows ?? new Map(),
+      guide,
+    };
     doc.addEventListener("mousemove", this.onDragMove);
     doc.addEventListener("mouseup", this.onDragEnd);
     doc.addEventListener("keydown", this.onDragKey, true);
@@ -4773,21 +4902,46 @@ export class EditorView {
     if (!this.drag) return;
     // The button let go where no mouseup reached the page (another window, a menu): cancelled.
     if ((event.buttons & 1) === 0) this.endDrag();
-    else this.drag.guide.style.left = `${event.clientX}px`;
+    else if (this.drag.kind === "column") this.drag.guide.style.left = `${event.clientX}px`;
+    else if (this.drag.kind === "row") this.drag.guide.style.top = `${event.clientY}px`;
+    else {
+      const { rect, startX, startY } = this.drag;
+      this.drag.guide.style.width = `${Math.max(rect.width + event.clientX - startX, 8)}px`;
+      this.drag.guide.style.height = `${Math.max(rect.height + event.clientY - startY, 8)}px`;
+    }
   };
 
   private onDragEnd = (event: MouseEvent): void => {
     const drag = this.endDrag();
     if (!drag) return;
     const moved = event.clientX - drag.startX;
+    const down = event.clientY - drag.startY;
     // A click on a border (no real move) is no resize.
-    if (Math.abs(moved) < 2) return;
+    const still =
+      drag.kind === "column"
+        ? Math.abs(moved) < 2
+        : drag.kind === "row"
+          ? Math.abs(down) < 2
+          : Math.abs(moved) < 2 && Math.abs(down) < 2;
+    if (still) return;
     // The table's position: a top-level block's.
     let pos = -1;
     this.state.doc.forEach((node, offset) => {
       if (node === drag.table) pos = offset;
     });
-    if (pos >= 0) this.run(setColumnWidth(pos, drag.column, drag.width + moved / drag.perTwip));
+    if (pos < 0) return;
+    if (drag.kind === "column")
+      this.run(setColumnWidth(pos, drag.column, drag.width + moved / drag.perTwip));
+    else if (drag.kind === "row")
+      this.run(setRowHeight(pos, drag.row, drag.width + down / drag.perTwip));
+    else {
+      // The rows drawn on its page grow or shrink with the table's height, when it moved.
+      const scale = Math.max(drag.rect.height + down, 1) / drag.rect.height;
+      const heights: Record<number, number> = {};
+      if (Math.abs(down) >= 2)
+        for (const [row, px] of drag.rows) heights[row] = (px * scale) / drag.perTwip;
+      this.run(resizeTable(pos, (drag.rect.width + moved) / drag.perTwip, heights));
+    }
   };
 
   private onDragKey = (event: KeyboardEvent): void => {

@@ -239,6 +239,8 @@ function rowElement(
   const row = frame.rows[r] as FrameRow;
   const tr = doc.createElement("tr");
   tr.setAttribute(FRAME_ATTR, "");
+  // Its row in the table (a row's bottom border is dragged by it: 36.4).
+  tr.dataset.foliRow = String(r);
   if (row.header) tr.dataset.foliHeader = "";
   if (row.height) tr.style.height = `${row.height * PX_PER_TWIP}px`;
   row.cells.forEach((cell, c) => {

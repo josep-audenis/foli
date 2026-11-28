@@ -267,3 +267,79 @@ test.describe("Table Properties (36.3)", () => {
     expect(kinds).toEqual(["paragraph", "Table 1", "table"]);
   });
 });
+
+test.describe("AutoFit, Distribute and sizing by dragging (36.4)", () => {
+  async function withTable(page: Page, size = "3x3 Table") {
+    await open(page);
+    await page.getByRole("tab", { name: "Insert" }).click();
+    await page.evaluate(() => window.foliEdit.editor.select(1));
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("menuitem", { name: size }).click();
+  }
+  const table = (page: Page) =>
+    page.evaluate(() => {
+      const t = window.foliEdit.editor.state.doc.child(0);
+      const rows: unknown[] = [];
+      t.forEach((r) => {
+        rows.push(r.attrs.height);
+      });
+      return { attrs: t.attrs, rows };
+    });
+
+  test("a row's bottom border dragged sets its height; one undo step", async ({ page }) => {
+    await withTable(page);
+    const row = page.locator("#editor tr[data-foli-row='0']").first();
+    const box = await row.boundingBox();
+    if (!box) throw new Error("no row");
+    // In the first column, away from its borders.
+    const x = box.x + box.width / 6;
+    await page.mouse.move(x, box.y + box.height);
+    await expect
+      .poll(() =>
+        page.evaluate(() => getComputedStyle(document.querySelector("#editor") as Element).cursor),
+      )
+      .toBe("row-resize");
+    await page.mouse.down();
+    await page.mouse.move(x, box.y + box.height + 30, { steps: 4 });
+    await page.mouse.up();
+    const [height] = (await table(page)).rows as { value: number; rule: string }[];
+    expect(height?.rule).toBe("atLeast");
+    // 30 px more than it was drawn (15 twips a px at 100 %), within a pixel's rounding.
+    expect(Math.abs((height?.value ?? 0) - (box.height + 30) * 15)).toBeLessThanOrEqual(30);
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await table(page)).rows[0] ?? null).toBe(null);
+  });
+
+  test("the corner handle scales the table", async ({ page }) => {
+    await withTable(page);
+    const before = (await table(page)).attrs.grid as number[];
+    const element = page.locator("#editor table").first();
+    const box = await element.boundingBox();
+    if (!box) throw new Error("no table");
+    await page.mouse.move(box.x + box.width - 1, box.y + box.height - 1);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 1, { steps: 4 });
+    await page.mouse.up();
+    const after = (await table(page)).attrs.grid as number[];
+    const sum = (g: number[]) => g.reduce((a, b) => a + b, 0);
+    expect(sum(after)).toBeLessThan(sum(before) * 0.6);
+    expect(after[0]).toBe(after[1]);
+    expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+  });
+
+  test("AutoFit and Distribute from Table Layout; axe", async ({ page }) => {
+    test.slow(); // axe takes several seconds per run in Firefox
+    await withTable(page);
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "AutoFit" }).click();
+    expect(await axe(page, ".foli-ribbon")).toEqual([]);
+    await page.getByRole("menuitem", { name: "AutoFit Window" }).click();
+    expect((await table(page)).attrs.width).toEqual({ value: 5000, type: "pct" });
+    await page.getByRole("button", { name: "Distribute Rows" }).click();
+    const rows = (await table(page)).rows as { value: number }[];
+    expect(new Set(rows.map((r) => r?.value)).size).toBe(1);
+    expect(rows[0]?.value).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Distribute Columns" }).click();
+    expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+  });
+});

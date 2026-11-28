@@ -6,6 +6,7 @@ import {
   addRepeatingItem,
   alignAt,
   alignObject,
+  autoFitTable,
   CellSelection,
   type COVER_PAGES,
   type Command,
@@ -26,6 +27,8 @@ import {
   deleteColumns,
   deleteRows,
   deleteTable,
+  distributeColumns,
+  distributeRows,
   documentSections,
   type Editor,
   type EditorState,
@@ -1702,6 +1705,24 @@ function storyActions(body: Editor): readonly Action[] {
 }
 
 /** Insert ▸ Text Box (33.3): a new box, the caret in it. */
+/**
+ * Table Layout ▸ Cell Size's Distribute Rows (36.4): the rows even out at their heights as the
+ * body's pages draw them.
+ */
+function distributeRowsActions(body: Editor): readonly Action[] {
+  return [
+    {
+      key: "distributeRows",
+      label: "Distribute rows",
+      command: (state, dispatch) => {
+        const pos = columnAt(state)?.pos;
+        const heights = pos === undefined ? {} : (body.storyView?.rowHeights?.(pos) ?? {});
+        return distributeRows(heights)(state, dispatch);
+      },
+    },
+  ];
+}
+
 function textBoxActions(body: Editor): readonly Action[] {
   return [
     {
@@ -2474,6 +2495,31 @@ const RIBBON_ITEMS: readonly Item[] = [
   // Word's Font group's launcher (Home).
   { key: "fontSettings", label: "Font settings", dialog: "font", enabled: isWord },
   fromEntry(CONTROL_ACTIONS, "controlProperties", { text: "Properties…" }),
+  bodyEntry(distributeRowsActions, "distributeRows", {
+    key: "distributeRows",
+    label: "Distribute rows",
+    text: "Distribute Rows",
+    enabled: inTable,
+    command: (state) => inTable(state),
+  }),
+  {
+    key: "distributeColumns",
+    label: "Distribute columns",
+    text: "Distribute Columns",
+    enabled: canFormatTable,
+    command: distributeColumns,
+  },
+  {
+    key: "autoFit",
+    label: "AutoFit",
+    text: "AutoFit",
+    enabled: canFormatTable,
+    actions: [
+      { key: "autoFitContents", label: "AutoFit Contents", command: autoFitTable("contents") },
+      { key: "autoFitWindow", label: "AutoFit Window", command: autoFitTable("window") },
+      { key: "autoFitFixed", label: "Fixed Column Width", command: autoFitTable("fixed") },
+    ],
+  },
   bodyEntry(textBoxActions, "textBox", {
     key: "textBox",
     label: "Insert text box",
@@ -3127,6 +3173,9 @@ export type ToolbarItemName =
   | "ruler"
   | "styleGallery"
   | "tableStyleGallery"
+  | "autoFit"
+  | "distributeRows"
+  | "distributeColumns"
   | "styleHeaderRow"
   | "totalRow"
   | "bandedRows"
@@ -3153,6 +3202,7 @@ export type ToolbarItemName =
 
 /** The built-in menu buttons of `actions`. */
 type ToolbarMenuName =
+  | "autoFit"
   | "coverPage"
   | "equation"
   | "symbol"
@@ -3500,7 +3550,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
         group("Delete", t.deleteRows, t.deleteColumns, t.deleteTable),
         group("Rows & Columns", t.rowAbove, t.rowBelow, t.columnLeft, t.columnRight),
         group("Merge", t.mergeCells, t.splitCell),
-        group("Cell Size", t.columnWidth),
+        group("Cell Size", t.autoFit, t.columnWidth, t.distributeRows, t.distributeColumns),
         group("Data", t.headerRow),
       ],
     },

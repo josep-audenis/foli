@@ -538,8 +538,9 @@ table styles and Word's 105, each drawn on a five by five sample with the table'
 as Word names it, "Grid Table 4 - Accent 1", Up and Down to move, Enter or a click to apply,
 Alt+Down or its arrow to show them all; Shading) and Table Layout (Properties, the toolbar's
 `"tableProperties"` dialog: Word's Table Properties, its Table, Row, Column and Cell tabs, a value
-out of range marked and said with the focus on it; Repeat Header Rows in its Data group) while it
-is in a table
+out of range marked and said with the focus on it; Cell Size: `toolbarItems.autoFit`, a menu of
+AutoFit Contents, AutoFit Window and Fixed Column Width, `distributeRows`, `distributeColumns`;
+Repeat Header Rows in its Data group) while it is in a table
 (`selectionInTable(state)`), Picture Format while a picture is selected (`selectedPicture` of
 `@folijs/core`). An item is in more than one tab where Word has it so (indents, line spacing,
 cross-reference).
@@ -1221,7 +1222,13 @@ with its rule, `header`, `allowBreak`; the selected columns' `columnWidth` in th
 row's cells and a table width in twips following, not while tracking; the selected cells'
 `cellWidth`, `verticalAlign`, `cellMargins`, `wrapText`; one undo step, tracked as formatting
 changes; a value the selected rows or cells differ in reads `undefined`; `wrapping` says whether
-the table floats), `setCellShading(fill | null)` (`RRGGBB`),
+the table floats), `autoFitTable("contents" | "window" | "fixed")` (Word's AutoFit, 36.4: no
+preferred widths and an autofit layout; 100 % of the page, each cell its share in percent; or
+the columns' widths kept in twips, the layout fixed), `distributeColumns` and
+`distributeRows(heights)` (the selected columns or rows, all for a caret, evened out; rows at
+least their average drawn height, which the view's `storyView.rowHeights(tablePos)` measures),
+`setRowHeight(tablePos, row, twips)` and `resizeTable(tablePos, width, heights?)` (what dragging a
+row's bottom border and the table's corner handle run; the view does both), `setCellShading(fill | null)` (`RRGGBB`),
 `setColumnWidth(tablePos, column, twips)` (`columnAt(state)`: the selection's column, its table
 and width, 19.4); `CellSelection`, `extendCellSelection(axis, dir)`,
 `goToCell(dir)`, `goToCellVertically(dir)`, `cellsAsTable(selection)`, `pasteCells(tr, table)`.

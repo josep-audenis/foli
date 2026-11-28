@@ -225,6 +225,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   differently from Word; a style's whole-table conditional format (`wholeTable`) is kept
   and exported but not applied; where Word lets a table style's paragraph properties win over
   the Normal style's, Foli uses Normal's.
+- AutoFit Contents (36.4) writes what Word writes for it (no preferred widths, an autofit
+  layout), but Foli's pages keep the columns' widths: Word fits them to their text when it opens
+  the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
+  corner handle scales the rows drawn on its page only. Row borders and the corner are dragged
+  with a mouse, not by touch or from the keyboard (Table Properties sets the same).
 - Table Properties (36.3): Text wrapping is shown, not set (a floating table, `w:tblpPr`, is kept
   as read; Foli makes none), and there is no Positioning… or Options… (cell spacing and default
   margins). A column's width is not set while tracking changes (Word records it; Foli does not).

@@ -232,6 +232,11 @@ export interface StoryView {
    * Phase 34 has none.
    */
   drawShape?(geometry: string): boolean;
+  /**
+   * The rows of the top-level table at `pos` as drawn, by index: their heights in twips (36.4,
+   * what Distribute Rows evens out). Optional: a view made before Phase 36 has none.
+   */
+  rowHeights?(pos: number): Record<number, number>;
   /** Back from the note being edited to its reference, the caret after it. */
   toReference(): boolean;
   close(): void;
