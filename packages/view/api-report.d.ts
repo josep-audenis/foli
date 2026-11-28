@@ -472,7 +472,11 @@ export declare class EditorView {
      * its column), and gives where it now is. Elsewhere, `rect` as it is.
      */
     private showColumn;
-    /** Read Mode keeps a whole screen shown when the window's size changes. */
+    /**
+     * Read Mode keeps a whole screen shown when the window's size changes.
+     * shortcut: the window's resize only, not the host's alone (a pane opening beside it); snap from
+     * a ResizeObserver on the host if an app needs it.
+     */
     private onReadResize;
     /**
      * Read Mode's keys (37.4): the arrows (as they point), Page Up and Page Down, Space and
