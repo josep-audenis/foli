@@ -194,15 +194,19 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * View, React and FoliEditor raised in 35.5 (156.8, 264.4 and 259.8 kB; 162.0, 272.0 and 272.0
  * allowed): equations drawn as MathML (35.4) and their linear form read and written (Word's
  * UnicodeMath), Insert ▸ Equation and its dialog, with room for 35.6's cover pages.
+ * Core, React, FoliEditor, agent and pdf's renderer raised in 36.2 (114.3, 272.6, 267.9, 111.5
+ * and 116.3 kB; 120.0, 284.0, 284.0, 116.0 and 120.0 allowed): Word's 105 table styles (their
+ * templates, 2.9 kB gzipped, made for the theme), schema 13's theme tints, the Table Styles
+ * gallery and Table Style Options, with room for Phase 36's Table Properties, AutoFit and borders.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 114_688 },
+  { name: "@folijs/core", entry: dist("core"), budget: 122_880 },
   { name: "@folijs/view", entry: dist("view"), budget: 165_888 },
-  { name: "@folijs/react", entry: dist("react"), budget: 278_528 },
-  { name: "FoliEditor only", entry: appEntry, budget: 278_528 },
+  { name: "@folijs/react", entry: dist("react"), budget: 290_816 },
+  { name: "FoliEditor only", entry: appEntry, budget: 290_816 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 86_016 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 23_040 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 110_592 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 82_000 },
 ];
 /** Bundles built as they ship (minified scripts): their gzipped bytes, with their budget. */
@@ -210,7 +214,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 116_736,
+    budget: 122_880,
   },
 ];
 

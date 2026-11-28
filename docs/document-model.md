@@ -242,6 +242,10 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   theme's style is read as plain colors and widths; effects stay in `ext`. Shapes are in the
   body, headers and footers only. Export writes a changed shape's transform, geometry, fill and
   line into its DrawingML in place (the VML copy then left out); an unchanged one as it was.
+- **Theme tints** (v13, ADR-0019): a border has `themeTint` and `themeShade` beside its
+  `themeColor`, a shading `themeFillTint` and `themeFillShade` beside its `themeFill` (hex bytes as
+  Word writes them, "99"); `color` and `fill` stay the colors they give in the theme. Saved by a
+  release before Phase 36, they are only in their elements' `ext`.
 - **Equations** (v12, ADR-0018): an `equation` is an inline atom whose `xml` is Word's OMML, an
   `m:oMath` (in its line) or `m:oMathPara` (a display equation) element, as the file has it or as
   Foli wrote it from the equation's linear form; written back as it is. Drawn as MathML by the

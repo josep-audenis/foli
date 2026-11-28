@@ -26,7 +26,6 @@ describe("openSession", () => {
     const { document } = await importDocx(readFileSync(new URL("01-mutual-nda.docx", CORPUS)));
     const off = {
       ...document,
-      schemaVersion: 7 as const,
       settings: { ...document.settings, trackRevisions: false },
     };
     const session = openSession(off, { author: "Agent" });

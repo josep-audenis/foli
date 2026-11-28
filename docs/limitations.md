@@ -225,6 +225,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   differently from Word; a style's whole-table conditional format (`wholeTable`) is kept
   and exported but not applied; where Word lets a table style's paragraph properties win over
   the Normal style's, Foli uses Normal's.
+- Word's table style gallery (36.2): a style's colors are computed from the theme when it is
+  added, within one level per channel of Word's own (its rounding is not public); changing the
+  theme afterwards (not a Foli command) leaves them. An added style has no `w:uiPriority` or
+  revision id, and conditional formats Word writes with an empty `w:tblPr` are written without
+  it. The gallery shows the document's own table styles and Word's 105 (not Word's older styles
+  it hides, nor Modify, Clear or New Table Style). Its previews are drawn from the styles'
+  resolved fills, borders and text colors, not Word's thumbnails. The Table Style Options are
+  toggle buttons, not check boxes.
 - An exact row height is drawn as a minimum (a cell never clips its content), and contextual
   spacing between paragraphs in a cell is not applied.
 - Copying cells: a row with no cell of its own in the selected columns (a gap Word leaves with

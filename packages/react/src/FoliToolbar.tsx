@@ -137,6 +137,7 @@ import {
   setShapeLook,
   setStoryLinked,
   setTableStyle,
+  setTableStyleOptions,
   setTextColor,
   setTrackChanges,
   setUnderline,
@@ -146,6 +147,7 @@ import {
   stopFormatPainter,
   type TextCase,
   tableStyleAt,
+  tableStyleOptions,
   tableStyles,
   toggleCrop,
   toggleFieldCodes,
@@ -225,6 +227,7 @@ import {
 import { shade, shadesOf } from "./palette.js";
 import { ShapeGallery } from "./ShapeGallery.js";
 import { StyleGallery } from "./StyleGallery.js";
+import { TableStyleGallery } from "./TableStyleGallery.js";
 import { defaultUnit, formatLength, type LengthUnit, parseLength } from "./units.js";
 import {
   FontDialog,
@@ -2453,7 +2456,7 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: (state) => canFormatTable(state) && splitCell(state),
   }),
   fromEntry(TABLE_ACTIONS, "columnWidth", {}),
-  fromEntry(TABLE_ACTIONS, "headerRow", { text: "Header row", ...rowsOf }),
+  fromEntry(TABLE_ACTIONS, "headerRow", { text: "Repeat Header Rows", ...rowsOf }),
   fromEntry(SECTION_ACTIONS, "pageSetup", {}),
   // Word's Paragraph group's launcher (Home and Layout).
   { key: "paragraphSettings", label: "Paragraph settings", dialog: "paragraph", enabled: isWord },
@@ -2698,6 +2701,34 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: hasTextblock,
     render: StyleGallery,
   },
+  // Table Design ▸ Table Styles (36.2): Word's gallery, each style drawn on a sample.
+  {
+    key: "tableStyleGallery",
+    label: "Table Styles",
+    enabled: inTable,
+    render: TableStyleGallery,
+  },
+  // Table Design ▸ Table Style Options (36.2): which of the style's parts apply (`w:tblLook`).
+  ...(
+    [
+      { key: "styleHeaderRow", option: "headerRow", label: "Header Row" },
+      { key: "totalRow", option: "totalRow", label: "Total Row" },
+      { key: "bandedRows", option: "bandedRows", label: "Banded Rows" },
+      { key: "firstColumn", option: "firstColumn", label: "First Column" },
+      { key: "lastColumn", option: "lastColumn", label: "Last Column" },
+      { key: "bandedColumns", option: "bandedColumns", label: "Banded Columns" },
+    ] as const
+  ).map(({ key, option, label }) => ({
+    key,
+    label,
+    enabled: inTable,
+    pressed: (state: EditorState) => tableStyleOptions(state)?.[option] === true,
+    command: ((state, dispatch) =>
+      setTableStyleOptions({ [option]: !tableStyleOptions(state)?.[option] })(
+        state,
+        dispatch,
+      )) satisfies Command,
+  })),
   // Insert ▸ Pages (35.6): Word's Cover Page gallery (Foli's own designs) and Blank Page.
   {
     key: "coverPage",
@@ -3083,6 +3114,13 @@ export type ToolbarItemName =
   | "formattingMarks"
   | "ruler"
   | "styleGallery"
+  | "tableStyleGallery"
+  | "styleHeaderRow"
+  | "totalRow"
+  | "bandedRows"
+  | "firstColumn"
+  | "lastColumn"
+  | "bandedColumns"
   | "paragraphSettings"
   | "fontSettings"
   | "margins"
@@ -3157,7 +3195,7 @@ export const toolbarItems = Object.fromEntries(
         ? ToolbarColorMenu
         : Name extends ToolbarDialogItemName
           ? ToolbarDialog
-          : Name extends "styleGallery"
+          : Name extends "styleGallery" | "tableStyleGallery"
             ? ToolbarCustom
             : ToolbarButton;
 };
@@ -3426,7 +3464,18 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       label: "Table Design",
       contextual: true,
       visible: inTable,
-      items: [group("Table Styles", t.tableStyle, t.headerRow), group("Shading", t.cellShading)],
+      items: [
+        group(
+          "Table Style Options",
+          t.styleHeaderRow,
+          t.firstColumn,
+          t.totalRow,
+          t.lastColumn,
+          t.bandedRows,
+          t.bandedColumns,
+        ),
+        group("Table Styles", t.tableStyleGallery, t.cellShading),
+      ],
     },
     {
       key: "tableLayout",
@@ -3438,6 +3487,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
         group("Rows & Columns", t.rowAbove, t.rowBelow, t.columnLeft, t.columnRight),
         group("Merge", t.mergeCells, t.splitCell),
         group("Cell Size", t.columnWidth),
+        group("Data", t.headerRow),
       ],
     },
     {

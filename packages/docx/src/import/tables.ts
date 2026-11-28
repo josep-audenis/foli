@@ -10,6 +10,10 @@ import type { XmlElement } from "../xml.js";
 import { attr, child, compact, elements, integer, toggle } from "./ooxml.js";
 import { type Context, onOff, revisionOf, sourceOf } from "./properties.js";
 
+/** A theme tint or shade (`w:themeTint="99"`): a hex byte, else left out. */
+const byte = (value: string | undefined) =>
+  value !== undefined && /^[0-9A-Fa-f]{2}$/.test(value) ? value : undefined;
+
 type Json = Record<string, unknown>;
 
 const specs = (type: string) => schema.nodes[type]?.spec.attrs ?? {};
@@ -76,6 +80,8 @@ export function border(el: XmlElement, context: Context): Json | undefined {
     space: whole("space"),
     color: attr(el, "color"),
     themeColor: attr(el, "themeColor"),
+    themeTint: byte(attr(el, "themeTint")),
+    themeShade: byte(attr(el, "themeShade")),
   });
 }
 
@@ -101,6 +107,8 @@ export function shading(el: XmlElement | undefined): Json | undefined {
     color: attr(el, "color"),
     fill: attr(el, "fill"),
     themeFill: attr(el, "themeFill"),
+    themeFillTint: byte(attr(el, "themeFillTint")),
+    themeFillShade: byte(attr(el, "themeFillShade")),
   });
 }
 

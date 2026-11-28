@@ -33,6 +33,7 @@ import { chainCommands } from "./dialogs.js";
 import { idsOf } from "./ids.js";
 import { marksAt, TextSelection } from "./selection.js";
 import { type Command, type EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
+import { galleryStyle } from "./tablestyles.js";
 import {
   isMarker,
   storyBody,
@@ -223,27 +224,12 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
       ...based,
       paragraph: { indent: { left: 720 }, contextualSpacing: true },
     };
-  if (name === "Table Grid") {
-    // Word's: single borders all round and between cells, no space after paragraphs.
-    const line = { style: "single", size: 4, space: 0, color: "auto" };
+  // Word's table style gallery (36.2), Table Grid among them, in the document's theme.
+  const table = galleryStyle(name, context.envelope.theme?.colors);
+  if (table) {
     const plain = styleNamed(context, "Normal Table", "table");
-    return {
-      id: "TableGrid",
-      type: "table",
-      name,
-      ...(plain ? { basedOn: plain } : {}),
-      paragraph: { spacing: { after: 0, line: 240, lineRule: "auto" } },
-      table: {
-        borders: {
-          top: line,
-          left: line,
-          bottom: line,
-          right: line,
-          insideH: line,
-          insideV: line,
-        },
-      },
-    };
+    const { id, type, name: _name, ...rest } = table;
+    return { id, type, name, ...(plain ? { basedOn: plain } : {}), ...rest };
   }
   const note = /^(foot|end)note (text|reference)$/.exec(name);
   const textChar = /^(Foot|End)note Text Char$/.exec(name);

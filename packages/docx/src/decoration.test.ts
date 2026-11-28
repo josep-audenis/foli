@@ -32,13 +32,20 @@ const settingsPart = async (bytes: Uint8Array) =>
 describe("page decoration (schema 9)", () => {
   it("reads the page color, page borders and line numbers", async () => {
     const { document } = await importDocx(await decorated());
-    expect(document.schemaVersion).toBe(9);
+    expect(document.schemaVersion).toBe(13);
     const { ext, ...background } = document.settings?.background ?? {};
     expect(background).toEqual({ color: "FFF2CC", themeColor: "accent4", themeTint: "33" });
     expect(ext).toBe(BACKGROUND);
     expect(document.section.pageBorders).toEqual({
       offsetFrom: "page",
-      top: { style: "double", size: 4, space: 24, color: "2F5496", themeColor: "accent1" },
+      top: {
+        style: "double",
+        size: 4,
+        space: 24,
+        color: "2F5496",
+        themeColor: "accent1",
+        themeShade: "BF",
+      },
       left: { style: "double", size: 4, space: 24, color: "2F5496" },
       bottom: { style: "double", size: 4, space: 24, color: "2F5496" },
       right: { style: "double", size: 4, space: 24, color: "2F5496" },
@@ -204,7 +211,7 @@ describe("documents saved before schema 9 (review of 32.5)", () => {
     delete paragraph.suppressLineNumbers;
     const saved = { ...old, schemaVersion: 8 as const, section };
     const parsed = parseDocument(saved);
-    expect(parsed.schemaVersion).toBe(9);
+    expect(parsed.schemaVersion).toBe(13);
     expect(parsed.section.lineNumbers).toEqual({ countBy: 5, restart: "continuous" });
     expect(parsed.section.pageBorders).toMatchObject({
       offsetFrom: "page",
@@ -223,7 +230,7 @@ describe("the corpus's design memo (Word 16, 32.6)", () => {
     const bytes = new Uint8Array(readFileSync(file));
     const read = await importDocx(bytes);
     const doc = read.document;
-    expect(doc.schemaVersion).toBe(9);
+    expect(doc.schemaVersion).toBe(13);
     expect(doc.settings?.background?.color).toBe("DDEBF7");
     expect(doc.section.pageBorders).toMatchObject({
       offsetFrom: "page",

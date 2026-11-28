@@ -1,0 +1,153 @@
+/**
+ * Word's table style gallery (36.2, ADR-0019) against Word 16's own definitions
+ * (`corpus/reference/word/table-styles/`, written by `scripts/corpus/table-styles-word.ps1`):
+ * each of core's 105 styles, made for the file's theme, is the style Word wrote; added by
+ * `setTableStyle` and exported, it reads back as itself (conditional formats and theme tints
+ * included), and the document says schema 13.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  createDocument,
+  createEditor,
+  type FoliDocument,
+  insertTable,
+  parseDocument,
+  type StyleJSON,
+  setTableStyle,
+  tableStyleGallery,
+} from "@folijs/core";
+import { galleryStyle, tinted } from "@folijs/core/internal";
+import { beforeAll, describe, expect, it } from "vitest";
+import { exportDocx, importDocx } from "./index.js";
+
+const DIR = join(import.meta.dirname, "..", "..", "..", "corpus", "reference", "word");
+let word: FoliDocument;
+beforeAll(async () => {
+  word = (
+    await importDocx(new Uint8Array(readFileSync(join(DIR, "table-styles", "table-styles.docx"))))
+  ).document;
+});
+
+/** A style as compared: its verbatim XML and `basedOn` (the document's Normal Table) aside. */
+function plain(style: StyleJSON | undefined | null): unknown {
+  if (!style) return style;
+  const { ext: _ext, basedOn: _based, ...rest } = style;
+  return {
+    ...rest,
+    ...(rest.conditions ? { conditions: rest.conditions.map(({ ext: _e, ...c }) => c) } : {}),
+  };
+}
+
+/**
+ * `mine` with each computed color that is within one level per channel of `word`'s taken as
+ * Word's: its tints round otherwise than HSL's (ADR-0019), never by more than that.
+ */
+function near(mine: unknown, word: unknown): unknown {
+  if (Array.isArray(mine) && Array.isArray(word)) return mine.map((m, i) => near(m, word[i]));
+  if (!mine || !word || typeof mine !== "object" || typeof word !== "object") {
+    const hex = /^[0-9A-F]{6}$/;
+    if (typeof mine === "string" && typeof word === "string" && hex.test(mine) && hex.test(word)) {
+      const off = [0, 2, 4].map((i) =>
+        Math.abs(
+          Number.parseInt(mine.slice(i, i + 2), 16) - Number.parseInt(word.slice(i, i + 2), 16),
+        ),
+      );
+      return Math.max(...off) <= 1 ? word : mine;
+    }
+    return mine;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(mine))
+    out[key] = near(value, (word as Record<string, unknown>)[key]);
+  return out;
+}
+
+describe("Word's table style gallery (36.2)", () => {
+  it("has Word's 105 styles in its order", () => {
+    const gallery = tableStyleGallery();
+    expect(gallery).toHaveLength(105);
+    expect(gallery.slice(0, 8).map((s) => s.name)).toEqual([
+      "Table Grid",
+      "Grid Table Light",
+      "Plain Table 1",
+      "Plain Table 2",
+      "Plain Table 3",
+      "Plain Table 4",
+      "Plain Table 5",
+      "Grid Table 1 Light",
+    ]);
+    expect(gallery[8]).toEqual({
+      name: "Grid Table 1 Light Accent 1",
+      family: "Grid Table 1 Light",
+      accent: 1,
+    });
+    expect(gallery.at(-1)?.name).toBe("List Table 7 Colorful Accent 6");
+  });
+
+  it("makes each style as Word 16 wrote it for the file's theme", () => {
+    const theme = word.theme?.colors;
+    for (const { name } of tableStyleGallery()) {
+      const wrote = word.styles.find((s) => s.type === "table" && s.name === name);
+      expect([name, near(plain(galleryStyle(name, theme)), plain(wrote))]).toEqual([
+        name,
+        plain(wrote),
+      ]);
+    }
+  });
+
+  it("computes Word's tints and shades of a theme color (HSL, Word's within one level)", () => {
+    expect(near(tinted("156082", "99"), "45B0E1")).toBe("45B0E1");
+    expect(near(tinted("156082", null, "BF"), "0F4761")).toBe("0F4761");
+    expect(tinted("000000", "99")).toBe("666666");
+    expect(tinted("e97132")).toBe("E97132");
+  });
+
+  it("writes an added style with its conditional formats and tints, read back as itself", async () => {
+    const editor = createEditor({ document: createDocument() });
+    editor.select(1);
+    expect(editor.run(insertTable(3, 3))).toBe(true);
+    for (const name of ["Grid Table 4 Accent 1", "List Table 6 Colorful Accent 2", "Plain Table 3"])
+      expect(editor.run(setTableStyle(name))).toBe(true);
+    const saved = editor.getDocument();
+    expect(saved.schemaVersion).toBe(13);
+    expect(parseDocument(structuredClone(saved))).toEqual(saved);
+    const back = (await importDocx(await exportDocx(saved))).document;
+    for (const name of [
+      "Grid Table 4 Accent 1",
+      "List Table 6 Colorful Accent 2",
+      "Plain Table 3",
+    ]) {
+      const mine = saved.styles.find((s) => s.name === name);
+      const read = back.styles.find((s) => s.name === name);
+      expect([name, plain(read)]).toEqual([name, plain(mine)]);
+    }
+    const table = (back.content.content ?? []).find((b) => b.type === "table");
+    expect(table?.attrs?.look).toEqual({
+      firstRow: true,
+      lastRow: false,
+      firstColumn: true,
+      lastColumn: false,
+      noHBand: false,
+      noVBand: true,
+    });
+  });
+
+  it("refuses a theme tint in a document saying schema 12", () => {
+    const doc = createDocument();
+    const tinted12 = {
+      ...doc,
+      schemaVersion: 12,
+      styles: [
+        ...doc.styles,
+        {
+          id: "T",
+          type: "table",
+          name: "T",
+          table: { borders: { top: { style: "single", themeColor: "accent1", themeTint: "99" } } },
+        },
+      ],
+    };
+    expect(() => parseDocument(tinted12)).toThrow(/schema 13/);
+  });
+});

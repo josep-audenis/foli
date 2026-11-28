@@ -152,7 +152,8 @@ function textWidth(state: EditorState): number {
  * Inserts a table of `rows` × `columns` empty cells at the caret, as Word does: before the
  * paragraph at its start, after it at its end, else between its two halves; a paragraph
  * follows it where nothing would. Its columns share the text width; it has Word's "Table Grid"
- * style (added to the document when missing). The caret goes into its first cell.
+ * style (added to the document when missing) and Word's Table Style Options (header row, first
+ * column, banded rows). The caret goes into its first cell.
  */
 export function insertTable(rows: number, columns: number): Command {
   return (state, dispatch) => {
@@ -170,7 +171,11 @@ export function insertTable(rows: number, columns: number): Command {
       Array.from({ length: columns }, () => cell),
     );
     const node = table.create(
-      { style: style?.id ?? null, grid: Array.from({ length: columns }, () => each) },
+      {
+        style: style?.id ?? null,
+        grid: Array.from({ length: columns }, () => each),
+        look: { ...WORD_LOOK },
+      },
       Array.from({ length: rows }, () => row),
     );
     return apply(state, dispatch, (tr) => {
@@ -688,6 +693,78 @@ export function setTableStyle(name: string | null): Command {
     return apply(state, dispatch, (tr) => {
       tr.setNodeMarkup(pos, table.type, { ...table.attrs, style: style?.id ?? null });
       if (style && style.envelope !== context.envelope) withEnvelope(tr, style.envelope);
+    });
+  };
+}
+
+/**
+ * Table Design's Table Style Options (36.2): which of the table style's conditional formats
+ * apply (`w:tblLook`), by Word's names. Without a `w:tblLook` none of the first or last rows and
+ * columns apply and both bandings do, as the resolver reads it.
+ */
+export interface TableStyleOptions {
+  headerRow: boolean;
+  totalRow: boolean;
+  bandedRows: boolean;
+  firstColumn: boolean;
+  lastColumn: boolean;
+  bandedColumns: boolean;
+}
+
+/** What Word 16's Insert Table writes (`w:tblLook w:val="04A0"`). */
+const WORD_LOOK = {
+  firstRow: true,
+  lastRow: false,
+  firstColumn: true,
+  lastColumn: false,
+  noHBand: false,
+  noVBand: true,
+} as const;
+
+/** The Table Style Options of the table around the selection (null: no table). */
+export function tableStyleOptions(state: EditorState): TableStyleOptions | null {
+  const { selection } = state;
+  let table: Node | undefined;
+  if (selection instanceof CellSelection)
+    table = selection.$anchor.node(selection.$anchor.depth - 1);
+  else {
+    const depth = cellDepth(selection.$from);
+    if (depth >= 0) table = selection.$from.node(depth - 2);
+  }
+  if (!table) return null;
+  const look = (table.attrs.look ?? {}) as Partial<Record<keyof typeof WORD_LOOK, boolean>>;
+  return {
+    headerRow: look.firstRow === true,
+    totalRow: look.lastRow === true,
+    bandedRows: look.noHBand !== true,
+    firstColumn: look.firstColumn === true,
+    lastColumn: look.lastColumn === true,
+    bandedColumns: look.noVBand !== true,
+  };
+}
+
+/**
+ * Turns Table Style Options on or off for the table around the selection (Word writes all six
+ * of `w:tblLook`'s attributes, so the table's look says each). While tracking, a tracked
+ * formatting change of the table (`w:tblPrChange`).
+ */
+export function setTableStyleOptions(change: Partial<TableStyleOptions>): Command {
+  return (state, dispatch) => {
+    const found = around(state);
+    const now = tableStyleOptions(state);
+    if (!found || !now) return false;
+    const next = { ...now, ...change };
+    const look = {
+      firstRow: next.headerRow,
+      lastRow: next.totalRow,
+      firstColumn: next.firstColumn,
+      lastColumn: next.lastColumn,
+      noHBand: !next.bandedRows,
+      noVBand: !next.bandedColumns,
+    };
+    const { table, pos } = found;
+    return apply(state, dispatch, (tr) => {
+      tr.setNodeMarkup(pos, table.type, { ...table.attrs, look });
     });
   };
 }

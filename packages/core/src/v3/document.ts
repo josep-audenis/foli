@@ -46,7 +46,7 @@ import {
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
  * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018).
  */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -128,6 +128,19 @@ export interface BorderJSON {
   space?: number;
   color?: string;
   themeColor?: string;
+  /** Of `themeColor`, as Word writes it ("99"; schema 13): `color` is what it gives. */
+  themeTint?: string;
+  themeShade?: string;
+}
+
+/** A shading (`w:shd`): its pattern, colors, and the theme's fill with its tint or shade (schema 13). */
+export interface ShadingJSON {
+  pattern: string;
+  color?: string;
+  fill?: string;
+  themeFill?: string;
+  themeFillTint?: string;
+  themeFillShade?: string;
 }
 
 /** Paragraph properties (`w:pPr`) as a paragraph's attributes, a style, a numbering level or the defaults give them. */
@@ -155,7 +168,7 @@ export interface ParagraphPropertiesJSON {
   numbering?: { id?: number; level?: number };
   tabs?: { position: number; kind: string; leader?: string }[];
   borders?: Partial<Record<"top" | "bottom" | "left" | "right" | "between" | "bar", BorderJSON>>;
-  shading?: { pattern: string; color?: string; fill?: string; themeFill?: string };
+  shading?: ShadingJSON;
   markFormat?: MarkJSON[];
   ext?: string;
 }
@@ -469,7 +482,7 @@ export interface FoliDocument {
    * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
    * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations).
    */
-  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | typeof SCHEMA_VERSION;
+  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
   /** Document defaults (`w:docDefaults`). */
@@ -535,6 +548,7 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  if (hasThemeTints(doc)) return 13;
   if (trees.some((tree) => laterNode(tree, 11))) return 12;
   if (trees.some((tree) => laterNode(tree, 10))) return 11;
   if (
@@ -618,7 +632,8 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 8 ||
     version === 9 ||
     version === 10 ||
-    version === 11
+    version === 11 ||
+    version === 12
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
@@ -631,6 +646,11 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     if (later) fail("section", `${later} is of schema 5 (the document says schema ${version})`);
     if (version < 7 && doc.settings?.trackRevisions !== undefined)
       fail("settings.trackRevisions", `is of schema 7 (the document says schema ${version})`);
+    if (version < 13 && hasThemeTints(input))
+      fail(
+        "content or envelope",
+        `a border's or shading's theme tint or shade is of schema 13 (the document says schema ${version})`,
+      );
     const boxed = Object.entries(doc.stories ?? {}).find(([, s]) => s.kind === "textBox");
     if (boxed && version < 10)
       fail(
@@ -928,6 +948,31 @@ function suppressesLineNumbers(doc: { styles?: unknown; defaults?: unknown; numb
     '"suppressLineNumbers":',
   );
 }
+
+/**
+ * Whether anything in `json` is a border with a theme tint or shade, or a shading with a theme
+ * fill's (schema 13, ADR-0019). A run color's `themeTint` (older) has no `style`.
+ */
+function hasThemeTints(json: unknown): boolean {
+  const stack: unknown[] = [json];
+  while (stack.length) {
+    const value = stack.pop();
+    if (Array.isArray(value)) {
+      for (const v of value) stack.push(v);
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    if (value.themeFillTint != null || value.themeFillShade != null) return true;
+    if (typeof value.style === "string" && (value.themeTint != null || value.themeShade != null))
+      return true;
+    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+  }
+  return false;
+}
+
+/** A theme tint or shade as the XML gives it: a hex byte, else left out. */
+const hexByteOf = (value: string | undefined) =>
+  value !== undefined && /^[0-9A-Fa-f]{2}$/.test(value) ? value : undefined;
 
 /** The parts of a section that schema 9 added. */
 const V9_SECTION_KEYS = ["pageBorders", "lineNumbers"];
@@ -1530,6 +1575,8 @@ function adoptSection(section: unknown): void {
         space: whole(s.space),
         color: s.color,
         themeColor: s.themeColor,
+        themeTint: hexByteOf(s.themeTint),
+        themeShade: hexByteOf(s.themeShade),
       });
     }
     const pageBorders = compactJson({

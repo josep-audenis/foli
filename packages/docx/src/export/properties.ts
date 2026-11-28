@@ -365,6 +365,8 @@ function paragraphChild(name: string, value: unknown, ns: Namespaces): string {
         "w:color": s(v.color),
         "w:fill": s(v.fill),
         "w:themeFill": s(v.themeFill),
+        "w:themeFillTint": s(v.themeFillTint),
+        "w:themeFillShade": s(v.themeFillShade),
       });
     case "tabs":
       return el(
@@ -519,6 +521,8 @@ function borderXml(side: string, border: Json | undefined): string {
         "w:space": s(border.space),
         "w:color": s(border.color),
         "w:themeColor": s(border.themeColor),
+        "w:themeTint": s(border.themeTint),
+        "w:themeShade": s(border.themeShade),
       })
     : "";
 }

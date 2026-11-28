@@ -52,11 +52,13 @@ describe("wordRibbonTabs", () => {
         : g.map((i) => i.key);
     const all = new Set(groups.flatMap(keysOf));
     // The Styles gallery stands for the style box there, as in Word; Layout's Breaks, Margins…
-    // and Page setup for the Section menu; Layout Options is the button beside a selected object.
+    // and Page setup for the Section menu; Layout Options is the button beside a selected object;
+    // the Table Styles gallery stands for the table style box.
     for (const item of Object.values(toolbarItems))
       expect(
         all.has(item.key) ||
           item.key === "style" ||
+          item.key === "tableStyle" ||
           item.key === "section" ||
           item.key === "layoutOptions",
         item.key,
@@ -171,7 +173,9 @@ describe("wordRibbonTabs", () => {
     // Every built-in but the boxes has an icon in the ribbon.
     const boxes = new Set([
       ...["style", "font", "size", "lineSpacing", "reviewView", "tableStyle"],
-      "styleGallery",
+      ...["styleGallery", "tableStyleGallery"],
+      // Table Style Options: Word's check boxes, drawn as their text.
+      ...["styleHeaderRow", "totalRow", "bandedRows", "firstColumn", "lastColumn", "bandedColumns"],
       ...["indentLeft", "indentRight", "spaceBefore", "spaceAfter"],
       ...["objectHeight", "objectWidth"],
     ]);
