@@ -2868,8 +2868,8 @@ const RIBBON_ITEMS: readonly Item[] = [
   },
   { key: "fullScreen", label: "Full Screen", render: FullScreenButton },
   // View ▸ Zoom (37.6): the toolbar's `zoom` (the app's), the pages side by side.
-  { key: "zoom100", label: "100%", render: ZoomFullButton },
-  { key: "onePage", label: "One Page", render: OnePageButton },
+  { key: "zoom100", label: "100%", render: ZoomFullButton, keyTip: "J" },
+  { key: "onePage", label: "One Page", render: OnePageButton, keyTip: "1" },
   { key: "multiplePages", label: "Multiple Pages", render: MultiplePagesButton },
   { key: "pageWidth", label: "Page Width", render: PageWidthButton, keyTip: "I" },
   {

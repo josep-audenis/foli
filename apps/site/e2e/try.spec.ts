@@ -113,7 +113,16 @@ test("the View tab's Views and Zoom: layouts, Focus, pages side by side, page wi
   await expect(page.getByRole("button", { name: "Leave Focus" })).toBeVisible();
   await expect(content).toBeFocused();
   await page.keyboard.press("ControlOrMeta+d");
-  await expect(page.getByRole("dialog", { name: "Font" })).toBeVisible();
+  const font = page.getByRole("dialog", { name: "Font" });
+  await expect(font).toBeVisible();
+  // Over the document, not under it.
+  const box = await font.boundingBox();
+  expect(
+    await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x as number, y as number)?.closest("[role=dialog]"),
+      [(box?.x ?? 0) + 40, (box?.y ?? 0) + 20],
+    ),
+  ).toBe(true);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Font" })).toHaveCount(0);
   await axe(page);
@@ -122,4 +131,24 @@ test("the View tab's Views and Zoom: layouts, Focus, pages side by side, page wi
   await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
   // Back on the View tab it was left from.
   await expect(tab(page, "View")).toHaveAttribute("aria-selected", "true");
+});
+
+test("a narrow window starts smaller, by the editor's own zoom, and Page Width fits it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await open(page);
+  const bar = page.getByRole("group", { name: "Status bar" });
+  await expect(bar.getByText("72%")).toBeVisible();
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  await page
+    .getByRole("toolbar", { name: "Formatting" })
+    .getByRole("button", { name: "Page Width", exact: true })
+    .click();
+  const fits = await page.evaluate(() => {
+    const canvas = document.querySelector(".foli-canvas") as HTMLElement;
+    const sheet = document.querySelector(".foli-page") as HTMLElement;
+    return sheet.getBoundingClientRect().width <= canvas.clientWidth;
+  });
+  expect(fits).toBe(true);
 });

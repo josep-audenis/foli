@@ -233,6 +233,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   // Word's Focus (37.6): the document alone, until Escape or the button to leave it.
   const focusing = useEditorState(focusModeOn, { editor });
   const bodyRef = useRef<HTMLDivElement>(null);
+  // In Focus the document is over the page: the pop-ups (menus, dialogs) go over it (styles.css).
+  useEffect(() => {
+    if (!focusing) return;
+    const root = document.documentElement;
+    root.classList.add("foli-focus-mode");
+    return () => root.classList.remove("foli-focus-mode");
+  }, [focusing]);
   // Into Focus from the ribbon (its button, its KeyTip): the document takes the focus it had.
   useIsomorphicLayoutEffect(() => {
     if (!focusing) return;

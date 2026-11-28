@@ -72,6 +72,17 @@ function Try() {
     null,
   );
   const [theme, setTheme] = useTheme();
+  // Word's pages are wider than small screens: they start smaller there (the status bar, the
+  // View tab and Ctrl+wheel change it; the view knows the zoom, so fitting works).
+  const [zoom, setZoom] = useState(() =>
+    typeof matchMedia === "undefined"
+      ? 1
+      : matchMedia("(max-width: 620px)").matches
+        ? 0.42
+        : matchMedia("(max-width: 1000px)").matches
+          ? 0.72
+          : 1,
+  );
 
   // An opened file shows only images it contains: one linked from the web stays a box, unfetched.
   const resource = useCallback<NonNullable<FoliEditorProps["resource"]>>(
@@ -307,6 +318,8 @@ function Try() {
             }}
             plugins={PLUGINS}
             statusBar
+            zoom={zoom}
+            onZoomChange={setZoom}
             contextMenu
             miniToolbar
           />

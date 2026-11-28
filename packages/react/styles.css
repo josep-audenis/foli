@@ -2262,6 +2262,30 @@
 .foli-toolbar[hidden] {
   display: none !important;
 }
+/* Over the document in Focus: the menus and pop-ups, and the toolbar's dialogs as a bar on top. */
+.foli-focus-mode
+  :is(
+    .foli-menu,
+    .foli-context-menu,
+    .foli-layout-options,
+    .foli-mini-toolbar,
+    .foli-status-dialog,
+    .foli-find-panel,
+    .foli-style-gallery-list,
+    .foli-shape-gallery-menu,
+    .foli-toolbar-more-panel
+  ) {
+  z-index: 950;
+}
+.foli-focus-mode .foli-link-dialog {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 950;
+  max-height: 100vh;
+  overflow: auto;
+  box-shadow: var(--foli-page-shadow);
+}
 .foli-editor-leave-focus {
   position: fixed;
   inset-block-start: 12px;
