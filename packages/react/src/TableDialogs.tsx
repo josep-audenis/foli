@@ -10,6 +10,7 @@ import {
   type TableProperties,
   type TablePropertiesChange,
   tablePropertiesAt,
+  trackState,
 } from "@folijs/core";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { type ToolbarMessage, useT } from "./messages.js";
@@ -78,7 +79,8 @@ export function TablePropertiesDialog({
   const id = useId();
   const [initial] = useState(() => tablePropertiesAt(editor.state) as TableProperties);
   // Columns do not change while tracking (Foli does not record them).
-  const [tracked] = useState(() => !setTableProperties({ columnWidth: 1440 })(editor.state));
+  const [fixed] = useState(() => !setTableProperties({ columnWidth: 1440 })(editor.state));
+  const [tracked] = useState(() => trackState(editor.state)?.on === true);
   // What each box showed: a box left as it was changes nothing (its text rounds the value).
   const [shown] = useState(() => ({
     tableWidth: measureText(initial.width, unit),
@@ -200,8 +202,8 @@ export function TablePropertiesDialog({
           const next: Partial<Record<(typeof SIDES)[number], number>> = {};
           for (const side of SIDES) {
             const value =
-              margins[side] === shown.margins[side] && initial.cellMargins
-                ? (initial.cellMargins[side] ?? initial.tableMargins[side])
+              margins[side] === shown.margins[side]
+                ? (initial.cellMargins?.[side] ?? initial.tableMargins[side])
                 : twipsOf(margins[side], unit);
             if (value === undefined) return fail(SIDE_LABELS[side], "cell");
             next[side] = value;
@@ -386,7 +388,7 @@ export function TablePropertiesDialog({
       content: (
         <fieldset className="foli-dialog-section">
           <legend>{t("Size")}</legend>
-          {box("column-width", "Column width", columnWidth, setColumnWidth, tracked)}
+          {box("column-width", "Column width", columnWidth, setColumnWidth, fixed)}
           {tracked && (
             <p className="foli-dialog-note">
               {t("Column widths do not change while changes are tracked.")}
