@@ -1321,7 +1321,9 @@ export class EditorView {
    * not when the view changes the DOM and sets the selection (typing, Enter, undo, paste).
    */
   private scrollToSelection(): void {
-    if (this.composing || !this.hasFocus()) return;
+    // Read Mode turns only as asked (its keys, going to a place): nothing is typed into it, and a
+    // change elsewhere (a collaborator's, Select All) must not turn the screen being read.
+    if (this.composing || !this.hasFocus() || this.layout === "read") return;
     const doc = this.host.ownerDocument;
     const sel = this.domSelection();
     const node = sel?.focusNode;
@@ -1338,7 +1340,7 @@ export class EditorView {
           ? (node as Element)
           : node.parentElement;
     const rect = range.getClientRects?.()[0] ?? element?.getBoundingClientRect();
-    if (rect) scrollRectIntoView(this.host, this.showColumn(rect));
+    if (rect) scrollRectIntoView(this.host, rect);
   }
 
   /**
@@ -2179,6 +2181,9 @@ export class EditorView {
     const read = this.readFlow();
     if (!read) return;
     const { flow, step, dir } = read;
+    // shortcut: a last screen only partly filled cannot scroll to a whole screen (the flow is as
+    // wide as its columns): it shows overlapping the one before; pad the flow to whole screens
+    // if that matters.
     const last = Math.max(0, Math.ceil((flow.scrollWidth - flow.clientWidth) / step - 0.01));
     flow.scrollLeft = dir * Math.min(last, Math.max(0, index)) * step;
   }
@@ -2204,7 +2209,11 @@ export class EditorView {
     return rect;
   }
 
-  /** Read Mode keeps a whole screen shown when the window's size changes. */
+  /**
+   * Read Mode keeps a whole screen shown when the window's size changes.
+   * shortcut: the window's resize only, not the host's alone (a pane opening beside it); snap from
+   * a ResizeObserver on the host if an app needs it.
+   */
   private onReadResize = (): void => {
     this.turnTo(this.screenShown());
   };
