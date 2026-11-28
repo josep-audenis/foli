@@ -10,7 +10,7 @@ import { child, elements, W14, W15 } from "../import/ooxml.js";
 import { Recorder } from "../import/report.js";
 import { DocxError } from "../package.js";
 import type { XmlElement } from "../xml.js";
-import { same } from "./properties.js";
+import { runPropertiesXml, same } from "./properties.js";
 import { el, escapeAttribute, fragment, type Namespaces, val } from "./xmlout.js";
 
 /** `w:sdtPr`'s children in the order the schema gives them; the kind's element comes after. */
@@ -95,10 +95,13 @@ function kindXml(control: ControlJSON, ns: Namespaces): string {
 /** The whole `w:sdtPr` of a control that has none yet. */
 function newProperties(control: ControlJSON, id: number, ns: Namespaces): string {
   const { placeholder } = control;
+  // How text put in place of the placeholder looks (`w:sdtPr/w:rPr`).
+  const format = control.format?.length ? runPropertiesXml(control.format, undefined, ns) : "";
   return el(
     "w:sdtPr",
     {},
-    val("alias", control.alias) +
+    format +
+      val("alias", control.alias) +
       val("tag", control.tag) +
       val("id", id) +
       val("lock", control.lock) +
