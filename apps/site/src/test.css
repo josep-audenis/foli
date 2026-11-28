@@ -622,22 +622,14 @@ body.try {
   }
 }
 
-/* Word's pages are wider than small screens: scale them. Pagination is unchanged by zoom. */
+/* Word's pages are wider than small screens: the editor's zoom scales them (test.tsx). */
 @media (max-width: 1000px) {
   .try-app .foli-editor-body {
     display: block;
   }
-
-  .try-app .foli-content {
-    zoom: 0.72;
-  }
 }
 
 @media (max-width: 620px) {
-  .try-app .foli-content {
-    zoom: 0.42;
-  }
-
   .try-actions .try-link {
     display: none;
   }

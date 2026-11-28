@@ -34,6 +34,7 @@ the editor, or on `.foli-canvas` and `.foli-toolbar` themselves, to override it 
 | `--foli-focus-ring`                | `#2367dc`                                                  | focus outline, pressed border        |
 | `--foli-error-color`               | `#b3261e`                                                  | link dialog: invalid URL             |
 | `--foli-ribbon-contextual`         | `#7a2e9e`                                                  | tabs of the selection (ribbon)       |
+| `--foli-file-background`           | `#185abd`                                                  | File button and backstage (37.3)     |
 | `--foli-dialog-input-height`       | `32px`                                                     | dialog inputs and buttons            |
 | `--foli-dialog-radius`             | `4px`                                                      | dialog inputs and buttons            |
 | `--foli-dialog-primary-background` | `transparent`                                              | dialog and panel submit button       |

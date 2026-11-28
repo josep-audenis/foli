@@ -414,7 +414,15 @@ export {
   trackTransaction,
   untracked,
 } from "./track.js";
-export { setViewLayout, type ViewLayout, viewLayout } from "./views.js";
+export {
+  focusModeOn,
+  pagesSideBySide,
+  setFocusMode,
+  setPagesSideBySide,
+  setViewLayout,
+  type ViewLayout,
+  viewLayout,
+} from "./views.js";
 export {
   CommentStep,
   documentJSON,

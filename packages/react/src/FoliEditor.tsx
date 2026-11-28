@@ -5,16 +5,26 @@ import {
   type EditorDocument,
   type Extension,
   type FoliDocument,
+  focusModeOn,
   hint,
   type Plugin,
   type ReviewView,
   rulerShown,
+  setFocusMode,
   setRulerShown,
   type Transaction,
   viewLayout,
 } from "@folijs/core";
 import { documentJSON, wordContext } from "@folijs/core/internal";
-import { forwardRef, type ReactNode, useImperativeHandle, useMemo, useRef, useState } from "react";
+import {
+  forwardRef,
+  type ReactNode,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   FoliEditorProvider,
   useActiveEditor,
@@ -37,6 +47,8 @@ import {
   type ToolbarGroups,
   type ToolbarTab,
 } from "./FoliToolbar.js";
+import { translator } from "./messages.js";
+import { LEAVE_FOCUS } from "./ViewTab.js";
 
 /**
  * A change to the document's content, as `FoliEditor` reports it. `document` is a getter:
@@ -218,6 +230,37 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   const canvasRef = useRef<FoliCanvasHandle>(null);
   const editorLayout = useEditorState(viewLayout, { editor });
   const layout = canvas.layout ?? editorLayout;
+  // Word's Focus (37.6): the document alone, until Escape or the button to leave it.
+  const focusing = useEditorState(focusModeOn, { editor });
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // In Focus the document is over the page: the pop-ups (menus, dialogs) go over it (styles.css).
+  useEffect(() => {
+    if (!focusing) return;
+    const root = document.documentElement;
+    root.classList.add("foli-focus-mode");
+    return () => root.classList.remove("foli-focus-mode");
+  }, [focusing]);
+  // Into Focus from the ribbon (its button, its KeyTip): the document takes the focus it had.
+  useIsomorphicLayoutEffect(() => {
+    if (!focusing) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || !bodyRef.current?.contains(active))
+      canvasRef.current?.focus();
+  }, [focusing]);
+  useEffect(() => {
+    if (!focusing) return;
+    const leave = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Escape in the document (or nowhere): not one a menu, a pane or the app's own page took.
+      const target = event.target as Node | null;
+      const own = !target || target === document.body || bodyRef.current?.contains(target);
+      if (!own) return;
+      event.preventDefault();
+      editor.run(setFocusMode(false));
+    };
+    document.addEventListener("keydown", leave);
+    return () => document.removeEventListener("keydown", leave);
+  }, [focusing, editor]);
 
   useImperativeHandle(
     ref,
@@ -291,6 +334,17 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     <FoliEditorProvider editor={editor}>
       {toolbar && (
         <FoliToolbar
+          // In Focus not shown, but there: its dialogs and the requests it answers go on.
+          hidden={focusing}
+          {...(onZoomChange
+            ? {
+                zoom: {
+                  value: zoom,
+                  onChange: onZoomChange,
+                  fit: (kind: "width" | "page") => canvasRef.current?.fitZoom(kind) ?? zoom,
+                },
+              }
+            : {})}
           {...toolbarProps}
           editor={editor}
           disabled={readOnly}
@@ -304,12 +358,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         />
       )}
       {children}
-      {rulersShown && layout !== "outline" && (
+      {rulersShown && layout !== "outline" && !focusing && (
         <FoliRuler {...rulerProps} className="foli-editor-ruler" />
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the document's own menu event, from the keyboard too (the menu key, Shift+F10). */}
       <div
-        className="foli-editor-body"
+        ref={bodyRef}
+        className={focusing ? "foli-editor-body foli-editor-focus" : "foli-editor-body"}
         onMouseUp={(event) => {
           if (!miniToolbar || readOnly || event.button !== 0) return;
           const body = event.currentTarget;
@@ -354,7 +409,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         }}
       >
         <FoliNavigation editor={editor} readOnly={readOnly || commentOnly} />
-        {rulersShown && layout !== "outline" && (
+        {rulersShown && layout !== "outline" && !focusing && (
           <FoliRuler {...rulerProps} orientation="vertical" />
         )}
         {layout === "outline" ? (
@@ -371,7 +426,19 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           />
         )}
         {/* "auto": mounted while hidden, so a comment made from the toolbar opens for writing. */}
-        {comments !== false && (
+        {focusing && (
+          <button
+            type="button"
+            className="foli-editor-leave-focus"
+            onClick={() => {
+              editor.run(setFocusMode(false));
+              canvasRef.current?.focus();
+            }}
+          >
+            {translator(toolbarProps?.messages)(LEAVE_FOCUS)}
+          </button>
+        )}
+        {comments !== false && !focusing && (
           <FoliComments
             editor={editor}
             readOnly={readOnly}
@@ -413,7 +480,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           onFocusDocument={() => canvasRef.current?.focus()}
         />
       )}
-      {statusBar !== false && (
+      {statusBar !== false && !focusing && (
         <FoliStatusBar
           {...(statusBar === true ? {} : statusBar)}
           editor={editor}

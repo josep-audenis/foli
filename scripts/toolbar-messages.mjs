@@ -12,6 +12,7 @@ const sources = [
   "packages/react/src/InsertDialogs.tsx",
   "packages/react/src/TableDialogs.tsx",
   "packages/react/src/TableBorders.tsx",
+  "packages/react/src/ViewTab.tsx",
 ];
 const source = sources.join(" and ");
 const target = "packages/react/src/messages.ts";

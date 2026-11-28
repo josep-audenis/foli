@@ -176,6 +176,8 @@ describe("wordRibbonTabs", () => {
       ...["styleGallery", "tableStyleGallery"],
       // The table pen's boxes and the Border Painter: the app's own kind of control.
       ...["tablePen", "borderPainter"],
+      // The View tab's own controls (37.6): Full Screen and the Zoom group, drawn as their text.
+      ...["fullScreen", "zoom100", "onePage", "multiplePages", "pageWidth"],
       // Table Style Options: Word's check boxes, drawn as their text.
       ...["styleHeaderRow", "totalRow", "bandedRows", "firstColumn", "lastColumn", "bandedColumns"],
       ...["indentLeft", "indentRight", "spaceBefore", "spaceAfter"],

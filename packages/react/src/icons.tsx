@@ -711,6 +711,16 @@ const icon = (shapes: readonly Shape[]): ReactElement =>
  * `wordRibbonTabs` draws. Give one to an item of your own: `{ ...toolbarItems.bold, icon:
  * toolbarIcons.bold }`. Drawn in `currentColor`, 16 px (`.foli-toolbar-icon`; CSS sizes it).
  */
-export const toolbarIcons: Readonly<Record<string, ReactElement>> = Object.fromEntries(
-  Object.entries(SHAPES).map(([key, shapes]) => [key, icon(shapes)]),
-);
+/** The View tab's views (37.6), drawn with icons above: notebook, page, panel, list, frame. */
+const ALIASES: Readonly<Record<string, string>> = {
+  readMode: "notes",
+  printLayout: "blankPage",
+  webLayout: "headerFooter",
+  outlineView: "bulletList",
+  focusMode: "cellMargins",
+};
+
+export const toolbarIcons: Readonly<Record<string, ReactElement>> = Object.fromEntries([
+  ...Object.entries(SHAPES).map(([key, shapes]) => [key, icon(shapes)]),
+  ...Object.entries(ALIASES).map(([key, of]) => [key, icon(SHAPES[of] ?? [])]),
+]);

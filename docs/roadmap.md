@@ -48,7 +48,7 @@ place that says what is in progress; check it before starting work.
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1–37.4 merged (#373–#376); 37.5 in review                                                                                                                                                  |
+| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1–37.5 merged (#373–#377); 37.6 in review                                                                                                                                                  |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5187,8 +5187,16 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
   Alt+Shift keys; an item picked moves the caret), shown by `FoliEditor` in place of the pages
   while the layout is `"outline"`. Also 37.4's re-review (Read Mode turns only as asked) merged
   with it. `outline.test.ts`, `outline.spec.ts` (three engines, axe).
-- [ ] 37.6 Focus mode (the chrome hidden), full screen, multiple pages side by side; View tab's
+- [x] 37.6 Focus mode (the chrome hidden), full screen, multiple pages side by side; View tab's
   Views and Zoom groups; the try page's File tab; e2e; docs; changesets.
+  Built: core's `focusModeOn`/`setFocusMode` and `pagesSideBySide`/`setPagesSideBySide`
+  (settings, as the layout); `wordRibbonTabs`' View tab: Views (Read Mode, Print Layout, Web
+  Layout, Outline, Focus, Full Screen) and Zoom (100%, One Page, Multiple Pages, Page Width,
+  through `FoliToolbarProps.zoom`, which `FoliEditor` gives); `FoliEditor` in Focus (no toolbar,
+  rulers or status bar; Leave Focus and Escape); `FoliCanvas`'s pages side by side. The try page
+  has the File tab (New, Open, Save, Save As .docx, HTML, Markdown, text with what each left
+  out). `try.spec.ts` (File tab, every view, Focus, Multiple Pages, Page Width; axe; three
+  engines); architecture.md, api.md, styling.md.
 
 ### Acceptance
 

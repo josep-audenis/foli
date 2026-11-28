@@ -1472,6 +1472,23 @@ since 1.0.0):
 - `@folijs/react`: the Design tab (Watermark, Page Color, Page Borders), Home's Shading and
   Borders, Layout's Line Numbers, and their dialogs (`DesignDialogs.tsx`).
 
+### File tab, exports and views (Phase 37, ADR-0020)
+
+- `@folijs/core`: `exportHtml`, `exportMarkdown`, `exportText` (`export/`: one walk of the model,
+  a writer per format, `dropped` naming what each could not hold); the document's properties
+  (schema 14, `properties`, `setDocumentProperties`); the views as the editor's settings
+  (`viewLayout`, `setViewLayout`, `focusModeOn`, `pagesSideBySide`) and the Outline view's
+  commands (`changeOutlineLevel`, `demoteToBodyText`, `moveOutlineItem`).
+- `@folijs/docx`: `docProps/core.xml` read into `properties` and written back where it changed.
+- `@folijs/view`: `print()` on `StoryView`; the `layout` option (Web Layout: the story flow as
+  wide as the host; Read Mode: read-only CSS columns turned a screen at a time), set when the
+  view is made.
+- `@folijs/react`: `FoliPrintPreview` (the pages as printed, by the read-only renderer, fields
+  updated on a copy), `FoliBackstage` (the File tab: Info, Save As, Print; the app's hooks) and
+  the ribbon's File button, `FoliOutline` (the body as a tree), the View tab's Views and Zoom,
+  `FoliCanvas` making another view on the same editor when the layout changes and
+  `FoliEditor` showing the outline in place of the pages and hiding its chrome in Focus.
+
 ## Styling
 
 Plain CSS with custom properties (`--foli-*`) declared on `:root` and `:host` (page, canvas

@@ -42,3 +42,113 @@ test("the status bar counts the words and zooms the pages", async ({ page }) => 
   await bar.getByRole("button", { name: "Zoom in" }).click();
   await expect(bar.getByText("125%")).toBeVisible();
 });
+
+// Phase 37: the File tab (Save As in the formats Foli makes) and the View tab's Views and Zoom.
+const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const button = (page: Page, name: string) =>
+  page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name, exact: true });
+
+test("the File tab saves as Markdown, saying what Markdown leaves out", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  const file = page.getByRole("dialog", { name: "File" });
+  await expect(file.getByRole("heading", { name: "Info" })).toBeVisible();
+  await file.getByRole("button", { name: "Save As" }).click();
+  await expect(file.getByRole("button", { name: "PDF (*.pdf)" })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await file.getByRole("button", { name: "Markdown (*.md)" }).click();
+  expect((await download).suggestedFilename()).toBe("services-agreement-redlined.md");
+  await expect(file).toHaveCount(0);
+  await expect(page.getByText(/^Saved services-agreement-redlined\.md\. Left out: /)).toBeVisible();
+});
+
+test("the View tab's Views and Zoom: layouts, Focus, pages side by side, page width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page);
+  const content = page.locator(".foli-content");
+  await tab(page, "View").click();
+  await button(page, "Web Layout").click();
+  await expect(content.locator(".foli-page")).toHaveCount(0);
+  await expect(content).toHaveAttribute("data-foli-layout", "web");
+  await tab(page, "View").click();
+  await button(page, "Read Mode").click();
+  await expect(content).toHaveAttribute("contenteditable", "false");
+  await tab(page, "View").click();
+  await button(page, "Outline").click();
+  await expect(page.getByRole("tree", { name: "Outline" })).toBeVisible();
+  await tab(page, "View").click();
+  await button(page, "Print Layout").click();
+  await expect(content.locator(".foli-page").first()).toBeVisible();
+  await expect(button(page, "Print Layout")).toHaveAttribute("aria-pressed", "true");
+  // Multiple Pages: two pages on one row.
+  await tab(page, "View").click();
+  await button(page, "Multiple Pages").click();
+  await expect(page.locator(".foli-canvas")).toHaveClass(/foli-canvas-side-by-side/);
+  const tops = await content
+    .locator(".foli-page")
+    .evaluateAll((pages) =>
+      pages.slice(0, 2).map((p) => Math.round(p.getBoundingClientRect().top)),
+    );
+  expect(tops[0]).toBe(tops[1]);
+  // Page Width: one page a row again, as wide as the canvas lets it.
+  await tab(page, "View").click();
+  await button(page, "Page Width").click();
+  await expect(page.locator(".foli-canvas")).not.toHaveClass(/foli-canvas-side-by-side/);
+  await tab(page, "View").click();
+  await button(page, "100%").click();
+  await expect(page.getByRole("group", { name: "Status bar" }).getByText("100%")).toBeVisible();
+  // Web Layout: the pages' zooms do not apply.
+  await tab(page, "View").click();
+  await button(page, "Web Layout").click();
+  await tab(page, "View").click();
+  await expect(button(page, "One Page")).toHaveAttribute("aria-disabled", "true");
+  await button(page, "Print Layout").click();
+  // Focus from the keyboard: the document alone, with the focus; Ctrl+D still opens Font.
+  await tab(page, "View").click();
+  await button(page, "Focus").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Leave Focus" })).toBeVisible();
+  await expect(content).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+d");
+  const font = page.getByRole("dialog", { name: "Font" });
+  await expect(font).toBeVisible();
+  // Over the document, not under it.
+  const box = await font.boundingBox();
+  expect(
+    await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x as number, y as number)?.closest("[role=dialog]"),
+      [(box?.x ?? 0) + 40, (box?.y ?? 0) + 20],
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Font" })).toHaveCount(0);
+  await axe(page);
+  await content.focus();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
+  // Back on the View tab it was left from.
+  await expect(tab(page, "View")).toHaveAttribute("aria-selected", "true");
+});
+
+test("a narrow window starts smaller, by the editor's own zoom, and Page Width fits it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await open(page);
+  const bar = page.getByRole("group", { name: "Status bar" });
+  await expect(bar.getByText("72%")).toBeVisible();
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  await page
+    .getByRole("toolbar", { name: "Formatting" })
+    .getByRole("button", { name: "Page Width", exact: true })
+    .click();
+  const fits = await page.evaluate(() => {
+    const canvas = document.querySelector(".foli-canvas") as HTMLElement;
+    const sheet = document.querySelector(".foli-page") as HTMLElement;
+    return sheet.getBoundingClientRect().width <= canvas.clientWidth;
+  });
+  expect(fits).toBe(true);
+});
