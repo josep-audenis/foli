@@ -18,6 +18,7 @@ import type { Command, EditorState, Transaction } from "./state.js";
 import { trackState } from "./track.js";
 import {
   setEnvelopeValue,
+  splitAttrs,
   storyBody,
   type WordEnvelope,
   withEnvelope,
@@ -50,14 +51,14 @@ export function coverPageId(state: EditorState): string | null {
 
 /** The blocks a cover control holds: from the first to after the last. */
 function coverRange(state: EditorState, id: string): { from: number; to: number } | null {
-  let from = -1;
-  let to = -1;
-  state.doc.forEach((block, pos) => {
-    if (!((block.attrs.controls as string[] | null) ?? []).includes(id)) return;
-    if (from < 0) from = pos;
-    to = pos + block.nodeSize;
-  });
-  return from < 0 ? null : { from, to };
+  // The cover's blocks are the document's first ones: the walk stops after them.
+  let to = 0;
+  for (let i = 0; i < state.doc.childCount; i++) {
+    const block = state.doc.child(i);
+    if (!((block.attrs.controls as string[] | null) ?? []).includes(id)) break;
+    to += block.nodeSize;
+  }
+  return to ? { from: 0, to } : null;
 }
 
 /**
@@ -155,10 +156,20 @@ export const insertBlankPage: Command = (state, dispatch) => {
   return attempt(state, dispatch, (tr: Transaction) => {
     if (!state.selection.empty) tr.deleteSelection();
     const at = tr.selection.from;
-    // …[break] | (empty) | [break]…
+    // …[break] | (empty) | [break]…, split as Enter splits: the last piece keeps the paragraph's
+    // mark (its section, its ids).
+    const split = (pos: number) => {
+      const $pos = tr.doc.resolve(pos);
+      const word = wordContext(state);
+      if (!word || $pos.parent.type.name !== "paragraph") return void tr.split(pos);
+      const atEnd = $pos.parentOffset === $pos.parent.content.size;
+      const { before, after } = splitAttrs(word, $pos.parent, atEnd);
+      tr.split(pos, 1, [{ type: $pos.parent.type, attrs: after }]);
+      if (before) tr.setNodeMarkup($pos.before(), $pos.parent.type, before);
+    };
     tr.insert(at, type.create());
-    tr.split(at + 1);
-    tr.split(at + 3);
+    split(at + 1);
+    split(at + 3);
     tr.insert(at + 5, type.create());
     tr.setSelection(TextSelection.create(tr.doc, at + 3)).setMeta(closeHistory, true);
   });

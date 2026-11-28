@@ -90,6 +90,33 @@ describe("Insert ▸ Blank Page (35.6)", () => {
     expect(blocks(editor)).toEqual([p("Body")]);
   });
 
+  it("leaves the paragraph's mark (its section, its ids) on the last piece only", () => {
+    const marked: NodeJSON = {
+      type: "paragraph",
+      attrs: {
+        section: { pageSize: { width: 15840, height: 12240, orientation: "landscape" } },
+        attributes: { "w14:paraId": "11112222" },
+      },
+      content: [{ type: "text", text: "abcd" }],
+    };
+    const editor = createEditor({
+      document: {
+        ...createDocument(),
+        schemaVersion: SCHEMA_VERSION,
+        content: { type: "doc", content: [marked, p("next")] },
+      },
+    });
+    editor.select(3);
+    expect(editor.run(insertBlankPage)).toBe(true);
+    const all = blocks(editor);
+    expect(all.filter((b) => b.attrs?.section)).toHaveLength(1);
+    expect(all[2]?.attrs?.section).toBeTruthy();
+    expect(
+      all.filter((b) => (b.attrs?.attributes as object | undefined) !== undefined),
+    ).toHaveLength(1);
+    expect(() => parseDocument(editor.getDocument())).not.toThrow();
+  });
+
   it("is refused in a table's cell", () => {
     const cell: NodeJSON = { type: "tableCell", content: [p("x")] };
     const editor = createEditor({
