@@ -77,7 +77,7 @@ export function FoliOutline({
   const items = useEditorState(itemsOf, { editor });
   const from = useEditorState(selectionOf, { editor });
   const id = useId();
-  const tree = useRef<HTMLUListElement>(null);
+  const tree = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
   const [shownLevel, setShownLevel] = useState(10);
   const level = depths(items);
@@ -213,13 +213,13 @@ export function FoliOutline({
           </select>
         </label>
       </div>
-      <ul ref={tree} role="tree" aria-labelledby={`${id}-label`} className="foli-outline-tree">
+      <div ref={tree} role="tree" aria-labelledby={`${id}-label`} className="foli-outline-tree">
         {visible.map((i, n) => {
           const item = items[i] as OutlineItem;
           const open = holds(i) ? !collapsed.has(item.pos) : undefined;
           return (
             // biome-ignore lint/a11y/useKeyWithClickEvents: the tree's keys are on each item (onKeyDown).
-            <li
+            <div
               key={item.pos}
               data-index={i}
               role="treeitem"
@@ -245,10 +245,10 @@ export function FoliOutline({
                 {open === undefined ? (item.level === null ? "◦" : "–") : open ? "⊖" : "⊕"}
               </span>
               {item.table ? `[${t("Table")}]` : item.text || " "}
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </section>
   );
 }
