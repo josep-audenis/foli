@@ -178,6 +178,29 @@ text, `statusBarMessages`), `className`. `FoliEditor`'s `statusBar` puts it unde
 It is a `role="group"` named "Status bar", not a live region: the count is not announced at
 each keystroke. Lines and the document's language are not shown (Foli does not keep `w:lang`).
 
+### `<FoliBackstage>`
+
+Word's File tab (37.3, [ADR-0020](decisions/ADR-0020-file-tab-exports-views.md)): a modal dialog
+over the page (`role="dialog"`, named "File"), Back and the entries on the left, the page of the
+one picked beside them. Info (the default page) edits the document's properties (Title, Subject,
+Author, Keywords, Comments, Category: `setDocumentProperties` when a box is left or Enter is
+pressed, one undo step each) and shows when it was made and last saved and by whom, and its
+statistics (pages from the view, words, characters, paragraphs: `countWords`); Save As lists the
+formats (`formats`, default `docx`, `pdf`, `html`, `markdown`, `text`), each HTML, Markdown and
+text one described by what this document would lose in it (`ExportResult.dropped`); Print is
+`FoliPrintPreview`. Foli reads and writes no file: New, Open, Save and Close call `onNew`,
+`onOpen`, `onSave`, `onClose` (each entry shown only when its hook is given) after the
+backstage closes, and a format picked calls `onSaveAs(format, exported)` with the
+`ExportResult` core made for HTML, Markdown and text (`exportOptions` says how: pictures'
+URLs, comments) and nothing for `.docx` and PDF, which the app makes (`exportDocx`,
+`exportPdf`). Props also: `editor`, `onBack` (required: Back, Escape and every entry that acts
+call it), `page` (the first one shown), `onPrint`, `resource`, `units` (as `FoliPrintPreview`'s),
+`messages` (by the English text, `backstageMessages` and `printPreviewMessages`), `className`.
+The focus goes to the page's entry when it opens; Tab stays inside; hidden in print.
+`FoliToolbar`'s `backstage` (with tabs; `FoliEditor`'s `toolbarProps.backstage`) draws Word's
+File button before the tabs (`.foli-ribbon-file`, KeyTip F, `aria-haspopup="dialog"`) that
+opens it and takes the focus back when it closes. `SaveFormat`: the five formats' names.
+
 ### `<FoliPrintPreview>`
 
 Word's Print pane (37.2): the pages as they print, one at a time (Previous page, Next page,
@@ -759,6 +782,16 @@ Documents are schema v5, Word's model with tables, pictures, stories, fields and
 - Schema v2, kept to read 0.2.0 documents and pasted HTML: `FoliDocumentV2`, `parseContentV2`,
   `migrateToV3(document)`, and its JSON types (`DocJSON`, `ParagraphJSON`, `HeadingJSON`,
   `TextJSON`…, with `MARK_TYPES`, `SIMPLE_MARK_TYPES`, `HEADING_LEVELS`, `ALIGNMENTS`).
+
+### Document properties
+
+37.3, schema 14. `documentProperties(state): DocumentPropertiesJSON` (empty when the document has
+none; the body's from a story's editor too) and `setDocumentProperties(changes): Command`: each
+given property set to its text, `""` or `null` taking it away, the others kept; one undo step,
+never a tracked change; false where nothing changes or for a value the document cannot hold.
+`DocumentPropertiesJSON`: `title`, `subject`, `creator` (Word's Author), `keywords`,
+`description` (Word's Comments), `category`, `lastModifiedBy`, `created`, `modified` (ISO 8601),
+as `docProps/core.xml` has them ([document-model.md](document-model.md#schema-v3-the-word-model)).
 
 ### HTML, Markdown and text export
 
@@ -1797,7 +1830,10 @@ Details (what import keeps, what export writes, limits): the
   upload; without them the export fails), `extensions` (the custom types: their `text(attrs)`
   is what a node's control shows), `asDocument` (a `.docm`, `.dotm` or `.dotx` written as a
   plain `.docx`: its main part a document's, its VBA project left out) and `dropped(parts)`
-  (the parts `asDocument` left out, to tell the user). Custom nodes and marks go out as content controls tagged
+  (the parts `asDocument` left out, to tell the user). The document's `properties` (schema 14)
+  are read from `docProps/core.xml` and written back into it where they changed (the rest of
+  the part as it was), or into a new part where the package has none; left out, the part stays
+  as it is. Custom nodes and marks go out as content controls tagged
   `foli:` and the type and attributes as JSON (ADR-0008): a node a plain text control, contents
   locked, showing its text (a block node one around a paragraph); each run of a mark a rich text
   control. A tag over 255 characters throws a `DocxError` naming the type. `importDocx` turns

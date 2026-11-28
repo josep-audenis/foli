@@ -6,6 +6,7 @@ export {
   type ControlJSON,
   checkControl,
   createDocument,
+  type DocumentPropertiesJSON,
   type FoliDocument,
   type FoliDocumentV3,
   type FoliDocumentV4,

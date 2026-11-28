@@ -271,6 +271,7 @@ export {
   setPictureRotation,
   setPictureSize,
 } from "./pictures.js";
+export { documentProperties, setDocumentProperties } from "./properties.js";
 export {
   acceptAllChanges,
   acceptChange,

@@ -9,6 +9,13 @@ export {
   useEditorState,
   useFoliEditor,
 } from "./editor.js";
+export {
+  type BackstageMessages,
+  backstageMessages,
+  FoliBackstage,
+  type FoliBackstageProps,
+  type SaveFormat,
+} from "./FoliBackstage.js";
 export { FoliCanvas, type FoliCanvasHandle, type FoliCanvasProps } from "./FoliCanvas.js";
 export {
   FoliComments,

@@ -9,6 +9,7 @@ import {
   commentOnly,
   createEditor,
   type Editor,
+  type ExportResult,
   type FoliDocument,
   insertControl,
   insertPicture,
@@ -37,6 +38,7 @@ import {
   type FoliRulerProps,
   FoliStatusBar,
   FoliToolbar,
+  type SaveFormat,
   useEditorState,
   wordRibbonTabs,
 } from "@folijs/react";
@@ -212,6 +214,40 @@ const showStatus = () => {
     <Ruler editor={editor} zoom={zoom} disabled={commenting} orientation="vertical" />,
   );
 };
+/** What a download saves: a file of `type` named `name`. */
+function download(name: string, type: string, data: BlobPart): void {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  // Revoked once the download has started (at once, Firefox and Safari may cancel it).
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Word's File tab (37.3): the playground's own New, Open, Save and Save As. */
+const backstageProps = () => ({
+  onNew: () => load(SAMPLE),
+  onOpen: () => (document.getElementById("file") as HTMLInputElement).click(),
+  onSave: () => (document.getElementById("save") as HTMLButtonElement).click(),
+  // No PDF here: `exportPdf` needs a headless browser (an app's server).
+  formats: ["docx", "html", "markdown", "text"] as const,
+  resource: (key: string) => images?.url(key),
+  onSaveAs: (format: SaveFormat, exported?: ExportResult) => {
+    if (format === "docx") (document.getElementById("save") as HTMLButtonElement).click();
+    else if (exported) {
+      const [extension, type] =
+        format === "html"
+          ? ["html", "text/html"]
+          : format === "markdown"
+            ? ["md", "text/markdown"]
+            : ["txt", "text/plain"];
+      download(`document.${extension}`, `${type};charset=utf-8`, exported.content);
+    }
+    window.foliEdit.lastSaveAs = { format, content: exported?.content ?? "" };
+  },
+});
+
 /**
  * The formatting toolbar for the current editor (a click puts the focus back in the document)
  * and the comments pane.
@@ -227,7 +263,9 @@ const showToolbar = () => {
         commentOnly={commenting}
         upload={upload}
         onClickCommand={() => view.focus()}
-        {...(ribbon ? { tabs: wordRibbonTabs, overflow: "menu" as const } : {})}
+        {...(ribbon
+          ? { tabs: wordRibbonTabs, overflow: "menu" as const, backstage: backstageProps() }
+          : {})}
       />
       {/* Word's Layout Options beside a selected picture or text box (33.4). */}
       <FoliLayoutOptions editor={editor} disabled={commenting} />
@@ -356,6 +394,8 @@ declare global {
       overridden: string[];
       /** Sets the zoom as the status bar does (the view, the status bar and the ruler). */
       zoom(zoom: number): void;
+      /** What the File tab's Save As gave last (37.3). */
+      lastSaveAs?: { format: string; content: string };
     };
   }
 }

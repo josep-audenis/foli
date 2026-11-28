@@ -18,6 +18,12 @@ import {
 } from "@folijs/core";
 import { backgroundXml, noBackground, withBackground } from "../background.js";
 import { customToWord } from "../custom.js";
+import {
+  CORE_PROPERTIES_REL,
+  CORE_PROPERTIES_TYPE,
+  newPropertiesXml,
+  withProperties,
+} from "../docprops.js";
 import { controlsUsed, packageStories } from "../import/index.js";
 import { child, isW, REL, W } from "../import/ooxml.js";
 import { noteIds } from "../import/stories.js";
@@ -725,6 +731,30 @@ async function intoPackage(
     );
   }
 
+  // The document's properties (37.3): left out, the package's core.xml stays as it is.
+  if (doc.properties) {
+    const rootRels = new Relationships(pkg.relationships("/"));
+    const name = pkg
+      .relationships("/")
+      .find((r) => r.type === CORE_PROPERTIES_REL && !r.external)?.partName;
+    if (name && pkg.part(name)) {
+      const { root, source } = pkg.xml(name);
+      const text = withProperties(source, root, doc.properties);
+      if (text !== source)
+        replace.set(name, encoder.encode(utf8Declaration(checkedPart(name, text))));
+    } else if (Object.keys(doc.properties).length) {
+      let partName = "/docProps/core.xml";
+      for (let n = 2; pkg.part(partName) || add.some((p) => p.name === partName); n++)
+        partName = `/docProps/core${n}.xml`;
+      add.push({
+        name: partName,
+        data: encoder.encode(newPropertiesXml(doc.properties)),
+        contentType: CORE_PROPERTIES_TYPE,
+      });
+      rootRels.add(CORE_PROPERTIES_REL, relative("/", partName), false);
+      writeRelationships("/", rootRels);
+    }
+  }
   if (rels.added.length) writeRelationships(mainName, rels);
   add.push(...media.added);
   return pkg.write(replace, add);
@@ -887,6 +917,15 @@ async function newPackage(
     text: rels.xml(undefined),
     contentType: CT.rels,
   });
+  // The document's properties (37.3) as the package's core properties.
+  const properties =
+    doc.properties && Object.keys(doc.properties).length ? doc.properties : undefined;
+  if (properties)
+    parts.push({
+      name: "/docProps/core.xml",
+      text: newPropertiesXml(properties),
+      contentType: CORE_PROPERTIES_TYPE,
+    });
   const overrides = [...parts, ...media.added]
     .filter((p) => p.contentType !== CT.rels)
     .map(
@@ -901,7 +940,7 @@ async function newPackage(
     ],
     [
       "_rels/.rels",
-      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>${properties ? `<Relationship Id="rId2" Type="${CORE_PROPERTIES_REL}" Target="docProps/core.xml"/>` : ""}</Relationships>`,
     ],
     ...parts.map((p): [string, string] => [p.name.slice(1), p.text]),
   ];

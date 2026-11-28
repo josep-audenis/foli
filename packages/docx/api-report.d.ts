@@ -19,6 +19,9 @@ export {};
 // custom.d.ts
 export {};
 
+// docprops.d.ts
+export {};
+
 // export/balance.d.ts
 export {};
 

@@ -108,10 +108,17 @@ and later (`w:compat`, `compatibilityMode` 15), so Word does not open it in comp
 With `asDocument`, a `.docm`, `.dotm` or `.dotx` is written as a plain `.docx`: its main part a
 document's and its VBA project (its data and signatures) left out, each part passed to `dropped`.
 
+**Properties.** `docProps/core.xml` (the package's core properties) is the document's
+`properties` (schema 14): title, subject, creator, keywords, description, category,
+lastModifiedBy, created and modified, an empty element read as none. Export writes an element
+whose text differs (emptied for none, added with its namespace where missing), the rest of the
+part byte for byte; a package without the part gets one, related from `_rels/.rels`. A document
+without `properties` leaves the part as it is.
+
 **Export** (`exportDocx(document, package?, options?)`) writes the parts the editor owns
 (`document.xml`, `styles.xml`, `numbering.xml`, `comments.xml`, `commentsExtended.xml`,
-relationships for new hyperlink targets, and `settings.xml` when `trackRevisions` or `settings`
-change it)
+relationships for new hyperlink targets, `settings.xml` when `trackRevisions` or `settings`
+change it, and `docProps/core.xml` when `properties` do)
 and copies every other part of the original package byte for byte (its compressed entry
 included). Within the parts it writes:
 

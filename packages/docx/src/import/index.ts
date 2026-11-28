@@ -1,5 +1,6 @@
 import {
   type ControlJSON,
+  type DocumentPropertiesJSON,
   type FoliDocument,
   parseDocument,
   type ResourceJSON,
@@ -9,6 +10,7 @@ import {
 } from "@folijs/core";
 import { readBackground } from "../background.js";
 import { customFromWord } from "../custom.js";
+import { CORE_PROPERTIES_REL, readProperties } from "../docprops.js";
 import {
   DocxError,
   type DocxPackage,
@@ -160,6 +162,17 @@ export function importPackage(pkg: DocxPackage): DocxImport {
   }
   const background = readBackground(main.root, main.source);
   if (background) settings = { ...settings, background };
+  // The package's core properties (37.3): a part Foli cannot read is kept, read as saying none.
+  let properties: DocumentPropertiesJSON | undefined;
+  try {
+    const name = pkg
+      .relationships("/")
+      .find((r) => r.type === CORE_PROPERTIES_REL && !r.external)?.partName;
+    const read = name && pkg.part(name) ? readProperties(pkg.xml(name).root) : {};
+    if (Object.keys(read).length) properties = read;
+  } catch (error) {
+    if (!(error instanceof DocxError)) throw error;
+  }
 
   let document: FoliDocument;
   try {
@@ -177,6 +190,7 @@ export function importPackage(pkg: DocxPackage): DocxImport {
         ...(resources.size ? { resources: Object.fromEntries(resources) } : {}),
         ...(Object.keys(stories).length ? { stories } : {}),
         ...(settings ? { settings } : {}),
+        ...(properties ? { properties } : {}),
         ...(usedControls.size
           ? {
               controls: Object.fromEntries([...controls].filter(([id]) => usedControls.has(id))),

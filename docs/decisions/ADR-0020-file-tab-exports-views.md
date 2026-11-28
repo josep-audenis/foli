@@ -13,12 +13,14 @@
 
 1. **The File tab is a `FoliBackstage` component an app fills.** Foli does not read or write
    files: New, Open, Save and Close call the hooks the app gives (`onNew`, `onOpen`, `onSave`,
-   `onClose`); Save As lists the formats and calls `onSaveAs(format)` with the bytes or text
-   Foli made (`.docx` by `@folijs/docx`, PDF by the app's `exportPdf`, HTML, Markdown and text
-   by core), so where they go stays the app's. Print and Info are built in. An entry whose hook
-   is missing is not shown; the app may add its own. `wordRibbonTabs` gets a File tab that opens
-   the backstage over the editor instead of showing groups; the backstage takes the focus (its
-   first entry) and gives it back where it was on Escape or Back.
+   `onClose`); Save As lists the formats and calls `onSaveAs(format, exported)`, with what core
+   made for HTML, Markdown and text (`ExportResult`; `.docx` and PDF are the app's to make with
+   `@folijs/docx` and `@folijs/pdf`, which `@folijs/react` does not depend on), so where they go
+   stays the app's. Print and Info are built in. An entry whose hook is missing is not shown.
+   A ribbon (`FoliToolbar` with tabs) given `backstage` draws Word's File button before its tab
+   list (a button with a popup, not a tab: it shows no groups) that opens the backstage over the
+   editor, a modal dialog; it takes the focus (its first entry) and gives it back to File on
+   Escape or Back. Built in 37.3.
 2. **HTML, Markdown and text export are `@folijs/core` serializers of the model**, with no DOM:
    `exportHtml(document, options)`, `exportMarkdown(document, options)` and
    `exportText(document, options)`, each returning `{ content, dropped }`. `dropped` lists, in a
@@ -60,9 +62,15 @@
    the arrows turn; "outline" the headings as a tree; "draft" one flow at the page's text width,
    no headers, footers or floats. Focus mode and full screen are the app's chrome (React), not a
    view.
-4. **Document properties (Info)** are decided with 37.3: `docProps/core.xml` is kept by the
-   package today; making title, author, subject and keywords editable is a model addition,
-   so a schema bump with its migration (as ADR-0017 to 0019).
+4. **Document properties (Info) are the envelope's `properties` (schema 14, 37.3)**: title,
+   subject, creator, keywords, description, category, lastModifiedBy, created and modified, as
+   `docProps/core.xml` has them; `setDocumentProperties` changes them through an `EnvelopeStep`
+   (one undo step, never tracked, shared with collaborators). Left out, a `.docx` keeps the
+   part it has, so a document saved before schema 14 exports as before (no earlier release kept
+   them in an `ext`: nothing to adopt). Given, export writes each modelled element that differs
+   into the part, the rest of it as it was, or adds the part (and its relationship) where the
+   package has none. A document that says 13 or less holding them is refused; Word's files,
+   which all have `core.xml`, import as 14.
 
 ## Options rejected
 

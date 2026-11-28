@@ -1985,3 +1985,173 @@
     display: none;
   }
 }
+
+/* Word's File tab (37.3): a button before the tabs, and the backstage it opens over the page. */
+.foli-ribbon-file {
+  align-self: stretch;
+  margin: 4px 0 0 8px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px 4px 0 0;
+  background: var(--foli-focus-ring);
+  color: #ffffff;
+  font:
+    14px / 1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.foli-ribbon-file:hover {
+  filter: brightness(1.1);
+}
+.foli-ribbon-file:focus-visible {
+  outline: 2px solid var(--foli-toolbar-color);
+  outline-offset: 2px;
+}
+.foli-backstage {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  background: var(--foli-toolbar-background);
+  color: var(--foli-toolbar-color);
+  font:
+    14px / 1.4 system-ui,
+    sans-serif;
+}
+.foli-backstage-nav {
+  flex: 0 0 12rem;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 0;
+  background: var(--foli-focus-ring);
+  color: #ffffff;
+}
+.foli-backstage-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.foli-backstage-nav button {
+  width: 100%;
+  padding: 10px 20px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.foli-backstage-nav button:hover,
+.foli-backstage-nav button[aria-current="page"] {
+  background: rgb(0 0 0 / 0.22);
+}
+.foli-backstage-nav button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+}
+.foli-backstage-back {
+  margin-bottom: 12px;
+}
+.foli-backstage-page {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 24px 32px;
+}
+.foli-backstage-page h2 {
+  margin: 0 0 16px;
+  font-size: 28px;
+  font-weight: 400;
+}
+.foli-backstage-page h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.foli-backstage-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+}
+.foli-backstage-columns > section {
+  flex: 1 1 18rem;
+}
+.foli-backstage-fields {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.foli-backstage-field {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.foli-backstage-field input,
+.foli-backstage-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--foli-dialog-input-height);
+  padding: 4px 8px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: var(--foli-dialog-radius);
+  background: var(--foli-page-background);
+  color: var(--foli-text-color);
+  font: inherit;
+}
+.foli-backstage-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.foli-backstage-list dd {
+  margin: 0;
+}
+.foli-backstage-formats {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.foli-backstage-format {
+  padding: 8px 16px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: var(--foli-dialog-radius);
+  background: var(--foli-toolbar-background);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.foli-backstage-format:hover {
+  background: var(--foli-toolbar-hover);
+}
+.foli-backstage-format:focus-visible,
+.foli-backstage-field input:focus-visible,
+.foli-backstage-field textarea:focus-visible {
+  outline: 2px solid var(--foli-focus-ring);
+  outline-offset: 1px;
+}
+.foli-backstage-loss {
+  margin: 4px 0 0;
+  opacity: 0.8;
+}
+.foli-backstage .foli-print-preview {
+  height: calc(100vh - 48px);
+}
+@media (forced-colors: active) {
+  .foli-ribbon-file,
+  .foli-backstage-nav {
+    border: 1px solid CanvasText;
+  }
+  .foli-backstage-nav button[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+/* The backstage is chrome: the document's pages print, not it. */
+@media print {
+  .foli-backstage {
+    display: none;
+  }
+}
