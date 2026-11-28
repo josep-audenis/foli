@@ -1673,8 +1673,11 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   flow as wide as the host (Web Layout: no pages, headers, footers or notes; the host gets
   `data-foli-layout="web"`); `"read"` (Read Mode) is read-only whatever `editable` says, the text
   in columns as high as `--foli-read-height` (default the window's less 160px), turned a screen
-  at a time by the arrows, Page Up, Page Down and Space, Home and End to the ends. `view.layout`
-  says which. A story's view (`paged: false`) has none.
+  at a time by the arrows (as they point), Page Up, Page Down and Space (in reading order), Home
+  and End to the ends; going to a place (find, the navigation pane, `reveal`) turns to its
+  screen, and a resize keeps a whole screen shown. `view.layout` says which. Without pages,
+  headers, footers and notes cannot be opened (Word switches to Print Layout for them; the app
+  does: `setViewLayout("print")`). A story's view (`paged: false`) has none.
 - Footnotes sit at the foot of their references' pages, endnotes after the text. Double click a
   note or its reference's number, or press Shift+Alt+N at the reference, to edit the note where it
   is (`view.openNote(id?)`); Shift+Alt+N goes back to the reference, Escape to where the caret was.

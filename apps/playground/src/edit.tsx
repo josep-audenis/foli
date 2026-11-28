@@ -160,19 +160,28 @@ const makeView = () =>
     editable: !commenting,
     onZoom,
     layout: viewLayout(editor.state),
+    zoom,
     ...(images ? { resource: images.url } : {}),
   });
 let view = makeView();
 /** Another layout asked for (`setViewLayout`): another view, the focus kept where it was. */
-const followLayout = () =>
-  editor.subscribe((state) => {
-    if (viewLayout(state) === view.layout) return;
-    const focused = host.contains(document.activeElement);
-    view.destroy();
-    view = makeView();
-    if (focused) view.focus();
+const followLayout = () => {
+  // Destroying a view with a story open tells the editor's listeners (this one too): not again.
+  let switching = false;
+  return editor.subscribe((state) => {
+    if (switching || viewLayout(state) === view.layout) return;
+    switching = true;
+    try {
+      const focused = host.contains(document.activeElement);
+      view.destroy();
+      view = makeView();
+      if (focused) view.focus();
+    } finally {
+      switching = false;
+    }
     showStatus();
   });
+};
 let unfollow = followLayout();
 const toolbar = createRoot(document.getElementById("toolbar") as HTMLElement);
 const commentsPane = createRoot(document.getElementById("comments") as HTMLElement);

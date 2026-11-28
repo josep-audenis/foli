@@ -302,8 +302,9 @@ export interface EditorViewOptions {
   /**
    * Word's view of the body (37.4, ADR-0020): `"print"` (the default) its pages; `"web"` (Web
    * Layout) one flow at the width of the view's element, without pages, headers, footers or
-   * notes; `"read"` (Read Mode) read-only, the text in columns as high as the element, the arrow
-   * keys, Page Up and Page Down turning a screen. Set when the view is made: for another one,
+   * notes; `"read"` (Read Mode) read-only whatever `editable` says, the text in columns as high
+   * as `--foli-read-height` (default the window's less 160px), the arrow keys, Page Up, Page Down
+   * and Space turning a screen, going to a place turning to its screen. Set when the view is made: for another one,
    * make another view on the same editor (its document, history and selection go on). A story's
    * view (`paged: false`) has none.
    */
@@ -342,7 +343,7 @@ const PLACEHOLDER_ATTR = "data-foli-placeholder";
 /** On the host: the layout it shows the body in, when not the pages (37.4). */
 const LAYOUT_ATTR = "data-foli-layout";
 /** Word's views of the body (37.4): Web Layout one flow, Read Mode columns of the screen's height. */
-const LAYOUT_STYLES = `[${LAYOUT_ATTR}=web]>.foli-story-flow{box-sizing:border-box;width:100%;padding:16px 24px}[${LAYOUT_ATTR}=read]>.foli-story-flow{box-sizing:border-box;width:100%;height:var(--foli-read-height,calc(100vh - 160px));padding:24px 32px;column-width:30em;column-gap:64px;column-fill:auto;overflow:hidden}@media print{[${LAYOUT_ATTR}=read]>.foli-story-flow{height:auto;columns:auto;overflow:visible}}`;
+const LAYOUT_STYLES = `[${LAYOUT_ATTR}=web]>.foli-story-flow{box-sizing:border-box;width:100%;padding:16px 24px}[${LAYOUT_ATTR}=read]>.foli-story-flow{box-sizing:border-box;width:auto;height:var(--foli-read-height,calc(100vh - 160px));margin:0 32px;padding:24px 0;column-width:30em;column-gap:64px;column-fill:auto;overflow:hidden}@media print{[${LAYOUT_ATTR}=read]>.foli-story-flow{height:auto;columns:auto;overflow:visible}}`;
 /** On the span of a selected picture (it holds the resize handle). */
 const PICTURE_SELECTED_ATTR = "data-foli-picture-selected";
 /** Shapes drawn from corner to corner: Shift turns them by 45° (34.3). */
@@ -929,6 +930,8 @@ export class EditorView {
     this.story = options.paged === false;
     this.layout = this.story ? "print" : (options.layout ?? "print");
     this.paged = !this.story && this.layout === "print";
+    // Read Mode reads, `editable` given or not.
+    this.editable = this.layout !== "read";
     this.noteMark = options.noteMark;
     const view = this;
     this.controlChrome = new ControlChrome({
@@ -972,6 +975,8 @@ export class EditorView {
       host.setAttribute(LAYOUT_ATTR, this.layout);
       injectStyles(host);
     }
+    if (this.layout === "read")
+      host.ownerDocument.defaultView?.addEventListener("resize", this.onReadResize);
     this.addedTabIndex = !host.hasAttribute("tabindex");
     if (this.addedTabIndex) host.tabIndex = 0;
     // Spaces typed into the model must stay visible and caret-addressable.
@@ -1137,6 +1142,7 @@ export class EditorView {
     this.endShapeGesture();
     this.endResize();
     host.ownerDocument.removeEventListener("selectionchange", this.onSelectionChange);
+    host.ownerDocument.defaultView?.removeEventListener("resize", this.onReadResize);
     const owned = [
       CELLS_ATTR,
       "contenteditable",
@@ -1332,7 +1338,7 @@ export class EditorView {
           ? (node as Element)
           : node.parentElement;
     const rect = range.getClientRects?.()[0] ?? element?.getBoundingClientRect();
-    if (rect) scrollRectIntoView(this.host, rect);
+    if (rect) scrollRectIntoView(this.host, this.showColumn(rect));
   }
 
   /**
@@ -2157,32 +2163,80 @@ export class EditorView {
     print: () => view.print(),
   }))(this);
 
+  /** Read Mode's flow, the width of a screen of its columns and its direction (1, or -1 RTL). */
+  private readFlow(): { flow: HTMLElement; step: number; dir: 1 | -1 } | null {
+    const flow = this.layout === "read" ? this.pages[0] : undefined;
+    const win = this.host.ownerDocument.defaultView;
+    if (!flow || !win) return null;
+    const style = win.getComputedStyle(flow);
+    // The next screen starts a column gap after this one ends (the flow has no inline padding).
+    const step = flow.clientWidth + (Number.parseFloat(style.columnGap) || 0);
+    return { flow, step, dir: style.direction === "rtl" ? -1 : 1 };
+  }
+
+  /** Read Mode: the flow turned to screen `index` (from the start, in reading order), kept in range. */
+  private turnTo(index: number): void {
+    const read = this.readFlow();
+    if (!read) return;
+    const { flow, step, dir } = read;
+    const last = Math.max(0, Math.ceil((flow.scrollWidth - flow.clientWidth) / step - 0.01));
+    flow.scrollLeft = dir * Math.min(last, Math.max(0, index)) * step;
+  }
+
+  /** Read Mode: the screen shown now, from the start (rounded: a resize may have moved it). */
+  private screenShown(): number {
+    const read = this.readFlow();
+    return read ? Math.round((read.dir * read.flow.scrollLeft) / read.step) : 0;
+  }
+
   /**
-   * Read Mode's keys (37.4): the arrows, Page Up and Page Down, Space turn the columns a screen
-   * at a time, Home and End to the start and the end. Whether the key turned.
+   * Read Mode: turns to the screen holding `rect` (a place on the page, as the browser drew it in
+   * its column), and gives where it now is. Elsewhere, `rect` as it is.
+   */
+  private showColumn(rect: DOMRect): Pick<DOMRect, "top" | "bottom"> {
+    const read = this.readFlow();
+    if (!read) return rect;
+    const { flow, step, dir } = read;
+    const box = flow.getBoundingClientRect();
+    const offset = dir > 0 ? rect.left - box.left : box.right - rect.right;
+    const at = Math.floor((offset + dir * flow.scrollLeft) / step);
+    this.turnTo(at);
+    return rect;
+  }
+
+  /** Read Mode keeps a whole screen shown when the window's size changes. */
+  private onReadResize = (): void => {
+    this.turnTo(this.screenShown());
+  };
+
+  /**
+   * Read Mode's keys (37.4): the arrows (as they point), Page Up and Page Down, Space and
+   * Shift+Space (in reading order) turn the columns a screen at a time, Home and End to the start
+   * and the end. Shift with the others extends a selection, as anywhere. Whether the key turned.
    */
   private turnPage(event: KeyboardEvent): boolean {
     if (event.ctrlKey || event.metaKey || event.altKey) return false;
-    const flow = this.pages[0];
-    if (!flow) return false;
-    const rtl = getComputedStyle(flow).direction === "rtl" ? -1 : 1;
-    const step = flow.clientWidth;
+    if (event.shiftKey && event.key !== " ") return false;
+    const read = this.readFlow();
+    if (!read) return false;
+    const { dir } = read;
+    // Physical keys go as they point; the others in reading order (backwards in RTL screens).
     const by: Record<string, number> = {
-      ArrowRight: rtl,
+      ArrowRight: dir,
+      ArrowLeft: -dir,
       ArrowDown: 1,
       PageDown: 1,
       " ": event.shiftKey ? -1 : 1,
-      ArrowLeft: -rtl,
       ArrowUp: -1,
       PageUp: -1,
     };
     if (event.key === "Home" || event.key === "End") {
-      flow.scrollLeft = event.key === "Home" ? 0 : rtl * flow.scrollWidth;
+      this.turnTo(event.key === "Home" ? 0 : Number.MAX_SAFE_INTEGER);
       return true;
     }
     const turn = by[event.key];
     if (turn === undefined) return false;
-    flow.scrollLeft += turn * step;
+    this.turnTo(this.screenShown() + turn);
     return true;
   }
 
@@ -2750,8 +2804,13 @@ export class EditorView {
       rect = (node instanceof Element ? node : node.parentElement)?.getBoundingClientRect();
     }
     // With room around it: a panel may float over the top of the window.
-    if (rect)
-      scrollRectIntoView(this.host, { top: rect.top - REVEAL_ABOVE, bottom: rect.bottom + below });
+    if (rect) {
+      const shown = this.showColumn(rect);
+      scrollRectIntoView(this.host, {
+        top: shown.top - REVEAL_ABOVE,
+        bottom: shown.bottom + below,
+      });
+    }
   }
 
   /** Opens story `id` where a page shows it, leaving the focus where it is. */
@@ -2809,7 +2868,7 @@ export class EditorView {
       }
     }
     if (focus) this.focus();
-    scrollRectIntoView(this.host, element.getBoundingClientRect());
+    scrollRectIntoView(this.host, this.showColumn(element.getBoundingClientRect()));
     return true;
   }
 
@@ -2935,8 +2994,8 @@ export class EditorView {
    */
   updateFields(options: UpdateFieldsOptions = {}, editor: Editor = this.editor): FieldsReport {
     // A story's view has no pages: the view of the body has.
-    const main = this.regions ? null : this.editor.storyView;
-    if (main) return main.updateFields(options, editor);
+    const main = this.story ? this.editor.storyView : null;
+    if (main && main !== this.stories) return main.updateFields(options, editor);
     if (this.composing) this.onCompositionEnd();
     const report = updateFields(editor, { ...options, layout: this.fieldLayout() });
     const { only } = options;

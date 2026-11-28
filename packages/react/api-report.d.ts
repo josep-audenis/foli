@@ -93,8 +93,8 @@ export interface FoliCanvasProps {
     onZoomChange?: ((zoom: number) => void) | undefined;
     /**
      * Word's view of the document (37.4): `"print"` its pages, `"web"` one flow at the canvas's
-     * width, `"read"` Read Mode. Default: the editor's (`viewLayout`, which the View tab and
-     * `setViewLayout` set). Another layout is another view on the same editor: the document, undo
+     * width, `"read"` Read Mode. Default: the editor's (`viewLayout`, which `setViewLayout`
+     * sets). Another layout is another view on the same editor: the document, undo
      * and the selection go on, and the focus stays in the document if it was there.
      */
     layout?: ViewLayout | undefined;

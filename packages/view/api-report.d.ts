@@ -168,8 +168,9 @@ export interface EditorViewOptions {
     /**
      * Word's view of the body (37.4, ADR-0020): `"print"` (the default) its pages; `"web"` (Web
      * Layout) one flow at the width of the view's element, without pages, headers, footers or
-     * notes; `"read"` (Read Mode) read-only, the text in columns as high as the element, the arrow
-     * keys, Page Up and Page Down turning a screen. Set when the view is made: for another one,
+     * notes; `"read"` (Read Mode) read-only whatever `editable` says, the text in columns as high
+     * as `--foli-read-height` (default the window's less 160px), the arrow keys, Page Up, Page Down
+     * and Space turning a screen, going to a place turning to its screen. Set when the view is made: for another one,
      * make another view on the same editor (its document, history and selection go on). A story's
      * view (`paged: false`) has none.
      */
@@ -460,9 +461,23 @@ export declare class EditorView {
     private afterPlace;
     /** What the toolbar and code open stories through (`Editor.storyView`). */
     private readonly stories;
+    /** Read Mode's flow, the width of a screen of its columns and its direction (1, or -1 RTL). */
+    private readFlow;
+    /** Read Mode: the flow turned to screen `index` (from the start, in reading order), kept in range. */
+    private turnTo;
+    /** Read Mode: the screen shown now, from the start (rounded: a resize may have moved it). */
+    private screenShown;
     /**
-     * Read Mode's keys (37.4): the arrows, Page Up and Page Down, Space turn the columns a screen
-     * at a time, Home and End to the start and the end. Whether the key turned.
+     * Read Mode: turns to the screen holding `rect` (a place on the page, as the browser drew it in
+     * its column), and gives where it now is. Elsewhere, `rect` as it is.
+     */
+    private showColumn;
+    /** Read Mode keeps a whole screen shown when the window's size changes. */
+    private onReadResize;
+    /**
+     * Read Mode's keys (37.4): the arrows (as they point), Page Up and Page Down, Space and
+     * Shift+Space (in reading order) turn the columns a screen at a time, Home and End to the start
+     * and the end. Shift with the others extends a selection, as anywhere. Whether the key turned.
      */
     private turnPage;
     /** Makes this view the one `Editor.storyView` speaks for, telling listeners if it was not. */

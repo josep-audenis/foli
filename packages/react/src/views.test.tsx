@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createDocument, createEditor, setViewLayout, undoDepth, viewLayout } from "@folijs/core";
+import { EditorView } from "@folijs/view";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FoliCanvas } from "./index.js";
@@ -19,6 +20,22 @@ describe("views (37.4)", () => {
     expect(viewLayout(editor.state)).toBe("web");
     expect(editor.run(setViewLayout("web"))).toBe(false);
     expect(undoDepth(editor.state)).toBe(0);
+  });
+
+  it("Read Mode reads without being told; Web Layout's view updates fields itself", () => {
+    const editor = createEditor({ document: doc });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const read = new EditorView(host, editor, { layout: "read" });
+    expect(host.getAttribute("contenteditable")).toBe("false");
+    expect(read.layout).toBe("read");
+    read.destroy();
+    expect(host.getAttribute("data-foli-layout")).toBeNull();
+    const web = new EditorView(host, editor, { layout: "web" });
+    expect(editor.storyView).not.toBeNull();
+    expect(() => editor.storyView?.updateFields()).not.toThrow();
+    web.destroy();
+    host.remove();
   });
 
   it("make another view on the same editor: its document, history and selection go on", () => {

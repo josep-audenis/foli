@@ -112,3 +112,65 @@ test("Read Mode: read-only columns the keys turn; back to the pages at the caret
   expect(await head(page)).toBe(caret);
   await expect(editor(page)).toBeFocused();
 });
+
+test("fields update and the story open closes when the layout changes", async ({ page }) => {
+  await open(page);
+  await editor(page).click();
+  // F9 (update fields) in Web Layout: the view of the body updates them.
+  await layout(page, "web");
+  await editor(page).focus();
+  await page.keyboard.press("F9");
+  await layout(page, "print");
+  // A note open on its page: switching makes one view again, not two.
+  await page.evaluate(() => {
+    const { editor } = window.foliEdit;
+    editor.commands.selectAll();
+  });
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Control+Alt+f");
+  await expect.poll(() => page.evaluate(() => !!window.foliEdit.editor.storyView?.open)).toBe(true);
+  await layout(page, "web");
+  await expect(page.locator("#editor > .foli-story-flow")).toHaveCount(1);
+  await layout(page, "print");
+  await expect(page.locator("#editor .foli-page").first()).toBeVisible();
+});
+
+test("Read Mode: going to a place turns to its screen; Shift with the arrows selects", async ({
+  page,
+}) => {
+  await open(page);
+  await layout(page, "read");
+  const scroll = () =>
+    page.evaluate(
+      () => (document.querySelector("#editor > .foli-story-flow") as HTMLElement).scrollLeft,
+    );
+  // The last paragraph, revealed: its screen turns into view.
+  const shown = await page.evaluate(() => {
+    const { editor } = window.foliEdit;
+    const end = editor.state.doc.content.size - 2;
+    return editor.storyView?.reveal({ story: null, from: end, to: end });
+  });
+  expect(shown).toBe(true);
+  await expect.poll(scroll).toBeGreaterThan(0);
+  const step = await page.evaluate(() => {
+    const flow = document.querySelector("#editor > .foli-story-flow") as HTMLElement;
+    return flow.clientWidth + Number.parseFloat(getComputedStyle(flow).columnGap);
+  });
+  // A whole screen: a multiple of the step.
+  expect((await scroll()) % step).toBeLessThan(2);
+  await editor(page).focus();
+  await page.keyboard.press("Home");
+  await expect.poll(scroll).toBe(0);
+  const before = await page.evaluate(() => window.foliEdit.editor.state.selection.empty);
+  expect(before).toBe(true);
+  // Not a turn: the browser's (it extends a selection where it can).
+  await page.evaluate(() => {
+    window.addEventListener("keydown", (event) => {
+      (window as unknown as { kept: boolean }).kept = !event.defaultPrevented;
+    });
+  });
+  await page.keyboard.press("Shift+ArrowLeft");
+  expect(await page.evaluate(() => (window as unknown as { kept: boolean }).kept)).toBe(true);
+  await page.keyboard.press("ArrowRight");
+  expect(await page.evaluate(() => (window as unknown as { kept: boolean }).kept)).toBe(false);
+});
