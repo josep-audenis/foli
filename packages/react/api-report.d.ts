@@ -1000,7 +1000,6 @@ export {};
 export {};
 
 // ViewTab.d.ts
-import type { ToolbarCustomProps } from "./FoliToolbar.js";
 /**
  * The zoom the View tab's Zoom group sets (`FoliToolbarProps.zoom`): the pages' zoom now, how to
  * change it, and the zoom that fits a page's width or the whole page (`FoliCanvasHandle.fitZoom`).
@@ -1010,13 +1009,6 @@ export interface ToolbarZoom {
     readonly onChange: (zoom: number) => void;
     readonly fit?: ((kind: "width" | "page") => number) | undefined;
 }
-/** View ▸ Full Screen: the page full screen (the browser's), or back. */
-export declare function FullScreenButton(props: ToolbarCustomProps): import("react").JSX.Element;
-/** View ▸ Zoom ▸ 100%. */
-export declare function ZoomFullButton(props: ToolbarCustomProps): import("react").JSX.Element;
-export declare const OnePageButton: (props: ToolbarCustomProps) => import("react").JSX.Element;
-export declare const MultiplePagesButton: (props: ToolbarCustomProps) => import("react").JSX.Element;
-export declare const PageWidthButton: (props: ToolbarCustomProps) => import("react").JSX.Element;
 
 // WordDialogs.d.ts
 /**
@@ -1130,6 +1122,7 @@ export { defaultToolbarItems, defaultToolbarTabs, FoliToolbar, type FoliToolbarP
 export { toolbarIcons } from "./icons.js";
 export { type ToolbarMessage, type ToolbarMessages, toolbarMessages } from "./messages.js";
 export type { LengthUnit } from "./units.js";
+export type { ToolbarZoom } from "./ViewTab.js";
 
 // localFonts.d.ts
 export {};

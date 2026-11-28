@@ -97,3 +97,4 @@ export {
 export { toolbarIcons } from "./icons.js";
 export { type ToolbarMessage, type ToolbarMessages, toolbarMessages } from "./messages.js";
 export type { LengthUnit } from "./units.js";
+export type { ToolbarZoom } from "./ViewTab.js";

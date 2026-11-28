@@ -76,7 +76,7 @@ function useFullScreen(): boolean {
   return on;
 }
 
-/** View ▸ Full Screen: the page full screen (the browser's), or back. */
+/** View ▸ Full Screen: the page full screen (the browser's), or back. @internal */
 export function FullScreenButton(props: ToolbarCustomProps) {
   const on = useFullScreen();
   const can = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
@@ -95,7 +95,7 @@ export function FullScreenButton(props: ToolbarCustomProps) {
   );
 }
 
-/** View ▸ Zoom ▸ 100%. */
+/** View ▸ Zoom ▸ 100%. @internal */
 export function ZoomFullButton(props: ToolbarCustomProps) {
   const zoom = useContext(ZoomContext);
   return (
@@ -143,12 +143,15 @@ function ZoomFitButton({
   );
 }
 
+/** @internal */
 export const OnePageButton = (props: ToolbarCustomProps) => (
   <ZoomFitButton props={props} kind="page" />
 );
+/** @internal */
 export const MultiplePagesButton = (props: ToolbarCustomProps) => (
   <ZoomFitButton props={props} kind="multiple" />
 );
+/** @internal */
 export const PageWidthButton = (props: ToolbarCustomProps) => (
   <ZoomFitButton props={props} kind="width" />
 );
