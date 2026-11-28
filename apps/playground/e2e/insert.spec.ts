@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 async function open(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/edit.html");
   await page.waitForFunction(() => "foliEdit" in window);
   await page.evaluate(() => document.fonts.ready);
