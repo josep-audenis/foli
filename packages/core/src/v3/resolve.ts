@@ -96,6 +96,10 @@ export interface ListMarker {
   /** The definition counted: instances sharing one go on from each other. */
   abstract: number;
   level: number;
+  /** The level's counter at this paragraph (what its own `%n` shows). */
+  value: number;
+  /** The level's number format (`decimal`, `bullet`, `lowerRoman`…). */
+  format: string;
 }
 
 const TOGGLES = [
@@ -932,6 +936,8 @@ export class Resolver {
         instance: instance.id,
         abstract: abstract.id,
         level: index,
+        value: levels[index] ?? startOf(index),
+        format: level.format ?? "decimal",
       };
     });
   }

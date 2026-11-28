@@ -48,7 +48,7 @@ place that says what is in progress; check it before starting work.
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 37 File tab & views           | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
+| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1 in review                                                                                                                                                                                |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5124,9 +5124,20 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
 
 ### Tasks
 
-- [ ] 37.1 Decisions; `exportHtml(document)`, `exportMarkdown(document)`, `exportText(document)`
+- [x] 37.1 Decisions; `exportHtml(document)`, `exportMarkdown(document)`, `exportText(document)`
   with tests on the corpus (headings, lists, tables, links, pictures as data URLs or the app's
   URLs, comments and tracked changes dropped or shown as the app asks).
+  Built ([ADR-0020](decisions/ADR-0020-file-tab-exports-views.md)): the decisions as proposed
+  (`FoliBackstage` filled through the app's hooks, core serializers, views as a `layout` view
+  option; document properties decided with 37.3). Core's `exportHtml`, `exportMarkdown` and
+  `exportText` (`packages/core/src/export/`: one walk of the model into headings, paragraphs,
+  lists, tables, notes and comments, then a writer per format) return `{ content, dropped }`,
+  `dropped` naming what the format could not hold (`ExportLoss`). Lists nest by their indent;
+  numbers a list cannot show ("1.2", "(a)") are the paragraph's text; tracked changes final,
+  original or (HTML) shown; comments on request; pictures from the resource's or the app's URL
+  (`picture`); fields as results; text boxes' text after their paragraph; equations as their
+  characters. `export.test.ts` (core) and `exports.test.ts` (docx, the corpus: 01, 02, 04, 06,
+  07, 11, 13 and the rest exported in every format).
 - [ ] 37.2 Print preview and Print: the pages as printed beside print settings (pages, copies
   are the browser's), through `view.print()`.
 - [ ] 37.3 `FoliBackstage`: New, Open, Save, Save As (docx, PDF, HTML, Markdown, text), Print,

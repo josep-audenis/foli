@@ -38,15 +38,134 @@ export declare const DEFAULT_SETTINGS: DocumentSettings;
 /** Parses untrusted content JSON into a `doc` node of schema v2. */
 export declare function parseContentV2(value: unknown, path?: string): Node;
 
+// export/html.d.ts
+/** A document as an HTML page (37.1, ADR-0020): semantic markup, no styles but alignment. */
+import type { FoliDocument } from "../v3/document.js";
+import { type ExportResult, type HtmlExportOptions } from "./walk.js";
+/**
+ * The document as an HTML page: headings `h1`–`h6` (Word's outline levels), paragraphs with
+ * their alignment, lists (`ul`, `ol` with their start and letter or roman type), tables (header
+ * rows, merged cells), links and bookmarks, bold, italic, underline, strikethrough, superscript,
+ * subscript and highlight, line and page breaks, pictures (`picture` gives their URLs),
+ * footnotes and endnotes after the text, and comments and tracked changes as `options` asks.
+ * `dropped` lists what the document held that the page cannot. No DOM.
+ */
+export declare function exportHtml(document: FoliDocument, options?: HtmlExportOptions): ExportResult;
+
+// export/index.d.ts
+export { exportHtml } from "./html.js";
+export { exportMarkdown } from "./markdown.js";
+export { exportText } from "./text.js";
+export { type ExportLoss, type ExportOptions, type ExportResult, type HtmlExportOptions, } from "./walk.js";
+
+// export/markdown.d.ts
+/**
+ * A document as Markdown (37.1, ADR-0020): CommonMark with GitHub's tables, strikethrough and
+ * footnotes, and no raw HTML, so it can be shown with HTML turned off.
+ */
+import type { FoliDocument } from "../v3/document.js";
+import { type ExportOptions, type ExportResult } from "./walk.js";
+/**
+ * The document as Markdown: headings (`#`, Word's outline levels 1–6), paragraphs, lists
+ * (`-` and numbered, nested by level), tables (GitHub's, the first row as the header), links,
+ * bold, italic, strikethrough, line breaks, pictures (`picture` gives their URLs), footnotes
+ * and endnotes (`[^1]`) and, with `comments`, comments as notes too. `dropped` lists what the
+ * document held that Markdown cannot: alignment, underline, superscript, subscript and
+ * highlight among the formatting.
+ */
+export declare function exportMarkdown(document: FoliDocument, options?: ExportOptions): ExportResult;
+
+// export/text.d.ts
+/** A document as plain text (37.1, ADR-0020), as Word's Plain Text save writes it. */
+import type { FoliDocument } from "../v3/document.js";
+import { type ExportOptions, type ExportResult } from "./walk.js";
+/**
+ * The document as plain text: a line per paragraph (a line break starts another), list numbers
+ * and bullets as Word shows them, a table's cells parted by tabs and its rows by lines,
+ * footnotes and endnotes (`[1]` where each is) and, with `comments`, comments after the text.
+ * `dropped` lists what the document held beyond text: formatting, headings and alignment
+ * among it, pictures, link targets.
+ */
+export declare function exportText(document: FoliDocument, options?: ExportOptions): ExportResult;
+
+// export/walk.d.ts
+import { type ResourceJSON } from "../v3/document.js";
+import type { ParseOptions } from "../v3/extensions.js";
+/** What an export left out because its format cannot hold it, or the options said so. */
+export type ExportLoss = 
+/** The look the format has no way to show: fonts, sizes, colors, borders, shading… */
+"formatting"
+/** Headers and footers (and what they hold, a watermark included). */
+ | "headersFooters"
+/** Pictures without a URL to show them from (`picture`), or every picture (plain text). */
+ | "pictures"
+/** Where floating pictures, text boxes and shapes sit, and shapes' drawings: their text is kept. */
+ | "drawings"
+/** Equations, written as their characters. */
+ | "equations"
+/** Comments (shown only with `comments: true`; every comment's thread and state). */
+ | "comments"
+/** Tracked changes, shown as `changes` says: who made them and when. */
+ | "trackedChanges"
+/** Fields' codes (their results are kept as text). */
+ | "fields"
+/** Content controls' properties (their content is kept). */
+ | "contentControls"
+/** Page and column breaks. */
+ | "breaks"
+/** Bookmarks, and links to them. */
+ | "bookmarks"
+/** Link targets: unsafe ones (`javascript:`…) everywhere, every one in plain text. */
+ | "links"
+/** Merged cells, nested tables and cells' several paragraphs, as the format can't hold them. */
+ | "tableLayout"
+/** Hidden text (Word's Hidden font effect). */
+ | "hiddenText"
+/** Content Foli keeps as Word wrote it without modelling it (charts, SmartArt…): its text is kept. */
+ | "unsupported"
+/** The app's custom nodes (ADR-0008): their text is kept. */
+ | "custom";
+export interface ExportOptions extends ParseOptions {
+    /**
+     * Tracked changes: `"final"` (default) as if all were accepted, `"original"` as if all were
+     * rejected.
+     */
+    changes?: "final" | "original" | undefined;
+    /** The comments, listed after the text with a reference where each is (default: left out). */
+    comments?: boolean | undefined;
+    /**
+     * The URL a picture is shown from (`key` in the document's `resources`): the app's, or a
+     * `data:` URL. Undefined: the resource's own `url` or `data`; null or "": none (the picture is
+     * left out). A `.docx`'s images have neither of their own (`packageImages` in `@folijs/docx`).
+     */
+    picture?: ((key: string, resource: ResourceJSON) => string | null | undefined) | undefined;
+}
+export interface HtmlExportOptions extends Omit<ExportOptions, "changes"> {
+    /** As `ExportOptions.changes`, or `"shown"`: insertions in `<ins>`, deletions in `<del>`. */
+    changes?: "final" | "original" | "shown" | undefined;
+    /** The page's `<title>`; default: the first heading's text. */
+    title?: string | undefined;
+}
+/** An export's text and what it left out. */
+export interface ExportResult {
+    content: string;
+    /** What the document held that the export left out, in a fixed order; empty when nothing. */
+    dropped: ExportLoss[];
+}
+/** Symbol and Wingdings bullets (`w:lvlText`, private-use code points) as Unicode. */
+export declare const SYMBOL_BULLETS: Readonly<Record<string, string>>;
+
 // index.d.ts
 export { DEFAULT_SETTINGS, type DocumentSettings, type FoliDocumentV2, PAGE_SIZES, type PageMargins, type PageSize, parseContentV2, } from "./document.js";
 export { type AttributeSpec, type AttributeSpecs, type Attrs, ContentMatch, FoliDocumentError, Fragment, Mark, type MarkJSON, type MarkSpec, MarkType, Node, type NodeJSON, NodeRange, type NodeSpec, NodeType, ReplaceError, ResolvedPos, Schema, type SchemaSpec, Slice, type SliceJSON, TextNode, } from "./model/index.js";
 export { ALIGNMENTS, type Alignment, type BlockJSON, type BulletListJSON, type ColorMarkJSON, type DocJSON, type HardBreakJSON, HEADING_LEVELS, type HeadingJSON, type HeadingLevel, type HorizontalRuleJSON, type InlineJSON, isColor, isSafeHref, type LinkMarkJSON, type ListItemJSON, MARK_TYPES, type MarkName, type MarkNameJSON, type OrderedListJSON, type PageBreakJSON, type ParagraphJSON, SAFE_LINK_PROTOCOLS, SIMPLE_MARK_TYPES, type SimpleMarkJSON, type SimpleMarkName, type TextJSON, } from "./schema.js";
+export { type ExportLoss, type ExportOptions, type ExportResult, exportHtml, exportMarkdown, exportText, type HtmlExportOptions, } from "./export/index.js";
 export { AllSelection, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignObject, arrowAcrossLeaf, autoFitTable, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, clearFormatting, closeHistory, collab, colorAt, columnAt, commentAnchors, commentMentions, commentOnly, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentTarget, deleteAllComments, deleteBackward, deleteBookmark, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteTable, dialogRequest, distributeColumns, distributeRows, documentOutline, documentSections, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindMatch, type FindOptions, type FoliCommands, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingMarksShown, getVersion, goTo, goToCell, goToCellVertically, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, type LineRule, type ListKind, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listBookmarks, listKeymap, listKindAt, marksAt, mentionText, mergeCells, moveObject, type NavigationRequest, type NewPicture, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, nextChange, nextChangeWrapping, nextFontSize, nextMatch, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PictureCrop, Plugin, PluginKey, type PluginSpec, type Presence, type PresenceMessage, pageColorOf, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, type ReceivedBroadcast, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removePresence, removeSectionBreak, renameBookmark, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestsLinkEditor, resizeTable, resolveComment, revealSelection, rulerShown, runFormatAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, Selection, type SelectionJSON, type SendableSteps, type ShapeLook, type StorySide, type StoryVariant, type StoryView, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedObject, selectedPicture, selectedTextBox, sendableSteps, sequenceName, setAlign, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setColumnWidth, setControlProperties, setControlValue, setDifferentEvenPages, setDifferentFirstPage, setEquation, setFontFamily, setFontSize, setHighlight, setIndent, setLineSpacing, setLink, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setSectionSetup, setShapeAdjust, setShapeLook, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setWatermark, sinkListItem, splitBlock, splitCell, splitListItem, stepFontSize, stopFormatPainter, storyOfSection, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, textDirectionAt, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, UNDERLINE_STYLES, type UpdateFieldsOptions, underlineAt, undo, undoDepth, untracked, updateFields, type VerticalAlign, verticalAlignAt, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
 export { AddMarkStep, canJoin, canSplit, findWrapping, liftTarget, type Mappable, Mapping, type MapResult, NodeMarkupBatchStep, NodeMarkupStep, type NodeTypeWithAttrs, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Step, type StepJSON, StepMap, type StepParser, StepResult, type StoryMaps, Transform, TransformError, } from "./transform/index.js";
 export { type AbstractNumberingJSON, type BorderJSON, type CellPropertiesJSON, type CommentJSON, type ContentOptions, type ControlJSON, createDocument, type Extension, type ExtensionNodeSpec, type FoliDocument, type FoliDocumentV3, type FoliDocumentV4, HIGHLIGHT_COLORS, halfPointsToPt, JUSTIFICATIONS, type Justification, type LineNumbersJSON, type MeasureJSON, migrateToV3, migrateToV4, migrateToV5, mmToTwips, type NotePropertiesJSON, type NumberingInstanceJSON, type NumberingLevelJSON, type PageBackgroundJSON, type PageBordersJSON, type ParagraphPropertiesJSON, type ParseOptions, parseContent, parseDocument, ptToTwips, type ResourceJSON, type RowPropertiesJSON, SCHEMA_VERSION, type SectionJSON, type ShadingJSON, type StoryJSON, type StyleJSON, TABLE_CONDITIONS, type TableCondition, type TableConditionJSON, type TablePropertiesJSON, type ThemeJSON, TWIPS_PER_INCH, TWIPS_PER_POINT, twipsToMm, twipsToPt, twipsToPx, type WatermarkJSON, type WordSettingsJSON, } from "./v3/index.js";
 
 // internal.d.ts
+export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 export { equationText } from "./state/find.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
@@ -4970,6 +5089,10 @@ export interface ListMarker {
     /** The definition counted: instances sharing one go on from each other. */
     abstract: number;
     level: number;
+    /** The level's counter at this paragraph (what its own `%n` shows). */
+    value: number;
+    /** The level's number format (`decimal`, `bullet`, `lowerRoman`…). */
+    format: string;
 }
 /** A counter in a number format (ST_NumberFormat); formats Foli does not know show as decimal. */
 export declare function formatNumber(n: number, format: string | undefined): string;
