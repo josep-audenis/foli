@@ -1364,6 +1364,8 @@ export const checkProperties: Check = shape(
     modified: date,
   },
   [],
+  // None at all: what a document whose properties were all taken away says (`core.xml` emptied).
+  true,
 );
 
 const checkSettings: Check = shape(

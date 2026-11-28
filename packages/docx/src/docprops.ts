@@ -4,6 +4,7 @@
  * which keeps what Foli does not model (`cp:revision`, `cp:contentStatus`…) as it was.
  */
 import type { DocumentPropertiesJSON } from "@folijs/core";
+import { checkProperties } from "@folijs/core/internal";
 import { escapeText } from "./export/xmlout.js";
 import type { XmlElement } from "./xml.js";
 
@@ -42,7 +43,8 @@ const find = (root: XmlElement, ns: string, local: string) =>
 
 /**
  * The properties `core.xml` gives (its root `root`): each modelled element with text, its text
- * (an empty one, as Word writes them, is none). A date must be one `Date` reads.
+ * (an empty one, as Word writes them, is none). One the document cannot hold (a date W3CDTF
+ * allows but not as a date-time, `2026-11`) is read as none: the element stays as it is.
  * @internal
  */
 export function readProperties(root: XmlElement): DocumentPropertiesJSON {
@@ -50,8 +52,7 @@ export function readProperties(root: XmlElement): DocumentPropertiesJSON {
   for (const [key, ns, , local] of ELEMENTS) {
     const element = find(root, ns, local);
     const value = element ? textOf(element).trim() : "";
-    if (!value || value.length > 65_535) continue;
-    if (DATES.has(key) && Number.isNaN(Date.parse(value))) continue;
+    if (!value || checkProperties({ [key]: value })) continue;
     out[key] = value;
   }
   return out;
@@ -104,7 +105,10 @@ export function withProperties(
     const value = wanted[key] ?? "";
     if ((now[key] ?? "") === value) continue;
     const element = find(root, ns, local);
-    if (element) {
+    if (element && DATES.has(key) && !value) {
+      // An empty W3CDTF date is no date: the element goes.
+      edits.push({ start: element.start, end: element.end, text: "" });
+    } else if (element) {
       // Its own tags kept (attributes, prefix); only the text changes.
       const open = source.slice(element.start, element.openEnd);
       const start = element.openEnd === element.end ? open.replace(/\s*\/>$/, ">") : open;

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createDocument, createEditor, setDocumentProperties } from "@folijs/core";
 import { describe, expect, it } from "vitest";
-import { withProperties } from "./docprops.js";
+import { readProperties, withProperties } from "./docprops.js";
 import { exportDocx, importDocx } from "./index.js";
 import { readPackage } from "./package.js";
 import { parseXml } from "./xml.js";
@@ -68,6 +68,42 @@ describe("document properties in .docx (37.3)", () => {
       bare.package,
     );
     expect((await importDocx(titled)).document.properties).toEqual({ title: "Later" });
+  });
+
+  it("reads a date the document cannot hold as none, keeping it; removes an emptied date", () => {
+    const source =
+      '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dcterms:created xsi:type="dcterms:W3CDTF">2026-11</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">2026-11-28T10:00:00Z</dcterms:modified></cp:coreProperties>';
+    const root = parseXml(source).root;
+    expect(readProperties(root)).toEqual({ modified: "2026-11-28T10:00:00Z" });
+    expect(withProperties(source, root, { modified: "2026-11-28T10:00:00Z" })).toBe(source);
+    const out = withProperties(source, root, {});
+    expect(out).toContain(">2026-11</dcterms:created>");
+    expect(out).not.toContain("dcterms:modified");
+  });
+
+  it("exports a part import could not read anew, and one related but missing where it points", async () => {
+    const { document, package: pkg } = await importDocx(corpus("05-business-letter.docx"));
+    const broken = await readPackage(
+      await pkg.write(
+        new Map([["/docProps/core.xml", new TextEncoder().encode("<cp:coreProperties><broken>")]]),
+      ),
+    );
+    const read = await importDocx(await broken.write());
+    expect(read.document.properties).toBeUndefined();
+    const titled = { ...read.document, schemaVersion: 14 as const, properties: { title: "T" } };
+    expect((await importDocx(await exportDocx(titled, read.package))).document.properties).toEqual({
+      title: "T",
+    });
+    // The relationship kept, the part gone: made at its target, no second relationship.
+    const gone = await readPackage(
+      await pkg.write(new Map(), [], { drop: ["/docProps/core.xml"] }),
+    );
+    const bytes = await exportDocx({ ...document, properties: { title: "U" } }, gone);
+    const out = await readPackage(bytes);
+    expect(
+      out.relationships("/").filter((r) => r.type.endsWith("/metadata/core-properties")),
+    ).toHaveLength(1);
+    expect((await importDocx(bytes)).document.properties).toEqual({ title: "U" });
   });
 
   it("adds a missing element with its namespace where the part does not declare it", () => {

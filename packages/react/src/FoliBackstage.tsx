@@ -97,6 +97,11 @@ export interface FoliBackstageProps {
   onSaveAs?: ((format: SaveFormat, exported?: ExportResult) => void) | undefined;
   /** The formats Save As lists (default all five). */
   formats?: readonly SaveFormat[] | undefined;
+  /**
+   * The properties are shown, not edited (a read-only or comment-only editor: the document's
+   * properties are not a comment).
+   */
+  readOnly?: boolean | undefined;
   /** How HTML, Markdown and text are made (`ExportOptions`: pictures' URLs, comments…). */
   exportOptions?: ExportOptions | undefined;
   /** Print: as `FoliPrintPreview`'s. */
@@ -168,6 +173,7 @@ export function FoliBackstage({
   onSaveAs,
   formats = FORMATS.map((f) => f.format),
   exportOptions,
+  readOnly = false,
   onPrint,
   resource,
   units,
@@ -212,17 +218,18 @@ export function FoliBackstage({
     if (event.key !== "Tab" || !dialog.current) return;
     const focusable = [
       ...dialog.current.querySelectorAll<HTMLElement>(
-        "button, input, textarea, select, [tabindex]:not([tabindex='-1'])",
+        "a[href], button, input, textarea, select, [contenteditable=true], [tabindex]",
       ),
-    ].filter((e) => !e.hasAttribute("disabled") && e.offsetParent !== null);
+    ].filter(
+      (e) => e.tabIndex >= 0 && !e.hasAttribute("disabled") && e.getClientRects().length > 0,
+    );
     const firstOne = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === firstOne) {
+    const at = focusable.indexOf(document.activeElement as HTMLElement);
+    // From the dialog itself (a click on its text) or past an end: round to the other end.
+    if (event.shiftKey ? at <= 0 : at < 0 || at === focusable.length - 1) {
       event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      firstOne?.focus();
+      (event.shiftKey ? last : firstOne)?.focus();
     }
   };
   let content: ReactNode;
@@ -246,7 +253,7 @@ export function FoliBackstage({
         onPick={(format, exported) => act(() => onSaveAs(format, exported))}
       />
     );
-  else content = <Info editor={editor} t={t} id={id} />;
+  else content = <Info editor={editor} t={t} id={id} readOnly={readOnly} />;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the dialog's keys (Escape, Tab kept inside).
     <div
@@ -254,6 +261,8 @@ export function FoliBackstage({
       role="dialog"
       aria-modal="true"
       aria-label={t("File")}
+      // A click on its text keeps the focus in it (Tab goes on from there).
+      tabIndex={-1}
       className={className ? `foli-backstage ${className}` : "foli-backstage"}
       onKeyDown={onKeyDown}
     >
@@ -288,7 +297,17 @@ export function FoliBackstage({
 type T = (message: Message, values?: Record<string, string | number>) => string;
 
 /** Info: the properties, editable, and the statistics. */
-function Info({ editor, t, id }: { editor: Editor; t: T; id: string }) {
+function Info({
+  editor,
+  t,
+  id,
+  readOnly,
+}: {
+  editor: Editor;
+  t: T;
+  id: string;
+  readOnly: boolean;
+}) {
   const properties = useEditorState(propertiesOf, { editor });
   const count = useEditorState(countOf, { editor });
   const pages = editor.storyView?.fieldLayout?.pages;
@@ -303,11 +322,12 @@ function Info({ editor, t, id }: { editor: Editor; t: T; id: string }) {
           <div className="foli-backstage-fields">
             {EDITABLE.map(([key, label]) => (
               <Property
-                key={`${key}:${properties[key] ?? ""}`}
+                key={key}
                 id={`${id}-${key}`}
                 label={t(label)}
                 value={properties[key] ?? ""}
                 multiline={key === "description"}
+                readOnly={readOnly}
                 onCommit={(value) => editor.run(setDocumentProperties({ [key]: value }))}
               />
             ))}
@@ -357,23 +377,34 @@ function Info({ editor, t, id }: { editor: Editor; t: T; id: string }) {
   );
 }
 
-/** One property's box: the document changes when it is left or Enter is pressed. */
+/**
+ * One property's box: the document changes when it is left, or Enter (a line) or Escape pressed;
+ * it shows what the document says again after (an undo, a value refused).
+ */
 function Property({
   id,
   label,
   value,
   multiline,
+  readOnly,
   onCommit,
 }: {
   id: string;
   label: string;
   value: string;
   multiline: boolean;
-  onCommit: (value: string) => void;
+  readOnly: boolean;
+  onCommit: (value: string) => boolean;
 }) {
   const [text, setText] = useState(value);
+  const editing = useRef(false);
+  // The document's value when it changes (undo, another client), unless the box is being typed in.
+  useEffect(() => {
+    if (!editing.current) setText(value);
+  }, [value]);
   const commit = () => {
-    if (text !== value) onCommit(text);
+    editing.current = false;
+    if (text !== value && !onCommit(text)) setText(value);
   };
   return (
     <div className="foli-backstage-field">
@@ -383,18 +414,29 @@ function Property({
           id={id}
           value={text}
           rows={3}
-          onChange={(e) => setText(e.target.value)}
+          readOnly={readOnly}
+          onChange={(e) => {
+            editing.current = true;
+            setText(e.target.value);
+          }}
           onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") commit();
+          }}
         />
       ) : (
         <input
           id={id}
           type="text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          readOnly={readOnly}
+          onChange={(e) => {
+            editing.current = true;
+            setText(e.target.value);
+          }}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
+            if (e.key === "Enter" || e.key === "Escape") commit();
           }}
         />
       )}
@@ -417,15 +459,19 @@ function SaveAs({
   onPick: (format: SaveFormat, exported?: ExportResult) => void;
 }) {
   const id = useId();
-  // Made once when the page shows: the document does not change while it does.
-  const [made] = useState(() => {
+  const make = (format: SaveFormat): ExportResult | undefined => {
     const document = editor.getDocument();
-    const out: Partial<Record<SaveFormat, ExportResult>> = {};
-    if (formats.includes("html")) out.html = exportHtml(document, options);
-    if (formats.includes("markdown")) out.markdown = exportMarkdown(document, options);
-    if (formats.includes("text")) out.text = exportText(document, options);
-    return out;
-  });
+    if (format === "html") return exportHtml(document, options);
+    if (format === "markdown") return exportMarkdown(document, options);
+    if (format === "text") return exportText(document, options);
+    return undefined;
+  };
+  // What each loses, when the page shows (a collaborator's later edit is in the file itself:
+  // made again when picked).
+  const [made] = useState(
+    (): Partial<Record<SaveFormat, ExportResult>> =>
+      Object.fromEntries(formats.map((f) => [f, make(f)])),
+  );
   return (
     <section className="foli-backstage-save-as" aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`}>{t("Save As")}</h2>
@@ -439,7 +485,7 @@ function SaveAs({
                 type="button"
                 className={`foli-backstage-format foli-backstage-format-${format}`}
                 aria-describedby={exported ? `${id}-${format}` : undefined}
-                onClick={() => onPick(format, exported)}
+                onClick={() => onPick(format, make(format))}
               >
                 {t(name)}
               </button>

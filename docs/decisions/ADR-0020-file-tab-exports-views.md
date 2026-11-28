@@ -19,8 +19,9 @@
    stays the app's. Print and Info are built in. An entry whose hook is missing is not shown.
    A ribbon (`FoliToolbar` with tabs) given `backstage` draws Word's File button before its tab
    list (a button with a popup, not a tab: it shows no groups) that opens the backstage over the
-   editor, a modal dialog; it takes the focus (its first entry) and gives it back to File on
-   Escape or Back. Built in 37.3.
+   editor, a modal dialog; it takes the focus (the entry of the page it shows) and gives it back
+   to File on Escape or Back; it stays usable in a read-only or comment-only editor, the
+   properties then shown, not edited. Built in 37.3.
 2. **HTML, Markdown and text export are `@folijs/core` serializers of the model**, with no DOM:
    `exportHtml(document, options)`, `exportMarkdown(document, options)` and
    `exportText(document, options)`, each returning `{ content, dropped }`. `dropped` lists, in a
@@ -70,7 +71,8 @@
    them in an `ext`: nothing to adopt). Given, export writes each modelled element that differs
    into the part, the rest of it as it was, or adds the part (and its relationship) where the
    package has none. A document that says 13 or less holding them is refused; Word's files,
-   which all have `core.xml`, import as 14.
+   which all have `core.xml`, import as 14. Foli does not set `modified` or `lastModifiedBy`
+   when it saves (Word does): an app that wants them sets them before `exportDocx`.
 
 ## Options rejected
 

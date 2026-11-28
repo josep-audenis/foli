@@ -336,7 +336,8 @@ export interface FoliToolbarProps {
   /**
    * With tabs: Word's File tab before the others (37.3), opening `FoliBackstage` over the page
    * with these props (the app's New, Open, Save, Save As and Close, Print's options); its KeyTip
-   * is F. Without it, no File tab.
+   * is F. It stays usable when the toolbar is `disabled` or `commentOnly` (Print, Save As), the
+   * properties then read-only. Without it, no File tab.
    */
   backstage?: Omit<FoliBackstageProps, "editor" | "onBack"> | undefined;
   /**
@@ -4687,7 +4688,14 @@ export function FoliToolbar({
     const focused = document.activeElement;
     // Only when the focus is lost (on the body): a dialog an item opened has it (Phase 35's
     // finding: its first field lost the focus to the tab).
-    if (!ribbonFocused.current || !element || (focused && focused !== document.body)) return;
+    // The backstage over the page keeps it while open (a box remade loses it to the body).
+    if (
+      backstageOpen ||
+      !ribbonFocused.current ||
+      !element ||
+      (focused && focused !== document.body)
+    )
+      return;
     tabButtons.current[tabs?.findIndex((t) => t.key === tabNow) ?? -1]?.focus();
   });
   // The tab list's keys (WAI-ARIA tabs, automatic activation: the tab focused is the one shown).
@@ -4783,6 +4791,7 @@ export function FoliToolbar({
   /** What the keys see, as rendered last. */
   const tipsNow = useRef({
     tips,
+    backstageOpen,
     fileTip,
     tabTips,
     itemTips,
@@ -4794,6 +4803,7 @@ export function FoliToolbar({
   });
   tipsNow.current = {
     tips,
+    backstageOpen,
     fileTip,
     tabTips,
     itemTips,
@@ -4833,6 +4843,8 @@ export function FoliToolbar({
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const now = tipsNow.current;
+      // The backstage is modal: no KeyTips for the ribbon behind it.
+      if (now.backstageOpen) return;
       if (!now.tips) {
         armed =
           event.key === "Alt" &&
@@ -4978,7 +4990,6 @@ export function FoliToolbar({
               className="foli-ribbon-file"
               aria-haspopup="dialog"
               aria-expanded={backstageOpen}
-              disabled={disabled}
               onClick={() => setBackstageOpen(true)}
             >
               {tr("File")}
@@ -5038,7 +5049,12 @@ export function FoliToolbar({
           {collapsed ? PIN_ICON : COLLAPSE_ICON}
         </button>
         {backstage && backstageOpen && (
-          <FoliBackstage {...backstage} editor={body} onBack={closeBackstage} />
+          <FoliBackstage
+            {...backstage}
+            readOnly={backstage.readOnly || disabled || commentOnly}
+            editor={body}
+            onBack={closeBackstage}
+          />
         )}
       </div>
     ) : (

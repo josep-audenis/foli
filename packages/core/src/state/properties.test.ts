@@ -26,6 +26,17 @@ describe("document properties (37.3, schema 14)", () => {
     expect(editor.run(setDocumentProperties({ title: null }))).toBe(false);
   });
 
+  it("takes the last one away, and keeps text as core.xml reads it back", () => {
+    const editor = createEditor({ document: createDocument() });
+    editor.run(setDocumentProperties({ title: "  Plan\r\nB  " }));
+    expect(documentProperties(editor.state)).toEqual({ title: "Plan\nB" });
+    expect(editor.run(setDocumentProperties({ title: null }))).toBe(true);
+    expect(documentProperties(editor.state)).toEqual({});
+    // None at all, said so: a .docx's core.xml is emptied, not kept.
+    expect(editor.getDocument().properties).toEqual({});
+    expect(editor.getDocument().schemaVersion).toBe(14);
+  });
+
   it("refuses what the document cannot hold", () => {
     const editor = createEditor({ document: createDocument() });
     expect(editor.run(setDocumentProperties({ title: "a\u0001b" }))).toBe(false);

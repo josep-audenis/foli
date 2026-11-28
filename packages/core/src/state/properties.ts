@@ -17,8 +17,9 @@ export function documentProperties(state: EditorState): DocumentPropertiesJSON {
 }
 
 /**
- * Sets properties of the document: each given one to its text, `""` or `null` taking it away;
- * the others as they are. One undo step, never a tracked change (Word does not track them).
+ * Sets properties of the document: each given one to its text (spaces around it dropped, line
+ * ends as line feeds, as `core.xml` reads back), `""` or `null` taking it away; the others as
+ * they are. One undo step, never a tracked change (Word does not track them).
  * False where nothing would change, or for a value the document cannot hold (a control
  * character, a date that is not ISO 8601: `parseDocument`'s rules).
  */
@@ -37,8 +38,10 @@ export function setDocumentProperties(
       string | null | undefined,
     ][]) {
       if (value === undefined) continue;
-      if (value === null || value === "") delete next[key];
-      else next[key] = value;
+      // As `core.xml` reads back: line ends as line feeds, no spaces around.
+      const text = value?.replace(/\r\n?/g, "\n").trim();
+      if (!text) delete next[key];
+      else next[key] = text;
     }
     const keys = Object.keys({ ...now, ...next }) as (keyof DocumentPropertiesJSON)[];
     if (keys.every((k) => now[k] === next[k])) return false;

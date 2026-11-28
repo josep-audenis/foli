@@ -111,9 +111,12 @@ document's and its VBA project (its data and signatures) left out, each part pas
 **Properties.** `docProps/core.xml` (the package's core properties) is the document's
 `properties` (schema 14): title, subject, creator, keywords, description, category,
 lastModifiedBy, created and modified, an empty element read as none. Export writes an element
-whose text differs (emptied for none, added with its namespace where missing), the rest of the
-part byte for byte; a package without the part gets one, related from `_rels/.rels`. A document
-without `properties` leaves the part as it is.
+whose text differs (emptied for none, a date removed; added with its namespace where missing),
+the rest of the part as it was (its XML declaration written as UTF-8); a package without the
+part gets one, related from `_rels/.rels` (or where its relationship points); a part import
+could not read is written anew. A date `core.xml` may hold but the document cannot (`2026-11`)
+is read as none and kept. `modified` and `lastModifiedBy` are not set on export: the app sets
+them. A document without `properties` leaves the part as it is.
 
 **Export** (`exportDocx(document, package?, options?)`) writes the parts the editor owns
 (`document.xml`, `styles.xml`, `numbering.xml`, `comments.xml`, `commentsExtended.xml`,

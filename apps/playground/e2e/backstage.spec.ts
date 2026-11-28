@@ -48,6 +48,8 @@ test("Info edits the document's properties, one undo step each", async ({ page }
   const title = backstage(page).getByLabel("Title");
   await title.fill("Quarterly plan");
   await title.press("Enter");
+  // The focus stays in the box (and in the backstage).
+  await expect(title).toBeFocused();
   await backstage(page).getByLabel("Author").fill("Ann Lee");
   await backstage(page).getByLabel("Keywords").focus();
   expect(await properties(page)).toEqual({ title: "Quarterly plan", creator: "Ann Lee" });
@@ -85,6 +87,32 @@ test("Save As lists the formats with what each leaves out, and hands the app the
   const saved = await page.evaluate(() => window.foliEdit.lastSaveAs);
   expect(saved?.format).toBe("markdown");
   expect(saved?.content).toContain("# Editing a Word document");
+});
+
+test("the backstage is modal: no KeyTips behind it, Tab stays in after a click on its text", async ({
+  page,
+}) => {
+  await open(page);
+  await file(page).click();
+  await backstage(page).getByLabel("Subject").focus();
+  await page.keyboard.press("Alt");
+  await expect(page.locator(".foli-keytip")).toHaveCount(0);
+  await page.keyboard.press("n");
+  await expect(page.getByRole("tab", { name: "Home" })).toHaveAttribute("aria-selected", "true");
+  await backstage(page).getByRole("heading", { name: "Statistics" }).click();
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => !!document.activeElement?.closest(".foli-backstage"))).toBe(
+    true,
+  );
+});
+
+test("comment-only: the properties show, read-only", async ({ page }) => {
+  await page.goto("/edit.html?comment-only");
+  await page.waitForFunction(() => "foliEdit" in window);
+  await file(page).click();
+  const title = backstage(page).getByLabel("Title");
+  await expect(title).toHaveAttribute("readonly", "");
+  await expect(backstage(page).getByRole("button", { name: "Print" })).toBeVisible();
 });
 
 test("Print shows the print preview; the KeyTip F opens the backstage", async ({ page }) => {

@@ -738,10 +738,26 @@ async function intoPackage(
       .relationships("/")
       .find((r) => r.type === CORE_PROPERTIES_REL && !r.external)?.partName;
     if (name && pkg.part(name)) {
-      const { root, source } = pkg.xml(name);
-      const text = withProperties(source, root, doc.properties);
-      if (text !== source)
-        replace.set(name, encoder.encode(utf8Declaration(checkedPart(name, text))));
+      let text: string;
+      try {
+        const { root, source } = pkg.xml(name);
+        text = withProperties(source, root, doc.properties);
+        if (text === source) text = "";
+      } catch (error) {
+        if (!(error instanceof DocxError)) throw error;
+        // A part import could not read (and so read as none): made anew from the document's.
+        text = newPropertiesXml(doc.properties);
+      }
+      if (text) replace.set(name, encoder.encode(utf8Declaration(checkedPart(name, text))));
+    } else if (name && /^\/[^/]/.test(name) && !/\/_rels\//.test(name)) {
+      // Related, but the package lacks the part: made where the relationship points (OPC
+      // allows one core properties relationship).
+      if (Object.keys(doc.properties).length)
+        add.push({
+          name,
+          data: encoder.encode(newPropertiesXml(doc.properties)),
+          contentType: CORE_PROPERTIES_TYPE,
+        });
     } else if (Object.keys(doc.properties).length) {
       let partName = "/docProps/core.xml";
       for (let n = 2; pkg.part(partName) || add.some((p) => p.name === partName); n++)
