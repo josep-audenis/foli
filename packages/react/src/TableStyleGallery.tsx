@@ -110,7 +110,7 @@ function tiles(state: EditorState): Tile[] {
         };
       }),
     );
-    return { name, label: inGallery.has(name) ? shown(name) : name, cells };
+    return { name, label: inGallery.has(key(name)) ? shown(name) : name, cells };
   });
   known.set(lookKey, made);
   return made;

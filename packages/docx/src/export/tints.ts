@@ -46,10 +46,10 @@ const hex = (value: string | undefined) =>
   value !== undefined && /^[0-9A-Fa-f]{2}$/.test(value) ? value : undefined;
 
 /** `props`' borders and shading with the tints `xml` (the properties' element) gives them. */
-function adopt(props: Json, xml: string, borders: string): Json {
+function adopt(props: Json, xml: string, borders: string, key = "borders"): Json {
   let out = props;
-  const own = without(xml, ["rPr", "pPrChange", "tblPrChange", "tcPrChange"]);
-  const sides = props.borders as Record<string, Json> | undefined;
+  const own = without(xml, ["rPr", "pPrChange", "tblPrChange", "tcPrChange", "sectPrChange"]);
+  const sides = props[key] as Record<string, Json> | undefined;
   const container = sides ? element(own, borders) : undefined;
   if (sides && container) {
     const next: Record<string, Json> = { ...sides };
@@ -68,7 +68,7 @@ function adopt(props: Json, xml: string, borders: string): Json {
       next[side] = { ...border, ...tints };
       changed = true;
     }
-    if (changed) out = { ...out, borders: next };
+    if (changed) out = { ...out, [key]: next };
   }
   const shading = props.shading as Json | undefined;
   const shd =
@@ -108,9 +108,26 @@ export function adoptKeptTints(doc: FoliDocument): FoliDocument {
     if (attrs && typeof ext === "string") {
       const kind = n.type as string;
       const borders = kind === "paragraph" ? "pBdr" : kind === "table" ? "tblBorders" : "tcBorders";
-      if (kind === "paragraph" || kind === "table" || kind === "tableCell")
+      if (kind === "paragraph" || kind === "table" || kind === "tableCell") {
         attrs = adopt(attrs, ext, borders);
+        // The properties a tracked change recorded, from its element (`w:pPrChange`…).
+        const change = attrs.formatChange as Json | undefined;
+        const local = kind === "paragraph" ? "pPr" : kind === "table" ? "tblPr" : "tcPr";
+        const recorded = element(element(ext, `${local}Change`)?.body ?? "", local)?.body;
+        if (change?.previous && recorded !== undefined)
+          attrs = {
+            ...attrs,
+            formatChange: {
+              ...change,
+              previous: adopt(change.previous as Json, recorded, borders),
+            },
+          };
+      }
     }
+    // A section's page borders (its `w:sectPr` in `ext`), on the paragraph ending it.
+    const section = attrs?.section as Json | undefined;
+    if (attrs && section && typeof section.ext === "string")
+      attrs = { ...attrs, section: adopt(section, section.ext, "pgBorders", "pageBorders") };
     const exceptions = attrs?.exceptions as Json | undefined;
     if (attrs && exceptions && typeof exceptions.ext === "string")
       attrs = { ...attrs, exceptions: adopt(exceptions, exceptions.ext, "tblBorders") };
@@ -149,8 +166,12 @@ export function adoptKeptTints(doc: FoliDocument): FoliDocument {
         Object.entries(doc.stories).map(([id, s]) => [id, { ...s, content: node(s.content) }]),
       )
     : undefined;
+  const section = doc.section as Json;
   const out: FoliDocument = {
     ...doc,
+    section: (typeof section.ext === "string"
+      ? adopt(section, section.ext, "pgBorders", "pageBorders")
+      : section) as FoliDocument["section"],
     styles,
     content: node(doc.content) as FoliDocument["content"],
     comments: doc.comments.map((c) => ({ ...c, content: node(c.content) as typeof c.content })),

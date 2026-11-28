@@ -53,6 +53,21 @@ describe("page decoration (schema 9)", () => {
     expect(document.section.lineNumbers).toEqual({ countBy: 5, restart: "continuous" });
   });
 
+  it("writes a page border's shade back for a document saved before schema 13 (36.2)", async () => {
+    const bytes = await decorated();
+    const read = await importDocx(bytes);
+    const { themeShade: _shade, ...top } = read.document.section.pageBorders?.top ?? { style: "" };
+    const old = parseDocument({
+      ...read.document,
+      schemaVersion: 12,
+      section: {
+        ...read.document.section,
+        pageBorders: { ...read.document.section.pageBorders, top },
+      },
+    });
+    expect(await main(await exportDocx(old, read.package))).toBe(await main(bytes));
+  });
+
   it("writes them back byte for byte when unchanged", async () => {
     const bytes = await decorated();
     const read = await importDocx(bytes);
