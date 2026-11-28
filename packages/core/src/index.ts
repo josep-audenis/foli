@@ -12,6 +12,15 @@ export {
   parseContentV2,
 } from "./document.js";
 export {
+  type ExportLoss,
+  type ExportOptions,
+  type ExportResult,
+  exportHtml,
+  exportMarkdown,
+  exportText,
+  type HtmlExportOptions,
+} from "./export/index.js";
+export {
   type AttributeSpec,
   type AttributeSpecs,
   type Attrs,

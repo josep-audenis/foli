@@ -1,0 +1,85 @@
+# ADR-0020: The File tab, HTML, Markdown and text export, and views
+
+- **Status:** Accepted when merged, task 37.1 (2026-11-28), by an agent's review, as the owner
+  asked for Phase 37 (one PR per task, reviewed, merged).
+- **Context:** Phase 37 adds Word's File tab (the backstage: New, Open, Save, Save As, Print,
+  Info, Close), export to the formats an editor of this kind offers (HTML, Markdown, plain text,
+  beside `.docx` and `exportPdf`), and the View tab's views (Print Layout, Web Layout, Read Mode,
+  Outline, Draft, Focus). Until now opening and saving were the app's (the try page has its own
+  buttons), and there was no HTML, Markdown or text export: the clipboard's HTML is the view's,
+  built with the DOM in Word's look for pasting into other editors, not a document to keep.
+
+## Decision
+
+1. **The File tab is a `FoliBackstage` component an app fills.** Foli does not read or write
+   files: New, Open, Save and Close call the hooks the app gives (`onNew`, `onOpen`, `onSave`,
+   `onClose`); Save As lists the formats and calls `onSaveAs(format)` with the bytes or text
+   Foli made (`.docx` by `@folijs/docx`, PDF by the app's `exportPdf`, HTML, Markdown and text
+   by core), so where they go stays the app's. Print and Info are built in. An entry whose hook
+   is missing is not shown; the app may add its own. `wordRibbonTabs` gets a File tab that opens
+   the backstage over the editor instead of showing groups; the backstage takes the focus (its
+   first entry) and gives it back where it was on Escape or Back.
+2. **HTML, Markdown and text export are `@folijs/core` serializers of the model**, with no DOM:
+   `exportHtml(document, options)`, `exportMarkdown(document, options)` and
+   `exportText(document, options)`, each returning `{ content, dropped }`. `dropped` lists, in a
+   fixed order, what the document held that the format cannot (`ExportLoss`: `formatting`,
+   `headersFooters`, `pictures`, `drawings`, `equations`, `comments`, `trackedChanges`, `fields`,
+   `contentControls`, `breaks`, `bookmarks`, `links`, `tableLayout`, `hiddenText`, `unsupported`,
+   `custom`), so an app can say so before the user keeps the file. The input is validated as
+   `parseDocument` does. What each format holds:
+   - **HTML** (a page, semantic markup, no CSS but alignment): headings `h1`–`h6` from the
+     outline level, paragraphs and their alignment, lists (`ul`, `ol` with Word's start and a
+     letter or roman type; a number a list cannot show, "1.2" or "(a)", is the paragraph's text),
+     tables (header rows in `thead`, merged cells as `colspan` and `rowspan`, cells' blocks),
+     links (unsafe targets left out) and bookmarks (ids), bold, italic, underline,
+     strikethrough, superscript, subscript, highlight, line breaks (a web page has no pages: a page
+     break is a line break, and reported), pictures, notes after the text, comments and tracked changes as asked (`changes: "shown"` writes `ins` and
+     `del`). Fonts, sizes, colors, spacing and indents are not written.
+   - **Markdown** (CommonMark with GitHub's tables, strikethrough and footnotes; no raw HTML, so
+     it can be shown with HTML off): headings, paragraphs, bullet and decimal lists nested by
+     their indent (other numbers as text), tables (the first row as the header, a cell's blocks
+     on one line), links, bold, italic, strikethrough, line breaks, pictures, notes and comments
+     as footnotes. Markdown's characters are escaped; emphasis is closed before a break or a
+     reference, and left out where a run's edge is punctuation against a letter, as
+     CommonMark would not read it (reported); lists Word numbers apart stay apart.
+   - **Text** (as Word's Plain Text save): a line per paragraph and per line break, list numbers
+     and bullets as Word shows them, a table's cells parted by tabs, notes and comments after
+     the text with `[1]` where each is.
+   - In all three: tracked changes as accepted by default (`changes: "original"`: as
+     rejected); comments only with `comments: true`; fields as their results; text boxes' and
+     shapes' text after the paragraph they are anchored in; equations as their characters
+     (their linear form needs the view's OMML reader); content Foli keeps opaque as its text;
+     custom nodes as their `text(attrs)`. Pictures need a URL: the resource's own `url` or `data`,
+     or the app's `picture(key, resource)` (a `.docx`'s images have neither: the app gives
+     object URLs, its own, or `data:` URLs). Headers, footers and page setup have nowhere to go.
+3. **Views are a view option, `layout: "print" | "web" | "read" | "outline" | "draft"`**, set
+   when the view is made and changed later (`setOptions`) on the same editor, so its state, its
+   history and its selection go on across a switch: "print" is the pages (today's, the default);
+   "web" one flow without pages at the window's width (`paged: false`, ADR-0007, with the
+   body's floats and tables); "read" read-only, the text in columns of the screen's height that
+   the arrows turn; "outline" the headings as a tree; "draft" one flow at the page's text width,
+   no headers, footers or floats. Focus mode and full screen are the app's chrome (React), not a
+   view.
+4. **Document properties (Info)** are decided with 37.3: `docProps/core.xml` is kept by the
+   package today; making title, author, subject and keywords editable is a model addition,
+   so a schema bump with its migration (as ADR-0017 to 0019).
+
+## Options rejected
+
+- **Exports in `@folijs/view` from the rendered pages:** they would need a DOM, so not run in
+  Node, a worker or the MCP server, and would read Word's look (inline styles of every run)
+  instead of the document's structure.
+- **A separate `@folijs/export` package:** one more package to version for three functions that
+  only need core's model and resolver (about 3 kB gzipped).
+- **The backstage reading and writing files itself (`showSaveFilePicker`):** browser support
+  differs, and apps keep documents in their own storage; the hooks let each app decide.
+- **Views as separate components:** each would need its own editor or a copy of the view's
+  wiring; a layout option keeps one editor, one history and one selection.
+
+## Consequences
+
+- An app can save a document as HTML, Markdown or text from Node or the browser, and knows what
+  each file lacks. Word's own HTML export keeps far more of the look (`mso-` styles); Foli's is
+  for reading and reuse, not for opening again in Word.
+- Markdown numbers lists in decimal only, as the format does: legal numbering ("1.2") and
+  lettered lists keep their numbers as text, not as lists.

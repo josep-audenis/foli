@@ -743,6 +743,35 @@ Documents are schema v5, Word's model with tables, pictures, stories, fields and
   `migrateToV3(document)`, and its JSON types (`DocJSON`, `ParagraphJSON`, `HeadingJSON`,
   `TextJSON`…, with `MARK_TYPES`, `SIMPLE_MARK_TYPES`, `HEADING_LEVELS`, `ALIGNMENTS`).
 
+### HTML, Markdown and text export
+
+37.1, [ADR-0020](decisions/ADR-0020-file-tab-exports-views.md). No DOM: they run in Node, a
+worker or the browser. Each validates its input as `parseDocument` does and returns an
+`ExportResult`: `{ content, dropped }`, `dropped` naming (`ExportLoss`, in a fixed order) what
+the document held that the format cannot, empty when nothing was left out.
+
+- `exportHtml(document, options?: HtmlExportOptions): ExportResult`: an HTML page. Headings
+  `h1`–`h6` (Word's outline levels), paragraphs with their alignment, lists (`ul`, `ol` with the
+  start and a letter or roman type; numbers no list can show, "1.2" or "(a)", as the paragraph's
+  text), tables (header rows, `colspan`, `rowspan`), links (not unsafe ones) and bookmarks,
+  bold, italic, underline, strikethrough, superscript, subscript, highlight, line breaks
+  (a page break is one, and reported), pictures, footnotes and endnotes after the text. `title` sets the `<title>` (default:
+  the first heading); `changes: "shown"` writes tracked changes as `ins` and `del`.
+- `exportMarkdown(document, options?: ExportOptions): ExportResult`: CommonMark with GitHub's
+  tables, strikethrough and footnotes, no raw HTML. Headings, paragraphs, bullet and decimal
+  lists nested by their indent, tables (the first row as the header), links, bold, italic,
+  strikethrough, line breaks, pictures, notes (and comments) as footnotes.
+- `exportText(document, options?: ExportOptions): ExportResult`: plain text, as Word's Plain
+  Text: a line per paragraph and line break, list numbers as Word shows them, a table's cells
+  parted by tabs, notes (and comments) after the text, `[1]` where each is.
+- `ExportOptions`: `changes` (`"final"`, the default: as accepted; `"original"`: as rejected),
+  `comments` (listed after the text, a reference where each is; default left out), `picture(key,
+  resource)` (the URL a picture is shown from: the app's or a `data:` URL; default the
+  resource's own `url` or `data`; `null` leaves it out), `extensions` (as `parseDocument`'s).
+- In every format fields are their results, text boxes' and shapes' text comes after the
+  paragraph they are in, equations are their characters, and headers, footers and page setup
+  are left out.
+
 ### Custom nodes and marks
 
 An app adds its own node and mark types to the Word schema with an `Extension` (ADR-0008):

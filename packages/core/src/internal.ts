@@ -3,6 +3,8 @@
 // helpers). No promise: any release may change it. The packages are installed at the same
 // version (exact peer dependencies), so they always run with the core they were built with.
 
+// The export formats' bullets (37.1): Symbol and Wingdings private-use characters as Unicode.
+export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 // Word's equations (35.5): their characters, as find and the agent read them.
 export { equationText } from "./state/find.js";
