@@ -1704,10 +1704,10 @@ function storyActions(body: Editor): readonly Action[] {
   ];
 }
 
-/** Insert ▸ Text Box (33.3): a new box, the caret in it. */
 /**
  * Table Layout ▸ Cell Size's Distribute Rows (36.4): the rows even out at their heights as the
- * body's pages draw them.
+ * body's pages draw them; a table they do not draw (in a header, a footer or a note, or nested)
+ * at the heights its rows set.
  */
 function distributeRowsActions(body: Editor): readonly Action[] {
   return [
@@ -1715,14 +1715,32 @@ function distributeRowsActions(body: Editor): readonly Action[] {
       key: "distributeRows",
       label: "Distribute rows",
       command: (state, dispatch) => {
-        const pos = columnAt(state)?.pos;
-        const heights = pos === undefined ? {} : (body.storyView?.rowHeights?.(pos) ?? {});
+        const $at =
+          state.selection instanceof CellSelection
+            ? state.selection.$anchor
+            : state.selection.$from;
+        let depth = $at.depth;
+        while (depth > 0 && $at.node(depth).type.name !== "table") depth--;
+        if (depth <= 0 && $at.node(0).type.name !== "table") return false;
+        const table = $at.node(depth);
+        const pos = $at.before(depth);
+        const measured =
+          state.doc === body.state.doc && depth === 1
+            ? (body.storyView?.rowHeights?.(pos) ?? {})
+            : {};
+        const heights: Record<number, number> = { ...measured };
+        if (!Object.keys(measured).length)
+          table.forEach((row, _offset, index) => {
+            const own = (row.attrs.height as { value: number } | null)?.value;
+            if (own) heights[index] = own;
+          });
         return distributeRows(heights)(state, dispatch);
       },
     },
   ];
 }
 
+/** Insert ▸ Text Box (33.3): a new box, the caret in it. */
 function textBoxActions(body: Editor): readonly Action[] {
   return [
     {

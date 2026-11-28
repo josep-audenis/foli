@@ -1133,6 +1133,27 @@ describe("AutoFit, Distribute, row heights and the table's size (36.4)", () => {
     });
   });
 
+  it("Distribute Columns after AutoFit Window sets the cells in twips, so Word shows it (review)", () => {
+    const editor = editorOf([sized([1000, 3000]), p("after")]);
+    select(editor, inside(editor, "r0c0"));
+    editor.run(autoFitTable("window"));
+    expect(editor.run(distributeColumns)).toBe(true);
+    const t = tableOf(editor);
+    const [a, b] = t?.content?.[0]?.content ?? [];
+    expect(a?.attrs?.width).toMatchObject({ type: "dxa" });
+    expect(a?.attrs?.width).toEqual(b?.attrs?.width);
+  });
+
+  it("the corner moved only down keeps the columns and their widths", () => {
+    const editor = editorOf([sized([2000, 2000]), p("after")]);
+    const before = tableOf(editor);
+    expect(editor.run(resizeTable(0, 4000, { 0: 900 }))).toBe(true);
+    const t = tableOf(editor);
+    expect(t?.attrs?.grid).toEqual([2000, 2000]);
+    expect(t?.content?.[0]?.content?.[0]?.attrs).toEqual(before?.content?.[0]?.content?.[0]?.attrs);
+    expect(t?.content?.[0]?.attrs?.height).toEqual({ value: 900, rule: "atLeast" });
+  });
+
   it("Distribute Rows gives the rows their average drawn height, at least", () => {
     const editor = editorOf([sized([2000, 2000], 3), p("after")]);
     select(editor, inside(editor, "r0c0"));

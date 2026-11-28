@@ -346,6 +346,21 @@ function rebuild(
 }
 
 /** A cell's `width` in twips set to the grid columns it spans, when it gives one in twips. */
+/**
+ * A cell's `width` set in twips to the grid columns it spans, whatever it was (a percent or auto
+ * width would keep Word from showing a column set by a command: 36.4's review).
+ */
+function twipsWidthFor(
+  attrs: Node["attrs"],
+  grid: readonly number[],
+  column: number,
+  span: number,
+) {
+  if (grid.length < column + span) return attrs;
+  const value = grid.slice(column, column + span).reduce((a, b) => a + b, 0);
+  return { ...attrs, width: { value: Math.min(Math.max(value, 0), MAX_TWIPS), type: "dxa" } };
+}
+
 function widthFor(attrs: Node["attrs"], grid: readonly number[], column: number, span: number) {
   const width = attrs.width as { value: number; type: string } | null;
   if (width?.type !== "dxa" || grid.length < column + span) return attrs;
@@ -853,7 +868,12 @@ export function setColumnWidth(pos: number, column: number, width: number): Comm
         row.type.create(
           row.attrs,
           placed(row).map((c) =>
-            c.cell.type.create(widthFor(c.cell.attrs, grid, c.column, c.span), c.cell.content),
+            c.cell.type.create(
+              c.column <= column + 1 && column <= c.column + c.span - 1
+                ? twipsWidthFor(c.cell.attrs, grid, c.column, c.span)
+                : widthFor(c.cell.attrs, grid, c.column, c.span),
+              c.cell.content,
+            ),
           ),
         ),
       );
@@ -1094,7 +1114,7 @@ export function setTableProperties(change: TablePropertiesChange): Command {
         for (const g of gridOf(tr.doc.nodeAt(pos) as Node, pos))
           if (g.column + g.span - 1 >= found.left && g.column <= found.right) {
             const node = tr.doc.nodeAt(g.pos) as Node;
-            tr.setNodeMarkup(g.pos, node.type, widthFor(node.attrs, grid, g.column, g.span));
+            tr.setNodeMarkup(g.pos, node.type, twipsWidthFor(node.attrs, grid, g.column, g.span));
           }
       for (const { pos: at } of cells) {
         const node = tr.doc.nodeAt(at) as Node;
@@ -1243,7 +1263,7 @@ export const distributeColumns: Command = (state, dispatch) => {
   );
   if (next.every((w, i) => w === grid[i])) return false;
   return rebuilt(state, dispatch, pos, table, { grid: next, gridExt: null }, (a, c, s) =>
-    widthFor(a, next, c, s),
+    twipsWidthFor(a, next, c, s),
   );
 };
 
@@ -1320,16 +1340,15 @@ export function resizeTable(
     if (!total) return false;
     const scale = Math.min(Math.max(width, MIN_COLUMN * grid.length), MAX_TWIPS) / total;
     const next = grid.map((w) => Math.max(Math.round(w * scale), MIN_COLUMN));
+    // The height alone: the columns and widths stay as they are.
+    const same = next.every((w, i) => w === grid[i]);
     return rebuilt(
       state,
       dispatch,
       pos,
       table,
-      { grid: next, gridExt: null, width: twips(sum(next)) },
-      (a, c, s) => {
-        const own = a.width as MeasureJSON | null;
-        return own && own.type !== "dxa" ? { ...a, width: null } : widthFor(a, next, c, s);
-      },
+      same ? {} : { grid: next, gridExt: null, width: twips(sum(next)) },
+      (a, c, s) => (same ? a : twipsWidthFor(a, next, c, s)),
       (row, r) => {
         const h = heights[r];
         return h === undefined || !Number.isFinite(h) ? row.attrs : withHeight(row, h);

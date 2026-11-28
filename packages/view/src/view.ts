@@ -4932,15 +4932,21 @@ export class EditorView {
     if (pos < 0) return;
     if (drag.kind === "column")
       this.run(setColumnWidth(pos, drag.column, drag.width + moved / drag.perTwip));
-    else if (drag.kind === "row")
-      this.run(setRowHeight(pos, drag.row, drag.width + down / drag.perTwip));
-    else {
-      // The rows drawn on its page grow or shrink with the table's height, when it moved.
+    else if (drag.kind === "row") {
+      // A row cut across pages: all of its pieces' height, not this page's alone.
+      const whole = this.rowHeights(pos)[drag.row] ?? drag.width;
+      this.run(setRowHeight(pos, drag.row, whole + down / drag.perTwip));
+    } else {
+      // The rows drawn on its page grow or shrink with the table's height, when it moved (all
+      // of a row cut across pages); the columns only when the width moved.
       const scale = Math.max(drag.rect.height + down, 1) / drag.rect.height;
+      const whole = this.rowHeights(pos);
       const heights: Record<number, number> = {};
       if (Math.abs(down) >= 2)
-        for (const [row, px] of drag.rows) heights[row] = (px * scale) / drag.perTwip;
-      this.run(resizeTable(pos, (drag.rect.width + moved) / drag.perTwip, heights));
+        for (const [row, px] of drag.rows) heights[row] = (whole[row] ?? px / drag.perTwip) * scale;
+      const grid = (drag.table.attrs.grid as number[]).reduce((a, b) => a + b, 0);
+      const width = Math.abs(moved) < 2 ? grid : grid + moved / drag.perTwip;
+      this.run(resizeTable(pos, width, heights));
     }
   };
 
