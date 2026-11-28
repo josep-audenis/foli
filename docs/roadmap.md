@@ -46,7 +46,7 @@ place that says what is in progress; check it before starting work.
 | 32 Page decoration            | In review                | `phase-32/design`         | 32.1–32.6 merged (#337–#342); bench as before the phase (Chromium, busy machine); the release waits for the owner                                                                             |
 | 33 Text boxes & layout        | In review                | `phase-33/textboxes`      | 33.1–33.6 merged (#343–#349); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
-| 35 Insert extras              | In progress              | `phase-35/insert-extras`  | Claimed 2026-11-28 (29 is merged, its release pending; 34 merged); 35.1–35.5 merged (#360–#364); 35.6 in review                                                                               |
+| 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 37 File tab & views           | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -4943,7 +4943,12 @@ equations (`m:oMath`) kept opaque; no symbol picker.
   file with the cover on page 1 (its four controls showing their placeholders, the band behind
   the text) and the document from page 2. `cover.test.ts` (core, docx), `insert.spec.ts` (insert,
   replace, remove, blank page, undo, axe; three engines).
-- [ ] 35.7 e2e; docs; changesets.
+- [x] 35.7 e2e; docs; changesets. Built: each task's e2e (`insert.spec.ts`,
+  `word-equations.spec.ts`, three engines, axe), docs (api.md, keyboard.md, limitations.md,
+  document-model.md, ADR-0018, corpus/README.md) and changesets with its PR; the full e2e run and
+  the bench at the close (below); the References ribbon's screenshots updated for its Captions
+  group, and `insert.spec.ts` on a 1920 px page (the Insert tab's groups no longer all fit at
+  1600 px: the rest go to the ribbon's More, as Word's ribbon shrinks its groups).
 
 ### Acceptance
 
@@ -4951,6 +4956,39 @@ equations (`m:oMath`) kept opaque; no symbol picker.
 - Symbols, captions and dates insert what Word inserts.
 
 - `pnpm check` green; axe finds no new violation.
+
+Closed 2026-11-28: 35.1–35.6 merged (#360, #361, #362, #363, #364, #365), each reviewed by a
+subagent and fixed before merging (35.1's review found Cmd+Option+Minus never reaching the em
+dash on macOS and symbols announced by their code only; 35.2's a field's months named in English
+whatever the language picked and Catalan's genitive lost; 35.3's Word's by-style table of
+figures wiped on update and quoted labels never listed; 35.4's typing lost after a click on an
+equation in Chromium, accents drawn bare, alignment marks drawn; 35.5's four of the nine gallery
+equations built otherwise than Word builds them (a binomial as text, a factorial out of its
+denominator, brackets added to a numerator) and a save that failed on a part declaring no `m:`;
+35.6's covers inserted into headers, Blank Page breaking a table and a removed cover's controls
+left behind). Acceptance: the corpus's Word-made equations (13, new: ten display equations and
+an inline one) are drawn as MathML on the editing and read-only pages, in print and in
+`exportPdf` (the editor's print and the export give the same pages and characters), found by
+their characters, and written back byte for byte; new equations (Word's nine gallery ones and a
+typed inline one) open in Word 16 as ten equations, inline and display as written, Word's own
+linear form of each matching its gallery's; a symbol in a font, a caption, a table of figures
+and a date are written as Word 16 writes them (its own output read through automation) and Word
+reads Foli's captions and table of figures as its own; a cover opens in Word on page 1 with the
+document from page 2. `pnpm check` green on every push; axe on the Symbol menu and dialog, the
+Date and Time, Caption, Table of Figures and Equation dialogs, the equations' pages and a cover's
+page finds nothing. The full e2e run (2026-11-28, three engines, `main` after #365): 1344
+passed, 99 skipped; failing only the two this close fixed (the References ribbon's screenshot,
+which its new Captions buttons changed, and `insert.spec.ts`'s Date & Time button, moved to the
+ribbon's More at 1600 px by 35.6's Pages buttons), both passing after. `pnpm bench --engines
+chromium` (2026-11-28, `main` after #365, a busy machine): `exportPdf` of the corpus 1269 ms
+against a 675 ms baseline (past its threshold), the corpus now thirteen documents, as at Phase
+34's close (1231–1301 ms with twelve); layout, typing, reflow and find within their ranges.
+Firefox and WebKit not benched; a quiet machine's run is still owed. Not done (limitations.md):
+symbol fonts' `w:sym`; Word's own date formats for languages but English (United States), and
+no `w:lang`; captions after a new one renumbered only when fields update; the browser's MathML
+layout (no line breaking of long equations); equations edited in a box, not in place, from a
+subset of the linear form, not while tracking; Word's cover designs (Foli's own three), fields
+not bound to the document's properties.
 ## Phase 36 — Tables as Word's · M → next minor
 
 Word's table tools: the grid picker, the styles gallery with its options, Table Properties,
