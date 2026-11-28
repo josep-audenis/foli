@@ -201,9 +201,9 @@ export function FoliPrintPreview({
     });
     if (pagesRef.current) pagesRef.current.style.zoom = scale === 1 ? "" : String(scale);
   }, [page, scale, drawn]);
-  // A page of another size (a landscape section) is fitted when it shows.
+  // A page of another size (a landscape section) is fitted when it shows, before it is painted.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fit` reads refs only.
-  useEffect(() => fit(), [page]);
+  useIsomorphicLayoutEffect(() => fit(), [page]);
 
   const width = setup?.pageSize?.width ?? 12_240;
   const height = setup?.pageSize?.height ?? 15_840;
@@ -219,7 +219,7 @@ export function FoliPrintPreview({
   const print = () => {
     if (onPrint) onPrint();
     else if (editor.storyView?.print) editor.storyView.print();
-    else window.print();
+    else (areaRef.current?.ownerDocument.defaultView ?? window).print();
   };
   return (
     <section

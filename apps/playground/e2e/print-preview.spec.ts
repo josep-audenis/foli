@@ -80,6 +80,10 @@ test("shows the pages as printed, one at a time, and prints through the view", a
   await page.evaluate(() => window.foliEdit.editor.commands.undo());
   expect(await bodyText(page)).toContain("Pages: 9");
 
+  // In print the pane is gone: the document's pages print, not it.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("#print")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
   const results = await new AxeBuilder({ page }).include("#print").analyze();
   expect(results.violations).toEqual([]);
   // (WebKit does not focus a clicked button: from the keyboard, the focus is in the pane.)

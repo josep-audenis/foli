@@ -20,7 +20,7 @@
       #print:not(:empty) { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; padding: 16px; background: #fff; }
       #print .foli-print-preview { flex: 1 1 auto; }
       /* The pane is chrome: the document's pages print, not it (as for any app's overlay). */
-      @media print { #print { display: none; } }
+      @media print { #print:not(:empty) { display: none; } }
     </style>
   </head>
   <body>
