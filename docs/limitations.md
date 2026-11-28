@@ -1002,4 +1002,7 @@ Details in the [package README](../packages/docx/README.md).
   Microsoft's content); Word lists Foli's cover as the document's cover (it is Word's Cover Pages
   building block), but its fields are plain content controls, not bound to the document's
   properties as Word's are (filling the title does not set the file's title). A cover Word made
-  is kept and replaced or removed as one; its look is drawn as its shapes and text boxes are.
+  is kept and replaced or removed as one; its look is drawn as its shapes and text boxes are. The
+  cover's colors are the theme's at insertion, written as RGB: changing the theme does not
+  recolor it. Its fields name no glossary placeholder: emptied in Word, one shows Word's generic
+  placeholder text.

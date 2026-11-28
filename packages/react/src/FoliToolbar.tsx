@@ -2686,7 +2686,7 @@ const RIBBON_ITEMS: readonly Item[] = [
     key: "coverPage",
     label: "Cover page",
     text: "Cover Page",
-    enabled: (state) => insertCoverPage("Simple")(state) || coverPageId(state) !== null,
+    enabled: (state) => insertCoverPage("Simple")(state) || removeCoverPage(state),
     actions: [
       ...(
         [

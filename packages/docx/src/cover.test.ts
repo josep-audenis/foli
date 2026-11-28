@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { coverPageId, createEditor, insertCoverPage } from "@folijs/core";
+import { coverPageId, createEditor, insertBlankPage, insertCoverPage } from "@folijs/core";
 import { describe, expect, it } from "vitest";
 import { exportDocx, importDocx } from "./index.js";
 import { inflateEntry, readZip } from "./zip.js";
@@ -40,11 +40,21 @@ describe("cover pages in .docx (35.6)", () => {
     expect(pageBreak).toBeGreaterThan(body.indexOf("[Date]"));
     expect(pageBreak).toBeLessThan(body.indexOf(first));
     const cover = body.slice(0, pageBreak);
-    expect(cover).toContain('<w:alias w:val="Title"/>');
+    // The field's look for text put in its place (`w:sdtPr/w:rPr`), then its title.
+    expect(cover).toMatch(
+      /<w:sdtPr><w:rPr>.*?<w:sz w:val="72"\/>.*?<\/w:rPr><w:alias w:val="Title"\/>/,
+    );
     expect(cover).toContain("[Document title]");
     expect(cover).toMatch(/<wps:wsp>|<wps:wsp /);
     const back = createEditor({ document: (await importDocx(out)).document });
     expect(coverPageId(back.state)).not.toBeNull();
+    // In a header's editor: no cover, no blank page.
+    const header = Object.keys(back.getDocument().stories ?? {}).find(
+      (id) => back.getDocument().stories?.[id]?.kind === "header",
+    );
+    const story = back.story(header as string);
+    expect(story?.run(insertCoverPage("Banded"))).toBe(false);
+    expect(story?.run(insertBlankPage)).toBe(false);
     expect(back.state.doc.child(0).textContent).toBe(editor.state.doc.child(0).textContent);
   });
 });

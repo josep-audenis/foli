@@ -1065,7 +1065,8 @@ Foli's own designs) at the document's start, replacing the current one, as Word'
 is made: a block content control of the Cover Pages gallery (`w:docPartObj`, `w:docPartUnique`)
 holding shapes fixed on the page, the title, subtitle, author and date as content controls and a
 page break; `removeCoverPage` removes it, `coverPageId(state)` finds it; one undo step each, not
-while tracking. `insertBlankPage` puts two page breaks at the selection. `toolbarItems.coverPage`
+while tracking, in the body only. `insertBlankPage` puts Word's page break, empty paragraph and
+page break at the selection (in the body, not in a table's cell). `toolbarItems.coverPage`
 and `toolbarItems.blankPage` are Insert ▸ Pages.
 
 Text boxes (Phase 33, ADR-0016): `insertTextBox({ width?, height?, inline? })` adds a box (2 by 1

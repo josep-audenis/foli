@@ -75,18 +75,82 @@ describe("Insert ▸ Cover Page (35.6)", () => {
 });
 
 describe("Insert ▸ Blank Page (35.6)", () => {
-  it("puts two page breaks at the selection, one undo step", () => {
+  it("puts Word's page break, empty paragraph, page break at the selection, one undo step", () => {
     const editor = editorOf();
     editor.select(3);
     expect(editor.run(insertBlankPage)).toBe(true);
-    expect(blocks(editor)[0]?.content?.map((n) => n.type)).toEqual([
-      "text",
-      "pageBreak",
-      "pageBreak",
-      "text",
+    expect(blocks(editor).map((b) => (b.content ?? []).map((n) => n.text ?? n.type))).toEqual([
+      ["Bo", "pageBreak"],
+      [],
+      ["pageBreak", "dy"],
     ]);
-    expect(editor.state.selection.from).toBe(5);
+    // The caret on the blank page.
+    expect(editor.state.selection.$from.parent.content.size).toBe(0);
     editor.run(undo);
     expect(blocks(editor)).toEqual([p("Body")]);
+  });
+
+  it("is refused in a table's cell", () => {
+    const cell: NodeJSON = { type: "tableCell", content: [p("x")] };
+    const editor = createEditor({
+      document: {
+        ...createDocument(),
+        schemaVersion: SCHEMA_VERSION,
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "table",
+              attrs: { grid: [2000] },
+              content: [{ type: "tableRow", content: [cell] }],
+            },
+            p("after"),
+          ],
+        },
+      },
+    });
+    editor.select(4);
+    expect(editor.run(insertBlankPage)).toBe(false);
+  });
+});
+
+describe("cover pages: review cases (35.6)", () => {
+  it("removes every control a cover holds: block ones and those in its text boxes", () => {
+    const editor = editorOf();
+    editor.run(insertCoverPage("Simple"));
+    const id = coverPageId(editor.state) as string;
+    // An Abstract block control inside the cover, as some of Word's covers have.
+    const doc = editor.getDocument();
+    const first = doc.content.content?.[1] as NodeJSON;
+    first.attrs = { ...first.attrs, controls: [id, "abstract"] };
+    doc.controls = { ...doc.controls, abstract: { kind: "richText", alias: "Abstract" } };
+    const again = createEditor({ document: doc });
+    expect(again.run(removeCoverPage)).toBe(true);
+    expect(again.getDocument().controls ?? {}).toEqual({});
+  });
+
+  it("removes a cover that is the whole document, leaving a paragraph", () => {
+    const editor = createEditor({
+      document: {
+        ...createDocument(),
+        schemaVersion: SCHEMA_VERSION,
+        controls: {
+          cov: {
+            kind: "other",
+            ext: '<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Cover Pages"/></w:docPartObj></w:sdtPr></w:sdt>',
+          },
+        },
+        content: { type: "doc", content: [{ ...p("Cover"), attrs: { controls: ["cov"] } }] },
+      },
+    });
+    expect(editor.run(removeCoverPage)).toBe(true);
+    expect(blocks(editor)).toEqual([{ type: "paragraph" }]);
+  });
+
+  it("is not put in a story's editor", () => {
+    const editor = editorOf();
+    editor.run(insertCoverPage("Banded"));
+    const header = Object.keys(editor.getDocument().stories ?? {});
+    expect(header).toEqual([]);
   });
 });

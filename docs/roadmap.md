@@ -4934,9 +4934,11 @@ equations (`m:oMath`) kept opaque; no symbol picker.
   designs, Banded, Sidebar and Simple, built as Word's building block is: a block content control
   of the Cover Pages gallery, `w:docPartObj` with `w:docPartUnique`, at the document's start,
   holding Phase 34's shapes fixed on the page behind the text, the title, subtitle, author and
-  date as content controls showing their placeholders, and a page break; the theme's colors;
+  date as content controls showing their placeholders, and a page break; the theme's colors at
+  insertion; the first section's page;
   replacing the current cover as Word's does; one undo step, not while tracking),
-  `removeCoverPage`, `coverPageId`, `insertBlankPage` (Word's two page breaks); React's Insert ▸
+  `removeCoverPage` (every control it holds, those in its text boxes too), `coverPageId`,
+  `insertBlankPage` (Word's page break, empty paragraph, page break; the body, not a cell); React's Insert ▸
   Pages: Cover Page (the designs, Remove Current Cover Page) and Blank Page. Word 16 opens Foli's
   file with the cover on page 1 (its four controls showing their placeholders, the band behind
   the text) and the document from page 2. `cover.test.ts` (core, docx), `insert.spec.ts` (insert,

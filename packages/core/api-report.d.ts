@@ -1135,19 +1135,20 @@ import type { Command, EditorState } from "./state.js";
 /** The cover designs: Foli's own, each Word's way (shapes, the fields as controls). */
 export declare const COVER_PAGES: readonly ["Banded", "Sidebar", "Simple"];
 export type CoverPageDesign = (typeof COVER_PAGES)[number];
-/** The document's cover control's id, if it has one. */
+/** The document's cover control's id, if it has one: Word's cover is its first block's. */
 export declare function coverPageId(state: EditorState): string | null;
 /**
  * Insert ▸ Cover Page: a cover of `design` at the document's start (Word's way: replacing the
  * current one), on a page of its own, its title, subtitle, author and date controls showing
- * their placeholders, in the theme's colors. One undo step; not in a story, not while tracking.
+ * their placeholders, in the theme's colors at insertion. One undo step; in the body only, not
+ * while tracking.
  */
 export declare function insertCoverPage(design: CoverPageDesign): Command;
 /** Insert ▸ Cover Page ▸ Remove Current Cover Page: the cover's blocks and controls, one step. */
 export declare const removeCoverPage: Command;
 /**
- * Insert ▸ Blank Page: Word's two page breaks at the selection, so that a page with nothing on
- * it stands there. One undo step.
+ * Insert ▸ Blank Page, as Word's: a page break, an empty paragraph (the blank page, where the
+ * caret goes), a page break; in the body, not in a table's cell. One undo step.
  */
 export declare const insertBlankPage: Command;
 

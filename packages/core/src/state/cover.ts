@@ -16,7 +16,13 @@ import { idsOf } from "./ids.js";
 import { TextSelection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
 import { trackState } from "./track.js";
-import { setEnvelopeValue, type WordEnvelope, withEnvelope, wordContext } from "./word.js";
+import {
+  setEnvelopeValue,
+  storyBody,
+  type WordEnvelope,
+  withEnvelope,
+  wordContext,
+} from "./word.js";
 
 /** The cover designs: Foli's own, each Word's way (shapes, the fields as controls). */
 export const COVER_PAGES = ["Banded", "Sidebar", "Simple"] as const;
@@ -31,17 +37,14 @@ const IS_COVER = /<[\w.-]+:docPartGallery\s+[\w.-]+:val="Cover Pages"/;
 const EMU = 635;
 const INCH = 914_400;
 
-/** The document's cover control's id, if it has one. */
+/** The document's cover control's id, if it has one: Word's cover is its first block's. */
 export function coverPageId(state: EditorState): string | null {
   const controls = wordContext(state)?.envelope.controls ?? {};
-  for (const [id, control] of Object.entries(controls))
-    if (control.kind === "other" && control.ext && IS_COVER.test(control.ext)) {
-      let found = false;
-      state.doc.forEach((block) => {
-        found ||= ((block.attrs.controls as string[] | null) ?? []).includes(id);
-      });
-      if (found) return id;
-    }
+  const first = (state.doc.firstChild?.attrs.controls as string[] | null) ?? [];
+  for (const id of first) {
+    const control = controls[id];
+    if (control?.kind === "other" && control.ext && IS_COVER.test(control.ext)) return id;
+  }
   return null;
 }
 
@@ -58,29 +61,52 @@ function coverRange(state: EditorState, id: string): { from: number; to: number 
 }
 
 /**
+ * Every control a stretch of the body holds: inline ones, block, row and cell ones, and those in
+ * the stories of its text boxes and shapes (a Word cover's title is in a text box).
+ */
+function controlsIn(state: EditorState, from: number, to: number): Set<string> {
+  const ids = new Set<string>();
+  const stories = wordContext(state)?.stories;
+  const walk = (tree: Node, start: number, end: number) =>
+    tree.nodesBetween(start, end, (node) => {
+      if (node.type.name === "controlStart") ids.add(String(node.attrs.id));
+      for (const id of (node.attrs.controls as string[] | null) ?? []) ids.add(id);
+      const story = node.attrs.story ? stories?.get(String(node.attrs.story)) : undefined;
+      if (story) walk(story.doc, 0, story.doc.content.size);
+      return true;
+    });
+  walk(state.doc, from, to);
+  return ids;
+}
+
+/** Whether the selection is where a page can break: the body, not a table's cell. */
+function breaksHere(state: EditorState): boolean {
+  const { $from } = state.selection;
+  if (storyBody(state) || !$from.parent.inlineContent) return false;
+  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === "tableCell") return false;
+  return true;
+}
+
+/**
  * Insert ▸ Cover Page: a cover of `design` at the document's start (Word's way: replacing the
  * current one), on a page of its own, its title, subtitle, author and date controls showing
- * their placeholders, in the theme's colors. One undo step; not in a story, not while tracking.
+ * their placeholders, in the theme's colors at insertion. One undo step; in the body only, not
+ * while tracking.
  */
 export function insertCoverPage(design: CoverPageDesign): Command {
   return (state, dispatch) => {
     const word = wordContext(state);
     if (!word || !COVER_PAGES.includes(design) || trackState(state)?.on === true) return false;
-    // In the body only (a header's or note's editor holds no cover).
-    if (state.doc.type.name !== "doc" || !state.schema.nodes.shape) return false;
+    // A header's, note's or text box's editor holds no cover.
+    if (storyBody(state) || !state.schema.nodes.shape) return false;
     if (!dispatch) return true;
     return attempt(state, dispatch, (tr) => {
       const current = coverPageId(state);
       const range = current ? coverRange(state, current) : null;
       let envelope: WordEnvelope = word.envelope;
       const controls: Record<string, ControlJSON> = { ...(envelope.controls ?? {}) };
-      // The current cover goes, with the controls it holds.
-      if (current) delete controls[current];
-      if (range)
-        state.doc.nodesBetween(range.from, range.to, (node) => {
-          if (node.type.name === "controlStart") delete controls[String(node.attrs.id)];
-          return true;
-        });
+      // The current cover goes, with every control it holds.
+      if (range) for (const gone of controlsIn(state, range.from, range.to)) delete controls[gone];
       const fresh = idsOf(state);
       const id = freshControlId(controls, fresh);
       controls[id] = { kind: "other", ext: COVER_EXT };
@@ -100,17 +126,15 @@ export const removeCoverPage: Command = (state, dispatch) => {
   const word = wordContext(state);
   const id = coverPageId(state);
   const range = id ? coverRange(state, id) : null;
-  if (!word || !id || !range || trackState(state)?.on === true) return false;
+  if (!word || !id || !range || storyBody(state) || trackState(state)?.on === true) return false;
   if (!dispatch) return true;
   return attempt(state, dispatch, (tr) => {
-    const gone = new Set([id]);
-    tr.doc.nodesBetween(range.from, range.to, (node) => {
-      if (node.type.name === "controlStart") gone.add(String(node.attrs.id));
-      return true;
-    });
-    tr.delete(range.from, range.to);
+    const gone = controlsIn(state, range.from, range.to);
+    const paragraph = tr.doc.type.schema.nodes.paragraph as NodeType;
     // The document keeps a paragraph.
-    if (!tr.doc.childCount) tr.insert(0, (tr.doc.type.schema.nodes.paragraph as NodeType).create());
+    if (range.from === 0 && range.to === state.doc.content.size)
+      tr.insert(range.to, paragraph.create());
+    tr.delete(range.from, range.to);
     const controls = Object.fromEntries(
       Object.entries(word.envelope.controls ?? {}).filter(([key]) => !gone.has(key)),
     );
@@ -121,17 +145,22 @@ export const removeCoverPage: Command = (state, dispatch) => {
 };
 
 /**
- * Insert ▸ Blank Page: Word's two page breaks at the selection, so that a page with nothing on
- * it stands there. One undo step.
+ * Insert ▸ Blank Page, as Word's: a page break, an empty paragraph (the blank page, where the
+ * caret goes), a page break; in the body, not in a table's cell. One undo step.
  */
 export const insertBlankPage: Command = (state, dispatch) => {
   const type = state.schema.nodes.pageBreak;
-  if (!type || !wordContext(state) || !state.selection.$from.parent.inlineContent) return false;
+  if (!type || !wordContext(state) || !breaksHere(state)) return false;
+  if (!dispatch) return true;
   return attempt(state, dispatch, (tr: Transaction) => {
     if (!state.selection.empty) tr.deleteSelection();
     const at = tr.selection.from;
-    tr.insert(at, [type.create(), type.create()]);
-    tr.setSelection(TextSelection.create(tr.doc, at + 2)).setMeta(closeHistory, true);
+    // …[break] | (empty) | [break]…
+    tr.insert(at, type.create());
+    tr.split(at + 1);
+    tr.split(at + 3);
+    tr.insert(at + 5, type.create());
+    tr.setSelection(TextSelection.create(tr.doc, at + 3)).setMeta(closeHistory, true);
   });
 };
 
@@ -159,7 +188,15 @@ function coverBlocks(
   const theme = word?.envelope.theme?.colors ?? {};
   const accent = theme.accent1 ?? "156082";
   const dark = theme.dk2 ?? "0E2841";
-  const section = word?.envelope.section;
+  // The cover's page is the first section's: the first block's that ends one, else the last's.
+  let section = word?.envelope.section;
+  let found = false;
+  state.doc.forEach((block) => {
+    if (!found && block.attrs.section) {
+      section = { ...section, ...(block.attrs.section as typeof section) };
+      found = true;
+    }
+  });
   const pageWidth = (section?.pageSize?.width ?? 12_240) * EMU;
   const pageHeight = (section?.pageSize?.height ?? 15_840) * EMU;
   const paragraph = schema.nodes.paragraph as NodeType;
@@ -197,6 +234,7 @@ function coverBlocks(
     const looks = [
       ...made.run.marks,
       ...mark("fontSize", { value: f.size, complexScript: f.size }),
+      ...(f.color ? mark("color", { value: f.color }) : []),
       ...(f.bold ? mark("bold", {}) : []),
     ];
     return [
