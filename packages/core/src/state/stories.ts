@@ -247,12 +247,35 @@ export class StoryEditing {
 
   dispatch = (tr: Transaction): void => {
     if (!this.alive) return;
-    const { host, id, state: before } = this;
+    const { state: before } = this;
     const tracked = trackTransaction(before, tr);
     if (!tracked) return;
     const result = before.applyTransaction(tracked);
-    if (!result.transactions.length) return;
-    const next = result.state;
+    const all = result.transactions;
+    if (!all.length) return;
+    // An appended change that closes history (AutoFormat's) is the body's undo step of its own.
+    const cut = all.findIndex((t, i) => i > 0 && t.getMeta(closeHistory));
+    if (cut > 0) {
+      let middle = before;
+      for (const t of all.slice(0, cut)) middle = middle.applyAlone(t);
+      if (!this.carry(before, middle, all.slice(0, cut), tracked)) return;
+      if (!this.carry(middle, result.state, all.slice(cut), all[cut] as Transaction)) return;
+    } else if (!this.carry(before, result.state, all, tracked)) return;
+    this.state = this.current(result.state);
+    this.notify(all);
+  };
+
+  /**
+   * The story's change from `before` to `next` (by `transactions`, `tracked` first) as one body
+   * transaction; false when the body refused it (the story then stays as it was).
+   */
+  private carry(
+    before: EditorState,
+    next: EditorState,
+    transactions: readonly Transaction[],
+    tracked: Transaction,
+  ): boolean {
+    const { host, id } = this;
     const bodyState = host.state;
     const bodyContext = wordContext(bodyState) as WordContext;
     const story = bodyContext.stories.get(id) as Story;
@@ -263,7 +286,7 @@ export class StoryEditing {
       id,
       before,
       next,
-      result.transactions,
+      transactions,
     );
     const track = trackState(next);
     const trackChanged = !!track && track !== trackState(before);
@@ -282,11 +305,11 @@ export class StoryEditing {
         this.own = false;
       }
       // Refused by the body: the story stays as it was.
-      if (after !== story && wordContext(host.state)?.stories.get(id)?.doc !== after.doc) return;
+      if (after !== story && wordContext(host.state)?.stories.get(id)?.doc !== after.doc)
+        return false;
     }
-    this.state = this.current(next);
-    this.notify(result.transactions);
-  };
+    return true;
+  }
 
   /** After a change of the body. */
   sync(transactions: readonly Transaction[]): void {

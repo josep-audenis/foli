@@ -835,6 +835,8 @@ export declare const typedText = "typedText";
  * "- " a bulleted one, "---" (and `___` `===` `***` `~~~` `###`) then Enter a border under the
  * paragraph, straight quotes become curly ones, (c) (r) (tm) (e) their symbols, and "--" between
  * words a dash. Each is its own undo step after the typed character. Opt-in, as `wordKeymap()`.
+ * It runs before the built-in plugins: what they append to the typing (a content control's
+ * placeholder going) joins AutoFormat's undo step, not the typing's.
  */
 export declare function autoFormat(): Plugin;
 

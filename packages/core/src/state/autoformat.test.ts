@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createDocument } from "../v3/document.js";
+import { createDocument, SCHEMA_VERSION } from "../v3/document.js";
 import { autoFormat, typedText } from "./autoformat.js";
 import { insertText, splitBlock } from "./commands.js";
-import { createEditor } from "./editor.js";
+import { type Editor as AnyEditor, createEditor } from "./editor.js";
 import { undo } from "./history.js";
 import type { Command } from "./state.js";
 
@@ -133,5 +133,63 @@ describe("autoFormat (38.5)", () => {
     expect(runs.map((n) => n.text).join("")).toBe("“a” ©");
     // Typed and changed by the same author: insertions all, no deletion left of the typed text.
     expect(runs.every((n) => n.marks?.some((m) => m.type === "insertion"))).toBe(true);
+  });
+
+  it("reads past bookmarks and a placeholder, and handles letters of any script (review)", () => {
+    const editor = createEditor({
+      document: {
+        ...createDocument(),
+        content: {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "bookmarkStart", attrs: { id: 0, name: "_Toc1" } }],
+            },
+          ],
+        },
+      },
+      plugins: [autoFormat()],
+    });
+    editor.select(2);
+    type(editor, "1. Heading");
+    expect(levelOf(editor)).toMatchObject({ format: "decimal" });
+    expect(textOf(editor)).toBe("Heading");
+    const quoted = editorOf();
+    type(quoted, `"'x' café--olé `);
+    expect(textOf(quoted)).toBe("“‘x’ café—olé ");
+    // Not a list: a "0." or a roman number that is none.
+    for (const typed of ["0. ", "vix. ", "a.b "]) {
+      const other = editorOf();
+      type(other, typed);
+      expect(textOf(other), typed).toBe(typed);
+    }
+    // "---" split off the start of a longer paragraph is no line.
+    const split = editorOf();
+    type(split, "---abc");
+    split.select(4);
+    type(split, "\n");
+    expect(paragraphs(split)[0]?.attrs?.borders).toBeUndefined();
+  });
+
+  it("is its own undo step in a footer too (review)", () => {
+    const editor = createEditor({
+      document: {
+        ...createDocument(),
+        schemaVersion: SCHEMA_VERSION,
+        section: { footers: { default: "f1" } },
+        content: { type: "doc", content: [{ type: "paragraph" }] },
+        stories: {
+          f1: { kind: "footer", content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
+      plugins: [autoFormat()],
+    });
+    const story = editor.story("f1") as AnyEditor;
+    story.select(1);
+    for (const char of 'ab"') as(story as Editor, insertText(char), char);
+    expect(story.state.doc.textContent).toBe("ab”");
+    expect(editor.run(undo)).toBe(true);
+    expect(story.state.doc.textContent).toBe('ab"');
   });
 });
