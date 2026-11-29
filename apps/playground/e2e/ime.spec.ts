@@ -94,3 +94,34 @@ test("a composition over a selection across paragraphs replaces it", async ({ pa
   await expect.poll(() => texts(page)).toEqual(["one", "two"]);
   expect(warnings).toEqual([]);
 });
+
+test("AutoFormat (38.5) leaves what an IME composes as it was committed", async ({ page }) => {
+  await page.goto("/edit.html?toolbar&autoformat");
+  await page.waitForFunction(() => "foliEdit" in window);
+  await page.evaluate(() =>
+    window.foliEdit.load({
+      ...window.foliEdit.sample,
+      content: { type: "doc", content: [{ type: "paragraph" }] },
+    } as never),
+  );
+  await editor(page).focus();
+  const cdp = await page.context().newCDPSession(page);
+  const shown = () =>
+    page.evaluate(() =>
+      (window.foliEdit.editor.getDocument().content.content ?? []).map((p) =>
+        (p.content ?? []).map((n) => n.text ?? "").join(""),
+      ),
+    );
+  // The one character each rule waits for, committed by a composition (a dead key's way), after
+  // what the keyboard typed: kept as committed.
+  await page.keyboard.type("1.");
+  await compose(cdp, [" "], " ");
+  await page.keyboard.type("(c");
+  await compose(cdp, [")"], ")");
+  await compose(cdp, ["'"], "'");
+  await expect.poll(shown).toEqual(["1. (c)'"]);
+  await expect(editor(page).locator("[data-foli-marker]")).toHaveCount(0);
+  // Typed by the keyboard after it, a rule still fires.
+  await page.keyboard.type(" x -- y ");
+  await expect.poll(shown).toEqual(["1. (c)' x – y "]);
+});

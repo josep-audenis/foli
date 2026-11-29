@@ -865,8 +865,10 @@ Details in the [package README](../packages/docx/README.md).
   icon) to undo a change or stop a rule: Ctrl+Z undoes it. A list starts at the space after
   "1." only (Word also at a tab). The borders' styles and sizes for `___` `***` `###` and the
   dash bullet's character follow Word as far as known, not a file Word saved (its object model
-  does not run AutoFormat). Quotes are English curly quotes in
-  every language (Word follows the language for some, as « » in French with its option on).
+  does not run AutoFormat). Quotes are English curly quotes in every language (Word follows the
+  language for some, as « » in French with its option on). A quote typed through a dead key
+  (US-International's `'` then a space) comes as a composition, which AutoFormat leaves alone:
+  it stays straight (Word curls it).
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
   that ignores a synthetic paste event's data pastes nothing (not seen; not checked in WebKit).
   Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell
