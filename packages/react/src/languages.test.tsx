@@ -69,7 +69,8 @@ describe("the selection's language (38.2)", () => {
     fireEvent.click(
       within(dialog).getByRole("checkbox", { name: "Do not check spelling or grammar" }),
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+    // Enter is OK, as in Word.
+    fireEvent.keyDown(list, { key: "Enter" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(languageAt(editor.state)).toBe("fr-FR");
     expect(noProofAt(editor.state)).toBe(true);

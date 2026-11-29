@@ -4,6 +4,20 @@ export const LANGUAGES: readonly string[] =
     " ",
   );
 
+/**
+ * `tag` as a language to show: canonical (`en-gb` is `en-GB`), null for none or no language
+ * (`x-none`, an older file's LCID).
+ * @internal
+ */
+export function shownLanguage(tag: string | null): string | null {
+  if (!tag || !/^[A-Za-z]{2,3}(?:-|$)/.test(tag)) return null;
+  try {
+    return Intl.getCanonicalLocales(tag)[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 let names: Intl.DisplayNames | null | undefined;
 
 /**

@@ -837,6 +837,9 @@ Details in the [package README](../packages/docx/README.md).
   pane); language names (there and in the Language dialog) are in English, whatever the
   components' messages. The Language dialog has no Detect language automatically and no Set As
   Default, and offers 63 languages and the selection's (Word lists every one Windows knows).
+  The status bar and the dialog show Latin text's language (`w:val`) also for East Asian or
+  complex-script text (Word shows the language of the script at the caret), and the dialog
+  cannot take an East Asian or complex-script language off again (pick another of its script).
   HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
   each move.
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser

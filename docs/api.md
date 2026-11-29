@@ -175,7 +175,8 @@ Word's status bar (1.11): `Page X of Y` at the caret (from the view's pages,
 `N of M words` with a selection; a click opens Word's count: pages, words, characters with and
 without spaces, paragraphs, notes on request), the selection's language (38.2: its name, as
 "English (United Kingdom)"; none when the text differs or nothing names one; a click asks the
-toolbar for Word's Language dialog, `openDialog("language")`), `Track changes: on/off` (a click
+toolbar for Word's Language dialog, `openDialog("language")`: without a toolbar, or with a
+read-only or comment-only one, nothing opens), `Track changes: on/off` (a click
 switches), and,
 with `onZoomChange`, the zoom: Fit page width and Whole page (with `fitZoom`), minus and plus
 through Word's steps (10, 25, 50, 75, 100, 125, 150, 200, 300, 400, 500%), a slider and the

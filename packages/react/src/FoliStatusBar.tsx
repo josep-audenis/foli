@@ -9,7 +9,7 @@ import {
 } from "@folijs/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState } from "./editor.js";
-import { languageName } from "./languages.js";
+import { languageName, shownLanguage } from "./languages.js";
 
 /** Every string the status bar shows, in English; each is its own key in `messages`. */
 export const statusBarMessages = [
@@ -68,7 +68,7 @@ const trackingOf = (state: EditorState) => trackState(state)?.on ?? null;
 const wordsOf = (state: EditorState) => countWords(state).words;
 const selectedOf = (state: EditorState) =>
   state.selection.empty ? null : countWords(state, { selection: true }).words;
-const languageOf = (state: EditorState) => languageAt(state);
+const languageOf = (state: EditorState) => shownLanguage(languageAt(state));
 
 /** Word's zoom steps for the minus and plus buttons, in percent. */
 const STEPS = [10, 25, 50, 75, 100, 125, 150, 200, 300, 400, 500];

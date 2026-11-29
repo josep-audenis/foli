@@ -56,7 +56,7 @@ import {
 } from "react";
 import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
-import { LANGUAGES, languageName } from "./languages.js";
+import { LANGUAGES, languageName, shownLanguage } from "./languages.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
 
@@ -2135,7 +2135,7 @@ export function LanguageDialog({
 }) {
   const t = useT();
   const id = useId();
-  const [current] = useState(() => languageAt(editor.state));
+  const [current] = useState(() => shownLanguage(languageAt(editor.state)));
   const [checked] = useState(() => noProofAt(editor.state));
   const [language, setChosen] = useState(current ?? "");
   const [noProof, setNoProofValue] = useState(checked);
@@ -2173,6 +2173,12 @@ export function LanguageDialog({
               value={language}
               onChange={(event) => setChosen(event.target.value)}
               onDoubleClick={() => apply()}
+              onKeyDown={(event) => {
+                // As Word's list: Enter is OK.
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                apply();
+              }}
             >
               {tags.map(([tag, name]) => (
                 <option key={tag} value={tag}>

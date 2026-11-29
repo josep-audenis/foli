@@ -115,6 +115,15 @@ describe("dates in their field's language (38.2)", () => {
     expect(shown(editor)).toBe("9 enero 2026");
   });
 
+  it("reads an East Asian or complex-script date's language where it was written (review)", () => {
+    const editor = editorOf([]);
+    editor.select(1);
+    editor.run(insertDate("MMMM", { locale: "ja-JP", now }));
+    expect(shown(editor)).toBe("5月");
+    updateFields(editor, { now: new Date(2026, 0, 9) });
+    expect(shown(editor)).toBe("1月");
+  });
+
   it("names them in the text's language, the styles' too, and writes no language it has", () => {
     const editor = editorOf([]);
     editor.select(1);

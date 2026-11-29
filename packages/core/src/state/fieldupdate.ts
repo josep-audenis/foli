@@ -694,19 +694,35 @@ interface Run {
 function fieldLanguage(run: Run, field: Field): string | undefined {
   const { doc } = run.tr;
   let at = field.from;
+  let text = "";
   doc.nodesBetween(field.from, Math.min(field.to, doc.content.size), (node, pos) => {
-    if (at === field.from && node.isText) at = pos;
-    return at === field.from;
+    if (!node.isText) return true;
+    if (!text) at = pos;
+    text += node.text ?? "";
+    return false;
   });
   const $pos = doc.resolve(at);
   const node = $pos.nodeAfter;
   if (!node) return undefined;
   const { resolver } = run.word;
-  const tag = resolver.run(
+  const lang = resolver.run(
     resolver.paragraph($pos.parent.attrs).run,
     node.marks.map((m) => m.toJSON()),
-  ).lang.value;
+  ).lang;
+  // The language of the script its words are in ("5月" is East Asian), as Word picks one.
+  const tag = lang[scriptOf(/\p{L}/u.exec(text)?.[0] ?? "")] ?? lang.value;
   return tag && /^[A-Za-z]{2,3}(?:-|$)/.test(tag) ? tag : undefined;
+}
+
+/** The `lang` attribute text in `letter`'s script takes: East Asian, complex script or Latin. */
+function scriptOf(letter: string): "value" | "eastAsia" | "bidi" {
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(letter))
+    return "eastAsia";
+  return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Syriac}\p{Script=Thaana}]/u.test(
+    letter,
+  )
+    ? "bidi"
+    : "value";
 }
 
 /** Past `maxWritten`: no field's own failure, so it is not caught as one. */

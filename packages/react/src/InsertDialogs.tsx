@@ -569,6 +569,10 @@ export function DateTimeDialog({
   const id = useId();
   const [now] = useState(() => new Date());
   const [language, setLanguage] = useState(() => defaultLanguage(editor));
+  // The language is written on the field only when picked or the text's own: one offered in
+  // its place (pl-PL text, an English box) would mark the text as another language.
+  const [picked, setPicked] = useState(false);
+  const textLanguage = languageAt(editor.state);
   const formats = dateFormats(language);
   const [chosen, setChosen] = useState(0);
   const [field, setField] = useState(false);
@@ -581,7 +585,7 @@ export function DateTimeDialog({
     onClose(
       editor.run(
         field
-          ? insertDate(picture, { locale: language })
+          ? insertDate(picture, picked || language === textLanguage ? { locale: language } : {})
           : insertText(formatDatePicture(now, picture, language)),
       ),
     );
@@ -650,6 +654,7 @@ export function DateTimeDialog({
               value={language}
               onChange={(event) => {
                 setLanguage(event.target.value);
+                setPicked(true);
                 setChosen(0);
               }}
             >
