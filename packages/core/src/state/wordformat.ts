@@ -1407,6 +1407,73 @@ export function setCharacterSpacing(points: number | null): Command {
   };
 }
 
+// ---------- languages (38.2) ----------
+
+/** Primary languages Word writes in `w:eastAsia`. */
+const EAST_ASIAN = new Set(["zh", "ja", "ko", "yue"]);
+/** Primary languages Word writes in `w:bidi`: right-to-left and the other complex scripts. */
+const COMPLEX = new Set(
+  "ar he yi fa ur ps sd ug ckb syr dv ks hi mr ne sa kok bn as pa gu or ta te kn ml si th lo km my bo dz".split(
+    " ",
+  ),
+);
+
+/** The `lang` attribute a language is written in: Latin text's, East Asian or complex script's. */
+export function languageScript(tag: string): "value" | "eastAsia" | "bidi" {
+  const primary = tag.split("-")[0]?.toLowerCase() ?? "";
+  return EAST_ASIAN.has(primary) ? "eastAsia" : COMPLEX.has(primary) ? "bidi" : "value";
+}
+
+/** A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`). */
+const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,7}$/;
+
+/**
+ * Marks the selected text (or the text typed next) as written in `tag`: Word's Set Proofing
+ * Language. The tag goes where Word writes it for its script (`w:val` for Latin text,
+ * `w:eastAsia`, `w:bidi`), the other scripts' languages staying; null puts the styles' language
+ * back for Latin text. A language the styles already give leaves no direct mark. False for a tag
+ * that is not one.
+ */
+export function setLanguage(tag: string | null): Command {
+  return (state, dispatch) => {
+    if (tag !== null && !LANGUAGE_TAG.test(tag)) return false;
+    const slot = tag === null ? "value" : languageScript(tag);
+    return setRunMark("lang", (existing, inherited, type) => {
+      const attrs = { value: null, eastAsia: null, bidi: null, ...existing?.attrs } as Record<
+        string,
+        string | null
+      >;
+      attrs[slot] = tag === null || inherited.lang[slot] === tag ? null : tag;
+      return attrs.value === null && attrs.eastAsia === null && attrs.bidi === null
+        ? null
+        : type.create(attrs);
+    })(state, dispatch);
+  };
+}
+
+/**
+ * The language of the selected text (or of the text typed next), Latin text's (`w:val`), if all
+ * the same; null when they differ or nothing names one.
+ */
+export function languageAt(state: EditorState): string | null {
+  return runValueAt(state, (run) => run.lang.value);
+}
+
+/**
+ * Sets Do not check spelling or grammar on the selected text (or the text typed next); off where
+ * the styles turn it on is written (`<w:noProof w:val="0"/>`).
+ */
+export function setNoProof(on: boolean): Command {
+  return setRunMark("noProof", (_existing, inherited, type) =>
+    inherited.noProof === on ? null : type.create({ value: on }),
+  );
+}
+
+/** Whether the selected text (or the text typed next) is not checked, if all the same. */
+export function noProofAt(state: EditorState): boolean | null {
+  return runValueAt(state, (run) => run.noProof);
+}
+
 /** The on/off effects of Word's Font dialog, and its Font style (bold, italic). */
 export interface RunEffects {
   bold?: boolean | null;

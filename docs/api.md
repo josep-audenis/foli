@@ -173,14 +173,18 @@ at first, `ruler={false}` draws none).
 Word's status bar (1.11): `Page X of Y` at the caret (from the view's pages,
 `editor.storyView.fieldLayout`: `pageAt(pos).index`, new in 1.11), the word count (`N words`, or
 `N of M words` with a selection; a click opens Word's count: pages, words, characters with and
-without spaces, paragraphs, notes on request), `Track changes: on/off` (a click switches), and,
+without spaces, paragraphs, notes on request), the selection's language (38.2: its name, as
+"English (United Kingdom)"; none when the text differs or nothing names one; a click asks the
+toolbar for Word's Language dialog, `openDialog("language")`), `Track changes: on/off` (a click
+switches), and,
 with `onZoomChange`, the zoom: Fit page width and Whole page (with `fitZoom`), minus and plus
 through Word's steps (10, 25, 50, 75, 100, 125, 150, 200, 300, 400, 500%), a slider and the
-percentage. Props: `editor`, `page`, `words`, `trackChanges` (each part shown by default),
+percentage. Props: `editor`, `page`, `words`, `language`, `trackChanges` (each part shown by
+default),
 `zoom`, `onZoomChange`, `fitZoom` (`FoliCanvasHandle.fitZoom`), `messages` (by the English
 text, `statusBarMessages`), `className`. `FoliEditor`'s `statusBar` puts it under the pages.
 It is a `role="group"` named "Status bar", not a live region: the count is not announced at
-each keystroke. Lines and the document's language are not shown (Foli does not keep `w:lang`).
+each keystroke. Lines are not shown.
 
 ### The View tab's zoom
 
@@ -1098,6 +1102,17 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `paragraphFormatAt(state)` (`ParagraphFormatAt`) and `runFormatAt(state)` give what all the
   selected paragraphs or text show, leaving out what they differ in (a dialog's blank box);
   `indent` and `spacing` part by part. Each is tracked while tracking, as other formatting is.
+  Languages (38.2): `setLanguage(tag | null)` marks the selected text (or the text typed next)
+  as in a language, Word's Set Proofing Language: the tag goes where Word writes it for its
+  script (`languageScript(tag)`: `w:val` for Latin text, `w:eastAsia`, `w:bidi`), none where
+  the styles give it, null puts the styles' back; `languageAt(state)` (Latin text's, null when
+  it differs); `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
+  `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
+  list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
+  months and days in its own language when updated (its result's `lang`, unless
+  `UpdateFieldsOptions.locale` says), and `insertDate(picture, { locale })` marks the field as
+  in `locale` where its text shows another; Insert ▸ Date & Time's language box starts at the
+  selection's language.
   `openDialog("paragraph")` (also `editor.commands.openDialog`) asks the toolbar to open its
   Paragraph dialog, as `openLinkEditor` asks for the link dialog: a transaction carrying
   `dialogRequest` (`requestedDialog(tr)` reads it) that changes nothing; without a toolbar

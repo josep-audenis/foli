@@ -2,11 +2,14 @@ import {
   countWords,
   type Editor,
   type EditorState,
+  languageAt,
+  openDialog,
   setTrackChanges,
   trackState,
 } from "@folijs/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState } from "./editor.js";
+import { languageName } from "./languages.js";
 
 /** Every string the status bar shows, in English; each is its own key in `messages`. */
 export const statusBarMessages = [
@@ -40,9 +43,14 @@ export type StatusBarMessages = Partial<
 export interface FoliStatusBarProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
   editor?: Editor | undefined;
-  /** Which parts show (each true by default): the page, the word count, tracking, the zoom. */
+  /**
+   * Which parts show (each true by default): the page, the word count, the selection's language
+   * (a click asks for Word's Language dialog, `openDialog("language")`, which the toolbar
+   * answers), tracking, the zoom.
+   */
   page?: boolean | undefined;
   words?: boolean | undefined;
+  language?: boolean | undefined;
   trackChanges?: boolean | undefined;
   /** The zoom the pages are drawn at (1 is 100%); with `onZoomChange`, the zoom controls show. */
   zoom?: number | undefined;
@@ -60,13 +68,15 @@ const trackingOf = (state: EditorState) => trackState(state)?.on ?? null;
 const wordsOf = (state: EditorState) => countWords(state).words;
 const selectedOf = (state: EditorState) =>
   state.selection.empty ? null : countWords(state, { selection: true }).words;
+const languageOf = (state: EditorState) => languageAt(state);
 
 /** Word's zoom steps for the minus and plus buttons, in percent. */
 const STEPS = [10, 25, 50, 75, 100, 125, 150, 200, 300, 400, 500];
 
 /**
  * Word's status bar: the page the caret is on and how many there are, the word count (of the
- * selection too; a click opens Word's count), whether changes are tracked (a click switches),
+ * selection too; a click opens Word's count), the selection's language (none when it differs or
+ * nothing names one), whether changes are tracked (a click switches),
  * and the zoom (minus, slider, plus, fit width, whole page). Pages come from the view of the
  * editor (`editor.storyView`): without one that part is empty.
  */
@@ -74,6 +84,7 @@ export function FoliStatusBar({
   editor: given,
   page = true,
   words = true,
+  language = true,
   trackChanges = true,
   zoom = 1,
   onZoomChange,
@@ -118,6 +129,7 @@ export function FoliStatusBar({
   const tracking = useEditorState(trackingOf, { editor });
   const count = useEditorState(wordsOf, { editor });
   const selected = useEditorState(selectedOf, { editor });
+  const shownLanguage = useEditorState(languageOf, { editor });
   const layout = editor.storyView?.fieldLayout;
   const index = layout?.pageAt(head)?.index;
   const [dialog, setDialog] = useState(false);
@@ -153,6 +165,16 @@ export function FoliStatusBar({
           {selected === null
             ? t("{words} words", { words: count })
             : t("{count} of {words} words", { count: selected, words: count })}
+        </button>
+      )}
+      {language && shownLanguage && (
+        <button
+          type="button"
+          className="foli-status-language"
+          aria-haspopup="dialog"
+          onClick={() => editor.run(openDialog("language"))}
+        >
+          {languageName(shownLanguage)}
         </button>
       )}
       {trackChanges && tracking !== null && (

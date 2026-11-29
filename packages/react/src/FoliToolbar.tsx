@@ -255,6 +255,7 @@ import {
 } from "./ViewTab.js";
 import {
   FontDialog,
+  LanguageDialog,
   LayoutDialog,
   ObjectSizeBox,
   ParagraphBox,
@@ -577,10 +578,12 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * (its Date and Time dialog: the language's formats, as a field or as text), `"caption"` (its
  * Caption dialog), `"tableOfFigures"` (its Table of Figures dialog), `"equation"` (an
  * equation's linear form: a new one at the selection, or the selected one) and
- * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells)
- * and `"tableOptions"` (its Table Options: the table's default cell margins and spacing).
+ * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells),
+ * `"tableOptions"` (its Table Options: the table's default cell margins and spacing) and
+ * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2).
  */
 export type ToolbarDialogName =
+  | "language"
   | "tableProperties"
   | "tableOptions"
   | "symbol"
@@ -3000,6 +3003,13 @@ const RIBBON_ITEMS: readonly Item[] = [
     text: "Insert Table of Figures",
     dialog: "tableOfFigures",
   },
+  // Review ▸ Language (38.2): Word's Set Proofing Language dialog.
+  {
+    key: "language",
+    label: "Set proofing language",
+    text: "Language",
+    dialog: "language",
+  },
   // Insert ▸ Date & Time (35.2): Word's dialog of the language's formats.
   {
     key: "dateTime",
@@ -3230,6 +3240,7 @@ export type ToolbarItemName =
   | "outdent"
   | "indent"
   | "newComment"
+  | "language"
   | "trackChanges"
   | "reviewView"
   | "previousChange"
@@ -3385,6 +3396,7 @@ type ToolbarMenuName =
 type ToolbarSelectName = "style" | "font" | "size" | "lineSpacing" | "reviewView" | "tableStyle";
 type ToolbarColorName = "textColor" | "highlight" | "cellShading" | "pageColor" | "shading";
 type ToolbarDialogItemName =
+  | "language"
   | "dateTime"
   | "caption"
   | "tableOfFigures"
@@ -3673,6 +3685,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       key: "review",
       label: "Review",
       items: [
+        group("Language", large(t.language)),
         group("Comments", large(t.newComment)),
         group("Tracking", large(t.trackChanges), t.reviewView),
         group(
@@ -3847,6 +3860,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   lineNumbers: (state) => sectionAt(state) !== null,
   symbol: (state) => isWord(state) && insertSymbol(" ")(state),
   dateTime: (state) => isWord(state) && insertHardBreak(state),
+  language: isWord,
   equation: (state) => equationApplies(state),
   caption: (state) => insertCaption()(state),
   tableOfFigures: (state) => insertTableOfFigures()(state),
@@ -4590,6 +4604,7 @@ export function FoliToolbar({
   // Word's Paragraph or Font dialog, for the selection it opened on.
   const [wordDialog, setWordDialog] = useState<{
     name:
+      | "language"
       | "symbol"
       | "equation"
       | "caption"
@@ -4710,6 +4725,7 @@ export function FoliToolbar({
       closeDialogs();
       if (name === "noteOptions") setNoteDialog({ restore });
       else if (
+        name === "language" ||
         name === "symbol" ||
         name === "equation" ||
         name === "caption" ||
@@ -5768,6 +5784,16 @@ export function FoliToolbar({
                 if (done) view ? view.updateFields(only, editor) : updateFields(editor, only);
                 return done;
               }}
+              onClose={(applied) => {
+                const { restore } = wordDialog;
+                setWordDialog(null);
+                closed(applied, restore);
+              }}
+            />
+          )}
+          {wordDialog?.name === "language" && !disabled && (
+            <LanguageDialog
+              editor={editor}
               onClose={(applied) => {
                 const { restore } = wordDialog;
                 setWordDialog(null);

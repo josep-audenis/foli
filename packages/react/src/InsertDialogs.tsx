@@ -18,6 +18,7 @@ import {
   insertSymbol,
   insertText,
   isDisplayEquation,
+  languageAt,
   parseFieldInstruction,
   selectedEquation,
   sequenceName,
@@ -529,13 +530,25 @@ function dateFormats(locale: string): readonly string[] {
   return [...new Set([...DATE_STYLES.map((o) => pictureOf(locale, o)), "yyyy-MM-dd"])];
 }
 
-/** The box's language at first: the browser's, where offered (Word's: the editing language). */
-const defaultLanguage = () => {
-  const wanted = typeof navigator === "undefined" ? "en-US" : navigator.language;
+/** The language offered for `wanted`: itself, else one of its language's, else none. */
+const offered = (wanted: string): string | undefined => {
   const tags = DATE_LANGUAGES.map(([tag]) => tag as string);
+  const primary = wanted.split("-")[0]?.toLowerCase();
   return (
     tags.find((tag) => tag.toLowerCase() === wanted.toLowerCase()) ??
-    tags.find((tag) => tag.split("-")[0] === wanted.split("-")[0]) ??
+    tags.find((tag) => tag.split("-")[0] === primary)
+  );
+};
+
+/**
+ * The box's language at first: the selection's (its text's `lang`, 38.2), as Word's, else the
+ * browser's, where offered.
+ */
+const defaultLanguage = (editor: Editor) => {
+  const text = languageAt(editor.state);
+  return (
+    (text && offered(text)) ??
+    offered(typeof navigator === "undefined" ? "en-US" : navigator.language) ??
     "en-US"
   );
 };
@@ -555,7 +568,7 @@ export function DateTimeDialog({
   const t = useT();
   const id = useId();
   const [now] = useState(() => new Date());
-  const [language, setLanguage] = useState(defaultLanguage);
+  const [language, setLanguage] = useState(() => defaultLanguage(editor));
   const formats = dateFormats(language);
   const [chosen, setChosen] = useState(0);
   const [field, setField] = useState(false);
