@@ -301,6 +301,8 @@ describe("pictures moved between packages", () => {
     const image = source.package.part("/word/media/image1.png")?.data as Uint8Array;
     const document = parseDocument({
       ...target.document,
+      // The picture's run says it is not proofed (schema 15).
+      schemaVersion: 15,
       resources: { "word/media/image1.png": source.document.resources?.["word/media/image1.png"] },
       content: {
         type: "doc",
@@ -549,22 +551,23 @@ describe("rotation and crop (19.5)", () => {
       i === 0 ? { ...attrs, rotation: 5_400_000, crop } : attrs,
     );
     // JSON edited by hand says the schema it needs (the editor's `getDocument` does it itself).
-    const out = await exportDocx({ ...turned, schemaVersion: 14 }, pkg);
+    const out = await exportDocx({ ...turned, schemaVersion: 15 }, pkg);
     const [first] = drawings((await readPackage(out)).text("/word/document.xml"));
     expect(first).toMatch(/<a:xfrm[^>]* rot="5400000"/);
     expect(first).toContain('<a:srcRect l="10000" t="5000" r="12500" b="2500"/>');
     // What else the file held stays.
     expect(first).toContain('wp14:anchorId="5506A26C"');
     const again = (await importDocx(out)).document;
-    // 6 for the rotation and crop; 13 for Word's theme tints (ADR-0019); 14 for its properties.
-    expect(again.schemaVersion).toBe(14);
+    // 6 for the rotation and crop; 13 for Word's theme tints (ADR-0019); 14 for its properties;
+    // 15 for its languages (ADR-0021).
+    expect(again.schemaVersion).toBe(15);
     expect(pictures(again)[0]?.attrs).toMatchObject({ rotation: 5_400_000, crop });
     // Left out (as 1.0 to 1.3 kept them, in `ext` only): the file's stay.
     const older = withPictures(again, ({ rotation: _r, crop: _c, ...attrs }) => attrs);
     const [kept] = drawings(
       (
         await readPackage(
-          await exportDocx({ ...older, schemaVersion: 14 }, (await importDocx(out)).package),
+          await exportDocx({ ...older, schemaVersion: 15 }, (await importDocx(out)).package),
         )
       ).text("/word/document.xml"),
     );

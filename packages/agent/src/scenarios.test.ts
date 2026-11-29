@@ -104,9 +104,9 @@ describe("fill a template", () => {
     const changes = trackedChanges(createEditor({ document: back.document }).state.doc);
     expect(changes.every((c) => c.author === AUTHOR)).toBe(true);
     expect(seen(rejected(back.document))).toBe(seen(document));
-    // Known difference (limitations.md): a placeholder that comes back loses the run properties
-    // Foli keeps verbatim (here `w:lang`), and a date control keeps the date it was given in
-    // its properties. Nothing else differs.
+    // Known difference (limitations.md): a placeholder that comes back loses its run's language
+    // and the run properties Foli keeps verbatim, and a date control keeps the date it was
+    // given in its properties. Nothing else differs.
     let dropped = 0;
     const plain = (content: unknown, count = false) =>
       JSON.parse(
@@ -114,7 +114,7 @@ describe("fill a template", () => {
           if (!Array.isArray(value)) return value;
           const kept = value.filter((v) => v?.type !== "runExt");
           if (count) dropped += value.length - kept.length;
-          return kept;
+          return kept.filter((v) => v?.type !== "lang");
         }),
       );
     const after = rejected(session.document());
@@ -267,12 +267,21 @@ describe("restyle headings", () => {
     expect(seen(rejected(back.document))).toBe(seen(document));
     // Known difference (limitations.md): the entries of a table of contents that was built
     // again come back with their text and style, without what Foli kept of them verbatim
-    // (`w14:paraId`, tab stops in `ext`). The restyling alone comes back exactly.
+    // (`w14:paraId`, tab stops in `ext`) or their paragraph mark's `w:noProof`. The restyling
+    // alone comes back exactly.
     const entries = (content: unknown) =>
       JSON.parse(
         JSON.stringify(content, (_key, value) =>
           value?.type === "paragraph" && /^TOC/.test(value.attrs?.style ?? "")
-            ? { ...value, attrs: { ...value.attrs, ext: undefined, attributes: undefined } }
+            ? {
+                ...value,
+                attrs: {
+                  ...value.attrs,
+                  ext: undefined,
+                  attributes: undefined,
+                  markFormat: undefined,
+                },
+              }
             : value,
         ),
       );

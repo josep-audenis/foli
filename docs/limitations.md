@@ -614,10 +614,11 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   style named gives: no bold or links from its text.
 - Comments are not tracked changes: rejecting the agent's changes leaves its comments.
 - Rejecting the agent's changes gives the document back, with these differences (13.6): a
-  content control emptied again shows its placeholder without the run properties Foli kept
-  verbatim for it (`w:lang`…), and a date control keeps the date it was given in its
+  content control emptied again shows its placeholder without its run's language and the run
+  properties Foli kept verbatim for it, and a date control keeps the date it was given in its
   properties; the entries of a table of contents built again come back with their text and
-  style but without what Foli kept of them verbatim (`w14:paraId`, their tab stops).
+  style but without what Foli kept of them verbatim (`w14:paraId`, their tab stops) and their
+  paragraph mark's `w:noProof`.
 - `replaceText` with `all` makes one change and one undo step per place; a paragraph inserted
   in a built-in style the document lacks is two changes (the paragraph, then its style).
 - One insert takes 500 paragraphs at most and one `replaceText` with `all` 500 places; one
@@ -832,7 +833,7 @@ Details in the [package README](../packages/docx/README.md).
   color token is read from `:root` only: in a shadow root the marks keep the default color.
 - Zoom is CSS `zoom`: a picture's resize handles and a header or footer edited at a zoom other
   than 100% are not checked by hand yet. A device sending page-mode wheel deltas barely zooms.
-- The status bar has no document language (Foli does not keep `w:lang`) and no line count;
+- The status bar shows no language yet (38.2) and no line count;
   `countWords` counts no text boxes (they are opaque). A large selection is counted again at
   each move.
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser

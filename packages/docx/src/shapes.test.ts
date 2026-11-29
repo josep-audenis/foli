@@ -52,8 +52,9 @@ const textOf = (node: NodeJSON): string =>
 describe("shapes (Phase 34)", () => {
   it("reads the corpus's shapes with their geometry and look (12)", async () => {
     const { document, report } = await importDocx(corpus("12-shapes-poster.docx"));
-    // 11 for shapes; 13 for Word's theme tints (ADR-0019); 14 for its properties (37.3).
-    expect(document.schemaVersion).toBe(14);
+    // 11 for shapes; 13 for Word's theme tints (ADR-0019); 14 for its properties (37.3); 15 for
+    // its languages (38.1).
+    expect(document.schemaVersion).toBe(15);
     expect(report.opaque).toEqual({});
     const found = shapes(document);
     expect(found).toHaveLength(43);

@@ -37,6 +37,7 @@ import {
   checkTableProperties,
   checkParagraphProperties as paragraphProperties,
   checkRunProperties as runProperties,
+  schema,
 } from "./schema.js";
 
 /**
@@ -44,9 +45,10 @@ import {
  * ADR-0006; v5 stories, fields, content controls and notes, ADR-0007; v6 a picture's rotation and
  * crop; v7 the tracking switch in the settings, ADR-0012; v8 a table's, row's or cell's recorded
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
- * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018).
+ * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018;
+ * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021).
  */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -498,9 +500,10 @@ export interface PageBackgroundJSON {
 export interface FoliDocument {
   /**
    * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
-   * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations).
+   * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
+   * theme tints; 14: document properties; 15: languages and proofing).
    */
-  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | typeof SCHEMA_VERSION;
+  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
   /** Document defaults (`w:docDefaults`). */
@@ -572,6 +575,7 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  if (hasProofing(doc)) return 15;
   if (doc.properties !== undefined) return 14;
   if (hasThemeTints(doc)) return 13;
   if (trees.some((tree) => laterNode(tree, 11))) return 12;
@@ -659,16 +663,24 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 10 ||
     version === 11 ||
     version === 12 ||
-    version === 13
+    version === 13 ||
+    version === 14
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
     if (version < 5)
       for (const key of V5_KEYS)
         if (Object.hasOwn(input, key)) fail(key, "unknown key (schema 5 and later)");
-    if (Object.hasOwn(input, "properties"))
+    if (version < 14 && Object.hasOwn(input, "properties"))
       fail("properties", `is of schema 14 (the document says schema ${String(version)})`);
     const doc = parseDocument({ ...input, schemaVersion: SCHEMA_VERSION }, options);
+    // Read once parsed: what parsing refuses (cyclic content) is not walked.
+    if (hasProofing(input))
+      fail(
+        "content or envelope",
+        `a language or a do-not-check-spelling mark is of schema 15 (the document says schema ${version})`,
+      );
+    adoptKeptLanguages(doc);
     // What a later schema added is not in a document that says it is of an earlier one.
     const later = version < 5 ? laterSection(doc.section) : undefined;
     if (later) fail("section", `${later} is of schema 5 (the document says schema ${version})`);
@@ -1000,6 +1012,158 @@ function hasThemeTints(json: unknown): boolean {
     for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
   }
   return false;
+}
+
+/** The run properties schema 15 added (ADR-0021). */
+const PROOFING_MARKS = new Set(["lang", "noProof"]);
+
+/** Whether `json` (a document, or part of one) holds a language or a do-not-check mark. */
+function hasProofing(json: unknown): boolean {
+  const stack: unknown[] = [json];
+  while (stack.length) {
+    const value = stack.pop();
+    if (Array.isArray(value)) {
+      for (const v of value) stack.push(v);
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    // Custom node types have a colon: a bare `lang` is the mark.
+    if (PROOFING_MARKS.has(value.type as string)) return true;
+    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+  }
+  return false;
+}
+
+/** The first `w:rPr` element in `xml` (with the `w:rPr` its change nests), if any. */
+function firstRunProperties(xml: string): string | undefined {
+  let depth = 0;
+  let start = 0;
+  for (const m of xml.matchAll(/<(\/?)(?:[\w.-]+:)?rPr\b[^>]*?(\/?)>/g)) {
+    if (m[1]) {
+      depth--;
+      if (depth === 0) return xml.slice(start, m.index + m[0].length);
+    } else if (m[2]) {
+      if (depth === 0) return m[0];
+    } else if (depth++ === 0) start = m.index;
+  }
+  return undefined;
+}
+
+/** ST_OnOff's values. */
+const ON_OFF: Record<string, boolean> = {
+  true: true,
+  on: true,
+  "1": true,
+  false: false,
+  off: false,
+  "0": false,
+};
+
+/** The `w:lang` and `w:noProof` of a `w:rPr` (its own children, not its change's) as marks. */
+function proofingMarks(rPr: string): MarkJSON[] {
+  const own = withoutChange(rPr, "rPrChange");
+  const out: MarkJSON[] = [];
+  const noProof = /<(?:[\w.-]+:)?noProof\b([^>]*?)\/?>/.exec(own);
+  // Read as import reads an on/off element: another value stays in the kept XML.
+  const value = noProof ? xmlAttributes(noProof[1] ?? "").val : undefined;
+  const on = value === undefined ? true : ON_OFF[value];
+  if (noProof && on !== undefined) out.push({ type: "noProof", attrs: { value: on } });
+  const lang = /<(?:[\w.-]+:)?lang\b([^>]*?)\/?>/.exec(own);
+  if (lang) {
+    const a = xmlAttributes(lang[1] ?? "");
+    out.push({
+      type: "lang",
+      attrs: { value: a.val ?? null, eastAsia: a.eastAsia ?? null, bidi: a.bidi ?? null },
+    });
+  }
+  // A value the schema refuses stays where it was: in the kept XML, written back as it is.
+  // Canonical, as a file's import gives them (attributes at their defaults left out).
+  return out.filter((m) => !runProperties([m])).map((m) => schema.markFromJSON(m).toJSON());
+}
+
+/** `marks` with the proofing marks `rPr` (their kept `w:rPr`) says, and their change's. */
+function adoptRun(marks: MarkJSON[], rPr: string): MarkJSON[] {
+  const change = /<(?:[\w.-]+:)?rPrChange\b[\s\S]*?<\/(?:[\w.-]+:)?rPrChange>/.exec(rPr)?.[0];
+  const inner = change && firstRunProperties(change.replace(/^<[^>]*>/, ""));
+  return [...marks, ...proofingMarks(rPr)].map((m) =>
+    m.type === "formatChange" && inner && Array.isArray(m.attrs?.previous)
+      ? {
+          ...m,
+          attrs: {
+            ...m.attrs,
+            previous: [...(m.attrs.previous as MarkJSON[]), ...proofingMarks(inner)],
+          },
+        }
+      : m,
+  );
+}
+
+/** Marks in the schema's canonical order (undefined when the schema refuses them). */
+function canonical(marks: MarkJSON[]): MarkJSON[] | undefined {
+  try {
+    return schema.nodeFromJSON({ type: "text", text: "x", marks }).toJSON().marks ?? [];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A document of schema 14 or earlier with the languages and do-not-check marks its kept XML says
+ * (ADR-0021): an earlier release kept `w:lang` and `w:noProof` verbatim in a run's, a paragraph
+ * mark's, a style's, a level's or the defaults' `w:rPr` without modeling them. Adopted, export
+ * writes them as they were instead of reading their absence as removed.
+ */
+function adoptKeptLanguages(doc: FoliDocument): void {
+  const visit = (node: unknown) => {
+    if (!isRecord(node)) return;
+    if (Array.isArray(node.marks)) {
+      const marks = node.marks as MarkJSON[];
+      const ext = marks.find((m) => m.type === "runExt")?.attrs?.xml;
+      if (typeof ext === "string") {
+        const adopted = adoptRun(marks, ext);
+        if (hasProofing(adopted)) node.marks = canonical(adopted) ?? marks;
+      }
+    }
+    const attrs = isRecord(node.attrs) ? node.attrs : undefined;
+    if (attrs && node.type === "paragraph" && typeof attrs.ext === "string") {
+      // A `w:pPrChange`'s `w:pPr` holds no `w:rPr`: the first is the paragraph mark's.
+      const rPr = firstRunProperties(attrs.ext);
+      const marks = Array.isArray(attrs.markFormat) ? (attrs.markFormat as MarkJSON[]) : [];
+      const adopted = rPr ? adoptRun(marks, rPr) : marks;
+      if (hasProofing(adopted)) attrs.markFormat = adopted;
+    }
+    if (Array.isArray(node.content)) for (const child of node.content) visit(child);
+  };
+  visit(doc.content);
+  for (const comment of doc.comments) for (const block of comment.content) visit(block);
+  for (const story of Object.values(doc.stories ?? {})) visit(story.content);
+  // Styles, the defaults and list levels keep their element whole in their own `ext`.
+  const owners: { run?: MarkJSON[]; ext?: string }[] = [
+    ...doc.styles,
+    doc.defaults,
+    ...doc.numbering.abstracts.flatMap((a) => a.levels),
+    ...doc.numbering.instances.flatMap((i) =>
+      (i.overrides ?? []).flatMap((o) => (o.definition ? [o.definition] : [])),
+    ),
+  ];
+  // A table style's conditional formats keep their `w:tblStylePr` in their own `ext`.
+  for (const style of doc.styles) owners.push(...(style.conditions ?? []));
+  for (const owner of owners) {
+    if (!owner.ext) continue;
+    // Their `w:pPr` (CT_PPrBase) holds no `w:rPr`: the first outside a table style's conditional
+    // formats is theirs (a `w:tblStylePr` itself is its condition's).
+    const own = /^<(?:[\w.-]+:)?tblStylePr\b/.test(owner.ext)
+      ? owner.ext
+      : owner.ext.replace(
+          /<(?:[\w.-]+:)?tblStylePr\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:[\w.-]+:)?tblStylePr>)/g,
+          "",
+        );
+    const rPr = firstRunProperties(own);
+    const adopted = rPr ? proofingMarks(rPr) : [];
+    // Appended: run properties keep the order the file gave them.
+    if (adopted.length) owner.run = [...(owner.run ?? []), ...adopted];
+  }
+  doc.schemaVersion = schemaVersionOf(doc);
 }
 
 /** A theme tint or shade as the XML gives it: a hex byte, else left out. */

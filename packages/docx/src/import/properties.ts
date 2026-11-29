@@ -152,6 +152,7 @@ const TOGGLES: Record<string, string> = {
   caps: "caps",
   smallCaps: "smallCaps",
   vanish: "hidden",
+  noProof: "noProof",
 };
 
 /**
@@ -279,6 +280,22 @@ export function runProperties(rPr: XmlElement | undefined, context: Context): Ma
         break;
       case "vertAlign":
         marks.push(mark({ type: "verticalAlign", attrs: { value: val } }, el.name, context));
+        break;
+      case "lang":
+        marks.push(
+          mark(
+            {
+              type: "lang",
+              attrs: {
+                value: val ?? null,
+                eastAsia: attr(el, "eastAsia") ?? null,
+                bidi: attr(el, "bidi") ?? null,
+              },
+            },
+            el.name,
+            context,
+          ),
+        );
         break;
       case "spacing":
         marks.push(

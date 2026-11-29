@@ -18,7 +18,8 @@ const coreOf = async (bytes: Uint8Array) => (await readPackage(bytes)).text("/do
 describe("document properties in .docx (37.3)", () => {
   it("reads core.xml: an empty element is no property", async () => {
     const { document } = await importDocx(corpus("04-board-report.docx"));
-    expect(document.schemaVersion).toBe(14);
+    // 15 for its languages (38.1).
+    expect(document.schemaVersion).toBe(15);
     expect(document.properties).toEqual({
       creator: "Finance Team",
       lastModifiedBy: "Finance Team",
@@ -90,7 +91,7 @@ describe("document properties in .docx (37.3)", () => {
     );
     const read = await importDocx(await broken.write());
     expect(read.document.properties).toBeUndefined();
-    const titled = { ...read.document, schemaVersion: 14 as const, properties: { title: "T" } };
+    const titled = { ...read.document, schemaVersion: 15 as const, properties: { title: "T" } };
     expect((await importDocx(await exportDocx(titled, read.package))).document.properties).toEqual({
       title: "T",
     });

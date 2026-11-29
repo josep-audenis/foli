@@ -896,6 +896,32 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
   }
   if (run.characterSpacing) style.letterSpacing = `${run.characterSpacing * PX_PER_TWIP}px`;
   if (run.hidden) style.display = "none";
+  styleLanguage(element, run);
+}
+
+/**
+ * The language of `element`'s text (`lang`, 38.1), so the browser spell-checks and hyphenates
+ * it and a screen reader speaks it in it, and `spellcheck="false"` for text not checked. A
+ * paragraph takes its style's, not its mark's: the pilcrow's alone are Word's paragraph mark's.
+ * @internal
+ */
+export function styleLanguage(element: HTMLElement, run: RunFormat): void {
+  const lang = domLanguage(run);
+  if (lang) element.lang = lang;
+  else element.removeAttribute("lang");
+  if (run.noProof) element.setAttribute("spellcheck", "false");
+  else element.removeAttribute("spellcheck");
+}
+
+/**
+ * The language a run's text is in for the DOM's `lang`: its `w:lang` for Latin text, when it
+ * is a BCP 47 tag (not `x-none` or an older file's hexadecimal LCID).
+ * shortcut: East Asian and complex-script text take the Latin language too (Foli models no
+ * right-to-left runs and picks no script per character); use `eastAsia`/`bidi` when it does.
+ */
+function domLanguage(run: RunFormat): string | undefined {
+  const tag = run.lang.value;
+  return tag && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(tag) ? tag : undefined;
 }
 
 /**
@@ -1133,6 +1159,7 @@ function renderBlocksNow(
     // The line's own height is the paragraph mark's (Word has none but its runs' and the mark's).
     const mark = resolver.run(run, (attrs.markFormat ?? []) as MarkJSON[]);
     styleRun(element, mark, lineHeight(paragraph, mark, ratio(fontStack(latin(mark)))));
+    styleLanguage(element, run);
     const marker = markerAt(index);
     const firstMerged = merged.nodes[0];
     const shownMarker = firstMerged !== undefined ? markerAt(firstMerged) : marker;

@@ -29,7 +29,7 @@ const size = (value: number): MarkJSON => ({
 
 function editorOf(blocks: NodeJSON[], trackChanges = false) {
   const document: FoliDocument = {
-    schemaVersion: 5,
+    schemaVersion: 15,
     section: {},
     defaults: { run: [{ type: "fontSize", attrs: { value: 22 } }] },
     styles: [
@@ -94,6 +94,18 @@ describe("clearFormatting", () => {
     editor.select(1, 3);
     expect(editor.run(clearFormatting({ all: true }))).toBe(true);
     expect(blocks(editor)[0]).toEqual(p({}, text("ab", [yellow])));
+  });
+
+  it("keeps the language with Ctrl+Space, takes it off with Clear All, and noProof with both", () => {
+    const french: MarkJSON = { type: "lang", attrs: { value: "fr-FR" } };
+    const noProof: MarkJSON = { type: "noProof" };
+    const editor = editorOf([p({}, text("ab", [bold, noProof, french]))]);
+    editor.select(1, 3);
+    expect(editor.run(clearFormatting())).toBe(true);
+    // Word 16's ClearCharacterDirectFormatting and ClearFormatting do the same.
+    expect(blocks(editor)[0]).toEqual(p({}, text("ab", [french])));
+    expect(editor.run(clearFormatting({ all: true }))).toBe(true);
+    expect(blocks(editor)[0]).toEqual(p({}, text("ab")));
   });
 
   it("at a caret, clears what is typed next", () => {
