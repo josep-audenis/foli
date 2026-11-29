@@ -262,7 +262,8 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   paragraph marks, styles, levels and the defaults. The resolver gives each run its `lang` and
   `noProof`; the view writes `lang` (a BCP 47 Latin tag) and `spellcheck="false"` on the DOM.
   Saved by a release before Phase 38, they are only in the kept `w:rPr`s: `parseDocument`
-  adopts them. Word's files import as 15.
+  adopts them. Word's files import as 15. `settings.hideSpellingErrors` (v15, 38.3) is
+  `w:hideSpellingErrors` (left out: the file's).
 - **Equations** (v12, ADR-0018): an `equation` is an inline atom whose `xml` is Word's OMML, an
   `m:oMath` (in its line) or `m:oMathPara` (a display equation) element, as the file has it or as
   Foli wrote it from the equation's linear form; written back as it is. Drawn as MathML by the

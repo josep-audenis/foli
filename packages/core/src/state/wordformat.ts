@@ -36,6 +36,7 @@ import { type Command, type EditorState, Plugin, PluginKey, type Transaction } f
 import { galleryStyle } from "./tablestyles.js";
 import {
   isMarker,
+  setEnvelopeValue,
   storyBody,
   type WordContext,
   type WordEnvelope,
@@ -1472,6 +1473,36 @@ export function setNoProof(on: boolean): Command {
 /** Whether the selected text (or the text typed next) is not checked, if all the same. */
 export function noProofAt(state: EditorState): boolean | null {
   return runValueAt(state, (run) => run.noProof);
+}
+
+/**
+ * Whether the document shows spelling marks (Review ▸ Spelling, 38.3): not when its settings
+ * hide them (`w:hideSpellingErrors`). The view turns the browser's spell-checking off then.
+ */
+export function spellingShown(state: EditorState): boolean {
+  return wordContext(state)?.envelope.settings?.hideSpellingErrors !== true;
+}
+
+/**
+ * Shows or hides spelling marks for the document (`settings.hideSpellingErrors`, Word's Hide
+ * spelling errors in this document only): a setting of the document, as tracking's switch is (a
+ * step other editors receive, kept out of undo). False when it already is so.
+ */
+export function setSpellingShown(shown: boolean): Command {
+  const command: Command = (state, dispatch) => {
+    const body = storyBody(state);
+    if (body) return dispatch ? body.run(command) : body.can(command);
+    const context = wordContext(state);
+    if (!context || spellingShown(state) === shown) return false;
+    if (dispatch) {
+      const settings = { ...context.envelope.settings, hideSpellingErrors: !shown };
+      dispatch(
+        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
+      );
+    }
+    return true;
+  };
+  return command;
 }
 
 /** The on/off effects of Word's Font dialog, and its Font style (bold, italic). */

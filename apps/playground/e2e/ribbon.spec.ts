@@ -138,9 +138,9 @@ test("puts groups under More as the row narrows, nothing cut off, every item rea
   await open(page);
   await tab(page, "Review").click();
   const wide = await reviewAt(page, 1600);
-  // Review has five large buttons (Language, New comment, Track changes, Accept, Reject), all
-  // room.
-  expect(wide.large).toBe(5);
+  // Review has six large buttons (Spelling, Language, New comment, Track changes, Accept,
+  // Reject), all room.
+  expect(wide.large).toBe(6);
   expect(wide.more).toBe(false);
   let more = false;
   let large = wide.large;
@@ -149,7 +149,7 @@ test("puts groups under More as the row narrows, nothing cut off, every item rea
     const at = await reviewAt(page, width);
     // With icons (29.2), large buttons drawn small are narrower: they shrink before any group
     // goes under More, and never grow back as the row narrows.
-    if (at.more && !more) expect(at.large, `at ${width} px`).toBeLessThan(5);
+    if (at.more && !more) expect(at.large, `at ${width} px`).toBeLessThan(6);
     if (at.more && !more) moreAt = width;
     more ||= at.more;
     expect(at.cut, `at ${width} px`).toBeLessThanOrEqual(1);

@@ -214,6 +214,7 @@ const NAMES = {
   caption: 1,
   tableOfFigures: 1,
   language: 1,
+  spelling: 1,
 } satisfies Record<ToolbarItemName, 1>;
 
 /** Deletes the selection: a dry run says no at a caret. */

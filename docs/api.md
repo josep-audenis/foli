@@ -1108,6 +1108,13 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   script (`languageScript(tag)`: `w:val` for Latin text, `w:eastAsia`, `w:bidi`), none where
   the styles give it, null puts the styles' back; `languageAt(state)` (Latin text's, null when
   it differs); `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
+  Spelling (38.3): `spellingShown(state)` and `setSpellingShown(shown)` show or hide spelling
+  marks for the document (`settings.hideSpellingErrors`, Word's Hide spelling errors in this
+  document only; a step other editors receive, kept out of undo, as tracking's switch); the view
+  sets `spellcheck="false"` on its host while they are hidden and gives the host's own back
+  otherwise. The checking is the browser's (`toolbarItems.spelling`, Review ▸ Proofing ▸
+  Spelling); its suggestions are its own right-click menu, which Shift+right-click keeps over
+  Foli's.
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless

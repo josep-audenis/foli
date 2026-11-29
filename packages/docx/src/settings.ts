@@ -1,6 +1,7 @@
 /**
  * Word's document settings part (`settings.xml`): Foli reads and writes `w:trackRevisions`
- * (whether Word records edits as tracked changes), `w:evenAndOddHeaders` and the note properties
+ * (whether Word records edits as tracked changes), `w:hideSpellingErrors`, `w:evenAndOddHeaders`
+ * and the note properties
  * of `w:footnotePr` and `w:endnotePr`, and reads `w:doNotUseHTMLParagraphAutoSpacing`; with a page
  * color it turns on `w:displayBackgroundShape` (Word shows the color only then). The rest is kept
  * verbatim, and so is the part when none of them changes.
@@ -69,6 +70,7 @@ export function readSettings(settings: XmlElement | undefined): WordSettingsJSON
     ...(Object.keys(footnotes).length ? { footnotes } : {}),
     ...(Object.keys(endnotes).length ? { endnotes } : {}),
     ...(trackRevisionsOf(settings) ? { trackRevisions: true } : {}),
+    ...(isOn(settings, "hideSpellingErrors") ? { hideSpellingErrors: true } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -230,6 +232,9 @@ export function withSettings(source: string, root: XmlElement, settings: WordSet
   const even = settings.evenAndOddHeaders;
   if (even !== undefined && even !== isOn(current, "evenAndOddHeaders"))
     put("evenAndOddHeaders", even ? `<${prefix}evenAndOddHeaders/>` : "");
+  const hide = settings.hideSpellingErrors;
+  if (hide !== undefined && hide !== isOn(current, "hideSpellingErrors"))
+    put("hideSpellingErrors", hide ? `<${prefix}hideSpellingErrors/>` : "");
   for (const [key, local, separator] of NOTES) {
     const wanted = settings[key];
     if (!wanted) continue;
@@ -309,6 +314,7 @@ export function newSettingsXml(
     (settings.background && !noBackground(settings.background)
       ? "<w:displayBackgroundShape/>"
       : "") +
+    (settings.hideSpellingErrors ? "<w:hideSpellingErrors/>" : "") +
     (trackRevisions ? "<w:trackRevisions/>" : "") +
     (settings.evenAndOddHeaders ? "<w:evenAndOddHeaders/>" : "") +
     NOTES.map(([key, local]) => notesXml("w:", local, settings[key] ?? {})).join("") +

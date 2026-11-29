@@ -141,6 +141,7 @@ import {
   setReviewView,
   setSectionSetup,
   setShapeLook,
+  setSpellingShown,
   setStoryLinked,
   setTableStyle,
   setTableStyleOptions,
@@ -150,6 +151,7 @@ import {
   setUnderline,
   setViewLayout,
   setWatermark,
+  spellingShown,
   splitCell,
   stepFontSize,
   stopFormatPainter,
@@ -3003,6 +3005,16 @@ const RIBBON_ITEMS: readonly Item[] = [
     text: "Insert Table of Figures",
     dialog: "tableOfFigures",
   },
+  // Review ▸ Proofing (38.3): the browser's spelling marks on or off for the document, saved as
+  // Word's Hide spelling errors in this document (Foli has no spelling pass of its own).
+  {
+    key: "spelling",
+    label: "Check spelling as you type",
+    text: "Spelling",
+    pressed: (state) => spellingShown(state),
+    enabled: isWord,
+    command: (state, dispatch) => setSpellingShown(!spellingShown(state))(state, dispatch),
+  },
   // Review ▸ Language (38.2): Word's Set Proofing Language dialog.
   {
     key: "language",
@@ -3240,6 +3252,7 @@ export type ToolbarItemName =
   | "outdent"
   | "indent"
   | "newComment"
+  | "spelling"
   | "language"
   | "trackChanges"
   | "reviewView"
@@ -3685,6 +3698,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       key: "review",
       label: "Review",
       items: [
+        group("Proofing", large(t.spelling)),
         group("Language", large(t.language)),
         group("Comments", large(t.newComment)),
         group("Tracking", large(t.trackChanges), t.reviewView),

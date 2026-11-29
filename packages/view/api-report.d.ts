@@ -299,6 +299,8 @@ export declare class EditorView {
     private readonly addedTabIndex;
     /** The host's own `translate`, given back on `destroy`. */
     private readonly ownTranslate;
+    /** The host's own `spellcheck`, given back when spelling shows again (38.3) or on destroy. */
+    private readonly ownSpellcheck;
     /** Renders the document's blocks; made by the first render. */
     private word;
     /** Where pasted and dropped image files go (`EditorViewOptions.upload`). */

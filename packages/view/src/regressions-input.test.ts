@@ -9,6 +9,7 @@ import {
   type FoliDocumentV2,
   type NodeJSON,
   parseDocument,
+  setSpellingShown,
 } from "@folijs/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { htmlToDoc } from "./clipboard.js";
@@ -165,5 +166,24 @@ describe("page translation (21.5)", () => {
     expect(host.getAttribute("translate")).toBe("no");
     view.destroy();
     expect(host.getAttribute("translate")).toBe("yes");
+  });
+});
+
+describe("Review ▸ Spelling (38.3)", () => {
+  it("turns the browser's spell-checking off while the document hides spelling marks", () => {
+    const host = document.createElement("div");
+    host.setAttribute("spellcheck", "true");
+    document.body.append(host);
+    const editor = createEditor({ document: createDocument() });
+    const view = new EditorView(host, editor);
+    expect(host.getAttribute("spellcheck")).toBe("true");
+    expect(editor.run(setSpellingShown(false))).toBe(true);
+    expect(host.getAttribute("spellcheck")).toBe("false");
+    expect(editor.run(setSpellingShown(true))).toBe(true);
+    expect(host.getAttribute("spellcheck")).toBe("true");
+    editor.run(setSpellingShown(false));
+    view.destroy();
+    // The host's own given back.
+    expect(host.getAttribute("spellcheck")).toBe("true");
   });
 });

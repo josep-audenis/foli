@@ -718,11 +718,10 @@ function fieldLanguage(run: Run, field: Field): string | undefined {
 function scriptOf(letter: string): "value" | "eastAsia" | "bidi" {
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(letter))
     return "eastAsia";
-  return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Syriac}\p{Script=Thaana}]/u.test(
-    letter,
-  )
-    ? "bidi"
-    : "value";
+  // Every other script but Latin, Greek and Cyrillic is a complex one for Word (`w:bidi`).
+  return !letter || /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u.test(letter)
+    ? "value"
+    : "bidi";
 }
 
 /** Past `maxWritten`: no field's own failure, so it is not caught as one. */
