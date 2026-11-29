@@ -49,7 +49,7 @@ place that says what is in progress; check it before starting work.
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 37 File tab & views           | In review                | `phase-37/file-tab`       | 37.1–37.6 merged (#373–#378, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 38 Proofing & AutoFormat      | In progress              | `phase-38/proofing`       | 38.1–38.5 merged (#380–#384); 38.6 (IME e2e, docs) in review                                                                                                                                  |
+| 38 Proofing & AutoFormat      | In review                | `phase-38/proofing`       | 38.1–38.6 merged (#380–#385, close); bench as before the phase (A/B with 37, busy machine)                                                                                                    |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5247,19 +5247,59 @@ in the right language; what Foli's own AutoFormat does and what stays the browse
 
 ### Tasks
 
-- [ ] 38.1 Decisions; `w:lang` read and written (run mark, styles, defaults), the DOM's `lang`
+- [x] 38.1 Decisions; `w:lang` read and written (run mark, styles, defaults), the DOM's `lang`
   per run and paragraph; screen readers read each part in its language.
-- [ ] 38.2 Language: the status bar's language (29.7's left gap), Set Proofing Language (Review
+  Built ([ADR-0021](decisions/ADR-0021-languages-proofing-autoformat.md), schema 15): run marks
+  `lang` (`value`, `eastAsia`, `bidi`) and `noProof` (not a toggle) in runs, paragraph marks,
+  styles (table-style conditions too), levels and the defaults; the resolver's
+  `RunFormat.lang`/`noProof`; a document of schema 14 or less holding them is refused, one saved
+  before has what its kept `w:rPr`s say adopted (`adoptKeptLanguages`), so export writes them as
+  they were and once; `@folijs/docx` reads and writes `w:lang` and `w:noProof`; Word's files import
+  as 15 (fixture `v15-03-offer-letter-template.json`). Ctrl+Space keeps the language and takes
+  `noProof` off, Clear All Formatting takes both (checked with Word 16's object model). The view
+  writes `lang` (a BCP 47 Latin tag) and `spellcheck="false"` on each run, and on each paragraph
+  from its style (`styleLanguage`). `languages.test.ts` (docx), `proofing.spec.ts` (three
+  engines).
+- [x] 38.2 Language: the status bar's language (29.7's left gap), Set Proofing Language (Review
   ▸ Language: for the selection, do not check spelling, `w:noProof`).
-- [ ] 38.3 Spelling: Review ▸ Spelling on/off for the document (`spellcheck` on the host),
+  Built: core's `setLanguage` (the tag where Word writes it for its script, `languageScript`),
+  `languageAt`, `setNoProof`, `noProofAt`, `openDialog("language")`; `DATE`/`TIME` fields name
+  months and days in their own language (`insertDate({ locale })` marks the field). React's
+  Language dialog (63 languages and the selection's, by name; Do not check spelling or grammar;
+  OK in one undo step; Enter is OK), Review ▸ Language, `FoliStatusBar`'s selection language
+  (a click asks the toolbar for the dialog); Insert ▸ Date & Time's language box starts at the
+  selection's. `languages.test.ts`/`.tsx`, `proofing.spec.ts` (axe on the dialog, three
+  engines).
+- [x] 38.3 Spelling: Review ▸ Spelling on/off for the document (`spellcheck` on the host),
   Shift+right-click's browser suggestions documented; checked in Chromium, Firefox and WebKit.
-- [ ] 38.4 Hyphenation: Layout ▸ Hyphenation (none, automatic: CSS `hyphens` with the
+  Built: `spellingShown`/`setSpellingShown`, the document's `settings.hideSpellingErrors`
+  (Word's `w:hideSpellingErrors`; kept out of undo, as tracking's switch); the view's host
+  `spellcheck="false"` while hidden, its own value back otherwise; Review ▸ Proofing ▸ Spelling.
+  A first setting is now a step of its own key (undoing another setting after it works again).
+  The browser's checking documented (Chromium in the user's languages, Firefox by `lang`, WebKit
+  the system's; Shift+right-click keeps its suggestions); the attributes checked in three
+  engines (no browser reports its marks).
+- [x] 38.4 Hyphenation: Layout ▸ Hyphenation (none, automatic: CSS `hyphens` with the
   language; `w:autoHyphenation` read and written); pages measured with it.
-- [ ] 38.5 AutoFormat As You Type (`autoFormat()` plugin, opt-in, in `wordKeymap`'s company):
+  Built: `autoHyphenation`/`setAutoHyphenation` (`settings.autoHyphenation`, `w:autoHyphenation`);
+  CSS `hyphens: auto` on the editing host and on `renderDocument`'s blocks (print, preview,
+  `exportPdf`), every block measured again when it changes; Layout ▸ Page Setup ▸ Hyphenation
+  (None, Automatic). `proofing.spec.ts` checks fuller lines and no paragraph past its page
+  (three engines). Core's size budget raised to 134 kB.
+- [x] 38.5 AutoFormat As You Type (`autoFormat()` plugin, opt-in, in `wordKeymap`'s company):
   "1. " and "a) " start a numbered list, "* " and "- " a bulleted one, "---" a border, straight
   quotes to smart ones, (c) © and the like, -- to an en dash; each one undone by the next Ctrl+Z,
   as Word's.
-- [ ] 38.6 e2e (IME untouched by AutoFormat), docs, changesets.
+  Built: core's `autoFormat()` (lists in the typed format and from the typed number, dash bullets,
+  the six border lines, curly quotes, © ® ™ €, en and em dashes) appends its change after the
+  typed character with `closeHistory`, which history now makes an event of its own (a story
+  editor sends it to the body apart); tracked while tracking; it reacts only to `typedText`,
+  which the view sets on `beforeinput`'s insertText and on Enter. The playground's
+  `?autoformat`. `autoformat.test.ts`, `autoformat.spec.ts` (three engines); keyboard.md.
+- [x] 38.6 e2e (IME untouched by AutoFormat), docs, changesets.
+  Built: `ime.spec.ts` commits by composition the characters AutoFormat's rules wait for and
+  sees them kept, keyboard typing still formatted; ime.md's manual rows; architecture.md's
+  Phase 38 section; changesets for every package changed.
 
 ### Acceptance
 
@@ -5268,6 +5308,34 @@ in the right language; what Foli's own AutoFormat does and what stays the browse
 - Each AutoFormat rule fires as Word's and one Ctrl+Z puts the typed text back.
 
 - `pnpm check` green; axe finds no new violation.
+
+Closed 2026-11-29: 38.1–38.6 merged (#380, #381, #382, #383, #384, #385), each reviewed by a
+subagent and fixed before merging (38.1's review found table styles' conditional formats not
+adopted and a paragraph made unchecked by its mark's `w:noProof`; 38.2's a date written in an East
+Asian or complex script named in English when updated and Date & Time marking text with the
+box's fallback language; 38.3's undoing a setting after a first one failing; 38.4's text with no
+language not hyphenated in `exportPdf` (documented); 38.5's AutoFormat in a header or footer not
+its own undo step and the text before the caret read with bookmarks and placeholders in it;
+38.6's IME test committing what no rule waits for). Acceptance: a document's languages survive
+import and export (`languages.test.ts`, the v15 fixture, adoption of earlier releases' kept
+XML) and reach the DOM (`lang`, `spellcheck`); spelling and hyphenation follow them in the
+browsers that do it (`proofing.spec.ts`, three engines); each AutoFormat rule fires and one
+Ctrl+Z puts the typed text back (`autoformat.test.ts`, `autoformat.spec.ts`, three engines),
+compositions untouched (`ime.spec.ts`). `pnpm check` green on every push; axe on the Language
+dialog and the ribbon finds nothing. The full e2e run (2026-11-29, three engines, after #385):
+1471 passed, 101 skipped, 3 failed, all Chromium: pdf.spec 04 and 08 (the known difference of
+earlier phases) and views.spec's Read Mode test (passes alone: load). `pnpm bench --engines
+chromium` (2026-11-29, after #385, a busy machine): `exportPdf` of the corpus 1733 ms against a
+675 ms baseline, and the 100- and 200-section typing, Enter and reflow times past their
+thresholds; layout 123.3 and 225.1 ms and find within. Run against Phase 37's main (2526118) on
+the same machine right after, A against B twice: typing 12.7–13.7 against 12.4–12.5 ms, Enter
+15.7–16.4 against 13.7–14.9 ms, reflow 180–221 against 187–205 ms, layout 115–119 against
+119–125 ms, `exportPdf` of the corpus 1393–1499 against 1423–1506 ms: the machine, not Phase
+38 (which costs typing and Enter a few percent: `lang` written on the spans). Baseline not
+changed; a quiet machine's run is still owed. Not done: a paragraph's Don't hyphenate
+(`w:suppressAutoHyphens`, kept), Word's Manual hyphenation and Hyphenation Options, a script per
+character for the DOM's `lang`, `lang` in the HTML and Markdown export, AutoFormat at a tab and
+its AutoCorrect Options button.
 ## Phase 39 — App shell: languages, help, saving · M → next minor
 
 What makes Foli an app and not only an editor: its own interface in other languages, a keyboard
