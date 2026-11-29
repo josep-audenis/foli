@@ -10,4 +10,5 @@ quotes become curly ones, (c), (r), (tm) and (e) their symbols, and hyphens betw
 dash. Each is its own undo step after the typed character (an appended transaction setting
 `closeHistory` is now an event of its own in history), tracked while tracking. It reacts to
 `typedText`, which the view sets on what the keyboard types through `beforeinput`: IME
-composition, paste and other editors' steps never fire it.
+composition, paste and other editors' steps never fire it. In a
+header, footer, note or text box being edited it is its own undo step too.
