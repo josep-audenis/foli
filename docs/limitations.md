@@ -858,6 +858,12 @@ Details in the [package README](../packages/docx/README.md).
   `w:consecutiveHyphenLimit`, `w:doNotHyphenateCaps`, kept as the file has them) are not offered,
   and a paragraph's Don't hyphenate (`w:suppressAutoHyphens`) is kept but not followed. Headers,
   footers and notes are not hyphenated in the read-only pages.
+- AutoFormat As You Type (38.5, `autoFormat()`) does the rules in [keyboard.md](keyboard.md)
+  only: no ordinals (1st), fractions (1/2), hyperlinks from typed addresses, bold and italic from
+  `*` and `_`, automatic numbered styles or tables from `+---+`, and none of Word's AutoCorrect
+  list beyond (c), (r), (tm) and (e). There is no AutoCorrect Options button (Word's lightning
+  icon) to undo a change or stop a rule: Ctrl+Z undoes it. Quotes are English curly quotes in
+  every language (Word follows the language for some, as « » in French with its option on).
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
   that ignores a synthetic paste event's data pastes nothing (not seen; not checked in WebKit).
   Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell

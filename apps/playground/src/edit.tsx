@@ -6,6 +6,7 @@
  * itself and may give up (`docs/keyboard.md`), recording each it gets (`e2e/keymaps.spec.ts`).
  */
 import {
+  autoFormat,
   commentOnly,
   createEditor,
   type Editor,
@@ -131,6 +132,8 @@ const OVERRIDABLE = [
 const commenting = new URLSearchParams(location.search).has("comment-only");
 const plugins = [
   ...(commenting ? [commentOnly({ author: "Foli user" })] : []),
+  // `?autoformat`: Word's AutoFormat As You Type (38.5), opt-in as in an app.
+  ...(new URLSearchParams(location.search).has("autoformat") ? [autoFormat()] : []),
   ...(new URLSearchParams(location.search).get("keys") === "override"
     ? [
         new Plugin({

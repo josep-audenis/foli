@@ -1067,6 +1067,13 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   readers meet the text as it is. Drawn again after each change, scroll and resize. The ribbon
   has `toolbarItems.formattingMarks` in Home's Paragraph group and View's Show group;
   `wordKeymap()` gives it Ctrl+Shift+8.
+  `autoFormat()` (38.5) is Word's AutoFormat As You Type, opt-in beside `wordKeymap()`: lists
+  from "1. ", "a) ", "* ", "- ", a border from "---" and Enter, curly quotes, © ® ™ €, dashes
+  ([keyboard.md](keyboard.md#autoformat-as-you-type-autoformat-opt-in)); each change its own
+  undo step after the typed character (history makes an appended transaction that sets
+  `closeHistory` an event of its own). It reacts to transactions carrying `typedText` (the
+  typed text, or `"\n"` for Enter), which the view sets on what the keyboard types through
+  `beforeinput`; never on composition, paste or remote steps.
 - The ruler's switch (31.6, built in): `toggleRuler`, `setRulerShown(on)` and
   `rulerShown(state)`, Word's View tab's Ruler, a setting of the editor as formatting marks are
   (no change, no undo step). The editor only keeps it: `FoliEditor` draws the rulers while it is on

@@ -760,6 +760,10 @@ export declare class EditorView {
     /** Writes the model selection to the DOM unless the DOM already shows it (keeps native affinity). */
     private writeSelection;
     private run;
+    /** What the keyboard is typing (`typedText`, for `autoFormat()`), while `run` runs. */
+    private typing;
+    /** Runs `run` as typing `text` ("\n": Enter): its changes carry `typedText`. */
+    private typed;
     /**
      * Every change from user input goes through here. Read-only mode drops document changes and
      * newly stored marks (Mod+B on a caret); selection changes, and clearing stored marks, still

@@ -76,7 +76,8 @@ const EMPTY: HistoryState = { done: [], undone: [], prevTime: 0, prevRanges: nul
  * Undo/redo history. Recorded changes become inverted steps (consecutive typing collapses into
  * one step). Unrecorded changes (`addToHistory: false`) are rebased into every stored event, so
  * undo still targets the right content after them. Changes appended by plugins join the event
- * of the transaction they react to.
+ * of the transaction they react to, unless they set `closeHistory`: then they are an event of
+ * their own (`autoFormat()`'s, undone before the typing they follow).
  */
 export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {}): Plugin {
   return new Plugin<HistoryState>({
@@ -131,7 +132,10 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
           last !== undefined &&
           // An appended change joins its root's event; a root that changed nothing has none,
           // so its first appended change opens one and the later ones join that.
-          ((root !== undefined && (root.docChanged || hist.prevRoot === root)) ||
+          // An appended change that closes history (AutoFormat's, 38.5) is an event of its own.
+          ((root !== undefined &&
+            !tr.getMeta(closeHistory) &&
+            (root.docChanged || hist.prevRoot === root)) ||
             tr.getMeta(joinHistory) === true ||
             (!tr.getMeta(closeHistory) &&
               tr.time - hist.prevTime < newGroupDelay &&
@@ -148,7 +152,7 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
           done: depth > 0 ? done.slice(-depth) : [],
           undone: [],
           // A closed change is a step of its own on both sides: what follows does not join it.
-          prevTime: root ? hist.prevTime : tr.getMeta(closeHistory) ? 0 : tr.time,
+          prevTime: tr.getMeta(closeHistory) ? 0 : root ? hist.prevTime : tr.time,
           prevRanges: root
             ? mapRanges(hist.prevRanges, tr.mapping)
             : changedRanges(story?.tr ?? tr),
