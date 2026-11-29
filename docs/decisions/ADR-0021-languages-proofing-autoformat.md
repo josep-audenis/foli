@@ -76,5 +76,6 @@
 - Word's documents show their languages: Catalan defaults and English styles read as such by a
   screen reader, and the browser underlines Spanish words as Spanish.
 - Every Word file now imports as schema 15, which 1.x releases before Phase 38 cannot read.
-- Pages laid out with hyphenation depend on the browser's hyphenation dictionaries: Chromium on
-  Windows has fewer languages than Firefox; where it has none, `hyphens: auto` does nothing.
+- Pages laid out with hyphenation depend on the browser's hyphenation dictionaries: some
+  languages have none in a browser (Chromium on Windows: Catalan, Polish…), and there
+  `hyphens: auto` does nothing.

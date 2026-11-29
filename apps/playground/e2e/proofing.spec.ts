@@ -162,6 +162,11 @@ test("Layout ▸ Hyphenation ▸ Automatic hyphenates in each paragraph's langua
     await expect(toolbar.getByRole("button", { name: "More" })).toBeHidden();
   }
   await toolbar.getByRole("button", { name: "Hyphenation" }).click();
+  const height = () =>
+    editor(page).evaluate((host) =>
+      [...host.querySelectorAll("p")].reduce((sum, p) => sum + p.getBoundingClientRect().height, 0),
+    );
+  const before = await height();
   await page.getByRole("menuitemcheckbox", { name: "Automatic" }).click();
   await expect
     .poll(() =>
@@ -171,7 +176,11 @@ test("Layout ▸ Hyphenation ▸ Automatic hyphenates in each paragraph's langua
   expect(
     await page.evaluate(() => window.foliEdit.editor.getDocument().settings?.autoHyphenation),
   ).toBe(true);
-  // Measured again: no paragraph runs past its page's text area.
+  // Measured again: hyphenated lines are fuller (where the browser has an English dictionary:
+  // Chromium's and Firefox's), and no paragraph runs past its page's text area.
+  if (test.info().project.name.includes("webkit"))
+    expect(await height()).toBeLessThanOrEqual(before);
+  else await expect.poll(height).toBeLessThan(before);
   const overflow = () =>
     editor(page).evaluate((host) =>
       [...host.querySelectorAll<HTMLElement>("section.foli-page")].some((section) => {

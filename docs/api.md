@@ -1119,7 +1119,7 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; kept
   out of undo): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
   break in each paragraph's language where the browser has its dictionary, and the pages are
-  laid out with it (`exportPdf` too).
+  laid out with it (`exportPdf` too, for text whose language the document names).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless
