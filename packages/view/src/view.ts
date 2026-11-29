@@ -2,6 +2,7 @@ import {
   AllSelection,
   addShapeText,
   arrowAcrossLeaf,
+  autoHyphenation,
   autolinkHref,
   type BorderJSON,
   CellSelection,
@@ -154,6 +155,7 @@ import { type BlockDesc, type LeafDesc, PAGE_BREAK_ATTR } from "./render.js";
 import {
   EMU_PER_PX,
   FLOAT_ATTR,
+  hyphenate,
   imageSource,
   NOTE_NUMBER_ATTR,
   NOTE_REF_ATTR,
@@ -1368,6 +1370,8 @@ export class EditorView {
       if (spellcheck === null) this.host.removeAttribute("spellcheck");
       else this.host.setAttribute("spellcheck", spellcheck);
     }
+    // Layout ▸ Hyphenation (38.4): `hyphens` is inherited, in each paragraph's `lang`.
+    hyphenate(this.host, autoHyphenation(this.state));
     try {
       this.renderPages();
       if (this.drawn.length) this.dropDrawn(false);
@@ -1399,6 +1403,8 @@ export class EditorView {
       drawn.envelope.section !== context.envelope.section ||
       drawn.envelope.resources !== context.envelope.resources ||
       drawn.envelope.comments !== context.envelope.comments ||
+      // Hyphenated or not, lines break elsewhere: every block is measured again.
+      autoHyphenation(this.state) !== (drawn.envelope.settings?.autoHyphenation === true) ||
       (this.fontsChanged && !this.composing);
     if (renewed) this.fontsChanged = false;
     let word = this.word as WordRenderer;

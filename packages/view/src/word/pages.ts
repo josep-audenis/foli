@@ -31,6 +31,7 @@ import {
 import { printStyles, SHEET_ATTR } from "../print.js";
 import {
   type BlockOptions,
+  hyphenate,
   imageSource,
   NOTE_REF_ATTR,
   PICTURE_ATTR,
@@ -276,6 +277,9 @@ export function renderDocument(
     lineRatio: measureLineRatio(container),
     notes: { references: noteTextsNow },
   });
+  // Layout ▸ Hyphenation (38.4): measured and drawn hyphenated, as the editing view's host is.
+  if (document.settings?.autoHyphenation)
+    for (const block of blocks) hyphenate(block.element, true);
   const sections: Section[] = [];
   const setups: SectionJSON[] = [];
   const lineRatio = measureLineRatio(container);

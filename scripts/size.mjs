@@ -212,9 +212,12 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * views.
  * `@folijs/pdf` raised in 38.1 (22.8 kB; 24.0 allowed): core's schema it carries has the `lang`
  * and `noProof` marks and schema 15's adoption of the languages an earlier release kept.
+ * Core raised in 38.4 (128.0 kB; 134.0 allowed): Phase 38's languages (marks, their adoption,
+ * Set Proofing Language, dates in their field's language), spelling and hyphenation settings,
+ * with room for 38.5's `autoFormat()`.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 131_072 },
+  { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
   { name: "@folijs/view", entry: dist("view"), budget: 172_032 },
   { name: "@folijs/react", entry: dist("react"), budget: 315_392 },
   { name: "FoliEditor only", entry: appEntry, budget: 315_392 },

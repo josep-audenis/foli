@@ -222,3 +222,21 @@ describe("spelling marks hidden (38.3)", () => {
     );
   });
 });
+
+describe("automatic hyphenation (38.4)", () => {
+  it("reads and writes w:autoHyphenation after the default tab stop, the rest as it was", () => {
+    const plain = settings(
+      '<w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/>',
+    );
+    const on = settings(
+      '<w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:autoHyphenation/><w:characterSpacingControl w:val="doNotCompress"/>',
+    );
+    const change = (source: string, value: Parameters<typeof withSettings>[2]) =>
+      withSettings(source, parseXml(source).root, value);
+    expect(readSettings(parseXml(on).root)).toEqual({ autoHyphenation: true });
+    expect(change(plain, { autoHyphenation: true })).toBe(on);
+    expect(change(on, { autoHyphenation: true })).toBe(on);
+    expect(change(on, { autoHyphenation: false })).toBe(plain);
+    expect(newSettingsXml(false, { autoHyphenation: true })).toContain("<w:autoHyphenation/>");
+  });
+});

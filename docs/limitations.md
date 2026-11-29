@@ -848,6 +848,16 @@ Details in the [package README](../packages/docx/README.md).
   installed; WebKit in the system's. Review ▸ Spelling off writes `w:hideSpellingErrors` but
   leaves `w:hideGrammaticalErrors` as the file has it. Whether the browser underlines a word is
   not checked by the e2e tests (no browser reports its marks): the `spellcheck` attributes are.
+- Hyphenation (38.4) is the browser's: words break where its dictionary for the paragraph's
+  language says, not where Word's would, so lines and pages can break elsewhere than in Word;
+  where the browser has no dictionary for the language (Chromium on Windows: Catalan, Polish…),
+  nothing is hyphenated. Text with no language (no `w:lang` in its defaults, styles or runs, as
+  `createDocument`'s) is hyphenated in the page's own `lang` in the editor (an app's
+  `<html lang="en">`) but not in `exportPdf`, whose page names none: there its pages can differ
+  from the editor's. Word's Manual hyphenation and Hyphenation Options (`w:hyphenationZone`,
+  `w:consecutiveHyphenLimit`, `w:doNotHyphenateCaps`, kept as the file has them) are not offered,
+  and a paragraph's Don't hyphenate (`w:suppressAutoHyphens`) is kept but not followed. Headers,
+  footers and notes are not hyphenated in the read-only pages.
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
   that ignores a synthetic paste event's data pastes nothing (not seen; not checked in WebKit).
   Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell

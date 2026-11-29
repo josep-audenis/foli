@@ -900,6 +900,20 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
 }
 
 /**
+ * Words hyphenated at line ends (Layout ▸ Hyphenation ▸ Automatic, 38.4): CSS `hyphens`,
+ * inherited, in each paragraph's `lang` (WebKit's prefixed too), or not.
+ * @internal
+ */
+export function hyphenate(element: HTMLElement, on: boolean): void {
+  // Written only when it changes (the editing host is styled at every render).
+  for (const property of ["hyphens", "-webkit-hyphens"]) {
+    if ((element.style.getPropertyValue(property) === "auto") === on) continue;
+    if (on) element.style.setProperty(property, "auto");
+    else element.style.removeProperty(property);
+  }
+}
+
+/**
  * The language of `element`'s text (`lang`, 38.1), so the browser spell-checks and hyphenates
  * it and a screen reader speaks it in it, and `spellcheck="false"` for text not checked. A
  * paragraph takes its style's, not its mark's: the pilcrow's alone are Word's paragraph mark's.
