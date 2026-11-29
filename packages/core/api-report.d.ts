@@ -4964,7 +4964,8 @@ export interface PageBackgroundJSON {
 export interface FoliDocument {
     /**
      * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
-     * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations).
+     * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
+     * theme tints; 14: document properties; 15: languages and proofing).
      */
     schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof SCHEMA_VERSION;
     /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */

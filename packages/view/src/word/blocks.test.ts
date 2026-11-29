@@ -342,7 +342,8 @@ describe("renderBlocks: runs", () => {
   it("says each run's and paragraph's language, and what is not checked (38.1)", () => {
     const [block] = render([
       p(
-        { markFormat: [mark("lang", { value: "fr-FR" })] },
+        // The pilcrow's alone: the paragraph is neither French nor unchecked.
+        { markFormat: [mark("noProof"), mark("lang", { value: "fr-FR" })] },
         text("a"),
         text("b", [mark("lang", { value: "es-ES", eastAsia: "ja-JP" })]),
         text("c", [mark("noProof"), mark("lang", { value: "x-none" })]),
@@ -350,7 +351,8 @@ describe("renderBlocks: runs", () => {
       ),
     ]);
     const element = block?.element as HTMLElement;
-    expect(element.lang).toBe("fr-FR");
+    expect(element.hasAttribute("lang")).toBe(false);
+    expect(element.hasAttribute("spellcheck")).toBe(false);
     const [a, b, c, d] = [...element.querySelectorAll("span")];
     expect(a?.hasAttribute("lang")).toBe(false);
     expect(b?.lang).toBe("es-ES");

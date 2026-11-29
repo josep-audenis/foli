@@ -500,7 +500,8 @@ export interface PageBackgroundJSON {
 export interface FoliDocument {
   /**
    * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
-   * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations).
+   * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
+   * theme tints; 14: document properties; 15: languages and proofing).
    */
   schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
@@ -1048,16 +1049,25 @@ function firstRunProperties(xml: string): string | undefined {
   return undefined;
 }
 
+/** ST_OnOff's values. */
+const ON_OFF: Record<string, boolean> = {
+  true: true,
+  on: true,
+  "1": true,
+  false: false,
+  off: false,
+  "0": false,
+};
+
 /** The `w:lang` and `w:noProof` of a `w:rPr` (its own children, not its change's) as marks. */
 function proofingMarks(rPr: string): MarkJSON[] {
   const own = withoutChange(rPr, "rPrChange");
   const out: MarkJSON[] = [];
   const noProof = /<(?:[\w.-]+:)?noProof\b([^>]*?)\/?>/.exec(own);
-  if (noProof)
-    out.push({
-      type: "noProof",
-      attrs: { value: !["0", "false", "off"].includes(xmlAttributes(noProof[1] ?? "").val ?? "") },
-    });
+  // Read as import reads an on/off element: another value stays in the kept XML.
+  const value = noProof ? xmlAttributes(noProof[1] ?? "").val : undefined;
+  const on = value === undefined ? true : ON_OFF[value];
+  if (noProof && on !== undefined) out.push({ type: "noProof", attrs: { value: on } });
   const lang = /<(?:[\w.-]+:)?lang\b([^>]*?)\/?>/.exec(own);
   if (lang) {
     const a = xmlAttributes(lang[1] ?? "");
@@ -1136,10 +1146,19 @@ function adoptKeptLanguages(doc: FoliDocument): void {
       (i.overrides ?? []).flatMap((o) => (o.definition ? [o.definition] : [])),
     ),
   ];
+  // A table style's conditional formats keep their `w:tblStylePr` in their own `ext`.
+  for (const style of doc.styles) owners.push(...(style.conditions ?? []));
   for (const owner of owners) {
     if (!owner.ext) continue;
-    // Their `w:pPr` (CT_PPrBase) holds no `w:rPr`: the first is theirs.
-    const rPr = firstRunProperties(owner.ext);
+    // Their `w:pPr` (CT_PPrBase) holds no `w:rPr`: the first outside a table style's conditional
+    // formats is theirs (a `w:tblStylePr` itself is its condition's).
+    const own = /^<(?:[\w.-]+:)?tblStylePr\b/.test(owner.ext)
+      ? owner.ext
+      : owner.ext.replace(
+          /<(?:[\w.-]+:)?tblStylePr\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:[\w.-]+:)?tblStylePr>)/g,
+          "",
+        );
+    const rPr = firstRunProperties(own);
     const adopted = rPr ? proofingMarks(rPr) : [];
     // Appended: run properties keep the order the file gave them.
     if (adopted.length) owner.run = [...(owner.run ?? []), ...adopted];

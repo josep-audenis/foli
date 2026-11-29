@@ -896,10 +896,21 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
   }
   if (run.characterSpacing) style.letterSpacing = `${run.characterSpacing * PX_PER_TWIP}px`;
   if (run.hidden) style.display = "none";
-  // The browser spell-checks, hyphenates and a screen reader speaks the text in its language.
+  styleLanguage(element, run);
+}
+
+/**
+ * The language of `element`'s text (`lang`, 38.1), so the browser spell-checks and hyphenates
+ * it and a screen reader speaks it in it, and `spellcheck="false"` for text not checked. A
+ * paragraph takes its style's, not its mark's: the pilcrow's alone are Word's paragraph mark's.
+ * @internal
+ */
+export function styleLanguage(element: HTMLElement, run: RunFormat): void {
   const lang = domLanguage(run);
   if (lang) element.lang = lang;
+  else element.removeAttribute("lang");
   if (run.noProof) element.setAttribute("spellcheck", "false");
+  else element.removeAttribute("spellcheck");
 }
 
 /**
@@ -1148,6 +1159,7 @@ function renderBlocksNow(
     // The line's own height is the paragraph mark's (Word has none but its runs' and the mark's).
     const mark = resolver.run(run, (attrs.markFormat ?? []) as MarkJSON[]);
     styleRun(element, mark, lineHeight(paragraph, mark, ratio(fontStack(latin(mark)))));
+    styleLanguage(element, run);
     const marker = markerAt(index);
     const firstMerged = merged.nodes[0];
     const shownMarker = firstMerged !== undefined ? markerAt(firstMerged) : marker;

@@ -141,4 +141,26 @@ describe("languages and proofing (schema 15, 38.1)", () => {
     const xml = await part(await exportDocx(doc, read.package), "/word/document.xml");
     expect(xml).toContain('<w:rPr><w:i/><w:lang w:val="en US"/></w:rPr>');
   });
+
+  it("adopts a table style's conditional formats' languages apart from its own (review)", async () => {
+    const table = `<w:styles xmlns:w="${W_NS}"><w:style w:type="table" w:styleId="T"><w:name w:val="T"/><w:tblPr/><w:tblStylePr w:type="firstRow"><w:rPr><w:b/><w:lang w:val="fr-FR"/></w:rPr></w:tblStylePr></w:style></w:styles>`;
+    const bytes = await docx("<w:p><w:r><w:t>x</w:t></w:r></w:p>", {
+      rels: STYLES_REL,
+      parts: { "word/styles.xml": table },
+    });
+    const read = await importDocx(bytes);
+    const style = read.document.styles.find((s) => s.id === "T");
+    expect(style?.run ?? []).toEqual([]);
+    expect(style?.conditions?.[0]?.run).toEqual([
+      { type: "bold" },
+      { type: "lang", attrs: { value: "fr-FR" } },
+    ]);
+    const old = structuredClone(read.document) as FoliDocument;
+    for (const c of old.styles.find((s) => s.id === "T")?.conditions ?? [])
+      c.run = (c.run ?? []).filter((m) => m.type !== "lang");
+    const adopted = parseDocument({ ...old, schemaVersion: 14 });
+    expect(adopted.styles).toEqual(read.document.styles);
+    const out = await exportDocx(adopted, read.package);
+    expect(await part(out, "/word/styles.xml")).toBe(table);
+  });
 });

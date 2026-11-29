@@ -31,10 +31,12 @@
    then writes `w:lang` once, in CT_RPr's place, from the model. Content controls keep their
    `w:sdtPr` (and any `w:lang` in it) verbatim, as before. Word's files import as 15 (they all
    have languages in their defaults).
-3. **The DOM says each part's language.** Each run's span and each paragraph (its paragraph
-   mark's run formatting) gets `lang` from its Latin language when that is a BCP 47 tag (not
-   `x-none` or an LCID), so the browser spell-checks and hyphenates in that language and a
-   screen reader switches voice; a `noProof` run gets `spellcheck="false"`. East Asian and
+3. **The DOM says each part's language.** Each run's span and each paragraph (its style's run
+   formatting: the paragraph mark's would be the pilcrow's alone) gets `lang` from its Latin
+   language when that is a BCP 47 tag (not `x-none` or an LCID), so a browser that picks its
+   dictionary by `lang` (Firefox, with that language's installed; Chromium checks in the user's
+   own languages whatever it says) spell-checks in it, hyphenation follows it, and a screen
+   reader switches voice; a `noProof` run gets `spellcheck="false"`. East Asian and
    complex-script text takes the Latin tag too: Foli models no right-to-left runs and picks no
    script per character yet.
 4. **Clearing formatting follows Word 16** (checked through its object model): Ctrl+Space

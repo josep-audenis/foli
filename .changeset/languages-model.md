@@ -13,5 +13,6 @@ document that says schema 14 or less holding them is refused; one saved before h
 never twice. Ctrl+Space (`clearFormatting()`) now takes `noProof` off and keeps the language;
 Clear All Formatting takes both off, as Word 16. `@folijs/docx` reads and writes `w:lang` and
 `w:noProof`; Word's files now import as schema 15. View: each run and paragraph carries `lang`
-(its Latin language, a BCP 47 tag), and text not to be checked `spellcheck="false"`, so the
-browser spell-checks in the text's language and screen readers read each part in its own.
+(its Latin language, a BCP 47 tag; a paragraph its style's), and text not to be checked
+`spellcheck="false"`, so screen readers read each part in its language and browsers that pick a
+dictionary by `lang` check it in that one.

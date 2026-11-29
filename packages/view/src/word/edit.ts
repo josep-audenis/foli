@@ -60,6 +60,7 @@ import {
   pictureElement,
   type ReviewView,
   shapeElement,
+  styleLanguage,
   styleParagraph,
   styleRun,
   tagOf,
@@ -362,6 +363,7 @@ export class WordRenderer {
       const fragment = doc.createElement(tagOf(paragraph));
       styleParagraph(fragment, paragraph);
       styleRun(fragment, mark, line(mark));
+      styleLanguage(fragment, run);
       if (all.length > 1) {
         fragment.dataset.fragment = String(i);
         // The first-line indent is the paragraph's first line only.

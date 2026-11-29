@@ -833,7 +833,7 @@ Details in the [package README](../packages/docx/README.md).
   color token is read from `:root` only: in a shadow root the marks keep the default color.
 - Zoom is CSS `zoom`: a picture's resize handles and a header or footer edited at a zoom other
   than 100% are not checked by hand yet. A device sending page-mode wheel deltas barely zooms.
-- The status bar has no document language (Foli does not keep `w:lang`) and no line count;
+- The status bar shows no language yet (38.2) and no line count;
   `countWords` counts no text boxes (they are opaque). A large selection is counted again at
   each move.
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
