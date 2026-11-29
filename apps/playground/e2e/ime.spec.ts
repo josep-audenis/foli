@@ -94,3 +94,31 @@ test("a composition over a selection across paragraphs replaces it", async ({ pa
   await expect.poll(() => texts(page)).toEqual(["one", "two"]);
   expect(warnings).toEqual([]);
 });
+
+// Appended to apps/playground/e2e/ime.spec.ts (38.6): AutoFormat leaves compositions alone.
+test("AutoFormat (38.5) leaves what an IME composes as it was committed", async ({ page }) => {
+  await page.goto("/edit.html?toolbar&autoformat");
+  await page.waitForFunction(() => "foliEdit" in window);
+  await page.evaluate(() =>
+    window.foliEdit.load({
+      ...window.foliEdit.sample,
+      content: { type: "doc", content: [{ type: "paragraph" }] },
+    } as never),
+  );
+  await editor(page).focus();
+  const cdp = await page.context().newCDPSession(page);
+  const shown = () =>
+    page.evaluate(() =>
+      (window.foliEdit.editor.getDocument().content.content ?? []).map((p) =>
+        (p.content ?? []).map((n) => n.text ?? "").join(""),
+      ),
+    );
+  // A composition that commits what a rule would rewrite if typed: kept as committed.
+  await compose(cdp, ["1", "1."], "1. ");
+  await compose(cdp, ['"'], '"(c)');
+  await expect.poll(shown).toEqual(['1. "(c)']);
+  await expect(editor(page).locator("[data-foli-marker]")).toHaveCount(0);
+  // Typed after it by the keyboard, a rule still fires.
+  await page.keyboard.type(" x -- y ");
+  await expect.poll(shown).toEqual(['1. "(c) x – y ']);
+});

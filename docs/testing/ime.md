@@ -47,6 +47,8 @@ Press **Reset** in the playground bar before each row. "Pass" means:
 | Android / Chrome   | Gboard (English, autocorrect on) | type, accept a suggestion, backspace a word       |        |       |
 | Android / Chrome   | Gboard Japanese                  | compose + commit                                  |        |       |
 | iOS / Safari       | Default keyboard                 | type, accept autocorrect, delete                  |        |       |
+| Windows / Chrome   | Microsoft Japanese IME           | `?autoformat`: compose `1. ` and `"`: kept as is  |        |       |
+| Windows / Chrome   | US-International                 | `?autoformat`: dead-key `'` + space: not curled   |        |       |
 
 Known gap: a composition that inserts a line break or a new paragraph (some Android keyboards)
 is discarded with a `Foli:` console warning. Record it if you see one.

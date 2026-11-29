@@ -1512,3 +1512,21 @@ CSS framework.
 | DOCX                | Word layout not reproducible; spec is vast                                                               | Target content fidelity; real-world corpus; never claim full compatibility                      |
 | Scope / maintenance | We own every editing bug                                                                                 | Gates, small feature set, tests first                                                           |
 | Tooling             | TypeScript 7 (native) and Vite 8 are new majors                                                          | If a tool breaks, pin TypeScript 5.9 / Vite 7 rather than work around                           |
+
+### Languages, proofing and AutoFormat (Phase 38, ADR-0021)
+
+- `@folijs/core`: run marks `lang` (`value`, `eastAsia`, `bidi`: Word's `w:lang`) and
+  `noProof`, resolved per run (`RunFormat.lang`, `RunFormat.noProof`); schema 15 adopts what an
+  earlier release kept of them in `ext`. Set Proofing Language (`setLanguage`, `setNoProof`),
+  the document's spelling and hyphenation switches (`settings.hideSpellingErrors`,
+  `settings.autoHyphenation`: envelope steps kept out of undo), dates named in their field's
+  language. `autoFormat()`, an opt-in plugin, appends its change after what the keyboard typed
+  (`typedText`) with `closeHistory`: history makes it an undo step of its own, in the body and in
+  stories (the story editor sends it to the body apart).
+- `@folijs/view`: `lang` and `spellcheck` on each run and paragraph (`styleLanguage`), the host's
+  `spellcheck` and CSS `hyphens` (`hyphenate`, also on `renderDocument`'s blocks; toggling it
+  measures every block again); `typedText` set on `beforeinput`'s insertText and on Enter, never
+  on a composition's read-back. Spelling, its suggestions and where words hyphenate are the
+  browser's.
+- `@folijs/react`: Word's Language dialog, the status bar's language, Review ▸ Proofing ▸
+  Spelling, Review ▸ Language, Layout ▸ Hyphenation.

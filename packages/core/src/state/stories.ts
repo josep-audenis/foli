@@ -259,7 +259,12 @@ export class StoryEditing {
       let middle = before;
       for (const t of all.slice(0, cut)) middle = middle.applyAlone(t);
       if (!this.carry(before, middle, all.slice(0, cut), tracked)) return;
-      if (!this.carry(middle, result.state, all.slice(cut), all[cut] as Transaction)) return;
+      if (!this.carry(middle, result.state, all.slice(cut), all[cut] as Transaction)) {
+        // The body took the typing, not what was appended: the story follows the body.
+        this.state = this.current(middle);
+        this.notify(all.slice(0, cut));
+        return;
+      }
     } else if (!this.carry(before, result.state, all, tracked)) return;
     this.state = this.current(result.state);
     this.notify(all);
