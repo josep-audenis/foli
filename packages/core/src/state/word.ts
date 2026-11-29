@@ -279,7 +279,11 @@ function envelopeWith(
   path: readonly string[],
   value: unknown,
 ): WordEnvelope {
-  return withKey(envelope, key, setIn(envelope[key], path, value));
+  const next = setIn(envelope[key], path, value);
+  // Settings emptied by their last key going (an undone first setting) are none again, as they
+  // were: `{}` would write a settings part the package never had.
+  const none = key === "settings" && isObject(next) && Object.keys(next).length === 0;
+  return withKey(envelope, key, none ? undefined : next);
 }
 
 /** The changes from `before` to `after`, one per entry down to `depth` levels. */
@@ -752,7 +756,10 @@ export function setEnvelopeValue<K extends EnvelopeKey>(
  */
 function envelopeChanges(key: EnvelopeKey, now: unknown, value: unknown): EnvelopeStep[] {
   if (deepEqual(now, value)) return [];
-  let changes = entries(now, value, DEPTH[key]);
+  // The first setting is a step of its own key, not of the whole settings: a later one would
+  // leave a whole step's `before` behind, and undoing it would fail (38.3's review).
+  const from = key === "settings" && now === undefined && isObject(value) ? {} : now;
+  let changes = entries(from, value, DEPTH[key]);
   let check: unknown = now;
   for (const c of changes) check = setIn(check, c.path, c.after);
   if (!deepEqual(check, value)) changes = [{ path: [], before: now, after: value }];

@@ -1362,9 +1362,12 @@ export class EditorView {
    */
   private render(): void {
     // Review ▸ Spelling (38.3): the document hides spelling marks, the browser checks nothing.
-    if (!spellingShown(this.state)) this.host.setAttribute("spellcheck", "false");
-    else if (this.ownSpellcheck === null) this.host.removeAttribute("spellcheck");
-    else this.host.setAttribute("spellcheck", this.ownSpellcheck);
+    // Written only when it changes: a browser checks the host's text again for each write.
+    const spellcheck = spellingShown(this.state) ? this.ownSpellcheck : "false";
+    if (this.host.getAttribute("spellcheck") !== spellcheck) {
+      if (spellcheck === null) this.host.removeAttribute("spellcheck");
+      else this.host.setAttribute("spellcheck", spellcheck);
+    }
     try {
       this.renderPages();
       if (this.drawn.length) this.dropDrawn(false);

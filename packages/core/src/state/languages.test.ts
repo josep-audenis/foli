@@ -4,6 +4,7 @@ import { createDocument, type FoliDocument, parseDocument } from "../v3/document
 import { createEditor } from "./editor.js";
 import { insertDate, updateFields } from "./fieldupdate.js";
 import { undo } from "./history.js";
+import { setDifferentEvenPages } from "./sections.js";
 import {
   languageAt,
   languageScript,
@@ -138,6 +139,13 @@ describe("dates in their field's language (38.2)", () => {
     updateFields(telugu, { now });
     expect(shown(telugu)).toBe(may);
     expect(may).not.toBe("May");
+    // Georgian is Latin text's slot for Word: not the styles' complex-script language.
+    const georgian = editorOf([]);
+    georgian.select(1);
+    georgian.run(insertDate("MMMM", { locale: "ka-GE", now }));
+    const georgianMay = shown(georgian);
+    updateFields(georgian, { now });
+    expect(shown(georgian)).toBe(georgianMay);
   });
 
   it("names them in the text's language, the styles' too, and writes no language it has", () => {
@@ -155,6 +163,21 @@ describe("dates in their field's language (38.2)", () => {
 });
 
 describe("spelling marks for the document (38.3)", () => {
+  it("leave other settings' undo as it was (review)", () => {
+    const editor = createEditor({ document: createDocument() });
+    editor.run(setDifferentEvenPages(true));
+    editor.run(setSpellingShown(false));
+    expect(editor.run(undo)).toBe(true);
+    expect(editor.getDocument().settings).toEqual({ hideSpellingErrors: true });
+    editor.run(setSpellingShown(true));
+    expect(editor.getDocument().settings).toEqual({ hideSpellingErrors: false });
+    // A first setting undone leaves no settings.
+    const plain = createEditor({ document: createDocument() });
+    plain.run(setDifferentEvenPages(true));
+    plain.run(undo);
+    expect(plain.getDocument().settings).toBeUndefined();
+  });
+
   it("are hidden and shown again as the document's setting, kept out of undo (schema 15)", () => {
     const editor = editorOf([text("hello")]);
     expect(spellingShown(editor.state)).toBe(true);
