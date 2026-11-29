@@ -326,6 +326,11 @@ export class EditorState {
     return true;
   }
 
+  /** @internal `tr` applied without what plugins append (one of `applyTransaction`'s steps). */
+  applyAlone(tr: Transaction): EditorState {
+    return this.applyInner(tr);
+  }
+
   private applyInner(tr: Transaction): EditorState {
     if (tr.before !== this.doc) throw new RangeError("Transaction was not created from this state");
     const fields = new Map<Plugin, unknown>();

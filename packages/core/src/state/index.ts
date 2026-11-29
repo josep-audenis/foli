@@ -1,3 +1,4 @@
+export { autoFormat, typedText } from "./autoformat.js";
 export {
   type BroadcastJSON,
   type CollabOptions,

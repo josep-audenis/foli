@@ -11,7 +11,7 @@
  * with Word's definitions when first applied.
  */
 
-import type { Attrs, Mark, MarkType, Node } from "../model/index.js";
+import type { Attrs, Mark, MarkJSON, MarkType, Node } from "../model/index.js";
 import type { Alignment } from "../schema.js";
 import { NodeMarkupBatchStep, NodeMarkupStep } from "../transform/index.js";
 import type {
@@ -1066,6 +1066,18 @@ export function paragraphFormatAt(state: EditorState): ParagraphFormatAt | null 
 
 export type ListKind = "bulletList" | "orderedList";
 
+/**
+ * A new list's first level as typed (AutoFormat, 38.5): its number format, text (`%1)`) and
+ * first number, or a bullet's character and font.
+ * @internal
+ */
+export interface ListStart {
+  format: string;
+  text: string;
+  start?: number;
+  run?: MarkJSON[];
+}
+
 /** The kind of list a paragraph is in (from its numbering level's format), or null. */
 function kindOf(context: WordContext, attrs: Attrs): ListKind | null {
   const format = context.resolver.numberFormat(attrs);
@@ -1160,11 +1172,13 @@ function newList(
   envelope: WordEnvelope,
   kind: ListKind,
   fresh: (after: number) => number,
+  first?: ListStart,
 ): { id: number; envelope: WordEnvelope } {
   const { abstracts, instances } = envelope.numbering;
   const format = (a: AbstractNumberingJSON) => a.levels.find((l) => l.level === 0)?.format;
+  const top = (a: AbstractNumberingJSON) => a.levels.find((l) => l.level === 0);
   const found =
-    kind === "bulletList"
+    kind === "bulletList" && !first
       ? instances.find((n) => {
           const a = abstracts.find((x) => x.id === n.abstract);
           return a && plain(a) && format(a) === "bullet" && !n.overrides?.length;
@@ -1172,23 +1186,35 @@ function newList(
       : undefined;
   if (found) return { id: found.id, envelope };
   const nextId = (ids: number[]) => fresh(Math.max(0, ...ids));
-  let abstract = abstracts.find(
-    (a) => plain(a) && format(a) === (kind === "bulletList" ? "bullet" : "decimal"),
+  // A first level of its own (AutoFormat's "a) ", "–"): a definition with it, made once.
+  // Its own run properties only: not the default bullet's Symbol font.
+  const { run: _font, ...level } = levels(kind)[0] as NumberingLevelJSON;
+  const wanted: NumberingLevelJSON | undefined = first
+    ? { ...level, ...first, start: 1 }
+    : undefined;
+  let abstract = abstracts.find((a) =>
+    wanted
+      ? plain(a) &&
+        top(a)?.format === wanted.format &&
+        top(a)?.text === wanted.text &&
+        json(top(a)?.run ?? null) === json(wanted.run ?? null)
+      : plain(a) && format(a) === (kind === "bulletList" ? "bullet" : "decimal"),
   );
   const added: AbstractNumberingJSON[] = [];
   if (!abstract) {
     abstract = {
       id: fresh(Math.max(-1, ...abstracts.map((a) => a.id))),
       multiLevelType: "hybridMultilevel",
-      levels: levels(kind),
+      levels: wanted ? [wanted, ...levels(kind).slice(1)] : levels(kind),
     };
     added.push(abstract);
   }
   const instance: NumberingInstanceJSON = {
     id: nextId(instances.map((n) => n.id)),
     abstract: abstract.id,
-    // A numbered list starts again at 1 (instances of one definition otherwise go on counting).
-    ...(kind === "orderedList" ? { overrides: [{ level: 0, start: 1 }] } : {}),
+    // A numbered list starts again at 1 (instances of one definition otherwise go on counting),
+    // or where its first number says (AutoFormat's "3. ").
+    ...(kind === "orderedList" ? { overrides: [{ level: 0, start: first?.start ?? 1 }] } : {}),
   };
   return {
     id: instance.id,
@@ -1220,7 +1246,7 @@ export function toggleWordList(kind: ListKind): Command {
  * Numbers the selected paragraphs as a list of `kind` (`wrapInList` on a v3 document).
  * @internal
  */
-export function wrapInWordList(kind: ListKind): Command {
+export function wrapInWordList(kind: ListKind, opening?: ListStart): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context) return false;
@@ -1243,13 +1269,14 @@ export function wrapInWordList(kind: ListKind): Command {
     let envelope = list?.envelope ?? context.envelope;
     let id: number;
     if (
+      !opening &&
       previous &&
       before &&
       kindOf(context, before.attrs) === kind &&
       plainList(context, previous)
     )
       id = previous;
-    else ({ id, envelope } = newList(envelope, kind, idsOf(state)));
+    else ({ id, envelope } = newList(envelope, kind, idsOf(state), opening));
     return updateParagraphs(
       state,
       dispatch,

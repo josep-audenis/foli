@@ -92,6 +92,7 @@ import {
   toggleFieldCodes,
   toggleMark,
   trackState,
+  typedText,
   type UpdateFieldsOptions,
   undo,
   updateFields,
@@ -4628,6 +4629,19 @@ export class EditorView {
     return command(this.state, (tr) => this.dispatch(tr));
   }
 
+  /** What the keyboard is typing (`typedText`, for `autoFormat()`), while `run` runs. */
+  private typing: string | null = null;
+
+  /** Runs `run` as typing `text` ("\n": Enter): its changes carry `typedText`. */
+  private typed<T>(text: string, run: () => T): T {
+    this.typing = text;
+    try {
+      return run();
+    } finally {
+      this.typing = null;
+    }
+  }
+
   /**
    * Every change from user input goes through here. Read-only mode drops document changes and
    * newly stored marks (Mod+B on a caret); selection changes, and clearing stored marks, still
@@ -4640,6 +4654,7 @@ export class EditorView {
     const commenting = !this.editable && !this.mount && !marksAdded && isCommentOnly(this.state);
     if ((!this.editable || this.mount) && (tr.docChanged || marksAdded) && !commenting)
       return false;
+    if (this.typing !== null && tr.docChanged) tr.setMeta(typedText, this.typing);
     this.editor.dispatch(tr);
     return true;
   }
@@ -4694,6 +4709,8 @@ export class EditorView {
     const text = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
     switch (type) {
       case "insertText":
+        this.typed(text, () => this.run(insertText(text)));
+        return;
       // macOS's Ctrl+Y: what Ctrl+K cut, as text.
       case "insertFromYank":
         this.run(insertText(text));
@@ -4704,7 +4721,7 @@ export class EditorView {
         return;
       case "insertParagraph":
         // The same as Enter (a list item splits or ends), for keyboards that send no keydown.
-        if (!this.runKey("Enter")) this.run(splitBlock);
+        this.typed("\n", () => this.runKey("Enter") || this.run(splitBlock));
         return;
       case "insertLineBreak":
         this.run(insertHardBreak);
@@ -6202,7 +6219,7 @@ export class EditorView {
     if (leave) return;
     // Like `editor.handleKey`, but through the view's dispatch, so read-only mode drops edits.
     // A key no command takes keeps its default (Tab outside a list moves the focus on).
-    if (this.runKey(name)) {
+    if (name === "Enter" ? this.typed("\n", () => this.runKey(name)) : this.runKey(name)) {
       event.preventDefault();
       return;
     }

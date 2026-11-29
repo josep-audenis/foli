@@ -112,6 +112,26 @@ core keymaps.
 | Ctrl+Shift+8      | Cmd+Shift+8 | `Mod-Shift-8` | `toggleFormattingMarks` (Ctrl+*, Show/Hide ¶; instead of the bulleted list)         |
 | Ctrl+D            | Cmd+D       | `Mod-d`       | `openDialog("font")`: the toolbar's Font dialog (instead of the browser's bookmark) |
 
+### AutoFormat As You Type (`autoFormat()`, opt-in)
+
+`autoFormat()` (`@folijs/core`, 38.5) is a plugin doing what Word's AutoFormat As You Type does
+when a character is typed; pass it in `createEditor`'s `plugins`, as `wordKeymap()`. Each change
+is its own undo step after the typed character: the next Ctrl+Z puts what was typed back.
+
+| Typed                                                  | Becomes                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| `1. ` `3) ` `a) ` `A. ` `iv. ` at a paragraph's start  | a numbered list in that format, from that number        |
+| `* ` or `- ` at a paragraph's start                    | a bulleted list (`-`: a dash bullet)                    |
+| `---` `___` `===` `***` `~~~` `###`, then Enter        | the paragraph emptied, a border under it (Word's lines) |
+| `"` and `'`                                            | curly quotes, opening or closing, and apostrophes       |
+| `(c)` `(r)` `(tm)` `(e)`                               | © ® ™ €                                                 |
+| `word -- word ` or `word - word ` (at the space after) | an en dash (–)                                          |
+| `word--word ` (at the space after)                     | an em dash (—)                                          |
+
+It reads only what the keyboard typed through `beforeinput` (the view marks those transactions
+with `typedText`): IME composition, paste, drops, undo and other editors' steps never fire it.
+While tracking, what it changes is a tracked change too.
+
 The format painter (built in, every editor) also takes Escape while it is on
 (`stopFormatPainter`), then lets the key go on.
 
