@@ -12,6 +12,8 @@ import {
   fontFamilyAt,
   fontSizeAt,
   type LineRule,
+  languageAt,
+  noProofAt,
   type ObjectAxis,
   type ObjectFloat,
   type ObjectWrap,
@@ -25,7 +27,9 @@ import {
   setFontFamily,
   setFontSize,
   setIndent,
+  setLanguage,
   setLineSpacing,
+  setNoProof,
   setObjectFloat,
   setObjectSize,
   setOutlineLevel,
@@ -52,6 +56,7 @@ import {
 } from "react";
 import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
+import { LANGUAGES, languageName, shownLanguage } from "./languages.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
 
@@ -2112,5 +2117,90 @@ export function ObjectSizeBox({
         }}
       />
     </span>
+  );
+}
+
+/**
+ * Word's Language dialog (Review ▸ Language ▸ Set Proofing Language, 38.2): the language the
+ * selected text is marked as, and Do not check spelling or grammar. OK sets what changed in one
+ * undo step. Word's Detect language automatically and Set As Default are not offered.
+ * @internal
+ */
+export function LanguageDialog({
+  editor,
+  onClose,
+}: {
+  editor: Editor;
+  onClose: (applied: boolean) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  const [current] = useState(() => shownLanguage(languageAt(editor.state)));
+  const [checked] = useState(() => noProofAt(editor.state));
+  const [language, setChosen] = useState(current ?? "");
+  const [noProof, setNoProofValue] = useState(checked);
+  const list = useRef<HTMLSelectElement>(null);
+  useEffect(() => list.current?.focus(), []);
+  // By name, as Word lists them; the selection's own language among them.
+  const tags = [...new Set([...LANGUAGES, ...(current ? [current] : [])])]
+    .map((tag) => [tag, languageName(tag)] as const)
+    .sort((a, b) => a[1].localeCompare(b[1], "en"));
+  const apply = (event?: FormEvent) => {
+    event?.preventDefault();
+    const commands: Command[] = [];
+    if (language && language !== current) commands.push(setLanguage(language));
+    if (noProof !== null && noProof !== checked) commands.push(setNoProof(noProof));
+    onClose(commands.length > 0 && editor.run(chainCommands(commands)));
+  };
+  return (
+    <div
+      role="dialog"
+      aria-label={t("Language")}
+      className="foli-link-dialog foli-word-dialog foli-language-dialog"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        onClose(false);
+      }}
+    >
+      <form onSubmit={apply} noValidate>
+        <div className="foli-dialog-panel">
+          <Field id={`${id}-language`} label={t("Mark selected text as:")}>
+            <select
+              ref={list}
+              id={`${id}-language`}
+              size={10}
+              value={language}
+              onChange={(event) => setChosen(event.target.value)}
+              onDoubleClick={() => apply()}
+              onKeyDown={(event) => {
+                // As Word's list: Enter is OK.
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                apply();
+              }}
+            >
+              {tags.map(([tag, name]) => (
+                <option key={tag} value={tag}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <TriCheck
+            id={`${id}-no-proof`}
+            label={t("Do not check spelling or grammar")}
+            value={noProof}
+            onChange={setNoProofValue}
+          />
+        </div>
+        <div className="foli-dialog-buttons">
+          <button type="submit">{t("OK")}</button>
+          <button type="button" onClick={() => onClose(false)}>
+            {t("Cancel")}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

@@ -1,6 +1,8 @@
 /**
- * Phase 38: a document's languages in the DOM (38.1), on the editing page (`/edit.html`).
+ * Phase 38: a document's languages in the DOM (38.1), Set Proofing Language and the status
+ * bar's language (38.2), on the editing page (`/edit.html`).
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 type Json = Record<string, unknown>;
@@ -10,8 +12,8 @@ const editor = (page: Page) => page.getByRole("textbox", { name: "Document" });
 const lang = (value: string): Json => ({ type: "lang", attrs: { value } });
 
 /** Opens the editing page on `content`, Normal in British English over Catalan defaults. */
-async function open(page: Page, content: Json[]): Promise<void> {
-  await page.goto("/edit.html?toolbar");
+async function open(page: Page, content: Json[], ribbon = false): Promise<void> {
+  await page.goto(ribbon ? "/edit.html" : "/edit.html?toolbar");
   await page.waitForFunction(() => "foliEdit" in window);
   await page.evaluate(
     ([blocks, english, catalan]) =>
@@ -59,4 +61,63 @@ test("each paragraph and run says its language, and text not checked says so (38
   for (let i = 0; i < "Good morning, bon".length; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.type("í");
   await expect(paragraph.locator('span[lang="ca-ES"]')).toHaveText("boní dia");
+});
+
+const bar = (page: Page) => page.getByRole("group", { name: "Status bar" });
+
+test("the status bar shows the selection's language; its dialog marks the text (38.2)", async ({
+  page,
+}) => {
+  await open(page, [
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Good morning, " },
+        { type: "text", text: "bon dia", marks: [lang("ca-ES")] },
+      ],
+    },
+  ]);
+  await page.keyboard.press("Home");
+  const language = bar(page).getByRole("button", { name: "English (United Kingdom)" });
+  await expect(language).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(bar(page).getByRole("button", { name: "Catalan (Spain)" })).toBeVisible();
+  // "Good" selected, then Word's Language dialog from the status bar.
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+Control+ArrowRight");
+  await bar(page).getByRole("button", { name: "English (United Kingdom)" }).click();
+  const dialog = page.getByRole("dialog", { name: "Language" });
+  const list = dialog.getByRole("listbox", { name: "Mark selected text as:" });
+  await expect(list).toBeFocused();
+  await expect(list).toHaveValue("en-GB");
+  expect(
+    (await new AxeBuilder({ page }).include(".foli-language-dialog").analyze()).violations,
+  ).toEqual([]);
+  await list.selectOption("fr-FR");
+  await dialog.getByRole("checkbox", { name: "Do not check spelling or grammar" }).check();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toHaveCount(0);
+  const good = editor(page).locator('span[lang="fr-FR"]');
+  await expect(good).toHaveText(/^Good/);
+  await expect(good).toHaveAttribute("spellcheck", "false");
+  // One undo step.
+  await editor(page).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor(page).locator('span[lang="fr-FR"]')).toHaveCount(0);
+});
+
+test("Review ▸ Language opens it; the Review tab keeps its groups at Word's widths", async ({
+  page,
+}) => {
+  await open(page, [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }], true);
+  await page.getByRole("tab", { name: "Review" }).click();
+  const toolbar = page.getByRole("toolbar", { name: "Formatting" });
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(toolbar.getByRole("button", { name: "More" })).toBeHidden();
+  }
+  await toolbar.getByRole("group", { name: "Language" }).getByRole("button").click();
+  await expect(page.getByRole("dialog", { name: "Language" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Language" })).toHaveCount(0);
 });

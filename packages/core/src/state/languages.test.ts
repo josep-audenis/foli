@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import type { MarkJSON, NodeJSON } from "../model/index.js";
+import type { FoliDocument } from "../v3/document.js";
+import { createEditor } from "./editor.js";
+import { insertDate, updateFields } from "./fieldupdate.js";
+import { undo } from "./history.js";
+import { languageAt, languageScript, noProofAt, setLanguage, setNoProof } from "./wordformat.js";
+
+const text = (value: string, marks?: MarkJSON[]): NodeJSON =>
+  marks ? { type: "text", text: value, marks } : { type: "text", text: value };
+const lang = (attrs: Record<string, string>): MarkJSON => ({ type: "lang", attrs });
+
+function editorOf(content: NodeJSON[]) {
+  const document: FoliDocument = {
+    schemaVersion: 15,
+    section: {},
+    defaults: { run: [lang({ value: "ca-ES", eastAsia: "zh-CN", bidi: "ar-SA" })] },
+    styles: [
+      {
+        id: "Normal",
+        type: "paragraph",
+        name: "Normal",
+        isDefault: true,
+        run: [lang({ value: "en-GB" })],
+      },
+      { id: "Code", type: "character", name: "Code", run: [{ type: "noProof" }] },
+    ],
+    numbering: { abstracts: [], instances: [] },
+    comments: [],
+    content: { type: "doc", content: [{ type: "paragraph", content }] },
+  };
+  return createEditor({ document });
+}
+type Editor = ReturnType<typeof editorOf>;
+const runs = (editor: Editor) =>
+  (editor.getDocument().content.content?.[0]?.content ?? []).map((n) => [n.text, n.marks ?? []]);
+
+describe("Set Proofing Language (38.2)", () => {
+  it("writes the language where Word writes its script's, and none the styles give", () => {
+    expect(languageScript("fr-FR")).toBe("value");
+    expect(languageScript("ja-JP")).toBe("eastAsia");
+    expect(languageScript("he-IL")).toBe("bidi");
+    expect(languageScript("hi-IN")).toBe("bidi");
+    const editor = editorOf([text("hello world")]);
+    editor.select(1, 6);
+    expect(languageAt(editor.state)).toBe("en-GB");
+    expect(editor.run(setLanguage("fr-FR"))).toBe(true);
+    expect(runs(editor)).toEqual([
+      ["hello", [lang({ value: "fr-FR" })]],
+      [" world", []],
+    ]);
+    expect(languageAt(editor.state)).toBe("fr-FR");
+    // Another script's language joins it; the Latin one stays.
+    editor.run(setLanguage("ja-JP"));
+    expect(runs(editor)[0]).toEqual(["hello", [lang({ value: "fr-FR", eastAsia: "ja-JP" })]]);
+    // The styles' language: no direct one for that script.
+    editor.run(setLanguage("en-GB"));
+    expect(runs(editor)[0]).toEqual(["hello", [lang({ eastAsia: "ja-JP" })]]);
+    editor.run(setLanguage("zh-CN"));
+    expect(runs(editor)).toEqual([["hello world", []]]);
+    // Undone in one step each.
+    editor.run(undo);
+    expect(runs(editor)[0]).toEqual(["hello", [lang({ eastAsia: "ja-JP" })]]);
+    expect(editor.run(setLanguage("not a tag"))).toBe(false);
+    expect(editor.run(setLanguage("x-none"))).toBe(false);
+  });
+
+  it("differs over mixed text, and sets the text typed next at a caret", () => {
+    const editor = editorOf([text("ab", [lang({ value: "es-ES" })]), text("cd")]);
+    editor.select(1, 5);
+    expect(languageAt(editor.state)).toBeNull();
+    editor.select(5);
+    editor.run(setLanguage("de-DE"));
+    editor.commands.insertText("e");
+    expect(runs(editor)).toEqual([
+      ["ab", [lang({ value: "es-ES" })]],
+      ["cd", []],
+      ["e", [lang({ value: "de-DE" })]],
+    ]);
+  });
+
+  it("turns Do not check spelling on and off, off over a style that turns it on", () => {
+    const code: MarkJSON = { type: "characterStyle", attrs: { id: "Code" } };
+    const editor = editorOf([text("npm", [code]), text(" run")]);
+    editor.select(1, 4);
+    expect(noProofAt(editor.state)).toBe(true);
+    editor.run(setNoProof(false));
+    expect(runs(editor)[0]).toEqual(["npm", [code, { type: "noProof", attrs: { value: false } }]]);
+    expect(noProofAt(editor.state)).toBe(false);
+    editor.select(4, 8);
+    editor.run(setNoProof(true));
+    expect(runs(editor)[1]).toEqual([" run", [{ type: "noProof" }]]);
+    editor.run(setNoProof(false));
+    expect(runs(editor)[1]).toEqual([" run", []]);
+  });
+});
+
+describe("dates in their field's language (38.2)", () => {
+  const now = new Date(2026, 4, 3);
+  const shown = (editor: Editor) =>
+    (editor.getDocument().content.content?.[0]?.content ?? [])
+      .filter((n) => n.type === "text")
+      .map((n) => n.text)
+      .join("");
+
+  it("marks a date inserted in another language as in it, so updating keeps naming it so", () => {
+    const editor = editorOf([]);
+    editor.select(1);
+    expect(editor.run(insertDate("d MMMM yyyy", { locale: "es-ES", now }))).toBe(true);
+    expect(shown(editor)).toBe("3 mayo 2026");
+    const start = editor.getDocument().content.content?.[0]?.content?.[0];
+    expect(start?.type).toBe("fieldStart");
+    expect(start?.marks).toEqual([lang({ value: "es-ES" })]);
+    updateFields(editor, { now: new Date(2026, 0, 9) });
+    expect(shown(editor)).toBe("9 enero 2026");
+  });
+
+  it("reads an East Asian or complex-script date's language where it was written (review)", () => {
+    const editor = editorOf([]);
+    editor.select(1);
+    editor.run(insertDate("MMMM", { locale: "ja-JP", now }));
+    expect(shown(editor)).toBe("5月");
+    updateFields(editor, { now: new Date(2026, 0, 9) });
+    expect(shown(editor)).toBe("1月");
+  });
+
+  it("names them in the text's language, the styles' too, and writes no language it has", () => {
+    const editor = editorOf([]);
+    editor.select(1);
+    editor.run(insertDate("MMMM", { locale: "en-GB", now }));
+    expect(editor.getDocument().content.content?.[0]?.content?.[0]?.marks).toBeUndefined();
+    expect(shown(editor)).toBe("May");
+    // The run in Catalan: an update names the month in Catalan, as Word does.
+    editor.select(1, editor.state.doc.content.size - 1);
+    editor.run(setLanguage("ca-ES"));
+    updateFields(editor, { now });
+    expect(shown(editor)).toBe("maig");
+  });
+});

@@ -833,8 +833,14 @@ Details in the [package README](../packages/docx/README.md).
   color token is read from `:root` only: in a shadow root the marks keep the default color.
 - Zoom is CSS `zoom`: a picture's resize handles and a header or footer edited at a zoom other
   than 100% are not checked by hand yet. A device sending page-mode wheel deltas barely zooms.
-- The status bar shows no language yet (38.2) and no line count;
-  `countWords` counts no text boxes (they are opaque). A large selection is counted again at
+- The status bar has no line count, and no proofing icon (Word's book that opens the Editor
+  pane); language names (there and in the Language dialog) are in English, whatever the
+  components' messages. The Language dialog has no Detect language automatically and no Set As
+  Default, and offers 63 languages and the selection's (Word lists every one Windows knows).
+  The status bar and the dialog show Latin text's language (`w:val`) also for East Asian or
+  complex-script text (Word shows the language of the script at the caret), and the dialog
+  cannot take an East Asian or complex-script language off again (pick another of its script).
+  HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
   each move.
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
   that ignores a synthetic paste event's data pastes nothing (not seen; not checked in WebKit).
@@ -990,10 +996,8 @@ Details in the [package README](../packages/docx/README.md).
 - Insert ▸ Date & Time offers Word 16's own formats for English (United States); for its other
   languages the formats are the language's own (CLDR's, through the browser's `Intl`) rather
   than Word's list for it (Catalan's genitive "de" is written before every month, also where the
-  language says "d’abril"). The language box starts at the browser's language (Word: the
-  language at the selection, which the model does not keep), and no `w:lang` is written on the
-  date: a field names months and days in the language picked when inserted, but in English when
-  Foli updates it later, while Word names them in the run's language. AM and PM are written as
+  language says "d’abril"). The language box starts at the selection's language when offered
+  (else the browser's). AM and PM are written as
   `AM/PM` in every language's pictures.
 - Insert Caption numbers the new caption where it stands; the captions of its label after it
   keep their numbers until fields are updated (Word renumbers them). Its dialog has no Numbering

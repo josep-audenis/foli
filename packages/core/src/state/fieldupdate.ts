@@ -38,7 +38,7 @@ import {
   withEnvelope,
   wordContext,
 } from "./word.js";
-import { ensureStyle } from "./wordformat.js";
+import { ensureStyle, languageScript } from "./wordformat.js";
 
 // ---------- instructions ----------
 
@@ -145,9 +145,7 @@ function namesOf(locale: string | undefined): readonly string[][] {
 
 /**
  * A date in a Word date picture (`\@`); month and day names in `locale` (a BCP 47 tag; English
- * without one).
- * shortcut: a field's own language (`w:lang`) is not read: its names are English when Foli updates
- * it; read it when the model keeps a run's language.
+ * without one). A field updated in a document names them in its own language (38.2).
  */
 export function formatDatePicture(date: Date, picture: string, locale?: string): string {
   const [months = MONTHS, days = DAYS, shortMonths, shortDays] = namesOf(locale);
@@ -354,7 +352,10 @@ export interface UpdateFieldsOptions {
   data?: Readonly<Record<string, unknown>> | undefined;
   /** What `DATE` and `TIME` show (default: now). */
   now?: Date | undefined;
-  /** The language `DATE` and `TIME` name months and days in (a BCP 47 tag; default English). */
+  /**
+   * The language `DATE` and `TIME` name months and days in (a BCP 47 tag). Default: the field's
+   * own (its run's `lang`, 38.2), else English.
+   */
   locale?: string | undefined;
   /**
    * Which fields: those a range of this editor's tree touches (a caret: the field around it, a
@@ -686,6 +687,44 @@ interface Run {
   budget: { left: number };
 }
 
+/**
+ * The language a field is in: its result's first text's Latin language (`w:lang`; the start's
+ * without one), when a BCP 47 tag.
+ */
+function fieldLanguage(run: Run, field: Field): string | undefined {
+  const { doc } = run.tr;
+  let at = field.from;
+  let text = "";
+  doc.nodesBetween(field.from, Math.min(field.to, doc.content.size), (node, pos) => {
+    if (!node.isText) return true;
+    if (!text) at = pos;
+    text += node.text ?? "";
+    return false;
+  });
+  const $pos = doc.resolve(at);
+  const node = $pos.nodeAfter;
+  if (!node) return undefined;
+  const { resolver } = run.word;
+  const lang = resolver.run(
+    resolver.paragraph($pos.parent.attrs).run,
+    node.marks.map((m) => m.toJSON()),
+  ).lang;
+  // The language of the script its words are in ("5月" is East Asian), as Word picks one.
+  const tag = lang[scriptOf(/\p{L}/u.exec(text)?.[0] ?? "")] ?? lang.value;
+  return tag && /^[A-Za-z]{2,3}(?:-|$)/.test(tag) ? tag : undefined;
+}
+
+/** The `lang` attribute text in `letter`'s script takes: East Asian, complex script or Latin. */
+function scriptOf(letter: string): "value" | "eastAsia" | "bidi" {
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(letter))
+    return "eastAsia";
+  return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Syriac}\p{Script=Thaana}]/u.test(
+    letter,
+  )
+    ? "bidi"
+    : "value";
+}
+
 /** Past `maxWritten`: no field's own failure, so it is not caught as one. */
 class OverBudget extends RangeError {}
 
@@ -908,7 +947,8 @@ function work(run: Run, field: Field, sequence: Map<Field, number>): Worked | nu
     case "DATE":
     case "TIME": {
       const picture = switches.get("@")?.[0] ?? (name === "DATE" ? "M/d/yyyy" : "h:mm AM/PM");
-      return done(formatDatePicture(run.options.now ?? new Date(), picture, run.options.locale));
+      const locale = run.options.locale ?? fieldLanguage(run, field);
+      return done(formatDatePicture(run.options.now ?? new Date(), picture, locale));
     }
     case "SEQ": {
       // Hidden, unless a format asks for it to show.
@@ -1722,7 +1762,11 @@ export interface InsertFieldOptions {
   layout?: FieldLayout | null | undefined;
   data?: UpdateFieldsOptions["data"];
   now?: Date | undefined;
-  /** The language a `DATE` or `TIME` names months and days in (Word's Date and Time dialog's). */
+  /**
+   * The language a `DATE` or `TIME` names months and days in (Word's Date and Time dialog's):
+   * the field is marked as in it (`lang`) where its text's language differs, so it keeps naming
+   * them so when updated.
+   */
   locale?: string | undefined;
 }
 
@@ -1774,13 +1818,38 @@ function placeField(
   return placed?.to ?? pos + size;
 }
 
+/** `marks` (text's at the selection) with `locale` as its language where it shows another. */
+function inLanguage(
+  state: EditorState,
+  marks: readonly Mark[],
+  locale: string | undefined,
+): readonly Mark[] {
+  const type = state.schema.marks.lang;
+  const word = wordContext(state);
+  if (!locale || !type || !word || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(locale))
+    return marks;
+  const { resolver } = word;
+  const shown = resolver.run(
+    resolver.paragraph(state.selection.$from.parent.attrs).run,
+    marks.map((m) => m.toJSON()),
+  ).lang;
+  const slot = languageScript(locale);
+  if (shown[slot] === locale) return marks;
+  const attrs = { ...type.isInSet(marks)?.attrs, [slot]: locale };
+  return type.create(attrs).addToSet(type.removeFromSet(marks));
+}
+
 /** Replaces the selection with a field; its result is worked out where that can be done here. */
 export function insertField(instruction: string, options: InsertFieldOptions = {}): Command {
   return (state, dispatch) => {
     if (!canInsert(state) || !instruction.trim()) return false;
     if (!dispatch) return true;
     return attempt(state, dispatch, (tr) => {
-      const marks = withoutReview(state.storedMarks ?? marksAt(state.selection.$from));
+      const marks = inLanguage(
+        state,
+        withoutReview(state.storedMarks ?? marksAt(state.selection.$from)),
+        options.locale,
+      );
       tr.deleteSelection();
       const end = placeField(state, tr, tr.selection.from, instruction.trim(), marks, options);
       tr.setSelection(TextSelection.create(tr.doc, end)).setMeta(closeHistory, true);
