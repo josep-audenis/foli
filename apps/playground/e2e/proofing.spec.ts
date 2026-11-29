@@ -121,3 +121,23 @@ test("Review ▸ Language opens it; the Review tab keeps its groups at Word's wi
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Language" })).toHaveCount(0);
 });
+
+test("Review ▸ Spelling turns the browser's spelling marks off and on for the document (38.3)", async ({
+  page,
+}) => {
+  await open(page, [{ type: "paragraph", content: [{ type: "text", text: "Helo wrold" }] }], true);
+  await page.getByRole("tab", { name: "Review" }).click();
+  const spelling = page
+    .getByRole("toolbar", { name: "Formatting" })
+    .getByRole("button", { name: "Spelling", exact: true });
+  await expect(spelling).toHaveAttribute("aria-pressed", "true");
+  await expect(editor(page)).not.toHaveAttribute("spellcheck", "false");
+  await spelling.click();
+  await expect(spelling).toHaveAttribute("aria-pressed", "false");
+  await expect(editor(page)).toHaveAttribute("spellcheck", "false");
+  expect(
+    await page.evaluate(() => window.foliEdit.editor.getDocument().settings?.hideSpellingErrors),
+  ).toBe(true);
+  await spelling.click();
+  await expect(editor(page)).not.toHaveAttribute("spellcheck", "false");
+});

@@ -459,6 +459,11 @@ export interface WordSettingsJSON {
    */
   trackRevisions?: boolean;
   /**
+   * `w:hideSpellingErrors` (schema 15, 38.3): the document hides spelling marks (Word's Hide
+   * spelling errors in this document only; Foli's Review ▸ Spelling off). Left out: the file's.
+   */
+  hideSpellingErrors?: boolean;
+  /**
    * The page color (schema 9): the main document's `w:background` (it lives in `document.xml`, not
    * in the settings part). `color` is RRGGBB; a theme color also gives its tint or shade, as Word
    * writes them (two hex digits). What else the element holds (Fill Effects) is kept while the
@@ -575,7 +580,7 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
-  if (hasProofing(doc)) return 15;
+  if (hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 15;
   if (doc.properties !== undefined) return 14;
   if (hasThemeTints(doc)) return 13;
   if (trees.some((tree) => laterNode(tree, 11))) return 12;
@@ -680,6 +685,9 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
         "content or envelope",
         `a language or a do-not-check-spelling mark is of schema 15 (the document says schema ${version})`,
       );
+    const proofing = V15_SETTINGS.find((k) => doc.settings?.[k] !== undefined);
+    if (proofing)
+      fail(`settings.${proofing}`, `is of schema 15 (the document says schema ${version})`);
     adoptKeptLanguages(doc);
     // What a later schema added is not in a document that says it is of an earlier one.
     const later = version < 5 ? laterSection(doc.section) : undefined;
@@ -1013,6 +1021,9 @@ function hasThemeTints(json: unknown): boolean {
   }
   return false;
 }
+
+/** The settings schema 15 added (ADR-0021). */
+const V15_SETTINGS = ["hideSpellingErrors"] as const;
 
 /** The run properties schema 15 added (ADR-0021). */
 const PROOFING_MARKS = new Set(["lang", "noProof"]);
@@ -1539,6 +1550,7 @@ const checkSettings: Check = shape(
     footnotes: checkNoteProperties,
     endnotes: checkNoteProperties,
     trackRevisions: bool,
+    hideSpellingErrors: bool,
     background: shape({
       color,
       themeColor: token,

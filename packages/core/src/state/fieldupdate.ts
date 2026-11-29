@@ -714,15 +714,15 @@ function fieldLanguage(run: Run, field: Field): string | undefined {
   return tag && /^[A-Za-z]{2,3}(?:-|$)/.test(tag) ? tag : undefined;
 }
 
+const COMPLEX_SCRIPT =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
+
 /** The `lang` attribute text in `letter`'s script takes: East Asian, complex script or Latin. */
 function scriptOf(letter: string): "value" | "eastAsia" | "bidi" {
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(letter))
     return "eastAsia";
-  return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Syriac}\p{Script=Thaana}]/u.test(
-    letter,
-  )
-    ? "bidi"
-    : "value";
+  // The scripts of the languages `languageScript` writes in `w:bidi`; the others are Latin's slot.
+  return COMPLEX_SCRIPT.test(letter) ? "bidi" : "value";
 }
 
 /** Past `maxWritten`: no field's own failure, so it is not caught as one. */

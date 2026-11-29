@@ -842,6 +842,12 @@ Details in the [package README](../packages/docx/README.md).
   cannot take an East Asian or complex-script language off again (pick another of its script).
   HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
   each move.
+- Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
+  grammar, no custom dictionary of the document. Chromium checks text in the languages the user
+  set in the browser, whatever its `lang`; Firefox in the dictionary that matches `lang` when
+  installed; WebKit in the system's. Review ▸ Spelling off writes `w:hideSpellingErrors` but
+  leaves `w:hideGrammaticalErrors` as the file has it. Whether the browser underlines a word is
+  not checked by the e2e tests (no browser reports its marks): the `spellcheck` attributes are.
 - The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
   that ignores a synthetic paste event's data pastes nothing (not seen; not checked in WebKit).
   Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell

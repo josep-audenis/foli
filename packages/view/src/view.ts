@@ -81,6 +81,7 @@ import {
   setPictureCrop,
   setRowHeight,
   setShapeAdjust,
+  spellingShown,
   splitBlock,
   stopFormatPainter,
   storyOfSection,
@@ -794,6 +795,8 @@ export class EditorView {
   private readonly addedTabIndex: boolean;
   /** The host's own `translate`, given back on `destroy`. */
   private readonly ownTranslate: string | null;
+  /** The host's own `spellcheck`, given back when spelling shows again (38.3) or on destroy. */
+  private readonly ownSpellcheck: string | null;
   /** Renders the document's blocks; made by the first render. */
   private word: WordRenderer | null = null;
   /** Where pasted and dropped image files go (`EditorViewOptions.upload`). */
@@ -971,6 +974,7 @@ export class EditorView {
     host.setAttribute("aria-multiline", "true");
     // A page translator would rewrite the text, which reading it back takes for typing.
     this.ownTranslate = host.getAttribute("translate");
+    this.ownSpellcheck = host.getAttribute("spellcheck");
     host.setAttribute("translate", "no");
     host.setAttribute(VIEW_ATTR, this.id);
     if (this.layout !== "print") {
@@ -1158,6 +1162,8 @@ export class EditorView {
     if (this.addedTabIndex) owned.push("tabindex");
     if (this.ownTranslate === null) owned.push("translate");
     else host.setAttribute("translate", this.ownTranslate);
+    if (this.ownSpellcheck === null) owned.push("spellcheck");
+    else host.setAttribute("spellcheck", this.ownSpellcheck);
     for (const name of owned) host.removeAttribute(name);
     host.style.removeProperty("white-space");
     host.style.removeProperty("overflow-wrap");
@@ -1355,6 +1361,13 @@ export class EditorView {
    * Measurements are cached by node and the flow restarts at the first changed block (5.4).
    */
   private render(): void {
+    // Review ▸ Spelling (38.3): the document hides spelling marks, the browser checks nothing.
+    // Written only when it changes: a browser checks the host's text again for each write.
+    const spellcheck = spellingShown(this.state) ? this.ownSpellcheck : "false";
+    if (this.host.getAttribute("spellcheck") !== spellcheck) {
+      if (spellcheck === null) this.host.removeAttribute("spellcheck");
+      else this.host.setAttribute("spellcheck", spellcheck);
+    }
     try {
       this.renderPages();
       if (this.drawn.length) this.dropDrawn(false);

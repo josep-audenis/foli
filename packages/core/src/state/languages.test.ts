@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { MarkJSON, NodeJSON } from "../model/index.js";
-import type { FoliDocument } from "../v3/document.js";
+import { createDocument, type FoliDocument, parseDocument } from "../v3/document.js";
 import { createEditor } from "./editor.js";
 import { insertDate, updateFields } from "./fieldupdate.js";
 import { undo } from "./history.js";
-import { languageAt, languageScript, noProofAt, setLanguage, setNoProof } from "./wordformat.js";
+import { setDifferentEvenPages } from "./sections.js";
+import {
+  languageAt,
+  languageScript,
+  noProofAt,
+  setLanguage,
+  setNoProof,
+  setSpellingShown,
+  spellingShown,
+} from "./wordformat.js";
 
 const text = (value: string, marks?: MarkJSON[]): NodeJSON =>
   marks ? { type: "text", text: value, marks } : { type: "text", text: value };
@@ -122,6 +131,21 @@ describe("dates in their field's language (38.2)", () => {
     expect(shown(editor)).toBe("5月");
     updateFields(editor, { now: new Date(2026, 0, 9) });
     expect(shown(editor)).toBe("1月");
+    // Telugu: a complex script (`w:bidi`).
+    const telugu = editorOf([]);
+    telugu.select(1);
+    telugu.run(insertDate("MMMM", { locale: "te-IN", now }));
+    const may = shown(telugu);
+    updateFields(telugu, { now });
+    expect(shown(telugu)).toBe(may);
+    expect(may).not.toBe("May");
+    // Georgian is Latin text's slot for Word: not the styles' complex-script language.
+    const georgian = editorOf([]);
+    georgian.select(1);
+    georgian.run(insertDate("MMMM", { locale: "ka-GE", now }));
+    const georgianMay = shown(georgian);
+    updateFields(georgian, { now });
+    expect(shown(georgian)).toBe(georgianMay);
   });
 
   it("names them in the text's language, the styles' too, and writes no language it has", () => {
@@ -135,5 +159,41 @@ describe("dates in their field's language (38.2)", () => {
     editor.run(setLanguage("ca-ES"));
     updateFields(editor, { now });
     expect(shown(editor)).toBe("maig");
+  });
+});
+
+describe("spelling marks for the document (38.3)", () => {
+  it("leave other settings' undo as it was (review)", () => {
+    const editor = createEditor({ document: createDocument() });
+    editor.run(setDifferentEvenPages(true));
+    editor.run(setSpellingShown(false));
+    expect(editor.run(undo)).toBe(true);
+    expect(editor.getDocument().settings).toEqual({ hideSpellingErrors: true });
+    editor.run(setSpellingShown(true));
+    expect(editor.getDocument().settings).toEqual({ hideSpellingErrors: false });
+    // A first setting undone leaves no settings.
+    const plain = createEditor({ document: createDocument() });
+    plain.run(setDifferentEvenPages(true));
+    plain.run(undo);
+    expect(plain.getDocument().settings).toBeUndefined();
+  });
+
+  it("are hidden and shown again as the document's setting, kept out of undo (schema 15)", () => {
+    const editor = editorOf([text("hello")]);
+    expect(spellingShown(editor.state)).toBe(true);
+    expect(editor.run(setSpellingShown(true))).toBe(false);
+    expect(editor.run(setSpellingShown(false))).toBe(true);
+    expect(spellingShown(editor.state)).toBe(false);
+    expect(editor.getDocument().settings).toEqual({ hideSpellingErrors: true });
+    expect(editor.run(undo)).toBe(false);
+    editor.run(setSpellingShown(true));
+    // Said when shown again: left out, export would keep what the file says.
+    expect(editor.getDocument().settings).toEqual({ hideSpellingErrors: false });
+    const plain = createEditor({ document: createDocument() });
+    plain.run(setSpellingShown(false));
+    expect(plain.getDocument().schemaVersion).toBe(15);
+    expect(() => parseDocument({ ...plain.getDocument(), schemaVersion: 14 })).toThrow(
+      /settings.hideSpellingErrors: is of schema 15/,
+    );
   });
 });

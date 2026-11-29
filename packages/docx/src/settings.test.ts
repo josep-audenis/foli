@@ -189,3 +189,36 @@ describe("w:trackRevisions", () => {
     expect((await importDocx(on)).trackRevisions).toBe(true);
   });
 });
+
+describe("spelling marks hidden (38.3)", () => {
+  const change = (source: string, value: Parameters<typeof withSettings>[2]) =>
+    withSettings(source, parseXml(source).root, value);
+
+  it("reads and writes w:hideSpellingErrors in CT_Settings' order, the rest as it was", () => {
+    const hidden = settings(
+      '<w:zoom w:percent="100"/><w:hideSpellingErrors/><w:hideGrammaticalErrors/><w:defaultTabStop w:val="720"/>',
+    );
+    expect(readSettings(parseXml(hidden).root)).toEqual({ hideSpellingErrors: true });
+    expect(readSettings(parseXml(settings('<w:hideSpellingErrors w:val="0"/>')).root)).toBe(
+      undefined,
+    );
+    // Left out, or as it is: unchanged.
+    expect(change(hidden, {})).toBe(hidden);
+    expect(change(hidden, { hideSpellingErrors: true })).toBe(hidden);
+    expect(change(hidden, { hideSpellingErrors: false })).toBe(
+      settings(
+        '<w:zoom w:percent="100"/><w:hideGrammaticalErrors/><w:defaultTabStop w:val="720"/>',
+      ),
+    );
+    expect(
+      change(settings('<w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/>'), {
+        hideSpellingErrors: true,
+      }),
+    ).toBe(
+      settings('<w:zoom w:percent="100"/><w:hideSpellingErrors/><w:defaultTabStop w:val="720"/>'),
+    );
+    expect(newSettingsXml(true, { hideSpellingErrors: true })).toContain(
+      "<w:hideSpellingErrors/><w:trackRevisions/>",
+    );
+  });
+});
