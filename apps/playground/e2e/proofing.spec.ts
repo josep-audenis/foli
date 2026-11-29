@@ -141,3 +141,53 @@ test("Review ▸ Spelling turns the browser's spelling marks off and on for the 
   await spelling.click();
   await expect(editor(page)).not.toHaveAttribute("spellcheck", "false");
 });
+
+test("Layout ▸ Hyphenation ▸ Automatic hyphenates in each paragraph's language, pages measured so (38.4)", async ({
+  page,
+}) => {
+  const words = "Internationalization incomprehensibilities counterrevolutionaries ".repeat(60);
+  await open(
+    page,
+    Array.from({ length: 6 }, () => ({
+      type: "paragraph",
+      content: [{ type: "text", text: words }],
+    })),
+    true,
+  );
+  await page.getByRole("tab", { name: "Layout" }).click();
+  const toolbar = page.getByRole("toolbar", { name: "Formatting" });
+  // The Layout tab keeps its groups at Word's widths.
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(toolbar.getByRole("button", { name: "More" })).toBeHidden();
+  }
+  await toolbar.getByRole("button", { name: "Hyphenation" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Automatic" }).click();
+  await expect
+    .poll(() =>
+      editor(page).evaluate((host) => getComputedStyle(host.querySelector("p") as Element).hyphens),
+    )
+    .toBe("auto");
+  expect(
+    await page.evaluate(() => window.foliEdit.editor.getDocument().settings?.autoHyphenation),
+  ).toBe(true);
+  // Measured again: no paragraph runs past its page's text area.
+  const overflow = () =>
+    editor(page).evaluate((host) =>
+      [...host.querySelectorAll<HTMLElement>("section.foli-page")].some((section) => {
+        const bottom = section.getBoundingClientRect().bottom;
+        return [...section.querySelectorAll("p")].some(
+          (p) => p.getBoundingClientRect().bottom > bottom + 1,
+        );
+      }),
+    );
+  expect(await overflow()).toBe(false);
+  await toolbar.getByRole("button", { name: "Hyphenation" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "None" }).click();
+  await expect
+    .poll(() =>
+      editor(page).evaluate((host) => getComputedStyle(host.querySelector("p") as Element).hyphens),
+    )
+    .toBe("manual");
+  expect(await overflow()).toBe(false);
+});

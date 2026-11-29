@@ -1505,6 +1505,34 @@ export function setSpellingShown(shown: boolean): Command {
   return command;
 }
 
+/** Whether the document's words are hyphenated at line ends (Layout ▸ Hyphenation, 38.4). */
+export function autoHyphenation(state: EditorState): boolean {
+  return wordContext(state)?.envelope.settings?.autoHyphenation === true;
+}
+
+/**
+ * Hyphenates the document's words at line ends, or not: Layout ▸ Hyphenation ▸ Automatic or
+ * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; a step other editors receive,
+ * kept out of undo). The view hyphenates by CSS in each paragraph's language. False when it
+ * already is so.
+ */
+export function setAutoHyphenation(on: boolean): Command {
+  const command: Command = (state, dispatch) => {
+    const body = storyBody(state);
+    if (body) return dispatch ? body.run(command) : body.can(command);
+    const context = wordContext(state);
+    if (!context || autoHyphenation(state) === on) return false;
+    if (dispatch) {
+      const settings = { ...context.envelope.settings, autoHyphenation: on };
+      dispatch(
+        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
+      );
+    }
+    return true;
+  };
+  return command;
+}
+
 /** The on/off effects of Word's Font dialog, and its Font style (bold, italic). */
 export interface RunEffects {
   bold?: boolean | null;

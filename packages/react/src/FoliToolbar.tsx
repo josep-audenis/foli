@@ -7,6 +7,7 @@ import {
   alignAt,
   alignObject,
   autoFitTable,
+  autoHyphenation,
   CellSelection,
   type COVER_PAGES,
   type Command,
@@ -112,6 +113,7 @@ import {
   selectedPicture,
   selectedTextBox,
   setAlign,
+  setAutoHyphenation,
   setCellBorders,
   setCellShading,
   setColumnWidth,
@@ -3077,6 +3079,29 @@ const RIBBON_ITEMS: readonly Item[] = [
       pick: (color) => setPageColor(color ? color.slice(1).toUpperCase() : null),
     },
   },
+  // Layout ▸ Page Setup ▸ Hyphenation (38.4): Word's None and Automatic, for the document.
+  {
+    key: "hyphenation",
+    label: "Hyphenation",
+    text: "Hyphenation",
+    enabled: isWord,
+    actions: [
+      {
+        key: "hyphenation-none",
+        label: "None",
+        command: (state, dispatch) =>
+          !autoHyphenation(state) || setAutoHyphenation(false)(state, dispatch),
+        checked: (state) => !autoHyphenation(state),
+      },
+      {
+        key: "hyphenation-automatic",
+        label: "Automatic",
+        command: (state, dispatch) =>
+          autoHyphenation(state) || setAutoHyphenation(true)(state, dispatch),
+        checked: autoHyphenation,
+      },
+    ],
+  },
   {
     key: "lineNumbers",
     label: "Line numbers",
@@ -3380,10 +3405,12 @@ export type ToolbarItemName =
   | "watermark"
   | "shading"
   | "borders"
-  | "lineNumbers";
+  | "lineNumbers"
+  | "hyphenation";
 
 /** The built-in menu buttons of `actions`. */
 type ToolbarMenuName =
+  | "hyphenation"
   | "autoFit"
   | "cellBorders"
   | "coverPage"
@@ -3662,6 +3689,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
             large(t.columns),
             t.breaks,
             t.lineNumbers,
+            t.hyphenation,
           ),
           launcher: t.pageSetup,
         },

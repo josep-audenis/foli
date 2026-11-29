@@ -1115,6 +1115,11 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   otherwise. The checking is the browser's (`toolbarItems.spelling`, Review ▸ Proofing ▸
   Spelling); its suggestions are its own right-click menu, which Shift+right-click keeps over
   Foli's.
+  Hyphenation (38.4): `autoHyphenation(state)` and `setAutoHyphenation(on)` (Layout ▸
+  Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; kept
+  out of undo): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
+  break in each paragraph's language where the browser has its dictionary, and the pages are
+  laid out with it (`exportPdf` too).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless

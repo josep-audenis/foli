@@ -443,6 +443,7 @@ export {
   type WordDefinitions,
 } from "./wordclip.js";
 export {
+  autoHyphenation,
   type BorderPreset,
   canOutdent,
   changeCase,
@@ -474,6 +475,7 @@ export {
   type RunEffects,
   rulerShown,
   runFormatAt,
+  setAutoHyphenation,
   setCharacterSpacing,
   setFontFamily,
   setFontSize,

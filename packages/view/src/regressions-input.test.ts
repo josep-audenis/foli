@@ -9,11 +9,12 @@ import {
   type FoliDocumentV2,
   type NodeJSON,
   parseDocument,
+  setAutoHyphenation,
   setSpellingShown,
 } from "@folijs/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { htmlToDoc } from "./clipboard.js";
-import { EditorView } from "./index.js";
+import { EditorView, renderDocument } from "./index.js";
 
 const views: EditorView[] = [];
 afterEach(() => {
@@ -185,5 +186,26 @@ describe("Review ▸ Spelling (38.3)", () => {
     view.destroy();
     // The host's own given back.
     expect(host.getAttribute("spellcheck")).toBe("true");
+  });
+});
+
+describe("Layout ▸ Hyphenation (38.4)", () => {
+  it("hyphenates the host's text while the document says so, and draws its pages so", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = createEditor({ document: createDocument() });
+    const view = new EditorView(host, editor);
+    views.push(view);
+    expect(host.style.getPropertyValue("hyphens")).toBe("");
+    editor.run(setAutoHyphenation(true));
+    expect(host.style.getPropertyValue("hyphens")).toBe("auto");
+    editor.run(setAutoHyphenation(false));
+    expect(host.style.getPropertyValue("hyphens")).toBe("");
+    const container = document.createElement("div");
+    document.body.append(container);
+    renderDocument({ ...createDocument(), settings: { autoHyphenation: true } }, container);
+    expect((container.querySelector("p") as HTMLElement).style.getPropertyValue("hyphens")).toBe(
+      "auto",
+    );
   });
 });

@@ -541,6 +541,12 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
     ["rect", { x: "3", y: "3", width: "18", height: "18", rx: "2" }],
     ["path", { d: "M3 9h18" }],
   ],
+  hyphenation: /* wrap-text */ [
+    ["path", { d: "m16 16-3 3 3 3" }],
+    ["path", { d: "M3 12h14.5a1 1 0 0 1 0 7H13" }],
+    ["path", { d: "M3 19h6" }],
+    ["path", { d: "M3 5h18" }],
+  ],
   spelling: /* spell-check */ [
     ["path", { d: "m6 16 6-12 6 12" }],
     ["path", { d: "M8 12h8" }],

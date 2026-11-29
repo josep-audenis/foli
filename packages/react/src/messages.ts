@@ -366,6 +366,7 @@ export const toolbarMessages = [
   "Home",
   "Horizontal",
   "Horizontal line",
+  "Hyphenation",
   "I",
   "I, II, III",
   "I, II, III, …",

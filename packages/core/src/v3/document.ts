@@ -464,6 +464,11 @@ export interface WordSettingsJSON {
    */
   hideSpellingErrors?: boolean;
   /**
+   * `w:autoHyphenation` (schema 15, 38.4): words are hyphenated at line ends (Layout ▸
+   * Hyphenation ▸ Automatic). Left out: the file's.
+   */
+  autoHyphenation?: boolean;
+  /**
    * The page color (schema 9): the main document's `w:background` (it lives in `document.xml`, not
    * in the settings part). `color` is RRGGBB; a theme color also gives its tint or shade, as Word
    * writes them (two hex digits). What else the element holds (Fill Effects) is kept while the
@@ -1023,7 +1028,7 @@ function hasThemeTints(json: unknown): boolean {
 }
 
 /** The settings schema 15 added (ADR-0021). */
-const V15_SETTINGS = ["hideSpellingErrors"] as const;
+const V15_SETTINGS = ["hideSpellingErrors", "autoHyphenation"] as const;
 
 /** The run properties schema 15 added (ADR-0021). */
 const PROOFING_MARKS = new Set(["lang", "noProof"]);
@@ -1551,6 +1556,7 @@ const checkSettings: Check = shape(
     endnotes: checkNoteProperties,
     trackRevisions: bool,
     hideSpellingErrors: bool,
+    autoHyphenation: bool,
     background: shape({
       color,
       themeColor: token,
