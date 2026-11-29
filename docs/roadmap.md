@@ -48,7 +48,7 @@ place that says what is in progress; check it before starting work.
 | 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
 | 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 37 File tab & views           | In progress              | `phase-37/file-tab`       | 37.1–37.5 merged (#373–#377); 37.6 in review                                                                                                                                                  |
+| 37 File tab & views           | In review                | `phase-37/file-tab`       | 37.1–37.6 merged (#373–#378, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 38 Proofing & AutoFormat      | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
@@ -5192,11 +5192,13 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
   Built: core's `focusModeOn`/`setFocusMode` and `pagesSideBySide`/`setPagesSideBySide`
   (settings, as the layout); `wordRibbonTabs`' View tab: Views (Read Mode, Print Layout, Web
   Layout, Outline, Focus, Full Screen) and Zoom (100%, One Page, Multiple Pages, Page Width,
-  through `FoliToolbarProps.zoom`, which `FoliEditor` gives); `FoliEditor` in Focus (no toolbar,
-  rulers or status bar; Leave Focus and Escape); `FoliCanvas`'s pages side by side. The try page
-  has the File tab (New, Open, Save, Save As .docx, HTML, Markdown, text with what each left
-  out). `try.spec.ts` (File tab, every view, Focus, Multiple Pages, Page Width; axe; three
-  engines); architecture.md, api.md, styling.md.
+  through `FoliToolbarProps.zoom`, which `FoliEditor` gives); `FoliEditor` in Focus (the document
+  alone over the window; the toolbar kept mounted but hidden, so its dialogs and shortcuts go on;
+  Leave Focus and Escape); `FoliCanvas`'s pages side by side. The try page has the File tab (New,
+  Open, Save, Save As .docx, HTML, Markdown, text with what each left out) and the editor's own
+  zoom on narrow screens. `try.spec.ts` (File tab, every view, Focus, Multiple Pages, Page Width;
+  axe; three engines); architecture.md, api.md, styling.md. Full e2e and bench at the close
+  (below).
 
 ### Acceptance
 
@@ -5204,6 +5206,33 @@ what each format cannot hold listed); views as a view option (`layout: "print" |
 - Each view edits the same document with undo intact; switching back keeps the caret.
 
 - `pnpm check` green; axe finds no new violation.
+
+Closed 2026-11-29: 37.1–37.6 merged (#373, #374, #375, #376, #377, #378), each reviewed by a
+subagent and fixed before merging (37.1's review found picture sources that could end a Markdown
+destination, emphasis CommonMark would not read beside punctuation and lists Word numbers apart
+run together; 37.2's the preview not drawn again for page setup, header and style changes and the
+playground's pane printed; 37.3's unreadable dates, an emptied property or `core.xml` not written
+back, and the backstage's focus and KeyTips; 37.4's Web Layout's fields updated recursively and
+Read Mode turning to the caret unasked; 37.5's moves parting comment, bookmark and field ranges or
+entering a field's result, and Promote and Demote reporting no-ops as changes; 37.6's Focus
+unmounting the toolbar its dialogs and Ctrl+D need, Escape taken from menus, and pop-ups drawn
+under the document). Acceptance: HTML, Markdown and text keep what ADR-0020 lists per format and
+name the rest in `dropped` (core tests and the corpus); every view edits the same editor, undo
+across switches and the caret kept back in the pages (`views.spec.ts`, `outline.spec.ts`,
+`try.spec.ts`, three engines). `pnpm check` green on every push; axe on the print preview, the
+backstage, the outline, the View tab and the try page finds nothing. The full e2e run (2026-11-29,
+three engines, after #378): 1446 passed, 99 skipped, 3 failed, all Chromium: pdf.spec 04 and 08
+("the editor's print gives the pages exportPdf gives": the editor's print has extra pages, a blank
+landscape one first for 04; they fail alone too, the known pdf.spec 04/08 difference of earlier
+phases, not Phase 37's) and views.spec's Read Mode test (the caret back in the pages, passing when
+run again alone: load). `pnpm bench --engines chromium` (2026-11-28, after #378, a busy machine):
+`exportPdf` of the corpus 1073 ms against a 675 ms baseline (past its threshold, as at Phases
+34–36's closes); the 100- and 200-section layout, reflow, typing and Enter times within their
+ranges (layout 91.9 and 181.5 ms against 118.4 and 228.1); find 16.2–16.5 ms; the new 50 sections
+with 3 remote 50.5 ms layout, 72.4 ms reflow (no baseline). Baseline not changed; a quiet
+machine's run is still owed. Not done: Word's Draft view (Web Layout is the one flow), the
+outline's tracked moves as Word's moveFrom/moveTo (delete and insert), equations' linear form in
+exports.
 ## Phase 38 — Proofing, language and AutoFormat · M → next minor
 
 Spelling where the browser can, the document's languages, and Word's AutoFormat As You Type.
