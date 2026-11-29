@@ -339,6 +339,28 @@ describe("renderBlocks: runs", () => {
     expect(span.textContent).toBe("x");
   });
 
+  it("says each run's and paragraph's language, and what is not checked (38.1)", () => {
+    const [block] = render([
+      p(
+        { markFormat: [mark("lang", { value: "fr-FR" })] },
+        text("a"),
+        text("b", [mark("lang", { value: "es-ES", eastAsia: "ja-JP" })]),
+        text("c", [mark("noProof"), mark("lang", { value: "x-none" })]),
+        text("d", [mark("lang", { value: "0409" })]),
+      ),
+    ]);
+    const element = block?.element as HTMLElement;
+    expect(element.lang).toBe("fr-FR");
+    const [a, b, c, d] = [...element.querySelectorAll("span")];
+    expect(a?.hasAttribute("lang")).toBe(false);
+    expect(b?.lang).toBe("es-ES");
+    // Not a language tag: the paragraph's goes on.
+    expect(c?.hasAttribute("lang")).toBe(false);
+    expect(d?.hasAttribute("lang")).toBe(false);
+    expect(c?.getAttribute("spellcheck")).toBe("false");
+    expect(b?.hasAttribute("spellcheck")).toBe(false);
+  });
+
   it("raises superscripts without growing the line, hides hidden text, shades", () => {
     const sup = runOf([mark("verticalAlign", { value: "superscript" })]);
     expect(sup.style.verticalAlign).toBe("super");

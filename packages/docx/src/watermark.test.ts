@@ -52,7 +52,8 @@ describe("watermarks (32.3)", () => {
   it("imports it as a header's opaque run with its watermark, and writes it back verbatim", async () => {
     const bytes = await withHeader(CONFIDENTIAL);
     const read = await importDocx(bytes);
-    expect(read.document.schemaVersion).toBe(9);
+    // 9 for the watermark; 15 for the run's `w:noProof` (38.1).
+    expect(read.document.schemaVersion).toBe(15);
     const [run] = runsOf(read.document);
     expect(run?.type).toBe("opaqueInline");
     expect(run?.attrs?.watermark).toMatchObject({ kind: "text", text: "CONFIDENTIAL" });

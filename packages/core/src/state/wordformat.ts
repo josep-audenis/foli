@@ -1496,6 +1496,7 @@ const CLEARED = [
   "shading",
   "verticalAlign",
   "characterSpacing",
+  "noProof",
 ];
 
 /**
@@ -1503,14 +1504,15 @@ const CLEARED = [
  * Ctrl+Space. The text then shows its paragraph's and character style's formatting.
  * `{ all: true }` is Word's Clear All Formatting: the character style goes too and the
  * paragraphs get the default paragraph style; highlight stays, as in Word, and so does list
- * numbering.
+ * numbering. The language stays with Ctrl+Space and goes with Clear All Formatting; the
+ * do-not-check mark goes with both (Word 16's `ClearCharacterDirectFormatting`, `ClearFormatting`).
  */
 export function clearFormatting(options: { all?: boolean } = {}): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context) return false;
     const names = options.all
-      ? [...CLEARED.filter((n) => n !== "highlight"), "characterStyle"]
+      ? [...CLEARED.filter((n) => n !== "highlight"), "characterStyle", "lang"]
       : CLEARED;
     const types = names.flatMap((n) => state.schema.marks[n] ?? []);
     const { selection } = state;

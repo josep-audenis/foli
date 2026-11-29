@@ -245,8 +245,8 @@ describe("the corpus's design memo (Word 16, 32.6)", () => {
     const bytes = new Uint8Array(readFileSync(file));
     const read = await importDocx(bytes);
     const doc = read.document;
-    // 13 for Word's theme tints; 14 for its properties (37.3).
-    expect(doc.schemaVersion).toBe(14);
+    // 13 for Word's theme tints; 14 for its properties (37.3); 15 for its languages (38.1).
+    expect(doc.schemaVersion).toBe(15);
     expect(doc.settings?.background?.color).toBe("DDEBF7");
     expect(doc.section.pageBorders).toMatchObject({
       offsetFrom: "page",

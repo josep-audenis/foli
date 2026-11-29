@@ -1039,9 +1039,10 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Word's Font group (1.11): `toggleVerticalAlign("superscript" | "subscript")` and
   `verticalAlignAt(state)`; `stepFontSize(1 | -1)` (Grow Font, Shrink Font: each run one of
   Word's sizes up or down from its own, `nextFontSize(points, direction)`); `clearFormatting()`
-  (Ctrl+Space: direct character formatting off, links and the character style kept) and
-  `clearFormatting({ all: true })` (Clear All Formatting: the character style too and the
-  default paragraph style; the highlight and list numbering stay, as in Word); `changeCase(kind)`
+  (Ctrl+Space: direct character formatting off, links, the character style and the language
+  kept) and `clearFormatting({ all: true })` (Clear All Formatting: the character style and the
+  language too and the default paragraph style; the highlight and list numbering stay, as in
+  Word); `changeCase(kind)`
   (`"sentence"`, `"lower"`, `"upper"`, `"title"`, `"toggle"`, or `"cycle"`: lowercase →
   Capitalize Each Word → UPPERCASE; the word at a caret; each paragraph on its own, each run
   keeping its formatting; per selected cell in a cell selection; tracked as a deletion

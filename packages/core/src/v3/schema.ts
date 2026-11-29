@@ -55,6 +55,15 @@ const omml: Check = (v) => {
   return one ? undefined : "must be one m:oMath or m:oMathPara element";
 };
 
+/**
+ * A language as `w:lang` names it (ST_Lang): a BCP 47 tag as Word writes it (`en-US`, `x-none`,
+ * `sr-Latn-RS`), or the hexadecimal LCID older files have (`0409`).
+ */
+const languageTag: Check = (v) =>
+  typeof v === "string" && /^[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8}){0,7}$/.test(v)
+    ? undefined
+    : "must be a language tag";
+
 const MAX_TWIPS = 31_680; // 22 inches: Word's largest page dimension
 const twips = int(-MAX_TWIPS, MAX_TWIPS);
 const positiveTwips = int(0, MAX_TWIPS);
@@ -592,6 +601,8 @@ export const RUN_PROPERTY_MARKS = [
   "shading",
   "verticalAlign",
   "characterSpacing",
+  "noProof",
+  "lang",
 ];
 
 /**
@@ -1163,6 +1174,20 @@ export const schema = new Schema({
     verticalAlign: { attrs: { value: markAttr(oneOf(VERTICAL_ALIGNS)) } },
     /** Character spacing in twips (`w:spacing`), expanded or condensed. */
     characterSpacing: { attrs: { value: markAttr(twips) } },
+    /** Do not check spelling or grammar (`w:noProof`, schema 15). */
+    noProof: toggle,
+    /**
+     * The text's languages (`w:lang`, schema 15): `value` for Latin text, `eastAsia` for East
+     * Asian, `bidi` for complex scripts; each a language tag (`en-US`) as Word writes it, null
+     * where the style decides.
+     */
+    lang: {
+      attrs: {
+        value: markAttr(nullable(languageTag), null),
+        eastAsia: markAttr(nullable(languageTag), null),
+        bidi: markAttr(nullable(languageTag), null),
+      },
+    },
     /** A tracked formatting change: the run properties before it. */
     formatChange: {
       attrs: {

@@ -50,6 +50,13 @@ export interface RunFormat {
   verticalAlign: "baseline" | "superscript" | "subscript";
   /** Twips. */
   characterSpacing: number;
+  /** Not checked for spelling or grammar (`w:noProof`). */
+  noProof: boolean;
+  /**
+   * The text's languages (`w:lang`): for Latin text, East Asian and complex scripts; null where
+   * neither the defaults, the styles nor the run name one.
+   */
+  lang: { value: string | null; eastAsia: string | null; bidi: string | null };
 }
 
 /** Effective paragraph properties: a paragraph's attributes after defaults, styles and numbering. */
@@ -135,6 +142,8 @@ const DEFAULT_RUN: RunFormat = {
   shading: null,
   verticalAlign: "baseline",
   characterSpacing: 0,
+  noProof: false,
+  lang: { value: null, eastAsia: null, bidi: null },
 };
 
 /** While merging, the numbering level may be unknown (a style naming only the instance). */
@@ -229,7 +238,7 @@ function cloneParagraph(p: Merging): Merging {
 }
 
 function cloneRun(r: RunFormat): RunFormat {
-  return { ...r, font: { ...r.font } };
+  return { ...r, font: { ...r.font }, lang: { ...r.lang } };
 }
 
 /** The toggle properties marks turn on or off (only those they name). */
@@ -323,6 +332,15 @@ function mergeRun(
         break;
       case "characterSpacing":
         target.characterSpacing = a.value as number;
+        break;
+      // Not a toggle property (17.7.3): a style's or a run's says what it is.
+      case "noProof":
+        target.noProof = a.value !== false;
+        break;
+      case "lang":
+        target.lang = { ...target.lang };
+        for (const key of ["value", "eastAsia", "bidi"] as const)
+          if (typeof a[key] === "string") target.lang[key] = a[key] as string;
         break;
       default:
     }

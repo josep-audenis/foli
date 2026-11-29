@@ -165,8 +165,10 @@ moves; deleted text stays in the content, marked), `characterStyle`, `bold` and 
 (`value`, `complexScript`), `underline` (`style`, `color`), `strike`, `doubleStrike`, `caps`,
 `smallCaps`, `hidden`, `font` (per script, theme fonts, `hint`), `fontSize` (half-points, and
 complex script), `color` (`RRGGBB` or `auto`, theme color), `highlight` (Word's 16 named colors),
-`shading` (any fill), `verticalAlign`, `characterSpacing`, `formatChange` (the run properties
-before a tracked formatting change), `runExt`. Toggles take `value: false` to turn off what a
+`shading` (any fill), `verticalAlign`, `characterSpacing`, `noProof` (do not check spelling or
+grammar, v15), `lang` (`value`, `eastAsia`, `bidi`: the text's languages for Latin, East Asian and
+complex scripts, v15), `formatChange` (the run properties before a tracked formatting change),
+`runExt`. Toggles take `value: false` to turn off what a
 style turns on (`<w:b w:val="0"/>`). A style's, a paragraph mark's or a recorded change's run
 properties may hold only the marks that describe how text looks (`RUN_PROPERTY_MARKS`).
 
@@ -254,6 +256,13 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   element that differs into the part (an empty one for none), keeping the rest (`cp:revision`…),
   or adds the part. `setDocumentProperties` changes them (one undo step, never tracked). Taking
   the last one away leaves `{}` (the part emptied), which is schema 14 too.
+- **Languages and proofing** (v15, ADR-0021): a run's `w:lang` is a `lang` mark (`value`,
+  `eastAsia`, `bidi`, language tags as Word writes them: `en-US`, `x-none`, an LCID `0409`) and
+  `w:noProof` a `noProof` mark (not a toggle: a style's and a run's say what it is), in runs,
+  paragraph marks, styles, levels and the defaults. The resolver gives each run its `lang` and
+  `noProof`; the view writes `lang` (a BCP 47 Latin tag) and `spellcheck="false"` on the DOM.
+  Saved by a release before Phase 38, they are only in the kept `w:rPr`s: `parseDocument`
+  adopts them. Word's files import as 15.
 - **Equations** (v12, ADR-0018): an `equation` is an inline atom whose `xml` is Word's OMML, an
   `m:oMath` (in its line) or `m:oMathPara` (a display equation) element, as the file has it or as
   Foli wrote it from the equation's linear form; written back as it is. Drawn as MathML by the
@@ -559,7 +568,8 @@ Migrations never drop content. A published version never changes in place.
 | 11      | next minor  | v11 → v12: only the version changes (an equation kept opaque stays so until its `.docx` is imported again)            |
 | 12      | next minor  | v12 → v13: only the version changes (`@folijs/docx` adopts the theme tints an element's `ext` kept, ADR-0019)         |
 | 13      | next minor  | v13 → v14: only the version changes (a `.docx`'s `core.xml` stays in its package until it is imported again)          |
-| 14      | next minor  | — (the current version: the document's properties, `properties`, 37.3)                                                |
+| 14      | next minor  | v14 → v15: what `ext` kept is adopted (a run's, paragraph mark's, style's, level's, defaults' `w:lang`, `w:noProof`)  |
+| 15      | next minor  | — (the current version: languages and proofing, `lang` and `noProof`, 38.1)                                           |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
 picture is rotated or cropped, so 1.0 to 1.3 keep reading what 1.4 saves without those; one that

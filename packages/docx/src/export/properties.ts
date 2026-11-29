@@ -142,6 +142,8 @@ const MARK_CHILDREN: Record<string, readonly string[]> = {
   underline: ["u"],
   shading: ["shd"],
   verticalAlign: ["vertAlign"],
+  noProof: ["noProof"],
+  lang: ["lang"],
   formatChange: ["rPrChange"],
 };
 
@@ -176,7 +178,8 @@ function markChildren(m: MarkJSON | undefined, type: string, ns: Namespaces): st
     case "smallCaps":
     case "strike":
     case "doubleStrike":
-    case "hidden": {
+    case "hidden":
+    case "noProof": {
       const local = (MARK_CHILDREN[type] as readonly string[])[0] as string;
       return onOff(local, a.value === undefined ? true : (a.value as boolean));
     }
@@ -203,6 +206,12 @@ function markChildren(m: MarkJSON | undefined, type: string, ns: Namespaces): st
       });
     case "verticalAlign":
       return val("vertAlign", str("value"));
+    case "lang":
+      return el("w:lang", {
+        "w:val": str("value"),
+        "w:eastAsia": str("eastAsia"),
+        "w:bidi": str("bidi"),
+      });
     case "formatChange": {
       const previous = runPropertiesXml(
         (a.previous as MarkJSON[]) ?? [],

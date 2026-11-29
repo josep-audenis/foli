@@ -16,6 +16,7 @@ import v11 from "../../fixtures/formats/v11-12-shapes-poster.json" with { type: 
 import v12 from "../../fixtures/formats/v12-13-equations.json" with { type: "json" };
 import v13 from "../../fixtures/formats/v13-06-price-schedule.json" with { type: "json" };
 import v14 from "../../fixtures/formats/v14-05-business-letter.json" with { type: "json" };
+import v15 from "../../fixtures/formats/v15-03-offer-letter-template.json" with { type: "json" };
 import type { NodeJSON } from "../model/index.js";
 import { createEditor } from "../state/index.js";
 import { parseDocument, SCHEMA_VERSION } from "./document.js";
@@ -29,7 +30,8 @@ import { parseDocument, SCHEMA_VERSION } from "./document.js";
  * v10 (the corpus's 11 with text boxes, Phase 33) for the minor after that, v11 (the corpus's
  * 12 with shapes, Phase 34) for the one after, v12 (the corpus's 13 with equations, Phase 35) for
  * the one after that, v13 (the corpus's 06 with Word's theme tints, Phase 36) for the next,
- * v14 (the corpus's 05 with its document properties, Phase 37) for the one after.
+ * v14 (the corpus's 05 with its document properties, Phase 37) for the one after, v15 (the
+ * corpus's 03 with its languages and do-not-check runs, Phase 38) for the next.
  * Never regenerate
  * them with the current code: they stand for documents already saved. A new format adds one.
  */
@@ -49,6 +51,7 @@ const fixtures: { name: string; json: { schemaVersion: number; content: unknown 
   { name: "v12 (equations)", json: v12 },
   { name: "v13 (theme tints)", json: v13 },
   { name: "v14 (document properties)", json: v14 },
+  { name: "v15 (languages and proofing)", json: v15 },
 ];
 
 /** JSON with sorted keys, so key order does not count. */
@@ -59,6 +62,24 @@ const canonical = (value: unknown): string =>
       : v,
   );
 
+/** The language and do-not-check marks taken out (a key left empty by it goes too). */
+function withoutProofing(value: unknown): unknown {
+  if (Array.isArray(value))
+    return value
+      .filter((v) => !(v && typeof v === "object" && ["lang", "noProof"].includes(v.type)))
+      .map(withoutProofing);
+  if (!value || typeof value !== "object") return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value)) {
+    const kept = withoutProofing(v);
+    if (Array.isArray(v) && v.length && Array.isArray(kept) && !kept.length) continue;
+    out[key] = kept;
+  }
+  return out;
+}
+
+const hasProofing = (value: unknown) => /"type":"(?:lang|noProof)"/.test(JSON.stringify(value));
+
 /** Every character of the content, in order (v1 and v2 change shape when migrated). */
 const text = (node: NodeJSON): string =>
   node.text ?? (node.content ?? []).map((child) => text(child)).join("");
@@ -66,23 +87,30 @@ const text = (node: NodeJSON): string =>
 describe("0.x formats", () => {
   it("has a fixture for every version", () => {
     const versions = new Set(fixtures.map((f) => f.json.schemaVersion));
-    expect([...versions].sort()).toEqual([1, 10, 11, 12, 13, 14, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(SCHEMA_VERSION).toBe(14);
+    expect([...versions].sort()).toEqual([1, 10, 11, 12, 13, 14, 15, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(SCHEMA_VERSION).toBe(15);
   });
 
   for (const { name, json } of fixtures) {
     it(`loads and saves ${name} without loss`, async () => {
       const loaded = parseDocument(structuredClone(json));
-      // Kept at the lowest version its content needs (ADR-0008): 5 unless it holds later content.
-      expect(loaded.schemaVersion).toBe(Math.max(json.schemaVersion, 5));
+      // Kept at the lowest version its content needs (ADR-0008): 5 unless it holds later content,
+      // 15 when the languages an earlier release kept in XML are adopted (ADR-0021).
+      const adopted = json.schemaVersion < 15 && hasProofing(loaded);
+      expect(loaded.schemaVersion).toBe(adopted ? 15 : Math.max(json.schemaVersion, 5));
       const saved = createEditor({ document: loaded }).getDocument();
       // Saving changes nothing, and what is saved loads back as it is.
       expect(canonical(saved)).toBe(canonical(loaded));
       expect(canonical(parseDocument(structuredClone(saved)))).toBe(canonical(saved));
       if (json.schemaVersion >= 3) {
-        // v3 → v4 → … → v14 change the version only.
-        expect(canonical({ ...saved, schemaVersion: json.schemaVersion })).toBe(canonical(json));
-        expect(saved.schemaVersion).toBe(Math.max(json.schemaVersion, 5));
+        // v3 → v4 → … → v15 change the version only, but for the `w:lang` and `w:noProof` an
+        // earlier release kept in XML, which v15 adopts as marks (ADR-0021).
+        const back = adopted ? withoutProofing(saved) : saved;
+        expect(canonical({ ...(back as object), schemaVersion: json.schemaVersion })).toBe(
+          canonical(json),
+        );
+        if (json.schemaVersion >= 13 && json.schemaVersion < 15) expect(adopted).toBe(true);
+        expect(saved.schemaVersion).toBe(adopted ? 15 : Math.max(json.schemaVersion, 5));
       } else {
         // v1 and v2 are migrated to Word's model: every character stays, and the whole result
         // (styles, lists, marks per run) is the one reviewed when 12.11 recorded it.

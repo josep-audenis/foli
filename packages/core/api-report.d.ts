@@ -4023,7 +4023,8 @@ export declare function runFormatAt(state: EditorState): Partial<RunFormat> | nu
  * Ctrl+Space. The text then shows its paragraph's and character style's formatting.
  * `{ all: true }` is Word's Clear All Formatting: the character style goes too and the
  * paragraphs get the default paragraph style; highlight stays, as in Word, and so does list
- * numbering.
+ * numbering. The language stays with Ctrl+Space and goes with Clear All Formatting; the
+ * do-not-check mark goes with both (Word 16's `ClearCharacterDirectFormatting`, `ClearFormatting`).
  */
 export declare function clearFormatting(options?: {
     all?: boolean;
@@ -4495,9 +4496,10 @@ import { type ContentOptions, type ParseOptions } from "./extensions.js";
  * ADR-0006; v5 stories, fields, content controls and notes, ADR-0007; v6 a picture's rotation and
  * crop; v7 the tracking switch in the settings, ADR-0012; v8 a table's, row's or cell's recorded
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
- * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018).
+ * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018;
+ * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021).
  */
-export declare const SCHEMA_VERSION = 14;
+export declare const SCHEMA_VERSION = 15;
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
     pageSize?: {
@@ -4964,7 +4966,7 @@ export interface FoliDocument {
      * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
      * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations).
      */
-    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | typeof SCHEMA_VERSION;
+    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof SCHEMA_VERSION;
     /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
     section: SectionJSON;
     /** Document defaults (`w:docDefaults`). */
@@ -5168,6 +5170,17 @@ export interface RunFormat {
     verticalAlign: "baseline" | "superscript" | "subscript";
     /** Twips. */
     characterSpacing: number;
+    /** Not checked for spelling or grammar (`w:noProof`). */
+    noProof: boolean;
+    /**
+     * The text's languages (`w:lang`): for Latin text, East Asian and complex scripts; null where
+     * neither the defaults, the styles nor the run name one.
+     */
+    lang: {
+        value: string | null;
+        eastAsia: string | null;
+        bidi: string | null;
+    };
 }
 /** Effective paragraph properties: a paragraph's attributes after defaults, styles and numbering. */
 export interface ParagraphFormat {

@@ -433,6 +433,48 @@ describe("Resolver: runs", () => {
   });
 });
 
+describe("Resolver: languages and proofing (38.1)", () => {
+  it("takes each language from the defaults, the styles and the run, and noProof as set", () => {
+    const resolver = new Resolver(
+      envelope({
+        defaults: { run: [mark("lang", { value: "ca-ES", eastAsia: "en-US", bidi: "ar-SA" })] },
+        styles: [
+          {
+            id: "Normal",
+            type: "paragraph",
+            isDefault: true,
+            run: [mark("lang", { value: "en-GB" })],
+          },
+          { id: "Code", type: "character", run: [mark("noProof")] },
+          {
+            id: "Proofed",
+            type: "character",
+            basedOn: "Code",
+            run: [mark("noProof", { value: false })],
+          },
+        ],
+      }),
+    );
+    const paragraph = resolver.paragraph({}).run;
+    expect(paragraph.lang).toEqual({ value: "en-GB", eastAsia: "en-US", bidi: "ar-SA" });
+    expect(paragraph.noProof).toBe(false);
+    const spanish = resolver.run(paragraph, [mark("lang", { value: "es-ES" })]);
+    expect(spanish.lang).toEqual({ value: "es-ES", eastAsia: "en-US", bidi: "ar-SA" });
+    // The paragraph's own stays as it was.
+    expect(paragraph.lang.value).toBe("en-GB");
+    expect(resolver.run(paragraph, [mark("characterStyle", { id: "Code" })]).noProof).toBe(true);
+    // Not a toggle: a style based on one that sets it says what it is.
+    expect(resolver.run(paragraph, [mark("characterStyle", { id: "Proofed" })]).noProof).toBe(
+      false,
+    );
+    expect(new Resolver(envelope()).paragraph({}).run.lang).toEqual({
+      value: null,
+      eastAsia: null,
+      bidi: null,
+    });
+  });
+});
+
 describe("Resolver: list markers", () => {
   const legal: AbstractNumberingJSON = {
     id: 1,

@@ -896,6 +896,21 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
   }
   if (run.characterSpacing) style.letterSpacing = `${run.characterSpacing * PX_PER_TWIP}px`;
   if (run.hidden) style.display = "none";
+  // The browser spell-checks, hyphenates and a screen reader speaks the text in its language.
+  const lang = domLanguage(run);
+  if (lang) element.lang = lang;
+  if (run.noProof) element.setAttribute("spellcheck", "false");
+}
+
+/**
+ * The language a run's text is in for the DOM's `lang`: its `w:lang` for Latin text, when it
+ * is a BCP 47 tag (not `x-none` or an older file's hexadecimal LCID).
+ * shortcut: East Asian and complex-script text take the Latin language too (Foli models no
+ * right-to-left runs and picks no script per character); use `eastAsia`/`bidi` when it does.
+ */
+function domLanguage(run: RunFormat): string | undefined {
+  const tag = run.lang.value;
+  return tag && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(tag) ? tag : undefined;
 }
 
 /**
