@@ -227,8 +227,9 @@ function stacked(chart: Chart): { base: number[][]; top: number[][]; low: number
   const top: number[][] = [];
   const positive = Array(count).fill(0);
   const negative = Array(count).fill(0);
-  let low = 0;
-  let high = 0;
+  // From the values there are (an empty cell is none): Excel's zoom looks at them.
+  let low = Number.POSITIVE_INFINITY;
+  let high = Number.NEGATIVE_INFINITY;
   for (const s of chart.series) {
     const b: number[] = [];
     const t: number[] = [];
@@ -245,13 +246,17 @@ function stacked(chart: Chart): { base: number[][]; top: number[][]; low: number
         b.push(0);
         t.push(v);
       }
-      low = Math.min(low, t[i] as number);
-      high = Math.max(high, t[i] as number);
+      if (s.values[i] != null) {
+        low = Math.min(low, t[i] as number, stack ? (b[i] as number) : (t[i] as number));
+        high = Math.max(high, t[i] as number, stack ? (b[i] as number) : (t[i] as number));
+      }
     }
     base.push(b);
     top.push(t);
   }
-  return { base, top, low, high };
+  return Number.isFinite(low) && Number.isFinite(high)
+    ? { base, top, low, high }
+    : { base, top, low: 0, high: 0 };
 }
 
 /** A series' color: its fill, else its line's. */
@@ -612,12 +617,13 @@ function drawAxes(
   } else {
     if (scatter) {
       const xs = chart.series.flatMap((s) => (s.x ?? []).filter((v): v is number => v != null));
-      let lowest = 0;
-      let highest = 0;
+      let lowest = Number.POSITIVE_INFINITY;
+      let highest = Number.NEGATIVE_INFINITY;
       for (const x of xs) {
         lowest = Math.min(lowest, x);
         highest = Math.max(highest, x);
       }
+      if (!xs.length) lowest = highest = 0;
       xScale = scale(lowest, highest, right - left, size * 4);
     }
     // The value axis's labels' width, then the categories' lines in the room left, then the
@@ -655,12 +661,18 @@ function drawAxes(
   };
   // Values' labels (`c:dLbls` showing values): beside each point or bar.
   const labelSize = px(chart.labels);
+  // Drawn over the series (appended last), each in its own format: a 100% chart's are values.
+  const later: SVGElement[] = [];
   const valueLabel = (v: number, x: number, y: number, anchor = "middle") => {
     if (chart.labels)
-      svg.append(
+      later.push(
         text(
           doc,
-          formatChartNumber(v, chart.labels.format ?? valueFormat, chart.lang),
+          formatChartNumber(
+            v,
+            chart.labels.format ?? (percent ? "General" : valueFormat),
+            chart.lang,
+          ),
           x,
           y,
           chart.labels,
@@ -743,6 +755,7 @@ function drawAxes(
         if (v != null && p) valueLabel(v, p[0] + labelSize * 0.5, p[1], "start");
       });
     }
+    svg.append(...later);
     return;
   }
   // Categories: bands across (up for a bar chart, the first at the bottom).
@@ -898,4 +911,5 @@ function drawAxes(
           }),
     );
   }
+  svg.append(...later);
 }

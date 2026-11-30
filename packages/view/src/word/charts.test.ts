@@ -228,3 +228,38 @@ describe("charts from odd or hostile values (40.2)", () => {
     expect(sane(svg)).toEqual([]);
   });
 });
+
+describe("charts' zoom and labels (40.2 review)", () => {
+  it("zooms a drawn chart in on data far from zero, and labels a 100% chart with values over its bars", () => {
+    const labels = (svg: SVGSVGElement) =>
+      [...svg.querySelectorAll("text")].map((t) => t.textContent);
+    const far = chartSvg(
+      { type: "column", categories: ["a", "b"], series: [{ values: [1000, 1010] }] },
+      300,
+      200,
+      document,
+    );
+    expect(labels(far)).not.toContain("0");
+    const percent = chartSvg(
+      {
+        type: "column",
+        grouping: "percentStacked",
+        categories: ["a"],
+        labels: {},
+        series: [
+          { values: [4.3], color: "111111" },
+          { values: [2], color: "222222" },
+        ],
+      },
+      300,
+      200,
+      document,
+    );
+    expect(labels(percent)).toEqual(expect.arrayContaining(["4.3", "2"]));
+    // Labels over the bars: after every bar in the drawing.
+    const order = [...percent.querySelectorAll("rect[fill='#222222'], text")].map(
+      (e) => e.textContent,
+    );
+    expect(order.lastIndexOf("")).toBeLessThan(order.indexOf("4.3"));
+  });
+});
