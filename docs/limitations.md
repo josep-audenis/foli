@@ -1002,8 +1002,10 @@ Details in the [package README](../packages/docx/README.md).
 - Tab stops (42.4): the pages put text at left, center, right and decimal stops, at the
   hanging indent and at the document's default stops, with dot, hyphen, underscore, heavy and
   middle-dot leaders and bar tabs. Not as Word: a leader's characters are generated content
-  (a stylesheet rule Foli adds to the page, so a Content Security Policy without
-  `'unsafe-inline'` styles shows no leaders) and fill the gap from the stop leftwards, not on
+  (a constructed stylesheet Foli adopts, which a Content Security Policy without
+  `'unsafe-inline'` styles allows; only a browser without `adoptedStyleSheets` falls back to a
+  `<style>` element such a policy blocks, and shows no leaders) and fill the gap from the stop
+  leftwards, not on
   Word's grid; the decimal separator is the run's language's (`Intl`), not the operating
   system's; stops are measured from the left edge in a right-to-left paragraph too; in a
   justified paragraph the spaces before a tab on a line that wraps are stretched (Word does not

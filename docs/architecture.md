@@ -1035,8 +1035,9 @@ ends its line), writes them all and reads them back; a paragraph goes on from it
 where it was worked out, or not worked out (a wrap with a break in it), on the next pass, so a
 document costs about as many layouts as a paragraph's tabs wrap over lines, usually one besides
 the one its measuring needs. Leaders are the characters of `data-foli-leader-text` (as many as
-fill the gap), drawn by a stylesheet rule as an inline block in the tab, clipped at its start:
-text in the run's font, also in a PDF. The editing view runs it on the
+fill the gap), drawn by a stylesheet rule (adopted once per document or shadow root, a
+`<style>` where `adoptedStyleSheets` is missing) as an inline block in the tab, clipped at its
+start: text in the run's font, also in a PDF. The editing view runs it on the
 blocks it draws or measures again (and again on those split over pages), `renderDocument` on
 each section's measuring column, headers, footers and notes on their drawings; the view also
 steps the caret across a tab's edge (`crossTab`: Firefox stops twice there).

@@ -158,15 +158,30 @@ const LEADER_CHARS: Readonly<Record<string, readonly [string, number]>> = {
  */
 const LEADER_STYLES = `[${LEADER_ATTR}]::before{content:attr(${LEADER_TEXT_ATTR});content:attr(${LEADER_TEXT_ATTR}) / "";display:inline-block;width:100%;margin-right:-100%;vertical-align:top;overflow:hidden;direction:rtl;pointer-events:none;user-select:none;-webkit-user-select:none}[${LEADER_ATTR}=heavy]::before{font-weight:bold}`;
 
-/** Adds `LEADER_STYLES` once to the document or shadow root `node` is in. */
+/** The documents and shadow roots that adopted `LEADER_STYLES`. */
+const adopted = new WeakSet<Document | ShadowRoot>();
+
+/**
+ * Adds `LEADER_STYLES` once to the document or shadow root `node` is in: as a constructed,
+ * adopted stylesheet, else (no `adoptedStyleSheets`) a `<style data-foli-leaders>`.
+ */
 function leaderStyles(node: Node): void {
-  const root = node.getRootNode();
+  const root = node.getRootNode() as Document | ShadowRoot;
+  if (root.nodeType !== Node.DOCUMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+  // A constructed stylesheet: a Content Security Policy without 'unsafe-inline' allows it.
+  const View = node.ownerDocument?.defaultView as (Window & typeof globalThis) | null;
+  if (View?.CSSStyleSheet && Array.isArray(root.adoptedStyleSheets)) {
+    if (adopted.has(root)) return;
+    const sheet = new View.CSSStyleSheet();
+    sheet.replaceSync(LEADER_STYLES);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    adopted.add(root);
+    return;
+  }
   const parent =
     root.nodeType === Node.DOCUMENT_FRAGMENT_NODE
       ? (root as ShadowRoot)
-      : root.nodeType === Node.DOCUMENT_NODE
-        ? ((root as Document).head ?? (root as Document).documentElement)
-        : null;
+      : ((root as Document).head ?? (root as Document).documentElement);
   if (!parent || parent.querySelector("style[data-foli-leaders]")) return;
   const style = node.ownerDocument?.createElement("style");
   if (!style) return;
