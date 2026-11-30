@@ -90,8 +90,16 @@ const el = (doc: Document, name: string, attrs: Record<string, string | number> 
 const px = (look: Look | undefined, fallback = 900) => ((look?.size ?? fallback) / 100) * PX_PER_PT;
 
 let context: CanvasRenderingContext2D | null | undefined;
-/** A text's width in px in `font`, measured by a canvas (estimated where there is none). */
-function measure(text: string, size: number, font: string | undefined, bold = false): number {
+/**
+ * A text's width in px in `font`, measured by a canvas (estimated where there is none).
+ * @internal
+ */
+export function measure(
+  text: string,
+  size: number,
+  font: string | undefined,
+  bold = false,
+): number {
   if (context === undefined) {
     try {
       context = globalThis.document?.createElement("canvas").getContext("2d") ?? null;
@@ -100,8 +108,20 @@ function measure(text: string, size: number, font: string | undefined, bold = fa
     }
   }
   if (!context) return text.length * size * 0.5;
-  context.font = `${bold ? "bold " : ""}${size}px ${font ? `"${font}", ` : ""}sans-serif`;
+  const face = font?.replace(/["\\;]/g, "");
+  context.font = `${bold ? "bold " : ""}${size}px ${face ? `"${face}", ` : ""}sans-serif`;
   return context.measureText(text).width;
+}
+
+/** `text` cut to `width` px with an ellipsis, as Word cuts a label too long for its room. */
+function fit(text: string, width: number, size: number, font: string | undefined): string {
+  if (measure(text, size, font) <= width) return text;
+  let cut = [...text];
+  // Halving, then one by one: a 1024-character label is cut in a few measures.
+  while (cut.length > 1 && measure(`${cut.join("")}…`, size, font) > width * 2)
+    cut = cut.slice(0, Math.ceil(cut.length / 2));
+  while (cut.length > 1 && measure(`${cut.join("")}…`, size, font) > width) cut.pop();
+  return `${cut.join("")}…`;
 }
 
 /** An SVG text: `anchor` start, middle or end at x; `y` its middle. */
@@ -132,8 +152,15 @@ function text(
   return t;
 }
 
+/** A number a chart can scale and subtract: finite, within ±1e300. */
+const bounded = (v: number) => (Number.isFinite(v) ? Math.min(Math.max(v, -1e300), 1e300) : 0);
+
 /**
- * A nice axis: from `min` to `max` by `unit`, Excel's automatic scale for the data's range.
+ * A nice axis: from `min` to `max` by `unit`, Excel's automatic scale for the data's range: from
+ * zero, unless the data sits far from it (its range under a sixth of its largest value), up to the
+ * first unit of 1, 2 or 5 times a power of ten above the data and a twentieth of its range, in ten
+ * intervals at most, each `spacing` px at least. A file's own `min`, `max` and `unit` are taken
+ * when they make an axis (a range, a thousand units at most).
  * @internal
  */
 export function scale(
@@ -143,33 +170,58 @@ export function scale(
   spacing: number,
   fixed: { min?: number; max?: number; unit?: number } = {},
 ): { min: number; max: number; unit: number } {
-  let lo = fixed.min ?? (low >= 0 ? 0 : low);
-  let hi = fixed.max ?? (high <= 0 && low < 0 ? 0 : high);
-  if (hi <= lo) hi = lo + 1;
+  low = bounded(low);
+  high = bounded(high);
+  const own = (v: number | undefined) =>
+    v !== undefined && Number.isFinite(v) ? bounded(v) : undefined;
+  let fmin = own(fixed.min);
+  let fmax = own(fixed.max);
+  const wide = (a: number, b: number) => b - a > Math.max(Math.abs(a), Math.abs(b)) * 1e-12;
+  if (fmin !== undefined && fmax !== undefined && !wide(fmin, fmax)) {
+    fmin = undefined;
+    fmax = undefined;
+  }
+  // Excel's automatic ends: zero, unless all the data is far from it.
+  const near = (a: number, b: number) => Math.abs(b - a) < Math.max(Math.abs(a), Math.abs(b)) / 6;
+  const autoLo = low >= 0 ? (high > 0 && near(low, high) ? low : 0) : low;
+  const autoHi = high <= 0 ? (low < 0 && near(low, high) ? high : 0) : high;
+  const lo = fmin ?? autoLo;
+  let hi = fmax ?? autoHi;
+  if (!wide(lo, hi)) hi = lo + (Math.abs(lo) || 1);
   const range = hi - lo;
-  for (let exp = Math.floor(Math.log10(range)) - 2; exp < 20; exp++) {
+  if (!Number.isFinite(range) || range <= 0) return { min: 0, max: 1, unit: 1 };
+  const funit = own(fixed.unit);
+  const unitOk = funit !== undefined && funit > 0 && range / funit <= 1000;
+  const first = Math.min(Math.max(Math.floor(Math.log10(range)) - 2, -300), 300);
+  for (let exp = first; exp < first + 30; exp++) {
     for (const step of [1, 2, 5]) {
-      const unit = fixed.unit ?? step * 10 ** exp;
-      // Excel leaves a twentieth of the range above (and below) the data.
-      const max = fixed.max ?? Math.ceil((hi + (high > 0 ? range * 0.05 : 0)) / unit - 1e-9) * unit;
-      const min = fixed.min ?? (lo >= 0 ? 0 : Math.floor((lo - range * 0.05) / unit + 1e-9) * unit);
-      const count = Math.round((max - min) / unit);
-      // Excel's axes have ten intervals at most.
-      if (fixed.unit !== undefined || (length / count >= spacing && count <= 10)) {
-        lo = min;
-        return { min, max: Math.max(max, min + unit), unit };
+      const unit = unitOk ? (funit as number) : step * 10 ** exp;
+      // Excel leaves a twentieth of the range beyond the data (none at a zero end).
+      const max = fmax ?? (autoHi === 0 ? 0 : Math.ceil((hi + range * 0.05) / unit - 1e-9) * unit);
+      const min = fmin ?? (autoLo === 0 ? 0 : Math.floor((lo - range * 0.05) / unit + 1e-9) * unit);
+      const count = Math.floor((max - min) / unit + 1e-9);
+      if (unitOk || (count > 0 && length / count >= spacing && count <= 10)) {
+        const top = Math.max(max, min + unit);
+        return Number.isFinite(top) ? { min, max: top, unit } : { min: 0, max: 1, unit: 1 };
       }
     }
   }
   return { min: lo, max: hi, unit: range };
 }
 
+/** An axis's marks from `min` to `max` by `unit`: a thousand at most. */
+const ticks = (s: { min: number; max: number; unit: number }) =>
+  Array.from(
+    { length: Math.min(Math.floor((s.max - s.min) / s.unit + 1e-9) + 1, 1001) },
+    (_, i) => s.min + i * s.unit,
+  );
+
 /** The series' values as drawn: stacked ones summed, 100% ones as fractions of their sums. */
 function stacked(chart: Chart): { base: number[][]; top: number[][]; low: number; high: number } {
   const count = Math.max(...chart.series.map((s) => s.values.length), 0);
   const stack = chart.grouping === "stacked" || chart.grouping === "percentStacked";
   const sums = Array.from({ length: count }, (_, i) =>
-    chart.series.reduce((sum, s) => sum + Math.abs(s.values[i] ?? 0), 0),
+    chart.series.reduce((sum, s) => sum + Math.abs(bounded(s.values[i] ?? 0)), 0),
   );
   const base: number[][] = [];
   const top: number[][] = [];
@@ -181,7 +233,7 @@ function stacked(chart: Chart): { base: number[][]; top: number[][]; low: number
     const b: number[] = [];
     const t: number[] = [];
     for (let i = 0; i < count; i++) {
-      let v = s.values[i] ?? 0;
+      let v = bounded(s.values[i] ?? 0);
       if (chart.grouping === "percentStacked") v = sums[i] ? v / (sums[i] as number) : 0;
       if (stack) {
         const from = v >= 0 ? positive[i] : negative[i];
@@ -337,9 +389,13 @@ export function chartSvg(chart: Chart, w: number, h: number, doc: Document): SVG
           series: s,
         }));
     if (bar) entries.reverse();
+    const position = chart.legend.position;
+    // A name no longer than its room: a third of the chart beside it, its width above or below.
+    const side = position === "r" || position === "l" || position === "tr";
+    const room = Math.max((side ? w / 3 : w - 2 * PAD) - keyWidth - size * 0.3, size);
+    for (const e of entries) e.name = fit(e.name, room, size, chart.font);
     const widths = entries.map((e) => keyWidth + size * 0.3 + measure(e.name, size, chart.font));
     const gap = size * 0.8;
-    const position = chart.legend.position;
     const drawEntry = (e: (typeof entries)[number], x: number, y: number) => {
       if (lineKey && e.series) {
         svg.append(
@@ -362,7 +418,7 @@ export function chartSvg(chart: Chart, w: number, h: number, doc: Document): SVG
         text(doc, e.name, x + keyWidth + size * 0.3, y, chart.legend, chart, size, "start"),
       );
     };
-    if (position === "r" || position === "l" || position === "tr") {
+    if (side) {
       const width = Math.max(...widths, 0);
       const height = entries.length * size * 1.4;
       const x = position === "l" ? left : right - width;
@@ -409,7 +465,7 @@ function drawPie(
   if (!total) return;
   const labelSize = px(chart.labels);
   const cx = (left + right) / 2;
-  const cy = (top + bottom) / 2 + labelSize * 0.25;
+  const cy = (top + bottom) / 2 + (chart.labels ? labelSize * 0.25 : 0);
   // Word's pie fills four fifths of the plot's shorter side, two thirds with data labels.
   const r = Math.max(Math.min(right - left, bottom - top) * (chart.labels ? 0.33 : 0.4), 1);
   const inner = chart.type === "doughnut" ? (r * (chart.hole ?? 50)) / 100 : 0;
@@ -442,9 +498,13 @@ function drawPie(
     );
     if (chart.labels && series.values[i] != null) {
       const middle = angle + sweep / 2;
-      // Inside a slice wide enough, else just outside it (Word's best fit, roughly).
-      const outside = sweep < Math.PI / 6 || inner > 0;
-      const [lx, ly] = at(middle, outside ? r + labelSize * 0.9 : (r + inner) * 0.62);
+      // A doughnut's on its ring; a pie's inside a slice wide enough, else just outside it
+      // (Word's best fit, roughly).
+      const outside = !inner && sweep < Math.PI / 6;
+      const [lx, ly] = at(
+        middle,
+        inner ? (r + inner) / 2 : outside ? r + labelSize * 0.9 : r * 0.62,
+      );
       svg.append(
         text(
           doc,
@@ -463,6 +523,41 @@ function drawPie(
     }
     angle = end;
   });
+}
+
+/**
+ * A series' line through `points` and its markers: an empty cell (null) breaks the line, as
+ * Word's default for blank cells (`c:dispBlanksAs` gap).
+ */
+function drawLine(
+  svg: SVGElement,
+  s: Series,
+  points: ([number, number] | null)[],
+  doc: Document,
+): void {
+  if (s.line) {
+    const parts: [number, number][][] = [[]];
+    for (const p of points) {
+      if (p) (parts[parts.length - 1] as [number, number][]).push(p);
+      else if ((parts[parts.length - 1] as [number, number][]).length) parts.push([]);
+    }
+    const d = parts.map((part) => linePath(part, !!s.smooth)).join("");
+    if (d)
+      svg.append(
+        el(doc, "path", {
+          d,
+          fill: "none",
+          stroke: `#${s.line.color}`,
+          "stroke-width": (s.line.width / 12700) * PX_PER_PT,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+        }),
+      );
+  }
+  for (const p of points) {
+    const m = p && marker(doc, s, p[0], p[1]);
+    if (m) svg.append(m);
+  }
 }
 
 /** Column, bar, line, area and scatter charts: axes, gridlines, labels and the series. */
@@ -491,8 +586,7 @@ function drawAxes(
   const label = (v: number, format = valueFormat) => formatChartNumber(v, format, chart.lang);
   const spacing = size * 1.6;
   const lineHeight = size * 1.25;
-  const valueLabels = (s: { min: number; max: number; unit: number }) =>
-    Array.from({ length: Math.round((s.max - s.min) / s.unit) + 1 }, (_, i) => s.min + i * s.unit);
+  const valueLabels = ticks;
   const widthOf = (vs: number[], format?: string) =>
     Math.max(...vs.map((v) => measure(label(v, format), size, chart.font)), 0);
   // Word's plot area, measured on its charts: 1.1 lines below the title, 0.65 in from the right,
@@ -507,14 +601,24 @@ function drawAxes(
   let lines = 1;
   if (bar) {
     // Values along the bottom, categories up the left.
-    const labelWidth = Math.max(...labels.map((c) => measure(c, size, chart.font)), 0);
+    // At most a third of the chart for the categories' labels (cut to it).
+    const labelWidth = Math.min(
+      Math.max(...labels.map((c) => measure(c, size, chart.font)), 0),
+      (right - area) / 3,
+    );
     left = area + labelWidth + size * 1.1;
     bottom = labelRow - size * 1.3;
     valueScale = scale(low, high, Math.max(right - left, 1), size * 4, axes);
   } else {
     if (scatter) {
       const xs = chart.series.flatMap((s) => (s.x ?? []).filter((v): v is number => v != null));
-      xScale = scale(Math.min(0, ...xs), Math.max(0, ...xs), right - left, size * 4);
+      let lowest = 0;
+      let highest = 0;
+      for (const x of xs) {
+        lowest = Math.min(lowest, x);
+        highest = Math.max(highest, x);
+      }
+      xScale = scale(lowest, highest, right - left, size * 4);
     }
     // The value axis's labels' width, then the categories' lines in the room left, then the
     // value axis's scale for the plot's height (and its labels' width again).
@@ -526,7 +630,11 @@ function drawAxes(
       lines = Math.max(...laid.lines.map((l) => l.length), 1);
       turn = laid.turn;
     }
-    const longest = Math.max(...labels.map((c) => measure(c, size, chart.font)), 0);
+    // Turned labels take a third of the chart's height at most (cut to it).
+    const longest = Math.min(
+      Math.max(...labels.map((c) => measure(c, size, chart.font)), 0),
+      (bottom - top) / 3 / Math.SQRT1_2,
+    );
     bottom = turn
       ? bottom - longest * Math.SQRT1_2 - size * 1.2
       : labelRow - (lines - 1) * lineHeight - size * 1.3;
@@ -537,11 +645,31 @@ function drawAxes(
   const plotH = Math.max(bottom - top, 1);
   const grid = axes.grid === undefined ? LINE : axes.grid;
   const span = valueScale.max - valueScale.min || 1;
-  // Where a value is: across for a bar chart, up for the rest.
-  const valueAt = (v: number) =>
-    bar
-      ? left + ((v - valueScale.min) / span) * plotW
-      : bottom - ((v - valueScale.min) / span) * plotH;
+  // Where a value is: across for a bar chart, up for the rest; one beyond the axis's ends at the
+  // end (Word clips what a file's own minimum or maximum leaves out).
+  const valueAt = (v: number) => {
+    const shown = Math.min(Math.max(bounded(v), valueScale.min), valueScale.max);
+    return bar
+      ? left + ((shown - valueScale.min) / span) * plotW
+      : bottom - ((shown - valueScale.min) / span) * plotH;
+  };
+  // Values' labels (`c:dLbls` showing values): beside each point or bar.
+  const labelSize = px(chart.labels);
+  const valueLabel = (v: number, x: number, y: number, anchor = "middle") => {
+    if (chart.labels)
+      svg.append(
+        text(
+          doc,
+          formatChartNumber(v, chart.labels.format ?? valueFormat, chart.lang),
+          x,
+          y,
+          chart.labels,
+          chart,
+          labelSize,
+          anchor,
+        ),
+      );
+  };
   const lineWidth = 0.75 * PX_PER_PT;
   // Gridlines and the value axis's labels.
   for (const v of valueLabels(valueScale)) {
@@ -575,8 +703,10 @@ function drawAxes(
   }
   if (scatter && xScale) {
     const xs = xScale;
-    const xAt = (v: number) => left + ((v - xs.min) / (xs.max - xs.min || 1)) * plotW;
-    for (let v = xs.min; v <= xs.max + xs.unit / 2; v += xs.unit) {
+    const xAt = (v: number) =>
+      left +
+      ((Math.min(Math.max(bounded(v), xs.min), xs.max) - xs.min) / (xs.max - xs.min || 1)) * plotW;
+    for (const v of ticks(xs)) {
       const at = xAt(v);
       if (grid)
         svg.append(
@@ -603,24 +733,15 @@ function drawAxes(
         );
     }
     for (const s of chart.series) {
-      const points: [number, number][] = [];
-      s.values.forEach((v, i) => {
+      const points: ([number, number] | null)[] = s.values.map((v, i) => {
         const x = s.x?.[i];
-        if (v != null && x != null) points.push([xAt(x), valueAt(v)]);
+        return v != null && x != null ? [xAt(x), valueAt(v)] : null;
       });
-      if (s.line)
-        svg.append(
-          el(doc, "path", {
-            d: linePath(points, !!s.smooth),
-            fill: "none",
-            stroke: `#${s.line.color}`,
-            "stroke-width": (s.line.width / 12700) * PX_PER_PT,
-          }),
-        );
-      for (const [x, y] of points) {
-        const m = marker(doc, s, x, y);
-        if (m) svg.append(m);
-      }
+      drawLine(svg, s, points, doc);
+      s.values.forEach((v, i) => {
+        const p = points[i];
+        if (v != null && p) valueLabel(v, p[0] + labelSize * 0.5, p[1], "start");
+      });
     }
     return;
   }
@@ -628,22 +749,48 @@ function drawAxes(
   const length = bar ? plotH : plotW;
   const band = count ? length / count : length;
   const bandStart = (i: number) => (bar ? bottom - (i + 1) * band : left + i * band);
+  // Labels too close to read are skipped (Excel shows every n-th).
+  const every = Math.max(1, Math.ceil((size * 1.2) / band));
   if (!bar && count) {
     const laid = categoryLines(labels, band, size, chart.font);
+    const longest = (bottom - top) / 3 / Math.SQRT1_2;
     labels.forEach((c, i) => {
       const x = bandStart(i) + band / 2;
-      if (laid.turn)
-        svg.append(text(doc, c, x, bottom + size * 0.6, axes, chart, size, "end", -45));
-      else
+      if (laid.turn) {
+        if (i % every === 0)
+          svg.append(
+            text(
+              doc,
+              fit(c, longest, size, chart.font),
+              x,
+              bottom + size * 0.6,
+              axes,
+              chart,
+              size,
+              "end",
+              -45,
+            ),
+          );
+      } else
         laid.lines[i]?.forEach((line, k) => {
           svg.append(text(doc, line, x, bottom + size * 1.3 + lineHeight * k, axes, chart, size));
         });
     });
   } else if (bar)
     labels.forEach((c, i) => {
-      svg.append(
-        text(doc, c, left - size * 1.1, bandStart(i) + band / 2, axes, chart, size, "end"),
-      );
+      if (i % every === 0)
+        svg.append(
+          text(
+            doc,
+            fit(c, left - PAD - size * 1.1, size, chart.font),
+            left - size * 1.1,
+            bandStart(i) + band / 2,
+            axes,
+            chart,
+            size,
+            "end",
+          ),
+        );
     });
   // The series.
   const n = chart.series.length;
@@ -668,6 +815,21 @@ function drawAxes(
               height: width,
             }
           : { x: bandStart(i) + inner, y: Math.min(from, to), width, height: Math.abs(to - from) };
+        const value = s.values[i] as number;
+        // Outside the bar's end, or in a stacked bar's middle.
+        if (bar)
+          valueLabel(
+            value,
+            stack ? rect.x + rect.width / 2 : Math.max(from, to) + labelSize * 0.3,
+            rect.y + rect.height / 2,
+            stack ? "middle" : "start",
+          );
+        else
+          valueLabel(
+            value,
+            rect.x + rect.width / 2,
+            stack ? rect.y + rect.height / 2 : rect.y - labelSize * 0.7,
+          );
         svg.append(
           el(doc, "rect", {
             ...rect,
@@ -703,24 +865,13 @@ function drawAxes(
     });
   } else if (chart.type === "line") {
     chart.series.forEach((s, k) => {
-      const points: [number, number][] = [];
-      for (let i = 0; i < count; i++)
-        if (s.values[i] != null) points.push([bandStart(i) + band / 2, valueAt(tops[k]?.[i] ?? 0)]);
-      if (s.line)
-        svg.append(
-          el(doc, "path", {
-            d: linePath(points, !!s.smooth),
-            fill: "none",
-            stroke: `#${s.line.color}`,
-            "stroke-width": (s.line.width / 12700) * PX_PER_PT,
-            "stroke-linejoin": "round",
-            "stroke-linecap": "round",
-          }),
-        );
-      for (const [x, y] of points) {
-        const m = marker(doc, s, x, y);
-        if (m) svg.append(m);
-      }
+      const points = Array.from({ length: count }, (_, i): [number, number] | null =>
+        s.values[i] != null ? [bandStart(i) + band / 2, valueAt(tops[k]?.[i] ?? 0)] : null,
+      );
+      drawLine(svg, s, points, doc);
+      points.forEach((p, i) => {
+        if (p) valueLabel(s.values[i] as number, p[0] + labelSize * 0.5, p[1], "start");
+      });
     });
   }
   // The category axis's line, at zero (or the scale's end nearest it).

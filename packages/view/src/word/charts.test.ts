@@ -102,3 +102,129 @@ describe("charts drawn (40.2)", () => {
     expect(scatter.querySelectorAll("rect[fill='#00FF00']")).toHaveLength(2);
   });
 });
+
+/** Every attribute of the drawing: none NaN or infinite. */
+function sane(svg: SVGSVGElement): string[] {
+  const bad: string[] = [];
+  for (const e of [svg, ...svg.querySelectorAll("*")])
+    for (const a of e.attributes)
+      if (/NaN|Infinity/.test(a.value)) bad.push(`${e.localName} ${a.name}=${a.value}`);
+  return bad;
+}
+
+describe("charts from odd or hostile values (40.2)", () => {
+  const base = (patch: Partial<Chart>): Chart => ({
+    type: "column",
+    categories: ["a", "b"],
+    series: [{ values: [1, 5], color: "123456" }],
+    ...patch,
+  });
+
+  it("takes any axis bounds and unit without hanging, throwing or NaN", () => {
+    const cases: Partial<Chart>[] = [
+      { axes: { min: 1e20 } },
+      { axes: { min: 10, max: 10 } },
+      { axes: { min: 10, max: 5 } },
+      { axes: { unit: 1e-12 } },
+      { axes: { unit: 0 } },
+      { axes: { unit: -3 } },
+      { axes: { min: 50, max: 60 } },
+      { series: [{ values: [1.7e308, -1.7e308] }] },
+      { grouping: "stacked", series: [{ values: [1.7e308, 1] }, { values: [1.7e308, 1] }] },
+      { type: "scatter", series: [{ values: [1, 2], x: [-1.7e308, 1.7e308], marker: "circle" }] },
+      { type: "bar", series: [{ values: [-3, 4] }] },
+      { series: [{ values: [null, null] }] },
+      { series: [] },
+      { type: "pie", series: [{ values: [0, 0] }] },
+      { type: "doughnut", series: [{ values: [5] }], labels: {} },
+      { type: "line", series: [{ values: [1000, 1010], line: { color: "000000", width: 9525 } }] },
+    ];
+    for (const patch of cases) {
+      const svg = chartSvg(base(patch), 300, 200, document);
+      expect(sane(svg), JSON.stringify(patch)).toEqual([]);
+      expect(svg.querySelectorAll("*").length, JSON.stringify(patch)).toBeLessThan(2000);
+    }
+  });
+
+  it("zooms in on data far from zero, and keeps a file's max off the labels", () => {
+    expect(scale(1000, 1010, 200, 20).min).toBeGreaterThan(900);
+    expect(scale(-1010, -1000, 200, 20).max).toBeLessThan(-900);
+    const svg = chartSvg(base({ axes: { min: 0, max: 10, unit: 4 } }), 300, 200, document);
+    const labels = [...svg.querySelectorAll("text")].map((t) => t.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["0", "4", "8"]));
+    expect(labels).not.toContain("12");
+  });
+
+  it("clips bars to a file's own min and max", () => {
+    const svg = chartSvg(
+      base({ axes: { min: 50, max: 60 }, series: [{ values: [10, 100], color: "123456" }] }),
+      300,
+      200,
+      document,
+    );
+    for (const r of svg.querySelectorAll("rect[fill='#123456']")) {
+      expect(Number(r.getAttribute("y"))).toBeGreaterThanOrEqual(0);
+      expect(Number(r.getAttribute("y")) + Number(r.getAttribute("height"))).toBeLessThanOrEqual(
+        200,
+      );
+    }
+  });
+
+  it("puts a bar chart's first category at the bottom and its legend's last series first", () => {
+    const svg = chartSvg(
+      {
+        type: "bar",
+        categories: ["first", "second"],
+        legend: { position: "b" },
+        series: [
+          { name: "S1", values: [1, 2], color: "111111" },
+          { name: "S2", values: [2, 1], color: "222222" },
+        ],
+      },
+      300,
+      200,
+      document,
+    );
+    const y = (label: string) =>
+      Number(
+        [...svg.querySelectorAll("text")].find((t) => t.textContent === label)?.getAttribute("y"),
+      );
+    expect(y("first")).toBeGreaterThan(y("second"));
+    const legend = [...svg.querySelectorAll("text")]
+      .map((t) => t.textContent)
+      .filter((t) => /^S\d$/.test(t ?? ""));
+    expect(legend).toEqual(["S2", "S1"]);
+  });
+
+  it("breaks a line at an empty cell, and shows values' labels where asked", () => {
+    const svg = chartSvg(
+      {
+        type: "line",
+        categories: ["a", "b", "c", "d"],
+        labels: {},
+        series: [
+          { values: [1, 2, null, 4], line: { color: "123456", width: 9525 }, marker: "none" },
+        ],
+      },
+      300,
+      200,
+      document,
+    );
+    const d = svg.querySelector("path[stroke='#123456']")?.getAttribute("d") ?? "";
+    expect(d.match(/M/g)).toHaveLength(2);
+    const texts = [...svg.querySelectorAll("text")].map((t) => t.textContent);
+    expect(texts.filter((t) => t === "4")).toHaveLength(2);
+  });
+
+  it("cuts a category label too long for its room", () => {
+    const svg = chartSvg(
+      base({ type: "bar", categories: ["x".repeat(1024), "b"] }),
+      300,
+      200,
+      document,
+    );
+    const long = [...svg.querySelectorAll("text")].find((t) => t.textContent?.startsWith("xx"));
+    expect(long?.textContent?.endsWith("…")).toBe(true);
+    expect(sane(svg)).toEqual([]);
+  });
+});

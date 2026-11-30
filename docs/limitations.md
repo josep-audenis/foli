@@ -291,9 +291,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   and they are drawn from what Word cached in their parts. Charts are drawn by Foli's own SVG
   code (40.2): column, bar, line, area (clustered, stacked, 100%), pie, doughnut and scatter, in
   Word's default look whatever style the part names; no axis titles, trendlines, error bars,
-  secondary axes, logarithmic scales, per-point bar colors, or data labels other than values. A
-  pie's data labels go inside a wide slice and outside a narrow one, not where Word's best fit
-  puts each. Radar, bubble, stock, surface, 3-D and combination charts are drawn as a
+  secondary axes, logarithmic scales, per-point bar colors, area charts' data labels, or data
+  labels other than values (beside a point, outside a bar's end, in a stacked bar's middle, on a
+  doughnut's ring). A pie's data labels go inside a wide slice and outside a narrow one, not
+  where Word's best fit puts each. A line breaks at an empty cell whatever `c:dispBlanksAs`
+  says; labels too close are skipped and too long cut, roughly as Excel does. Radar, bubble, stock, surface, 3-D and combination charts are drawn as a
   placeholder (their box, border and title), and so is SmartArt until 40.3. A line holding an
   inline chart (with text or a space) is about 2 pt taller than Word's (its half-leading below
   the chart, as for an inline picture): in the corpus's 14, four rows of charts push the page

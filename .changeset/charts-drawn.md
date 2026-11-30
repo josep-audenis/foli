@@ -1,6 +1,6 @@
 ---
 "@folijs/view": minor
-"@folijs/core": minor
+"@folijs/pdf": minor
 ---
 
 Charts are drawn (40.2, ADR-0022): a chart's cached values as SVG in its box, on the editing
@@ -10,5 +10,5 @@ chart's number format): column and bar charts (clustered, stacked, 100% stacked)
 with their markers, area charts, pies and doughnuts with data labels, scatter charts. Radar,
 bubble, stock, surface, 3-D and combination charts stay a placeholder with their title. A chart is
 named for screen readers by its alt text, else its title. In the corpus's Word-made charts, each
-drawing agrees with Word's PDF by ink at 0.9 or more (0.8 asked). `@folijs/core/internal` has
-`formatChartNumber`, Excel's number format codes as charts use them.
+drawing agrees with Word's PDF by ink at 0.9 or more (0.8 asked). A file's axis bounds and unit
+are taken only when they make an axis, and marks beyond them are clipped.
