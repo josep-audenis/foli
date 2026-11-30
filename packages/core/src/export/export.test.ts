@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../document.js";
 import type { NodeJSON } from "../model/index.js";
+import { htmlLang } from "../state/wordformat.js";
 import { createDocument, type FoliDocument, parseDocument } from "../v3/document.js";
 import { exportHtml, exportMarkdown, exportText } from "./index.js";
 
@@ -230,6 +231,10 @@ describe("exportHtml (37.1)", () => {
     );
     // No language anywhere: none written.
     expect(exportHtml(createDocument()).content).toContain("<html>");
+    // Markup for a language: refused by the validation, and never a `lang` (not a tag).
+    const hostile = createDocument({ type: "doc", content: [p(t("x", lang({ value: '"><x' })))] });
+    expect(() => exportHtml(hostile)).toThrow(/language tag/);
+    expect(htmlLang({ value: '"><x', eastAsia: null, bidi: null }, "x")).toBeNull();
   });
 });
 

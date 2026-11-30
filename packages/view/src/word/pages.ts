@@ -817,7 +817,8 @@ export function renderDocument(
     cellParagraphs: () => cellPages,
     destroy: () => {
       for (const page of pages) page.remove();
-      if (language) container.removeAttribute("lang");
+      // An app's own `lang`, set since, stays.
+      if (language && container.lang === language) container.removeAttribute("lang");
     },
   };
 }
