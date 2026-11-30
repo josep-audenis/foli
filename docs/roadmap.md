@@ -5235,7 +5235,7 @@ run again alone: load). `pnpm bench --engines chromium` (2026-11-28, after #378,
 ranges (layout 91.9 and 181.5 ms against 118.4 and 228.1); find 16.2–16.5 ms; the new 50 sections
 with 3 remote 50.5 ms layout, 72.4 ms reflow (no baseline). Baseline not changed; a quiet
 machine's run is still owed. Not done: Word's Draft view (Web Layout is the one flow), the
-outline's tracked moves as Word's moveFrom/moveTo (delete and insert), equations' linear form in
+outline's tracked moves as Word's moveFrom/moveTo (delete and insert; done in 42.9), equations' linear form in
 exports.
 ## Phase 38 — Proofing, language and AutoFormat · M → next minor
 
@@ -5436,7 +5436,7 @@ against a 675 ms baseline (layout 93.3 and 182.8 ms, typing 9.8 and 18.1 ms, Ent
 (31d35cf, a temporary worktree, removed) on the same machine right after, alternating, median of
 three: 1434 against 1432 ms: the machine, not Phase 39. Baseline not changed; a quiet machine's
 run is still owed. Not done: comparing a version with the document as tracked changes (Foli has
-no document compare); KeyTips of collapsed groups' buttons; the view's few strings and what
+no document compare); KeyTips of collapsed groups' buttons (built in 42.15); the view's few strings and what
 commands write into the document stay English.
 ## Phase 40 — Charts and SmartArt shown · L → next minor
 
@@ -5561,11 +5561,22 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   (`print.ts`) are unchanged: the editor's and `exportPdf`'s are the same. `pdf.spec.ts` (21 in
   Chromium), the site's `print.spec.ts` (04 and 08: a sheet per page at its size, Chromium),
   `print.spec.ts`, `print-preview.spec.ts`, `backstage.spec.ts`, `try.spec.ts` in three engines.
-- [ ] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
+- [x] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
   document's default tab stop (`w:defaultTabStop`), mirrored margins (`w:mirrorMargins`) and a
   run's raised or lowered position (`w:position`) modeled, read, written, adopted from a ≤16
   document's kept XML; Don't hyphenate followed on the pages and offered in the Paragraph
   dialog's Line and Page Breaks tab. · M
+  Built: ADR-0023 (one bump; settings left out keep the file's). Core: `suppressAutoHyphens`
+  (`setParagraphFlags`), the `position` mark (`setRunPosition`, `runPositionAt`; Ctrl+Space
+  takes it off), `settings.defaultTabStop` (`setDefaultTabStop`, `defaultTabStop`, 720 when
+  none) and `settings.mirrorMargins` (`setMirrorMargins`, `mirrorMargins`), one undo step each as in Word 16 (Layout ▸
+  Hyphenation too, now; Hide spelling errors stays out of undo, as in Word);
+  `parseDocument` adopts both XML values from a ≤16 document's paragraphs, their tracked
+  changes, runs, paragraph marks, styles, levels, defaults and conditional formats. Docx reads
+  and writes all four in Word's order; Word's files import as 17 (`v17-07-picture-report.json`).
+  View: `hyphens: manual` for Don't hyphenate, `vertical-align` for a position, in both
+  renderers. React: Don't hyphenate in the Paragraph dialog (mixed shown indeterminate), in six
+  languages.
 - [ ] 42.4 Custom tab stops on the pages: left, center, right and decimal stops and their
   leaders laid out where the paragraph sets them, after them the default stops at the
   document's default tab stop (Tabs dialog: Default tab stops). Editing view, `renderDocument`,
@@ -5575,12 +5586,41 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
 - [ ] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
-- [ ] 42.8 The language at the caret by script: the status bar and the Language dialog show the
+- [x] 42.8 The language at the caret by script: the status bar and the Language dialog show the
   East Asian or complex-script language for such text; language names in the components'
   locale. · S
-- [ ] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
+  Built: core's `languageAt` reads the slot of the script at the caret (the letter before it,
+  after it at a paragraph's start) or of the selection's first letter (`w:eastAsia`, `w:bidi`,
+  else `w:val`, which also stands in where the script's own is not set); `scriptOf` moved from
+  the field update to `wordformat.ts`, with `textScript` (internal). The view's `lang` on a run
+  wholly East Asian or complex script is that script's tag (mixed runs keep Latin text's). The
+  status bar and the Language dialog follow `languageAt`; names in the components' locale and
+  the dialog's order by them were Phase 39's already (a German test added). The dialog still
+  takes a script's language off only by picking another of it, as the tag goes where Word
+  writes it. `languages.test.ts` (core), `blocks.test.ts` (view), `languages.test.tsx` and
+  `locale.test.tsx` (react), `proofing.spec.ts` (three engines, axe).
+- [x] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
   deletion and an insertion. · S
-- [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
+  Built: `moveOutlineItem` while tracking sets the `trackedMove` meta and the rebuilt transaction
+  names both ends one move (`move` and a random number, as Word, unused in the document or its
+  kept ranges) on the text's marks and the paragraph marks (`revision.insertion.move`,
+  `.deletion.move`: schema 17's); one's own insertion moved records nothing, nor does a move
+  holding a table (rows have no move); a move mark is not extended by other edits. Accepting or
+  rejecting either end resolves the whole move (its runs in every paragraph) and removes its
+  ranges kept as read. @folijs/docx writes a moved paragraph mark as `w:moveFrom`/`w:moveTo`; a
+  move without ranges of its own gets `w:move…RangeStart` in its first paragraph and
+  `w:move…RangeEnd` after its last, between blocks, as Word writes them; ranges between blocks
+  name moves on import. Checked in Word 16: one Moved From and one Moved To, one Accept clears
+  both. `outline.test.ts`, `review.test.ts`.
+- [x] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
+  Built: `cellBox` (`view/word/blocks.ts`): a vertical cell's blocks in a box inside it written
+  `vertical-rl` (`tbRl`, `tbRlV`, strict `rl`) or `sideways-lr` (`btLr`), as long as its text
+  up to the page's text height (then wrapped), spacing made logical (not the cell itself:
+  WebKit lays a vertical cell beside horizontal ones out wrong), placed across the cell by its
+  alignment turned as Word turns it; used by the editing view's tables, `renderDocument`'s and
+  opaque tables. A row with vertical text breaks between rows only (`breaksOf`; `keepRows`
+  through `data-foli-cant-split`); in it the arrows are the browser's. `lrTbV`/`tbLrV` stay
+  horizontal. e2e in three engines.
 - [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
@@ -5597,17 +5637,31 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   other object equal or deleted and inserted. The diff: common ends, an LCS table of at most 4M
   cells (50M a comparison), past it patience anchors and the gaps the same, what is left deleted
   and inserted whole (5,000 wholly changed paragraphs and a 100,000-word paragraph in seconds).
-  The original's pictures, controls and notes its deleted content refers to kept. Word 16:
-  `01-mutual-nda` edited (a word, a paragraph added, one removed, a word bold, a table cell)
-  gives 6 revisions (3 insertions, 2 deletions, 1 formatting), as Word's own
-  `CompareDocuments` on the same pair; `04-board-report` 4 to Word's 3 (Word shows no
-  formatting change where bold was added to bold-looking text); Accept All gives the revised
-  text, Reject All the original's, in both. The try page's versions panel: Compare with current
-  (the comparison becomes the document, the document as it was kept as a version first).
-  `compare.test.ts` (accept gives the revised body, reject the original's), `try.spec.ts`.
+  The original's notes, text boxes and pictures its deleted content refers to kept, under keys
+  of their own where the revised document's collide (a renamed picture's bytes asked for on
+  export); its markers, block controls and numbering the revised lacks dropped from deleted
+  content; the revised one's markers marked inserted. Accepting and rejecting (`review.ts`) fixed
+  on the way: Reject All left an empty paragraph where two or more were inserted at the end of
+  the body or a cell, Accept All one between tables going whole. Word 16: `01-mutual-nda`
+  edited (a word, a paragraph added, one removed, a word bold, a table cell) gives 6 revisions
+  (3 insertions, 2 deletions, 1 formatting), as Word's own `CompareDocuments` on the same pair;
+  `04-board-report` 4 to Word's 3 (Word shows no formatting change where bold was added to
+  bold-looking text). Ten corpus pairs (01→04, 02→03, 03→06, 04→07, 05→02, 06→05, 07→05,
+  08→01, 09→04, 11→01) saved and opened in Word: all open; Accept All gives the revised text in
+  all; Reject All the original's in seven, the other three differing only where limitations.md
+  says (section breaks, the original's style definitions, a control Word keeps). The try page's
+  versions panel: Compare with current (the comparison becomes the document, the document as it
+  was kept as a version first). `compare.test.ts` (core); the docx package's `compare.test.ts`
+  on the corpus (every pair of its 14 documents and an empty one, and 250 random edits, with
+  `FOLI_COMPARE_ALL=1`; a ring of pairs and 40 by default): Accept All gives the revised body,
+  Reject All the original's but for what is not restored; `review.test.ts`; `try.spec.ts`.
 - [ ] 42.14 A line holding an inline object as tall as Word's (object plus the font's descent;
   a line of objects alone not shorter): corpus 14's pages as Word's. · M
-- [ ] 42.15 KeyTips for a collapsed group's buttons. · S
+- [x] 42.15 KeyTips for a collapsed group's buttons. · S
+  Built: a collapsed group's button takes a letter its tab's items leave free (theirs unchanged);
+  pressing it opens the group with its items' letters only, one of them runs it; Escape steps
+  back (group's letters, its button's, the tabs'). `ribbon.test.tsx`; `ribbon-fit.spec.ts`
+  (Table Design at 1280 px, three engines, axe).
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
 

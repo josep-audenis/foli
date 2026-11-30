@@ -160,7 +160,7 @@ export { DEFAULT_SETTINGS, type DocumentSettings, type FoliDocumentV2, PAGE_SIZE
 export { type ExportLoss, type ExportOptions, type ExportResult, exportHtml, exportMarkdown, exportText, type HtmlExportOptions, } from "./export/index.js";
 export { type AttributeSpec, type AttributeSpecs, type Attrs, ContentMatch, FoliDocumentError, Fragment, Mark, type MarkJSON, type MarkSpec, MarkType, Node, type NodeJSON, NodeRange, type NodeSpec, NodeType, ReplaceError, ResolvedPos, Schema, type SchemaSpec, Slice, type SliceJSON, TextNode, } from "./model/index.js";
 export { ALIGNMENTS, type Alignment, type BlockJSON, type BulletListJSON, type ColorMarkJSON, type DocJSON, type HardBreakJSON, HEADING_LEVELS, type HeadingJSON, type HeadingLevel, type HorizontalRuleJSON, type InlineJSON, isColor, isSafeHref, type LinkMarkJSON, type ListItemJSON, MARK_TYPES, type MarkName, type MarkNameJSON, type OrderedListJSON, type PageBreakJSON, type ParagraphJSON, SAFE_LINK_PROTOCOLS, SIMPLE_MARK_TYPES, type SimpleMarkJSON, type SimpleMarkName, type TextJSON, } from "./schema.js";
-export { AllSelection, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignObject, arrowAcrossLeaf, autoFitTable, autoFormat, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeOutlineLevel, clearFormatting, closeHistory, collab, colorAt, columnAt, commentAnchors, commentMentions, commentOnly, compareDocuments, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentTarget, deleteAllComments, deleteBackward, deleteBookmark, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentOutline, documentProperties, documentSections, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindMatch, type FindOptions, type FoliCommands, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingMarksShown, getVersion, goTo, goToCell, goToCellVertically, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, type LineRule, type ListKind, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listBookmarks, listKeymap, listKindAt, marksAt, mentionText, mergeCells, moveObject, moveOutlineItem, type NavigationRequest, type NewPicture, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, nextChange, nextChangeWrapping, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, outlineItems, outlineLevelAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PictureCrop, Plugin, PluginKey, type PluginSpec, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, type ReceivedBroadcast, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removePresence, removeSectionBreak, renameBookmark, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestsLinkEditor, resizeTable, resolveComment, revealSelection, rulerShown, runFormatAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, Selection, type SelectionJSON, type SendableSteps, type ShapeLook, type StorySide, type StoryVariant, type StoryView, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedObject, selectedPicture, selectedTextBox, sendableSteps, sequenceName, setAlign, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setColumnWidth, setControlProperties, setControlValue, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, sinkListItem, spellingShown, splitBlock, splitCell, splitListItem, stepFontSize, stopFormatPainter, storyOfSection, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, textDirectionAt, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UpdateFieldsOptions, underlineAt, undo, undoDepth, untracked, updateFields, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
+export { AllSelection, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignObject, arrowAcrossLeaf, autoFitTable, autoFormat, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeOutlineLevel, clearFormatting, closeHistory, collab, colorAt, columnAt, commentAnchors, commentMentions, commentOnly, compareDocuments, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentOutline, documentProperties, documentSections, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindMatch, type FindOptions, type FoliCommands, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingMarksShown, getVersion, goTo, goToCell, goToCellVertically, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, type LineRule, type ListKind, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listBookmarks, listKeymap, listKindAt, marksAt, mentionText, mergeCells, mirrorMargins, moveObject, moveOutlineItem, type NavigationRequest, type NewPicture, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, nextChange, nextChangeWrapping, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, outlineItems, outlineLevelAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PictureCrop, Plugin, PluginKey, type PluginSpec, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, type ReceivedBroadcast, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removePresence, removeSectionBreak, renameBookmark, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestsLinkEditor, resizeTable, resolveComment, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, Selection, type SelectionJSON, type SendableSteps, type ShapeLook, type StorySide, type StoryVariant, type StoryView, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedObject, selectedPicture, selectedTextBox, sendableSteps, sequenceName, setAlign, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setMirrorMargins, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, sinkListItem, spellingShown, splitBlock, splitCell, splitListItem, stepFontSize, stopFormatPainter, storyOfSection, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, textDirectionAt, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UpdateFieldsOptions, underlineAt, undo, undoDepth, untracked, updateFields, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
 export { AddMarkStep, canJoin, canSplit, findWrapping, liftTarget, type Mappable, Mapping, type MapResult, NodeMarkupBatchStep, NodeMarkupStep, type NodeTypeWithAttrs, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Step, type StepJSON, StepMap, type StepParser, StepResult, type StoryMaps, Transform, TransformError, } from "./transform/index.js";
 export { type AbstractNumberingJSON, type BorderJSON, type CellPropertiesJSON, type CommentJSON, type ContentOptions, type ControlJSON, createDocument, type DocumentPropertiesJSON, type Extension, type ExtensionNodeSpec, type FoliDocument, type FoliDocumentV3, type FoliDocumentV4, HIGHLIGHT_COLORS, halfPointsToPt, JUSTIFICATIONS, type Justification, type LineNumbersJSON, type MeasureJSON, migrateToV3, migrateToV4, migrateToV5, mmToTwips, type NotePropertiesJSON, type NumberingInstanceJSON, type NumberingLevelJSON, type PageBackgroundJSON, type PageBordersJSON, type ParagraphPropertiesJSON, type ParseOptions, parseContent, parseDocument, ptToTwips, type ResourceJSON, type RowPropertiesJSON, SCHEMA_VERSION, type SectionJSON, type ShadingJSON, type StoryJSON, type StyleJSON, TABLE_CONDITIONS, type TableCondition, type TableConditionJSON, type TablePropertiesJSON, type ThemeJSON, TWIPS_PER_INCH, TWIPS_PER_POINT, twipsToMm, twipsToPt, twipsToPx, type WatermarkJSON, type WordSettingsJSON, } from "./v3/index.js";
 
@@ -174,6 +174,7 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
+export { textScript } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 export { checkProperties } from "./v3/document.js";
@@ -2221,7 +2222,7 @@ export { type ReviewView, setReviewView, setTrackChanges, type TrackState, track
 export { focusModeOn, pagesSideBySide, setFocusMode, setPagesSideBySide, setViewLayout, type ViewLayout, viewLayout, } from "./views.js";
 export { CommentStep, documentJSON, EnvelopeStep, StoryEditStep, StoryStep, setComments, type WordContext, type WordEnvelope, withEnvelope, wordContext, } from "./word.js";
 export { copiedDefinitions, editsStory, type FittedPaste, fitPaste, fitPastedV2, type WordDefinitions, } from "./wordclip.js";
-export { autoHyphenation, type BorderPreset, canOutdent, changeCase, changeIndent, clearFormatting, copyFormat, fontFamilyAt, fontSizeAt, formatPainterState, formattingMarksShown, HIGHLIGHT_HEX, type LineRule, type ListKind, languageAt, languageScript, lineSpacingAt, nextFontSize, noProofAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, pasteFormat, type RunEffects, rulerShown, runFormatAt, setAutoHyphenation, setCharacterSpacing, setFontFamily, setFontSize, setIndent, setLanguage, setLineSpacing, setNoProof, setOutlineLevel, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setRulerShown, setRunEffects, setSpellingShown, setTabStops, setUnderline, setVerticalAlign, spellingShown, stepFontSize, stopFormatPainter, type TabStop, type TextCase, toggleFormattingMarks, toggleRuler, toggleVerticalAlign, UNDERLINE_STYLES, underlineAt, type VerticalAlign, verticalAlignAt, } from "./wordformat.js";
+export { autoHyphenation, type BorderPreset, canOutdent, changeCase, changeIndent, clearFormatting, copyFormat, defaultTabStop, fontFamilyAt, fontSizeAt, formatPainterState, formattingMarksShown, HIGHLIGHT_HEX, type LineRule, type ListKind, languageAt, languageScript, lineSpacingAt, mirrorMargins, nextFontSize, noProofAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, pasteFormat, type RunEffects, rulerShown, runFormatAt, runPositionAt, setAutoHyphenation, setCharacterSpacing, setDefaultTabStop, setFontFamily, setFontSize, setIndent, setLanguage, setLineSpacing, setMirrorMargins, setNoProof, setOutlineLevel, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setRulerShown, setRunEffects, setRunPosition, setSpellingShown, setTabStops, setUnderline, setVerticalAlign, spellingShown, stepFontSize, stopFormatPainter, type TabStop, type TextCase, toggleFormattingMarks, toggleRuler, toggleVerticalAlign, UNDERLINE_STYLES, underlineAt, type VerticalAlign, verticalAlignAt, } from "./wordformat.js";
 export { wordKeymap } from "./wordkeys.js";
 
 // state/layout.d.ts
@@ -3623,7 +3624,8 @@ export declare function selectedTextBox(state: EditorState): Node | null;
  * what the transaction changed (`trackTransaction`). The ranges its steps replaced are compared
  * before and after; each becomes a tracked deletion of the old content followed by a tracked
  * insertion of the new, and the steps that move nothing (marks, attributes, comments) are
- * replayed on top. Undo and redo, transactions kept out of history and those with the
+ * replayed on top. A transaction with the `trackedMove` meta records its deletion and insertion
+ * as one move (Word's `w:moveFrom`, `w:moveTo`), under one new name. Undo and redo, transactions kept out of history and those with the
  * `untracked` meta (accepting and rejecting changes) are not tracked.
  */
 import { type Command, type EditorState, type Transaction } from "./state.js";
@@ -4007,12 +4009,14 @@ export interface ParagraphFlags {
     contextualSpacing?: boolean | null;
     /** Word's Suppress line numbers (schema 9). */
     suppressLineNumbers?: boolean | null;
+    /** Word's Don't hyphenate (`w:suppressAutoHyphens`, schema 17). */
+    suppressAutoHyphens?: boolean | null;
 }
 /**
  * Turns the given switches of the selected paragraphs on or off (null puts back the style's):
- * keep with next, keep lines together, widow/orphan control, page break before, and no space
- * between paragraphs of the same style (`contextualSpacing`). Written directly only where the
- * style does not already give the value.
+ * keep with next, keep lines together, widow/orphan control, page break before, no space
+ * between paragraphs of the same style (`contextualSpacing`), suppress line numbers and Don't
+ * hyphenate. Written directly only where the style does not already give the value.
  */
 export declare function setParagraphFlags(flags: ParagraphFlags): Command;
 /**
@@ -4073,8 +4077,21 @@ export declare function verticalAlignAt(state: EditorState): VerticalAlign | "ba
  * twips); null or the styles' value puts back the styles' spacing.
  */
 export declare function setCharacterSpacing(points: number | null): Command;
+/**
+ * Raises (positive) or lowers (negative) the selected text (or the text typed next) by `points`,
+ * its size kept: Word's Font dialog, Advanced, Position (-1584 to 1584 pt in half points, kept in
+ * half-points as `w:position`, schema 17); null or the styles' value puts back the styles'.
+ */
+export declare function setRunPosition(points: number | null): Command;
+/** How far the selected text (or the text typed next) is raised, in points, if all the same. */
+export declare function runPositionAt(state: EditorState): number | null;
 /** The `lang` attribute a language is written in: Latin text's, East Asian or complex script's. */
 export declare function languageScript(tag: string): "value" | "eastAsia" | "bidi";
+/**
+ * The script of `text` whose letters are all of one (`scriptOf`); Latin's for mixed text or
+ * none. The view's `lang` for a run (42.8), through `@folijs/core/internal`.
+ */
+export declare function textScript(text: string): "value" | "eastAsia" | "bidi";
 /**
  * Marks the selected text (or the text typed next) as written in `tag`: Word's Set Proofing
  * Language. The tag goes where Word writes it for its script (`w:val` for Latin text,
@@ -4084,8 +4101,10 @@ export declare function languageScript(tag: string): "value" | "eastAsia" | "bid
  */
 export declare function setLanguage(tag: string | null): Command;
 /**
- * The language of the selected text (or of the text typed next), Latin text's (`w:val`), if all
- * the same; null when they differ or nothing names one.
+ * The language of the selected text (or of the text typed next), if all the same; null when they
+ * differ or nothing names one. As Word's status bar, the language of the script at the caret (of
+ * the selection's first letter): `w:eastAsia` for East Asian text, `w:bidi` for complex script,
+ * else Latin text's (`w:val`, also where the script's own is not set).
  */
 export declare function languageAt(state: EditorState): string | null;
 /**
@@ -4103,18 +4122,33 @@ export declare function spellingShown(state: EditorState): boolean;
 /**
  * Shows or hides spelling marks for the document (`settings.hideSpellingErrors`, Word's Hide
  * spelling errors in this document only): a setting of the document, as tracking's switch is (a
- * step other editors receive, kept out of undo). False when it already is so.
+ * step other editors receive, kept out of undo, as Word 16 keeps it). False when it already is so.
  */
 export declare function setSpellingShown(shown: boolean): Command;
 /** Whether the document's words are hyphenated at line ends (Layout ▸ Hyphenation, 38.4). */
 export declare function autoHyphenation(state: EditorState): boolean;
 /**
  * Hyphenates the document's words at line ends, or not: Layout ▸ Hyphenation ▸ Automatic or
- * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; a step other editors receive,
- * kept out of undo). The view hyphenates by CSS in each paragraph's language. False when it
- * already is so.
+ * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; one undo step, as in Word 16).
+ * The view hyphenates by CSS in each paragraph's language. False when it already is so.
  */
 export declare function setAutoHyphenation(on: boolean): Command;
+/** The interval of the document's default tab stops, in twips (Word's 720 when it says none). */
+export declare function defaultTabStop(state: EditorState): number;
+/**
+ * Sets the interval of the document's default tab stops, in twips (Word's Tabs dialog, Default
+ * tab stops: 1 to 31680; `settings.defaultTabStop`, `w:defaultTabStop`, schema 17; one undo
+ * step, as the dialog's OK in Word 16). False when it already is so.
+ */
+export declare function setDefaultTabStop(twips: number): Command;
+/** Whether the document's margins are mirrored (Layout ▸ Margins ▸ Mirrored). */
+export declare function mirrorMargins(state: EditorState): boolean;
+/**
+ * Mirrors the document's margins, or not: left and right become inside and outside, swapped on
+ * even pages (`settings.mirrorMargins`, Word's `w:mirrorMargins`, schema 17; one undo step, as
+ * in Word 16). False when it already is so.
+ */
+export declare function setMirrorMargins(on: boolean): Command;
 /** The on/off effects of Word's Font dialog, and its Font style (bold, italic). */
 export interface RunEffects {
     bold?: boolean | null;
@@ -4635,9 +4669,10 @@ import { type ContentOptions, type ParseOptions } from "./extensions.js";
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
  * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018;
  * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
- * v16 charts and SmartArt, ADR-0022).
+ * v16 charts and SmartArt, ADR-0022; v17 Don't hyphenate, the default tab stop, mirrored margins
+ * and a run's position, ADR-0023).
  */
-export declare const SCHEMA_VERSION = 16;
+export declare const SCHEMA_VERSION = 17;
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
     pageSize?: {
@@ -4776,6 +4811,8 @@ export interface ParagraphPropertiesJSON {
     contextualSpacing?: boolean;
     /** `w:suppressLineNumbers` (schema 9). */
     suppressLineNumbers?: boolean;
+    /** `w:suppressAutoHyphens` (schema 17): Word's Don't hyphenate. */
+    suppressAutoHyphens?: boolean;
     outlineLevel?: number;
     numbering?: {
         id?: number;
@@ -5074,6 +5111,16 @@ export interface WordSettingsJSON {
      */
     autoHyphenation?: boolean;
     /**
+     * `w:defaultTabStop` (schema 17): the interval of the default tab stops, in twips (Word's Tabs
+     * dialog, Default tab stops; 720 when the file says none). Left out: the file's.
+     */
+    defaultTabStop?: number;
+    /**
+     * `w:mirrorMargins` (schema 17): left and right margins are inside and outside, mirrored on
+     * even pages (Layout ▸ Margins ▸ Mirrored). Left out: the file's.
+     */
+    mirrorMargins?: boolean;
+    /**
      * The page color (schema 9): the main document's `w:background` (it lives in `document.xml`, not
      * in the settings part). `color` is RRGGBB; a theme color also gives its tint or shade, as Word
      * writes them (two hex digits). What else the element holds (Fill Effects) is kept while the
@@ -5113,9 +5160,10 @@ export interface FoliDocument {
     /**
      * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
      * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
-     * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt).
+     * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt;
+     * 17: Don't hyphenate, the default tab stop, mirrored margins and a run's position).
      */
-    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof SCHEMA_VERSION;
+    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof SCHEMA_VERSION;
     /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
     section: SectionJSON;
     /** Document defaults (`w:docDefaults`). */
@@ -5319,6 +5367,8 @@ export interface RunFormat {
     verticalAlign: "baseline" | "superscript" | "subscript";
     /** Twips. */
     characterSpacing: number;
+    /** Raised (positive) or lowered (negative), in half-points (`w:position`). */
+    position: number;
     /** Not checked for spelling or grammar (`w:noProof`). */
     noProof: boolean;
     /**
@@ -5357,6 +5407,8 @@ export interface ParagraphFormat {
     pageBreakBefore: boolean;
     contextualSpacing: boolean;
     suppressLineNumbers: boolean;
+    /** Don't hyphenate (`w:suppressAutoHyphens`). */
+    suppressAutoHyphens: boolean;
     outlineLevel: number | null;
     tabs: {
         position: number;

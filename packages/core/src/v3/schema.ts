@@ -185,6 +185,8 @@ const nullableAttr = (check: Check): AttributeSpec => ({
 const ID = int(0, 2_147_483_647);
 const revisionFields = { id: ID, author: str(), date: nullable(date) };
 const revision = shape(revisionFields, ["id", "author"]);
+/** A paragraph mark's: `move` names a tracked move (`w:moveFrom`, `w:moveTo`; schema 17). */
+const paragraphRevision = shape({ ...revisionFields, move: text() }, ["id", "author"]);
 
 /**
  * How notes are placed and numbered (`w:footnotePr`, `w:endnotePr`), for a document or section.
@@ -757,6 +759,7 @@ export const RUN_PROPERTY_MARKS = [
   "shading",
   "verticalAlign",
   "characterSpacing",
+  "position",
   "noProof",
   "lang",
 ];
@@ -808,6 +811,8 @@ const paragraphProperties: Record<string, AttributeSpec> = {
   contextualSpacing: nullableAttr(bool),
   /** `w:suppressLineNumbers` (schema 9): the paragraph's lines are not numbered. */
   suppressLineNumbers: nullableAttr(bool),
+  /** `w:suppressAutoHyphens` (schema 17): Word's Don't hyphenate. */
+  suppressAutoHyphens: nullableAttr(bool),
   outlineLevel: nullableAttr(int(0, 9)),
   /**
    * `id` is the numbering instance (`w:numId`; 0 removes numbering), `level` 0–8 (`w:ilvl`).
@@ -969,7 +974,9 @@ export const schema = new Schema({
         /** Ends a section: its page setup. The last section's is the envelope's `section`. */
         section: nullableAttr(checkSection),
         /** The paragraph mark inserted and/or deleted as tracked changes. */
-        revision: nullableAttr(shape({ insertion: revision, deletion: revision })),
+        revision: nullableAttr(
+          shape({ insertion: paragraphRevision, deletion: paragraphRevision }),
+        ),
         /** A tracked formatting change: the paragraph properties before it. */
         formatChange: nullableAttr(
           shape({ ...revisionFields, previous: checkParagraphProperties }, [
@@ -1350,6 +1357,11 @@ export const schema = new Schema({
     verticalAlign: { attrs: { value: markAttr(oneOf(VERTICAL_ALIGNS)) } },
     /** Character spacing in twips (`w:spacing`), expanded or condensed. */
     characterSpacing: { attrs: { value: markAttr(twips) } },
+    /**
+     * Raised (positive) or lowered text in half-points (`w:position`, schema 17), the font's size
+     * kept: Word's Font dialog, Advanced, Position (-1584 to 1584 points).
+     */
+    position: { attrs: { value: markAttr(int(-3168, 3168)) } },
     /** Do not check spelling or grammar (`w:noProof`, schema 15). */
     noProof: toggle,
     /**

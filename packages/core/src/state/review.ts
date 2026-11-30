@@ -77,6 +77,8 @@ interface Revision {
   id: number;
   author: string;
   date?: string | null;
+  /** A paragraph mark's tracked move: its name. */
+  move?: string;
 }
 
 /**
@@ -185,7 +187,7 @@ function paragraphChange(
     date: revision.date ?? null,
     from: kind === "paragraphFormatting" ? offset + 1 : end - 1,
     to: kind === "paragraphFormatting" ? end - 1 : end,
-    move: null,
+    move: revision.move ?? null,
   };
 }
 const INLINE: ReadonlySet<ChangeKind> = new Set(["insertion", "deletion", "formatting"]);
@@ -248,7 +250,8 @@ function changesIn(
     (c) =>
       c.move !== null &&
       moves.has(c.move) &&
-      !picked.some((p) => p.id === c.id && p.kind === c.kind),
+      // Not one picked (or its part): runs of one change in other paragraphs are partners too.
+      !picked.some((p) => p.id === c.id && p.kind === c.kind && c.from <= p.from && p.to <= c.to),
   );
   return [...picked, ...partners];
 }
@@ -257,16 +260,31 @@ function changesIn(
 function resolve(
   state: EditorState,
   tr: Transaction,
-  changes: readonly Change[],
+  resolving: readonly Change[],
   accept: boolean,
 ): void {
+  const changes = dropMoveRanges(tr, resolving);
   const schema = tr.doc.type.schema;
   const removed: [number, number][] = [];
-  const joins: { pos: number; keepFirst: boolean }[] = [];
+  const joins: { pos: number; keepFirst: boolean; emptied: boolean }[] = [];
   /** Rows that go, by their table (its position): a table losing every row goes whole. */
   const rowsGoing = new Map<number, [number, number][]>();
   /** Whether whole rows or paragraphs go: what lies inside them must not be removed again. */
   let wholes = false;
+  /** The rows that go (their positions), and whether `node` at `pos` is a table they all are. */
+  const goingRows = new Set(
+    changes.filter((c) => c.kind === (accept ? "rowDeletion" : "rowInsertion")).map((c) => c.from),
+  );
+  const goesWhole = (node: Node, pos: number) => {
+    if (node.type.name !== "table") return false;
+    let at = pos + 1;
+    let all = true;
+    node.forEach((row) => {
+      if (!goingRows.has(at)) all = false;
+      at += row.nodeSize;
+    });
+    return all;
+  };
   // Setups first: a section break that goes then hands the next section what is restored.
   const ordered = [
     ...changes.filter((c) => c.kind === "sectionFormatting"),
@@ -382,7 +400,7 @@ function resolve(
           if (!joining)
             tr.setNodeMarkup(start, node.type, { ...node.attrs, revision: next, section: null });
         }
-        if (joining) joins.push({ pos: end, keepFirst: accept && !emptied });
+        if (joining) joins.push({ pos: end, keepFirst: accept && !emptied, emptied });
         // Nothing to join with (a table follows, or a cell ends): a paragraph left empty goes
         // whole, inserted and rejected or deleted and accepted (Word's rules are restored after:
         // `keepTablesApart`). (Never a cell's only paragraph: a cell ends with one.)
@@ -401,14 +419,41 @@ function resolve(
           first -= (tr.doc.resolve(first).nodeBefore as Node).nodeSize;
           into = joins.find((j) => j.pos === first);
         }
+        // Tables going whole keep nothing apart (a compared table deleted and inserted): look
+        // past them, and past paragraphs going whole, for the paragraph that stays before.
+        let back = first;
+        let before = first >= 0 ? tr.doc.resolve(first).nodeBefore : null;
+        let pastTable = false;
+        while (
+          before &&
+          (goesWhole(before, back - before.nodeSize) ||
+            (before.isTextblock && !staysBefore(before, back, removed)))
+        ) {
+          pastTable ||= before.type.name === "table";
+          back -= before.nodeSize;
+          before = tr.doc.resolve(back).nodeBefore;
+        }
+        const after = tr.doc.resolve(end).nodeAfter;
+        // A table going whole after it, or before it up to the start: nothing it keeps apart.
+        const pastAfter =
+          (!!after && goesWhole(after, end) && !!tr.doc.resolve(end + after.nodeSize).nodeAfter) ||
+          (pastTable && !before && first >= 0);
         if (
           goes &&
           !joining &&
           (!node.content.size || emptied) &&
           tr.doc.resolve(start).parent.childCount > 1 &&
-          (!accept || (first >= 0 && staysBefore(tr.doc.resolve(first).nodeBefore, first, removed)))
+          (!accept || (first >= 0 && (staysBefore(before, back, removed) || pastAfter)))
         ) {
-          removed.push([accept ? first : start, end]);
+          // Rejected: the emptied paragraphs joining it go with it (else the first stays, empty).
+          let gone = start;
+          for (
+            let into = joins.find((j) => j.pos === gone);
+            into?.emptied;
+            into = joins.find((j) => j.pos === gone)
+          )
+            gone -= (tr.doc.resolve(gone).nodeBefore as Node).nodeSize;
+          removed.push([accept ? first : gone, end]);
           wholes = true;
         }
         break;
@@ -470,6 +515,49 @@ function resolve(
   ].sort((a, b) => b.at - a.at);
   for (const op of ops) op.run();
   keepTablesApart(tr);
+}
+
+/** An attribute of a kept element's start tag, whatever its prefix. */
+const xmlAttr = (xml: string, name: string) =>
+  new RegExp(`^<[^>]*?\\s(?:\\w+:)?${name}="([^"]*)"`).exec(xml)?.[1];
+
+/**
+ * A move resolved whole: its ranges kept as read (`w:moveFromRangeStart`, `…End`, the same for
+ * `w:moveTo`) go first, so they do not wrap other content nor name a later move, and a moved
+ * paragraph accepted away joins the paragraph after it, not the range's end. `changes` as they
+ * are then.
+ */
+function dropMoveRanges(tr: Transaction, changes: readonly Change[]): readonly Change[] {
+  const names = new Set(changes.flatMap((c) => (c.move === null ? [] : [c.move])));
+  // A change of the move not resolved (in part) keeps its ranges.
+  for (const c of trackedChanges(tr.doc))
+    if (
+      c.move !== null &&
+      !changes.some((p) => p.kind === c.kind && p.id === c.id && p.from <= c.from && c.to <= p.to)
+    )
+      names.delete(c.move);
+  if (!names.size) return changes;
+  const escaped = new Set(
+    [...names].map((n) => n.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")),
+  );
+  const ranges = new Set<string>();
+  const markers: { pos: number; size: number; xml: string; side: string }[] = [];
+  tr.doc.descendants((node, pos) => {
+    const xml = node.attrs.xml;
+    const side = typeof xml === "string" && /^<(?:\w+:)?move(From|To)Range(Start|End)\b/.exec(xml);
+    if (!side) return true;
+    markers.push({ pos, size: node.nodeSize, xml: xml as string, side: side[1] as string });
+    const name = xmlAttr(xml as string, "name");
+    if (side[2] === "Start" && name !== undefined && escaped.has(name))
+      ranges.add(`${side[1]}:${xmlAttr(xml as string, "id")}`);
+    return false;
+  });
+  for (const { pos, size, xml, side } of markers.reverse())
+    if (ranges.has(`${side}:${xmlAttr(xml, "id")}`)) tr.delete(pos, pos + size);
+  return changes.map((c) => {
+    const from = tr.mapping.map(c.from, 1);
+    return { ...c, from, to: Math.max(from, tr.mapping.map(c.to, -1)) };
+  });
 }
 
 /** Whether `before`, the block ending at `end`, is a paragraph that is not itself removed. */

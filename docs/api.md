@@ -798,9 +798,12 @@ own width changes (a box showing a longer value, a font that loads late).
   arrow keys open it on their way through its items and close it on their way out, Escape in it
   closes it (the focus on its button), a press outside closes it, and so does a command run
   from it; on its button Enter, Space or ArrowDown open it on its first item and Left and Right
-  go past it; a KeyTip of one of its items opens it first (its items show no letters while it is
-  closed, as More's). The toolbar's tab stop stays on an item that shows. Groups under More are
-  shown whole. A change of width measures again and closes an open group. Every tab of
+  go past it. Its button has a KeyTip of its own, a letter its tab's items leave free: it opens
+  the group, the focus on its first item, with its items' letters only (as they are with it
+  open), one of which presses its item; the arrow keys go on in it; Escape closes it, the focus
+  on its button and its letter showing again; any other key, Alt or the window left closes it
+  (42.15). The toolbar's tab stop stays on an item that shows. Groups under More are shown
+  whole. A change of width measures again and closes an open group. Every tab of
   `wordRibbonTabs` fits at 1280, 1440 and 1920 px, in English and in German (the longest
   shipped translation).
 - On the server, and until the first measure, every group is in the row (cut off, not wrapped).
@@ -903,7 +906,7 @@ block after a heading among them up to the next heading of its level or above, p
 neighbour: a heading of the first one's level with what that holds, else one block; Word moves
 an expanded heading alone, here it always takes what it holds; not across a section's end, not
 parting a comment's, bookmark's or field's range, nothing into or out of a field's result or a
-block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws). `outlineItems`
+block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion or it holds a table). `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 
@@ -1086,8 +1089,13 @@ Compare (42.13), Word's Review ▸ Compare: `compareDocuments(original, revised,
 date? })` returns a `FoliDocument`: the revised one (its envelope: styles, settings, sections,
 headers, footers, notes, comments) whose body shows, as tracked changes in `author`'s name
 (`date` default now), how it differs from the original's. Accepting them all gives the revised
-body, rejecting them all the original's. Both are compared as if their own changes were
-accepted. Paragraphs are matched by their text and style, a changed one compared word by word
+body; rejecting them all gives the original's text, paragraphs and tables, without what
+compare does not record (its section breaks, its paragraph marks' formatting, the bookmarks,
+comment anchors and controls' ends in its deleted text: limitations.md). Both are compared as
+if their own changes were accepted. The original's notes, text boxes and pictures its deleted
+text refers to are kept, under keys of their own where the revised document uses theirs for
+something else; such a picture is not in the revised document's package, so `exportDocx` with
+that package asks for its bytes (`ExportOptions.resource`). Paragraphs are matched by their text and style, a changed one compared word by word
 (insertions, deletions; a run's or the paragraph's formatting as a formatting change); a
 paragraph only in one is a whole paragraph inserted or deleted; a table of the same columns row
 by row and cell by cell, else deleted and inserted. Pictures, equations, fields and other
@@ -1186,8 +1194,10 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Languages (38.2): `setLanguage(tag | null)` marks the selected text (or the text typed next)
   as in a language, Word's Set Proofing Language: the tag goes where Word writes it for its
   script (`languageScript(tag)`: `w:val` for Latin text, `w:eastAsia`, `w:bidi`), none where
-  the styles give it, null puts the styles' back; `languageAt(state)` (Latin text's, null when
-  it differs); `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
+  the styles give it, null puts the styles' back; `languageAt(state)` (null when it differs; as
+  Word's status bar, the language of the script at the caret or of the selection's first letter:
+  `w:eastAsia` for East Asian text, `w:bidi` for complex script, else `w:val`, 42.8);
+  `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
   Spelling (38.3): `spellingShown(state)` and `setSpellingShown(shown)` show or hide spelling
   marks for the document (`settings.hideSpellingErrors`, Word's Hide spelling errors in this
   document only; a step other editors receive, kept out of undo, as tracking's switch); the view
@@ -1196,10 +1206,19 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Spelling); its suggestions are its own right-click menu, which Shift+right-click keeps over
   Foli's.
   Hyphenation (38.4): `autoHyphenation(state)` and `setAutoHyphenation(on)` (Layout ▸
-  Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; kept
-  out of undo): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
+  Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; one
+  undo step, as in Word 16, since 42.3): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
   break in each paragraph's language where the browser has its dictionary, and the pages are
   laid out with it (`exportPdf` too, for text whose language the document names).
+  Schema 17 (42.3, ADR-0023): `setParagraphFlags({ suppressAutoHyphens })` (Don't hyphenate:
+  the paragraph is not hyphenated when the document is; the Paragraph dialog's Line and Page
+  Breaks tab has it); `setRunPosition(points | null)` and `runPositionAt(state)` (the Font
+  dialog's Position: raised or lowered by -1584 to 1584 pt, kept in half-points as the
+  `position` mark; Ctrl+Space takes it off); `defaultTabStop(state)` and
+  `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
+  `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
+  Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
+  or mirrored margins (tasks 42.4, 42.5).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless

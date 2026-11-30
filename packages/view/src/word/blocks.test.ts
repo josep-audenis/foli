@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { FoliDocument, MarkJSON, NodeJSON, StyleJSON } from "@folijs/core";
 import { describe, expect, it } from "vitest";
-import { fontStack, parseOpaque, renderBlocks, WORD_PAGE_BREAK_ATTR } from "./blocks.js";
+import { fontStack, hyphenate, parseOpaque, renderBlocks, WORD_PAGE_BREAK_ATTR } from "./blocks.js";
 
 const text = (value: string, marks?: MarkJSON[]): NodeJSON => ({
   type: "text",
@@ -363,6 +363,30 @@ describe("renderBlocks: runs", () => {
     expect(b?.hasAttribute("spellcheck")).toBe(false);
   });
 
+  it("says a run's language for its script when its text is wholly in one (42.8)", () => {
+    const both = mark("lang", { value: "es-ES", eastAsia: "ja-JP", bidi: "he-IL" });
+    const [block] = render([
+      p({}, text("日本語。", [both]), text("שלום!", [both]), text("Hi 日本", [both])),
+    ]);
+    const element = block?.element as HTMLElement;
+    const [japanese, hebrew, mixed] = [...element.querySelectorAll("span")];
+    expect(japanese?.lang).toBe("ja-JP");
+    expect(hebrew?.lang).toBe("he-IL");
+    expect(mixed?.lang).toBe("es-ES");
+    // Kept XML's runs (a content control, a text box) too; a script's non-tag falls back.
+    const [sdt] = render([
+      {
+        type: "opaqueBlock",
+        attrs: {
+          xml: `<w:sdt><w:sdtContent><w:p><w:r><w:rPr><w:lang w:val="es-ES" w:eastAsia="ja-JP"/></w:rPr><w:t>日本</w:t></w:r><w:r><w:rPr><w:lang w:val="es-ES" w:eastAsia="x-none"/></w:rPr><w:t>中文</w:t></w:r></w:p></w:sdtContent></w:sdt>`,
+        },
+      },
+    ]);
+    const [kept, none] = [...(sdt?.element.querySelectorAll("p span") ?? [])];
+    expect((kept as HTMLElement | undefined)?.lang).toBe("ja-JP");
+    expect((none as HTMLElement | undefined)?.lang).toBe("es-ES");
+  });
+
   it("raises superscripts without growing the line, hides hidden text, shades", () => {
     const sup = runOf([mark("verticalAlign", { value: "superscript" })]);
     expect(sup.style.verticalAlign).toBe("super");
@@ -375,6 +399,31 @@ describe("renderBlocks: runs", () => {
     ).toBe("rgb(171, 205, 239)");
     expect(runOf([mark("underline", { style: "wave" })]).style.textDecorationStyle).toBe("wavy");
     expect(runOf([mark("doubleStrike")]).style.textDecorationStyle).toBe("double");
+  });
+
+  it("raises and lowers by a run's position, its size kept (42.3)", () => {
+    const up = runOf([mark("position", { value: 7 })]);
+    expect(up.style.verticalAlign).toBe("3.5pt");
+    expect(up.style.fontSize).toBe("11pt");
+    expect(runOf([mark("position", { value: -4 })]).style.verticalAlign).toBe("-2pt");
+    // With a superscript, from where the superscript is, and growing the line as Word's does.
+    const sup = runOf([
+      mark("verticalAlign", { value: "superscript" }),
+      mark("position", { value: 2 }),
+    ]).style;
+    expect(sup.verticalAlign).toMatch(/^calc\(0\.5em \+ 1\.333/);
+    expect(sup.lineHeight).not.toBe("0");
+    expect(sup.lineHeight).toBe(up.style.lineHeight);
+  });
+
+  it("does not hyphenate a paragraph that says Don't hyphenate (42.3)", () => {
+    const [plain, kept] = render([p({}, text("a")), p({ suppressAutoHyphens: true }, text("b"))]);
+    expect(plain?.element.style.getPropertyValue("hyphens")).toBe("");
+    expect(kept?.element.style.getPropertyValue("hyphens")).toBe("manual");
+    // The document's Automatic hyphenation (renderDocument's) leaves it so.
+    for (const block of [plain, kept]) hyphenate(block?.element as HTMLElement, true);
+    expect(plain?.element.style.getPropertyValue("hyphens")).toBe("auto");
+    expect(kept?.element.style.getPropertyValue("hyphens")).toBe("manual");
   });
 
   it("keeps a link's target as data, never as a navigable href", () => {

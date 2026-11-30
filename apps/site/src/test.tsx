@@ -405,15 +405,21 @@ function Try() {
     const now = openedRef.current;
     if (!now) return;
     const current = editor?.getDocument();
+    let document = version.document;
+    if (compared && current)
+      try {
+        document = compareDocuments(version.document, current, { author: "Compare" });
+      } catch (cause) {
+        console.warn(cause);
+        setMessage("Could not compare this version with the document.");
+        return;
+      }
     if (current && (compared || editor?.dirty)) await keepVersion(now.file, current);
     const shown = await show(
       {
         id: now.file,
         name: now.name,
-        document:
-          compared && current
-            ? compareDocuments(version.document, current, { author: "Compare" })
-            : version.document,
+        document,
         ...(now.source ? { source: now.source } : {}),
         trackChanges: editor?.trackingChanges ?? now.trackChanges,
         changed: Date.now(),

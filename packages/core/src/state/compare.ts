@@ -13,8 +13,15 @@
  * together `BUDGET`); beyond, it matches on what appears once in both (patience), and what is
  * still too large is deleted and inserted whole.
  */
+import { deepEqual } from "../model/attrs.js";
 import { Fragment, type Mark, type Node, type TextNode } from "../model/index.js";
-import { type FoliDocument, parseDocument, SCHEMA_VERSION } from "../v3/document.js";
+import {
+  type FoliDocument,
+  parseDocument,
+  type ResourceJSON,
+  SCHEMA_VERSION,
+  type StoryJSON,
+} from "../v3/document.js";
 import { RUN_PROPERTY_MARKS } from "../v3/schema.js";
 import { createEditor, type EditorDocument } from "./editor.js";
 import { acceptAllChanges } from "./review.js";
@@ -80,14 +87,85 @@ export function compareDocuments(
     return list;
   };
 
-  /** Inline content with `mark` added (the original's markers dropped from a deletion). */
+  // The original's notes, boxes and pictures its deleted content refers to, kept: under a key of
+  // their own where the revised document has that key for something else.
+  const kept = {
+    stories: {} as Record<string, StoryJSON>,
+    resources: {} as Record<string, ResourceJSON>,
+  };
+  const renamed = { stories: new Map<string, string>(), resources: new Map<string, string>() };
+  const taken = {
+    stories: new Set([...Object.keys(a.doc.stories ?? {}), ...Object.keys(b.doc.stories ?? {})]),
+    resources: new Set([
+      ...Object.keys(a.doc.resources ?? {}),
+      ...Object.keys(b.doc.resources ?? {}),
+    ]),
+  };
+  const keyOf = (kind: "stories" | "resources", key: string): string => {
+    const known = renamed[kind].get(key);
+    if (known !== undefined) return known;
+    const ours = a.doc[kind]?.[key];
+    const theirs = b.doc[kind]?.[key];
+    let to = key;
+    if (ours && theirs && !deepEqual(ours, theirs)) {
+      // A note's key is its kind and a number (`footnote:3`); a picture's any text.
+      const colon = key.lastIndexOf(":");
+      const prefix = colon < 0 ? `${key}~` : key.slice(0, colon + 1);
+      let n = 1;
+      while (taken[kind].has(`${prefix}${n}`)) n++;
+      to = `${prefix}${n}`;
+      taken[kind].add(to);
+    }
+    renamed[kind].set(key, to);
+    if (ours && to !== key && kind === "resources") {
+      // Not the revised package's part of the same name: its bytes come from the app
+      // (`ExportOptions.resource`), as the export says.
+      const { size: _, ...rest } = ours as ResourceJSON;
+      kept.resources[to] = rest;
+    } else if (ours && to !== key) {
+      // Not its start tag either: that names the old key's note.
+      const { ext: _, ...rest } = ours as StoryJSON;
+      kept.stories[to] = rest;
+    } else if (ours && !theirs) (kept[kind] as Record<string, unknown>)[to] = ours;
+    return to;
+  };
+  /** An inline node of the original's, referring to what the result keeps of the original. */
+  const fromOriginal = (node: Node): Node => {
+    const attrs = { ...node.attrs };
+    if (typeof attrs.story === "string") attrs.story = keyOf("stories", attrs.story);
+    if (typeof attrs.resource === "string") attrs.resource = keyOf("resources", attrs.resource);
+    return attrs.story === node.attrs.story && attrs.resource === node.attrs.resource
+      ? node
+      : node.type.create(attrs, node.content, node.marks);
+  };
+  const numbered = new Set(b.doc.numbering.instances.map((n) => n.id));
+  /**
+   * A deleted paragraph's attributes: no section break, kept ids, block controls (Word keeps a
+   * control whose content is accepted away, as an empty one) or numbering the result lacks.
+   */
+  const deletedAttrs = (block: Node) => {
+    const numbering = block.attrs.numbering as { id: number } | null;
+    return {
+      ...block.attrs,
+      // shortcut: a deleted section break is not recorded (its headers are the original's).
+      section: null,
+      attributes: null,
+      controls: null,
+      ...(numbering && numbering.id !== 0 && !numbered.has(numbering.id)
+        ? { numbering: null }
+        : {}),
+    };
+  };
+
+  /**
+   * Inline content with `mark` added; deleted, the original's: its markers (bookmarks, comment
+   * anchors, controls' ends) dropped, what it refers to kept.
+   */
   const marked = (nodes: readonly Node[], mark: Mark, deleting: boolean): Node[] =>
     nodes.flatMap((node) =>
-      MARKERS.has(node.type.name)
-        ? deleting
-          ? []
-          : [node]
-        : [node.mark(mark.addToSet(node.marks))],
+      MARKERS.has(node.type.name) && deleting
+        ? []
+        : [(deleting ? fromOriginal(node) : node).mark(mark.addToSet(node.marks))],
     );
   const children = (node: Node) => Array.from({ length: node.childCount }, (_, i) => node.child(i));
 
@@ -95,31 +173,41 @@ export function compareDocuments(
   const deleted = (block: Node): Node[] => {
     if (block.isTextblock) {
       const revision = record();
-      // shortcut: a deleted section break is not recorded (its headers are the original's).
-      const attrs = {
-        ...block.attrs,
-        section: null,
-        attributes: null,
-        revision: { deletion: revision },
-      };
+      const attrs = { ...deletedAttrs(block), revision: { deletion: revision } };
       const content = marked(children(block), schema.mark("deletion", revision), true);
       return [block.type.create(attrs, content, block.marks)];
     }
+    // shortcut: a block Foli keeps verbatim (opaque, foreign) cannot be recorded as deleted.
     if (block.type.name !== "table") return [];
     const revision = record();
     return [
       block.type.create(
-        block.attrs,
+        { ...block.attrs, controls: null },
         children(block).map((row) => deletedRow(row, revision)),
         block.marks,
       ),
     ];
   };
+  /** The original's content of a deleted row, unmarked: as `marked` keeps a deletion's. */
+  const scrubbed = (node: Node): Node =>
+    node.isTextblock
+      ? node.type.create(
+          deletedAttrs(node),
+          children(node).flatMap((c) => (MARKERS.has(c.type.name) ? [] : [fromOriginal(c)])),
+          node.marks,
+        )
+      : node.isLeaf
+        ? node
+        : node.type.create(
+            { ...node.attrs, controls: null },
+            children(node).map(scrubbed),
+            node.marks,
+          );
   /** As tracking records a deleted row: the row's deletion, its content as it was. */
   const deletedRow = (row: Node, revision = record()): Node =>
     row.type.create(
-      { ...row.attrs, revision: { deletion: revision }, attributes: null },
-      row.content,
+      { ...row.attrs, revision: { deletion: revision }, attributes: null, controls: null },
+      children(row).map(scrubbed),
       row.marks,
     );
 
@@ -202,7 +290,7 @@ export function compareDocuments(
     const y = children(u);
     const rows = regions(
       diff(x.map(json), y.map(json), budget),
-      (i, j) => (x[i] as Node).childCount === (y[j] as Node).childCount,
+      (i, j) => alike(x[i] as Node, y[j] as Node, tokens),
       (i) => deletedRow(x[i] as Node),
       (j) => inserted(y[j] as Node)[0] as Node,
       (i, j) => {
@@ -243,30 +331,24 @@ export function compareDocuments(
         return p.eq(q) ? [q] : [...deleted(p), ...inserted(q)];
       },
     ).flat();
-    // Word's tables never touch (it would merge them): a deleted one and an inserted one apart.
-    // shortcut: the empty paragraph between them stays when accepted (accepting does not remove
-    // an empty paragraph after a table); one table with the rows of both would need one grid.
+    // Word's tables never touch (it would merge them): a deleted one and an inserted one apart,
+    // by a paragraph inserted and deleted, which accepting and rejecting both remove.
     for (let k = out.length - 1; k > 0; k--)
-      if (out[k]?.type.name === "table" && out[k - 1]?.type.name === "table")
-        out.splice(k, 0, ...inserted(schema.nodes.paragraph?.create() as Node));
+      if (out[k]?.type.name === "table" && out[k - 1]?.type.name === "table") {
+        const revision = { insertion: record(), deletion: record() };
+        out.splice(k, 0, schema.nodes.paragraph?.create({ revision }) as Node);
+      }
     return out;
   };
 
   const body = schema.topNodeType.create(null, blocks(children(a.node), children(b.node)));
-  // What the original's deleted content refers to: pictures, controls, notes and boxes.
-  const kept = Object.entries(a.doc.stories ?? {}).filter(
-    ([key, story]) => story.kind !== "header" && story.kind !== "footer" && !b.doc.stories?.[key],
-  );
+  const stories = { ...kept.stories, ...b.doc.stories };
+  const resources = { ...kept.resources, ...b.doc.resources };
   return parseDocument({
     ...b.doc,
     schemaVersion: SCHEMA_VERSION,
-    ...(a.doc.resources || b.doc.resources
-      ? { resources: { ...a.doc.resources, ...b.doc.resources } }
-      : {}),
-    ...(a.doc.controls || b.doc.controls
-      ? { controls: { ...a.doc.controls, ...b.doc.controls } }
-      : {}),
-    ...(kept.length ? { stories: { ...Object.fromEntries(kept), ...b.doc.stories } } : {}),
+    ...(Object.keys(resources).length ? { resources } : {}),
+    ...(Object.keys(stories).length ? { stories } : {}),
     content: body.toJSON(),
   });
 }
@@ -346,10 +428,24 @@ function tokenize(block: Node): Token[] {
 /** Whether two blocks of a changed region are one changed block: alike paragraphs, or tables. */
 function alike(p: Node, q: Node, tokens: (block: Node) => Token[]): boolean {
   if (p.type.name === "table" && q.type.name === "table") return true;
-  if (!p.isTextblock || !q.isTextblock) return false;
+  // Rows: of as many cells, and alike in their words as paragraphs are.
+  const row = p.type.name === "tableRow" && q.type.name === "tableRow";
+  if (row ? p.childCount !== q.childCount : !p.isTextblock || !q.isTextblock) return false;
   // Dice's coefficient over their words: half of them shared.
-  const x = keys(tokens(p)).filter((k) => k[0] === "t" && k.trim().length > 1);
-  const y = keys(tokens(q)).filter((k) => k[0] === "t" && k.trim().length > 1);
+  const words = (node: Node) => {
+    const out: string[] = [];
+    const add = (block: Node) =>
+      out.push(...keys(tokens(block)).filter((k) => k[0] === "t" && k.trim().length > 1));
+    if (node.isTextblock) add(node);
+    else
+      node.descendants((child) => {
+        if (child.isTextblock) add(child);
+        return !child.isTextblock;
+      });
+    return out;
+  };
+  const x = words(p);
+  const y = words(q);
   if (!x.length && !y.length) return true;
   const count = new Map<string, number>();
   for (const k of x) count.set(k, (count.get(k) ?? 0) + 1);

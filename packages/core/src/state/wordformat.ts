@@ -20,6 +20,7 @@ import type {
   NumberingInstanceJSON,
   NumberingLevelJSON,
   StyleJSON,
+  WordSettingsJSON,
 } from "../v3/document.js";
 import type { ParagraphFormat, RunFormat } from "../v3/resolve.js";
 import {
@@ -877,6 +878,8 @@ export interface ParagraphFlags {
   contextualSpacing?: boolean | null;
   /** Word's Suppress line numbers (schema 9). */
   suppressLineNumbers?: boolean | null;
+  /** Word's Don't hyphenate (`w:suppressAutoHyphens`, schema 17). */
+  suppressAutoHyphens?: boolean | null;
 }
 
 const FLAGS = [
@@ -886,13 +889,14 @@ const FLAGS = [
   "pageBreakBefore",
   "contextualSpacing",
   "suppressLineNumbers",
+  "suppressAutoHyphens",
 ] as const;
 
 /**
  * Turns the given switches of the selected paragraphs on or off (null puts back the style's):
- * keep with next, keep lines together, widow/orphan control, page break before, and no space
- * between paragraphs of the same style (`contextualSpacing`). Written directly only where the
- * style does not already give the value.
+ * keep with next, keep lines together, widow/orphan control, page break before, no space
+ * between paragraphs of the same style (`contextualSpacing`), suppress line numbers and Don't
+ * hyphenate. Written directly only where the style does not already give the value.
  */
 export function setParagraphFlags(flags: ParagraphFlags): Command {
   return (state, dispatch) => {
@@ -1435,6 +1439,27 @@ export function setCharacterSpacing(points: number | null): Command {
   };
 }
 
+/**
+ * Raises (positive) or lowers (negative) the selected text (or the text typed next) by `points`,
+ * its size kept: Word's Font dialog, Advanced, Position (-1584 to 1584 pt in half points, kept in
+ * half-points as `w:position`, schema 17); null or the styles' value puts back the styles'.
+ */
+export function setRunPosition(points: number | null): Command {
+  return (state, dispatch) => {
+    if (points !== null && !(points >= -1584 && points <= 1584)) return false;
+    const half = points === null ? null : Math.round(points * 2);
+    return setRunMark("position", (_existing, inherited, type) =>
+      half === null || inherited.position === half ? null : type.create({ value: half }),
+    )(state, dispatch);
+  };
+}
+
+/** How far the selected text (or the text typed next) is raised, in points, if all the same. */
+export function runPositionAt(state: EditorState): number | null {
+  const half = runValueAt(state, (run) => run.position);
+  return half === null ? null : half / 2;
+}
+
 // ---------- languages (38.2) ----------
 
 /** Primary languages Word writes in `w:eastAsia`. */
@@ -1450,6 +1475,82 @@ const COMPLEX = new Set(
 export function languageScript(tag: string): "value" | "eastAsia" | "bidi" {
   const primary = tag.split("-")[0]?.toLowerCase() ?? "";
   return EAST_ASIAN.has(primary) ? "eastAsia" : COMPLEX.has(primary) ? "bidi" : "value";
+}
+
+// Word's East Asian ranges: the scripts, and the fullwidth and halfwidth forms.
+const EAST_ASIAN_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Yi}\uFF01-\uFF60\uFFE0-\uFFE6]/u;
+const COMPLEX_SCRIPT =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
+
+/**
+ * The `lang` attribute text in `letter`'s script takes: East Asian, complex script (the scripts
+ * of the languages `languageScript` writes in `w:bidi`) or Latin (any other).
+ * @internal
+ */
+export function scriptOf(letter: string): "value" | "eastAsia" | "bidi" {
+  return EAST_ASIAN_SCRIPT.test(letter)
+    ? "eastAsia"
+    : COMPLEX_SCRIPT.test(letter)
+      ? "bidi"
+      : "value";
+}
+
+/**
+ * The script of `text` whose letters are all of one (`scriptOf`); Latin's for mixed text or
+ * none. The view's `lang` for a run (42.8), through `@folijs/core/internal`.
+ */
+export function textScript(text: string): "value" | "eastAsia" | "bidi" {
+  let script: "value" | "eastAsia" | "bidi" | null = null;
+  for (const [letter] of text.matchAll(/\p{L}/gu)) {
+    const own = scriptOf(letter);
+    if (own === "value" || (script && own !== script)) return "value";
+    script = own;
+  }
+  return script ?? "value";
+}
+
+/**
+ * The script the selection's language is read in, as Word's status bar: of the selection's first
+ * letter (in its first paragraph), or of a caret's letter before it (after it at the start).
+ */
+function selectionScript(state: EditorState): "value" | "eastAsia" | "bidi" {
+  const { $from, empty, to } = state.selection;
+  const { parent } = $from;
+  if (!parent.inlineContent) return "value";
+  const at = $from.parentOffset;
+  const end = parent.content.size;
+  if (!empty) {
+    const first = /\p{L}/u.exec(parent.textBetween(at, Math.min(end, at + to - $from.pos)));
+    return scriptOf(first?.[0] ?? "");
+  }
+  // Node by node from the caret, so a long paragraph is not read at each keystroke.
+  const index = $from.index();
+  const cut = $from.textOffset;
+  for (let i = cut ? index : index - 1; i >= 0; i--) {
+    const { text } = parent.child(i);
+    if (!text) continue;
+    const letter = lastLetter(text, i === index ? cut : text.length);
+    if (letter) return scriptOf(letter);
+  }
+  for (let i = index; i < parent.childCount; i++) {
+    const { text } = parent.child(i);
+    const letter = text && /\p{L}/u.exec(i === index ? text.slice(cut) : text);
+    if (letter) return scriptOf(letter[0]);
+  }
+  return "value";
+}
+
+/** The last letter of `text` before `end`, read backwards (a surrogate pair as one). */
+function lastLetter(text: string, end: number): string | undefined {
+  for (let j = end - 1; j >= 0; j--) {
+    const low = text.charCodeAt(j);
+    const start = j > 0 && low >= 0xdc00 && low <= 0xdfff ? j - 1 : j;
+    const character = text.slice(start, j + 1);
+    if (/\p{L}/u.test(character)) return character;
+    j = start;
+  }
+  return undefined;
 }
 
 /** A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`). */
@@ -1480,11 +1581,14 @@ export function setLanguage(tag: string | null): Command {
 }
 
 /**
- * The language of the selected text (or of the text typed next), Latin text's (`w:val`), if all
- * the same; null when they differ or nothing names one.
+ * The language of the selected text (or of the text typed next), if all the same; null when they
+ * differ or nothing names one. As Word's status bar, the language of the script at the caret (of
+ * the selection's first letter): `w:eastAsia` for East Asian text, `w:bidi` for complex script,
+ * else Latin text's (`w:val`, also where the script's own is not set).
  */
 export function languageAt(state: EditorState): string | null {
-  return runValueAt(state, (run) => run.lang.value);
+  const script = selectionScript(state);
+  return runValueAt(state, (run) => run.lang[script] ?? run.lang.value);
 }
 
 /**
@@ -1513,23 +1617,10 @@ export function spellingShown(state: EditorState): boolean {
 /**
  * Shows or hides spelling marks for the document (`settings.hideSpellingErrors`, Word's Hide
  * spelling errors in this document only): a setting of the document, as tracking's switch is (a
- * step other editors receive, kept out of undo). False when it already is so.
+ * step other editors receive, kept out of undo, as Word 16 keeps it). False when it already is so.
  */
 export function setSpellingShown(shown: boolean): Command {
-  const command: Command = (state, dispatch) => {
-    const body = storyBody(state);
-    if (body) return dispatch ? body.run(command) : body.can(command);
-    const context = wordContext(state);
-    if (!context || spellingShown(state) === shown) return false;
-    if (dispatch) {
-      const settings = { ...context.envelope.settings, hideSpellingErrors: !shown };
-      dispatch(
-        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
-      );
-    }
-    return true;
-  };
-  return command;
+  return setSetting("hideSpellingErrors", !shown, (state) => spellingShown(state) === shown, false);
 }
 
 /** Whether the document's words are hyphenated at line ends (Layout ▸ Hyphenation, 38.4). */
@@ -1539,21 +1630,65 @@ export function autoHyphenation(state: EditorState): boolean {
 
 /**
  * Hyphenates the document's words at line ends, or not: Layout ▸ Hyphenation ▸ Automatic or
- * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; a step other editors receive,
- * kept out of undo). The view hyphenates by CSS in each paragraph's language. False when it
- * already is so.
+ * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; one undo step, as in Word 16).
+ * The view hyphenates by CSS in each paragraph's language. False when it already is so.
  */
 export function setAutoHyphenation(on: boolean): Command {
+  return setSetting("autoHyphenation", on, (state) => autoHyphenation(state) === on);
+}
+
+/** The interval of the document's default tab stops, in twips (Word's 720 when it says none). */
+export function defaultTabStop(state: EditorState): number {
+  return wordContext(state)?.envelope.settings?.defaultTabStop ?? 720;
+}
+
+/**
+ * Sets the interval of the document's default tab stops, in twips (Word's Tabs dialog, Default
+ * tab stops: 1 to 31680; `settings.defaultTabStop`, `w:defaultTabStop`, schema 17; one undo
+ * step, as the dialog's OK in Word 16). False when it already is so.
+ */
+export function setDefaultTabStop(twips: number): Command {
+  const valid = Number.isInteger(twips) && twips >= 1 && twips <= 31_680;
+  return setSetting("defaultTabStop", twips, (state) => !valid || defaultTabStop(state) === twips);
+}
+
+/** Whether the document's margins are mirrored (Layout ▸ Margins ▸ Mirrored). */
+export function mirrorMargins(state: EditorState): boolean {
+  return wordContext(state)?.envelope.settings?.mirrorMargins === true;
+}
+
+/**
+ * Mirrors the document's margins, or not: left and right become inside and outside, swapped on
+ * even pages (`settings.mirrorMargins`, Word's `w:mirrorMargins`, schema 17; one undo step, as
+ * in Word 16). False when it already is so.
+ */
+export function setMirrorMargins(on: boolean): Command {
+  return setSetting("mirrorMargins", on, (state) => mirrorMargins(state) === on);
+}
+
+/**
+ * A command setting one of the document's settings to `value` (a step other editors receive),
+ * unless `refused`; kept out of undo when not `undoable`.
+ */
+function setSetting<
+  K extends "hideSpellingErrors" | "autoHyphenation" | "defaultTabStop" | "mirrorMargins",
+>(
+  key: K,
+  value: WordSettingsJSON[K],
+  refused: (state: EditorState) => boolean,
+  undoable = true,
+): Command {
   const command: Command = (state, dispatch) => {
     const body = storyBody(state);
     if (body) return dispatch ? body.run(command) : body.can(command);
     const context = wordContext(state);
-    if (!context || autoHyphenation(state) === on) return false;
+    if (!context || refused(state)) return false;
     if (dispatch) {
-      const settings = { ...context.envelope.settings, autoHyphenation: on };
-      dispatch(
-        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
-      );
+      const tr = setEnvelopeValue(state, state.tr, "settings", {
+        ...context.envelope.settings,
+        [key]: value,
+      });
+      dispatch(undoable ? tr : tr.setMeta("addToHistory", false));
     }
     return true;
   };
@@ -1649,6 +1784,7 @@ const CLEARED = [
   "shading",
   "verticalAlign",
   "characterSpacing",
+  "position",
   "noProof",
 ];
 

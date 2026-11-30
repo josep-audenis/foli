@@ -9,7 +9,7 @@ afterEach(cleanup);
 const doc: FoliDocument = {
   schemaVersion: 15,
   section: {},
-  defaults: { run: [{ type: "lang", attrs: { value: "ca-ES" } }] },
+  defaults: { run: [{ type: "lang", attrs: { value: "ca-ES", eastAsia: "zh-CN" } }] },
   styles: [
     {
       id: "Normal",
@@ -29,6 +29,11 @@ const doc: FoliDocument = {
         content: [
           { type: "text", text: "hello " },
           { type: "text", text: "hola", marks: [{ type: "lang", attrs: { value: "es-ES" } }] },
+          {
+            type: "text",
+            text: " 日本語",
+            marks: [{ type: "lang", attrs: { eastAsia: "ja-JP" } }],
+          },
         ],
       },
     ],
@@ -80,5 +85,31 @@ describe("the selection's language (38.2)", () => {
     });
     expect(languageAt(editor.state)).toBe("en-GB");
     expect(noProofAt(editor.state)).toBe(false);
+  });
+
+  it("shows the language of the script at the caret, as Word's status bar (42.8)", () => {
+    const editor = createEditor({ document: doc });
+    render(
+      <>
+        <FoliToolbar editor={editor} />
+        <FoliStatusBar editor={editor} />
+      </>,
+    );
+    act(() => {
+      editor.select(14);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Japanese (Japan)" }));
+    const dialog = screen.getByRole("dialog", { name: "Language" });
+    const list = within(dialog).getByRole("listbox", { name: "Mark selected text as:" });
+    expect((list as HTMLSelectElement).value).toBe("ja-JP");
+    // Another East Asian language takes its place.
+    fireEvent.change(list, { target: { value: "ko-KR" } });
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Korean (South Korea)" })).toBeTruthy();
+    // Latin text before it keeps its own.
+    act(() => {
+      editor.select(10);
+    });
+    expect(screen.getByRole("button", { name: "Spanish (Spain)" })).toBeTruthy();
   });
 });

@@ -305,6 +305,7 @@ export const ca: CompleteLocale = {
     "Do not copy": "No copiar",
     "Don't add space between paragraphs of the same style":
       "No afegeixis espai entre paràgrafs del mateix estil",
+    "Don't hyphenate": "No facis la partició de mots",
     "Dot dash": "Punt i guió",
     "Dot-dash": "Punt i guió",
     "Dot-dot-dash": "Punt, punt i guió",

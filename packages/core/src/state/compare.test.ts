@@ -141,14 +141,25 @@ describe("compareDocuments", () => {
   });
 
   it("deletes and inserts a table whose columns differ, a paragraph between them", () => {
-    const a = doc(p("x"), table(["a", "b"]), p("y"));
-    const result = compare(a, doc(p("x"), table(["a", "b", "c"]), p("y")));
+    const result = roundTrips(
+      doc(p("x"), table(["a", "b"]), p("y")),
+      doc(p("x"), table(["a", "b", "c"]), p("y")),
+    );
     expect(changes(result).map((c) => c.kind)).toContain("rowDeletion");
     expect(changes(result).map((c) => c.kind)).toContain("rowInsertion");
-    expect(resolved(result, false)).toEqual(body(a));
-    expect(resolved(result, true)).toEqual(
-      body(doc(p("x"), p(""), table(["a", "b", "c"]), p("y"))),
-    );
+    // At the start, and nested in a cell.
+    roundTrips(doc(table(["a", "b"]), p("y")), doc(table(["a"]), p("y")));
+    const nested = (inner: NodeJSON): NodeJSON => ({
+      type: "table",
+      attrs: { grid: [4000] },
+      content: [{ type: "tableRow", content: [{ type: "tableCell", content: [inner, p("")] }] }],
+    });
+    roundTrips(doc(nested(table(["a", "b"])), p("y")), doc(nested(table(["a", "b", "c"])), p("y")));
+  });
+
+  it("removes what an empty document's comparison inserted, many paragraphs, on reject", () => {
+    roundTrips(doc(p("")), doc(p("One."), p("Two."), table(["c"]), p("Three.")));
+    roundTrips(doc(p("A.")), doc(p("A."), p("B."), p("C.")));
   });
 
   it("records formatting: a run's and a paragraph's", () => {

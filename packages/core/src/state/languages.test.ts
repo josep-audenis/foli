@@ -3,7 +3,7 @@ import type { MarkJSON, NodeJSON } from "../model/index.js";
 import { createDocument, type FoliDocument, parseDocument } from "../v3/document.js";
 import { createEditor } from "./editor.js";
 import { insertDate, updateFields } from "./fieldupdate.js";
-import { undo } from "./history.js";
+import { redo, undo } from "./history.js";
 import { setDifferentEvenPages } from "./sections.js";
 import {
   autoHyphenation,
@@ -15,6 +15,7 @@ import {
   setNoProof,
   setSpellingShown,
   spellingShown,
+  textScript,
 } from "./wordformat.js";
 
 const text = (value: string, marks?: MarkJSON[]): NodeJSON =>
@@ -88,6 +89,76 @@ describe("Set Proofing Language (38.2)", () => {
       ["cd", []],
       ["e", [lang({ value: "de-DE" })]],
     ]);
+  });
+
+  it("reads the language of the script at the caret, as Word's status bar (42.8)", () => {
+    // "Hi 日本 مرحبا!": Latin, East Asian, complex script; the defaults give each its own.
+    const editor = editorOf([
+      text("Hi "),
+      text("日本 ", [lang({ eastAsia: "ja-JP" })]),
+      text("مرحبا!"),
+    ]);
+    editor.select(3);
+    expect(languageAt(editor.state)).toBe("en-GB");
+    editor.select(5);
+    expect(languageAt(editor.state)).toBe("ja-JP");
+    // After the space: the letter before the caret still names it.
+    editor.select(7);
+    expect(languageAt(editor.state)).toBe("ja-JP");
+    editor.select(13);
+    expect(languageAt(editor.state)).toBe("ar-SA");
+    // At the start: the letter after it.
+    editor.select(1);
+    expect(languageAt(editor.state)).toBe("en-GB");
+    // A selection: its first letter's script, over all its text.
+    editor.select(4, 6);
+    expect(languageAt(editor.state)).toBe("ja-JP");
+    editor.select(4, 10);
+    expect(languageAt(editor.state)).toBeNull();
+    editor.select(1, 6);
+    expect(languageAt(editor.state)).toBe("en-GB");
+    // Picked in the dialog: written for its script, read back there.
+    editor.select(4, 6);
+    editor.run(setLanguage("zh-TW"));
+    expect(languageAt(editor.state)).toBe("zh-TW");
+    // A script with no language of its own takes Latin text's.
+    const plain = createEditor({ document: createDocument() });
+    plain.run(setLanguage("fr-FR"));
+    plain.commands.insertText("中文");
+    expect(languageAt(plain.state)).toBe("fr-FR");
+    // A run's script, for the view's `lang`: one script throughout, else Latin text's.
+    expect(textScript("日本語、です。")).toBe("eastAsia");
+    expect(textScript("שלום 123")).toBe("bidi");
+    expect(textScript("Hi 日本")).toBe("value");
+    expect(textScript("日本 مرحبا")).toBe("value");
+    expect(textScript(" 12 ")).toBe("value");
+    // Word's East Asian ranges: fullwidth forms, Bopomofo, Yi.
+    expect(textScript("ＡＢＣ！")).toBe("eastAsia");
+    expect(textScript("ㄅㄆㄇ")).toBe("eastAsia");
+    expect(textScript("ꀀꀁ")).toBe("eastAsia");
+    expect(textScript("￥")).toBe("value"); // no letter
+    expect(textScript("Ａ ￥")).toBe("eastAsia");
+  });
+
+  it("writes a Latin language picked for East Asian text in w:val, still showing its own (42.8)", () => {
+    const editor = editorOf([text("日本", [lang({ eastAsia: "ja-JP" })])]);
+    editor.select(1, 3);
+    editor.run(setLanguage("fr-FR"));
+    expect(runs(editor)).toEqual([["日本", [lang({ eastAsia: "ja-JP", value: "fr-FR" })]]]);
+    // As Word: the slot is the tag's script's, the status bar the text's.
+    expect(languageAt(editor.state)).toBe("ja-JP");
+  });
+
+  it("reads a caret's script near it, not across a long paragraph (42.8)", () => {
+    const long = "a".repeat(200_000);
+    const editor = editorOf([text(long), text("日本", [lang({ eastAsia: "ja-JP" })])]);
+    editor.select(long.length + 3);
+    const start = performance.now();
+    for (let i = 0; i < 1000; i++) expect(languageAt(editor.state)).toBe("ja-JP");
+    // Reading the paragraph each time took ~22 ms a call.
+    expect(performance.now() - start).toBeLessThan(2000);
+    editor.select(long.length + 1);
+    expect(languageAt(editor.state)).toBe("en-GB");
   });
 
   it("turns Do not check spelling on and off, off over a style that turns it on", () => {
@@ -201,14 +272,17 @@ describe("spelling marks for the document (38.3)", () => {
 });
 
 describe("hyphenation for the document (38.4)", () => {
-  it("turns Word's automatic hyphenation on and off, kept out of undo (schema 15)", () => {
+  it("turns Word's automatic hyphenation on and off, one undo step as in Word (schema 15)", () => {
     const editor = createEditor({ document: createDocument() });
     expect(autoHyphenation(editor.state)).toBe(false);
     expect(editor.run(setAutoHyphenation(false))).toBe(false);
     expect(editor.run(setAutoHyphenation(true))).toBe(true);
     expect(autoHyphenation(editor.state)).toBe(true);
     expect(editor.getDocument().schemaVersion).toBe(15);
-    expect(editor.run(undo)).toBe(false);
+    expect(editor.run(undo)).toBe(true);
+    expect(autoHyphenation(editor.state)).toBe(false);
+    expect(editor.run(redo)).toBe(true);
+    expect(autoHyphenation(editor.state)).toBe(true);
     editor.run(setAutoHyphenation(false));
     expect(editor.getDocument().settings).toEqual({ autoHyphenation: false });
     expect(() => parseDocument({ ...editor.getDocument(), schemaVersion: 14 })).toThrow(

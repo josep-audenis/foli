@@ -226,8 +226,19 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   differently from Word; a style's whole-table conditional format (`wholeTable`) is kept
   and exported but not applied; where Word lets a table style's paragraph properties win over
   the Normal style's, Foli uses Normal's.
-- Cell borders (36.5): a cell's text direction is written (`w:textDirection`) but drawn
-  horizontal; diagonal borders are drawn from the cell's own, not a table style's. The pen's
+- A cell's text direction (36.5, drawn since 42.10): top to bottom (`tbRl`, `tbRlV`) and
+  bottom to top (`btLr`) are drawn so, from the cell's own `w:textDirection` (not a table
+  style's), in the editing view and in `renderDocument`, print and `exportPdf`; `lrTbV` and
+  `tbLrV` (East Asian text turned, which Word's dialog does not set) are drawn horizontal. The
+  row grows to the text's length, wrapped into more lines at the page's text height (the
+  document's last section's; Word also wraps it at an exact row height, Foli does not); a row
+  with vertical text breaks across pages only between rows, in both renderers; a paragraph's
+  own alignment does not move it along a row taller than it. In vertical text the arrows and
+  Shift+arrows are the browser's (no cell selection grows from there by Shift+arrows): in
+  Chromium they follow the text; Firefox moves backwards for the arrow along bottom-to-top
+  text; WebKit leaves the cell for the arrow along the text. Typing and clicking to place the
+  caret are as elsewhere.
+- Cell borders (36.5): diagonal borders are drawn from the cell's own, not a table style's. The pen's
   colors are Word's standard ones and Automatic (no theme colors or More Colors…), and its line
   styles nine of Word's; the pen is the page's (every editor's toolbar shares it, as Word's is
   the application's). The Border Painter paints with a mouse press near a cell's edge (not by
@@ -498,8 +509,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 ## Tracked changes and comments
 
 - While tracking, an edit that would delete or insert content Foli keeps verbatim (an opaque
-  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files but not
-  recorded: moving text records a deletion and an insertion.
+  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files; the
+  Outline view's Move Up and Move Down record a move as Word does (`w:moveFrom`/`w:moveTo` and
+  their ranges, both ends accepted or rejected together; Word 16 shows one Moved From and one
+  Moved To), except a heading moved with a table under it, recorded as a deletion and an insertion
+  (a table row's insertion or deletion cannot be part of a move). Other ways of moving text (drag
+  and drop, cut and paste) record a deletion and an insertion. A field inside moved text is
+  written with its characters in one run: Word then lists one more, empty, deletion beside the
+  move, and accepting or rejecting gives Word's text.
 - Your own inserted paragraph, deleted whole while tracking, goes without a trace, at the end of
   the document or of a cell too, except as the last after a table (a table cannot end the
   document or a cell) or when it holds someone else's text: it stays then, and accepting keeps
@@ -862,14 +879,17 @@ Details in the [package README](../packages/docx/README.md).
 - Zoom is CSS `zoom`: a picture's resize handles and a header or footer edited at a zoom other
   than 100% are not checked by hand yet. A device sending page-mode wheel deltas barely zooms.
 - The status bar has no line count, and no proofing icon (Word's book that opens the Editor
-  pane); language names (there and in the Language dialog) are in English, whatever the
-  components' messages. The Language dialog has no Detect language automatically and no Set As
-  Default, and offers 63 languages and the selection's (Word lists every one Windows knows).
-  The status bar and the dialog show Latin text's language (`w:val`) also for East Asian or
-  complex-script text (Word shows the language of the script at the caret), and the dialog
-  cannot take an East Asian or complex-script language off again (pick another of its script).
-  HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
-  each move.
+  pane). The Language dialog has no Detect language automatically and no Set As Default, and
+  offers 63 languages and the selection's (Word lists every one Windows knows). A language is
+  set where Word writes it for its script, so the dialog cannot take an East Asian or
+  complex-script language off again (pick another of its script): French picked for Japanese
+  text is written in `w:val` and the status bar goes on showing Japanese, as Word's. The script
+  is read from the letter alone: a run's `w:hint` (kept, not followed: `eastAsia` does not send
+  shared letters to the East Asian slot) and `w:rtl`/`w:cs` (not modeled) are not. The
+  editor's `lang` for text mixing scripts in one run (formatted alike) is Latin text's: a run
+  wholly East Asian or complex script says its own (42.8). HTML and Markdown export write no
+  `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted
+  again at each move.
 - Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
   grammar, no custom dictionary of the document. Chromium checks text in the languages the user
   set in the browser, whatever its `lang`; Firefox in the dictionary that matches `lang` when
@@ -883,9 +903,10 @@ Details in the [package README](../packages/docx/README.md).
   `createDocument`'s) is hyphenated in the page's own `lang` in the editor (an app's
   `<html lang="en">`) but not in `exportPdf`, whose page names none: there its pages can differ
   from the editor's. Word's Manual hyphenation and Hyphenation Options (`w:hyphenationZone`,
-  `w:consecutiveHyphenLimit`, `w:doNotHyphenateCaps`, kept as the file has them) are not offered,
-  and a paragraph's Don't hyphenate (`w:suppressAutoHyphens`) is kept but not followed. Headers,
-  footers and notes are not hyphenated in the read-only pages.
+  `w:consecutiveHyphenLimit`, `w:doNotHyphenateCaps`, kept as the file has them) are not offered.
+  A paragraph's Don't hyphenate (`w:suppressAutoHyphens`, 42.3) is followed by CSS `hyphens:
+  manual`: an optional hyphen in it still breaks a line.
+  Headers, footers and notes are not hyphenated in the read-only pages.
 - AutoFormat As You Type (38.5, `autoFormat()`) does the rules in [keyboard.md](keyboard.md)
   only: no ordinals (1st), fractions (1/2), hyperlinks from typed addresses, bold and italic from
   `*` and `_`, automatic numbered styles or tables from `+---+`, and none of Word's AutoCorrect
@@ -916,14 +937,16 @@ Details in the [package README](../packages/docx/README.md).
   show), nor on a comment-only toolbar.
 - Paragraphs with different special indents (first line on one, hanging on another, or the same
   kind by different amounts) show Special blank: pick First line or Hanging to set By for all.
-- The Font dialog has no Scale box (the model has no `w:w`), no Position (raised or lowered by
-  points, `w:position`), no kerning and no OpenType features; Font color and Underline color
+- The Font dialog has no Scale box (the model has no `w:w`), no Position yet (raised or lowered
+  by points: `w:position` is modeled, read, written and drawn since 42.3, set by
+  `setRunPosition`; the box is task 42.6), no kerning and no OpenType features; Font color and Underline color
   list Automatic, the theme's colors and Word's standard ones (no shades, no custom picker:
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
   paragraph marks, which Foli keeps (`markFormat`) but does not set from the dialog.
-- The Layout tab's Margins menu has no Mirrored preset (Foli does not keep `w:mirrorMargins` in
-  the model) and no Last Custom Setting; Orientation swaps the page's sides but leaves the
+- The Layout tab's Margins menu has no Mirrored preset yet (`w:mirrorMargins` is in the model
+  since 42.3, `setMirrorMargins`, but the pages do not mirror the margins: task 42.5) and no
+  Last Custom Setting; Orientation swaps the page's sides but leaves the
   margins as they are (Word turns them with the page); Size checks an entry within a millimetre of its paper. Breaks has Remove
   section break, which Word's has not, for the Section menu it replaces in the ribbon.
 - The default unit comes from `navigator.language`, not from the operating system's
@@ -931,11 +954,12 @@ Details in the [package README](../packages/docx/README.md).
   Indent boxes show centimetres until the page runs in the browser.
 - Tab stops set in the Tabs dialog are kept and saved, but the pages lay text out with the
   default stops every half inch (custom stops are not drawn yet, see architecture.md). The
-  dialog has no Default tab stops box: Foli keeps `w:defaultTabStop` in the settings part as the
-  file has it. Paragraphs with different stops show none in the list (Set and Clear All still
+  dialog has no Default tab stops box: `w:defaultTabStop` is in the model since 42.3
+  (`settings.defaultTabStop`, `setDefaultTabStop`) but the pages still put the default stops
+  every half inch (task 42.4). Paragraphs with different stops show none in the list (Set and Clear All still
   work on each).
-- The Paragraph dialog has no Mirror indents, no automatic space before or after (Auto), no
-  Don't hyphenate or the Asian Typography tab.
+- The Paragraph dialog has no Mirror indents, no automatic space before or after (Auto) and no
+  Asian Typography tab.
 
 ## The ruler (Phase 31)
 
@@ -1108,8 +1132,9 @@ Details in the [package README](../packages/docx/README.md).
   "Figure", an empty table of contents' text) stay English. No right-to-left language is shipped.
 - KeyTips of translated tabs and items come from the translation's letters, not localized Word's
   own (Word's Spanish has its own fixed letters).
-- The ribbon's collapsed groups show no KeyTip of their own; their items' letters show once
-  opened (as the More panel's). A change of width closes an open group.
+- A collapsed group's KeyTip is one letter its tab's items leave free, not Word's two-letter
+  "Z…" ones: a tab whose items take all 35 leaves its collapsed groups none (their items'
+  letters still press them, unseen). A change of width closes an open group.
 - The keyboard shortcuts' help: Ctrl+/ needs / unshifted on the layout (Ctrl+Num / works
   everywhere); F1 is the editor's only with `wordKeymap()`.
 - `editor.dirty` counts undoing back to the saved state as a change, as Word does; a document
@@ -1123,11 +1148,23 @@ Details in the [package README](../packages/docx/README.md).
   notes, comments, styles, numbering and section setups are the revised document's, unmarked.
   Word's options are fixed at its defaults (word level, formatting on); moves are a deletion
   and an insertion; a table's, row's or cell's properties, a section break and the paragraph
-  mark's own formatting are not compared. A table whose number of columns changed is deleted
-  and inserted whole, with an inserted empty paragraph between them (Word's tables cannot
-  touch) that stays when accepted. Deleted content keeps the original's style ids and list
-  numbering ids, read in the revised document's definitions; its bookmarks, comment anchors and
-  content controls' ends are dropped. Blocks Foli keeps verbatim (an opaque block) are the
-  revised one's, unmarked. A formatting change is recorded where the run's properties differ,
-  even when the text looks the same (Word compares the formatting shown). Beyond the bounds,
+  mark's own formatting are not compared, so Reject All does not bring back the original's
+  section breaks, paragraph mark formatting or table, row and cell properties. A table whose
+  number of columns changed is deleted and inserted whole, with a paragraph between them (Word's
+  tables cannot touch) that accepting and rejecting remove. Deleted content keeps the original's
+  style ids, read in the revised document's definitions, and its list numbering where the
+  revised document has that list (else it is shown unnumbered); its bookmarks, comment anchors
+  and content controls (inline and around blocks) are dropped (not restored by Reject All;
+  Word keeps a control whose content it accepts away). The original's notes,
+  text boxes and pictures it refers to are kept under keys of their own when the revised
+  document uses the same key; such a picture's bytes are asked for on export
+  (`ExportOptions.resource`), the revised package not holding them. A picture is compared by its
+  key and properties, not its bytes. Blocks Foli keeps verbatim (an opaque or foreign block)
+  cannot be recorded as changed: one only in the original is left out, unmarked, one only in
+  the revised is kept, unmarked. A formatting change is recorded where the run's properties
+  differ, even when the text looks the same (Word compares the formatting shown). Accepting all
+  where a content control showing its placeholder was inserted whole shows the placeholder again
+  with its own formatting. A content control only in the revised document has its content
+  marked inserted, but Word keeps the control itself when rejecting (it records no control's
+  insertion): Word's Reject All leaves it empty, showing its placeholder. Beyond the bounds,
   large changed regions show as deleted and inserted whole rather than word by word.

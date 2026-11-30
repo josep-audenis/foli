@@ -302,6 +302,9 @@ export function runProperties(rPr: XmlElement | undefined, context: Context): Ma
           mark({ type: "characterSpacing", attrs: { value: integer(val) } }, el.name, context),
         );
         break;
+      case "position":
+        marks.push(mark({ type: "position", attrs: { value: integer(val) } }, el.name, context));
+        break;
       case "rPrChange": {
         const { id, author, date } = revisionOf(el);
         // In canonical form, as the editor records it (attributes left at their defaults out).
@@ -352,7 +355,9 @@ function paragraphRevision(rPr: XmlElement | undefined): Record<string, unknown>
     const el = elements(rPr).find((e) => locals.some((local) => isW(e, local)));
     if (!el) return undefined;
     const { id, author, date } = revisionOf(el);
-    return id === undefined ? undefined : compact({ id, author, date: date ?? undefined });
+    // A move's name is the content's (`paragraph` sets it): "move" until then.
+    const move = el.local.startsWith("move") ? "move" : undefined;
+    return id === undefined ? undefined : compact({ id, author, date: date ?? undefined, move });
   };
   return compact({ insertion: pick("ins", "moveTo"), deletion: pick("del", "moveFrom") });
 }
@@ -447,6 +452,7 @@ export function paragraphProperties(
     ["pageBreakBefore", "pageBreakBefore"],
     ["contextualSpacing", "contextualSpacing"],
     ["suppressLineNumbers", "suppressLineNumbers"],
+    ["suppressAutoHyphens", "suppressAutoHyphens"],
   ] as const) {
     set(name, toggleProperty(at(local)), local);
   }
