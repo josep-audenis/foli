@@ -5436,7 +5436,7 @@ against a 675 ms baseline (layout 93.3 and 182.8 ms, typing 9.8 and 18.1 ms, Ent
 (31d35cf, a temporary worktree, removed) on the same machine right after, alternating, median of
 three: 1434 against 1432 ms: the machine, not Phase 39. Baseline not changed; a quiet machine's
 run is still owed. Not done: comparing a version with the document as tracked changes (Foli has
-no document compare); KeyTips of collapsed groups' buttons; the view's few strings and what
+no document compare); KeyTips of collapsed groups' buttons (built in 42.15); the view's few strings and what
 commands write into the document stay English.
 ## Phase 40 — Charts and SmartArt shown · L → next minor
 
@@ -5575,7 +5575,11 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   versions compared with the open document (39.4's missing half). · M
 - [ ] 42.14 A line holding an inline object as tall as Word's (object plus the font's descent;
   a line of objects alone not shorter): corpus 14's pages as Word's. · M
-- [ ] 42.15 KeyTips for a collapsed group's buttons. · S
+- [x] 42.15 KeyTips for a collapsed group's buttons. · S
+  Built: a collapsed group's button takes a letter its tab's items leave free (theirs unchanged);
+  pressing it opens the group with its items' letters only, one of them runs it; Escape steps
+  back (group's letters, its button's, the tabs'). `ribbon.test.tsx`; `ribbon-fit.spec.ts`
+  (Table Design at 1280 px, three engines, axe).
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
 

@@ -798,8 +798,9 @@ own width changes (a box showing a longer value, a font that loads late).
   arrow keys open it on their way through its items and close it on their way out, Escape in it
   closes it (the focus on its button), a press outside closes it, and so does a command run
   from it; on its button Enter, Space or ArrowDown open it on its first item and Left and Right
-  go past it; a KeyTip of one of its items opens it first (its items show no letters while it is
-  closed, as More's). The toolbar's tab stop stays on an item that shows. Groups under More are
+  go past it. Its button has a KeyTip of its own, a letter its tab's items leave free: it opens
+  the group with its items' letters only (as they are with it open), one of which presses its
+  item; Escape closes it, its button's letter showing again (42.15). The toolbar's tab stop stays on an item that shows. Groups under More are
   shown whole. A change of width measures again and closes an open group. Every tab of
   `wordRibbonTabs` fits at 1280, 1440 and 1920 px, in English and in German (the longest
   shipped translation).

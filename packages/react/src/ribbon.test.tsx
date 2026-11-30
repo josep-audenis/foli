@@ -519,6 +519,65 @@ describe("wordRibbonTabs", () => {
       expect(fold.getAttribute("aria-expanded")).toBe("false");
     });
 
+    it("gives a collapsed group a KeyTip that opens it on its items' letters (42.15)", () => {
+      widths((large, folds) => 500 + 40 * large - 100 * folds);
+      const ran: string[] = [];
+      const run = (key: string, label: string) => ({
+        ...big(key, label),
+        // Dry-run (no dispatch) to draw it enabled: only a run counts.
+        command: (_state: unknown, dispatch?: unknown) => {
+          if (dispatch) ran.push(key);
+          return true;
+        },
+      });
+      const editor = createEditor({ document: word });
+      render(
+        <FoliToolbar
+          editor={editor}
+          tabs={[
+            {
+              key: "t",
+              label: "T",
+              items: [
+                { label: "One", items: [run("a", "A")] },
+                { label: "Two", items: [run("b", "B"), run("c", "C")] },
+              ],
+            },
+          ]}
+          overflow="menu"
+        />,
+      );
+      const fold = screen.getByRole("button", { name: "Two" });
+      const key = (k: string) => fireEvent.keyDown(document.body, { key: k });
+      fireEvent.keyDown(document.body, { key: "Alt", altKey: true });
+      fireEvent.keyUp(document.body, { key: "Alt" });
+      key("t");
+      // A, B and C are the items'; the group takes T, the first free letter of its name.
+      key("t");
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+      // Only the open group's letters work: A is outside it.
+      key("a");
+      expect(ran).toEqual([]);
+      // Escape steps back: the group closes, its button's letter works again.
+      key("Escape");
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      key("t");
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+      key("c");
+      expect(ran).toEqual(["c"]);
+      // Escape twice from the group: back to the tabs' letters (T shows the tab again).
+      fireEvent.keyDown(document.body, { key: "Alt", altKey: true });
+      fireEvent.keyUp(document.body, { key: "Alt" });
+      key("t");
+      key("t");
+      key("Escape");
+      key("Escape");
+      key("t");
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      key("t");
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+    });
+
     it("keeps a group open when folding it does not narrow the row", () => {
       widths((large) => 500 + 40 * large);
       const editor = createEditor({ document: word });

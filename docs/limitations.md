@@ -1108,8 +1108,9 @@ Details in the [package README](../packages/docx/README.md).
   "Figure", an empty table of contents' text) stay English. No right-to-left language is shipped.
 - KeyTips of translated tabs and items come from the translation's letters, not localized Word's
   own (Word's Spanish has its own fixed letters).
-- The ribbon's collapsed groups show no KeyTip of their own; their items' letters show once
-  opened (as the More panel's). A change of width closes an open group.
+- A collapsed group's KeyTip is one letter its tab's items leave free, not Word's two-letter
+  "Z…" ones: a tab whose items take all 35 leaves its collapsed groups none (their items'
+  letters still press them, unseen). A change of width closes an open group.
 - The keyboard shortcuts' help: Ctrl+/ needs / unshifted on the layout (Ctrl+Num / works
   everywhere); F1 is the editor's only with `wordKeymap()`.
 - `editor.dirty` counts undoing back to the saved state as a change, as Word does; a document

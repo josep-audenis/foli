@@ -5119,8 +5119,9 @@ export function FoliToolbar({
       ribbons.splice(ribbons.indexOf(owner), 1);
     };
   }, [hasRibbon]);
-  // KeyTips: none, the tabs', or the shown tab's items'.
-  const [tips, setTips] = useState<null | "tabs" | "items">(null);
+  // KeyTips: none, the tabs', the shown tab's items' (and its collapsed groups'), or those of the
+  // collapsed group open (Word's).
+  const [tips, setTips] = useState<null | "tabs" | "items" | "group">(null);
   const withFile = !!backstage;
   // Word's letters are its English names': a translated name gives its own (39.1), as Word's
   // KeyTips in another language follow its names.
@@ -5138,15 +5139,21 @@ export function FoliToolbar({
       : [];
   const fileTip = withFile ? (headTips[0] ?? "") : "";
   const tabTips = withFile ? headTips.slice(1) : headTips;
-  const itemTips =
-    tips === "items"
-      ? keyTipsFor(
-          items.map((i) => ({
+  /** The collapsed groups' buttons in the row, by group. */
+  const foldedGroups = groups.flatMap((group, g) => (folded(g) ? [g] : []));
+  // A collapsed group's letter is one its items leave free: theirs stay as when it is open.
+  const allItemTips =
+    tips === "items" || tips === "group"
+      ? keyTipsFor([
+          ...items.map((i) => ({
             tip: wordTip(i.text ?? i.label, i.keyTip),
             name: trLabel(i.text ?? i.label),
           })),
-        )
+          ...foldedGroups.map((g) => ({ name: trLabel(groups[g]?.label ?? "") })),
+        ])
       : [];
+  const itemTips = allItemTips.slice(0, items.length);
+  const groupTips = allItemTips.slice(items.length);
   /** What the keys see, as rendered last. */
   const tipsNow = useRef({
     tips,
@@ -5154,6 +5161,10 @@ export function FoliToolbar({
     fileTip,
     tabTips,
     itemTips,
+    groupTips,
+    foldedGroups,
+    openGroup,
+    groupOf,
     tabs,
     firstInMore,
     moreOpen,
@@ -5170,6 +5181,10 @@ export function FoliToolbar({
     fileTip,
     tabTips,
     itemTips,
+    groupTips,
+    foldedGroups,
+    openGroup,
+    groupOf,
     tabs,
     firstInMore,
     moreOpen,
@@ -5231,7 +5246,15 @@ export function FoliToolbar({
       if (key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        setTips(now.tips === "items" ? "tabs" : null);
+        // From a collapsed group's letters: the group closes, its button's letter shows again.
+        if (now.tips === "group") {
+          const box = groupBoxes.current[now.openGroup ?? -1];
+          if (box?.contains(document.activeElement)) {
+            box.querySelector<HTMLElement>(".foli-toolbar-collapse")?.focus();
+          }
+          setOpenGroup(null);
+        }
+        setTips(now.tips === "group" ? "items" : now.tips === "items" ? "tabs" : null);
         return;
       }
       if (!plain || !/^[A-Z0-9]$/.test(key)) {
@@ -5254,8 +5277,15 @@ export function FoliToolbar({
         setTips("items");
         return;
       }
+      const fold = now.tips === "items" ? now.foldedGroups[now.groupTips.indexOf(key)] : undefined;
+      if (fold !== undefined) {
+        setMoreOpen(false);
+        setOpenGroup(fold);
+        setTips("group");
+        return;
+      }
       const index = now.itemTips.indexOf(key);
-      if (index < 0) return;
+      if (index < 0 || (now.tips === "group" && now.groupOf(index) !== now.openGroup)) return;
       setTips(null);
       press(index);
     };
@@ -5286,6 +5316,10 @@ export function FoliToolbar({
   useEffect(() => {
     if (disabled) setTips(null);
   }, [disabled]);
+  // The group whose letters show closed another way (a press, a new width): its tab's letters.
+  useEffect(() => {
+    if (tips === "group" && openGroup === null) setTips("items");
+  }, [tips, openGroup]);
   // The letters over the tabs and items they press (positions read after layout).
   const [badges, setBadges] = useState<{ tip: string; x: number; y: number }[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: placed again whenever they show.
@@ -5308,7 +5342,21 @@ export function FoliToolbar({
             ...place(fileButton.current, fileTip),
             ...tabTips.flatMap((tip, n) => place(tabButtons.current[n], tip)),
           ]
-        : itemTips.flatMap((tip, i) => place(buttons.current[i], tip)),
+        : tips === "group"
+          ? itemTips.flatMap((tip, i) =>
+              groupOf(i) === openGroup ? place(buttons.current[i], tip) : [],
+            )
+          : [
+              ...itemTips.flatMap((tip, i) => place(buttons.current[i], tip)),
+              ...groupTips.flatMap((tip, n) =>
+                place(
+                  groupBoxes.current[foldedGroups[n] as number]?.querySelector<HTMLElement>(
+                    ".foli-toolbar-collapse",
+                  ),
+                  tip,
+                ),
+              ),
+            ],
     );
   }, [tips, tab?.key, floating, items, fit, small, folds, openGroup]);
   // With tabs, a ribbon: the tab list and the selected tab's panel, which holds the toolbar.
