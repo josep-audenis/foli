@@ -3606,7 +3606,8 @@ export declare function selectedTextBox(state: EditorState): Node | null;
  * what the transaction changed (`trackTransaction`). The ranges its steps replaced are compared
  * before and after; each becomes a tracked deletion of the old content followed by a tracked
  * insertion of the new, and the steps that move nothing (marks, attributes, comments) are
- * replayed on top. Undo and redo, transactions kept out of history and those with the
+ * replayed on top. A transaction with the `trackedMove` meta records its deletion and insertion
+ * as one move (Word's `w:moveFrom`, `w:moveTo`), under one new name. Undo and redo, transactions kept out of history and those with the
  * `untracked` meta (accepting and rejecting changes) are not tracked.
  */
 import { type Command, type EditorState, type Transaction } from "./state.js";

@@ -1452,8 +1452,9 @@ export function languageScript(tag: string): "value" | "eastAsia" | "bidi" {
   return EAST_ASIAN.has(primary) ? "eastAsia" : COMPLEX.has(primary) ? "bidi" : "value";
 }
 
+// Word's East Asian ranges: the scripts, and the fullwidth and halfwidth forms.
 const EAST_ASIAN_SCRIPT =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Yi}\uFF01-\uFF60\uFFE0-\uFFE6]/u;
 const COMPLEX_SCRIPT =
   /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
 
@@ -1498,8 +1499,33 @@ function selectionScript(state: EditorState): "value" | "eastAsia" | "bidi" {
     const first = /\p{L}/u.exec(parent.textBetween(at, Math.min(end, at + to - $from.pos)));
     return scriptOf(first?.[0] ?? "");
   }
-  const before = [...parent.textBetween(0, at).matchAll(/\p{L}/gu)].pop()?.[0];
-  return scriptOf(before ?? /\p{L}/u.exec(parent.textBetween(at, end))?.[0] ?? "");
+  // Node by node from the caret, so a long paragraph is not read at each keystroke.
+  const index = $from.index();
+  const cut = $from.textOffset;
+  for (let i = cut ? index : index - 1; i >= 0; i--) {
+    const { text } = parent.child(i);
+    if (!text) continue;
+    const letter = lastLetter(text, i === index ? cut : text.length);
+    if (letter) return scriptOf(letter);
+  }
+  for (let i = index; i < parent.childCount; i++) {
+    const { text } = parent.child(i);
+    const letter = text && /\p{L}/u.exec(i === index ? text.slice(cut) : text);
+    if (letter) return scriptOf(letter[0]);
+  }
+  return "value";
+}
+
+/** The last letter of `text` before `end`, read backwards (a surrogate pair as one). */
+function lastLetter(text: string, end: number): string | undefined {
+  for (let j = end - 1; j >= 0; j--) {
+    const low = text.charCodeAt(j);
+    const start = j > 0 && low >= 0xdc00 && low <= 0xdfff ? j - 1 : j;
+    const character = text.slice(start, j + 1);
+    if (/\p{L}/u.test(character)) return character;
+    j = start;
+  }
+  return undefined;
 }
 
 /** A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`). */

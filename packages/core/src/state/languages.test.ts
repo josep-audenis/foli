@@ -132,6 +132,33 @@ describe("Set Proofing Language (38.2)", () => {
     expect(textScript("Hi 日本")).toBe("value");
     expect(textScript("日本 مرحبا")).toBe("value");
     expect(textScript(" 12 ")).toBe("value");
+    // Word's East Asian ranges: fullwidth forms, Bopomofo, Yi.
+    expect(textScript("ＡＢＣ！")).toBe("eastAsia");
+    expect(textScript("ㄅㄆㄇ")).toBe("eastAsia");
+    expect(textScript("ꀀꀁ")).toBe("eastAsia");
+    expect(textScript("￥")).toBe("value"); // no letter
+    expect(textScript("Ａ ￥")).toBe("eastAsia");
+  });
+
+  it("writes a Latin language picked for East Asian text in w:val, still showing its own (42.8)", () => {
+    const editor = editorOf([text("日本", [lang({ eastAsia: "ja-JP" })])]);
+    editor.select(1, 3);
+    editor.run(setLanguage("fr-FR"));
+    expect(runs(editor)).toEqual([["日本", [lang({ eastAsia: "ja-JP", value: "fr-FR" })]]]);
+    // As Word: the slot is the tag's script's, the status bar the text's.
+    expect(languageAt(editor.state)).toBe("ja-JP");
+  });
+
+  it("reads a caret's script near it, not across a long paragraph (42.8)", () => {
+    const long = "a".repeat(200_000);
+    const editor = editorOf([text(long), text("日本", [lang({ eastAsia: "ja-JP" })])]);
+    editor.select(long.length + 3);
+    const start = performance.now();
+    for (let i = 0; i < 1000; i++) expect(languageAt(editor.state)).toBe("ja-JP");
+    // Reading the paragraph each time took ~22 ms a call.
+    expect(performance.now() - start).toBeLessThan(2000);
+    editor.select(long.length + 1);
+    expect(languageAt(editor.state)).toBe("en-GB");
   });
 
   it("turns Do not check spelling on and off, off over a style that turns it on", () => {

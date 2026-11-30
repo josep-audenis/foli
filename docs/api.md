@@ -903,7 +903,7 @@ block after a heading among them up to the next heading of its level or above, p
 neighbour: a heading of the first one's level with what that holds, else one block; Word moves
 an expanded heading alone, here it always takes what it holds; not across a section's end, not
 parting a comment's, bookmark's or field's range, nothing into or out of a field's result or a
-block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws). `outlineItems`
+block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion or it holds a table). `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 
@@ -1174,7 +1174,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   script (`languageScript(tag)`: `w:val` for Latin text, `w:eastAsia`, `w:bidi`), none where
   the styles give it, null puts the styles' back; `languageAt(state)` (null when it differs; as
   Word's status bar, the language of the script at the caret or of the selection's first letter:
-  `w:eastAsia` for East Asian text, `w:bidi` for complex script, else `w:val`, 42.8); `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
+  `w:eastAsia` for East Asian text, `w:bidi` for complex script, else `w:val`, 42.8);
+  `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
   Spelling (38.3): `spellingShown(state)` and `setSpellingShown(shown)` show or hide spelling
   marks for the document (`settings.hideSpellingErrors`, Word's Hide spelling errors in this
   document only; a step other editors receive, kept out of undo, as tracking's switch); the view

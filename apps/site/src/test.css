@@ -728,3 +728,45 @@ body.try {
   flex-direction: column;
   min-height: 0;
 }
+
+/*
+ * Print: the pages only, a sheet each (the view's print rules). Anything printed beside them
+ * adds sheets, and the window-filling heights and scrolling would clip them to one screen.
+ */
+@media print {
+  .try-bar,
+  .try-result,
+  .try-versions,
+  .try-viewing,
+  .try-status,
+  .try-loading {
+    display: none;
+  }
+
+  html:has(body.try),
+  body.try,
+  #try,
+  .try-app,
+  .try-main {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .try-app .foli-editor-body {
+    overflow: visible;
+  }
+
+  .try-app .foli-canvas {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .try-app .foli-content {
+    display: block;
+  }
+
+  .try-canvas {
+    animation: none;
+  }
+}

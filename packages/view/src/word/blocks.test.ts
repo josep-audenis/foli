@@ -373,6 +373,18 @@ describe("renderBlocks: runs", () => {
     expect(japanese?.lang).toBe("ja-JP");
     expect(hebrew?.lang).toBe("he-IL");
     expect(mixed?.lang).toBe("es-ES");
+    // Kept XML's runs (a content control, a text box) too; a script's non-tag falls back.
+    const [sdt] = render([
+      {
+        type: "opaqueBlock",
+        attrs: {
+          xml: `<w:sdt><w:sdtContent><w:p><w:r><w:rPr><w:lang w:val="es-ES" w:eastAsia="ja-JP"/></w:rPr><w:t>日本</w:t></w:r><w:r><w:rPr><w:lang w:val="es-ES" w:eastAsia="x-none"/></w:rPr><w:t>中文</w:t></w:r></w:p></w:sdtContent></w:sdt>`,
+        },
+      },
+    ]);
+    const [kept, none] = [...(sdt?.element.querySelectorAll("p span") ?? [])];
+    expect((kept as HTMLElement | undefined)?.lang).toBe("ja-JP");
+    expect((none as HTMLElement | undefined)?.lang).toBe("es-ES");
   });
 
   it("raises superscripts without growing the line, hides hidden text, shades", () => {

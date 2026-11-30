@@ -935,12 +935,15 @@ export function styleLanguage(element: HTMLElement, run: RunFormat, text?: strin
  * or `w:bidi` for text wholly in one, else Latin text's), when it is a BCP 47 tag (not `x-none` or
  * an older file's hexadecimal LCID).
  * shortcut: mixed-script text takes the Latin language (no span per character); split runs by
- * script if a screen reader or spell-checker needs it.
+ * script if a screen reader or spell-checker needs it. The editor judges each piece of a run
+ * (cut at decorations), `renderBlocks` the whole run, so the two can differ on a mixed run.
  */
 function domLanguage(run: RunFormat, text = ""): string | undefined {
-  const tag = (text && run.lang[textScript(text)]) || run.lang.value;
-  return tag && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(tag) ? tag : undefined;
+  const own = text ? run.lang[textScript(text)] : null;
+  return [own, run.lang.value].find((tag) => tag && BCP47.test(tag)) ?? undefined;
 }
+
+const BCP47 = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
 
 /**
  * Paragraph properties as inline CSS on `element` (spacing is the flow's).
@@ -1668,7 +1671,12 @@ function opaqueParagraph(
     const text = opaqueText(r);
     const formatted = resolver.run(run, runMarks(child(r, "rPr")));
     const span = doc.createElement("span");
-    styleRun(span, formatted, lineHeight(paragraph, formatted, ratio(fontStack(latin(formatted)))));
+    styleRun(
+      span,
+      formatted,
+      lineHeight(paragraph, formatted, ratio(fontStack(latin(formatted)))),
+      text,
+    );
     span.textContent = text;
     element.append(span);
   }
@@ -1703,6 +1711,17 @@ function runMarks(rPr: Element | undefined): MarkJSON[] {
   if (size > 0) marks.push({ type: "fontSize", attrs: { value: size } });
   const highlight = childValue(rPr, "highlight");
   if (highlight) marks.push({ type: "highlight", attrs: { value: highlight } });
+  // Each script's language, for the run's `lang` (42.8).
+  const lang: Record<string, string> = {};
+  for (const [slot, attribute] of [
+    ["value", "val"],
+    ["eastAsia", "eastAsia"],
+    ["bidi", "bidi"],
+  ] as const) {
+    const tag = childValue(rPr, "lang", attribute);
+    if (tag) lang[slot] = tag;
+  }
+  if (Object.keys(lang).length) marks.push({ type: "lang", attrs: lang });
   return marks;
 }
 

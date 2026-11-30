@@ -498,8 +498,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 ## Tracked changes and comments
 
 - While tracking, an edit that would delete or insert content Foli keeps verbatim (an opaque
-  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files but not
-  recorded: moving text records a deletion and an insertion.
+  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files; the
+  Outline view's Move Up and Move Down record a move as Word does (`w:moveFrom`/`w:moveTo` and
+  their ranges, both ends accepted or rejected together; Word 16 shows one Moved From and one
+  Moved To), except a heading moved with a table under it, recorded as a deletion and an insertion
+  (a table row's insertion or deletion cannot be part of a move). Other ways of moving text (drag
+  and drop, cut and paste) record a deletion and an insertion. A field inside moved text is
+  written with its characters in one run: Word then lists one more, empty, deletion beside the
+  move, and accepting or rejecting gives Word's text.
 - Your own inserted paragraph, deleted whole while tracking, goes without a trace, at the end of
   the document or of a cell too, except as the last after a table (a table cannot end the
   document or a cell) or when it holds someone else's text: it stays then, and accepting keeps
@@ -865,10 +871,14 @@ Details in the [package README](../packages/docx/README.md).
   pane). The Language dialog has no Detect language automatically and no Set As Default, and
   offers 63 languages and the selection's (Word lists every one Windows knows). A language is
   set where Word writes it for its script, so the dialog cannot take an East Asian or
-  complex-script language off again (pick another of its script). The editor's `lang` for text
-  mixing scripts in one run (formatted alike) is Latin text's: a run wholly East Asian or
-  complex script says its own (42.8). HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
-  each move.
+  complex-script language off again (pick another of its script): French picked for Japanese
+  text is written in `w:val` and the status bar goes on showing Japanese, as Word's. The script
+  is read from the letter alone: a run's `w:hint` (kept, not followed: `eastAsia` does not send
+  shared letters to the East Asian slot) and `w:rtl`/`w:cs` (not modeled) are not. The
+  editor's `lang` for text mixing scripts in one run (formatted alike) is Latin text's: a run
+  wholly East Asian or complex script says its own (42.8). HTML and Markdown export write no
+  `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted
+  again at each move.
 - Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
   grammar, no custom dictionary of the document. Chromium checks text in the languages the user
   set in the browser, whatever its `lang`; Firefox in the dictionary that matches `lang` when

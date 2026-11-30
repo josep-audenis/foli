@@ -5235,7 +5235,7 @@ run again alone: load). `pnpm bench --engines chromium` (2026-11-28, after #378,
 ranges (layout 91.9 and 181.5 ms against 118.4 and 228.1); find 16.2–16.5 ms; the new 50 sections
 with 3 remote 50.5 ms layout, 72.4 ms reflow (no baseline). Baseline not changed; a quiet
 machine's run is still owed. Not done: Word's Draft view (Web Layout is the one flow), the
-outline's tracked moves as Word's moveFrom/moveTo (delete and insert), equations' linear form in
+outline's tracked moves as Word's moveFrom/moveTo (delete and insert; done in 42.9), equations' linear form in
 exports.
 ## Phase 38 — Proofing, language and AutoFormat · M → next minor
 
@@ -5546,8 +5546,21 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 ### Tasks
 
 - [ ] 42.1 This plan. · S
-- [ ] 42.2 `pdf.spec.ts` 04 and 08 (failing on `main` since Phase 30): the editor's print gives
+- [x] 42.2 `pdf.spec.ts` 04 and 08 (failing on `main` since Phase 30): the editor's print gives
   the pages `exportPdf` gives (no blank landscape page first, none after). · S
+  Built: the cause was the playground's, not the view's: its Print preview pane (`#print`, 37.2)
+  was hidden in print only when it held the preview, so empty it printed as an empty box before
+  the pages. Where sections differ in size the pages are named pages, and Chromium gave that box
+  a sheet of its own at the unnamed `@page`'s size (the last section's: landscape for 04 and 08).
+  `edit.html`'s print rule now hides the pane, empty too, and the rest of its chrome (what
+  `pdf.spec.ts` injected before), so a real print gives the pages only. The site's try page had
+  no print rules at all (04 printed 3 sheets, the title bar on a landscape one and the pages
+  clipped to the window, or 6 with its canvas padding): `test.css` hides its bars and cards and
+  lifts the window's heights, scrolling and padding in print. styling.md ("Print") says an empty
+  pane before the pages adds a sheet and a window-filling layout clips them. The print rules
+  (`print.ts`) are unchanged: the editor's and `exportPdf`'s are the same. `pdf.spec.ts` (21 in
+  Chromium), the site's `print.spec.ts` (04 and 08: a sheet per page at its size, Chromium),
+  `print.spec.ts`, `print-preview.spec.ts`, `backstage.spec.ts`, `try.spec.ts` in three engines.
 - [ ] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
   document's default tab stop (`w:defaultTabStop`), mirrored margins (`w:mirrorMargins`) and a
   run's raised or lowered position (`w:position`) modeled, read, written, adopted from a ≤16
@@ -5575,8 +5588,19 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   takes a script's language off only by picking another of it, as the tag goes where Word
   writes it. `languages.test.ts` (core), `blocks.test.ts` (view), `languages.test.tsx` and
   `locale.test.tsx` (react), `proofing.spec.ts` (three engines, axe).
-- [ ] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
+- [x] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
   deletion and an insertion. · S
+  Built: `moveOutlineItem` while tracking sets the `trackedMove` meta and the rebuilt transaction
+  names both ends one move (`move` and a random number, as Word, unused in the document or its
+  kept ranges) on the text's marks and the paragraph marks (`revision.insertion.move`,
+  `.deletion.move`: schema 17's); one's own insertion moved records nothing, nor does a move
+  holding a table (rows have no move); a move mark is not extended by other edits. Accepting or
+  rejecting either end resolves the whole move (its runs in every paragraph) and removes its
+  ranges kept as read. @folijs/docx writes a moved paragraph mark as `w:moveFrom`/`w:moveTo`; a
+  move without ranges of its own gets `w:move…RangeStart` in its first paragraph and
+  `w:move…RangeEnd` after its last, between blocks, as Word writes them; ranges between blocks
+  name moves on import. Checked in Word 16: one Moved From and one Moved To, one Accept clears
+  both. `outline.test.ts`, `review.test.ts`.
 - [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
 - [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a

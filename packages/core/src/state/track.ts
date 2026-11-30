@@ -8,7 +8,8 @@
  * what the transaction changed (`trackTransaction`). The ranges its steps replaced are compared
  * before and after; each becomes a tracked deletion of the old content followed by a tracked
  * insertion of the new, and the steps that move nothing (marks, attributes, comments) are
- * replayed on top. Undo and redo, transactions kept out of history and those with the
+ * replayed on top. A transaction with the `trackedMove` meta records its deletion and insertion
+ * as one move (Word's `w:moveFrom`, `w:moveTo`), under one new name. Undo and redo, transactions kept out of history and those with the
  * `untracked` meta (accepting and rejecting changes) are not tracked.
  */
 
@@ -86,6 +87,36 @@ export const revisionFloor = "revisionFloor";
  */
 export const trackedDeletes = "trackedDeletes";
 
+/**
+ * @internal On a transaction (true): what it deletes and inserts is one move, recorded as Word's
+ * `w:moveFrom` and `w:moveTo` under one new name (the outline's Move Up and Down).
+ */
+export const trackedMove = "trackedMove";
+
+/**
+ * A move name neither a change of `doc` nor a range kept as read has: "move" and a random number,
+ * as Word names them (two editors moving at once do not pick the same).
+ */
+function freshMoveName(doc: Node): string {
+  const used = new Set<unknown>();
+  doc.descendants((node) => {
+    for (const mark of node.marks) used.add(mark.attrs.move);
+    const revision = node.attrs.revision as ParagraphRevision | null | undefined;
+    used.add(revision?.insertion?.move);
+    used.add(revision?.deletion?.move);
+    if (typeof node.attrs.xml === "string")
+      for (const [, name] of node.attrs.xml.matchAll(
+        /RangeStart\b[^>]*?\s(?:\w+:)?name="([^"]*)"/g,
+      ))
+        used.add(name);
+    return true;
+  });
+  for (;;) {
+    const name = `move${100_000_000 + Math.floor(Math.random() * 900_000_000)}`;
+    if (!used.has(name)) return name;
+  }
+}
+
 /** Inline nodes a tracked change does not mark: they stand between runs in Word. */
 const MARKERS = new Set([
   "bookmarkStart",
@@ -126,6 +157,8 @@ interface Revision {
   id: number;
   author: string;
   date: string;
+  /** A paragraph mark moved (`w:moveFrom`, `w:moveTo`): the move's name. */
+  move?: string;
 }
 interface ParagraphRevision {
   insertion?: Revision;
@@ -368,6 +401,7 @@ function rebuild(
     );
     return lastId;
   };
+  const move = tr.getMeta(trackedMove) ? freshMoveName(state.doc) : null;
   const at = (x: At, assoc: number) => out.mapping.slice(x.step).map(x.pos, assoc);
   const here = (pos: number): At => ({ pos, step: out.steps.length });
   const pending: { at: At; kind: "insertion" | "deletion"; revision: Revision }[] = [];
@@ -384,7 +418,14 @@ function rebuild(
     for (const node of [doc.resolve(from).nodeBefore, doc.resolve(to).nodeAfter]) {
       const mark = node && type.isInSet(node.marks);
       const other = type === insertion ? deletion : insertion;
-      if (mark && mark.attrs.author === author && !other.isInSet(node.marks)) return mark;
+      // Not another move's (nor a move's for an edit that moves nothing).
+      if (
+        mark &&
+        mark.attrs.author === author &&
+        (mark.attrs.move ?? null) === move &&
+        !other.isInSet(node.marks)
+      )
+        return mark;
     }
     return undefined;
   };
@@ -392,7 +433,13 @@ function rebuild(
     id: mark.attrs.id as number,
     author,
     date: (mark.attrs.date as string | null) ?? date,
+    ...(mark.attrs.move ? { move: mark.attrs.move as string } : {}),
   });
+  /** A row's (`w:trPr` has no move): the mark's id, author and date. */
+  const rowRevisionOf = (mark: Mark): Revision => {
+    const { move: _, ...revision } = revisionOf(mark);
+    return revision;
+  };
 
   /** Whether all a paragraph holds is `author`'s own insertion (or no text at all). */
   const ownContent = (node: Node): boolean => {
@@ -410,7 +457,8 @@ function rebuild(
     const startStep = out.steps.length;
     let mark: Mark | undefined;
     const markOf = () =>
-      (mark ??= adjacent(deletion, from, to) ?? deletion.create({ id: newId(), author, date }));
+      (mark ??=
+        adjacent(deletion, from, to) ?? deletion.create({ id: newId(), author, date, move }));
     const real: [number, number][] = [];
     const marked: [number, number][] = [];
     /** Whole rows deleted: recorded as the rows' deletion. */
@@ -518,7 +566,7 @@ function rebuild(
     for (const [s, e] of joined(marked)) out.addMark(s, e, markOf());
     for (const { pos, node } of rows) {
       const revision = (node.attrs.revision as ParagraphRevision | null) ?? {};
-      const deleted = revisionOf(markOf());
+      const deleted = rowRevisionOf(markOf());
       out.step(
         new NodeMarkupStep(
           pos,
@@ -583,7 +631,8 @@ function rebuild(
     const pos = end.pos;
     if (slice.size && !emptyBlock) {
       const host = out.doc.resolve(pos).parent;
-      const mark = adjacent(insertion, pos, pos) ?? insertion.create({ id: newId(), author, date });
+      const mark =
+        adjacent(insertion, pos, pos) ?? insertion.create({ id: newId(), author, date, move });
       const content = markFragment(slice.content, mark, insertion, deletion);
       out.replace(pos, pos, new Slice(content, slice.openStart, slice.openEnd));
       inserted = here(pos);
@@ -608,7 +657,7 @@ function rebuild(
           new NodeMarkupStep(
             p,
             row.type,
-            { ...row.attrs, revision: { ...revision, insertion: revisionOf(mark) } },
+            { ...row.attrs, revision: { ...revision, insertion: rowRevisionOf(mark) } },
             row.marks,
           ),
         );
