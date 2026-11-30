@@ -932,7 +932,9 @@ the document held that the format cannot, empty when nothing was left out.
   start and a letter or roman type; numbers no list can show, "1.2" or "(a)", as the paragraph's
   text), tables (header rows, `colspan`, `rowspan`), links (not unsafe ones) and bookmarks,
   bold, italic, underline, strikethrough, superscript, subscript, highlight, line breaks
-  (a page break is one, and reported), pictures, footnotes and endnotes after the text. `title` sets the `<title>` (default:
+  (a page break is one, and reported), pictures, footnotes and endnotes after the text,
+  languages (42.7: `lang` on `html` the document's, on a paragraph or run its own where it
+  differs, a run wholly East Asian or complex script its script's). `title` sets the `<title>` (default:
   the first heading); `changes: "shown"` writes tracked changes as `ins` and `del`.
 - `exportMarkdown(document, options?: ExportOptions): ExportResult`: CommonMark with GitHub's
   tables, strikethrough and footnotes, no raw HTML. Headings, paragraphs, bullet and decimal
@@ -1188,9 +1190,10 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Foli's.
   Hyphenation (38.4): `autoHyphenation(state)` and `setAutoHyphenation(on)` (Layout ▸
   Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; one
-  undo step, as in Word 16, since 42.3): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
+  undo step, as in Word 16, since 42.3): the view's host and `renderDocument`'s blocks, headers,
+  footers and notes (42.7) get CSS `hyphens: auto`, so words
   break in each paragraph's language where the browser has its dictionary, and the pages are
-  laid out with it (`exportPdf` too, for text whose language the document names).
+  laid out with it (`exportPdf` too; text with no language in its `lang` option's).
   Schema 17 (42.3, ADR-0023): `setParagraphFlags({ suppressAutoHyphens })` (Don't hyphenate:
   the paragraph is not hyphenated when the document is; the Paragraph dialog's Line and Page
   Breaks tab has it); `setRunPosition(points | null)` and `runPositionAt(state)` (the Font
@@ -1491,9 +1494,11 @@ with its rule, `header`, `allowBreak`; the selected columns' `columnWidth` in th
 row's cells and a table width in twips following, not while tracking; the selected cells'
 `cellWidth`, `verticalAlign`, `cellMargins`, `wrapText`; one undo step, tracked as formatting
 changes; a value the selected rows or cells differ in reads `undefined`; `wrapping` says whether
-the table floats), `autoFitTable("contents" | "window" | "fixed")` (Word's AutoFit, 36.4: no
-preferred widths and an autofit layout; 100 % of the text width, each cell its share in percent; or
-the columns' widths kept in twips, the layout fixed), `distributeColumns` and
+the table floats), `autoFitTable("contents" | "window" | "fixed", widths?)` (Word's AutoFit, 36.4: no
+preferred widths and an autofit layout, with `widths` the grid set to them, twips per column,
+which the view's `storyView.fitColumns(tablePos)` measures from the content, 42.11; 100 % of the
+text width, each cell its share in percent; or the columns' widths kept in twips, the layout
+fixed), `distributeColumns` and
 `distributeRows(heights)` (the selected columns or rows, all for a caret, evened out; rows at
 least their average drawn height, which the view's `storyView.rowHeights(tablePos)` measures),
 `setRowHeight(tablePos, row, twips)` and `resizeTable(tablePos, width, heights?)` (what dragging a
@@ -1917,7 +1922,10 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   (null when the browser cannot show it); `textWidthEmu(state)`: the widest a picture is
   inserted, in EMU (the last section's text width: shortcut, not the caret's section);
   `EMU_PER_PX` (9525). For an app's own picture insert, as the toolbar's dialog does it.
-- `renderDocument(document, container, { review?, resource?, fieldCodes?, extensions? }): DocumentPages` (`extensions`: custom nodes and marks drawn with their views, 19.3; a read-only view, no
+- `renderDocument(document, container, { review?, resource?, fieldCodes?, extensions?, lang? }): DocumentPages` (`extensions`: custom nodes and marks drawn with their views, 19.3; `lang`, 42.7:
+  the language of text the document gives none, written as `container`'s `lang` while the pages
+  are shown unless it has one, the document's default language first; left out, the web page's;
+  a read-only view, no
   editor; `RenderDocumentOptions`): lays a schema v3 document out on
   pages (`.foli-word-page`, `WORD_PAGE_CLASS`) appended to `container`, formatted as Word
   formats it. `review`: `"markup"` (default: insertions underlined, deletions struck through,
@@ -2204,7 +2212,9 @@ version (since 1.0.0). Details: the
 - `ExportPdfOptions`: `page` (a `PdfPage`), `resources(key, resource)` (a picture's image:
   `{ data, contentType }`, as a `.docx` package part is, an image `data:` URL, `null` for its
   box, `undefined` for the resource's own `data:` URL; a web URL prints the box), `review`
-  (`"markup"`, the default; `"simple"`; `"final"`), `styles` (CSS added first, such as
+  (`"markup"`, the default; `"simple"`; `"final"`), `lang` (42.7: the language, `en-US`, of
+  text the document gives none, which Chromium hyphenates in; default the page's
+  `navigator.language`; the document's default language comes first), `styles` (CSS added first, such as
   `@font-face` rules with `data:` URLs; every face declared is loaded before the layout),
   `extensions` (a script of the app's run in the page first, setting
   `globalThis.foliPdfExtensions` to its extensions: custom nodes and marks print with their views;

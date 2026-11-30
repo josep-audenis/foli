@@ -16,13 +16,13 @@ import {
 import {
   CUSTOM_TYPE,
   foreignTextOf,
+  htmlLang,
   type ListMarker,
   type ParagraphFormat,
   Resolver,
   type RunFormat,
   resolvedCommentIds,
   SYMBOL_BULLETS,
-  textScript,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
 import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
@@ -932,31 +932,18 @@ export function hyphenate(element: HTMLElement, on: boolean): void {
  * The language of `element`'s text (`lang`, 38.1), so the browser spell-checks and hyphenates
  * it and a screen reader speaks it in it, and `spellcheck="false"` for text not checked. A
  * paragraph takes its style's, not its mark's: the pilcrow's alone are Word's paragraph mark's.
- * A run's `text` wholly East Asian or complex script takes that script's language (42.8).
+ * A run's `text` wholly East Asian or complex script takes that script's language (42.8,
+ * `htmlLang`): the editor judges each piece of a run (cut at decorations), `renderBlocks` the
+ * whole run, so the two can differ on a mixed run.
  * @internal
  */
 export function styleLanguage(element: HTMLElement, run: RunFormat, text?: string): void {
-  const lang = domLanguage(run, text);
+  const lang = htmlLang(run.lang, text);
   if (lang) element.lang = lang;
   else element.removeAttribute("lang");
   if (run.noProof) element.setAttribute("spellcheck", "false");
   else element.removeAttribute("spellcheck");
 }
-
-/**
- * The language a run's text is in for the DOM's `lang`: its `w:lang` for its script (`w:eastAsia`
- * or `w:bidi` for text wholly in one, else Latin text's), when it is a BCP 47 tag (not `x-none` or
- * an older file's hexadecimal LCID).
- * shortcut: mixed-script text takes the Latin language (no span per character); split runs by
- * script if a screen reader or spell-checker needs it. The editor judges each piece of a run
- * (cut at decorations), `renderBlocks` the whole run, so the two can differ on a mixed run.
- */
-function domLanguage(run: RunFormat, text = ""): string | undefined {
-  const own = text ? run.lang[textScript(text)] : null;
-  return [own, run.lang.value].find((tag) => tag && BCP47.test(tag)) ?? undefined;
-}
-
-const BCP47 = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
 
 /**
  * Paragraph properties as inline CSS on `element` (spacing is the flow's).

@@ -32,7 +32,8 @@ const TYPES: Readonly<Record<string, string>> = {
  * their alignment, lists (`ul`, `ol` with their start and letter or roman type), tables (header
  * rows, merged cells), links and bookmarks, bold, italic, underline, strikethrough, superscript,
  * subscript and highlight, line breaks, pictures (`picture` gives their URLs),
- * footnotes and endnotes after the text, and comments and tracked changes as `options` asks.
+ * footnotes and endnotes after the text, comments and tracked changes as `options` asks, and
+ * languages (`lang`: the document's on `html`, a paragraph's or run's own where it differs).
  * `dropped` lists what the document held that the page cannot. No DOM.
  */
 export function exportHtml(document: FoliDocument, options: HtmlExportOptions = {}): ExportResult {
@@ -66,6 +67,7 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
         if (look.underline) html = `<u>${html}</u>`;
         if (look.italic) html = `<em>${html}</em>`;
         if (look.bold) html = `<strong>${html}</strong>`;
+        if (piece.lang) html = `<span lang="${escapeHtml(piece.lang)}">${html}</span>`;
         return changed(html, piece.change);
       }
       case "tab":
@@ -95,7 +97,7 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
     const tag = p.heading ? `h${p.heading}` : "p";
     const style = p.align ? ` style="text-align: ${p.align}"` : "";
     const number = p.number ? `${escapeHtml(p.number)} ` : "";
-    return `<${tag}${style}>${prefix}${number}${inline(p.content)}</${tag}>`;
+    return `<${tag}${langAttr(p)}${style}>${prefix}${number}${inline(p.content)}</${tag}>`;
   };
 
   const tableHtml = (t: Table): string => {
@@ -151,14 +153,14 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
         // A number that does not follow (a list restarting, another list's) is the item's own.
         const value = item.ordered && item.value !== same.value + 1 ? ` value="${item.value}"` : "";
         same.value = item.value;
-        out.push(`</li><li${value}>${content}`);
+        out.push(`</li><li${langAttr(block)}${value}>${content}`);
         continue;
       }
       // A list further in (or the first): its start and number type as Word's.
       const type = item.ordered && TYPES[item.format] ? ` type="${TYPES[item.format]}"` : "";
       const start = item.ordered && item.value !== 1 ? ` start="${item.value}"` : "";
       lists.push({ indent: item.indent, tag, format: item.format, value: item.value });
-      out.push(`<${tag}${type}${start}><li>${content}`);
+      out.push(`<${tag}${type}${start}><li${langAttr(block)}>${content}`);
     }
     close(0);
     return out.join("\n");
@@ -194,7 +196,7 @@ export function exportHtml(document: FoliDocument, options: HtmlExportOptions = 
   const body = blocks(walked.blocks);
   const title = options.title ?? firstHeading(walked.blocks) ?? "";
   const content = `<!DOCTYPE html>
-<html>
+<html${langAttr(walked)}>
 <head>
 <meta charset="utf-8">
 <title>${escapeHtml(title)}</title>
@@ -206,6 +208,9 @@ ${body}${notes("footnote")}${notes("endnote")}${comments}
 `;
   return { content, dropped: dropped(lost) };
 }
+
+const langAttr = (of: { lang?: string | null }) =>
+  of.lang ? ` lang="${escapeHtml(of.lang)}"` : "";
 
 const changed = (html: string, change: Change) =>
   change === "insertion"

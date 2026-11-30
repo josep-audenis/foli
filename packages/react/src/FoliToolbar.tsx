@@ -1936,6 +1936,34 @@ function distributeRowsActions(body: Editor): readonly Action[] {
   ];
 }
 
+/**
+ * Table Layout ▸ AutoFit (36.4). Contents fits the columns to their text as the body's view
+ * measures it (42.11); without one (a nested table, headless) the grid stays as it is.
+ */
+function autoFitActions(body: Editor): readonly Action[] {
+  return [
+    {
+      key: "autoFitContents",
+      label: "AutoFit Contents",
+      command: (state, dispatch) => {
+        const $at =
+          state.selection instanceof CellSelection
+            ? state.selection.$anchor
+            : state.selection.$from;
+        let depth = $at.depth;
+        while (depth > 0 && $at.node(depth).type.name !== "table") depth--;
+        const widths =
+          dispatch && depth === 1 && state.doc === body.state.doc
+            ? body.storyView?.fitColumns?.($at.before(depth))
+            : null;
+        return autoFitTable("contents", widths)(state, dispatch);
+      },
+    },
+    { key: "autoFitWindow", label: "AutoFit Window", command: autoFitTable("window") },
+    { key: "autoFitFixed", label: "Fixed Column Width", command: autoFitTable("fixed") },
+  ];
+}
+
 /** Insert ▸ Text Box (33.3): a new box, the caret in it. */
 function textBoxActions(body: Editor): readonly Action[] {
   return [
@@ -2746,11 +2774,7 @@ const RIBBON_ITEMS: readonly Item[] = [
     label: "AutoFit",
     text: "AutoFit",
     enabled: canFormatTable,
-    actions: [
-      { key: "autoFitContents", label: "AutoFit Contents", command: autoFitTable("contents") },
-      { key: "autoFitWindow", label: "AutoFit Window", command: autoFitTable("window") },
-      { key: "autoFitFixed", label: "Fixed Column Width", command: autoFitTable("fixed") },
-    ],
+    actions: autoFitActions,
   },
   bodyEntry(textBoxActions, "textBox", {
     key: "textBox",
