@@ -4690,9 +4690,7 @@ export function FoliToolbar({
               : current,
           );
           setNoteDialog((current) =>
-            current && (replaced || transactions.some((tr) => tr.docChanged))
-              ? null
-              : current,
+            current && (replaced || transactions.some((tr) => tr.docChanged)) ? null : current,
           );
           // The control properties dialog is for the control it opened on.
           setControlDialog((current) =>
