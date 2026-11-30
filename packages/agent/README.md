@@ -232,14 +232,48 @@ session.setCells("b9", [{ row: 2, column: 2, text: "4.00" }]);
 session.setTableStyle("b9", "Light List"); // session.tableStyles() lists them; null: none
 session.shadeCells("b9", "D9E2F3", { row: 1 }); // a row, a column, a cell, or the table
 session.setHeaderRows("b9", 1);
+// Table Properties and Style Options, in points: the table's, its rows' and cells' (43.5)
+session.setTableProperties("b9", { width: "80%", alignment: "center", bandedRows: false });
+session.setTableProperties("b9", { rowHeight: 18, verticalAlign: "center" }, { row: 1 });
+session.setCellBorders("b9", { sides: "outside", style: "double", width: 1.5 }); // or "none"
 ```
+
+`setTableProperties` takes `width`, `alignment`, `indent`, `cellSpacing`, `margins`,
+`autoResize` and the style options (`headerRow`, `totalRow`, `bandedRows`, `firstColumn`,
+`lastColumn`, `bandedColumns`) of the table; `rowHeight` (at least, or `{ exactly }`; the same
+on several rows is Word's Distribute Rows) and `allowBreak` of rows; `cellWidth`,
+`verticalAlign`, `cellMargins`, `wrapText` and `textDirection` of cells. Each is tracked as Word
+tracks it (`w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`), as are borders; `setCellBorders`
+draws the edges named even where they are drawn already (Word's menu would take them off).
 
 An operation of several edits (rows, cells, a new table) is all or nothing: one that is
 refused partway takes back what it did. In a vertical merge, a new row's cell the merge goes on
 through takes no text (give `""`: the text is the merge's top cell's); a row whose every cell is
 merged, and a merge's first row without the rows it covers, are refused.
-Adding or deleting columns, merging or splitting cells and column widths are not offered yet:
-Word cannot track them. The `edit_table` tool says so, with what to do instead.
+
+Inserting and deleting columns, merging and splitting cells, column widths, Distribute Columns
+and AutoFit are changes Word does not track as revisions a review can reject (Word 16 marks no
+inserted or deleted cell; it records a column's width only as the grid's, which Foli does not
+model yet). They are refused unless the session is `untracked` (ADR-0024), and then listed:
+
+```ts
+session.insertColumns("b9", 2, 1, "after"); // count, where
+session.deleteColumns("b9", 3, 1); // from column 3, count
+session.mergeCells("b9", [
+  { row: 1, column: 1 },
+  { row: 1, column: 2 },
+]); // first and last
+session.splitCell("b9", 1, 1); // a merged cell back into its grid's cells
+session.setColumnWidth("b9", 1, 100); // points; the table widens or narrows
+session.autoFitTable("b9", "contents"); // or "window", "fixed"; "distribute": Distribute Columns
+// { ok: true, untracked: ["the columns inserted in table b9"], text: "…" }
+```
+
+Each call is one undo step. Merging or splitting over rows inserted or deleted as tracked
+changes is refused: accept or reject them first. The table keeps its handle; its cells' blocks
+get new ones. AutoFit `contents` takes the table's
+and its cells' widths off, as Word does: the columns fit their text when Word or Foli's view
+next lays the table out (a session measures no text, so until then they keep their widths).
 
 ## Templates
 
