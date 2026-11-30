@@ -239,11 +239,13 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Core and agent raised in 42.13 (135.2 and 116.1 kB; 136.0 and 117.0 allowed): document compare
  * (`compareDocuments`: the diff, its bounds, the comparison built as tracked changes).
  * Core raised again with 42.12 merged after 42.13 (136.9 kB; 138.0 allowed): both together.
+ * View, React and pdf's renderer raised in 42.14 (179.9, 326.2 and 131.8 kB; 182.0, 328.0 and
+ * 134.0 allowed): inline pictures set in their lines as Word sets them, settled after layout.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
-  { name: "@folijs/view", entry: dist("view"), budget: 184_320 },
-  { name: "@folijs/react", entry: dist("react"), budget: 333_824 },
+  { name: "@folijs/view", entry: dist("view"), budget: 186_368 },
+  { name: "@folijs/react", entry: dist("react"), budget: 335_872 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
@@ -262,7 +264,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 135_168,
+    budget: 137_216,
   },
 ];
 
