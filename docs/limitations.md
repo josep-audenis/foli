@@ -300,7 +300,10 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   (40.3): its shapes through Phase 34's shapes and their text wrapped in their boxes; no shadows,
   glow, 3-D or transparency (a box filled at 90% is drawn solid), and a graphic whose file has
   no cached drawing (some producers write none) is a placeholder. Resized, SmartArt's cached
-  drawing is stretched to its box, where Word lays it out anew. A line holding an
+  drawing is stretched to its box, where Word lays it out anew. Its text is wrapped as Foli
+  measures it (justified text is drawn left-aligned, a bullet sits before the text rather than at
+  Word's hanging indent, in the shape's font), 20 000 characters at most per graphic; without alt
+  text it is named for screen readers by its shapes' words. A line holding an
   inline chart (with text or a space) is about 2 pt taller than Word's (its half-leading below
   the chart, as for an inline picture): in the corpus's 14, four rows of charts push the page
   break's paragraph to a page of its own. Word 2016's newer charts (waterfall, treemap…,

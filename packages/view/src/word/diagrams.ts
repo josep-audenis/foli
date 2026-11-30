@@ -58,53 +58,97 @@ const el = (doc: Document, name: string, attrs: Record<string, string | number> 
 /** A line of a paragraph: its pieces (a run's words), each with its run's look. */
 type Piece = { text: string; run: Run; width: number };
 
-/** A paragraph's runs broken into lines no wider than `width` px (a word longer is its own). */
+const blank = (text: string) => /^[^\S\n]+$/.test(text);
+
+/**
+ * A paragraph's runs broken into lines no wider than `width` px: at spaces and line breaks, a word
+ * kept whole across its runs, and a word wider than the line broken at its characters (as Word
+ * does). Spaces ending a line do not count.
+ */
 function lines(paragraph: Paragraph, width: number, font: string | undefined): Piece[][] {
   const out: Piece[][] = [[]];
   let used = 0;
-  const words: { text: string; run: Run }[] = [];
-  for (const run of paragraph.runs)
-    for (const part of run.text.split(/(\s+|\n)/)) if (part) words.push({ text: part, run });
-  for (const word of words) {
+  const sizeOf = (run: Run) => ((run.size ?? 1800) / 100) * PX_PER_PT;
+  const piece = (text: string, run: Run): Piece => ({
+    text,
+    run,
+    width: measure(text, sizeOf(run), font, run.bold),
+  });
+  const trim = () => {
     const line = out[out.length - 1] as Piece[];
-    if (word.text === "\n") {
-      out.push([]);
-      used = 0;
-      continue;
-    }
-    const size = ((word.run.size ?? 1800) / 100) * PX_PER_PT;
-    const w = measure(word.text, size, font, word.run.bold);
-    if (/^\s+$/.test(word.text)) {
-      if (line.length) {
-        line.push({ ...word, width: w });
-        used += w;
-      }
-      continue;
-    }
-    if (used + w > width && line.length) {
-      // Trailing spaces do not count.
-      while (line.length && /^\s+$/.test((line[line.length - 1] as Piece).text)) line.pop();
-      out.push([{ ...word, width: w }]);
-      used = w;
+    while (line.length && blank((line[line.length - 1] as Piece).text)) line.pop();
+  };
+  const newLine = () => {
+    trim();
+    out.push([]);
+    used = 0;
+  };
+  // Words: the non-space parts between spaces and breaks, whatever runs they are in.
+  const tokens: { text: string; run: Run }[] = [];
+  for (const run of paragraph.runs)
+    for (const part of run.text.split(/(\n|[^\S\n]+)/)) if (part) tokens.push({ text: part, run });
+  let word: Piece[] = [];
+  const place = () => {
+    if (!word.length) return;
+    const w = word.reduce((sum, p) => sum + p.width, 0);
+    if (used + w > width && (out[out.length - 1] as Piece[]).length) newLine();
+    if (w > width) {
+      // Too wide for any line: broken at its characters.
+      for (const part of word)
+        for (const char of part.text) {
+          const c = piece(char, part.run);
+          if (used + c.width > width && used > 0) newLine();
+          (out[out.length - 1] as Piece[]).push(c);
+          used += c.width;
+        }
     } else {
-      line.push({ ...word, width: w });
+      (out[out.length - 1] as Piece[]).push(...word);
       used += w;
     }
+    word = [];
+  };
+  for (const token of tokens) {
+    if (token.text === "\n") {
+      place();
+      newLine();
+    } else if (blank(token.text)) {
+      place();
+      const line = out[out.length - 1] as Piece[];
+      // A line's leading spaces are kept only at the paragraph's start.
+      if (line.length || out.length === 1) {
+        const space = piece(token.text, token.run);
+        line.push(space);
+        used += space.width;
+      }
+    } else word.push(piece(token.text, token.run));
   }
+  place();
+  trim();
   return out;
 }
 
+/** Characters a drawing sets at most: SmartArt holds a few words per shape. */
+const CHARACTERS = 20_000;
+
 /**
  * A shape's text in its text box (px of the drawing), wrapped, aligned, set where its anchor says.
- * `budget` counts the words a drawing may still set (an untrusted one may hold millions).
+ * `budget` counts the characters (and paragraphs) a drawing may still set: an untrusted one may
+ * hold millions, which are cut.
  */
-function textOf(shape: Shape, doc: Document, budget: { words: number }): SVGElement | null {
+function textOf(shape: Shape, doc: Document, budget: { characters: number }): SVGElement | null {
   const paragraphs: Paragraph[] = [];
   for (const paragraph of shape.text ?? []) {
-    const words = paragraph.runs.reduce((n, r) => n + r.text.length, 0);
-    if (budget.words <= 0) break;
-    budget.words -= words;
-    paragraphs.push(paragraph);
+    if (budget.characters <= 0) break;
+    // A paragraph costs one at least (an empty one still sets a line and a bullet).
+    budget.characters -= 1;
+    const runs: Run[] = [];
+    for (const run of paragraph.runs) {
+      if (budget.characters <= 0) break;
+      const text = run.text.slice(0, budget.characters);
+      budget.characters -= text.length;
+      runs.push({ ...run, text });
+    }
+    paragraphs.push({ ...paragraph, runs });
   }
   if (!paragraphs.length) return null;
   const box = shape.textBox ?? { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
@@ -132,12 +176,9 @@ function textOf(shape: Shape, doc: Document, budget: { words: number }): SVGElem
     const indent = (paragraph.indent ?? 0) / EMU_PER_PX;
     const broken = lines(paragraph, width - indent, shape.font);
     broken.forEach((pieces, i) => {
-      const size = Math.max(
-        ...(pieces.length ? pieces : paragraph.runs.slice(0, 1).map((run) => ({ run }))).map(
-          (p) => ((p.run.size ?? 1800) / 100) * PX_PER_PT,
-        ),
-        1,
-      );
+      // Its largest size (an empty line: its paragraph's first run's).
+      let size = pieces.length ? 1 : ((paragraph.runs[0]?.size ?? 1800) / 100) * PX_PER_PT;
+      for (const p of pieces) size = Math.max(size, ((p.run.size ?? 1800) / 100) * PX_PER_PT);
       laid.push({
         pieces,
         size,
@@ -163,7 +204,8 @@ function textOf(shape: Shape, doc: Document, budget: { words: number }): SVGElem
       left +
       indent +
       (align === "center" ? (room - lineWidth) / 2 : align === "right" ? room - lineWidth : 0);
-    // The baseline: four fifths of the line's font size below its top, the spacing above.
+    // The baseline: 0.9 of the font size below the line's top at single spacing (its spacing
+    // above).
     const baseline = y + line.height - line.size * 0.3;
     if (line.first && line.paragraph.bullet) {
       const first = line.paragraph.runs[0];
@@ -220,8 +262,7 @@ export function diagramSvg(diagram: Diagram, w: number, h: number, doc: Document
   svg.style.overflow = "visible";
   const sx = diagram.width > 0 ? w / (diagram.width / EMU_PER_PX) : 1;
   const sy = diagram.height > 0 ? h / (diagram.height / EMU_PER_PX) : 1;
-  // Characters a drawing sets at most: SmartArt holds a few words per shape.
-  const budget = { words: 20_000 };
+  const budget = { characters: CHARACTERS };
   const all = el(doc, "g", sx !== 1 || sy !== 1 ? { transform: `scale(${sx} ${sy})` } : {});
   for (const shape of diagram.shapes) {
     const x = shape.x / EMU_PER_PX;

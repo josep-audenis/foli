@@ -39,8 +39,31 @@ function nameOf(attrs: Attrs): string {
   const chart = attrs.chart as ChartLook | null | undefined;
   // Word's own title ("Chart Title", a series' name) names nothing: the file's does.
   const title = chart?.title?.auto ? undefined : chart?.title?.text;
-  const label = [attrs.alt, title].find((t) => typeof t === "string" && t.trim());
+  const label = [attrs.alt, title, diagramText(attrs)].find(
+    (t) => typeof t === "string" && t.trim(),
+  );
   return typeof label === "string" ? label : attrs.kind === "chart" ? "Chart" : "SmartArt";
+}
+
+/** SmartArt's words, in its shapes' order (what a screen reader reads of it): 200 at most. */
+function diagramText(attrs: Attrs): string | undefined {
+  const drawing = attrs.drawing as
+    | { shapes?: { text?: { runs: { text: string }[] }[] }[] }
+    | null
+    | undefined;
+  let out = "";
+  for (const shape of drawing?.shapes ?? []) {
+    for (const paragraph of shape.text ?? []) {
+      const text = paragraph.runs
+        .map((r) => r.text)
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (text) out += `${out ? ", " : ""}${text}`;
+      if (out.length >= 200) return `${out.slice(0, 199)}…`;
+    }
+  }
+  return out || undefined;
 }
 
 /** A placeholder's drawing: the box, filled and bordered as the chart says, its title on top. */
