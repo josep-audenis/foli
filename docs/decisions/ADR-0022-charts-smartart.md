@@ -77,7 +77,10 @@
    per inch) agree by ink within 2 px (`apps/playground/src/ink.ts`) with a score of at least
    **0.8 for a chart** (axis labels and legends are small text: Word's hinting and the decimal
    comma of the computer that made the PDF cost more than a shape's edges) and **0.85 for
-   SmartArt**; the placeholder is not compared. Its place within 1.5 px, as Phase 33's boxes. Word
+   SmartArt**; the placeholder is not compared. The drawing is compared in its box: Word's box
+   is where Word's reference says (`graphics`), looked for 12 px around, and how far Foli's box is
+   from it recorded (40.2 measured Foli's lines holding an inline graphic 2 pt taller than Word's:
+   the line's half-leading below it, as for an inline picture; limitations.md). Word
    16 opens Foli's unchanged and moved graphics without repair, and the parts come back
    byte-identical (`scripts/corpus/graphic-roundtrip.mjs`, 40.4).
 9. **Schema 16.** A `graphic` node needs it; a document saying 15 or less holding one is refused.

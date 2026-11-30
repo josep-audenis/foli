@@ -288,9 +288,18 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   picture only (the side with more room). Linked images stay opaque, and so do floating
   pictures positioned by `simplePos`, hidden, or sized relative to the page.
 - Charts and SmartArt (Phase 40, ADR-0022) are read-only: their data and text are not edited,
-  and they are drawn from what Word cached in their parts. Until 40.2 and 40.3 draw them, each
-  is drawn as a placeholder (its box, border and a chart's title); radar, bubble, stock,
-  surface, 3-D and combination charts always are. Word 2016's newer charts (waterfall, treemap…,
+  and they are drawn from what Word cached in their parts. Charts are drawn by Foli's own SVG
+  code (40.2): column, bar, line, area (clustered, stacked, 100%), pie, doughnut and scatter, in
+  Word's default look whatever style the part names; no axis titles, trendlines, error bars,
+  secondary axes, logarithmic scales, per-point bar colors, area charts' data labels, or data
+  labels other than values (beside a point, outside a bar's end, in a stacked bar's middle, on a
+  doughnut's ring). A pie's data labels go inside a wide slice and outside a narrow one, not
+  where Word's best fit puts each. A line breaks at an empty cell whatever `c:dispBlanksAs`
+  says; labels too close are skipped and too long cut, roughly as Excel does. Radar, bubble, stock, surface, 3-D and combination charts are drawn as a
+  placeholder (their box, border and title), and so is SmartArt until 40.3. A line holding an
+  inline chart (with text or a space) is about 2 pt taller than Word's (its half-leading below
+  the chart, as for an inline picture): in the corpus's 14, four rows of charts push the page
+  break's paragraph to a page of its own. Word 2016's newer charts (waterfall, treemap…,
   `cx:chart` in `mc:AlternateContent`) and a chart or diagram whose part cannot be read stay
   opaque. A graphic refers to its parts: it is exported with its original package only, and a
   copy of one (pasted twice) cannot be saved to `.docx` yet: Word refuses two drawings of one

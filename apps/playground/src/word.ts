@@ -182,6 +182,73 @@ async function compareRegions(
 }
 
 /**
+ * Each box of Foli's pages against a box of Word's PDF that may be elsewhere (a graphic drawn
+ * where Word puts it a few pixels away): both cut out at the size of Foli's box and compared by
+ * ink (Phase 40). `page` is the PDF's page (1-based) and `word` the box there, or about there:
+ * moved by up to `search` px, the best agreement and its offset.
+ */
+async function compareBoxes(
+  pdf: string,
+  boxes: { png: string; foli: Region; page: number; word: Region; search?: number }[],
+): Promise<((Agreement & { dx: number; dy: number }) | null)[]> {
+  const { pdf: word, destroy } = await openPdf(pdf);
+  const pages = new Map<number, HTMLCanvasElement>();
+  const images = new Map<string, HTMLImageElement>();
+  const cut = (source: CanvasImageSource, [left, top]: Region, width: number, height: number) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, width, height);
+    context.drawImage(source, -left, -top);
+    return pixels(canvas, width, height);
+  };
+  const out: ((Agreement & { dx: number; dy: number }) | null)[] = [];
+  for (const box of boxes) {
+    if (box.page < 1 || box.page > word.numPages) {
+      out.push(null);
+      continue;
+    }
+    let canvas = pages.get(box.page);
+    if (!canvas) {
+      canvas = await pdfCanvas(word, box.page);
+      pages.set(box.page, canvas);
+    }
+    let image = images.get(box.png);
+    if (!image) {
+      image = new Image();
+      image.src = `data:image/png;base64,${box.png}`;
+      await image.decode();
+      images.set(box.png, image);
+    }
+    const width = box.foli[2] - box.foli[0];
+    const height = box.foli[3] - box.foli[1];
+    const foli = cut(image, box.foli, width, height);
+    const page = canvas;
+    const at = (dx: number, dy: number) => {
+      const [left, top, right, bottom] = box.word;
+      const moved: Region = [left + dx, top + dy, right + dx, bottom + dy];
+      return { ...agreement(cut(page, moved, width, height), foli), dx, dy };
+    };
+    // Down then across: the best row, then the best column on it.
+    const search = box.search ?? 0;
+    let best = at(0, 0);
+    for (let dy = -search; dy <= search; dy++) {
+      const found = at(0, dy);
+      if (found.score > best.score) best = found;
+    }
+    for (let dx = -search; dx <= search; dx++) {
+      const found = at(dx, best.dy);
+      if (found.score > best.score) best = found;
+    }
+    out.push(best);
+  }
+  await destroy();
+  return out;
+}
+
+/**
  * Compares Foli's pages (PNG screenshots, CSS pixels, with each page's margins) with the pages
  * of Word's PDF, rendered by pdf.js at the same scale (96 px per inch). A page only one of them
  * has is not compared: the counts differ.
@@ -271,6 +338,8 @@ declare global {
       comparePdfs: typeof comparePdfs;
       /** Regions of the pages shown compared with Word's PDF (base64). */
       compareRegions: typeof compareRegions;
+      /** Boxes of Foli's pages against boxes of Word's PDF that may be elsewhere (Phase 40). */
+      compareBoxes: typeof compareBoxes;
       /** A PDF's pages, text, outline and links (base64). */
       readPdf: typeof readPdf;
     };
@@ -286,6 +355,7 @@ window.foliWord = {
   comparePdf,
   comparePdfs,
   compareRegions,
+  compareBoxes,
   readPdf,
 };
 
