@@ -267,3 +267,16 @@ export function useCommand(target: Command | string, ...rest: unknown[]): Comman
   const enabled = useEditorState(selector, { editor });
   return { enabled, run: () => (command ? editor.run(command) : false) };
 }
+
+/** What an app's save answers: false (or a promise of it) when nothing was saved. */
+export type SaveResult = void | boolean | Promise<void | boolean>;
+
+/**
+ * Runs the app's save (39.3) and marks the document saved as it was when saving began, unless
+ * the save answered false; a save that throws or rejects marks nothing (the error goes on).
+ * @internal
+ */
+export async function saveWith(editor: Editor, save: (editor: Editor) => SaveResult) {
+  const began = editor.state;
+  if ((await save(editor)) !== false) editor.markSaved(began);
+}

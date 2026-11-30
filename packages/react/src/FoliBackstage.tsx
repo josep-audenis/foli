@@ -14,7 +14,7 @@ import {
   setDocumentProperties,
 } from "@folijs/core";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { useEditorOrContext, useEditorState } from "./editor.js";
+import { type SaveResult, saveWith, useEditorOrContext, useEditorState } from "./editor.js";
 import { FoliPrintPreview, type PrintPreviewMessages } from "./FoliPrintPreview.js";
 import { useLang, useMessages } from "./messages.js";
 import type { LengthUnit } from "./units.js";
@@ -88,7 +88,11 @@ export interface FoliBackstageProps {
   /** New, Open, Save and Close: each shown when given, called after the File tab closes. */
   onNew?: (() => void) | undefined;
   onOpen?: (() => void) | undefined;
-  onSave?: (() => void) | undefined;
+  /**
+   * Save: the app writes the document; then the editor is marked saved as it was when Save was
+   * picked (`editor.markSaved`, 39.3), unless it answers false or its promise rejects.
+   */
+  onSave?: (() => SaveResult) | undefined;
   onClose?: (() => void) | undefined;
   /**
    * Save As (shown when given): the format picked, with what Foli made of the document for HTML,
@@ -206,7 +210,9 @@ export function FoliBackstage({
     ...(onNew ? [{ key: "new", label: "New" as const, hook: onNew }] : []),
     ...(onOpen ? [{ key: "open", label: "Open" as const, hook: onOpen }] : []),
     { key: "info", label: "Info", page: "info" },
-    ...(onSave ? [{ key: "save", label: "Save" as const, hook: onSave }] : []),
+    ...(onSave
+      ? [{ key: "save", label: "Save" as const, hook: () => void saveWith(editor, onSave) }]
+      : []),
     ...(onSaveAs ? [{ key: "saveAs", label: "Save As" as const, page: "saveAs" as const }] : []),
     { key: "print", label: "Print", page: "print" },
     ...(onClose ? [{ key: "close", label: "Close" as const, hook: onClose }] : []),

@@ -7,7 +7,7 @@ import {
   type FoliDocument,
   focusModeOn,
   hint,
-  type Plugin,
+  Plugin,
   type ReviewView,
   rulerShown,
   setFocusMode,
@@ -28,6 +28,8 @@ import {
 } from "react";
 import {
   FoliEditorProvider,
+  type SaveResult,
+  saveWith,
   useActiveEditor,
   useEditorState,
   useFoliEditor,
@@ -95,6 +97,13 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
    * caller already has the document.
    */
   onChange?: ((change: FoliChange) => void) | undefined;
+  /**
+   * Ctrl+S (Cmd+S) in the document (39.3): the app saves (writes `editor.getDocument()` where it
+   * keeps it), then the editor is marked saved as it was when the key was pressed
+   * (`editor.markSaved`), unless it answers false or its promise rejects. Without it, Ctrl+S is
+   * the browser's. With it, the status bar (`statusBar`) shows Saved or Unsaved changes.
+   */
+  onSaveRequest?: ((editor: Editor) => SaveResult) | undefined;
   /**
    * Show `FoliToolbar` above the pages (default true): with `defaultToolbarItems`, with these
    * groups of items (`FoliToolbarProps.items`), or with these tabs (`FoliToolbarProps.tabs`,
@@ -205,6 +214,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     commentOnly = false,
     mentions,
     onMention,
+    onSaveRequest,
     children,
     statusBar = false,
     ruler,
@@ -222,10 +232,29 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   // `onlyCommentSteps(doc, steps, { author })` would.
   const [filter] = useState(() => commentOnlyPlugin(author !== undefined ? { author } : {}));
   // A new list only when the mode or the app's plugins change (plugins are applied in place).
-  const allPlugins = useMemo(
-    () => (commentOnly ? [...(plugins ?? []), filter] : plugins),
-    [commentOnly, plugins, filter],
+  // Ctrl+S asks the app to save (39.3): first of the plugins, as the app's own keys.
+  const saveRequest = useRef(onSaveRequest);
+  saveRequest.current = onSaveRequest;
+  const editorRef = useRef<Editor | null>(null);
+  const [savePlugin] = useState(
+    () =>
+      new Plugin({
+        keymap: {
+          "Mod-s": () => {
+            const save = saveRequest.current;
+            const editor = editorRef.current;
+            if (!save || !editor) return false;
+            void saveWith(editor, save);
+            return true;
+          },
+        },
+      }),
   );
+  const saving = onSaveRequest !== undefined;
+  const allPlugins = useMemo(() => {
+    const list = [...(saving ? [savePlugin] : []), ...(plugins ?? [])];
+    return commentOnly ? [...list, filter] : saving ? list : plugins;
+  }, [commentOnly, plugins, filter, saving, savePlugin]);
   const editor = useFoliEditor({
     initialContent,
     plugins: allPlugins,
@@ -234,6 +263,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     trackChanges,
     reviewView,
   });
+  editorRef.current = editor;
   const hasComments = useEditorState(
     (state) => (wordContext(state)?.envelope.comments.length ?? 0) > 0,
     { editor },
@@ -495,6 +525,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         )}
         {statusBar !== false && !focusing && (
           <FoliStatusBar
+            saved={saving}
             {...(statusBar === true ? {} : statusBar)}
             editor={editor}
             zoom={zoom}

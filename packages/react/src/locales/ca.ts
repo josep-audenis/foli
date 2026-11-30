@@ -7,6 +7,8 @@ import type { CompleteLocale } from "../locale.js";
 export const ca: CompleteLocale = {
   lang: "ca",
   messages: {
+    Saved: "Desat",
+    "Unsaved changes": "Canvis no desats",
     "(normal text)": "(text normal)",
     "*, †, ‡": "*, †, ‡",
     "0.25 pt": "0,25 pt",

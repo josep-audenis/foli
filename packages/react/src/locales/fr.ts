@@ -7,6 +7,8 @@ import type { CompleteLocale } from "../locale.js";
 export const fr: CompleteLocale = {
   lang: "fr",
   messages: {
+    Saved: "Enregistré",
+    "Unsaved changes": "Modifications non enregistrées",
     "(normal text)": "(texte normal)",
     "*, †, ‡": "*, †, ‡",
     "0.25 pt": "0,25 pt",

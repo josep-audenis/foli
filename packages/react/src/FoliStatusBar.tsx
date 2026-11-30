@@ -7,7 +7,7 @@ import {
   setTrackChanges,
   trackState,
 } from "@folijs/core";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useEditorOrContext, useEditorState } from "./editor.js";
 import { languageName, shownLanguage } from "./languages.js";
 import { useLang, useMessages } from "./messages.js";
@@ -34,6 +34,8 @@ export const statusBarMessages = [
   "Zoom in",
   "Fit page width",
   "Whole page",
+  "Saved",
+  "Unsaved changes",
 ] as const;
 
 /** Translations of the status bar's strings, by their English text (`statusBarMessages`). */
@@ -53,6 +55,11 @@ export interface FoliStatusBarProps {
   words?: boolean | undefined;
   language?: boolean | undefined;
   trackChanges?: boolean | undefined;
+  /**
+   * Whether the document is saved (39.3): "Saved", or "Unsaved changes" while `editor.dirty`.
+   * For an app that saves (`markSaved` after it writes the document). Default false: not shown.
+   */
+  saved?: boolean | undefined;
   /** The zoom the pages are drawn at (1 is 100%); with `onZoomChange`, the zoom controls show. */
   zoom?: number | undefined;
   onZoomChange?: ((zoom: number) => void) | undefined;
@@ -87,6 +94,7 @@ export function FoliStatusBar({
   words = true,
   language = true,
   trackChanges = true,
+  saved = false,
   zoom = 1,
   onZoomChange,
   fitZoom,
@@ -96,6 +104,13 @@ export function FoliStatusBar({
   const messages = useMessages(ownMessages);
   const lang = useLang();
   const editor = useEditorOrContext(given, "FoliStatusBar");
+  // `markSaved` changes no state: read through the editor's listeners, not a state selector.
+  const subscribe = useCallback((notify: () => void) => editor.subscribe(notify), [editor]);
+  const dirty = useSyncExternalStore(
+    subscribe,
+    () => editor.dirty,
+    () => editor.dirty,
+  );
   const t = (message: (typeof statusBarMessages)[number], values?: Record<string, number>) => {
     const text = messages?.[message] ?? message;
     return values
@@ -180,6 +195,11 @@ export function FoliStatusBar({
         >
           {languageName(shownLanguage, lang ?? "en")}
         </button>
+      )}
+      {saved && (
+        <span className="foli-status-saved" role="status" data-dirty={dirty || undefined}>
+          {t(dirty ? "Unsaved changes" : "Saved")}
+        </span>
       )}
       {trackChanges && tracking !== null && (
         <button

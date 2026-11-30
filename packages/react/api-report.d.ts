@@ -9,6 +9,7 @@ export {};
 
 // FoliBackstage.d.ts
 import { type Editor, type ExportOptions, type ExportResult, type ResourceJSON } from "@folijs/core";
+import { type SaveResult } from "./editor.js";
 import { type PrintPreviewMessages } from "./FoliPrintPreview.js";
 import type { LengthUnit } from "./units.js";
 /** Every string the File tab shows, in English; each is its own key in `messages`. */
@@ -27,7 +28,11 @@ export interface FoliBackstageProps {
     /** New, Open, Save and Close: each shown when given, called after the File tab closes. */
     onNew?: (() => void) | undefined;
     onOpen?: (() => void) | undefined;
-    onSave?: (() => void) | undefined;
+    /**
+     * Save: the app writes the document; then the editor is marked saved as it was when Save was
+     * picked (`editor.markSaved`, 39.3), unless it answers false or its promise rejects.
+     */
+    onSave?: (() => SaveResult) | undefined;
     onClose?: (() => void) | undefined;
     /**
      * Save As (shown when given): the format picked, with what Foli made of the document for HTML,
@@ -229,8 +234,9 @@ export interface FoliContextMenuProps {
 export declare function FoliContextMenu({ editor, at, items, messages: ownMessages, onClose, onFocusDocument, readOnly, commentOnly, }: FoliContextMenuProps): import("react").JSX.Element | null;
 
 // FoliEditor.d.ts
-import { type DocumentTarget, type Editor, type EditorDocument, type Extension, type FoliDocument, type Plugin, type ReviewView, type Transaction } from "@folijs/core";
+import { type DocumentTarget, type Editor, type EditorDocument, type Extension, type FoliDocument, Plugin, type ReviewView, type Transaction } from "@folijs/core";
 import { type ReactNode } from "react";
+import { type SaveResult } from "./editor.js";
 import { type FoliCanvasHandle, type FoliCanvasProps } from "./FoliCanvas.js";
 import { type MentionEvent, type MentionSource } from "./FoliComments.js";
 import { type FoliContextMenuProps } from "./FoliContextMenu.js";
@@ -282,6 +288,13 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
      * caller already has the document.
      */
     onChange?: ((change: FoliChange) => void) | undefined;
+    /**
+     * Ctrl+S (Cmd+S) in the document (39.3): the app saves (writes `editor.getDocument()` where it
+     * keeps it), then the editor is marked saved as it was when the key was pressed
+     * (`editor.markSaved`), unless it answers false or its promise rejects. Without it, Ctrl+S is
+     * the browser's. With it, the status bar (`statusBar`) shows Saved or Unsaved changes.
+     */
+    onSaveRequest?: ((editor: Editor) => SaveResult) | undefined;
     /**
      * Show `FoliToolbar` above the pages (default true): with `defaultToolbarItems`, with these
      * groups of items (`FoliToolbarProps.items`), or with these tabs (`FoliToolbarProps.tabs`,
@@ -548,7 +561,7 @@ export declare function FoliRuler({ editor: given, orientation, units, zoom, dis
 // FoliStatusBar.d.ts
 import { type Editor } from "@folijs/core";
 /** Every string the status bar shows, in English; each is its own key in `messages`. */
-export declare const statusBarMessages: readonly ["Status bar", "Page {page} of {pages}", "{words} words", "{count} of {words} words", "Word count", "Statistics", "Pages", "Words", "Characters (no spaces)", "Characters (with spaces)", "Paragraphs", "Include footnotes and endnotes", "Close", "Track changes: on", "Track changes: off", "Zoom", "Zoom out", "Zoom in", "Fit page width", "Whole page"];
+export declare const statusBarMessages: readonly ["Status bar", "Page {page} of {pages}", "{words} words", "{count} of {words} words", "Word count", "Statistics", "Pages", "Words", "Characters (no spaces)", "Characters (with spaces)", "Paragraphs", "Include footnotes and endnotes", "Close", "Track changes: on", "Track changes: off", "Zoom", "Zoom out", "Zoom in", "Fit page width", "Whole page", "Saved", "Unsaved changes"];
 /** Translations of the status bar's strings, by their English text (`statusBarMessages`). */
 export type StatusBarMessages = Partial<Readonly<Record<(typeof statusBarMessages)[number], string>>>;
 export interface FoliStatusBarProps {
@@ -563,6 +576,11 @@ export interface FoliStatusBarProps {
     words?: boolean | undefined;
     language?: boolean | undefined;
     trackChanges?: boolean | undefined;
+    /**
+     * Whether the document is saved (39.3): "Saved", or "Unsaved changes" while `editor.dirty`.
+     * For an app that saves (`markSaved` after it writes the document). Default false: not shown.
+     */
+    saved?: boolean | undefined;
     /** The zoom the pages are drawn at (1 is 100%); with `onZoomChange`, the zoom controls show. */
     zoom?: number | undefined;
     onZoomChange?: ((zoom: number) => void) | undefined;
@@ -578,7 +596,7 @@ export interface FoliStatusBarProps {
  * and the zoom (minus, slider, plus, fit width, whole page). Pages come from the view of the
  * editor (`editor.storyView`): without one that part is empty.
  */
-export declare function FoliStatusBar({ editor: given, page, words, language, trackChanges, zoom, onZoomChange, fitZoom, messages: ownMessages, className, }: FoliStatusBarProps): import("react").JSX.Element;
+export declare function FoliStatusBar({ editor: given, page, words, language, trackChanges, saved, zoom, onZoomChange, fitZoom, messages: ownMessages, className, }: FoliStatusBarProps): import("react").JSX.Element;
 
 // FoliToolbar.d.ts
 import { type Command, type Editor, type EditorState } from "@folijs/core";
@@ -1147,13 +1165,15 @@ export declare function useCommand(command: Command, options?: UseCommandOptions
  * the editor has no command of that name (its plugin not added yet, or taken away).
  */
 export declare function useCommand<K extends keyof FoliCommands>(name: K, ...args: Parameters<FoliCommands[K]>): CommandState;
+/** What an app's save answers: false (or a promise of it) when nothing was saved. */
+export type SaveResult = void | boolean | Promise<void | boolean>;
 
 // icons.d.ts
 import { type ReactElement } from "react";
 export declare const toolbarIcons: Readonly<Record<string, ReactElement>>;
 
 // index.d.ts
-export { type CommandState, FoliEditorProvider, type UseCommandOptions, type UseEditorStateOptions, type UseFoliEditorOptions, useCommand, useCurrentEditor, useEditorState, useFoliEditor, } from "./editor.js";
+export { type CommandState, FoliEditorProvider, type SaveResult, type UseCommandOptions, type UseEditorStateOptions, type UseFoliEditorOptions, useCommand, useCurrentEditor, useEditorState, useFoliEditor, } from "./editor.js";
 export { type BackstageMessages, backstageMessages, FoliBackstage, type FoliBackstageProps, type SaveFormat, } from "./FoliBackstage.js";
 export { canvasMessages, FoliCanvas, type FoliCanvasHandle, type FoliCanvasProps, } from "./FoliCanvas.js";
 export { type CommentsMessages, commentsMessages, FoliComments, type FoliCommentsProps, type MentionEvent, type MentionSource, } from "./FoliComments.js";
