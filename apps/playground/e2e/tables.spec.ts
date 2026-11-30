@@ -411,7 +411,7 @@ test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)",
         const td = document.querySelector(
           ".foli-page table[data-foli-frame] td[data-foli-frame]",
         ) as HTMLElement;
-        const box = td.querySelector("div[data-foli-frame]");
+        const box = td.querySelector("div[data-foli-vertical]");
         const text = (box ?? td).firstElementChild?.getBoundingClientRect() as DOMRect;
         const { height } = (td.parentElement as HTMLElement).getBoundingClientRect();
         return {
@@ -437,8 +437,11 @@ test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)",
       expect(turned.height).toBeGreaterThan(turned.width * 2);
       expect(turned.row).toBeGreaterThan(flat.row * 2);
       expect(turned.row).toBeGreaterThanOrEqual(turned.height);
+      // A click in the middle of the text puts the caret there ("Vertical words": 4 to 18).
+      await page.locator("td div[data-foli-vertical] > *").first().click();
+      await expect.poll(head).toBeGreaterThan(6);
+      expect(await head()).toBeLessThan(16);
       // The arrow along the text moves the caret on by a character, as the text reads.
-      await page.locator("td div[data-foli-frame]").first().click();
       await page.evaluate(() => window.foliEdit.editor.select(6));
       await page.keyboard.press(forward);
       // WebKit moves out of the cell instead, Firefox back in bottom-to-top text (limitations.md).
@@ -462,6 +465,57 @@ test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)",
     await page.getByRole("button", { name: "Text Direction" }).click();
     await expect.poll(async () => (await drawn()).mode).toBe("horizontal");
     expect((await drawn()).row).toBeCloseTo(flat.row, 0);
+  });
+
+  test("vertical text longer than the page's wraps into more lines; a nested table's arrows (42.10)", async ({
+    page,
+  }) => {
+    await withTable(page);
+    await page.evaluate(() => window.foliEdit.editor.commands.insertText("Long text ".repeat(300)));
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "Text Direction" }).click();
+    const sizes = await page.evaluate(() => {
+      const box = document.querySelector("td div[data-foli-vertical]") as HTMLElement;
+      const page = box.closest(".foli-page") as HTMLElement;
+      const row = (box.closest("tr") as HTMLElement).getBoundingClientRect();
+      const line = Number.parseFloat(getComputedStyle(box.firstElementChild as Element).lineHeight);
+      return { box: box.getBoundingClientRect(), row: row.height, page: page.clientHeight, line };
+    });
+    // No taller than the page: the text wrapped into several columns, all on one page.
+    expect(sizes.row).toBeLessThan(sizes.page);
+    expect(sizes.box.width).toBeGreaterThan(3 * (sizes.line || 15));
+    expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+
+    // A table nested in a cell: Down from its first row goes to its second (the view's moves,
+    // not those it leaves to the browser in vertical text).
+    await page.evaluate(() => window.foliEdit.editor.commands.undo());
+    await page.evaluate(() => window.foliEdit.editor.commands.undo());
+    await page.getByRole("tab", { name: "Insert" }).click();
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await page.getByRole("menuitem", { name: "2x2 Table" }).click();
+    for (const text of ["n00", "n01", "n10"]) {
+      await page.keyboard.type(text);
+      await page.keyboard.press("Tab");
+    }
+    const at = (text: string) =>
+      page.evaluate((text) => {
+        let found = -1;
+        window.foliEdit.editor.state.doc.descendants((node, pos) => {
+          if (found < 0 && node.isTextblock && node.textContent === text) found = pos + 1;
+        });
+        return found;
+      }, text);
+    const n00 = await at("n00");
+    expect(n00).toBeGreaterThan(0);
+    await page.evaluate((pos) => window.foliEdit.editor.select(pos + 1), n00);
+    await page.keyboard.press("ArrowDown");
+    const n10 = await at("n10");
+    await expect
+      .poll(() => page.evaluate(() => window.foliEdit.editor.state.selection.head))
+      .toBeGreaterThanOrEqual(n10);
+    expect(
+      await page.evaluate(() => window.foliEdit.editor.state.selection.$head.parent.textContent),
+    ).toBe("n10");
   });
 
   test("Text Direction turns the cell; Cell Margins sets the table's; axe", async ({ page }) => {

@@ -167,6 +167,7 @@ import {
   SHAPE_ATTR,
   TEXT_BOX_ATTR,
   TEXT_BOX_CONTENT_CLASS,
+  VERTICAL_ATTR,
   WORD_COLUMN_BREAK_ATTR,
   writingMode,
 } from "./word/blocks.js";
@@ -1441,7 +1442,7 @@ export class EditorView {
     word.setNotes(noteTexts(references), this.noteMark?.());
     // The blocks the view renders (paragraphs in table cells among them) and the page flow's
     // items (top-level paragraphs and opaque blocks, and tables).
-    const { units, items } = collect(doc, context.resolver);
+    const { units, items } = collect(doc, context.resolver, contentHeight(this.editor.settings));
     word.decorations = this.decorations.length ? decorationsByBlock(units, this.decorations) : [];
     word.prepare(
       units.map((unit) => unit.node),
@@ -6241,7 +6242,8 @@ export class EditorView {
       focus?.nodeType === Node.ELEMENT_NODE ? (focus as Element) : focus?.parentElement;
     if (
       !(this.state.selection instanceof CellSelection) &&
-      inText?.closest(`td > div[${FRAME_ATTR}]`)
+      // Its own cell's box: a table nested in a vertical cell is horizontal again.
+      inText?.closest(`td, [${VERTICAL_ATTR}]`)?.hasAttribute(VERTICAL_ATTR)
     )
       return;
     // Up/Down on a textblock's first/last line next to a rule select it (only the view knows

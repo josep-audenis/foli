@@ -132,6 +132,8 @@ describe("a table in the editable view", () => {
           cell("Up", { textDirection: "btLr", verticalAlign: "bottom" }),
           cell("Rotated", { textDirection: "lrTbV" }),
           cell("Plain"),
+          // Not a direction, though an object's key.
+          cell("Odd", { textDirection: "constructor" }),
         ]),
       ],
     };
@@ -154,9 +156,16 @@ describe("a table in the editable view", () => {
       ["sideways-lr", "max-content", "auto", ""],
       "horizontal",
       "horizontal",
+      "horizontal",
     ]);
     const box = host.querySelector("td > div") as HTMLElement;
     expect(box.hasAttribute(FRAME_ATTR)).toBe(true);
+    // No longer than the page's text (where Word wraps it): the editor's page (A4) less its
+    // margins, less 2px for the cell's borders.
+    expect(Number.parseFloat(box.style.maxInlineSize)).toBeCloseTo(
+      ((297 - 50.8) * 96) / 25.4 - 2,
+      1,
+    );
     // Positions in the vertical cell map both ways.
     const pos = startOf(editor, "Down") + 2;
     const point = view.domFromPos(pos);
@@ -166,6 +175,12 @@ describe("a table in the editable view", () => {
     document.body.append(printed);
     renderDocument(editor.getDocument(), printed);
     expect(boxes(printed)).toEqual(boxes(host));
+    // On printed pages the row is not cut through its vertical text.
+    expect(printed.querySelector("tr")?.hasAttribute("data-foli-cant-split")).toBe(true);
+    // The same page (the document's section): the same length.
+    expect((printed.querySelector("td > div") as HTMLElement).style.maxInlineSize).toBe(
+      box.style.maxInlineSize,
+    );
   });
 
   it("shows a table selected whole around its wrapper, and reads it back so", () => {
