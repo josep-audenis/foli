@@ -279,6 +279,7 @@ export const toolbarMessages = [
   "Decrease list level",
   "Default cell margins",
   "Default cell spacing",
+  "Default tab stops",
   "Delete",
   "Delete columns",
   "Delete rows",
