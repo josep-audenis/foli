@@ -1,11 +1,12 @@
 /**
  * Charts and SmartArt drawn (Phase 40, ADR-0022): a `graphic` node's box, `role="img"` named by
  * its alt text (else a chart's title), holding the SVG drawn from what it was read with: a
- * chart's by `charts.ts` (40.2). Until Foli draws SmartArt (40.3), and for the kinds it never
- * draws, a placeholder: the box, a light border, the chart's title.
+ * chart's by `charts.ts` (40.2), SmartArt's cached shapes by `diagrams.ts` (40.3). For the kinds
+ * it never draws, a placeholder: the box, a light border, the chart's title.
  */
 
 import { type Chart, chartSvg, DRAWN_CHARTS } from "./charts.js";
+import { type Diagram, diagramSvg } from "./diagrams.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const EMU_PER_PX = 9525;
@@ -105,9 +106,16 @@ export function graphicElement(attrs: Attrs, doc: Document): HTMLElement {
   style.textIndent = "0";
   style.lineHeight = "normal";
   const chart = attrs.kind === "chart" ? (attrs.chart as Chart | null | undefined) : undefined;
-  const drawn = !!chart && DRAWN_CHARTS.has(chart.type);
-  const svg = chart && drawn ? chartSvg(chart, w, h, doc) : placeholderSvg(attrs, doc, w, h);
-  // What Foli does not draw (a radar chart, SmartArt until 40.3): its box only.
+  const diagram =
+    attrs.kind === "smartArt" ? (attrs.drawing as Diagram | null | undefined) : undefined;
+  const drawn = (!!chart && DRAWN_CHARTS.has(chart.type)) || !!diagram;
+  const svg =
+    chart && drawn
+      ? chartSvg(chart, w, h, doc)
+      : diagram
+        ? diagramSvg(diagram, w, h, doc)
+        : placeholderSvg(attrs, doc, w, h);
+  // What Foli does not draw (a radar chart, SmartArt without its cached drawing): its box.
   if (!drawn) box.setAttribute("data-foli-placeholder", "");
   svg.style.position = "absolute";
   svg.style.left = "0";

@@ -1132,6 +1132,16 @@ export {};
 // word/decoration.d.ts
 export {};
 
+// word/diagrams.d.ts
+/**
+ * SmartArt drawn (40.3, ADR-0022): a `graphic`'s `drawing`, Word's cached `dsp:drawing` as
+ * `@folijs/docx` read it, as SVG in its box: each shape through Phase 34's shapes (`shapeSvg`:
+ * its geometry, fill, gradient and line) at its place, turned and flipped, and its text in its
+ * text box, wrapped to it. Resized, the drawing is scaled to the graphic's box (Word lays it out
+ * anew on opening).
+ */
+export {};
+
 // word/edit.d.ts
 export {};
 
@@ -1147,8 +1157,8 @@ export {};
 /**
  * Charts and SmartArt drawn (Phase 40, ADR-0022): a `graphic` node's box, `role="img"` named by
  * its alt text (else a chart's title), holding the SVG drawn from what it was read with: a
- * chart's by `charts.ts` (40.2). Until Foli draws SmartArt (40.3), and for the kinds it never
- * draws, a placeholder: the box, a light border, the chart's title.
+ * chart's by `charts.ts` (40.2), SmartArt's cached shapes by `diagrams.ts` (40.3). For the kinds
+ * it never draws, a placeholder: the box, a light border, the chart's title.
  */
 export {};
 

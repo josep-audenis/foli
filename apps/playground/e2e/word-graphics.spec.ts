@@ -95,4 +95,17 @@ test("renderDocument draws them too (print, exportPdf)", async ({ page }) => {
   expect(drawn[0]?.text).toContain("Category 4");
   expect(drawn[0]?.marks).toBeGreaterThan(12);
   expect(drawn[7]?.text).toBe("Radar");
+  // SmartArt (40.3): Word's cached shapes and their text.
+  const smartArt = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-foli-graphic="smartArt"]')].map((g) => ({
+      placeholder: g.hasAttribute("data-foli-placeholder"),
+      shapes: g.querySelectorAll("svg svg").length,
+      text: [...g.querySelectorAll("svg text")].map((t) => t.textContent).join(" "),
+    })),
+  );
+  expect(smartArt.map((d) => d.placeholder)).toEqual([false, false, false, false]);
+  expect(smartArt[0]).toMatchObject({ shapes: 5, text: "Plan Build Ship" });
+  expect(smartArt[1]?.text).toContain("Board");
+  expect(smartArt[2]?.text).toContain("Publish");
+  expect(smartArt[3]?.text).toContain("Drawn from its cached shapes");
 });

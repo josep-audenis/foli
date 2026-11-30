@@ -296,7 +296,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   doughnut's ring). A pie's data labels go inside a wide slice and outside a narrow one, not
   where Word's best fit puts each. A line breaks at an empty cell whatever `c:dispBlanksAs`
   says; labels too close are skipped and too long cut, roughly as Excel does. Radar, bubble, stock, surface, 3-D and combination charts are drawn as a
-  placeholder (their box, border and title), and so is SmartArt until 40.3. A line holding an
+  placeholder (their box, border and title). SmartArt is drawn from the drawing Word cached
+  (40.3): its shapes through Phase 34's shapes and their text wrapped in their boxes; no shadows,
+  glow, 3-D or transparency (a box filled at 90% is drawn solid), and a graphic whose file has
+  no cached drawing (some producers write none) is a placeholder. Resized, SmartArt's cached
+  drawing is stretched to its box, where Word lays it out anew. A line holding an
   inline chart (with text or a space) is about 2 pt taller than Word's (its half-leading below
   the chart, as for an inline picture): in the corpus's 14, four rows of charts push the page
   break's paragraph to a page of its own. Word 2016's newer charts (waterfall, treemap…,
