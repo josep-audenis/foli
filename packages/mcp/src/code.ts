@@ -104,6 +104,8 @@ export async function runCode(
   const touched = new Set<string>();
   let deleted = 0;
   let fields = false;
+  /** What the run made that Word cannot track (ADR-0024), in order, once each. */
+  const untracked = new Set<string>();
   const log: string[] = [];
   let logged = 0;
 
@@ -144,10 +146,23 @@ export async function runCode(
     // A block, or rows of a table (`rows`: how many).
     if (method.effect === "delete") deleted += (value as { rows?: number }).rows ?? 1;
     if (method.effect === "fields") fields = true;
+    for (const what of (value as { untracked?: readonly string[] } | null)?.untracked ?? [])
+      untracked.add(what);
     return value;
   };
 
-  const ran = await runScript(code, PRELUDE, host, limits);
+  // A change beside the body (a page setup, a setting) leaves the body as it was: a step
+  // taken is an edit to save.
+  let stepped = false;
+  const stop = session.editor.subscribe((_state, transactions) => {
+    if (transactions.some((tr) => tr.steps.length)) stepped = true;
+  });
+  let ran: Awaited<ReturnType<typeof runScript>>;
+  try {
+    ran = await runScript(code, PRELUDE, host, limits);
+  } finally {
+    stop();
+  }
   const said = log.length
     ? `\nLogged:\n${log.map((line) => `  ${line}`).join("\n")}${logged > LOG_CHARS ? "\n  (the log was cut)" : ""}`
     : "";
@@ -182,7 +197,7 @@ export async function runCode(
   // JSON has no line end of its own; a script that replaced JSON.stringify may return any text.
   const returned = oneLine(ran.value);
   // A header's edit leaves the body as it was: the blocks the run touched say it changed.
-  if (session.editor.state.doc !== before || touched.size) document.dirty = true;
+  if (session.editor.state.doc !== before || touched.size || stepped) document.dirty = true;
   const value =
     returned === ""
       ? "The script returned nothing."
@@ -203,12 +218,17 @@ export async function runCode(
       : []),
     ...(deleted ? [`Deleted or emptied ${deleted === 1 ? "1 block" : `${deleted} blocks`}.`] : []),
     ...(fields ? ["Fields were updated: read again to see the text."] : []),
+    ...(untracked.size
+      ? [
+          `Untracked, as Word cannot track it (tell the person: a review will not show it): ${[...untracked].join(", ")}.`,
+        ]
+      : []),
   ];
   return {
     text:
       [
         value,
-        ...(changed.length || touched.size || session.editor.state.doc !== before
+        ...(changed.length || touched.size || stepped || session.editor.state.doc !== before
           ? changed
           : ["The document was not changed."]),
       ].join("\n") + said,

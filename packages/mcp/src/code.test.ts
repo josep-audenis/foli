@@ -18,16 +18,16 @@ afterEach(() => {
 });
 
 /** A server with code mode over a folder holding one corpus document, already open. */
-async function opened(name: string, limits = {}) {
+async function opened(name: string, limits = {}, untracked = false) {
   const root = mkdtempSync(join(tmpdir(), "foli-mcp-"));
   made.push(root);
   copyFileSync(new URL(`${name}.docx`, CORPUS), join(root, `${name}.docx`));
-  const documents = new Documents(fileRules(root, false), () => "Agent");
+  const documents = new Documents(fileRules(root, false), () => "Agent", undefined, { untracked });
   const client = await connect({
     name: "foli",
     version: "0.0.0",
     // Time to spare: the whole suite runs at once, and a thread is slow to start then.
-    tools: tools(documents, { ...SANDBOX_LIMITS, ms: 20_000, ...limits }),
+    tools: tools(documents, { ...SANDBOX_LIMITS, ms: 20_000, ...limits }, false, untracked),
   });
   const call = async (tool: string, args: Record<string, unknown> = {}) => {
     const result = await client.callTool({ name: tool, arguments: args });
@@ -66,7 +66,23 @@ describe("the run tool", { timeout: 30_000 }, () => {
     expect(await names(false)).not.toContain("run");
     const withCode = await names(true);
     expect(withCode.at(-1)).toBe("run");
-    expect(withCode).toHaveLength(19);
+    expect(withCode).toHaveLength(20);
+  });
+
+  it("lists what a script made untracked, for the whole run (43.3)", async () => {
+    const { run } = await opened("01-mutual-nda", {}, true);
+    const ran = await run(`doc.pageSetup(null, { pageColor: "FFF2CC" });
+const { untracked } = doc.pageSetup(null, { hyphenation: true, margins: { top: 36 } });
+return untracked;`);
+    expect(ran.refused).toBe(false);
+    expect(ran.text).toMatch(/Returned: \["hyphenation"\]/);
+    expect(ran.text).toMatch(/Untracked.*: the page color, hyphenation\./);
+    // Without the option, a script's call throws the refusal and the run takes back all.
+    const plain = await opened("01-mutual-nda");
+    const refused = await plain.run(`doc.pageSetup(null, { margins: { top: 36 } });
+doc.pageSetup(null, { pageColor: "FFF2CC" });`);
+    expect(refused.refused).toBe(true);
+    expect(refused.text).toMatch(/Word cannot track the page color[\s\S]*Nothing was changed/);
   });
 
   it("does a loop over the document in one call, every edit a tracked change", async () => {
@@ -118,7 +134,7 @@ return doc.tableStyles().length > 0;`);
     );
     const refused = await call("edit_table", { handle: table, action: "insert_columns" });
     expect(refused.refused).toBe(true);
-    expect(refused.text).toMatch(/cannot be recorded as tracked changes/);
+    expect(refused.text).toMatch(/Word cannot track .*--untracked/);
     const kinds = trackedChanges(createEditor({ document: await saved() }).state.doc).map(
       (c) => c.kind,
     );

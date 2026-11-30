@@ -59,6 +59,7 @@ const TOOLS = [
   "format_text",
   "format_paragraph",
   "insert",
+  "page_setup",
   "save",
   "close",
   "list_documents",
@@ -182,6 +183,95 @@ return [n, doc.updateFields({ contents: true }).rebuilt];`,
     await client.close();
   }
   check(!stderr.trim(), `the server wrote to stderr with --code:\n${stderr}`);
+}
+
+/**
+ * Page setup and untracked edits (43.3, ADR-0024): without `--untracked` what Word cannot track
+ * is refused; with it, made and listed, beside a section's setup tracked as `w:sectPrChange`;
+ * all read back from the saved file.
+ */
+async function pageSetup() {
+  const name = "05-page-setup";
+  copyFileSync(join(corpus, "05-business-letter.docx"), join(work, `${name}.docx`));
+  for (const untracked of [false, true]) {
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [bin, "--root", work, "--author", AUTHOR, ...(untracked ? ["--untracked"] : [])],
+      stderr: "pipe",
+    });
+    const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+    await client.connect(transport);
+    try {
+      const call = async (tool, args = {}) => {
+        const result = await client.callTool({ name: tool, arguments: args });
+        return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+      };
+      await call("open", { path: `${name}.docx` });
+      const settings = {
+        pageColor: "FFF2CC",
+        watermark: { text: "DRAFT" },
+        hyphenation: true,
+        properties: { title: "Letter" },
+      };
+      if (!untracked) {
+        const no = await call("page_setup", settings);
+        check(
+          no.refused && no.text.startsWith("Word cannot track hyphenation, the page color"),
+          `page_setup without --untracked: ${no.text}`,
+        );
+        await call("close", { discard: true });
+        check(
+          readFileSync(join(work, `${name}.docx`)).equals(
+            readFileSync(join(corpus, "05-business-letter.docx")),
+          ),
+          "05: a refused page_setup touched the file",
+        );
+        continue;
+      }
+      const done = await call("page_setup", {
+        ...settings,
+        orientation: "landscape",
+        margins: { top: 54 },
+      });
+      check(
+        !done.refused &&
+          done.text.includes("tracked change") &&
+          /Untracked.*hyphenation, the page color, the watermark, the document.s properties/.test(
+            done.text,
+          ),
+        `page_setup with --untracked: ${done.text}`,
+      );
+      const saved = await call("save", {});
+      check(saved.text === `Saved d1 as ${name}.agent.docx.`, `save said: ${saved.text}`);
+      const { document: made } = await importDocx(
+        new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))),
+      );
+      const back = made.section ?? {};
+      check(
+        back.pageSize?.orientation === "landscape" && back.change?.author === AUTHOR,
+        `05: the section's setup read back: ${JSON.stringify(back.pageSize)}, ${back.change?.author}`,
+      );
+      check(made.settings?.background?.color === "FFF2CC", "05: the page color read back");
+      check(made.settings?.autoHyphenation === true, "05: hyphenation read back");
+      const { document: original } = await importDocx(
+        new Uint8Array(readFileSync(join(corpus, "05-business-letter.docx"))),
+      );
+      check(
+        made.settings?.trackRevisions === original.settings?.trackRevisions,
+        `05: the document's track setting changed: ${made.settings?.trackRevisions}`,
+      );
+      check(made.properties?.title === "Letter", "05: the title read back");
+      check(
+        JSON.stringify(made.stories ?? {}).includes('"watermark"'),
+        "05: the watermark read back",
+      );
+      console.log(`${name}: page setup tracked, settings untracked with --untracked, saved`);
+    } catch (error) {
+      fail(error instanceof Error ? error.message : String(error));
+    } finally {
+      await client.close();
+    }
+  }
 }
 
 async function main() {
@@ -414,6 +504,7 @@ async function main() {
   }
   check(!stderr.trim(), `the server wrote to stderr:\n${stderr}`);
   await codeMode();
+  await pageSetup();
 }
 
 try {

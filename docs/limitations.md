@@ -639,8 +639,22 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
   table styles, shading and header rows set. Columns, merging and splitting cells and column
-  widths are refused: they cannot be recorded as tracked changes, and every edit of a session is
-  one. A table put after an empty paragraph goes before it.
+  widths are refused: Word cannot track them, and a session allowing untracked edits does not
+  make them yet (43.5). A table put after an empty paragraph goes before it.
+- Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
+  named paper or a size), equal columns, start, line numbers and page borders, tracked as one
+  `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
+  alignment and note options are not offered, and unequal columns are not scaled when the page
+  changes (the UI scales them). Page borders are a line from the page's edge with one style,
+  width, color and space for the sides given: no art borders, shadow or 3-D, and the borders
+  before are replaced, not merged. A watermark is text sized as Word's Auto or a picture as wide
+  as the first section's text, in every header the pages show; no custom size or scale. Removing
+  a break is a tracked deletion of the paragraph mark that holds it.
+- Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
+  settings (mirrored margins, hyphenation, the default tab stops) are refused unless the session
+  is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
+  one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
+  show it: a reviewer undoes it by hand.
 - Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
   strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
   highlight, character spacing, position, language, do-not-check and links, on a paragraph or
@@ -655,7 +669,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   the Line and Page Breaks switches, outline level, tab stops, borders and shading. Borders
   set the sides given in one line (the others none: a paragraph's own bar border goes too);
   shading is a solid fill, not a pattern; more than 64 tab stops in a paragraph (Word's limit)
-  are refused; other list formats are not offered. A paragraph's own properties are what `read({ formatting: true })` shows, not its style's. Numbering
+  are refused; other list formats are not offered. A paragraph's own properties are what
+  `read({ formatting: true })` shows, not its style's. Numbering
   paragraphs already in two numbered lists leaves two lists; table cells are apart, each its
   own list. A paragraph in a locked content control is refused, and so is the call. Left and
   right are Word's `left` and `right` (not checked in right-to-left text).

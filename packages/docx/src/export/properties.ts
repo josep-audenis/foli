@@ -604,19 +604,43 @@ function noteProperties(local: string, v: Json): string {
   return children ? el(`w:${local}`, {}, children) : "";
 }
 
+/** A page border side that draws nothing, as Word records a border there was none of. */
+const NO_BORDER = { style: "none", size: 0, space: 0 };
+
 /**
  * The setup a tracked change records, every value it could have changed spelled out: Word finds
  * no change in what the recorded `w:sectPr` leaves out (a `w:cols` without `w:num`, checked with
- * Word 16). One read from a file stays as it was.
+ * Word 16), and rejecting it leaves what is not there (an orientation, line numbers, page
+ * borders the section has now): those are written off, as Word writes them (`w:orient`
+ * portrait, `w:lnNumType w:countBy="0"`, every page border `none`). One read from a file stays as
+ * it was.
  */
-function previousSetup(previous: Json): Json {
+function previousSetup(previous: Json, current: Json): Json {
   if (previous.ext) return previous;
   const size = (previous.pageSize ?? {}) as Json;
   const columns = (previous.columns ?? {}) as Json;
+  const now = (current.pageSize ?? {}) as Json;
   return {
     ...previous,
+    ...(current.lineNumbers && !previous.lineNumbers ? { lineNumbers: { countBy: 0 } } : {}),
+    ...(current.pageBorders && !previous.pageBorders
+      ? {
+          pageBorders: {
+            offsetFrom: "text",
+            top: NO_BORDER,
+            left: NO_BORDER,
+            bottom: NO_BORDER,
+            right: NO_BORDER,
+          },
+        }
+      : {}),
     type: previous.type ?? "nextPage",
-    pageSize: { ...size, width: size.width ?? 12240, height: size.height ?? 15840 },
+    pageSize: {
+      ...size,
+      width: size.width ?? 12240,
+      height: size.height ?? 15840,
+      ...(now.orientation && !size.orientation ? { orientation: "portrait" } : {}),
+    },
     margins: previous.margins ?? {},
     columns: {
       ...columns,
@@ -625,7 +649,7 @@ function previousSetup(previous: Json): Json {
   };
 }
 
-function sectionChild(name: string, value: unknown, ns: Namespaces): string {
+function sectionChild(name: string, value: unknown, ns: Namespaces, section: Json = {}): string {
   if (value === undefined || value === null) return "";
   const v = value as Json;
   const s = (x: unknown) => (x === undefined || x === null ? undefined : String(x));
@@ -700,7 +724,7 @@ function sectionChild(name: string, value: unknown, ns: Namespaces): string {
         { "w:id": s(v.id), "w:author": s(v.author) ?? "", "w:date": s(v.date) },
         // What the section was: never its header references (CT_SectPrBase has none).
         sectionXml(
-          { ...previousSetup(v.previous as Json), headers: undefined, footers: undefined },
+          { ...previousSetup(v.previous as Json, section), headers: undefined, footers: undefined },
           ns,
         ),
       );
@@ -724,7 +748,7 @@ export function sectionXml(section: Json, ns: Namespaces): string {
     generated.set(
       locals[0] as string,
       keptOrFresh(original, same(section[prop], reread[prop]), locals, () =>
-        sectionChild(prop, section[prop], ns),
+        sectionChild(prop, section[prop], ns, section),
       ),
     );
   }

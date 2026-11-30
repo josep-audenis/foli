@@ -132,7 +132,7 @@ const builtinName = (id: string) =>
 
 /**
  * Word's definition of built-in style `name` ("heading 1"–"heading 9", "List Paragraph",
- * "Hyperlink", "Placeholder Text"), as Word adds it to a document the first time it is used (the Word 2013–2019
+ * "Hyperlink", "Placeholder Text", "Normal Table", the table gallery's), as Word adds it to a document the first time it is used (the Word 2013–2019
  * template's values; not checked against newer Word).
  * @internal
  */
@@ -226,6 +226,20 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
       ...based,
       paragraph: { indent: { left: 720 }, contextualSpacing: true },
     };
+  // Word's Normal Table (42.17): what its tables sit on, the default one unless another is.
+  if (name.toLowerCase() === "normal table") {
+    const twips = (value: number) => ({ value, type: "dxa" as const });
+    return {
+      id: "TableNormal",
+      type: "table",
+      name: "Normal Table",
+      ...(defaultParagraphStyleOf(context, "table") ? {} : { isDefault: true }),
+      table: {
+        indent: twips(0),
+        cellMargins: { top: twips(0), left: twips(108), bottom: twips(0), right: twips(108) },
+      },
+    };
+  }
   // Word's table style gallery (36.2), Table Grid among them, in the document's theme.
   const table = galleryStyle(name, context.envelope.theme?.colors);
   if (table) {
@@ -310,6 +324,11 @@ export function ensureStyle(
   if (found) return { id: found, envelope };
   const style = builtinStyle(context, name);
   if (!style) return null;
+  // As in Word, a table style sits on Normal Table (its cell margins): added with it (42.17).
+  if (style.type === "table" && !style.basedOn && style.id !== "TableNormal") {
+    const normal = ensureStyle(context, "Normal Table", "table");
+    if (normal) return ensureStyle({ envelope: normal.envelope }, name, type);
+  }
   const ids = new Set(envelope.styles.map((s) => s.id));
   let id = style.id;
   for (let i = 1; ids.has(id); i++) id = `${style.id}${i}`;

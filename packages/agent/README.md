@@ -169,6 +169,31 @@ session.acceptChanges([12, 13]);
 session.rejectChanges("all", { author: "Bob" }); // every story too
 ```
 
+## Page setup
+
+`pageSetup` changes the page setup of the section a block is in, or of every section (`null`),
+as a tracked change Word reads back (`w:sectPrChange`): margins, orientation, size, columns,
+where it starts, line numbers, page borders; `removeBreak` removes the section break that ends
+it. Lengths are in points.
+
+```ts
+session.pageSetup(null, { size: "a4", margins: { top: 54, bottom: 54 } }); // every section
+session.pageSetup("b9", { orientation: "landscape", columns: { count: 2 } }); // b9's section
+session.pageSetup("b9", { lineNumbers: { restart: "newPage" }, pageBorders: { color: "1F3864" } });
+```
+
+The document's settings Word cannot track either (the page color, the watermark, the
+properties, mirrored margins, hyphenation, the default tab stops) are refused, nothing changed,
+unless the session is opened with `untracked: true` (ADR-0024). Then each is made with tracking
+off for its one transaction and listed in `untracked` and in the text: tell the person, as a
+review in Word will not show it.
+
+```ts
+const session = openSession(document, { author: "Agent", untracked: true });
+session.pageSetup(null, { pageColor: "FFF2CC", watermark: { text: "DRAFT" } });
+// { ok: true, untracked: ["the page color", "the watermark"], text: "…Untracked, as Word cannot track it…" }
+```
+
 ## Pictures, breaks and notes
 
 `insertItem` inserts what is not text next to or in a paragraph, as tracked insertions: a
@@ -213,8 +238,8 @@ An operation of several edits (rows, cells, a new table) is all or nothing: one 
 refused partway takes back what it did. In a vertical merge, a new row's cell the merge goes on
 through takes no text (give `""`: the text is the merge's top cell's); a row whose every cell is
 merged, and a merge's first row without the rows it covers, are refused.
-Adding or deleting columns, merging or splitting cells and column widths are not offered: they
-cannot be recorded as tracked changes. The `edit_table` tool says so, with what to do instead.
+Adding or deleting columns, merging or splitting cells and column widths are not offered yet:
+Word cannot track them. The `edit_table` tool says so, with what to do instead.
 
 ## Templates
 

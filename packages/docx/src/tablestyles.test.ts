@@ -106,6 +106,18 @@ describe("Word's table style gallery (36.2)", () => {
     expect(tinted("e97132")).toBe("E97132");
   });
 
+  it("a table inserted in a new document sits on Word's Normal Table, written and read back (42.17)", async () => {
+    const editor = createEditor({ document: createDocument() });
+    editor.select(1);
+    expect(editor.run(insertTable(2, 2))).toBe(true);
+    const saved = editor.getDocument();
+    const back = (await importDocx(await exportDocx(saved))).document;
+    const normal = back.styles.find((s) => s.name === "Normal Table");
+    // As Word's own (the reference file's): default, no indent, 108 twips left and right.
+    expect(plain(normal)).toEqual(plain(word.styles.find((s) => s.name === "Normal Table")));
+    expect(back.styles.find((s) => s.name === "Table Grid")?.basedOn).toBe(normal?.id);
+  });
+
   it("writes an added style with its conditional formats and tints, read back as itself", async () => {
     const editor = createEditor({ document: createDocument() });
     editor.select(1);
