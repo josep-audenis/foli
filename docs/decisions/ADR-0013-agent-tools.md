@@ -67,6 +67,7 @@ tools and about 15,000 characters with schemas, `run` included.
 | 23.5 (`format_paragraph`) |    17 |                  4,777 |       14,036 |                          18, 17,702 |
 | 23.6 (`insert`)           |    18 |                  5,275 |       15,709 |                          19, 19,579 |
 | 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
+| 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
 
 `run`'s summary of `doc` grows with each method (23.3's eight added about 800 characters): the
 later tasks keep their method lines short. With `--code` the 15,000 aim was passed in 23.4, and without it in 23.6: it

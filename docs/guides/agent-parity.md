@@ -103,29 +103,29 @@ below; they have no rows of their own. Phase 42's capabilities are marked (42.x)
 
 ## Design
 
-| Area            | What a person does                       | Core command     | Agent tool / MCP tool (option)                 |
-| --------------- | ---------------------------------------- | ---------------- | ---------------------------------------------- |
-| Page Background | Watermark: text, custom, picture; remove | `setWatermark`   | `page_setup` `watermark` (43.3, `--untracked`) |
-| Page Background | Page color                               | `setPageColor`   | `page_setup` `pageColor` (43.3, `--untracked`) |
-| Page Background | Page borders                             | `setPageBorders` | `page_setup` `pageBorders` (43.3)              |
+| Area            | What a person does                       | Core command     | Agent tool / MCP tool (option)           |
+| --------------- | ---------------------------------------- | ---------------- | ---------------------------------------- |
+| Page Background | Watermark: text, custom, picture; remove | `setWatermark`   | `page_setup` `watermark` (`--untracked`) |
+| Page Background | Page color                               | `setPageColor`   | `page_setup` `pageColor` (`--untracked`) |
+| Page Background | Page borders                             | `setPageBorders` | `page_setup` `pageBorders`               |
 
 ## Layout
 
-| Area       | What a person does                                              | Core command                       | Agent tool / MCP tool (option)                                                       |
-| ---------- | --------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------ |
-| Page Setup | Margins: presets, custom (also the ruler)                       | `setSectionSetup({ margins })`     | `page_setup` `margins` (43.3)                                                        |
-| Page Setup | Mirrored margins (42.5)                                         | `setMirrorMargins`                 | `page_setup` `mirrorMargins` (43.3, `--untracked`)                                   |
-| Page Setup | Orientation                                                     | `setSectionSetup({ pageSize })`    | `page_setup` `orientation` (43.3)                                                    |
-| Page Setup | Size: Letter, A4…, custom                                       | `setSectionSetup({ pageSize })`    | `page_setup` `size` (43.3)                                                           |
-| Page Setup | Columns: presets, widths, line between (also the ruler)         | `setSectionSetup({ columns })`     | `page_setup` `columns` (43.3)                                                        |
-| Page Setup | A section's start: next page, continuous, even, odd             | `setSectionSetup({ type })`        | At a new break: `insert` `section_break` `start`; later: `page_setup` `start` (43.3) |
-| Breaks     | Column break                                                    | `insertColumnBreak`                | `insert` `column_break` (43.4)                                                       |
-| Breaks     | Section break: next page, continuous, even page, odd page       | `insertSectionBreak`               | `insert` `section_break` (`start`)                                                   |
-| Breaks     | Remove a section break                                          | `removeSectionBreak`               | `page_setup` `removeBreak` (43.3)                                                    |
-| Page Setup | Line numbers: continuous, restart each page or section, options | `setSectionSetup({ lineNumbers })` | `page_setup` `lineNumbers` (43.3)                                                    |
-| Page Setup | Suppress line numbers for the paragraph                         | `setParagraphFlags`                | `format_paragraph` `suppressLineNumbers` (43.2)                                      |
-| Page Setup | Hyphenation: none, automatic                                    | `setAutoHyphenation`               | `page_setup` `hyphenation` (43.3, `--untracked`)                                     |
-| Paragraph  | Tabs dialog: default tab stops (42.3, 42.4)                     | `setDefaultTabStop`                | `page_setup` `defaultTabStop` (43.3, `--untracked`)                                  |
+| Area       | What a person does                                              | Core command                       | Agent tool / MCP tool (option)                                                |
+| ---------- | --------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------- |
+| Page Setup | Margins: presets, custom (also the ruler)                       | `setSectionSetup({ margins })`     | `page_setup` `margins`                                                        |
+| Page Setup | Mirrored margins (42.5)                                         | `setMirrorMargins`                 | `page_setup` `mirrorMargins` (`--untracked`)                                  |
+| Page Setup | Orientation                                                     | `setSectionSetup({ pageSize })`    | `page_setup` `orientation`                                                    |
+| Page Setup | Size: Letter, A4…, custom                                       | `setSectionSetup({ pageSize })`    | `page_setup` `size`                                                           |
+| Page Setup | Columns: presets, widths, line between (also the ruler)         | `setSectionSetup({ columns })`     | `page_setup` `columns`                                                        |
+| Page Setup | A section's start: next page, continuous, even, odd             | `setSectionSetup({ type })`        | At a new break: `insert` `section_break` `start`; later: `page_setup` `start` |
+| Breaks     | Column break                                                    | `insertColumnBreak`                | `insert` `column_break` (43.4)                                                |
+| Breaks     | Section break: next page, continuous, even page, odd page       | `insertSectionBreak`               | `insert` `section_break` (`start`)                                            |
+| Breaks     | Remove a section break                                          | `removeSectionBreak`               | `page_setup` `removeBreak`                                                    |
+| Page Setup | Line numbers: continuous, restart each page or section, options | `setSectionSetup({ lineNumbers })` | `page_setup` `lineNumbers`                                                    |
+| Page Setup | Suppress line numbers for the paragraph                         | `setParagraphFlags`                | `format_paragraph` `suppressLineNumbers` (43.2)                               |
+| Page Setup | Hyphenation: none, automatic                                    | `setAutoHyphenation`               | `page_setup` `hyphenation` (`--untracked`)                                    |
+| Paragraph  | Tabs dialog: default tab stops (42.3, 42.4)                     | `setDefaultTabStop`                | `page_setup` `defaultTabStop` (`--untracked`)                                 |
 
 The Layout tab's Breaks ▸ Page, its Indent and Spacing, and its Arrange group are the rows of
 Insert, Home and the objects' table.
@@ -233,7 +233,7 @@ the Layout dialog. `object` names an object as `read` will show it (43.7).
 
 | Area   | What a person does                                               | Core command                                 | Agent tool / MCP tool (option)                                                                |
 | ------ | ---------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Info   | Properties: title, subject, author, keywords, comments, category | `setDocumentProperties`                      | `page_setup` `properties` (43.3, `--untracked`)                                               |
+| Info   | Properties: title, subject, author, keywords, comments, category | `setDocumentProperties`                      | `page_setup` `properties` (`--untracked`)                                                     |
 | Save   | Save, Save As a .docx                                            | (app)                                        | MCP `save` (`path`); agent: `exportDocx(session.document())`                                  |
 | Export | HTML, Markdown, plain text                                       | `exportHtml`, `exportMarkdown`, `exportText` | MCP `save` `format` (43.8); agent: core's exports on `session.document()`                     |
 | Export | PDF                                                              | `exportPdf` (`@folijs/pdf`)                  | Not applicable: needs a headless browser the host brings; `@folijs/pdf` prints the saved file |
@@ -244,4 +244,4 @@ the Layout dialog. `object` names an object as `read` will show it (43.7).
 
 On 2026-11-30 (43.1): 162 rows; 43 covered by a tool today, 99 planned in Phase 43 (32 of them
 behind `--untracked`), 20 not applicable. Partly covered rows (a part done today, a part planned)
-count as planned.
+count as planned. After 43.3 (`page_setup`): 57 covered, 85 planned (26 behind `--untracked`).

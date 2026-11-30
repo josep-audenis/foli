@@ -5721,13 +5721,26 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   exactly and at least, `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`,
   `contextualSpacing`, `suppressLineNumbers`, `noHyphenation` (42.3), `outlineLevel`, `tabs`,
   `borders`, `shading`. `read` `formatting` shows what they set. · M
-- [ ] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
+- [x] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
   section) `margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`, `pageBorders`,
   `removeBreak`, tracked (`w:sectPrChange`); the document's `mirrorMargins` (42.5),
   `hyphenation`, `defaultTabStop` (42.3), `pageColor`, `watermark` (text or a picture under
   the root) and `properties`, untracked. `SessionOptions.untracked`, `toolsFor({ untracked })`,
   `--untracked` and `Changed.untracked` land here (ADR-0024), and `edit_table`'s refusal names
   the option. · M
+  Built: `session.pageSetup(handle | null, setup)` and the `page_setup` tool (code mode's
+  `doc.pageSetup`), the section's keys through one `setSectionSetup` per section (page
+  borders too, so a section's change is one record), the removal through `removeSectionBreak`,
+  the document's through `setMirrorMargins`, `setAutoHyphenation`, `setDefaultTabStop`,
+  `setPageColor`, `setWatermark` (a text sized as the UI's Auto, a picture as wide as the text)
+  and `setDocumentProperties`. The untracked mechanism is `untracked.ts`: `context.untracked`,
+  `untrackedRefusal(what)`, `runUntracked(context, command)` (tracking off for that one
+  transaction, on again after it, inside the call's checkpoint) and `withUntracked(result,
+  made)`; `run` lists a script's untracked changes. The server marks a document unsaved on any
+  step, so a change beside the body (a setting, the last section) is one to save. The tool's
+  objects are described in words, not schemas: 2,869 characters with its schema (ADR-0013's
+  table). Checked through the agent, the server and `mcp:e2e` (`05-business-letter` read back
+  from the saved file).
 - [ ] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
   `table_of_figures`, `cross_reference`, `bookmark` (`--untracked`), `content_control`,
   `column_break`, `blank_page`, `text_box`, `shape`, `equation` (UnicodeMath's linear form;

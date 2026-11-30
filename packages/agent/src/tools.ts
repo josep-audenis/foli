@@ -81,7 +81,51 @@ export interface ToolDefinition {
   methods: readonly ScriptMethod[];
   /** Only for a session that reviews changes (`SessionOptions.review`, 23.8). */
   review?: true;
+  /**
+   * It makes changes Word cannot track (ADR-0024): `toolsFor` ends its description with what
+   * the session does with them.
+   */
+  untracked?: true;
 }
+
+/** An object of fields a description names, and null. */
+const OBJECT: JsonSchema = { type: "object", additionalProperties: true };
+const NULL: JsonSchema = { type: "null" };
+
+/** What a tool's description says of changes Word cannot track, by the session's option. */
+const UNTRACKED_SAID = {
+  off: "This session refuses what Word cannot track; the answer says what to do instead.",
+  on: "This session makes what Word cannot track untracked, and the answer lists it: tell the person.",
+};
+
+/** A watermark's picture: its path, read by the host, as `insert`'s picture. */
+const watermarkPicture = (
+  setup: unknown,
+  host: ToolHost | undefined,
+): Result<{ setup: Record<string, unknown> }> => {
+  const s = (setup ?? {}) as Record<string, unknown>;
+  const w = s.watermark as Record<string, unknown> | null | undefined;
+  if (!w || typeof w !== "object" || !("picture" in w)) return { ok: true, setup: s };
+  if (!host?.picture)
+    return {
+      ok: false,
+      code: "invalid",
+      message: "Pictures cannot be used here: the app gives no files.",
+    };
+  const file = host.picture(String(w.picture));
+  if (!file.ok) return file;
+  return {
+    ok: true,
+    setup: {
+      ...s,
+      watermark: {
+        ...w,
+        picture: file.data,
+        ...(file.contentType ? { contentType: file.contentType } : {}),
+      },
+    },
+  };
+};
 
 const HANDLE: JsonSchema = {
   type: "string",
@@ -847,6 +891,89 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    name: "page_setup",
+    untracked: true,
+    description:
+      "Changes the page setup, as Word's Layout and Design tabs do; what is left out stays. A section's, as a tracked change: margins, orientation, size, columns, start, lineNumbers, pageBorders, removeBreak. The document's, which Word cannot track: mirrorMargins, hyphenation, defaultTabStop, pageColor, watermark, properties. Lengths in points, colors RRGGBB; null takes one off.",
+    // The objects' fields are said in words, and checked by the session: a schema for each
+    // would cost the model three times the characters.
+    inputSchema: args({
+      handle: {
+        ...HANDLE,
+        description: "A block of the body in the section to change. Default: every section.",
+      },
+      margins: {
+        ...OBJECT,
+        description: "{ top, bottom, left, right, gutter, header, footer }, each optional.",
+      },
+      orientation: { type: "string", enum: ["portrait", "landscape"], description: "The page's." },
+      size: {
+        anyOf: [{ type: "string" }, OBJECT],
+        description:
+          "letter, legal, a3, a4, a5, executive (keeps the orientation), or { width, height }.",
+      },
+      columns: {
+        ...OBJECT,
+        description:
+          "Equal columns: { count, space? (between them), separator? (a line between) }.",
+      },
+      start: {
+        type: "string",
+        enum: ["nextPage", "continuous", "evenPage", "oddPage"],
+        description: "Where the section starts.",
+      },
+      lineNumbers: {
+        anyOf: [OBJECT, NULL],
+        description:
+          "{ restart?: continuous, newPage or newSection; start? (the first number); countBy?; distance? (from the text) }.",
+      },
+      pageBorders: {
+        anyOf: [OBJECT, NULL],
+        description:
+          "{ style? (single, double, dotted, dashed, thick…), width? (0.25 to 6), color?, space? (from the page's edge, 0 to 31), sides? [top, bottom, left, right] }. Default: a single half-point line on every side.",
+      },
+      removeBreak: {
+        type: "boolean",
+        description: "Remove the section break that ends handle's section, as a tracked deletion.",
+      },
+      mirrorMargins: { type: "boolean", description: "Mirrored margins." },
+      hyphenation: { type: "boolean", description: "Automatic hyphenation." },
+      defaultTabStop: { type: "number", description: "The default tab stops' interval." },
+      pageColor: { anyOf: [{ type: "string" }, NULL], description: "The pages' background." },
+      watermark: {
+        anyOf: [OBJECT, NULL],
+        description:
+          "{ text (DRAFT…), font?, color?, layout?: diagonal or horizontal }, or { picture: an image file's path, washout? }.",
+      },
+      properties: {
+        ...OBJECT,
+        description:
+          "File ▸ Info: { title, subject, author, keywords, comments, category }, each text or null.",
+      },
+    }),
+    run(session, a, host) {
+      // The rest is the setup, but for what a server adds to every tool (`document`).
+      const { handle, document: _, ...rest } = a;
+      const setup = watermarkPicture(rest, host);
+      if (!setup.ok) return { text: setup.message, isError: true };
+      return told(session.pageSetup((handle as string | undefined) ?? null, setup.setup as never));
+    },
+    methods: [
+      {
+        name: "pageSetup",
+        signature:
+          "doc.pageSetup(handle | null, setup): { blocks, untracked? }   // setup: page_setup's arguments but handle; untracked: the changes Word cannot track it made",
+        effect: "edit",
+        call(session, [a, b]: Args, host) {
+          const { blocks, untracked } = given(
+            session.pageSetup(a ?? null, given(watermarkPicture(b, host)).setup as never),
+          );
+          return { blocks, ...(untracked ? { untracked } : {}) };
+        },
+      },
+    ],
+  },
+  {
     name: "review",
     review: true,
     description:
@@ -899,9 +1026,22 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** The tools a session is given: the review tool only to one that reviews changes. */
-export const toolsFor = (session: { reviewing: boolean }): readonly ToolDefinition[] =>
-  AGENT_TOOLS.filter((tool) => !tool.review || session.reviewing);
+/**
+ * The tools a session is given: the review tool only to one that reviews changes; a tool making
+ * what Word cannot track says whether the session makes it (`untracked`, ADR-0024).
+ */
+export const toolsFor = (session: {
+  reviewing: boolean;
+  untracked?: boolean;
+}): readonly ToolDefinition[] =>
+  AGENT_TOOLS.filter((tool) => !tool.review || session.reviewing).map((tool) =>
+    tool.untracked
+      ? {
+          ...tool,
+          description: `${tool.description} ${UNTRACKED_SAID[session.untracked ? "on" : "off"]}`,
+        }
+      : tool,
+  );
 
 /**
  * The tools over one session, for an app that runs its own model loop: give the model

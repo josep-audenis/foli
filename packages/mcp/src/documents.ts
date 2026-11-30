@@ -72,14 +72,16 @@ export class Documents {
   #issued = 0;
 
   readonly #review: boolean;
+  readonly #untracked: boolean;
 
   constructor(
     rules: FileRules,
     author: () => string,
     budget = MAX_OPEN_SIZE,
-    options: { review?: boolean } = {},
+    options: { review?: boolean; untracked?: boolean } = {},
   ) {
     this.#review = options.review === true;
+    this.#untracked = options.untracked === true;
     this.#rules = rules;
     this.#author = author;
     this.#budget = budget;
@@ -135,6 +137,7 @@ export class Documents {
       session = openSession(imported.document, {
         author: this.#author(),
         ...(this.#review ? { review: true } : {}),
+        ...(this.#untracked ? { untracked: true } : {}),
       });
     } catch (error) {
       // Not a .docx Word wrote, damaged, or over the reader's limits: said, not thrown.

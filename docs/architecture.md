@@ -1149,7 +1149,8 @@ transaction and runs core's commands. Background and what was tried:
   `fillControl`, `updateFields`; and from Phase 23 (ADR-0013) tables (`tables.ts`: table and
   row commands with the caret where they act, rows and columns numbered as `read` numbers them),
   text and paragraph formatting (`formatting.ts`, `paragraphs.ts`), pictures, breaks and notes
-  (`inserts.ts`), review (`changes.ts`, by core's `acceptChangesById`). Each returns a value: the
+  (`inserts.ts`), review (`changes.ts`, by core's `acceptChangesById`), and from Phase 43 page
+  setup (`pages.ts`). Each returns a value: the
   blocks as they read now (`deleteBlock` and `updateFields` a sentence), or a refusal with a code
   and a message written for the model. One of several edits is all or nothing (`whole`, a
   nested checkpoint).
@@ -1157,6 +1158,10 @@ transaction and runs core's commands. Background and what was tried:
   handles (`h1`, `f1`), each story's a `Handles` that follows the body editor's changes through
   the story's mapping (a story's editor tells its listeners of no steps); operations given such
   a handle run in the story's editor.
+- **Untracked edits** (`untracked.ts`, ADR-0024): what Word cannot track is refused
+  (`untrackedRefusal`) unless the session's context allows it (`untracked`); then
+  `runUntracked` runs the core command with tracking off for its one transaction (meta-only
+  transactions around it, kept out of undo) and `withUntracked` names it in `Changed.untracked`.
 - **Tools** (`tools.ts`, ADR-0013): `AGENT_TOOLS`, each with its words for a model and its
   code-mode methods; `agentTools(session, host)` binds them, the host giving pictures' bytes.
 - **Checkpoint** (`session.ts`): `checkpoint()` keeps the body as it is (a document is a value), the
