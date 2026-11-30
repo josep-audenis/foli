@@ -79,6 +79,8 @@ const STANDS_AS: Record<string, string> = {
   noteReference: "[note]",
   pageBreak: "[page break]",
   columnBreak: "[column break]",
+  textBox: "[text box]",
+  shape: "[shape]",
 };
 
 /** A stretch of the body that does not show; `label`: what shows in its place. */

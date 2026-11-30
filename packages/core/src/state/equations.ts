@@ -27,14 +27,14 @@ export function selectedEquation(state: EditorState): { node: Node; pos: number 
 /**
  * Insert ▸ Equation: an equation of OMML `xml` (an `m:oMath`, or an `m:oMathPara` for a display
  * one) in place of the selection, in the selection's run formatting, one undo step, then selected.
- * Not while tracking changes (Word tracks an equation's runs one by one; Foli does not).
+ * While tracking, a tracked insertion of the whole equation (43.4), which `@folijs/docx` writes
+ * as Word does (each math run and structure marked).
  */
 export function insertEquation(xml: string): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes.equation;
     const { $from } = state.selection;
-    if (!type || !wordContext(state) || trackState(state)?.on === true) return false;
-    if (!$from.parent.inlineContent) return false;
+    if (!type || !wordContext(state) || !$from.parent.inlineContent) return false;
     let node: Node;
     try {
       node = type.create({ xml }, null, marksAt($from));

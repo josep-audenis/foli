@@ -424,8 +424,9 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   },
   {
     name: "fill_control",
+    untracked: true,
     description:
-      "Fills a content control, as a tracked change: text for a text control, one of its items for a list, a day as yyyy-mm-dd for a date, true or false for a check box; null empties it. name is the control's name from list_controls (controls that share a name are all filled; a control's id fills that one). Returns the blocks changed.",
+      "Fills a content control, as a tracked change: text for a text control, one of its items for a list, a day as yyyy-mm-dd for a date, true or false for a check box; null empties it. name is the control's name from list_controls (controls that share a name are all filled; a control's id fills that one). Or, untracked, in place of value: addItem adds an item to a repeating section; properties changes the control's. Returns the blocks changed.",
     inputSchema: args(
       {
         name: { type: "string", description: "The control's name, title or id." },
@@ -433,10 +434,21 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           anyOf: [{ type: "string" }, { type: "boolean" }, { type: "null" }],
           description: "The value: text, true or false, or null to empty the control.",
         },
+        addItem: { type: "boolean", description: "A repeating section: add an item." },
+        properties: {
+          ...OBJECT,
+          description:
+            "{ title, tag, lock (unlocked, sdtLocked, contentLocked, sdtContentLocked), items (a list's), dateFormat, multiLine }, each optional.",
+        },
       },
-      ["name", "value"],
+      ["name"],
     ),
-    run(session, { name, value }) {
+    run(session, { name, value, addItem, properties }) {
+      if (addItem === true) return told(session.addControlItem(name as string));
+      if (properties !== undefined)
+        return told(session.setControlProperties(name as string, properties as never));
+      if (value === undefined)
+        return { text: "fill_control needs value, addItem or properties.", isError: true };
       const result = session.fillControl(name as string, value as string | boolean | null);
       return told(result, result.ok ? `\n${result.controls.map(control).join("\n")}` : "");
     },
@@ -449,6 +461,26 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         call(session, [a, b]: Args) {
           const { blocks, controls, unfilled } = given(session.fillControl(a, b));
           return { blocks, controls, unfilled };
+        },
+      },
+      {
+        name: "addControlItem",
+        signature:
+          "doc.addControlItem(name): { blocks, untracked? }   // a repeating section's new item",
+        effect: "insert",
+        call(session, [a]: Args) {
+          const { blocks, untracked } = given(session.addControlItem(a));
+          return { blocks, ...(untracked ? { untracked } : {}) };
+        },
+      },
+      {
+        name: "setControlProperties",
+        signature:
+          "doc.setControlProperties(name, properties): { blocks, untracked? }   // properties: fill_control's",
+        effect: "edit",
+        call(session, [a, b]: Args) {
+          const { blocks, untracked } = given(session.setControlProperties(a, b));
+          return { blocks, ...(untracked ? { untracked } : {}) };
         },
       },
     ],
@@ -846,8 +878,10 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   },
   {
     name: "insert",
+    untracked: true,
     description:
-      "Inserts what is not text, as a tracked insertion, next to or in a paragraph (handle): a picture (path to an image file, and alt: what it shows; width or height in points, else its own size fitted to the page) or a horizontal line, as a paragraph of its own after (or before) it; a page break or a section break (start: nextPage, continuous, evenPage, oddPage) at its end (or start); a footnote or endnote, its text, at the paragraph's end or after on text in it. Returns the blocks made or changed.",
+      "Inserts what is not text at a paragraph (handle), tracked. As a paragraph after (or before) it: picture, horizontal_rule, table_of_contents, table_of_figures; caption: below (before: above) its picture or table. At its end (or start): page_break, section_break, column_break, blank_page; or after on: footnote, endnote, page_number, date, cross_reference, equation, text_box, shape. Untracked: bookmark, content_control, cover_page. Returns the blocks changed.",
+    // Each property names the kinds it is for: a schema per kind would cost far more.
     inputSchema: args(
       {
         handle: HANDLE,
@@ -860,111 +894,113 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             "horizontal_rule",
             "footnote",
             "endnote",
+            "column_break",
+            "blank_page",
+            "page_number",
+            "date",
+            "table_of_contents",
+            "caption",
+            "table_of_figures",
+            "cross_reference",
+            "bookmark",
+            "content_control",
+            "text_box",
+            "shape",
+            "equation",
+            "cover_page",
           ],
           description: "What to insert.",
         },
         where: { type: "string", enum: ["after", "before"], description: "Default: after." },
-        path: { type: "string", description: "picture: the image file (.png, .jpg, .gif)." },
-        alt: {
-          type: "string",
-          description: "picture: what it shows, for a reader who cannot see it.",
-        },
-        width: { type: "number", description: "picture: in points." },
-        height: { type: "number", description: "picture: in points." },
+        on: { type: "string", description: "Text of the paragraph to go after (bookmark: over)." },
+        path: { type: "string", description: "picture: the image file." },
+        alt: { type: "string", description: "picture: what it shows." },
+        width: { type: "number", description: "In points." },
+        height: { type: "number", description: "In points." },
         start: {
           type: "string",
           enum: ["nextPage", "continuous", "evenPage", "oddPage"],
-          description: "section_break: where the next section starts. Default: nextPage.",
+          description: "section_break.",
         },
-        text: { type: "string", description: "footnote, endnote: the note's text." },
-        on: {
+        text: { type: "string", description: "footnote, endnote, caption, text_box." },
+        format: { type: "string", description: "date: d MMMM yyyy (default)…" },
+        levels: { type: "integer", description: "table_of_contents: 3 (default)." },
+        label: { type: "string", description: "caption, table_of_figures: Figure (default)…" },
+        to: { type: "string", description: "cross_reference: a heading's handle, or a bookmark." },
+        show: { type: "string", enum: ["text", "page", "number"], description: "cross_reference." },
+        math: { type: "string", description: "equation: Word's linear form (a^2+b^2=c^2)." },
+        geometry: { type: "string", description: "shape: rect, ellipse, rightArrow, star5…" },
+        name: { type: "string", description: "bookmark; content_control: its title." },
+        remove: { type: "boolean", description: "bookmark: remove it." },
+        control: {
           type: "string",
-          description: "footnote, endnote: text of the paragraph the note follows.",
+          enum: ["richText", "text", "dropDown", "comboBox", "date", "checkbox", "repeating"],
+          description: "content_control.",
+        },
+        tag: { type: "string", description: "content_control." },
+        items: {
+          type: "array",
+          items: { type: "string" },
+          description: "content_control: a list's.",
+        },
+        design: {
+          anyOf: [{ type: "string", enum: ["Banded", "Sidebar", "Simple"] }, NULL],
+          description: "cover_page; null removes it.",
         },
       },
       ["handle", "what"],
     ),
     run(session, a, host) {
-      const handle = a.handle as string;
-      const where = a.where === "before" ? { where: "before" as const } : {};
-      switch (a.what) {
-        case "picture": {
-          if (!host?.picture)
-            return {
-              text: "Pictures cannot be inserted here: the app gives no files.",
-              isError: true,
-            };
-          if (typeof a.path !== "string" || typeof a.alt !== "string")
-            return { text: "picture needs path and alt.", isError: true };
-          const file = host.picture(a.path);
-          if (!file.ok) return { text: file.message, isError: true };
-          return told(
-            session.insertItem(
-              handle,
-              {
-                kind: "picture",
-                data: file.data,
-                ...(file.contentType ? { contentType: file.contentType } : {}),
-                alt: a.alt,
-                ...(typeof a.width === "number" ? { width: a.width } : {}),
-                ...(typeof a.height === "number" ? { height: a.height } : {}),
-              },
-              where,
-            ),
-          );
-        }
-        case "page_break":
-          return told(session.insertItem(handle, { kind: "pageBreak" }, where));
-        case "section_break":
-          return told(
-            session.insertItem(
-              handle,
-              { kind: "sectionBreak", ...(a.start ? { start: a.start as never } : {}) },
-              where,
-            ),
-          );
-        case "horizontal_rule":
-          return told(session.insertItem(handle, { kind: "horizontalRule" }, where));
-        default:
-          if (typeof a.text !== "string")
-            return { text: `${a.what as string} needs text.`, isError: true };
-          return told(
-            session.insertItem(handle, {
-              kind: a.what === "endnote" ? "endnote" : "footnote",
-              text: a.text,
-              ...(typeof a.on === "string" ? { on: a.on } : {}),
-            }),
-          );
-      }
+      // The rest is the item, but for what a server adds to every tool (`document`).
+      const { handle, what, where, path, document: _, ...rest } = a;
+      const options = where === "before" ? { where: "before" as const } : {};
+      const kind = String(what).replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
+      // A content control's title is given as its name.
+      const { name, ...others } = rest;
+      const item = kind === "contentControl" ? { ...others, title: name } : rest;
+      if (kind !== "picture")
+        return told(session.insertItem(handle as string, { kind, ...item } as never, options));
+      if (!host?.picture)
+        return { text: "Pictures cannot be inserted here: the app gives no files.", isError: true };
+      if (typeof path !== "string" || typeof a.alt !== "string")
+        return { text: "picture needs path and alt.", isError: true };
+      const file = host.picture(path);
+      if (!file.ok) return { text: file.message, isError: true };
+      return told(
+        session.insertItem(
+          handle as string,
+          {
+            ...(rest as { alt: string }),
+            kind: "picture",
+            data: file.data,
+            ...(file.contentType ? { contentType: file.contentType } : {}),
+          },
+          options,
+        ),
+      );
     },
     methods: [
       {
         name: "insert",
         signature:
-          'doc.insert(handle, { kind, ... }, { where? }): { blocks }   // kind: "picture" (path, alt, width?, height?) | "pageBreak" | "sectionBreak" (start?) | "horizontalRule" | "footnote" | "endnote" (text, on?)',
+          "doc.insert(handle, { kind, ...options }, { where? }): { blocks, untracked? }   // kind: insert's what in camelCase (pageBreak, tableOfContents…); options: insert's, but a content control's title is title; textBox takes inline, tableOfContents hyperlinks",
         effect: "edit",
         call(session, [a, b, c]: Args, host) {
           const item = b as Record<string, unknown> | undefined;
+          let value = b;
           if (item?.kind === "picture") {
             if (!host?.picture)
               throw new Error("Pictures cannot be inserted here: the app gives no files.");
             const file = given(host.picture(String(item.path)));
             const { path: _, contentType: __, ...rest } = item;
-            return {
-              blocks: given(
-                session.insertItem(
-                  a,
-                  {
-                    ...rest,
-                    data: file.data,
-                    ...(file.contentType ? { contentType: file.contentType } : {}),
-                  } as never,
-                  c,
-                ),
-              ).blocks,
-            };
+            value = {
+              ...rest,
+              data: file.data,
+              ...(file.contentType ? { contentType: file.contentType } : {}),
+            } as never;
           }
-          return { blocks: given(session.insertItem(a, b, c)).blocks };
+          const { blocks, untracked } = given(session.insertItem(a, value, c));
+          return { blocks, ...(untracked ? { untracked } : {}) };
         },
       },
     ],

@@ -1,6 +1,7 @@
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
 export {
+  type ContentControlKind,
   type InsertItem,
   type InsertItemOptions,
   imageInfo,
@@ -21,7 +22,12 @@ export {
   type SessionOptions,
 } from "./session.js";
 export type { CellText, InsertTableOptions, ShadeOptions } from "./tables.js";
-export type { Control, Unfilled, UpdateFieldsOptions } from "./templates.js";
+export type {
+  Control,
+  ControlPropertiesChange,
+  Unfilled,
+  UpdateFieldsOptions,
+} from "./templates.js";
 export {
   AGENT_TOOLS,
   type AgentTool,

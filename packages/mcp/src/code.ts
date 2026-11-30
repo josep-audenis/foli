@@ -219,9 +219,7 @@ export async function runCode(
     ...(deleted ? [`Deleted or emptied ${deleted === 1 ? "1 block" : `${deleted} blocks`}.`] : []),
     ...(fields ? ["Fields were updated: read again to see the text."] : []),
     ...(untracked.size
-      ? [
-          `Untracked, as Word cannot track it (tell the person: a review will not show it): ${[...untracked].join(", ")}.`,
-        ]
+      ? [`Untracked (tell the person: a review will not show it): ${[...untracked].join(", ")}.`]
       : []),
   ];
   return {

@@ -52,7 +52,8 @@ Clients that are configured with a file take the same command, in the shape most
   model's edits are proposals a person accepts or rejects in Word.
 - **`--untracked`**: lets the tools make what Word cannot track either: the page color, the
   watermark, the document's properties and settings (mirrored margins, hyphenation, default
-  tab stops). Each is listed as untracked in the tool's answer, which a review in Word will not
+  tab stops), bookmarks, content controls' properties; and content controls, repeating
+  sections' items and cover pages, which Foli does not track yet. Each is listed as untracked in the tool's answer, which a review in Word will not
   show. Off by default: such a change is refused, and every edit is a change a person accepts
   or rejects ([ADR-0024](https://github.com/josep-audenis/foli/blob/main/docs/decisions/ADR-0024-untracked-agent-edits.md)).
 - **`--code`**: adds the `run` tool, which runs a script the model writes in a sandbox
@@ -72,12 +73,12 @@ with a handle (`[b7]`), and edits by handle:
 | `delete_block`                    | Deletes a paragraph, or a table                                   |
 | `set_style`, `list_styles`        | Puts a paragraph in a style                                       |
 | `comment`                         | A comment on a paragraph, or on text in it                        |
-| `list_controls`, `fill_control`   | A template's content controls: text, lists, dates, check boxes    |
+| `list_controls`, `fill_control`   | A template's content controls: fill; items, properties untracked  |
 | `update_fields`                   | Fills merge fields from data; updates dates and references        |
 | `edit_table`                      | Inserts tables; rows in and out, cells' text, style, shading      |
 | `format_text`                     | Font and Font dialog: effects, spacing, case, language, links     |
 | `format_paragraph`                | Paragraph dialog: spacing, indents, breaks, tabs, borders, lists  |
-| `insert`                          | Pictures (a file under the root), breaks, lines, footnotes        |
+| `insert`                          | Pictures, breaks, notes, fields, contents, equations, shapes…     |
 | `page_setup`                      | Margins, size, columns, borders; page color, watermark untracked  |
 | `save`                            | Writes a `.docx`                                                  |
 | `run` (with `--code` only)        | Runs a script the model writes over a document, in a sandbox      |

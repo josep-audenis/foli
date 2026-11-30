@@ -1356,23 +1356,11 @@ export {};
 
 // word/unicodemath.d.ts
 /**
- * An equation's linear form (35.5): Word's UnicodeMath (its "linear format", what Word's equation
- * box shows before building up) read into OMML as Word writes it, and OMML written back as
- * UnicodeMath for the box. Own parser and writer (no dependency, no editor engine). The subset is
- * what Word's equation gallery and ordinary equations use: fractions (`a/b`), scripts (`x^2`,
- * `a_i`, `x_i^2`), roots (`√x`, `√(n&x)`, `∛x`), n-ary operators with limits (`∑_(k=1)^n▒k`),
- * delimiters (`()`, `[]`, `{}`, `||`, `├ ┤`), binomials (`(n¦k)`), matrices (`■(a&b@c&d)`),
- * functions (`sin⁡x`, `lim_(n→∞)⁡…`), Word's invisible brackets (`〖…〗`) and `\name` symbols.
+ * An equation's linear form (35.5): OMML written back as Word's UnicodeMath for the equation box,
+ * and drawn as MathML. Reading the linear form into OMML is core's (`unicodeMathToOmml`), which
+ * needs no DOM.
  */
-/** Thrown for a linear form too deeply nested to read. */
-export declare class LinearFormError extends Error {
-}
-/**
- * Reads Word's linear format into OMML as Word writes it (`<m:oMath>…</m:oMath>`, in an
- * `m:oMathPara` for a display equation, one `m:oMath` a line): an `equation` node's `xml`.
- * Throws `LinearFormError` for input nested deeper than an equation is.
- */
-export declare function unicodeMathToOmml(source: string, display?: boolean): string;
+export { LinearFormError, unicodeMathToOmml } from "@folijs/core";
 /**
  * An equation's OMML (`m:oMath` or `m:oMathPara`, as an `equation` node's `xml`) as Word's linear
  * format, for its box; "" for XML that is not an equation.

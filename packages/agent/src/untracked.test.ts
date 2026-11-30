@@ -47,7 +47,7 @@ describe("untracked edits (ADR-0024)", () => {
   it("says what it made, and refuses naming the option", () => {
     expect(withUntracked({ blocks: [], text: "Done." }, ["the page color"])).toEqual({
       blocks: [],
-      text: "Done.\nUntracked, as Word cannot track it (tell the person: a review will not show it): the page color.",
+      text: "Done.\nUntracked (tell the person: a review will not show it): the page color.",
       untracked: ["the page color"],
     });
     expect(untrackedRefusal(["the watermark"]).message).toMatch(

@@ -6,6 +6,7 @@ import { createEditor } from "./editor.js";
 import { insertEquation, isDisplayEquation, selectedEquation, setEquation } from "./equations.js";
 import { findAll } from "./find.js";
 import { undo } from "./history.js";
+import { rejectAllChanges } from "./review.js";
 import { setTrackChanges } from "./track.js";
 
 const OMATH =
@@ -48,7 +49,18 @@ describe("equations (35.5, schema 12)", () => {
     expect(editor.state.doc.nodeAt(1)?.attrs.xml).toBe(OMATH);
     editor.run(setTrackChanges(true));
     expect(editor.run(setEquation(1, DISPLAY))).toBe(false);
-    expect(editor.run(insertEquation(OMATH))).toBe(false);
+  });
+
+  it("are inserted as a tracked insertion while tracking, which rejecting removes (43.4)", () => {
+    const editor = editorOf([p({ type: "text", text: "ab" })]);
+    editor.run(setTrackChanges(true, "Ann"));
+    editor.select(2);
+    expect(editor.run(insertEquation(OMATH))).toBe(true);
+    const equation = editor.getDocument().content.content?.[0]?.content?.[1];
+    expect(equation?.type).toBe("equation");
+    expect(equation?.marks?.[0]).toMatchObject({ type: "insertion", attrs: { author: "Ann" } });
+    expect(editor.run(rejectAllChanges())).toBe(true);
+    expect(editor.getDocument().content.content?.[0]).toEqual(p({ type: "text", text: "ab" }));
   });
 
   it("need schema 12; a document saying 11 holding one is refused", () => {

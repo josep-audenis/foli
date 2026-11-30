@@ -96,12 +96,27 @@ describe("headers and footers (23.7)", () => {
     expect(lines(session).join(" ")).toContain("Q3 2026");
   });
 
+  it("puts a page number and a date in a header, tracked (43.4)", async () => {
+    const { session } = await open("04-board-report.docx");
+    const h1 = handleOf(session, "Quarterly Board Report - Q1 2026");
+    const done = session.insertItem(h1, { kind: "pageNumber" });
+    expect(done.ok && done.blocks[0]?.text).toMatch(/Q1 2026\d+$/);
+    expect(session.insertItem(h1, { kind: "date", format: "yyyy" }, { where: "before" }).ok).toBe(
+      true,
+    );
+    expect(lines(session).find((l) => l.startsWith("[h1]"))).toMatch(
+      /^\[h1\] header, changed: \d{4}Quarterly/,
+    );
+  });
+
   it("refuses breaks and notes in a header, and blocks of two stories in one call", async () => {
     const { session } = await open("04-board-report.docx");
     const h1 = handleOf(session, "Quarterly Board Report - Q1 2026");
     for (const item of [{ kind: "pageBreak" }, { kind: "footnote", text: "x" }] as const) {
       const refused = session.insertItem(h1, item);
-      expect(refused.ok || refused.message).toMatch(/no page or section breaks and no notes/);
+      expect(refused.ok || refused.message).toMatch(
+        /takes pictures, lines, page numbers, dates and equations of these: put the (page break|section break|note) in the body/,
+      );
     }
     const f1 = (session.read({ headers: true }) as { blocks: { handle: string }[] }).blocks.find(
       (b) => b.handle.startsWith("f"),

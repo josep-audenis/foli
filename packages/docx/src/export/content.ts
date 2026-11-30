@@ -5,6 +5,7 @@
 
 import type { MarkJSON, NodeJSON } from "@folijs/core";
 import { W } from "../import/ooxml.js";
+import { markEquation } from "../mathrevisions.js";
 import { DocxError } from "../package.js";
 import type { XmlAttribute } from "../xml.js";
 import type { ControlWriter } from "./controls.js";
@@ -154,6 +155,17 @@ export function paragraphXml(p: NodeJSON, context: WriteContext): string {
 
 const markOf = (node: NodeJSON, type: string) => node.marks?.find((m) => m.type === type);
 
+/**
+ * An equation's one tracked change (43.4), which it writes inside itself as Word does
+ * (`mathrevisions.ts`), not in a change around it.
+ */
+function equationChange(node: NodeJSON): MarkJSON | undefined {
+  if (node.type !== "equation") return undefined;
+  const changes = (node.marks ?? []).filter((m) => m.type === "insertion" || m.type === "deletion");
+  const only = changes.length === 1 ? changes[0] : undefined;
+  return only?.attrs?.move ? undefined : only;
+}
+
 /** Consecutive nodes with the same `key`, each run of them given to `write`. */
 function grouped(
   nodes: readonly NodeJSON[],
@@ -300,7 +312,7 @@ function plainInlinesXml(
       const inLink = inside(context, link);
       const inner = grouped(
         group,
-        (n) => markOf(n, "insertion"),
+        (n) => (equationChange(n) ? undefined : markOf(n, "insertion")),
         (g, ins) => {
           const inIns = inside(inLink, ins);
           return wrapChange(
@@ -309,7 +321,7 @@ function plainInlinesXml(
             "moveTo",
             grouped(
               g,
-              (n) => markOf(n, "deletion"),
+              (n) => (equationChange(n) ? undefined : markOf(n, "deletion")),
               (g2, del) =>
                 wrapChange(
                   del as MarkJSON | undefined,
@@ -436,8 +448,14 @@ function markerXml(node: NodeJSON, context: WriteContext): string {
       return String(a.xml);
     case "opaqueInline":
       return verbatim(a.xml, context);
-    case "equation":
-      return equationXml(String(a.xml ?? ""), context);
+    case "equation": {
+      const xml = String(a.xml ?? "");
+      const change = equationChange(node);
+      if (!change) return equationXml(xml, context);
+      const local = change.type === "insertion" ? "ins" : "del";
+      const marker = wrapChange(change, local, local, "", context).replace(/><\/[\w:]+>$/, "/>");
+      return equationXml(markEquation(xml, marker), context);
+    }
     // Their partner is gone (an edit): the content around them stays.
     case "controlStart":
     case "controlEnd":
