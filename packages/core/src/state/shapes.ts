@@ -89,6 +89,8 @@ export interface ShapeGradient {
   stops: { position: number; color: string }[];
   /** Clockwise from left to right, in 60 000ths of a degree. */
   angle?: number;
+  /** The angle in the shape's box made square (`a:lin scaled="1"`): a diagonal corner to corner. */
+  scaled?: boolean;
   path?: "circle" | "rect" | "shape";
 }
 
@@ -108,7 +110,8 @@ export function gradientVariation(
       : [0.3, 0.675, 1].map((factor) => modulated(color, 1.15, undefined, factor));
   return {
     stops: steps.map((stop, i) => ({ position: i * 50_000, color: stop })),
-    ...(angle === null ? { path: "circle" as const } : { angle }),
+    // Word's gallery scales a linear one with the shape (`a:lin scaled="1"`).
+    ...(angle === null ? { path: "circle" as const } : { angle, scaled: true }),
   };
 }
 

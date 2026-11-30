@@ -266,6 +266,28 @@ describe("shapes drawn (34.2)", () => {
       document,
     );
     expect(svg.querySelector("radialGradient")?.getAttribute("cx")).toBe("50");
+    // Word's gallery's linear one is scaled with the box: its diagonal runs corner to corner.
+    const scaled = shapeSvg(
+      {
+        geometry: "rect",
+        width: 1_905_000,
+        height: 952_500,
+        gradient: {
+          stops: [
+            { position: 0, color: "FFFFFF" },
+            { position: 100_000, color: "000000" },
+          ],
+          angle: 2_700_000,
+          scaled: true,
+        },
+      },
+      document,
+    );
+    const linear = scaled.querySelector("linearGradient");
+    expect(linear?.getAttribute("gradientTransform")).toBe("scale(200 100)");
+    expect(["x1", "y1", "x2", "y2"].map((k) => Number(linear?.getAttribute(k)).toFixed(3))).toEqual(
+      ["0.000", "0.000", "1.000", "1.000"],
+    );
     const [cast, shape] = [...svg.querySelectorAll(":scope > g")] as SVGGElement[];
     // The shadow first, under the shape: its silhouette in the shadow's color, blurred.
     expect(cast?.getAttribute("filter")).toMatch(/^url\(#foli-shape-.+-s\)$/);

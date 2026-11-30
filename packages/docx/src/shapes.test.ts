@@ -349,6 +349,67 @@ describe("shapes (Phase 34)", () => {
     expect(none).toContain('<a:softEdge rad="12700"/>');
   });
 
+  it("reads a style's shadow, takes it off with an empty effect list, and draws no hidden one (42.12)", async () => {
+    const wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    const a = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    // The Office theme's third effect style, as Word 2013 and later have it.
+    const theme =
+      `<a:theme xmlns:a="${a}" name="T"><a:themeElements><a:fmtScheme name="F"><a:fillStyleLst/>` +
+      `<a:lnStyleLst/><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle>` +
+      `<a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst>` +
+      `<a:outerShdw blurRad="57150" dist="19050" dir="5400000" algn="ctr" rotWithShape="0">` +
+      `<a:srgbClr val="000000"><a:alpha val="63000"/></a:srgbClr></a:outerShdw></a:effectLst>` +
+      `</a:effectStyle></a:effectStyleLst><a:bgFillStyleLst/></a:fmtScheme></a:themeElements></a:theme>`;
+    const shape = (alt: string, effects: string, idx: number) =>
+      `<w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="${idx + 1}" name="x" descr="${alt}"/>` +
+      `<a:graphic><a:graphicData uri="${wps}"><wps:wsp><wps:cNvSpPr/><wps:spPr>` +
+      `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>` +
+      `${effects}</wps:spPr><wps:style><a:lnRef idx="0"><a:srgbClr val="000000"/></a:lnRef>` +
+      `<a:fillRef idx="0"><a:srgbClr val="000000"/></a:fillRef><a:effectRef idx="${idx}"><a:srgbClr val="000000"/></a:effectRef>` +
+      `<a:fontRef idx="minor"><a:srgbClr val="FFFFFF"/></a:fontRef></wps:style><wps:bodyPr/></wps:wsp>` +
+      `</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    // Word's Shadow ▸ No Shadow over a style's: an empty list, the shadow kept hidden.
+    const hidden =
+      '<a:effectLst/><a:extLst><a:ext uri="{AF507438-7753-43E0-B8FC-AC1667EBCBE1}">' +
+      '<a14:hiddenEffects xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><a:effectLst>' +
+      '<a:outerShdw blurRad="57150" dist="19050" dir="5400000" algn="ctr" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="63000"/></a:srgbClr></a:outerShdw>' +
+      "</a:effectLst></a14:hiddenEffects></a:ext></a:extLst>";
+    const body = `<w:p>${shape("styled", "", 3)}${shape("hidden", hidden, 3)}</w:p>`;
+    const ns =
+      `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ` +
+      `xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ` +
+      `xmlns:a="${a}" xmlns:wps="${wps}"`;
+    const { document, package: pkg } = await importDocx(
+      await docx(body, {
+        root: `<w:document ${ns}><w:body>${body}<w:sectPr/></w:body></w:document>`,
+        rels: '<Relationship Id="rIdT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>',
+        parts: { "word/theme/theme1.xml": theme },
+      }),
+    );
+    const styled = {
+      color: "000000",
+      alpha: 63_000,
+      blur: 57_150,
+      distance: 19_050,
+      direction: 5_400_000,
+      align: "ctr",
+    };
+    expect(byAlt(document, "styled").shadow).toEqual(styled);
+    expect(byAlt(document, "hidden").shadow).toBeUndefined();
+    // No Shadow on the styled one: its own empty list, as Word writes it.
+    const none = patched(document, "styled", { shadow: null });
+    const xml = (await readPackage(await exportDocx(none, pkg))).text("/word/document.xml");
+    expect(xml).toMatch(/descr="styled".*?<\/a:solidFill><a:effectLst\/><\/wps:spPr>/s);
+    expect(byAlt((await importDocx(await exportDocx(none, pkg))).document, "styled").shadow).toBe(
+      undefined,
+    );
+    // Saved before schema 17, a document has no style's shadow in its model: it stays.
+    const older = structuredClone(none);
+    older.schemaVersion = 16;
+    const kept = (await readPackage(await exportDocx(older, pkg))).text("/word/document.xml");
+    expect(kept).toMatch(/descr="styled".*?<\/a:solidFill><\/wps:spPr>/s);
+  });
+
   it("keeps a group and a picture-filled shape opaque, and refuses a shape in a note", async () => {
     const wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
     const drawing = (data: string) =>

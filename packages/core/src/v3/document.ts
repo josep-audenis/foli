@@ -600,9 +600,12 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
-  if (hasV17(doc, true) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 17;
+  const kept = keptVersion(doc);
+  if (kept === 17 || hasV17(doc) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined))
+    return 17;
   if (trees.some((tree) => laterNode(tree, 15))) return 16;
-  if (hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 15;
+  if (kept === 15 || hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined))
+    return 15;
   if (doc.properties !== undefined) return 14;
   if (hasThemeTints(doc)) return 13;
   if (trees.some((tree) => laterNode(tree, 11))) return 12;
@@ -613,6 +616,7 @@ export function schemaVersionOf(
   )
     return 10;
   if (
+    kept === 9 ||
     doc.settings?.background !== undefined ||
     V9_SECTION_KEYS.some((key) => inSection(doc.section, key)) ||
     suppressesLineNumbers(doc) ||
@@ -717,7 +721,7 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     if (version < 17 && hasV17(input))
       fail(
         "content or envelope",
-        `Don't hyphenate, a run's position, a paragraph mark's move or a shape's shadow is of schema 17 (the document says schema ${version})`,
+        `Don't hyphenate, a run's position, a paragraph mark's move, a shape's shadow or a scaled gradient is of schema 17 (the document says schema ${version})`,
       );
     const v17 =
       version < 17 ? V17_SETTINGS.find((k) => doc.settings?.[k] !== undefined) : undefined;
@@ -1062,12 +1066,44 @@ const V15_SETTINGS = ["hideSpellingErrors", "autoHyphenation"] as const;
 /** The settings schema 17 added (ADR-0023). */
 const V17_SETTINGS = ["defaultTabStop", "mirrorMargins"] as const;
 
+/** What schema 17 (ADR-0023), 15 (ADR-0021) and 9 (Phase 32) adopt from kept XML. */
+const KEPT_17 = /<(?:[\w.-]+:)?(?:position|suppressAutoHyphens|outerShdw)\b/;
+const KEPT_15 = /<(?:[\w.-]+:)?(?:lang|noProof)\b/;
+const KEPT_9 = /<(?:[\w.-]+:)?(?:pgBorders|lnNumType|suppressLineNumbers)\b/;
+
 /**
- * Whether `json` (a document, or part of one) holds what schema 17 added to content (ADR-0023,
- * 42.9); `kept`: or a shape whose kept XML has a shadow, which an earlier schema's adoption would
- * read back where the shadow was taken off (42.12).
+ * The schema whose adoption reads what `json`'s kept XML (an `ext`, a `runExt`'s `xml`) holds:
+ * 17, 15, 9, or 0. A document is saved with it at least, so a value adopted and then taken off
+ * is not adopted again from the XML it was read from (42.12).
  */
-function hasV17(json: unknown, kept = false): boolean {
+function keptVersion(json: unknown): 0 | 9 | 15 | 17 {
+  let found: 0 | 9 | 15 = 0;
+  const stack: unknown[] = [json];
+  while (stack.length) {
+    const value = stack.pop();
+    if (Array.isArray(value)) {
+      for (const v of value) stack.push(v);
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    const xml =
+      typeof value.ext === "string"
+        ? value.ext
+        : value.type === "runExt" && isRecord(value.attrs) && typeof value.attrs.xml === "string"
+          ? value.attrs.xml
+          : undefined;
+    if (xml !== undefined) {
+      if (KEPT_17.test(xml)) return 17;
+      if (KEPT_15.test(xml)) found = 15;
+      else if (!found && KEPT_9.test(xml)) found = 9;
+    }
+    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+  }
+  return found;
+}
+
+/** Whether `json` (a document, or part of one) holds what schema 17 added to content (ADR-0023, 42.9). */
+function hasV17(json: unknown): boolean {
   const stack: unknown[] = [json];
   while (stack.length) {
     const value = stack.pop();
@@ -1079,15 +1115,9 @@ function hasV17(json: unknown, kept = false): boolean {
     if (value.suppressAutoHyphens != null || (value.type === "position" && isRecord(value.attrs)))
       return true;
     // A shape's shadow (42.12).
-    if (
-      value.type === "shape" &&
-      isRecord(value.attrs) &&
-      (value.attrs.shadow != null ||
-        (kept &&
-          typeof value.attrs.ext === "string" &&
-          /<(?:[\w.-]+:)?outerShdw\b/.test(value.attrs.ext)))
-    )
-      return true;
+    if (value.type === "shape" && isRecord(value.attrs) && value.attrs.shadow != null) return true;
+    // A gradient scaled with its shape (42.12), a shape's or a SmartArt drawing's.
+    if (isRecord(value.gradient) && value.gradient.scaled != null) return true;
     // A paragraph mark's tracked move (42.9).
     const revision = value.type === "paragraph" && isRecord(value.attrs) && value.attrs.revision;
     if (
@@ -1139,8 +1169,13 @@ export function outerShadowOf(
   spPr: string,
   colors: Readonly<Record<string, string>> = {},
 ): Record<string, unknown> | undefined {
+  // Not an extension's (Word keeps a hidden shadow in `a14:hiddenEffects`).
+  const own = spPr.replace(
+    /<(?:[\w.-]+:)?extLst\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:[\w.-]+:)?extLst>)/g,
+    "",
+  );
   const list = /<(?:[\w.-]+:)?effectLst\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?effectLst>)/.exec(
-    spPr,
+    own,
   )?.[1];
   const found = list
     ? /<(?:[\w.-]+:)?outerShdw\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?outerShdw>)/.exec(list)

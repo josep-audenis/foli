@@ -234,12 +234,13 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * `position` mark, settings and their adoption from what an earlier release kept.
  * Pdf, agent and collab raised in 42.12 (25.1, 116.6 and 80.3 kB; 26.0, 118.0 and 82.0 allowed):
  * core's shape gradients and shadows they carry (the shadow's check, reader and adoption, Word's
- * gradient variations).
+ * gradient variations). Core and React raised in 42.12's review (133.9 and 324.6 kB; 136.0 and
+ * 326.0 allowed): the style's shadow and scaled gradients, with what main added meanwhile.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
+  { name: "@folijs/core", entry: dist("core"), budget: 139_264 },
   { name: "@folijs/view", entry: dist("view"), budget: 184_320 },
-  { name: "@folijs/react", entry: dist("react"), budget: 331_776 },
+  { name: "@folijs/react", entry: dist("react"), budget: 333_824 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },

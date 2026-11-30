@@ -554,8 +554,9 @@ const lineEnd = shape(
 
 /**
  * A gradient fill (`a:gradFill`): its stops (position in 1000ths of a percent, 0 to 100 000, and
- * color), linear at `angle` (60 000ths of a degree, clockwise from left to right) or from the
- * center (`path`: circle, rect, shape).
+ * color), linear at `angle` (60 000ths of a degree, clockwise from left to right; `scaled`: in
+ * the shape's box made square, so a diagonal runs corner to corner, `a:lin scaled="1"`) or from
+ * the center (`path`: circle, rect, shape).
  */
 const checkGradient: Check = shape(
   {
@@ -565,6 +566,7 @@ const checkGradient: Check = shape(
         ? "must have at least 2 stops"
         : listOf(shape({ position: int(0, 100_000), color }, ["position", "color"]), 32)(v),
     angle: rotation,
+    scaled: bool,
     path: oneOf(["circle", "rect", "shape"]),
   },
   ["stops"],

@@ -1377,7 +1377,8 @@ box's fill (RRGGBB or null; a gradient goes), line (null for none, else what cha
 `color`, `width`, `dash`, `head`, `tail`, each null to remove; a text box's has a color and a width
 only) and a shape's text color (null: as the file has it), one undo step, refused while
 tracking. A shape also takes `gradient` (a `ShapeGradient`: `stops`, each `position` 0 to 100 000
-and `color`, with `angle` or `path`; null for its color alone) and `shadow` (a `ShapeShadow`:
+and `color`, with `angle` (and `scaled`, its angle in the box made square) or `path`; null for its
+color alone) and `shadow` (a `ShapeShadow`:
 `color`, `alpha`, `blur`, `distance`, `direction`, `align`, `scaleX`, `scaleY`; null for none)
 (42.12). `gradientVariation(color, "light" | "dark", angle)` is Word's Shape Fill ▸ Gradient
 variation of a color, linear at `angle` (60 000ths of a degree) or, null, From Center.

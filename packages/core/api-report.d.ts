@@ -3062,6 +3062,8 @@ export interface ShapeGradient {
     }[];
     /** Clockwise from left to right, in 60 000ths of a degree. */
     angle?: number;
+    /** The angle in the shape's box made square (`a:lin scaled="1"`): a diagonal corner to corner. */
+    scaled?: boolean;
     path?: "circle" | "rect" | "shape";
 }
 /**

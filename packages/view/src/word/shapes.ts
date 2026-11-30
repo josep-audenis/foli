@@ -21,6 +21,7 @@ interface Outline {
 interface Gradient {
   stops?: { position: number; color: string }[];
   angle?: number;
+  scaled?: boolean;
   path?: string;
 }
 interface Shadow {
@@ -101,18 +102,22 @@ function gradientElement(doc: Document, gradient: Gradient, w: number, h: number
       r: Math.hypot(w, h) / 2,
     });
   } else {
-    // Clockwise from left to right, not scaled with the box (`a:lin scaled="0"`).
+    // Clockwise from left to right: in the box as it is (`a:lin scaled="0"`), or in a unit
+    // square stretched to the box (`scaled="1"`: a diagonal runs corner to corner).
+    const scaled = gradient.scaled === true;
+    const [bw, bh] = scaled ? [1, 1] : [w, h];
     const a = (((gradient.angle ?? 0) / 60_000) * Math.PI) / 180;
-    const half = (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2;
+    const half = (Math.abs(bw * Math.cos(a)) + Math.abs(bh * Math.sin(a))) / 2;
     const dx = Math.cos(a) * half;
     const dy = Math.sin(a) * half;
     g = el(doc, "linearGradient", {
       id,
       gradientUnits: "userSpaceOnUse",
-      x1: w / 2 - dx,
-      y1: h / 2 - dy,
-      x2: w / 2 + dx,
-      y2: h / 2 + dy,
+      x1: bw / 2 - dx,
+      y1: bh / 2 - dy,
+      x2: bw / 2 + dx,
+      y2: bh / 2 + dy,
+      ...(scaled ? { gradientTransform: `scale(${w} ${h})` } : {}),
     });
   }
   for (const stop of stops)

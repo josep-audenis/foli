@@ -236,18 +236,19 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   `Q x1 y1 x y`, `A wR hR stAng swAng`, `Z`, each argument a number or a guide's name as a string;
   `text`, the text's rectangle), `width` and `height` (EMU), `float`, `rotation` (60 000ths of a
   degree, clockwise), `flipH`, `flipV`, `fill` (RRGGBB, null none; with a gradient its first
-  stop), `gradient` (`stops`: `position` 0 to 100 000 and `color`; `angle` for a linear one or
+  stop), `gradient` (`stops`: `position` 0 to 100 000 and `color`; `angle` for a linear one,
+  with `scaled` (v17 in use, 42.12: `a:lin scaled="1"`, the angle in the box made square), or
   `path` circle, rect or shape), `outline` (`color`, `width` in EMU, `dash` Word's `prstDash`,
   `head` and `tail`: `type` triangle, stealth, diamond, oval or arrow, `width` and `length` sm, med
   or lg; null none), `story` (its text, a story of kind `textBox` numbered with the text boxes;
   null none), `inset`, `verticalAlign`, `autoFit` (as a text box's), `textColor` (its style's
-  font color), `alt`, `title`, `decorative`, `shadow` (v17, 42.12: its own outer shadow,
-  `a:outerShdw`: `color` RRGGBB, `alpha` opacity in 1000ths of a percent, `blur` and `distance`
+  font color), `alt`, `title`, `decorative`, `shadow` (v17, 42.12: its outer shadow, its own
+  `a:outerShdw` or its style's, `color` RRGGBB, `alpha` opacity in 1000ths of a percent, `blur` and `distance`
   in EMU, `direction` in 60 000ths of a degree, `align` DrawingML's `tl`…`br` (left out: `b`),
   `scaleX`, `scaleY` in 1000ths of a percent; null none), and `ext`, the run content it was read
   from. A theme's style is read as plain colors and widths; other effects stay in `ext`. Saved
-  by a release before 42.12, a shape's shadow is only in its `ext`: `parseDocument` adopts it,
-  and a shape whose `ext` holds a shadow is saved as 17 (its shadow taken off stays off). Shapes are in the
+  by a release before 42.12, a shape's own shadow is only in its `ext`: `parseDocument` adopts
+  it (a style's is left to the file). Shapes are in the
   body, headers and footers only. Export writes a changed shape's transform, geometry, fill and
   line (and shadow, into its `a:effectLst`, its other effects kept) into its DrawingML in place
   (the VML copy then left out); an unchanged one as it was.
@@ -622,6 +623,10 @@ theme tint or shade 13, from Phase 37 the document's properties (`properties`) 1
 38 a language or do-not-check mark 15, from Phase 40 a chart or SmartArt (`graphic`) 16, and
 from Phase 42 Don't hyphenate, a run's `position`, a paragraph mark's tracked `move`, a shape's
 `shadow`, `settings.defaultTabStop` or `settings.mirrorMargins` 17, each refused in a document that says less.
+A document whose kept XML (an `ext`, a `runExt`) holds what an adoption reads (9: `w:pgBorders`,
+`w:lnNumType`, `w:suppressLineNumbers`; 15: `w:lang`, `w:noProof`; 17: `w:position`,
+`w:suppressAutoHyphens`, `a:outerShdw`) is saved with that schema at least (42.12), so a value
+adopted and then taken off is not adopted again when it is read.
 
 0.1.0 reads only version 1: it rejects documents saved by 0.2.0 ("Unsupported schemaVersion: 2").
 0.2.0 reads versions 1 and 2: it rejects documents saved by 0.3.0.

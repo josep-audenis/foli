@@ -42,8 +42,10 @@ interface Styles {
   readonly lines: readonly XmlElement[];
   readonly fills: readonly XmlElement[];
   readonly backgrounds: readonly XmlElement[];
+  /** The effect styles' XML (`a:effectStyle`), as the theme part has them. */
+  readonly effects: readonly string[];
 }
-const NO_STYLES: Styles = { lines: [], fills: [], backgrounds: [] };
+const NO_STYLES: Styles = { lines: [], fills: [], backgrounds: [], effects: [] };
 const cached = new WeakMap<DocxPackage, Styles>();
 
 function themeStyles(context: TextBoxContext): Styles {
@@ -56,7 +58,8 @@ function themeStyles(context: TextBoxContext): Styles {
       const rel = pkg
         .relationships(pkg.mainDocument)
         .find((r) => r.type === REL.theme && !r.external);
-      const root = rel?.partName ? pkg.xml(rel.partName).root : undefined;
+      const part = rel?.partName ? pkg.xml(rel.partName) : undefined;
+      const root = part?.root;
       const scheme = kid(kid(root, A, "themeElements"), A, "fmtScheme");
       const list = (local: string) => {
         const el = kid(scheme, A, local);
@@ -67,6 +70,7 @@ function themeStyles(context: TextBoxContext): Styles {
           lines: list("lnStyleLst"),
           fills: list("fillStyleLst"),
           backgrounds: list("bgFillStyleLst"),
+          effects: list("effectStyleLst").map((e) => part?.source.slice(e.start, e.end) ?? ""),
         };
     } catch {}
     cached.set(pkg, found);
@@ -95,11 +99,14 @@ function gradientOf(
   }
   if (stops.length < 2 || stops.length > 32) return undefined;
   const path = plain(kid(grad, A, "path"), "path");
-  const angle = integer(plain(kid(grad, A, "lin"), "ang"));
+  const lin = kid(grad, A, "lin");
+  const angle = integer(plain(lin, "ang"));
+  const scaled = plain(lin, "scaled");
   return {
     stops,
     ...(path === "circle" || path === "rect" || path === "shape" ? { path } : {}),
     ...(angle !== undefined && angle >= 0 && angle < 21_600_000 && !path ? { angle } : {}),
+    ...(!path && (scaled === "1" || scaled === "true") ? { scaled: true } : {}),
   };
 }
 
@@ -179,6 +186,26 @@ function lineEnd(el: XmlElement | undefined): Json | undefined {
     ...(w && SIZES.has(w) ? { width: w } : {}),
     ...(len && SIZES.has(len) ? { length: len } : {}),
   };
+}
+
+/**
+ * The shape's outer shadow (42.12): its own effect list's, else, without one, its style's
+ * (`a:effectRef` into the theme's effect styles, `phClr` the reference's color).
+ * @internal
+ */
+export function shapeShadow(
+  spPr: XmlElement,
+  style: XmlElement | undefined,
+  context: TextBoxContext,
+): Json | undefined {
+  if (kid(spPr, A, "effectLst") || kid(spPr, A, "effectDag"))
+    return outerShadowOf(sourceOf(context, spPr), themeColors(context));
+  const ref = kid(style, A, "effectRef");
+  const { idx, color } = reference(ref, context);
+  const themed = ref && idx > 0 ? themeStyles(context).effects[idx - 1] : undefined;
+  return themed
+    ? outerShadowOf(themed, { ...themeColors(context), ...(color ? { phClr: color } : {}) })
+    : undefined;
 }
 
 /** The shape's line: its own `a:ln` over its style's (`a:lnRef` into the theme); null for none. */
@@ -352,8 +379,8 @@ function shapeIn(
   const fill = shapeFill(spPr, style, context);
   const outline = shapeLine(spPr, style, context);
   if (fill === "unknown" || outline === "unknown") return undefined;
-  // Its own outer shadow (42.12); a style's (`a:effectRef`) and other effects stay in `ext`.
-  const shadow = outerShadowOf(sourceOf(context, spPr), themeColors(context));
+  // Its outer shadow (42.12), its own or its style's; other effects stay in `ext`.
+  const shadow = shapeShadow(spPr, style, context);
   const body = kid(shape, WPS, "bodyPr");
   // Vertical or turned text, drawn across, would be wrong: kept opaque.
   const vert = plain(body, "vert");

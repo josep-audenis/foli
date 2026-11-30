@@ -376,6 +376,11 @@ describe("shapes (schema 11)", () => {
     const light = gradientVariation("156082", "light", null);
     expect(light.path).toBe("circle");
     expect(light.angle).toBeUndefined();
+    // A linear one is scaled with the shape, as Word's gallery writes it (`a:lin scaled="1"`).
+    expect(gradientVariation("156082", "dark", 2_700_000)).toMatchObject({
+      angle: 2_700_000,
+      scaled: true,
+    });
     const brightness = (hex: string) =>
       [0, 2, 4].reduce((sum, i) => sum + Number.parseInt(hex.slice(i, i + 2), 16), 0);
     const [a, b, c] = light.stops.map((s) => brightness(s.color)) as [number, number, number];
@@ -407,7 +412,11 @@ describe("shapes (schema 11)", () => {
       align: "tl",
     };
     expect(parseDocument(doc({ shadow }, 17)).schemaVersion).toBe(17);
-    expect(() => parseDocument(doc({ shadow }, 16))).toThrow(/shadow is of schema 17/);
+    expect(() => parseDocument(doc({ shadow }, 16))).toThrow(/a shape's shadow or a scaled/);
+    // So is a gradient scaled with its shape.
+    const scaled = gradientVariation("156082", "light", 0);
+    expect(parseDocument(doc({ gradient: scaled }, 17)).schemaVersion).toBe(17);
+    expect(() => parseDocument(doc({ gradient: scaled }, 16))).toThrow(/scaled gradient is of/);
     expect(() => parseDocument(doc({ shadow: { ...shadow, align: "middle" } }, 17))).toThrow(
       /align/,
     );

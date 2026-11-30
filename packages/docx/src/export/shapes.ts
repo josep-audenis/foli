@@ -102,7 +102,7 @@ export function fillXml(attrs: Json, a: string): string {
     const shade =
       typeof gradient.path === "string"
         ? `<${a}:path path="${q(gradient.path)}"><${a}:fillToRect l="50000" t="50000" r="50000" b="50000"/></${a}:path>`
-        : `<${a}:lin ang="${typeof gradient.angle === "number" ? gradient.angle : 0}" scaled="0"/>`;
+        : `<${a}:lin ang="${typeof gradient.angle === "number" ? gradient.angle : 0}" scaled="${gradient.scaled === true ? 1 : 0}"/>`;
     return `<${a}:gradFill rotWithShape="1"><${a}:gsLst>${stops}</${a}:gsLst>${shade}</${a}:gradFill>`;
   }
   return attrs.fill ? solid(attrs.fill, a) : `<${a}:noFill/>`;

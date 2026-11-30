@@ -5639,16 +5639,20 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   (WebKit); [1791, 1779, 1094] vs [1812, 1793, 1116]. `tables.spec.ts` in three engines.
 - [x] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
-  Built: a shape's `shadow` (schema 17, ADR-0023: its own `a:outerShdw`, read by core's
-  `outerShadowOf` on import and adopted from a ≤16 document's `ext`; a shape whose `ext` holds
-  one saves as 17); `setShapeLook` takes `gradient` and `shadow`, one undo step each;
+  Built: a shape's `shadow` (schema 17, ADR-0023: its own `a:outerShdw` or its style's through
+  the theme's effect styles, read by core's `outerShadowOf`; a ≤16 document's own ones adopted
+  from `ext`); a document is saved with the schema its kept XML's adoptions need (9, 15, 17), so
+  what was adopted and taken off stays off (42.3's position and Don't hyphenate, 38's languages,
+  32's line numbers too); `setShapeLook` takes `gradient` and `shadow`, one undo step each;
   `gradientVariation` makes Word's light (tint 66/44.5/23.5%, satMod 160%) and dark (shade
-  30/67.5/100%, satMod 115%) variations. Shape Format ▸ Gradient (No Gradient, Light and Dark
+  30/67.5/100%, satMod 115%) variations, linear ones `scaled` as Word's gallery writes them
+  (checked against Word 16's own gallery output). Shape Format ▸ Gradient (No Gradient, Light and Dark
   Variations: eight linear directions and From Center) and Shape Effects (No Shadow, nine Outer
   presets, values from Word 16's `msoShadow21`–`29` as saved); a menu entry's `heading`. Drawn as
   an SVG filter under the shape (flood, alpha, Gaussian blur, scaled about its alignment point,
-  offset not turned with the shape). Export writes the shadow into `a:effectLst`, other effects
-  kept. Word 16 opens Foli's file: `Fill.GradientStyle` 1/3/7, `Shadow.Visible`, `OffsetX/Y`
+  offset not turned with the shape; a scaled linear gradient stretched with the box). Export
+  writes the shadow into `a:effectLst`, other effects kept, No Shadow over a style's an empty
+  one. Word 16 opens Foli's file: `Fill.GradientStyle` 1/3/7, `Shadow.Visible`, `OffsetX/Y`
   2.12 pt, `Blur` 4, `Transparency` 0.6, `Size` 102 as its presets. `shapes.test.ts` (core,
   docx, view), `word-shapes.spec.ts` (three engines, axe).
 - [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's

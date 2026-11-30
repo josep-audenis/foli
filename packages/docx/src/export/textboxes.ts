@@ -128,6 +128,9 @@ export function textBoxXml(
     : element.local === "drawing"
       ? element
       : undefined;
+  // A shadow its style gives that an earlier schema could not hold: as read (42.12).
+  if (isShape && media.styleShadowsUnread && attrs.shadow == null && read.attrs.shadow)
+    attrs = { ...attrs, shadow: read.attrs.shadow };
   const keys = isShape ? SHAPE_LOOK : LOOK;
   const changed = !same(look(read.attrs, keys), look(attrs, keys)); // A VML-only box Foli changed: written as DrawingML.
   if (!drawing && changed) return fresh(inner);
@@ -269,7 +272,7 @@ function lookEdits(
     else added += text;
   }
   if (!same(was.shadow ?? null, now.shadow ?? null)) {
-    // A shape's own outer shadow (42.12), its other effects kept.
+    // A shape's outer shadow (42.12), its other effects kept.
     const list = kid(spPr, A, "effectLst");
     const outer = kid(list, A, "outerShdw");
     const text = now.shadow ? shadowXml(now.shadow as Json, list?.prefix || a) : "";
@@ -288,9 +291,10 @@ function lookEdits(
           text: `<${list.name}>${text}</${list.name}>`,
         });
       else edits.push({ from: list.closeStart, to: list.closeStart, text });
-    } else if (text && !kid(spPr, A, "effectDag")) {
+    } else if (!list && (text || was.shadow) && !kid(spPr, A, "effectDag")) {
       // shortcut: a shape whose effects are a DAG (`a:effectDag`) gets no shadow written; rare.
-      const effects = `<${a}:effectLst>${text}</${a}:effectLst>`;
+      // Its own list, over its style's (`a:effectRef`): empty for No Shadow, as Word writes it.
+      const effects = text ? `<${a}:effectLst>${text}</${a}:effectLst>` : `<${a}:effectLst/>`;
       // CT_ShapeProperties: after the line, the fill, the geometry.
       const at = ln ?? fill;
       if (at) edits.push({ from: at.end, to: at.end, text: effects });
