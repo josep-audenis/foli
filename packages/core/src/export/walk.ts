@@ -263,6 +263,7 @@ const lostLook = (run: RunFormat, base: RunFormat): boolean =>
   run.smallCaps !== base.smallCaps ||
   run.doubleStrike !== base.doubleStrike ||
   run.characterSpacing !== base.characterSpacing ||
+  run.position !== base.position ||
   (run.underline !== null && run.underline !== "single" && run.underline !== "none");
 
 /**

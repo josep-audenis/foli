@@ -301,6 +301,7 @@ export const toolbarMessages = [
   "Do not check spelling or grammar",
   "Do not copy",
   "Don't add space between paragraphs of the same style",
+  "Don't hyphenate",
   "Dot dash",
   "Dot-dash",
   "Dot-dot-dash",

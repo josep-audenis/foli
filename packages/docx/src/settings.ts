@@ -1,7 +1,7 @@
 /**
  * Word's document settings part (`settings.xml`): Foli reads and writes `w:trackRevisions`
  * (whether Word records edits as tracked changes), `w:hideSpellingErrors`, `w:autoHyphenation`,
- * `w:evenAndOddHeaders`
+ * `w:defaultTabStop`, `w:mirrorMargins`, `w:evenAndOddHeaders`
  * and the note properties
  * of `w:footnotePr` and `w:endnotePr`, and reads `w:doNotUseHTMLParagraphAutoSpacing`; with a page
  * color it turns on `w:displayBackgroundShape` (Word shows the color only then). The rest is kept
@@ -54,6 +54,13 @@ function noteProperties(element: XmlElement | undefined): NotePropertiesJSON {
   };
 }
 
+/** `w:defaultTabStop` in twips, when a whole number the model takes (else kept as it is). */
+function defaultTabStopOf(settings: XmlElement): number | undefined {
+  const value = valOf(elementsOf(settings).find((c) => isW(c, "defaultTabStop")));
+  const twips = Number(value);
+  return value && /^\d+$/.test(value) && twips >= 1 && twips <= 31_680 ? twips : undefined;
+}
+
 /**
  * What the document's `settings` model holds of the part, undefined when nothing.
  * @internal
@@ -65,6 +72,7 @@ export function readSettings(settings: XmlElement | undefined): WordSettingsJSON
   const endnotes = notes("endnotePr");
   const compat = child(settings, "compat");
   const spacing = compat && child(compat, "doNotUseHTMLParagraphAutoSpacing");
+  const tabStop = defaultTabStopOf(settings);
   const out: WordSettingsJSON = {
     ...(spacing && toggle(spacing) ? { doNotUseHTMLParagraphAutoSpacing: true } : {}),
     ...(isOn(settings, "evenAndOddHeaders") ? { evenAndOddHeaders: true } : {}),
@@ -73,6 +81,8 @@ export function readSettings(settings: XmlElement | undefined): WordSettingsJSON
     ...(trackRevisionsOf(settings) ? { trackRevisions: true } : {}),
     ...(isOn(settings, "hideSpellingErrors") ? { hideSpellingErrors: true } : {}),
     ...(isOn(settings, "autoHyphenation") ? { autoHyphenation: true } : {}),
+    ...(tabStop !== undefined ? { defaultTabStop: tabStop } : {}),
+    ...(isOn(settings, "mirrorMargins") ? { mirrorMargins: true } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -234,11 +244,14 @@ export function withSettings(source: string, root: XmlElement, settings: WordSet
   const even = settings.evenAndOddHeaders;
   if (even !== undefined && even !== isOn(current, "evenAndOddHeaders"))
     put("evenAndOddHeaders", even ? `<${prefix}evenAndOddHeaders/>` : "");
-  for (const local of ["hideSpellingErrors", "autoHyphenation"] as const) {
+  for (const local of ["mirrorMargins", "hideSpellingErrors", "autoHyphenation"] as const) {
     const on = settings[local];
     if (on !== undefined && on !== isOn(current, local))
       put(local, on ? `<${prefix}${local}/>` : "");
   }
+  const tabStop = settings.defaultTabStop;
+  if (tabStop !== undefined && tabStop !== defaultTabStopOf(current))
+    put("defaultTabStop", `<${prefix}defaultTabStop ${prefix}val="${tabStop}"/>`);
   for (const [key, local, separator] of NOTES) {
     const wanted = settings[key];
     if (!wanted) continue;
@@ -318,8 +331,12 @@ export function newSettingsXml(
     (settings.background && !noBackground(settings.background)
       ? "<w:displayBackgroundShape/>"
       : "") +
+    (settings.mirrorMargins ? "<w:mirrorMargins/>" : "") +
     (settings.hideSpellingErrors ? "<w:hideSpellingErrors/>" : "") +
     (trackRevisions ? "<w:trackRevisions/>" : "") +
+    (settings.defaultTabStop !== undefined
+      ? `<w:defaultTabStop w:val="${settings.defaultTabStop}"/>`
+      : "") +
     (settings.autoHyphenation ? "<w:autoHyphenation/>" : "") +
     (settings.evenAndOddHeaders ? "<w:evenAndOddHeaders/>" : "") +
     NOTES.map(([key, local]) => notesXml("w:", local, settings[key] ?? {})).join("") +

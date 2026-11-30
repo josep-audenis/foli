@@ -50,6 +50,8 @@ export interface RunFormat {
   verticalAlign: "baseline" | "superscript" | "subscript";
   /** Twips. */
   characterSpacing: number;
+  /** Raised (positive) or lowered (negative), in half-points (`w:position`). */
+  position: number;
   /** Not checked for spelling or grammar (`w:noProof`). */
   noProof: boolean;
   /**
@@ -80,6 +82,8 @@ export interface ParagraphFormat {
   pageBreakBefore: boolean;
   contextualSpacing: boolean;
   suppressLineNumbers: boolean;
+  /** Don't hyphenate (`w:suppressAutoHyphens`). */
+  suppressAutoHyphens: boolean;
   outlineLevel: number | null;
   tabs: { position: number; kind: string; leader: string | null }[];
   borders: NonNullable<ParagraphPropertiesJSON["borders"]> | null;
@@ -142,6 +146,7 @@ const DEFAULT_RUN: RunFormat = {
   shading: null,
   verticalAlign: "baseline",
   characterSpacing: 0,
+  position: 0,
   noProof: false,
   lang: { value: null, eastAsia: null, bidi: null },
 };
@@ -169,6 +174,7 @@ const DEFAULT_PARAGRAPH: Merging = {
   pageBreakBefore: false,
   contextualSpacing: false,
   suppressLineNumbers: false,
+  suppressAutoHyphens: false,
   outlineLevel: null,
   tabs: [],
   borders: null,
@@ -184,6 +190,7 @@ const PLAIN_KEYS = new Set([
   "pageBreakBefore",
   "contextualSpacing",
   "suppressLineNumbers",
+  "suppressAutoHyphens",
   "outlineLevel",
   "shading",
 ]);
@@ -332,6 +339,9 @@ function mergeRun(
         break;
       case "characterSpacing":
         target.characterSpacing = a.value as number;
+        break;
+      case "position":
+        target.position = a.value as number;
         break;
       // Not a toggle property (17.7.3): a style's or a run's says what it is.
       case "noProof":

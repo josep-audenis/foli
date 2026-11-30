@@ -305,6 +305,7 @@ export const fr: CompleteLocale = {
     "Do not copy": "Ne pas copier",
     "Don't add space between paragraphs of the same style":
       "Ne pas ajouter d'espace entre les paragraphes du même style",
+    "Don't hyphenate": "Ne pas couper les mots",
     "Dot dash": "Trait-point",
     "Dot-dash": "Trait-point",
     "Dot-dot-dash": "Trait-point-point",

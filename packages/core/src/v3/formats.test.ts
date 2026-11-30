@@ -18,6 +18,7 @@ import v13 from "../../fixtures/formats/v13-06-price-schedule.json" with { type:
 import v14 from "../../fixtures/formats/v14-05-business-letter.json" with { type: "json" };
 import v15 from "../../fixtures/formats/v15-03-offer-letter-template.json" with { type: "json" };
 import v16 from "../../fixtures/formats/v16-14-charts-smartart.json" with { type: "json" };
+import v17 from "../../fixtures/formats/v17-07-picture-report.json" with { type: "json" };
 import type { NodeJSON } from "../model/index.js";
 import { createEditor } from "../state/index.js";
 import { parseDocument, SCHEMA_VERSION } from "./document.js";
@@ -33,7 +34,8 @@ import { parseDocument, SCHEMA_VERSION } from "./document.js";
  * the one after that, v13 (the corpus's 06 with Word's theme tints, Phase 36) for the next,
  * v14 (the corpus's 05 with its document properties, Phase 37) for the one after, v15 (the
  * corpus's 03 with its languages and do-not-check runs, Phase 38) for the next, v16 (the corpus's
- * 14 with charts and SmartArt, Phase 40) for the one after.
+ * 14 with charts and SmartArt, Phase 40) for the one after, v17 (the corpus's 07 with Word's
+ * default tab stop, Phase 42) for the next.
  * Never regenerate
  * them with the current code: they stand for documents already saved. A new format adds one.
  */
@@ -55,6 +57,7 @@ const fixtures: { name: string; json: { schemaVersion: number; content: unknown 
   { name: "v14 (document properties)", json: v14 },
   { name: "v15 (languages and proofing)", json: v15 },
   { name: "v16 (charts and SmartArt)", json: v16 },
+  { name: "v17 (default tab stop)", json: v17 },
 ];
 
 /** JSON with sorted keys, so key order does not count. */
@@ -90,8 +93,10 @@ const text = (node: NodeJSON): string =>
 describe("0.x formats", () => {
   it("has a fixture for every version", () => {
     const versions = new Set(fixtures.map((f) => f.json.schemaVersion));
-    expect([...versions].sort()).toEqual([1, 10, 11, 12, 13, 14, 15, 16, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(SCHEMA_VERSION).toBe(16);
+    expect([...versions].sort()).toEqual([
+      1, 10, 11, 12, 13, 14, 15, 16, 17, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+    expect(SCHEMA_VERSION).toBe(17);
   });
 
   for (const { name, json } of fixtures) {
@@ -106,7 +111,7 @@ describe("0.x formats", () => {
       expect(canonical(saved)).toBe(canonical(loaded));
       expect(canonical(parseDocument(structuredClone(saved)))).toBe(canonical(saved));
       if (json.schemaVersion >= 3) {
-        // v3 → v4 → … → v16 change the version only, but for the `w:lang` and `w:noProof` an
+        // v3 → v4 → … → v17 change the version only, but for the `w:lang` and `w:noProof` an
         // earlier release kept in XML, which v15 adopts as marks (ADR-0021).
         const back = adopted ? withoutProofing(saved) : saved;
         expect(canonical({ ...(back as object), schemaVersion: json.schemaVersion })).toBe(

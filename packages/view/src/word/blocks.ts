@@ -896,6 +896,17 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
     style.lineHeight = "0";
   }
   if (run.characterSpacing) style.letterSpacing = `${run.characterSpacing * PX_PER_TWIP}px`;
+  if (run.position) {
+    // Raised or lowered by half-points, its size kept; the line grows to hold it, as in Word.
+    // With superscript or subscript, as far again as `super` (a third of the parent's size: half
+    // the smaller copy's em) or `sub` (a fifth: 0.3 of its em) raise or lower it in Chromium.
+    const shift = { baseline: "", superscript: " + 0.5em", subscript: " - 0.3em" }[
+      run.verticalAlign
+    ];
+    style.verticalAlign = shift ? `calc(${run.position / 2}pt${shift})` : `${run.position / 2}pt`;
+    // Positioned, a superscript or subscript grows the line too (Word's does).
+    style.lineHeight = line;
+  }
   if (run.hidden) style.display = "none";
   styleLanguage(element, run);
 }
@@ -908,7 +919,9 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
 export function hyphenate(element: HTMLElement, on: boolean): void {
   // Written only when it changes (the editing host is styled at every render).
   for (const property of ["hyphens", "-webkit-hyphens"]) {
-    if ((element.style.getPropertyValue(property) === "auto") === on) continue;
+    const value = element.style.getPropertyValue(property);
+    // A paragraph's Don't hyphenate (`styleParagraph`) stays.
+    if ((value === "auto") === on || value === "manual") continue;
     if (on) element.style.setProperty(property, "auto");
     else element.style.removeProperty(property);
   }
@@ -956,6 +969,9 @@ export function styleParagraph(element: HTMLElement, paragraph: ParagraphFormat)
   style.textIndent = `${(firstLine - hanging) * PX_PER_TWIP}px`;
   const align = paragraph.justification && ALIGN[paragraph.justification];
   if (align) style.textAlign = align;
+  // Don't hyphenate (`w:suppressAutoHyphens`): not hyphenated when the document is.
+  if (paragraph.suppressAutoHyphens)
+    for (const property of ["hyphens", "-webkit-hyphens"]) style.setProperty(property, "manual");
   if (paragraph.shading?.fill && paragraph.shading.fill !== "auto")
     style.backgroundColor = `#${paragraph.shading.fill}`;
   for (const [side, border] of Object.entries(paragraph.borders ?? {})) {

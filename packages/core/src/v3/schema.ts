@@ -759,6 +759,7 @@ export const RUN_PROPERTY_MARKS = [
   "shading",
   "verticalAlign",
   "characterSpacing",
+  "position",
   "noProof",
   "lang",
 ];
@@ -810,6 +811,8 @@ const paragraphProperties: Record<string, AttributeSpec> = {
   contextualSpacing: nullableAttr(bool),
   /** `w:suppressLineNumbers` (schema 9): the paragraph's lines are not numbered. */
   suppressLineNumbers: nullableAttr(bool),
+  /** `w:suppressAutoHyphens` (schema 17): Word's Don't hyphenate. */
+  suppressAutoHyphens: nullableAttr(bool),
   outlineLevel: nullableAttr(int(0, 9)),
   /**
    * `id` is the numbering instance (`w:numId`; 0 removes numbering), `level` 0–8 (`w:ilvl`).
@@ -1354,6 +1357,11 @@ export const schema = new Schema({
     verticalAlign: { attrs: { value: markAttr(oneOf(VERTICAL_ALIGNS)) } },
     /** Character spacing in twips (`w:spacing`), expanded or condensed. */
     characterSpacing: { attrs: { value: markAttr(twips) } },
+    /**
+     * Raised (positive) or lowered text in half-points (`w:position`, schema 17), the font's size
+     * kept: Word's Font dialog, Advanced, Position (-1584 to 1584 points).
+     */
+    position: { attrs: { value: markAttr(int(-3168, 3168)) } },
     /** Do not check spelling or grammar (`w:noProof`, schema 15). */
     noProof: toggle,
     /**

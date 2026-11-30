@@ -205,6 +205,7 @@ const PARAGRAPH_FLAGS = [
   "pageBreakBefore",
   "contextualSpacing",
   "suppressLineNumbers",
+  "suppressAutoHyphens",
 ] as const;
 type Flag = (typeof PARAGRAPH_FLAGS)[number];
 
@@ -532,6 +533,7 @@ export function ParagraphDialog({
     <fieldset className="foli-dialog-section">
       <legend>{t("Formatting exceptions")}</legend>
       {flag("suppressLineNumbers", t("Suppress line numbers"))}
+      {flag("suppressAutoHyphens", t("Don't hyphenate"))}
     </fieldset>
   );
 

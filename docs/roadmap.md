@@ -5561,11 +5561,22 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   (`print.ts`) are unchanged: the editor's and `exportPdf`'s are the same. `pdf.spec.ts` (21 in
   Chromium), the site's `print.spec.ts` (04 and 08: a sheet per page at its size, Chromium),
   `print.spec.ts`, `print-preview.spec.ts`, `backstage.spec.ts`, `try.spec.ts` in three engines.
-- [ ] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
+- [x] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
   document's default tab stop (`w:defaultTabStop`), mirrored margins (`w:mirrorMargins`) and a
   run's raised or lowered position (`w:position`) modeled, read, written, adopted from a ≤16
   document's kept XML; Don't hyphenate followed on the pages and offered in the Paragraph
   dialog's Line and Page Breaks tab. · M
+  Built: ADR-0023 (one bump; settings left out keep the file's). Core: `suppressAutoHyphens`
+  (`setParagraphFlags`), the `position` mark (`setRunPosition`, `runPositionAt`; Ctrl+Space
+  takes it off), `settings.defaultTabStop` (`setDefaultTabStop`, `defaultTabStop`, 720 when
+  none) and `settings.mirrorMargins` (`setMirrorMargins`, `mirrorMargins`), one undo step each as in Word 16 (Layout ▸
+  Hyphenation too, now; Hide spelling errors stays out of undo, as in Word);
+  `parseDocument` adopts both XML values from a ≤16 document's paragraphs, their tracked
+  changes, runs, paragraph marks, styles, levels, defaults and conditional formats. Docx reads
+  and writes all four in Word's order; Word's files import as 17 (`v17-07-picture-report.json`).
+  View: `hyphens: manual` for Don't hyphenate, `vertical-align` for a position, in both
+  renderers. React: Don't hyphenate in the Paragraph dialog (mixed shown indeterminate), in six
+  languages.
 - [ ] 42.4 Custom tab stops on the pages: left, center, right and decimal stops and their
   leaders laid out where the paragraph sets them, after them the default stops at the
   document's default tab stop (Tabs dialog: Default tab stops). Editing view, `renderDocument`,
