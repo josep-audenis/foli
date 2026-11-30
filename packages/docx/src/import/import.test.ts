@@ -763,7 +763,12 @@ describe("import takes linear time on crafted files", { timeout: 30_000 }, () =>
 
   it("a paragraph of many runs", async () => {
     // Each run copied the rest of the paragraph (custom controls' scan): 18 s here before 12.11.
-    expect(await timed(`<w:p>${"<w:r><w:br/></w:r>".repeat(200_000)}</w:p>`)).toBeLessThan(6000);
+    // Ten times the runs: about ten times as long when linear, a hundred when quadratic. A ratio,
+    // not a bound: the full suite's load made 1.4 s (alone) 10 s.
+    const runs = (n: number) => timed(`<w:p>${"<w:r><w:br/></w:r>".repeat(n)}</w:p>`);
+    const few = await runs(20_000);
+    const many = await runs(200_000);
+    expect(many / Math.max(few, 50)).toBeLessThan(40);
   });
 
   it("many open moves and many hyperlinks", async () => {
