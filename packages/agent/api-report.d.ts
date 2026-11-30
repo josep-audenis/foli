@@ -111,7 +111,7 @@ export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";
 export { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 export { type Checkpoint, openSession, type ReadOptions, type ReadResult, type Session, type SessionOptions, } from "./session.js";
-export type { CellText, InsertTableOptions, ShadeOptions } from "./tables.js";
+export type { CellBorders, CellPlace, CellText, InsertTableOptions, ShadeOptions, TableFormat, } from "./tables.js";
 export type { Control, Unfilled, UpdateFieldsOptions } from "./templates.js";
 export { AGENT_TOOLS, type AgentTool, agentTools, INSTRUCTIONS, READ_LIMIT, type ScriptMethod, type ToolAnswer, type ToolDefinition, type ToolHost, toolsFor, } from "./tools.js";
 
@@ -478,7 +478,7 @@ import { type PageSetup } from "./pages.js";
 import { type ParagraphFormat } from "./paragraphs.js";
 import { type Block } from "./read.js";
 import { type Result } from "./result.js";
-import { type CellText, type InsertTableOptions, type ShadeOptions } from "./tables.js";
+import { type CellBorders, type CellPlace, type CellText, type InsertTableOptions, type ShadeOptions, type TableFormat } from "./tables.js";
 import { type Control, type Unfilled, type UpdateFieldsOptions } from "./templates.js";
 export interface SessionOptions {
     /** Whose tracked changes and comments the session's edits are. */
@@ -667,6 +667,32 @@ export interface Session {
     shadeCells(handle: string, fill: string | null, options?: ShadeOptions): Result<Changed>;
     /** Makes the first `count` rows a table's header rows, repeated on each page; 0: none. */
     setHeaderRows(handle: string, count: number): Result<Changed>;
+    /** Draws cells' borders (or takes them off): all, a row's, a column's or one cell's; tracked. */
+    setCellBorders(handle: string, borders: CellBorders, where?: ShadeOptions): Result<Changed>;
+    /**
+     * Sets Table Properties and Table Style Options (lengths in points): the table's, and its rows'
+     * and cells' (all, a row's, a column's or one cell's), tracked as Word tracks them.
+     */
+    setTableProperties(handle: string, format: TableFormat, where?: ShadeOptions): Result<Changed>;
+    /**
+     * Inserts `count` (default 1) empty columns after (or before) a grid column. Word cannot
+     * track it: refused unless the session is `untracked`, as are the five after it.
+     */
+    insertColumns(handle: string, column: number, count?: number, where?: "after" | "before"): Result<Changed>;
+    /** Deletes `count` (default 1) grid columns from `column` (not all of them), untracked. */
+    deleteColumns(handle: string, column: number, count?: number): Result<Changed>;
+    /** Merges the cells from the first of `cells` to the last (the two), untracked. */
+    mergeCells(handle: string, cells: readonly CellPlace[]): Result<Changed>;
+    /** Splits a merged cell back into its grid's cells, untracked. */
+    splitCell(handle: string, row: number, column: number): Result<Changed>;
+    /** Sets a grid column's width in points (the table widens or narrows), untracked. */
+    setColumnWidth(handle: string, column: number, width: number): Result<Changed>;
+    /**
+     * Word's AutoFit, untracked: `contents` (the columns follow their text when Word or a view
+     * lays the table out; a session measures none), `window` or `fixed`; or Distribute Columns,
+     * `distribute`.
+     */
+    autoFitTable(handle: string, mode: "contents" | "window" | "fixed" | "distribute"): Result<Changed>;
     /**
      * Formats a paragraph's text, or `on` text in it (once, or every place with `all`): bold,
      * italic, underline, strike, font, size, color, highlight, a link. What `format` leaves out
@@ -731,6 +757,14 @@ export declare function openSession(document: EditorDocument, options: SessionOp
 export {};
 
 // tables.d.ts
+/**
+ * Table operations (23.3, ADR-0013): a table named by its handle, its rows and columns by the
+ * indexes `read` prints (`r1 c1`: rows as with every change accepted, grid columns). Each is a
+ * core command run with the selection where it acts, so every edit is tracked as the editor
+ * tracks it; what Word cannot track (columns, merging, widths) only untracked, where the session
+ * allows it (`untrackedEdit`, ADR-0024).
+ */
+import { type CellBorderPreset, type TableStyleOptions } from "@folijs/core";
 export interface InsertTableOptions {
     /** Next to the block: after it (default) or before it. */
     where?: "after" | "before";
@@ -751,6 +785,49 @@ export interface ShadeOptions {
     /** Only this column (with `row`: only that cell). */
     column?: number;
 }
+/** Borders to draw on cells: which edges, and the pen (Word's ½ point single line by default). */
+export interface CellBorders {
+    sides: CellBorderPreset;
+    /** A Word line style: single, double, dotted, dashed, thick… */
+    style?: string;
+    /** In points, 0.25 to 6. */
+    width?: number;
+    /** RRGGBB, or "auto". */
+    color?: string;
+}
+type Side = "top" | "left" | "bottom" | "right";
+/**
+ * Table Properties, Table Style Options and Text Direction (43.5), lengths in points: the
+ * table's `width` (or a percent of the text width, "50%"; null: none), `alignment`, `indent`,
+ * `cellSpacing` (null: none), `margins` (its cells' default), `autoResize` (Automatically resize
+ * to fit contents) and style options (`headerRow`, `bandedRows`…); the rows' `rowHeight` (at
+ * least, or `{ exactly }`; null: as the text needs) and `allowBreak` (across pages); the cells'
+ * `cellWidth` (as `width`), `verticalAlign`, `cellMargins` (null: the table's), `wrapText` and
+ * `textDirection`.
+ */
+export interface TableFormat extends Partial<TableStyleOptions> {
+    width?: number | string | null;
+    alignment?: "left" | "center" | "right";
+    indent?: number;
+    cellSpacing?: number | null;
+    margins?: Partial<Record<Side, number>>;
+    autoResize?: boolean;
+    rowHeight?: number | {
+        exactly: number;
+    } | null;
+    allowBreak?: boolean;
+    cellWidth?: number | string | null;
+    verticalAlign?: "top" | "center" | "bottom";
+    cellMargins?: Partial<Record<Side, number>> | null;
+    wrapText?: boolean;
+    textDirection?: "horizontal" | "down" | "up";
+}
+/** A cell's place in a table, as `read` prints it. */
+export interface CellPlace {
+    row: number;
+    column: number;
+}
+export {};
 
 // templates.d.ts
 import { type ControlValue } from "@folijs/core";

@@ -204,8 +204,8 @@ const COLOR = /^[0-9A-Fa-f]{6}$/;
 const UNWRITABLE =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what goes
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-/** Word's line styles for a page border (`ST_Border`), its art borders left out. */
-const LINES = new Set([
+/** @internal Word's line styles for a border (`ST_Border`), its art borders left out. */
+export const LINES = new Set([
   "single",
   "thick",
   "double",

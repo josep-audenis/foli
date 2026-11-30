@@ -3522,8 +3522,9 @@ export declare function cellsHaveBorder(state: EditorState, preset: CellBorderPr
  * (Word's ½ pt single line by default), or taken off when they are all drawn as the pen draws
  * already, the table style's too (Word's toggle; "none" always takes every edge and diagonal off, `nil` over the table style's). The
  * neighbour across an edge gets the same. One undo step; tracked as the cells' formatting.
+ * `toggle` false always draws them (an agent's "these borders", 43.5).
  */
-export declare function setCellBorders(preset: CellBorderPreset, pen?: BorderJSON): Command;
+export declare function setCellBorders(preset: CellBorderPreset, pen?: BorderJSON, toggle?: boolean): Command;
 /**
  * Word's Border Painter (36.5): edge `side` of the cell at `cellPos` (and its neighbour's facing
  * edge) drawn with `pen`, or taken off (null). One undo step.

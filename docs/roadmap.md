@@ -5876,12 +5876,32 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   `fill_control` `addItem` and `properties` (`--untracked`). Each a tracked insertion: core
   made to track an equation and a cover page (an insertion mark), or, if too large, those
   behind `--untracked` with the reason. · L
-- [ ] 43.5 `edit_table`: `style_options`, `borders`, `properties` (table width, alignment,
+- [x] 43.5 `edit_table`: `style_options`, `borders`, `properties` (table width, alignment,
   indent, row height and breaking, cell alignment, wrapping, margins, spacing), `text_direction`
   (42.10), tracked; rows distributed through `properties` `rowHeight` (Distribute Rows needs
   the heights drawn). Behind `--untracked`: `insert_columns`, `delete_columns`, `merge_cells`,
   `split_cell`, `column_width`, `distribute_columns`, `autofit` (42.11: Contents sets Word's
   AutoFit; the widths are fitted by Word or Foli's view, a session measures no text). · M
+  Built: `session.setTableProperties(handle, format, { row?, column? })` takes the table's,
+  rows' and cells' properties, the style options (`headerRow`, `bandedRows`…: no
+  `style_options` action) and `textDirection` (no `text_direction` action), through core's
+  `setTableProperties`, `setTableStyleOptions` and `setTextDirection`, each recorded as
+  `w:tblPrChange`, `w:trPrChange` or `w:tcPrChange`; `setCellBorders` through core's, which
+  gains `toggle` (false: the edges are drawn even where they are, Word's menu would take them
+  off). Untracked, by `runUntracked` (`untrackedEdit` in `tables.ts`, the table keeping its
+  handle): `insertColumns`, `deleteColumns` (`column`, `count`), `mergeCells` (`values`: the
+  first and last cell), `splitCell`, `setColumnWidth` (the dialog's: the table widens),
+  `autoFitTable` (Contents without widths: core's no-view path; `distribute`, Distribute
+  Columns), each call one undo step (`joinHistory`); a merge or split over rows inserted or
+  deleted as tracked changes is refused (rejecting them would take the merged text). The
+  default refusal names `--untracked` and the tracked way instead (a new table; `cellWidth`),
+  replacing `UNTRACKED_TABLE_EDIT`. Checked with Word 16 (16.0.20625) by COM: a column inserted
+  with Track Changes on marks no cell (`w:cellIns`), a deleted one and merged cells no revision,
+  while widths, Distribute Columns and AutoFit come out as `w:tblGridChange` with
+  `w:tcPrChange`, which Foli does not model: all seven stay untracked (limitations). Foli's
+  tracked properties and borders open in Word as table property revisions, and Reject All gives
+  the table back; the untracked edits show none. `edit_table` is 2,922 characters with its
+  schema (ADR-0013's table); `mcp:e2e` adds `06-table-layout`.
 - [x] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
   added where none, `linked` to the previous section), `differentFirstPage`, `differentOddEven`
   (`--untracked`), `notes` options and `convertNotes` (`--untracked`); `read` `notes` shows the
