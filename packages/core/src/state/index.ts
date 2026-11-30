@@ -55,6 +55,7 @@ export {
   replyToComment,
   resolveComment,
 } from "./comments.js";
+export { type CompareOptions, compareDocuments } from "./compare.js";
 export {
   addRepeatingItem,
   type ControlInsertOptions,

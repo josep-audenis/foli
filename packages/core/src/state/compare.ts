@@ -1,0 +1,544 @@
+/**
+ * Compare (42.13), as Word's Review ▸ Compare: the revised document with what changed since the
+ * original shown as tracked changes against it. Both are compared as if their own tracked
+ * changes were accepted. Blocks are matched by a diff over paragraphs (their text and style),
+ * tables and other blocks (their JSON); a changed paragraph by a diff over its words, a table of
+ * the same columns row by row and cell by cell. What is only in the original is a tracked
+ * deletion, what is only in the revised one an insertion, a run's or paragraph's formatting
+ * changed a formatting change. Atomic content (a picture, an equation, a field) is equal or
+ * deleted and inserted whole. The body only: the headers, footers, notes, comments, styles,
+ * numbering and settings are the revised document's.
+ *
+ * The work is bounded: a diff fills a table of at most `MAX_CELLS` cells (and all of them
+ * together `BUDGET`); beyond, it matches on what appears once in both (patience), and what is
+ * still too large is deleted and inserted whole.
+ */
+import { Fragment, type Mark, type Node, type TextNode } from "../model/index.js";
+import { type FoliDocument, parseDocument, SCHEMA_VERSION } from "../v3/document.js";
+import { RUN_PROPERTY_MARKS } from "../v3/schema.js";
+import { createEditor, type EditorDocument } from "./editor.js";
+import { acceptAllChanges } from "./review.js";
+import { now, propertiesOf, sameProperties } from "./track.js";
+
+export interface CompareOptions {
+  /** Whose changes they are shown as (Word asks: "Label changes with"). */
+  author: string;
+  /** Their date, as Word writes it (UTC, to the second). Default: now. */
+  date?: string;
+}
+
+/** Cells of one diff's table; beyond, patience, then delete and insert. */
+const MAX_CELLS = 4_000_000;
+/** Cells of all diffs of one comparison together. */
+const BUDGET = 50_000_000;
+/** Region pairs tried as alike before pairing in order. */
+const MAX_PAIRS = 2_500;
+
+const EQ = 0;
+const DEL = 1;
+const INS = 2;
+/** An operation: equal, deleted (of `a`) or inserted (of `b`), with the indexes it concerns. */
+type Op = [op: number, i: number, j: number];
+
+/** Inline nodes that are no content: the revised document's are kept, the original's dropped. */
+const MARKERS = new Set([
+  "bookmarkStart",
+  "bookmarkEnd",
+  "commentStart",
+  "commentEnd",
+  "commentReference",
+  "controlStart",
+  "controlEnd",
+]);
+const RUN_MARKS = new Set<string>(RUN_PROPERTY_MARKS);
+/** Word's comparison granularity: words, runs of spaces, each other character. */
+const WORD = /[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu;
+
+/**
+ * The revised document showing, as tracked changes in `author`'s name, how it differs from the
+ * original: what to accept to get the revised one, to reject to get the original's body back.
+ * Either may hold tracked changes: they are compared as if accepted. The result has the revised
+ * document's envelope (styles, settings, sections, headers, footers, notes and comments).
+ */
+export function compareDocuments(
+  original: EditorDocument,
+  revised: EditorDocument,
+  options: CompareOptions,
+): FoliDocument {
+  const a = accepted(original);
+  const b = accepted(revised);
+  const schema = b.node.type.schema;
+  const date = options.date ?? now();
+  let id = Math.max(maxId(a.doc), maxId(b.doc)) + 1;
+  const record = () => ({ id: id++, author: options.author, date });
+  const reviewMark = (type: "insertion" | "deletion") => schema.mark(type, record());
+  const budget = { cells: BUDGET };
+  const tokensOf = new WeakMap<Node, Token[]>();
+  const tokens = (block: Node) => {
+    const list = tokensOf.get(block) ?? tokenize(block);
+    tokensOf.set(block, list);
+    return list;
+  };
+
+  /** Inline content with `mark` added (the original's markers dropped from a deletion). */
+  const marked = (nodes: readonly Node[], mark: Mark, deleting: boolean): Node[] =>
+    nodes.flatMap((node) =>
+      MARKERS.has(node.type.name)
+        ? deleting
+          ? []
+          : [node]
+        : [node.mark(mark.addToSet(node.marks))],
+    );
+  const children = (node: Node) => Array.from({ length: node.childCount }, (_, i) => node.child(i));
+
+  /** A block only in the original, as deleted (none for blocks a change cannot record). */
+  const deleted = (block: Node): Node[] => {
+    if (block.isTextblock) {
+      const revision = record();
+      // shortcut: a deleted section break is not recorded (its headers are the original's).
+      const attrs = {
+        ...block.attrs,
+        section: null,
+        attributes: null,
+        revision: { deletion: revision },
+      };
+      const content = marked(children(block), schema.mark("deletion", revision), true);
+      return [block.type.create(attrs, content, block.marks)];
+    }
+    if (block.type.name !== "table") return [];
+    const revision = record();
+    return [
+      block.type.create(
+        block.attrs,
+        children(block).map((row) => deletedRow(row, revision)),
+        block.marks,
+      ),
+    ];
+  };
+  /** As tracking records a deleted row: the row's deletion, its content as it was. */
+  const deletedRow = (row: Node, revision = record()): Node =>
+    row.type.create(
+      { ...row.attrs, revision: { deletion: revision }, attributes: null },
+      row.content,
+      row.marks,
+    );
+
+  /** A block only in the revised document, as inserted (kept as it is when none can record). */
+  const inserted = (block: Node, revision = record()): Node[] => {
+    const mark = schema.mark("insertion", revision);
+    if (block.isTextblock)
+      return [
+        block.type.create(
+          { ...block.attrs, revision: { insertion: revision } },
+          marked(children(block), mark, false),
+          block.marks,
+        ),
+      ];
+    if (!["table", "tableRow", "tableCell"].includes(block.type.name)) return [block];
+    const attrs =
+      block.type.name === "tableRow"
+        ? { ...block.attrs, revision: { insertion: revision } }
+        : block.attrs;
+    return [
+      block.type.create(
+        attrs,
+        children(block).flatMap((child) => inserted(child, revision)),
+        block.marks,
+      ),
+    ];
+  };
+
+  /** A paragraph of both: its words compared, its formatting and its runs'. */
+  const paragraph = (p: Node, q: Node): Node => {
+    if (p.eq(q)) return q;
+    const attrs = { ...q.attrs };
+    if (!sameProperties(p.attrs, q.attrs))
+      attrs.formatChange = { ...record(), previous: propertiesOf(p.attrs) };
+    const x = tokens(p);
+    const y = tokens(q);
+    const out: Node[] = [];
+    let deletion: Mark | null = null;
+    let insertion: Mark | null = null;
+    let format: { previous: string; mark: Mark } | null = null;
+    for (const [op, i, j] of diff(keys(x), keys(y), budget)) {
+      if (op === DEL) {
+        format = null;
+        deletion ??= reviewMark("deletion");
+        out.push(...marked((x[i] as Token).nodes, deletion, true));
+        continue;
+      }
+      if (op === INS) {
+        format = null;
+        insertion ??= reviewMark("insertion");
+        out.push(...marked((y[j] as Token).nodes, insertion, false));
+        continue;
+      }
+      deletion = insertion = null;
+      const before = (x[i] as Token).nodes;
+      (y[j] as Token).nodes.forEach((node, k) => {
+        const previous = runMarks(before[k] as Node);
+        if (MARKERS.has(node.type.name) || previous === runMarks(node)) {
+          format = null;
+          out.push(node);
+          return;
+        }
+        if (format?.previous !== previous)
+          format = {
+            previous,
+            mark: schema.mark("formatChange", { ...record(), previous: JSON.parse(previous) }),
+          };
+        out.push(node.mark(format.mark.addToSet(node.marks)));
+      });
+    }
+    return q.type.create(attrs, Fragment.fromArray(out), q.marks);
+  };
+
+  /** A table of both: row by row when it has the same columns, else deleted and inserted. */
+  const table = (t: Node, u: Node): Node[] => {
+    if (t.eq(u)) return [u];
+    if ((t.attrs.grid as unknown[]).length !== (u.attrs.grid as unknown[]).length)
+      return [...deleted(t), ...inserted(u)];
+    const x = children(t);
+    const y = children(u);
+    const rows = regions(
+      diff(x.map(json), y.map(json), budget),
+      (i, j) => (x[i] as Node).childCount === (y[j] as Node).childCount,
+      (i) => deletedRow(x[i] as Node),
+      (j) => inserted(y[j] as Node)[0] as Node,
+      (i, j) => {
+        const row = y[j] as Node;
+        const before = x[i] as Node;
+        if (before.eq(row)) return row;
+        const cells = children(row).map((cell, c) =>
+          cell.type.create(
+            cell.attrs,
+            blocks(children(before.child(c)), children(cell)),
+            cell.marks,
+          ),
+        );
+        return row.type.create(row.attrs, cells, row.marks);
+      },
+    );
+    return [u.type.create(u.attrs, rows, u.marks)];
+  };
+
+  /** Blocks of both versions compared: the revised ones with what changed tracked. */
+  const blocks = (x: readonly Node[], y: readonly Node[]): Node[] => {
+    const key = (block: Node) =>
+      block.isTextblock
+        ? `p${String(block.attrs.style ?? "")}\u0001${keys(tokens(block))
+            .filter((k) => k[0] !== "m")
+            .join("\u0001")}`
+        : json(block);
+    const out = regions(
+      diff(x.map(key), y.map(key), budget),
+      (i, j) => alike(x[i] as Node, y[j] as Node, tokens),
+      (i) => deleted(x[i] as Node),
+      (j) => inserted(y[j] as Node),
+      (i, j) => {
+        const p = x[i] as Node;
+        const q = y[j] as Node;
+        if (p.isTextblock && q.isTextblock) return [paragraph(p, q)];
+        if (p.type.name === "table" && q.type.name === "table") return table(p, q);
+        return p.eq(q) ? [q] : [...deleted(p), ...inserted(q)];
+      },
+    ).flat();
+    // Word's tables never touch (it would merge them): a deleted one and an inserted one apart.
+    // shortcut: the empty paragraph between them stays when accepted (accepting does not remove
+    // an empty paragraph after a table); one table with the rows of both would need one grid.
+    for (let k = out.length - 1; k > 0; k--)
+      if (out[k]?.type.name === "table" && out[k - 1]?.type.name === "table")
+        out.splice(k, 0, ...inserted(schema.nodes.paragraph?.create() as Node));
+    return out;
+  };
+
+  const body = schema.topNodeType.create(null, blocks(children(a.node), children(b.node)));
+  // What the original's deleted content refers to: pictures, controls, notes and boxes.
+  const kept = Object.entries(a.doc.stories ?? {}).filter(
+    ([key, story]) => story.kind !== "header" && story.kind !== "footer" && !b.doc.stories?.[key],
+  );
+  return parseDocument({
+    ...b.doc,
+    schemaVersion: SCHEMA_VERSION,
+    ...(a.doc.resources || b.doc.resources
+      ? { resources: { ...a.doc.resources, ...b.doc.resources } }
+      : {}),
+    ...(a.doc.controls || b.doc.controls
+      ? { controls: { ...a.doc.controls, ...b.doc.controls } }
+      : {}),
+    ...(kept.length ? { stories: { ...Object.fromEntries(kept), ...b.doc.stories } } : {}),
+    content: body.toJSON(),
+  });
+}
+
+/** `document` with its tracked changes accepted, and its body. */
+function accepted(document: EditorDocument): { doc: FoliDocument; node: Node } {
+  const editor = createEditor({ document });
+  editor.run(acceptAllChanges());
+  return { doc: editor.getDocument(), node: editor.state.doc };
+}
+
+/** The largest id of a change (anything with an id and an author) in a document, or -1. */
+function maxId(value: unknown): number {
+  let max = -1;
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") {
+      const o = v as Record<string, unknown>;
+      if (typeof o.id === "number" && typeof o.author === "string") max = Math.max(max, o.id);
+      Object.values(o).forEach(walk);
+    }
+  };
+  walk(value);
+  return max;
+}
+
+const json = (node: Node) => JSON.stringify(node.toJSON());
+const runMarks = (node: Node) =>
+  JSON.stringify(node.marks.filter((m) => RUN_MARKS.has(m.type.name)).map((m) => m.toJSON()));
+
+/**
+ * What a paragraph's content is compared by: words (a text node cut where Word cuts), a field
+ * from its start to its end (atomic), each other inline node; with the key telling them apart
+ * (`t` text, `f` a field, `n` an object without its formatting, `m` a marker).
+ */
+interface Token {
+  key: string;
+  nodes: Node[];
+}
+const keys = (tokens: readonly Token[]) => tokens.map((t) => t.key);
+
+function tokenize(block: Node): Token[] {
+  const out: Token[] = [];
+  let field: Token | null = null;
+  let depth = 0;
+  const close = (t: Token) => {
+    t.key = `f${JSON.stringify(t.nodes.map((n) => n.toJSON()))}`;
+  };
+  block.forEach((node) => {
+    const name = node.type.name;
+    if (field) {
+      field.nodes.push(node);
+      if (name === "fieldStart") depth++;
+      else if (name === "fieldEnd" && !--depth) {
+        close(field);
+        field = null;
+      }
+      return;
+    }
+    if (name === "fieldStart") {
+      field = { key: "", nodes: [node] };
+      depth = 1;
+      out.push(field);
+    } else if (node.isText)
+      for (const [word] of (node as TextNode).text.matchAll(WORD))
+        out.push({ key: `t${word}`, nodes: [(node as TextNode).withText(word)] });
+    else {
+      const { marks: _, ...rest } = node.toJSON();
+      out.push({ key: (MARKERS.has(name) ? "m" : "n") + JSON.stringify(rest), nodes: [node] });
+    }
+  });
+  // A field running past the paragraph: what of it is here.
+  if (field) close(field);
+  return out;
+}
+
+/** Whether two blocks of a changed region are one changed block: alike paragraphs, or tables. */
+function alike(p: Node, q: Node, tokens: (block: Node) => Token[]): boolean {
+  if (p.type.name === "table" && q.type.name === "table") return true;
+  if (!p.isTextblock || !q.isTextblock) return false;
+  // Dice's coefficient over their words: half of them shared.
+  const x = keys(tokens(p)).filter((k) => k[0] === "t" && k.trim().length > 1);
+  const y = keys(tokens(q)).filter((k) => k[0] === "t" && k.trim().length > 1);
+  if (!x.length && !y.length) return true;
+  const count = new Map<string, number>();
+  for (const k of x) count.set(k, (count.get(k) ?? 0) + 1);
+  let shared = 0;
+  for (const k of y) {
+    const n = count.get(k);
+    if (n) {
+      shared++;
+      count.set(k, n - 1);
+    }
+  }
+  return (2 * shared) / (x.length + y.length) >= 0.5;
+}
+
+/**
+ * The output of a diff, its runs of deletions and insertions (a changed region) paired where
+ * alike (as many as can be, in order; in order alone when the region is large).
+ */
+function regions<T>(
+  ops: readonly Op[],
+  similar: (i: number, j: number) => boolean,
+  del: (i: number) => T,
+  ins: (j: number) => T,
+  pair: (i: number, j: number) => T,
+): T[] {
+  const out: T[] = [];
+  let dels: number[] = [];
+  let inss: number[] = [];
+  const flush = () => {
+    const m = dels.length;
+    const n = inss.length;
+    if (m && n && m * n <= MAX_PAIRS) {
+      const d = dels;
+      const s = inss;
+      for (const [op, i, j] of lcs(m, n, (i, j) => similar(d[i] as number, s[j] as number)))
+        out.push(
+          op === EQ
+            ? pair(d[i] as number, s[j] as number)
+            : op === DEL
+              ? del(d[i] as number)
+              : ins(s[j] as number),
+        );
+    } else
+      for (let k = 0; k < Math.max(m, n); k++) {
+        const i = dels[k];
+        const j = inss[k];
+        if (i !== undefined && j !== undefined && similar(i, j)) out.push(pair(i, j));
+        else {
+          if (i !== undefined) out.push(del(i));
+          if (j !== undefined) out.push(ins(j));
+        }
+      }
+    dels = [];
+    inss = [];
+  };
+  for (const [op, i, j] of ops) {
+    if (op === DEL) dels.push(i);
+    else if (op === INS) inss.push(j);
+    else {
+      flush();
+      out.push(pair(i, j));
+    }
+  }
+  flush();
+  return out;
+}
+
+/**
+ * A shortest edit of `a` into `b`: what is equal, deleted and inserted, in order. Common ends
+ * first; the middle by a longest common subsequence while its table fits the budget, else by
+ * patience (the keys found once in each, kept in order) and the gaps between them so.
+ * @internal
+ */
+export function diff(a: readonly string[], b: readonly string[], budget = { cells: BUDGET }): Op[] {
+  const ids = new Map<string, number>();
+  const intern = (k: string) => {
+    const n = ids.get(k) ?? ids.size;
+    ids.set(k, n);
+    return n;
+  };
+  const x = Int32Array.from(a, intern);
+  const y = Int32Array.from(b, intern);
+  const out: Op[] = [];
+  range(x, y, 0, x.length, 0, y.length, budget, out, true);
+  return out;
+}
+
+function range(
+  x: Int32Array,
+  y: Int32Array,
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+  budget: { cells: number },
+  out: Op[],
+  patience: boolean,
+): void {
+  let head = 0;
+  while (a0 + head < a1 && b0 + head < b1 && x[a0 + head] === y[b0 + head]) head++;
+  let tail = 0;
+  while (a1 - tail > a0 + head && b1 - tail > b0 + head && x[a1 - tail - 1] === y[b1 - tail - 1])
+    tail++;
+  for (let k = 0; k < head; k++) out.push([EQ, a0 + k, b0 + k]);
+  const s = a0 + head;
+  const e = a1 - tail;
+  const t = b0 + head;
+  const f = b1 - tail;
+  const m = e - s;
+  const n = f - t;
+  if (m && n && m * n <= Math.min(MAX_CELLS, budget.cells)) {
+    budget.cells -= m * n;
+    for (const [op, i, j] of lcs(m, n, (i, j) => x[s + i] === y[t + j]))
+      out.push([op, op === INS ? -1 : s + i, op === DEL ? -1 : t + j]);
+  } else if (m && n && patience) {
+    let i = s;
+    let j = t;
+    for (const [p, q] of anchors(x, y, s, e, t, f)) {
+      range(x, y, i, p, j, q, budget, out, false);
+      out.push([EQ, p, q]);
+      i = p + 1;
+      j = q + 1;
+    }
+    range(x, y, i, e, j, f, budget, out, false);
+  } else {
+    for (let i = s; i < e; i++) out.push([DEL, i, -1]);
+    for (let j = t; j < f; j++) out.push([INS, -1, j]);
+  }
+  for (let k = 0; k < tail; k++) out.push([EQ, e + k, f + k]);
+}
+
+/** The keys found once in `x[s..e)` and once in `y[t..f)`, the longest run of them in order. */
+function anchors(
+  x: Int32Array,
+  y: Int32Array,
+  s: number,
+  e: number,
+  t: number,
+  f: number,
+): [number, number][] {
+  const inX = new Map<number, number>();
+  for (let i = s; i < e; i++) inX.set(x[i] as number, inX.has(x[i] as number) ? -1 : i);
+  const inY = new Map<number, number>();
+  for (let j = t; j < f; j++) inY.set(y[j] as number, inY.has(y[j] as number) ? -1 : j);
+  const pairs: [number, number][] = [];
+  for (let i = s; i < e; i++) {
+    const j = inY.get(x[i] as number);
+    if (inX.get(x[i] as number) === i && j !== undefined && j >= 0) pairs.push([i, j]);
+  }
+  // The longest increasing run of `j` (patience sorting).
+  const tops: number[] = [];
+  const back = new Int32Array(pairs.length).fill(-1);
+  pairs.forEach(([, j], k) => {
+    let lo = 0;
+    let hi = tops.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((pairs[tops[mid] as number] as [number, number])[1] < j) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo) back[k] = tops[lo - 1] as number;
+    tops[lo] = k;
+  });
+  const run: [number, number][] = [];
+  for (let k = tops.length ? (tops[tops.length - 1] as number) : -1; k >= 0; k = back[k] as number)
+    run.push(pairs[k] as [number, number]);
+  return run.reverse();
+}
+
+/** A longest common subsequence of `m` and `n` items by `eq`, as operations in order. */
+function lcs(m: number, n: number, eq: (i: number, j: number) => boolean): Op[] {
+  const w = n + 1;
+  const table = new Uint32Array((m + 1) * w);
+  for (let i = m - 1; i >= 0; i--)
+    for (let j = n - 1; j >= 0; j--)
+      table[i * w + j] = eq(i, j)
+        ? (table[(i + 1) * w + j + 1] as number) + 1
+        : Math.max(table[(i + 1) * w + j] as number, table[i * w + j + 1] as number);
+  const out: Op[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (eq(i, j) && table[i * w + j] === (table[(i + 1) * w + j + 1] as number) + 1)
+      out.push([EQ, i++, j++]);
+    else if ((table[(i + 1) * w + j] as number) >= (table[i * w + j + 1] as number))
+      out.push([DEL, i++, -1]);
+    else out.push([INS, -1, j++]);
+  }
+  while (i < m) out.push([DEL, i++, -1]);
+  while (j < n) out.push([INS, -1, j++]);
+  return out;
+}

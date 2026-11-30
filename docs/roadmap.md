@@ -5584,8 +5584,27 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
-- [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
+- [x] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
   versions compared with the open document (39.4's missing half). · M
+  Built: `compareDocuments(original, revised, { author, date? })` (`state/compare.ts`): both
+  compared as if their changes were accepted (`acceptAllChanges` on copies); the revised
+  envelope, its body with the differences built as the tracking code records them (no editor
+  transaction): blocks matched by a diff over paragraphs (text and style), tables and others
+  (JSON); a changed region's alike paragraphs (half their words shared) paired and compared word
+  by word, run and paragraph formatting as formatting changes; paragraphs only in one inserted or
+  deleted whole (text and mark); a table of the same columns row by row, cell by cell, else
+  deleted and inserted (a paragraph between, as Word's tables cannot touch); a field, picture or
+  other object equal or deleted and inserted. The diff: common ends, an LCS table of at most 4M
+  cells (50M a comparison), past it patience anchors and the gaps the same, what is left deleted
+  and inserted whole (5,000 wholly changed paragraphs and a 100,000-word paragraph in seconds).
+  The original's pictures, controls and notes its deleted content refers to kept. Word 16:
+  `01-mutual-nda` edited (a word, a paragraph added, one removed, a word bold, a table cell)
+  gives 6 revisions (3 insertions, 2 deletions, 1 formatting), as Word's own
+  `CompareDocuments` on the same pair; `04-board-report` 4 to Word's 3 (Word shows no
+  formatting change where bold was added to bold-looking text); Accept All gives the revised
+  text, Reject All the original's, in both. The try page's versions panel: Compare with current
+  (the comparison becomes the document, the document as it was kept as a version first).
+  `compare.test.ts` (accept gives the revised body, reject the original's), `try.spec.ts`.
 - [ ] 42.14 A line holding an inline object as tall as Word's (object plus the font's descent;
   a line of objects alone not shorter): corpus 14's pages as Word's. · M
 - [ ] 42.15 KeyTips for a collapsed group's buttons. · S

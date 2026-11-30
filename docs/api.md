@@ -1082,6 +1082,20 @@ keeping the first one's properties, or removes it whole when nothing of it is le
 inserted paragraph mark joins it with the next, which keeps its own properties: the original
 mark's), drops deletion records and restores recorded formatting. Both ends of a move go together.
 
+Compare (42.13), Word's Review ▸ Compare: `compareDocuments(original, revised, { author,
+date? })` returns a `FoliDocument`: the revised one (its envelope: styles, settings, sections,
+headers, footers, notes, comments) whose body shows, as tracked changes in `author`'s name
+(`date` default now), how it differs from the original's. Accepting them all gives the revised
+body, rejecting them all the original's. Both are compared as if their own changes were
+accepted. Paragraphs are matched by their text and style, a changed one compared word by word
+(insertions, deletions; a run's or the paragraph's formatting as a formatting change); a
+paragraph only in one is a whole paragraph inserted or deleted; a table of the same columns row
+by row and cell by cell, else deleted and inserted. Pictures, equations, fields and other
+objects are equal or deleted and inserted. The work is bounded (a diff's table of at most 4
+million cells, 50 million in all; beyond, the paragraphs or words found once in both anchor
+it, and what is left is deleted and inserted whole). Not a command: an app opens the result
+(`editor.setDocument`).
+
 Word formatting (these do not apply to a state without a v3 envelope). Run properties,
 alignment and line spacing are written directly only where the styles do not already give the
 value; space before and after and indents are always written. Built-in styles the document has
