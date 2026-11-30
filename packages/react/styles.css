@@ -2350,3 +2350,37 @@
     overflow: visible;
   }
 }
+
+/* The keyboard shortcuts' help (39.2): the list scrolls under its search box. */
+.foli-shortcuts-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+}
+.foli-shortcuts-list {
+  max-height: min(60vh, 32rem);
+  overflow: auto;
+}
+.foli-shortcuts-list h3 {
+  margin: 0.75em 0 0.25em;
+  font-size: 1em;
+}
+.foli-shortcuts-list table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.foli-shortcuts-list th,
+.foli-shortcuts-list td {
+  padding: 2px 4px;
+  text-align: start;
+  font-weight: normal;
+}
+.foli-shortcuts-list thead th {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+.foli-shortcuts-list kbd {
+  padding: 0 4px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 3px;
+  font: inherit;
+  white-space: nowrap;
+}

@@ -8,7 +8,8 @@ import { changeCase, copyFormat, pasteFormat, toggleFormattingMarks } from "./wo
  * to `createEditor`'s plugins for an editor that behaves as Word. Shift+F3 changes case (not
  * find's previous result), Ctrl+Shift+L is the bulleted list, Ctrl+Shift+C copies formatting and
  * Ctrl+Shift+V pastes it while some is copied (else the key goes on to the plain-text paste),
- * Ctrl+Shift+8 shows or hides formatting marks, Ctrl+D asks for the Font dialog (`openDialog`).
+ * Ctrl+Shift+8 shows or hides formatting marks, Ctrl+D asks for the Font dialog (`openDialog`),
+ * F1 for the keyboard shortcuts' help.
  */
 export function wordKeymap(): Plugin {
   return new Plugin({
@@ -21,6 +22,8 @@ export function wordKeymap(): Plugin {
       "Mod-Shift-8": toggleFormattingMarks,
       // Word's Font dialog (the toolbar opens it; the browser's bookmark key otherwise).
       "Mod-d": openDialog("font"),
+      // Word's Help: here the keyboard shortcuts' help (39.2), not the browser's.
+      F1: openDialog("shortcuts"),
     },
   });
 }

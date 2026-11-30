@@ -13,6 +13,7 @@ import { isSafeLink } from "../schema.js";
 import { TransformError } from "../transform/index.js";
 import type { SectionJSON } from "../v3/document.js";
 import { attempt } from "./attempt.js";
+import { openDialog } from "./dialogs.js";
 import { fieldOfPart, fieldSelection, isFieldPart } from "./fields.js";
 import { closeHistory, redo, undo } from "./history.js";
 import { openLinkEditor } from "./links.js";
@@ -698,6 +699,9 @@ export function baseKeymap(): Plugin {
       "Mod-Alt-t": insertText("™"),
       "Mod-Alt-.": insertText("…"),
       "Mod-k": openLinkEditor,
+      // The keyboard shortcuts' help (39.2): what the app's toolbar shows (Word's F1 is in
+      // wordKeymap).
+      "Mod-/": openDialog("shortcuts"),
       "Mod-a": selectAll,
       // Up/Down from a caret need the view's line geometry: it runs arrowAcrossLeaf(dir, "line").
       ArrowLeft: arrowAcrossLeaf(-1, "char"),

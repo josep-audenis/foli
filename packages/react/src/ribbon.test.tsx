@@ -38,6 +38,7 @@ describe("wordRibbonTabs", () => {
       "References",
       "Review",
       "View",
+      "Help",
       "Table Design",
       "Table Layout",
       "Picture Format",
@@ -81,6 +82,7 @@ describe("wordRibbonTabs", () => {
       "References",
       "Review",
       "View",
+      "Help",
     ]);
     act(() => {
       editor.run(insertTable(2, 2));

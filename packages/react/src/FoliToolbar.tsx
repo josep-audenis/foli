@@ -245,6 +245,7 @@ import {
 } from "./messages.js";
 import { shade, shadesOf } from "./palette.js";
 import { ShapeGallery } from "./ShapeGallery.js";
+import { ShortcutsDialog } from "./ShortcutsDialog.js";
 import { StyleGallery, styleName } from "./StyleGallery.js";
 import { BorderPainterButton, TableOptionsDialog, TablePen, tablePen } from "./TableBorders.js";
 import { TablePropertiesDialog } from "./TableDialogs.js";
@@ -595,6 +596,7 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2).
  */
 export type ToolbarDialogName =
+  | "shortcuts"
   | "language"
   | "tableProperties"
   | "tableOptions"
@@ -3032,6 +3034,13 @@ const RIBBON_ITEMS: readonly Item[] = [
     text: "Language",
     dialog: "language",
   },
+  // Help ▸ Keyboard Shortcuts (39.2): every key the editor handles, searchable.
+  {
+    key: "keyboardShortcuts",
+    label: "Keyboard shortcuts",
+    text: "Keyboard Shortcuts",
+    dialog: "shortcuts",
+  },
   // Insert ▸ Date & Time (35.2): Word's dialog of the language's formats.
   {
     key: "dateTime",
@@ -3287,6 +3296,7 @@ export type ToolbarItemName =
   | "newComment"
   | "spelling"
   | "language"
+  | "keyboardShortcuts"
   | "trackChanges"
   | "reviewView"
   | "previousChange"
@@ -3445,6 +3455,7 @@ type ToolbarSelectName = "style" | "font" | "size" | "lineSpacing" | "reviewView
 type ToolbarColorName = "textColor" | "highlight" | "cellShading" | "pageColor" | "shading";
 type ToolbarDialogItemName =
   | "language"
+  | "keyboardShortcuts"
   | "dateTime"
   | "caption"
   | "tableOfFigures"
@@ -3766,6 +3777,8 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
         group("Zoom", t.zoom100, t.onePage, t.multiplePages, t.pageWidth),
       ],
     },
+    // Word's Help tab (39.2): here its keyboard shortcuts.
+    { key: "help", label: "Help", items: [group("Help", large(t.keyboardShortcuts))] },
     {
       key: "tableDesign",
       label: "Table Design",
@@ -3888,6 +3901,8 @@ const sameStates = (a: ItemState[], b: ItemState[]) =>
 
 /** Where each built-in dialog applies (cheap: these run after every transaction). */
 const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean> = {
+  // The keyboard shortcuts' help (39.2): always.
+  shortcuts: () => true,
   link: (state) => openLinkEditor(state),
   picture: (state) =>
     wordContext(state) !== null && (selectedPicture(state) !== null || hasTextblock(state)),
@@ -3975,6 +3990,7 @@ const TAB_TIPS: Readonly<Record<string, string>> = {
   references: "S",
   review: "R",
   view: "W",
+  help: "Y",
 };
 
 /**
@@ -4636,8 +4652,9 @@ export function FoliToolbar({
         const asked = transactions.map(requestedDialog).find((name) => name !== null);
         if (asked) {
           const active = typeof document === "undefined" ? null : document.activeElement;
+          // The help is for a read-only document too (39.2).
           const owners = (linkOwners.get(editor) ?? []).filter(
-            (owner) => !owner.disabled && !owner.commentOnly,
+            (owner) => asked === "shortcuts" || (!owner.disabled && !owner.commentOnly),
           );
           const owner =
             owners.find((o) => o.here) ?? owners.find((o) => o.holds(active)) ?? owners[0];
@@ -4799,6 +4816,7 @@ export function FoliToolbar({
   // Word's Paragraph or Font dialog, for the selection it opened on.
   const [wordDialog, setWordDialog] = useState<{
     name:
+      | "shortcuts"
       | "language"
       | "symbol"
       | "equation"
@@ -4920,6 +4938,7 @@ export function FoliToolbar({
       closeDialogs();
       if (name === "noteOptions") setNoteDialog({ restore });
       else if (
+        name === "shortcuts" ||
         name === "language" ||
         name === "symbol" ||
         name === "equation" ||
@@ -6101,6 +6120,16 @@ export function FoliToolbar({
                 const { restore } = wordDialog;
                 setWordDialog(null);
                 closed(applied, restore);
+              }}
+            />
+          )}
+          {wordDialog?.name === "shortcuts" && (
+            <ShortcutsDialog
+              editor={editor}
+              onClose={() => {
+                const { restore } = wordDialog;
+                setWordDialog(null);
+                closed(false, restore);
               }}
             />
           )}

@@ -552,6 +552,17 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
     ["path", { d: "M8 12h8" }],
     ["path", { d: "m16 20 2 2 4-4" }],
   ],
+  keyboardShortcuts: /* keyboard */ [
+    ["path", { d: "M10 8h.01" }],
+    ["path", { d: "M12 12h.01" }],
+    ["path", { d: "M14 8h.01" }],
+    ["path", { d: "M16 12h.01" }],
+    ["path", { d: "M18 8h.01" }],
+    ["path", { d: "M6 8h.01" }],
+    ["path", { d: "M7 16h10" }],
+    ["path", { d: "M8 12h.01" }],
+    ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2" }],
+  ],
   language: /* languages */ [
     ["path", { d: "m5 8 6 6" }],
     ["path", { d: "m4 14 6-6 2-3" }],

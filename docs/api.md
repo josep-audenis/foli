@@ -608,8 +608,8 @@ Header & Footer, Text), Layout (Page Setup, Paragraph), References (Table of Con
 Footnotes, Captions), Review (Comments, Tracking, Changes) and View (Views: `readMode`,
 `printLayout`, `webLayout`, `outlineView`, toggles of the editor's `viewLayout`, `focusMode`,
 `fullScreen`, the browser's full screen; Show; Zoom: `zoom100`, `onePage`, `multiplePages`, the
-pages side by side, `pageWidth`, which set the toolbar's `zoom`: 37.6), each group
-captioned; then the tabs of the selection: Table Design (Table Style Options: six toggles,
+pages side by side, `pageWidth`, which set the toolbar's `zoom`: 37.6) and Help
+(`keyboardShortcuts`, 39.2), each group captioned; then the tabs of the selection: Table Design (Table Style Options: six toggles,
 `toolbarItems.styleHeaderRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`,
 `bandedColumns`; Borders: `toolbarItems.tablePen`, Word's Line Style, Line Weight and Pen
 Color boxes, choosing one picking up the Border Painter, `cellBorders`, the Borders menu with
@@ -1187,6 +1187,13 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `UpdateFieldsOptions.locale` says), and `insertDate(picture, { locale })` marks the field as
   in `locale` where its text shows another; Insert ▸ Date & Time's language box starts at the
   selection's language.
+  `openDialog("shortcuts")` (39.2; Ctrl+/ in the base keymap, F1 in `wordKeymap()`) asks the
+  toolbar for its keyboard shortcuts' help (also Help ▸ Keyboard Shortcuts,
+  `toolbarItems.keyboardShortcuts`, a `ToolbarDialogName` "shortcuts"): every key the editor
+  handles, by what it does, in sections, searchable by its name or its keys, the keys' names in
+  the locale's words (Strg+B in German); Word's keys listed only when the editor has
+  `wordKeymap()`. It opens in any document, in comment-only mode too. The list is `docs/keyboard.md`'s
+  (a test checks every key it shows is documented there).
   `openDialog("paragraph")` (also `editor.commands.openDialog`) asks the toolbar to open its
   Paragraph dialog, as `openLinkEditor` asks for the link dialog: a transaction carrying
   `dialogRequest` (`requestedDialog(tr)` reads it) that changes nothing; without a toolbar

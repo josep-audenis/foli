@@ -20,6 +20,7 @@ const sources = [
   "packages/react/src/ShapeGallery.tsx",
   "packages/react/src/FoliMiniToolbar.tsx",
   "packages/react/src/FoliLayoutOptions.tsx",
+  "packages/react/src/ShortcutsDialog.tsx",
 ];
 const source = sources.join(" and ");
 const target = "packages/react/src/messages.ts";
