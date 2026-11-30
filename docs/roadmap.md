@@ -51,7 +51,7 @@ place that says what is in progress; check it before starting work.
 | 37 File tab & views           | In review                | `phase-37/file-tab`       | 37.1–37.6 merged (#373–#378, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 38 Proofing & AutoFormat      | In review                | `phase-38/proofing`       | 38.1–38.6 merged (#380–#385, close); bench as before the phase (A/B with 37, busy machine)                                                                                                    |
 | 39 App shell                  | In review                | `phase-39/app-shell`      | 39.1–39.6 merged (#387–#392, close); bench as before the phase (A/B with 38, busy machine)                                                                                                    |
-| 40 Charts & SmartArt          | In progress              | `phase-40/charts`         | 40.1–40.3 merged (#394–#396); 40.4 in review                                                                                                                                                  |
+| 40 Charts & SmartArt          | In review                | `phase-40/charts`         | 40.1–40.4 merged (#394–#397, close); bench as before the phase but exportPdf +5–11% (A/B with 39, busy machine)                                                                               |
 | 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
@@ -5443,14 +5443,40 @@ Charts and SmartArt drawn where they are, read-only, and kept as they are.
 
 ### Tasks
 
-- [ ] 40.1 Decisions (which chart kinds: column, bar, line, pie, area, scatter first; drawn as
+- [x] 40.1 Decisions (which chart kinds: column, bar, line, pie, area, scatter first; drawn as
   SVG from the cached values by Foli's own code, or a charting dependency with its license and
   size checked; the rest as a placeholder with the chart's title).
-- [ ] 40.2 Charts drawn on pages, read-only pages and `exportPdf`, sized as their anchor;
+  Built: ADR-0022 (no charting dependency: none reads DrawingML or lays out as Word does, the
+  complete ones are 70 kB to 1 MB and draw on canvas; tolerance 0.8 for a chart, 0.85 for
+  SmartArt, ink within 2 px). Schema 16's `graphic` node (kind, size, float, alt, title, `chart`
+  or `drawing` read from the parts, `ext`), bounded checks; `@folijs/docx` reads a chart part's
+  cached values (title as Word shows it, `auto` when Word's own) and SmartArt's `dsp:drawing`
+  through Phase 34's readers, once per part within value budgets; writes the drawing back as
+  read with its frame, alt text and title changed. Corpus `14-charts-smartart.docx` made with
+  Word 16 and Excel (nine charts, four SmartArt), its PDF, reference and review JSON;
+  `word-reference.ps1` records `graphics`. `formatChartNumber` (Excel's format codes).
+- [x] 40.2 Charts drawn on pages, read-only pages and `exportPdf`, sized as their anchor;
   alt text read.
-- [ ] 40.3 SmartArt drawn from its cached `dsp:` drawing through Phase 34's shapes.
-- [ ] 40.4 Selected as one object (moved, resized, deleted, wrapped as a picture); the data not
+  Built: `view/word/charts.ts`: column, bar, line, area (clustered, stacked, 100%), pie,
+  doughnut, scatter as SVG; title, legend, plot area laid out as Word's default style (measured
+  on Word 16), Excel's automatic axis scale and zoom, gridlines, labels wrapped, turned, cut or
+  skipped, values' labels; hardened against hostile values (no hang, no NaN). The box is
+  `role="img"` named by alt text or the file's title. Word compare
+  (`apps/playground/word/graphics.word.ts`, `compareBoxes`): 0.908–0.999 for the eight charts.
+- [x] 40.3 SmartArt drawn from its cached `dsp:` drawing through Phase 34's shapes.
+  Built: `view/word/diagrams.ts`: each shape by `shapeSvg` at its place, turned and flipped, its
+  text wrapped in its box (alignment, size, color, bullets, spacing), stretched when resized,
+  a 20 000-character budget; named by its words without alt text. Word compare: 0.99 or more for
+  the four SmartArt graphics.
+- [x] 40.4 Selected as one object (moved, resized, deleted, wrapped as a picture); the data not
   edited; corpus compare; docs; changesets.
+  Built: `graphic` in the layout commands and captions; selected by a click, resized freely,
+  moved by the arrow keys; a contextual Format tab (Arrange, Size; "Format" in all six
+  languages, ribbon-fit in en and de). A copy gets copies of the parts it owns on export (Word 16
+  refuses two drawings of one chart part); paste keeps graphics within their document's body;
+  a header unlinked from the previous one loses its graphics. `graphic-roundtrip.mjs`: Word 16
+  opens the unchanged (parts byte for byte) and the edited exports. Docs: architecture.md,
+  limitations.md, corpus README.
 
 ### Acceptance
 
@@ -5458,6 +5484,32 @@ Charts and SmartArt drawn where they are, read-only, and kept as they are.
   set in 40.1) and are written back byte-identical.
 
 - `pnpm check` green; axe finds no new violation.
+
+Closed 2026-11-30: 40.1–40.4 merged (#394, #395, #396, #397), each reviewed by a subagent and
+fixed before merging (40.1's review found a chart language `Intl` refuses crashing the import,
+cached values amplified into millions, format codes' quoted text read as dates, titles linked
+to a cell ignored, a copy's shared parts (Word, checked, then refuses the file); 40.2's axis
+bounds and units from a file hanging or putting NaN in the drawing, marks drawn past the plot,
+Excel's zoom missing, values' labels dropped; 40.3's a text budget a single paragraph passed and
+a spread past the stack's size; 40.4's a frame's hyperlink taken for a chart's part, charts
+pasted from a header, copied with an unlinked header, or copying a whole package). Acceptance:
+the corpus's charts agree with Word's PDF at 0.908 to 0.999 (0.8 asked), its SmartArt at 0.99 or
+more (0.85), each in its box (`graphics.word.ts`; a line holding an inline chart is about 2 pt
+taller than Word's, as for an inline picture: recorded, in limitations.md); written back byte
+for byte, parts untouched (`graphics.test.ts`, `graphic-roundtrip.mjs` with Word 16.0.20625).
+`pnpm check` green on every push; axe on the pages, the Format tab and the ribbon finds nothing.
+The full e2e run (2026-11-30, three engines, after #397): 1531 passed, 106 skipped, 4 failed:
+pdf.spec 04 and 08 (the known difference of earlier phases), Read Mode in Chromium and a search
+test in Firefox (both pass alone). `pnpm bench --engines chromium` (2026-11-30, after #397, a
+busy machine): `exportPdf` of the corpus 1354 ms against a 675 ms baseline, typing P95 (100
+sections) 23.8 and Enter 17.3 ms past their ranges, the rest within. Against Phase 39's main
+(6cf0cf3, a temporary worktree, removed) on the same machine right after, alternating, two runs
+each: typing (13.6–14.3 against 14.1–14.5 ms P95) and Enter (11.4–11.5 against 11.3–12.0 ms) in
+range for both: the machine; `exportPdf` 971–1056 against 1081–1108 ms, 5 to 11% more, the
+corpus's 14 now drawing nine charts and four SmartArt graphics. Baseline not changed; a quiet
+machine's run is still owed. Not done: chart styles other than Word's default, axis titles,
+trendlines, secondary axes, Word 2016's newer charts (`cx:chart`), editing data; the line
+height under inline objects.
 ## Phase 41 — Extension gallery · S → no release (examples and docs)
 
 Umo Editor's extras that are not Word's, as examples of Foli's extension API rather than built
