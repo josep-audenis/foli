@@ -2047,7 +2047,8 @@ export function insertCaption(options: CaptionOptions = {}): Command {
       // The block the caption goes beside: the object's paragraph, the caret's table, or its paragraph.
       let depth = $from.depth;
       const object = state.selection instanceof NodeSelection ? state.selection.node : null;
-      const isObject = !!object && ["picture", "shape", "textBox"].includes(object.type.name);
+      const isObject =
+        !!object && ["picture", "shape", "textBox", "graphic"].includes(object.type.name);
       if (!isObject)
         for (let d = $from.depth; d > 0; d--)
           if ($from.node(d).type.name === "table") {

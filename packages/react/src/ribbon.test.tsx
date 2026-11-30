@@ -43,6 +43,7 @@ describe("wordRibbonTabs", () => {
       "Table Layout",
       "Picture Format",
       "Shape Format",
+      "Format",
     ]);
     const groups = wordRibbonTabs.flatMap((tab) => tab.items);
     for (const group of groups) expect(Array.isArray(group)).toBe(false);

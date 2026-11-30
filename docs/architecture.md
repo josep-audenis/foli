@@ -1553,3 +1553,24 @@ CSS framework.
   Save marks the document saved after the app's save.
 - `apps/site`'s `/test/` keeps documents in IndexedDB (`store.ts`): as typed, the ten latest
   files, a version at each save.
+
+### Charts and SmartArt (Phase 40, ADR-0022)
+
+- `@folijs/core`: schema 16's `graphic` node, a run atom placed as a picture is (`kind` chart or
+  smartArt, size, `float`, alt text, title, `ext` the `w:drawing` read) holding what it is drawn
+  from: `chart` (a chart part's cached values) or `drawing` (SmartArt's cached `dsp:drawing`),
+  both bounded by the schema's checks. Layout commands (`selectedObject`, wrap, position, size,
+  order, align) and captions take it as an object; it does not turn. `formatChartNumber`
+  (`@folijs/core/internal`) shows numbers in Excel's format codes. Paste keeps a graphic inside
+  its document's body only.
+- `@folijs/docx`: `import/graphics.ts` reads the chart part (series, categories, axes, labels,
+  theme colors and fonts) and the diagram's cached drawing (each `dsp:sp` through Phase 34's
+  fill, line and geometry readers), once per part and within a budget of values;
+  `export/graphics.ts` writes `ext` with its frame, alt text and title changed (`frameEdits`), and
+  gives a copy copies of its parts (and of what they relate to) under new names.
+- `@folijs/view`: `word/graphics.ts` draws the box (`role="img"`, named by alt text, a file's
+  title or SmartArt's words), `word/charts.ts` a chart as SVG (Word's default layout measured on
+  Word 16, Excel's automatic axis scale, bounded against hostile values), `word/diagrams.ts`
+  SmartArt's shapes through `shapeSvg` and their text wrapped in their boxes; everywhere the view
+  draws (editing pages, `renderDocument`, print, `exportPdf`). It is selected, resized and moved
+  as a picture. `@folijs/react`: a contextual Format tab (Arrange, Size) for a selected graphic.

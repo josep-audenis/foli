@@ -48,6 +48,32 @@ for (const locale of ["", "de"]) {
   });
 }
 
+for (const locale of ["", "de"]) {
+  const t = (english: string) =>
+    locale ? ((de.messages as Record<string, string>)[english] ?? english) : english;
+  test(`a chart's Format tab fits at 1280, 1440 and 1920 px${locale ? ` in ${locale}` : ""} (40.4)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto(`/edit.html${locale ? `?locale=${locale}` : ""}`);
+    await page.waitForFunction(() => "foliEdit" in window);
+    const base64 = readFileSync(new URL("14-charts-smartart.docx", CORPUS)).toString("base64");
+    await page.evaluate((data) => window.foliEdit.loadDocx(data), base64);
+    await page.waitForFunction(() => document.querySelectorAll("[data-foli-graphic]").length >= 13);
+    await page.locator("section.foli-page [data-foli-graphic]").first().click();
+    const toolbar = page.getByRole("toolbar", { name: t("Formatting") });
+    const more = toolbar.getByRole("button", { name: t("More"), exact: true });
+    const over: string[] = [];
+    for (const width of [1920, 1440, 1280]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.getByRole("tab", { name: t("Format"), exact: true }).click();
+      await page.waitForTimeout(150);
+      if (await more.isVisible()) over.push(`Format at ${width}`);
+    }
+    expect(over).toEqual([]);
+  });
+}
+
 test("a collapsed group opens under its button, with the pointer and the arrow keys (39.6)", async ({
   page,
 }) => {

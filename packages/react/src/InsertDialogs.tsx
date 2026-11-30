@@ -723,7 +723,7 @@ function captionLabels(editor: Editor): string[] {
 function captionHasObject(editor: Editor): boolean {
   const { selection } = editor.state;
   const node = "node" in selection ? (selection.node as { type: { name: string } }) : null;
-  if (node && ["picture", "shape", "textBox"].includes(node.type.name)) return true;
+  if (node && ["picture", "shape", "textBox", "graphic"].includes(node.type.name)) return true;
   const { $from } = selection;
   for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === "table") return true;
   return false;

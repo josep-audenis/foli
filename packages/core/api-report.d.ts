@@ -2235,7 +2235,10 @@ export interface ObjectPlacement {
     paragraphTop: number;
     columnLeft: number;
 }
-/** The selected picture, text box or shape (a node selection of one) and its position, if any. */
+/**
+ * The selected picture, text box, shape, chart or SmartArt graphic (a node selection of one) and
+ * its position, if any.
+ */
 export declare function selectedObject(state: EditorState): {
     node: Node;
     pos: number;
@@ -3820,6 +3823,8 @@ export declare function wordContext(state: EditorState): WordContext | null;
  * - A content control copied inside its document is a new control with the same properties while
  *   the original stays (cut and pasted, it is the same one). From elsewhere its content comes
  *   without it.
+ * - A chart or SmartArt graphic is pasted inside the body of its document only (its parts are
+ *   that document's; export gives a copy parts of its own).
  *
  * shortcut: ids inside opaque content (a table's bookmarks and paragraph ids) and tracked-change
  * ids are pasted as they are; Word tolerates repeats of both. Map them when a file shows otherwise.

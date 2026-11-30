@@ -387,6 +387,7 @@ export const toolbarMessages = [
   "Footnote Text",
   "Footnotes",
   "Footnotes and endnotes",
+  "Format",
   "Format painter",
   "Format text",
   "Formatting",

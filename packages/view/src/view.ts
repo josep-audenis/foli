@@ -199,6 +199,7 @@ import {
   type WordInfo,
   WordRenderer,
 } from "./word/edit.js";
+import { GRAPHIC_ATTR } from "./word/graphics.js";
 import { adjustAt, adjustHandles } from "./word/handles.js";
 import { FormattingMarks, MARK_TEXT, type MarkGlyph } from "./word/marks.js";
 import { HintMarks, MATCH_STYLES, MatchMarks, rangesInCopy, rangesInText } from "./word/matches.js";
@@ -359,9 +360,14 @@ const LINE_GEOMETRIES = new Set([
 ]);
 /** An inch in layout px. */
 const INCH_PX = 96;
-/** Drawn objects: a picture, a text box, a shape (34.3; not a shape's text, which is in it). */
-const OBJECTS = `[${PICTURE_ATTR}], [${TEXT_BOX_ATTR}]:not([${SHAPE_ATTR}] > *), [${SHAPE_ATTR}]`;
-const OWN_OBJECTS = `:scope > [${PICTURE_ATTR}], :scope > [${TEXT_BOX_ATTR}], :scope > [${SHAPE_ATTR}]`;
+/**
+ * Drawn objects: a picture, a text box, a shape (34.3; not a shape's text, which is in it), a
+ * chart or SmartArt graphic (Phase 40).
+ */
+const OBJECTS = `[${PICTURE_ATTR}], [${TEXT_BOX_ATTR}]:not([${SHAPE_ATTR}] > *), [${SHAPE_ATTR}], [${GRAPHIC_ATTR}]`;
+const OWN_OBJECTS = `:scope > [${PICTURE_ATTR}], :scope > [${TEXT_BOX_ATTR}], :scope > [${SHAPE_ATTR}], :scope > [${GRAPHIC_ATTR}]`;
+/** The nodes drawn as objects: selected, resized and moved as one. */
+const DRAWN = new Set(["picture", "textBox", "shape", "graphic"]);
 /** On what shows a field the selection is in: Word shades it. */
 const FIELD_SELECTED_ATTR = "data-foli-field-selected";
 /** The smallest a picture gets by dragging its handle, in px. */
@@ -4455,10 +4461,7 @@ export class EditorView {
   private showSelectedPicture(): void {
     const { selection } = this.state;
     const name = selection instanceof NodeSelection ? selection.node.type.name : "";
-    const span =
-      name === "picture" || name === "textBox" || name === "shape"
-        ? this.pictureSpan(selection.from)
-        : null;
+    const span = DRAWN.has(name) ? this.pictureSpan(selection.from) : null;
     // Picture Format ▸ Crop (33.5): the edges' crop handles in place of the resize handle.
     const cropping = !!span && croppingAt(this.state) === selection.from;
     const handled = !!span?.querySelector("[data-foli-resize], [data-foli-crop]");
@@ -5164,8 +5167,9 @@ export class EditorView {
     )
       return false;
     const span =
-      target?.closest?.(`[${PICTURE_ATTR}], [${SHAPE_ATTR}], [data-foli-resize], [data-foli-crop]`)
-        ?.parentElement ?? null;
+      target?.closest?.(
+        `[${PICTURE_ATTR}], [${SHAPE_ATTR}], [${GRAPHIC_ATTR}], [data-foli-resize], [data-foli-crop]`,
+      )?.parentElement ?? null;
     // A picture in a text box's or a header's drawing is not the body's to select.
     if (span?.parentElement?.closest(`[${TEXT_BOX_ATTR}]`)) return false;
     if (!span || !this.host.contains(span)) return false;
@@ -5607,7 +5611,7 @@ export class EditorView {
       !this.editable ||
       !(selection instanceof NodeSelection) ||
       !selection.node.attrs.float ||
-      !["picture", "textBox", "shape"].includes(selection.node.type.name)
+      !DRAWN.has(selection.node.type.name)
     )
       return false;
     const moved = this.run(

@@ -40,8 +40,10 @@ function hasCustom(content: ModelNode): boolean {
   content.descendants((node) => {
     found ||=
       !!node.type.spec.text ||
-      // Pictures too: an HTML-only paste (Firefox) would lose their images.
+      // Pictures too: an HTML-only paste (Firefox) would lose their images; charts and SmartArt
+      // (Phase 40) have no HTML at all.
       node.type.name === "picture" ||
+      node.type.name === "graphic" ||
       node.marks.some((m) => m.type.name.includes(":") || m.type.name === "foreign");
     return !found;
   });

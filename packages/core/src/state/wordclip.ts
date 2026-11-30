@@ -19,6 +19,8 @@
  * - A content control copied inside its document is a new control with the same properties while
  *   the original stays (cut and pasted, it is the same one). From elsewhere its content comes
  *   without it.
+ * - A chart or SmartArt graphic is pasted inside the body of its document only (its parts are
+ *   that document's; export gives a copy parts of its own).
  *
  * shortcut: ids inside opaque content (a table's bookmarks and paragraph ids) and tracked-change
  * ids are pasted as they are; Word tolerates repeats of both. Map them when a file shows otherwise.
@@ -585,6 +587,9 @@ function fit(
     let next: Json | undefined = attrs;
     // A shape goes where a text box may: not into a story (shortcut: a header could hold one).
     if (node.type === "shape" && inStory) return null;
+    // A chart or SmartArt (Phase 40) names its parts in this document's body: pasted from another
+    // document or into a story (a header's own parts) it has none, and is left out.
+    if (node.type === "graphic" && (!same || inStory)) return null;
     if (node.type === "textBox" || (node.type === "shape" && attrs?.story)) {
       // A copy is a box of its own: its text a new story (Word's too). Not into a story (shortcut:
       // a header could hold it), and not without its text (HTML).

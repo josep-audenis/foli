@@ -810,6 +810,7 @@ export const de: CompleteLocale = {
     Setting: "Einstellung",
     Shading: "Schattierung",
     "Shape Fill": "Fülleffekt",
+    Format: "Format",
     "Shape Format": "Formformat",
     "Shape Outline": "Formkontur",
     "Shape Styles": "Formenarten",

@@ -227,13 +227,16 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * View and pdf's renderer raised in 40.2 (173.1 and 125.4 kB; 180.0 and 132.0 allowed): charts
  * drawn as SVG (layout, Excel's axis scale, bars, lines, areas, pies, markers, legends, about
  * 5 kB gzipped), with room for 40.3's SmartArt text.
+ * Docx, React and FoliEditor raised in 40.4 (93.7, 318.3 and 311.4 kB; 98.0, 324.0 and 324.0
+ * allowed): a copied chart's or SmartArt graphic's parts copied on export, and the view's charts
+ * and SmartArt that React carries, with the graphic's Format tab; room for Phase 41's examples.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
   { name: "@folijs/view", entry: dist("view"), budget: 184_320 },
-  { name: "@folijs/react", entry: dist("react"), budget: 327_680 },
-  { name: "FoliEditor only", entry: appEntry, budget: 327_680 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 96_256 },
+  { name: "@folijs/react", entry: dist("react"), budget: 331_776 },
+  { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 24_576 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 82_000 },
