@@ -1623,3 +1623,24 @@ CSS framework.
 - `@folijs/docx`: reads and writes them where CT_PPr, CT_RPr and CT_Settings put them.
 - `@folijs/view`: `styleParagraph` gives a Don't hyphenate paragraph `hyphens: manual` (which
   `hyphenate` leaves), `styleRun` raises or lowers a run by `vertical-align`; both renderers.
+
+### Phase 42: the gaps of 29–40
+
+What the phase added to the structure (each task's own detail is in its section above):
+
+- `@folijs/core`: schema 17 (ADR-0023, above), also the `move` name on tracked insertions and
+  deletions: `moveOutlineItem` sets the `trackedMove` meta (`state/track.ts`), and the tracking
+  code names both ends one move, resolved whole on accept or reject (42.9); `compareDocuments`
+  (`state/compare.ts`, 42.13); `onBody` (`state/wordclip.ts`): a chain of the body's commands in
+  one undo step from an open header or note (42.5); `languageAt` reads the language of the
+  caret's script (42.8), `htmlLang` gives HTML export `lang` (42.7); `outerShadowOf` and
+  `gradientVariation` for shapes (42.12); `ensureStyle` adds Word's Normal Table under a gallery
+  style (42.17).
+- `@folijs/view`: `word/tabs.ts`, tab stops laid out once the paragraph is (42.4); the flow's
+  `keepSides` rule (`layout/flow.ts`): a section keeps its pages' sides, a blank page first
+  where its number would land on the wrong one, with mirrored margins or even and odd headers
+  (42.5); `cellBox` (`word/blocks.ts`) for a vertical cell's text (42.10); `storyView.fitColumns`,
+  a hidden copy of a table laid out by the browser to read AutoFit Contents' widths (42.11);
+  `setInLine` and `settleInLine` for a line holding an inline object (42.14).
+- `@folijs/react`: a collapsed group's KeyTip (42.15); Margins ▸ Mirrored, Page setup's
+  Multiple pages, the Font dialog's Position, Gradient and Shadow menus.
