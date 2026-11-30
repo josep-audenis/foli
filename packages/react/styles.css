@@ -2359,7 +2359,7 @@
   max-height: min(60vh, 32rem);
   overflow: auto;
 }
-.foli-shortcuts-list h3 {
+.foli-shortcuts-list h2 {
   margin: 0.75em 0 0.25em;
   font-size: 1em;
 }

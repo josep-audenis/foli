@@ -3936,6 +3936,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
 
 /** The built-in items a comment-only toolbar keeps: commenting, review navigation, the view. */
 const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
+  "keyboardShortcuts",
   "newComment",
   "undo",
   "redo",
@@ -4652,9 +4653,9 @@ export function FoliToolbar({
         const asked = transactions.map(requestedDialog).find((name) => name !== null);
         if (asked) {
           const active = typeof document === "undefined" ? null : document.activeElement;
-          // The help is for a read-only document too (39.2).
+          // The help is for comment-only mode too (39.2).
           const owners = (linkOwners.get(editor) ?? []).filter(
-            (owner) => asked === "shortcuts" || (!owner.disabled && !owner.commentOnly),
+            (owner) => !owner.disabled && (asked === "shortcuts" || !owner.commentOnly),
           );
           const owner =
             owners.find((o) => o.here) ?? owners.find((o) => o.holds(active)) ?? owners[0];

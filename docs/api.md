@@ -1187,7 +1187,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `UpdateFieldsOptions.locale` says), and `insertDate(picture, { locale })` marks the field as
   in `locale` where its text shows another; Insert ▸ Date & Time's language box starts at the
   selection's language.
-  `openDialog("shortcuts")` (39.2; Ctrl+/ in the base keymap, F1 in `wordKeymap()`) asks the
+  `openDialog("shortcuts")` (39.2; Ctrl+/ in the base keymap, Ctrl+Num / where / is shifted,
+  F1 in `wordKeymap()`) asks the
   toolbar for its keyboard shortcuts' help (also Help ▸ Keyboard Shortcuts,
   `toolbarItems.keyboardShortcuts`, a `ToolbarDialogName` "shortcuts"): every key the editor
   handles, by what it does, in sections, searchable by its name or its keys, the keys' names in

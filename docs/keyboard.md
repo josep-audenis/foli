@@ -86,7 +86,7 @@ command that applies wins.
 | Ctrl+Alt+C, R, T           | Cmd+Option+C, R, T       | `Mod-Alt-c`, `-r`, `-t`      | `insertText("©")`, `"®"`, `"™"`                                                                    |
 | Ctrl+Alt+.                 | Cmd+Option+.             | `Mod-Alt-.`                  | `insertText("…")`: an ellipsis                                                                     |
 | Ctrl+K                     | Cmd+K                    | `Mod-k`                      | `openLinkEditor` (the app's link dialog: `FoliToolbar` answers it)                                 |
-| Ctrl+/                     | Cmd+/                    | `Mod-/`                      | `openDialog("shortcuts")`: the keyboard shortcuts' help (39.2), where / is unshifted on the layout |
+| Ctrl+/, Ctrl+Num /         | Cmd+/                    | `Mod-/`                      | `openDialog("shortcuts")`: the keyboard shortcuts' help (39.2), where / is unshifted on the layout |
 | Ctrl+A                     | Cmd+A                    | `Mod-a`                      | `selectAll`                                                                                        |
 | Left, Right                | the same                 | `ArrowLeft`, `ArrowRight`    | `arrowAcrossLeaf(±1, "char")`: over a picture or an opaque leaf                                    |
 | Up, Down                   | the same                 | `ArrowUp`, `ArrowDown`       | `arrowAcrossLeaf(±1, "none")`                                                                      |

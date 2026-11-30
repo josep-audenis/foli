@@ -54,9 +54,14 @@ test("Help ▸ Keyboard Shortcuts opens it, in the locale's words (39.2)", async
   await expect(dialog).toHaveCount(0);
 });
 
-test("the help opens in comment-only mode too (39.2)", async ({ page }) => {
+test("the help opens in comment-only mode too, from the keys and Help (39.2)", async ({ page }) => {
   await open(page, "?comment-only");
   await page.getByRole("textbox", { name: "Document" }).click();
   await page.keyboard.press("ControlOrMeta+/");
-  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Help" }).click();
+  await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+  await expect(dialog).toBeVisible();
 });

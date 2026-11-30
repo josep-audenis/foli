@@ -31,6 +31,11 @@ describe("the keyboard shortcuts' help (39.2)", () => {
     const word = createEditor({ plugins: [wordKeymap()] });
     rerender(<ShortcutsDialog editor={word} onClose={() => {}} />);
     expect(screen.getByRole("heading", { name: "Word's keys" })).toBeTruthy();
+    // A key Word's keys give another meaning is listed once, with Word's.
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ctrl+shift+8" } });
+    expect(screen.getAllByRole("rowheader").map((r) => r.textContent)).toEqual([
+      "Show formatting marks",
+    ]);
   });
 
   it("names the keys in the locale's words", () => {

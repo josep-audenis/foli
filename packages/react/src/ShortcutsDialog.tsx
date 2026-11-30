@@ -9,6 +9,8 @@ import { type ToolbarMessage, useT } from "./messages.js";
 interface Shortcut {
   readonly label: string;
   readonly keys: string;
+  /** A key `wordKeymap()` gives another meaning: not listed with Word's keys. */
+  readonly notWord?: boolean;
 }
 
 /** Shortcuts under a heading; `word`: only with `wordKeymap()` in the editor's plugins. */
@@ -36,7 +38,7 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Grow font", keys: "Ctrl+Shift+>" },
       { label: "Shrink font", keys: "Ctrl+Shift+<" },
       { label: "Numbered list", keys: "Ctrl+Shift+7" },
-      { label: "Bulleted list", keys: "Ctrl+Shift+8" },
+      { label: "Bulleted list", keys: "Ctrl+Shift+8", notWord: true },
       { label: "Increase list level", keys: "Tab" },
       { label: "Decrease list level", keys: "Shift+Tab" },
     ],
@@ -77,7 +79,7 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Replace", keys: "Ctrl+H" },
       { label: "Go to", keys: "Ctrl+G" },
       { label: "Next result", keys: "F3" },
-      { label: "Previous result", keys: "Shift+F3" },
+      { label: "Previous result", keys: "Shift+F3", notWord: true },
       { label: "Bookmarks", keys: "Ctrl+Shift+F5" },
       { label: "Leave the document", keys: "Esc, Tab" },
     ],
@@ -98,7 +100,7 @@ export const SHORTCUTS: readonly Section[] = [
     items: [
       { label: "Show KeyTips", keys: "Alt" },
       { label: "Collapse or pin the ribbon", keys: "Ctrl+F1" },
-      { label: "Keyboard shortcuts", keys: "Ctrl+/" },
+      { label: "Keyboard shortcuts", keys: "Ctrl+/ | Ctrl+Num /" },
     ],
   },
   {
@@ -116,7 +118,10 @@ export const SHORTCUTS: readonly Section[] = [
   },
 ];
 
-/** Keys with a name of their own, translated (Word's German says Strg, Umschalt…). */
+/**
+ * Keys with a name of their own, translated (Word's German says Strg, Umschalt…). Home, Left and
+ * Right are messages of their own ("Home key"…): the words are the Home tab's and alignments'.
+ */
 const KEY_NAMES = new Map<string, string>([
   ["Ctrl", "Ctrl"],
   ["Shift", "Shift"],
@@ -128,22 +133,27 @@ const KEY_NAMES = new Map<string, string>([
   ["Space", "Space"],
   ["Tab", "Tab"],
   ["Esc", "Esc"],
-  ["Home", "Home"],
+  ["Home", "Home key"],
   ["End", "End"],
   ["Up", "Up"],
   ["Down", "Down"],
-  ["Left", "Left"],
-  ["Right", "Right"],
+  ["Left", "Left arrow"],
+  ["Right", "Right arrow"],
   ["Num -", "Num -"],
 ]);
 
 const IS_APPLE = typeof navigator !== "undefined" && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
-/** A key's name on Apple platforms: Cmd for Ctrl, Option for Alt (Ctrl+Space stays Ctrl). */
+/** A key's name on Apple platforms: Cmd for Ctrl, Option for Alt, Return for Enter. */
 const APPLE: Readonly<Record<string, string>> = { Ctrl: "Cmd", Alt: "Option", Enter: "Return" };
+/** Chords that are Ctrl on every platform (docs/keyboard.md). */
+const CTRL_EVERYWHERE = new Set("Ctrl+Space Ctrl+F1".split(" "));
 
-/** Whether `editor` has Word's keys (`wordKeymap()`): its Ctrl+D asks for the Font dialog. */
+/** Whether `editor` has Word's keys (`wordKeymap()`): its F1 and Ctrl+Shift+L. */
 const hasWordKeys = (editor: Editor) =>
-  editor.state.plugins.some((plugin) => plugin.spec.keymap?.["Mod-d"] !== undefined);
+  editor.state.plugins.some(
+    (plugin) =>
+      plugin.spec.keymap?.F1 !== undefined && plugin.spec.keymap["Mod-Shift-l"] !== undefined,
+  );
 
 /**
  * The keyboard shortcuts' help (39.2): every key the editor handles by what it does, searchable
@@ -164,18 +174,23 @@ export function ShortcutsDialog({ editor, onClose }: { editor: Editor; onClose: 
           .split(/\+(?=.)/)
           .map((key) => {
             const name =
-              IS_APPLE && APPLE[key] && chord !== "Ctrl+Space" ? (APPLE[key] as string) : key;
+              IS_APPLE && APPLE[key] && !CTRL_EVERYWHERE.has(chord) ? (APPLE[key] as string) : key;
             const known = KEY_NAMES.get(name);
-            return known ? t(known as ToolbarMessage) : name;
+            if (!known) return name;
+            // In English the key's own short name ("Home", not "Home key").
+            const translated = t(known as ToolbarMessage);
+            return translated === known ? name : translated;
           })
           .join("+"),
       )
       .join(", ");
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const shown = SHORTCUTS.filter((section) => !section.word || hasWordKeys(editor))
+  const word = hasWordKeys(editor);
+  const shown = SHORTCUTS.filter((section) => !section.word || word)
     .map((section) => ({
       name: t(section.name as ToolbarMessage),
       items: section.items
+        .filter((item) => !(word && item.notWord))
         .map((item) => ({
           label: t(item.label as ToolbarMessage),
           keys: item.keys.split(" | ").map(keyText),
@@ -211,10 +226,10 @@ export function ShortcutsDialog({ editor, onClose }: { editor: Editor; onClose: 
         {count ? t("Shortcuts found: {count}", { count }) : t("No shortcut matches.")}
       </p>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls: a stop of the Tab key so the keyboard scrolls it (axe's scrollable-region-focusable). */}
-      <section className="foli-shortcuts-list" tabIndex={0} aria-label={t("Keyboard shortcuts")}>
+      <section className="foli-shortcuts-list" tabIndex={0}>
         {shown.map((section) => (
           <Fragment key={section.name}>
-            <h3>{section.name}</h3>
+            <h2>{section.name}</h2>
             <table>
               <thead>
                 <tr>
