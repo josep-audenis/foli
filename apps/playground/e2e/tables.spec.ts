@@ -398,6 +398,72 @@ test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)",
     expect((await cell(page, 0, 1)).borders ?? null).toBe(null);
   });
 
+  test("a cell's text is drawn the way Text Direction turns it; the row grows to it (42.10)", async ({
+    page,
+    browserName,
+  }) => {
+    test.slow(); // axe takes several seconds per run in Firefox
+    await withTable(page);
+    await page.keyboard.type("Vertical words");
+    /** The first cell's text (its first paragraph) and its row, as drawn. */
+    const drawn = () =>
+      page.evaluate(() => {
+        const td = document.querySelector(
+          ".foli-page table[data-foli-frame] td[data-foli-frame]",
+        ) as HTMLElement;
+        const box = td.querySelector("div[data-foli-frame]");
+        const text = (box ?? td).firstElementChild?.getBoundingClientRect() as DOMRect;
+        const { height } = (td.parentElement as HTMLElement).getBoundingClientRect();
+        return {
+          mode: box ? getComputedStyle(box).writingMode : "horizontal",
+          width: text.width,
+          height: text.height,
+          row: height,
+        };
+      });
+    const flat = await drawn();
+    expect(flat.mode).toBe("horizontal");
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    const head = () => page.evaluate(() => window.foliEdit.editor.state.selection.head);
+    // The first cell's text starts at 4 (table, row, cell, paragraph).
+    for (const [mode, forward] of [
+      ["vertical-rl", "ArrowDown"],
+      ["sideways-lr", "ArrowUp"],
+    ] as const) {
+      await page.getByRole("button", { name: "Text Direction" }).click();
+      await expect.poll(async () => (await drawn()).mode).toBe(mode);
+      const turned = await drawn();
+      // Taller than wide, and the row as tall as the words are long.
+      expect(turned.height).toBeGreaterThan(turned.width * 2);
+      expect(turned.row).toBeGreaterThan(flat.row * 2);
+      expect(turned.row).toBeGreaterThanOrEqual(turned.height);
+      // The arrow along the text moves the caret on by a character, as the text reads.
+      await page.locator("td div[data-foli-frame]").first().click();
+      await page.evaluate(() => window.foliEdit.editor.select(6));
+      await page.keyboard.press(forward);
+      // WebKit moves out of the cell instead, Firefox back in bottom-to-top text (limitations.md).
+      const along =
+        browserName === "chromium" || (browserName === "firefox" && mode === "vertical-rl");
+      if (along) await expect.poll(head).toBe(7);
+      for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"])
+        await page.keyboard.press(key);
+      expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+      // The arrows may have left the cell: back in it for the next turn.
+      await page.evaluate(() => window.foliEdit.editor.select(6));
+    }
+    // Typing in the vertical cell goes into it.
+    await page.evaluate(() => window.foliEdit.editor.select(4));
+    await page.keyboard.type("A ");
+    expect(
+      await page.evaluate(() => window.foliEdit.editor.state.doc.child(0).child(0).textContent),
+    ).toBe("A Vertical words");
+    expect(await axe(page, "section.foli-page")).toEqual([]);
+    // Back to horizontal.
+    await page.getByRole("button", { name: "Text Direction" }).click();
+    await expect.poll(async () => (await drawn()).mode).toBe("horizontal");
+    expect((await drawn()).row).toBeCloseTo(flat.row, 0);
+  });
+
   test("Text Direction turns the cell; Cell Margins sets the table's; axe", async ({ page }) => {
     test.slow();
     await withTable(page);

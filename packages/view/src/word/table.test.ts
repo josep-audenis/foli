@@ -10,7 +10,7 @@ import {
 } from "@folijs/core";
 import { type WordContext, wordContext } from "@folijs/core/internal";
 import { afterEach, describe, expect, it } from "vitest";
-import { EditorView, FOLI_MIME } from "../index.js";
+import { EditorView, FOLI_MIME, renderDocument } from "../index.js";
 import type { BlockDesc } from "../render.js";
 import { breaksOf, cutTable, type Lines, type Measure } from "../view.js";
 import type { WordBlockDesc } from "./edit.js";
@@ -120,6 +120,52 @@ describe("a table in the editable view", () => {
     editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)));
     editor.commands.insertText(" and plums");
     expect(startOf(editor, "Apples and plums")).toBeGreaterThan(0);
+  });
+
+  it("draws a cell's vertical text in a box written that way, in both renderers (42.10)", () => {
+    const table: NodeJSON = {
+      type: "table",
+      attrs: { grid: [2000, 2000, 2000, 2000] },
+      content: [
+        row([
+          cell("Down", { textDirection: "tbRl" }),
+          cell("Up", { textDirection: "btLr", verticalAlign: "bottom" }),
+          cell("Rotated", { textDirection: "lrTbV" }),
+          cell("Plain"),
+        ]),
+      ],
+    };
+    const { host, editor, view } = mount([table, p()]);
+    const boxes = (root: ParentNode) =>
+      [...root.querySelectorAll("td")].map((td) => {
+        const box = td.firstElementChild as HTMLElement;
+        return box.localName === "div"
+          ? [
+              box.style.writingMode,
+              box.style.inlineSize,
+              box.style.marginLeft,
+              box.style.marginRight,
+            ]
+          : "horizontal";
+      });
+    expect(boxes(host)).toEqual([
+      ["vertical-rl", "max-content", "auto", ""],
+      // Bottom aligned, bottom to top: at the right edge (Word's alignment turns with the text).
+      ["sideways-lr", "max-content", "auto", ""],
+      "horizontal",
+      "horizontal",
+    ]);
+    const box = host.querySelector("td > div") as HTMLElement;
+    expect(box.hasAttribute(FRAME_ATTR)).toBe(true);
+    // Positions in the vertical cell map both ways.
+    const pos = startOf(editor, "Down") + 2;
+    const point = view.domFromPos(pos);
+    expect(box.contains(point.node)).toBe(true);
+    expect(view.posFromDOM(point.node, point.offset)).toBe(pos);
+    const printed = document.createElement("div");
+    document.body.append(printed);
+    renderDocument(editor.getDocument(), printed);
+    expect(boxes(printed)).toEqual(boxes(host));
   });
 
   it("shows a table selected whole around its wrapper, and reads it back so", () => {

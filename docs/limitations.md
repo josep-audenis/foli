@@ -226,8 +226,17 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   differently from Word; a style's whole-table conditional format (`wholeTable`) is kept
   and exported but not applied; where Word lets a table style's paragraph properties win over
   the Normal style's, Foli uses Normal's.
-- Cell borders (36.5): a cell's text direction is written (`w:textDirection`) but drawn
-  horizontal; diagonal borders are drawn from the cell's own, not a table style's. The pen's
+- A cell's text direction (36.5, drawn since 42.10): top to bottom (`tbRl`, `tbRlV`) and
+  bottom to top (`btLr`) are drawn so, from the cell's own `w:textDirection` (not a table
+  style's), in the editing view and in `renderDocument`, print and `exportPdf`; `lrTbV` and
+  `tbLrV` (East Asian text turned, which Word's dialog does not set) are drawn horizontal. The
+  row grows to the text's length, which never wraps (Word wraps it at an exact row height or
+  the page's); a row with vertical text breaks across pages only between rows; a paragraph's
+  own alignment does not move it along a row taller than it. In vertical text the arrows are
+  the browser's: in Chromium they follow the text; Firefox moves backwards for the arrow along
+  bottom-to-top text; WebKit leaves the cell for the arrow along the text. Typing is the
+  same as elsewhere.
+- Cell borders (36.5): diagonal borders are drawn from the cell's own, not a table style's. The pen's
   colors are Word's standard ones and Automatic (no theme colors or More Colors…), and its line
   styles nine of Word's; the pen is the page's (every editor's toolbar shares it, as Word's is
   the application's). The Border Painter paints with a mouse press near a cell's edge (not by

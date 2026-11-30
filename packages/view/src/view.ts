@@ -168,6 +168,7 @@ import {
   TEXT_BOX_ATTR,
   TEXT_BOX_CONTENT_CLASS,
   WORD_COLUMN_BREAK_ATTR,
+  writingMode,
 } from "./word/blocks.js";
 import {
   BAND_CLASS,
@@ -6234,6 +6235,15 @@ export class EditorView {
       event.preventDefault();
       return;
     }
+    // In a cell's vertical text (42.10) lines run down the page: the browser moves the caret.
+    const focus = this.domSelection()?.focusNode;
+    const inText =
+      focus?.nodeType === Node.ELEMENT_NODE ? (focus as Element) : focus?.parentElement;
+    if (
+      !(this.state.selection instanceof CellSelection) &&
+      inText?.closest(`td > div[${FRAME_ATTR}]`)
+    )
+      return;
     // Up/Down on a textblock's first/last line next to a rule select it (only the view knows
     // lines; measured only when a rule is beside the block); else the browser moves the caret.
     // Shift+arrows in a table: cells selected grow by a cell; from text in a cell, Shift+Up or
@@ -7119,8 +7129,8 @@ function measureTable(
 /**
  * Where a table may break across pages (from its top, sorted): after each row, and inside a row
  * at its cells' line ends, unless the row may not split (`cantSplit`, unless taller than a
- * page), is part of a vertical merge or holds a nested table (shortcut: those split only
- * between rows; a nested table stays whole within its row).
+ * page), is part of a vertical merge, holds a nested table or vertical text (shortcut: those
+ * split only between rows; a nested table stays whole within its row).
  * @internal
  */
 export function breaksOf(
@@ -7137,7 +7147,9 @@ export function breaksOf(
     const { top, bottom } = t.rows[r] ?? { top: 0, bottom: 0 };
     const merged = row.cells.some((cell) => cell.vMerge !== null);
     const nested = row.cells.some((cell) => cell.items.some((item) => "frame" in item));
-    const splits = (!row.cantSplit || bottom - top > pageHeight) && !merged && !nested;
+    // A vertical cell's lines run down the row: none of their ends is a place to break it.
+    const vertical = row.cells.some((cell) => writingMode(cell.node.attrs.textDirection));
+    const splits = (!row.cantSplit || bottom - top > pageHeight) && !merged && !nested && !vertical;
     if (splits)
       for (const cell of row.cells)
         for (const item of cell.items) {

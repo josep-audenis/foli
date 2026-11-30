@@ -1799,10 +1799,11 @@ function opaqueTable(
         row.append(cell);
         continue;
       }
+      const box = cellBox(cell, childValue(tcPr, "textDirection"), "top", doc);
       let above = 0;
       for (const p of outermost(tc, CELL_CONTENT)) {
         if (p.localName === "tbl") {
-          cell.append(opaqueTable(p, resolver, doc, ratio));
+          box.append(opaqueTable(p, resolver, doc, ratio));
           above = 0;
           continue;
         }
@@ -1810,7 +1811,7 @@ function opaqueTable(
         const rendered = opaqueParagraph(p, resolver, doc, ratio, above);
         rendered.element.style.marginBottom = `${rendered.after}px`;
         above = rendered.after;
-        cell.append(rendered.element);
+        box.append(rendered.element);
       }
       row.append(cell);
     }
@@ -1867,6 +1868,56 @@ export function diagonalStyle(style: CSSStyleDeclaration, diagonals: string): vo
   style.backgroundSize = "100% 100%";
   style.setProperty("print-color-adjust", "exact");
   style.setProperty("-webkit-print-color-adjust", "exact");
+}
+
+/**
+ * Word's vertical cell text directions (`w:textDirection`, transitional and strict names) as
+ * CSS writing modes. The others are drawn horizontal: `lrTb`, and `lrTbV`/`tbLrV` (East Asian
+ * text rotated, which Word's dialog does not set).
+ */
+const WRITING_MODES: Record<string, "vertical-rl" | "sideways-lr"> = {
+  tbRl: "vertical-rl",
+  tbRlV: "vertical-rl",
+  rl: "vertical-rl",
+  rlV: "vertical-rl",
+  btLr: "sideways-lr",
+  lr: "sideways-lr",
+};
+
+/** A cell's text direction as the writing mode it is drawn in; undefined for horizontal. @internal */
+export const writingMode = (direction: unknown) =>
+  typeof direction === "string" ? WRITING_MODES[direction] : undefined;
+
+/**
+ * Where a cell's blocks go: `td` itself, or for vertical text (42.10) a box in it written top to
+ * bottom (`tbRl`) or bottom to top (`btLr`), as long as its text so the row grows to it as
+ * Word's does. Not on the cell: WebKit lays a vertical cell out wrong beside horizontal ones.
+ * @internal
+ */
+export function cellBox(
+  td: HTMLElement,
+  direction: unknown,
+  verticalAlign: string,
+  doc: Document,
+): HTMLElement {
+  const mode = writingMode(direction);
+  if (!mode) return td;
+  const box = doc.createElement("div");
+  const s = box.style;
+  s.writingMode = "vertical-rl";
+  s.writingMode = mode;
+  // shortcut: an engine without `sideways-lr` (Chromium before 132) turns the box instead.
+  if (s.writingMode !== mode) s.transform = "rotate(180deg)";
+  s.inlineSize = "max-content";
+  // The cell's alignment turns with its text: top is the right edge for tbRl, the left for btLr.
+  const top = mode === "vertical-rl" ? "marginLeft" : "marginRight";
+  const bottom = mode === "vertical-rl" ? "marginRight" : "marginLeft";
+  if (verticalAlign === "center" || verticalAlign === "middle") s.margin = "0 auto";
+  else s[verticalAlign === "bottom" ? bottom : top] = "auto";
+  // Its lines start at the top (tbRl) or the bottom (btLr) of a row taller than they are.
+  td.style.verticalAlign = mode === "vertical-rl" ? "top" : "bottom";
+  td.append(box);
+  return box;
 }
 
 /**
@@ -1946,12 +1997,13 @@ function modelTable(
       if (diagonals) diagonalStyle(cell.style, diagonals);
       row.append(cell);
       if (cellAttrs.vMerge === "continue") return;
+      const box = cellBox(cell, cellAttrs.textDirection, format.verticalAlign, doc);
       let above = 0;
       const blocks = cellNode.content ?? [];
       const displays = fieldDisplay(blocks.map(inlineTypes), codes);
       for (const [b, block] of blocks.entries()) {
         if (block.type === "table") {
-          cell.append(
+          box.append(
             modelTable(
               block,
               resolver,
@@ -1969,7 +2021,7 @@ function modelTable(
           continue;
         }
         if (block.type !== "paragraph") {
-          cell.append(
+          box.append(
             opaqueBlock(
               block,
               0,
@@ -2008,7 +2060,7 @@ function modelTable(
         // Word counts the space after a cell's last paragraph in the row's height too.
         above = paragraph.spacing.after * PX_PER_TWIP;
         element.style.marginBottom = `${above}px`;
-        cell.append(element);
+        box.append(element);
       }
     });
     body.append(row);

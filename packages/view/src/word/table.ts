@@ -7,7 +7,14 @@
  */
 import type { Node as ModelNode } from "@folijs/core";
 import type { CellFormat, Resolver } from "@folijs/core/internal";
-import { borderJsonCss, diagonalCss, diagonalStyle, PX_PER_TWIP, tableLayout } from "./blocks.js";
+import {
+  borderJsonCss,
+  cellBox,
+  diagonalCss,
+  diagonalStyle,
+  PX_PER_TWIP,
+  tableLayout,
+} from "./blocks.js";
 
 /**
  * A block the view renders: its node, the position before it, and the cell format it is in.
@@ -220,7 +227,9 @@ export function frameElement(
     // The header's text, drawn again: copied from the model's cells, not leaves.
     const source = frame.rows[r] as FrameRow;
     [...repeated.children].forEach((td, c) => {
-      td.textContent = source.cells[c]?.node.textContent ?? "";
+      // In a vertical cell's box (`cellBox`), if it has one.
+      const box = td.querySelector(`[${FRAME_ATTR}]`) ?? td;
+      box.textContent = source.cells[c]?.node.textContent ?? "";
     });
     body.append(repeated);
   }
@@ -271,7 +280,10 @@ function rowElement(
     }
     const diagonals = diagonalCss(cell.node.attrs.borders);
     if (diagonals) diagonalStyle(s, diagonals);
-    td.append(...content(r, c));
+    const box = cellBox(td, cell.node.attrs.textDirection, format.verticalAlign, doc);
+    // A vertical cell's box holds its blocks too.
+    if (box !== td) box.setAttribute(FRAME_ATTR, "");
+    box.append(...content(r, c));
     tr.append(td);
   });
   return tr;
