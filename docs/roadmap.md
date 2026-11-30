@@ -5552,10 +5552,15 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   was hidden in print only when it held the preview, so empty it printed as an empty box before
   the pages. Where sections differ in size the pages are named pages, and Chromium gave that box
   a sheet of its own at the unnamed `@page`'s size (the last section's: landscape for 04 and 08).
-  `edit.html` hides the pane in print empty too; styling.md ("Print") says an empty pane before
-  the pages adds a sheet as one after them does. The print rules (`print.ts`) are unchanged:
-  the editor's and `exportPdf`'s are the same. `pdf.spec.ts` (21 in Chromium, all passing),
-  `print.spec.ts`, `print-preview.spec.ts`, `backstage.spec.ts` in three engines.
+  `edit.html`'s print rule now hides the pane, empty too, and the rest of its chrome (what
+  `pdf.spec.ts` injected before), so a real print gives the pages only. The site's try page had
+  no print rules at all (04 printed 3 sheets, the title bar on a landscape one and the pages
+  clipped to the window, or 6 with its canvas padding): `test.css` hides its bars and cards and
+  lifts the window's heights, scrolling and padding in print. styling.md ("Print") says an empty
+  pane before the pages adds a sheet and a window-filling layout clips them. The print rules
+  (`print.ts`) are unchanged: the editor's and `exportPdf`'s are the same. `pdf.spec.ts` (21 in
+  Chromium), the site's `print.spec.ts` (04 and 08: a sheet per page at its size, Chromium),
+  `print.spec.ts`, `print-preview.spec.ts`, `backstage.spec.ts`, `try.spec.ts` in three engines.
 - [ ] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
   document's default tab stop (`w:defaultTabStop`), mirrored margins (`w:mirrorMargins`) and a
   run's raised or lowered position (`w:position`) modeled, read, written, adopted from a ≤16
