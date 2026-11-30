@@ -5723,6 +5723,16 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   Cell Margins show the resolved margins (the table's over its style chain), 0 where none, as
   drawn. Word 16 opens an inserted table with LeftPadding 5.4 pt (was 0). `tablecommands.test.ts`,
   `tablestyles.test.ts` (round trip, the style as Word's own).
+- [x] 42.18 Exported .docx strictly valid zips: Python 3.14's `zipfile` ("Overlapped entries")
+  and other strict readers accept them. · S
+  Built: not reproduced, no fault found. Python 3.14.2's `zipfile` (`testzip`, warnings as
+  errors) and `unzip -t` pass every corpus file's export (kept package, exported twice, new
+  package), exports of its files rewritten with data descriptors, longer local extra fields and
+  stored entries, and every other .docx on the build machine; Word 16 opens the exports.
+  `writeZip` writes each local header's sizes as its directory record's and the entries back to
+  back; `readZip` (every re-import) already refuses overlap. `export.test.ts` now checks each
+  corpus export's zip without Foli's reader: local headers as the directory, entries contiguous
+  from 0 to the directory.
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
 
