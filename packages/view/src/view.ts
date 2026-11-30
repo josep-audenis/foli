@@ -7749,7 +7749,8 @@ function holdsFloat(node: ModelNode): boolean {
   if (found === undefined) {
     found = false;
     node.descendants((child) => {
-      if (child.type.name === "picture" && child.attrs.float) found = true;
+      if ((child.type.name === "picture" || child.type.name === "graphic") && child.attrs.float)
+        found = true;
       return !found;
     });
     floats.set(node, found);

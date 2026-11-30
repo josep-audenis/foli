@@ -139,7 +139,9 @@ function paragraphText(node: Node, pos: number, hiddenAt: (at: number) => Hidden
     else if (name === "graphic") {
       // A chart or SmartArt (Phase 40): read-only; its alt text, else a chart's title.
       const kind = child.attrs.kind === "chart" ? "chart" : "SmartArt";
-      const title = (child.attrs.chart as { title?: { text?: string } } | null)?.title?.text;
+      const chart = child.attrs.chart as { title?: { text?: string; auto?: boolean } } | null;
+      // The file's title, not Word's own ("Chart Title", a series' name).
+      const title = chart?.title?.auto ? undefined : chart?.title?.text;
       const label = [child.attrs.alt, title].find((t) => typeof t === "string" && t.trim());
       text += label ? `[${kind}: ${shortened(String(label))}]` : `[${kind}]`;
     } else if (!UNSEEN.has(name)) text += STANDS_AS[name] ?? "[object]";

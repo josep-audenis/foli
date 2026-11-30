@@ -489,7 +489,7 @@ const pathCommand: Check = (v) => {
 };
 
 /** DrawingML's preset geometries (ST_ShapeType), and `custom` for a custom geometry. */
-const GEOMETRIES =
+export const GEOMETRIES: readonly string[] =
   `line lineInv triangle rtTriangle rect diamond parallelogram trapezoid nonIsoscelesTrapezoid pentagon hexagon heptagon octagon decagon dodecagon star4 star5 star6 star7 star8 star10 star12 star16 star24 star32 roundRect round1Rect round2SameRect round2DiagRect snipRoundRect snip1Rect snip2SameRect snip2DiagRect plaque ellipse teardrop homePlate chevron pieWedge pie blockArc donut noSmoking rightArrow leftArrow upArrow downArrow stripedRightArrow notchedRightArrow bentUpArrow leftRightArrow upDownArrow leftUpArrow leftRightUpArrow quadArrow leftArrowCallout rightArrowCallout upArrowCallout downArrowCallout leftRightArrowCallout upDownArrowCallout quadArrowCallout bentArrow uturnArrow circularArrow leftCircularArrow leftRightCircularArrow curvedRightArrow curvedLeftArrow curvedUpArrow curvedDownArrow swooshArrow cube can lightningBolt heart sun moon smileyFace irregularSeal1 irregularSeal2 foldedCorner bevel frame halfFrame corner diagStripe chord arc leftBracket rightBracket leftBrace rightBrace bracketPair bracePair straightConnector1 bentConnector2 bentConnector3 bentConnector4 bentConnector5 curvedConnector2 curvedConnector3 curvedConnector4 curvedConnector5 callout1 callout2 callout3 accentCallout1 accentCallout2 accentCallout3 borderCallout1 borderCallout2 borderCallout3 accentBorderCallout1 accentBorderCallout2 accentBorderCallout3 wedgeRectCallout wedgeRoundRectCallout wedgeEllipseCallout cloudCallout cloud ribbon ribbon2 ellipseRibbon ellipseRibbon2 leftRightRibbon verticalScroll horizontalScroll wave doubleWave plus flowChartProcess flowChartDecision flowChartInputOutput flowChartPredefinedProcess flowChartInternalStorage flowChartDocument flowChartMultidocument flowChartTerminator flowChartPreparation flowChartManualInput flowChartManualOperation flowChartConnector flowChartPunchedCard flowChartPunchedTape flowChartSummingJunction flowChartOr flowChartCollate flowChartSort flowChartExtract flowChartMerge flowChartOfflineStorage flowChartOnlineStorage flowChartMagneticTape flowChartMagneticDisk flowChartMagneticDrum flowChartDisplay flowChartDelay flowChartAlternateProcess flowChartOffpageConnector actionButtonBlank actionButtonHome actionButtonHelp actionButtonInformation actionButtonForwardNext actionButtonBackPrevious actionButtonEnd actionButtonBeginning actionButtonReturn actionButtonDocument actionButtonSound actionButtonMovie gear6 gear9 funnel mathPlus mathMinus mathMultiply mathDivide mathEqual mathNotEqual cornerTabs squareTabs plaqueTabs chartX chartStar chartPlus custom`.split(
     " ",
   );
@@ -618,11 +618,12 @@ const MARKERS = ["none", "circle", "square", "diamond", "triangle", "x", "star",
  * pie's first slice `angle` and a doughnut's `hole` (percent); the chart's `fill` and `border`,
  * its text's `font` (the theme's) and `lang`, its numbers' language.
  */
-const checkChart: Check = shape(
+const chartShape: Check = shape(
   {
     type: oneOf(CHART_TYPES),
     grouping: oneOf(["clustered", "stacked", "percentStacked"]),
-    title: shape({ text: str(4096), ...textLook }, ["text"]),
+    /** `auto`: Word's own title (the only series' name, or "Chart Title"), not the file's text. */
+    title: shape({ text: str(4096), auto: bool, ...textLook }, ["text"]),
     legend: shape({ position: oneOf(["r", "l", "t", "b", "tr"]), ...textLook }, ["position"]),
     categories: listOf(str(1024), MAX_POINTS),
     series: listOf(
@@ -651,7 +652,10 @@ const checkChart: Check = shape(
       min: finite,
       max: finite,
       unit: finite,
+      /** The value axis deleted (`c:delete`): no labels. */
       hidden: bool,
+      /** The category (or a scatter's x) axis deleted: no labels. */
+      categoryHidden: bool,
     }),
     labels: shape({ ...textLook, format: str(255) }, [], true),
     gap: int(0, 500),
@@ -665,6 +669,17 @@ const checkChart: Check = shape(
   },
   ["type", "series"],
 );
+/** A chart's values all told: what one chart may hold (a part's series by its points). */
+const MAX_CELLS = 32_768;
+const checkChart: Check = (v) => {
+  const error = chartShape(v);
+  if (error || !isRecord(v)) return error;
+  let cells = 0;
+  for (const s of v.series as Record<string, unknown[] | undefined>[])
+    cells += (s.values?.length ?? 0) + (s.x?.length ?? 0) + (s.colors?.length ?? 0);
+  cells += (v.categories as unknown[] | undefined)?.length ?? 0;
+  return cells > MAX_CELLS ? `must hold at most ${MAX_CELLS} values` : undefined;
+};
 
 /** A paragraph of a SmartArt shape's text (`a:p`): its runs, alignment, indent and bullet. */
 const diagramParagraph = shape(

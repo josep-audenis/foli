@@ -174,9 +174,11 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
+export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 export { checkProperties } from "./v3/document.js";
 export { type CellFormat, type CellPlace, CUSTOM_TYPE, checkControl, checkSection, foreignTextOf, formatNumber, type ListMarker, type ParagraphFormat, Resolver, RUN_PROPERTY_MARKS, type RunFormat, schema, schemaWith, type TableFormat, tableConditions, withForeignText, } from "./v3/index.js";
+export { GEOMETRIES } from "./v3/schema.js";
 
 // model/attrs.d.ts
 export type Attrs = Readonly<Record<string, unknown>>;
@@ -4567,6 +4569,19 @@ export declare class Transform {
     setNodeMarkup(pos: number, type: NodeType, attrs?: Attrs | null, marks?: readonly Mark[]): this;
 }
 
+// v3/chartnumbers.d.ts
+/**
+ * Numbers as a chart shows them (Phase 40, ADR-0022): Excel's number format codes that charts
+ * use, for `@folijs/docx` (categories read from a chart part) and the view (axis and data labels).
+ */
+/**
+ * `value` as a number format code (Excel's) shows it, for the codes charts use: General, fixed
+ * decimals (`0.0`), thousands (`#,##0`, a trailing comma dividing by a thousand), percent
+ * (`0%`), dates and times (`m/d/yyyy`, `mmm-yy`, `h:mm`), quoted text, and the sections for
+ * negative numbers and zero. Others as General. `lang` gives the decimal and group separators.
+ */
+export declare function formatChartNumber(value: number, code: string, lang?: string): string;
+
 // v3/check.d.ts
 /**
  * Small validators for schema v3's JSON-valued attributes and envelope. A check returns an
@@ -5441,6 +5456,8 @@ export declare const HIGHLIGHT_COLORS: readonly ["black", "blue", "cyan", "green
  * break with Word's defaults.
  */
 export declare const checkSection: Check;
+/** DrawingML's preset geometries (ST_ShapeType), and `custom` for a custom geometry. */
+export declare const GEOMETRIES: readonly string[];
 /** Marks that describe how text looks: what a style, a paragraph mark or a recorded change holds. */
 export declare const RUN_PROPERTY_MARKS: string[];
 /**

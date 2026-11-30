@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type FoliDocument, type NodeJSON, parseDocument } from "@folijs/core";
 import { describe, expect, it } from "vitest";
-import { formatNumber } from "./import/graphics.js";
 import { exportDocx, importDocx, readPackage } from "./index.js";
 
 const corpus = (name: string) =>
@@ -58,8 +57,9 @@ describe("charts and SmartArt (Phase 40)", () => {
     expect(column).toMatchObject({ gap: 219, overlap: -27, legend: { position: "b", size: 900 } });
     expect(column.axes).toMatchObject({ size: 900, grid: "D9D9D9" });
     // Word's title for a chart of several series without one; a pie's is its series' name.
-    expect((charts[1] as Attrs).title).toMatchObject({ text: "Chart Title" });
-    expect((charts[3] as Attrs).title).toMatchObject({ text: "Sales" });
+    expect((charts[1] as Attrs).title).toMatchObject({ text: "Chart Title", auto: true });
+    expect((charts[3] as Attrs).title).toMatchObject({ text: "Sales", auto: true });
+    expect((charts[0] as Attrs).title).not.toHaveProperty("auto");
     expect((charts[3] as Attrs).labels).toBeDefined();
     expect(((charts[3] as Attrs).series as Attrs[])[0]?.colors).toHaveLength(4);
     expect((charts[4] as Attrs).categories).toEqual([
@@ -133,17 +133,6 @@ describe("charts and SmartArt (Phase 40)", () => {
       /graphic is a schema 16 node/,
     );
   });
-
-  it("formats numbers as a chart's number formats do", () => {
-    expect(formatNumber(4.4000000000000004, "General")).toBe("4.4");
-    expect(formatNumber(3.5, "General", "es-ES")).toBe("3,5");
-    expect(formatNumber(0.25, "0%")).toBe("25%");
-    expect(formatNumber(1234.5, "#,##0.00")).toBe("1,234.50");
-    expect(formatNumber(37377, "m/d/yyyy")).toBe("5/1/2002");
-    expect(formatNumber(37377, "mmm-yy")).toBe("May-02");
-    expect(formatNumber(-2, "0.0;(0.0)")).toBe("(2.0)");
-    expect(formatNumber(1e12, "General")).toBe("1E+12");
-  });
 });
 
 describe("a graphic's frame written into what was read (Phase 40)", () => {
@@ -184,5 +173,114 @@ describe("a graphic's frame written into what was read (Phase 40)", () => {
     expect(again[0]?.chart).toEqual(graphics(document)[0]?.chart);
     for (const part of pkg.parts.filter((p) => /\/charts\//.test(p.name)))
       expect(out.part(part.name)?.data, part.name).toEqual(part.data);
+  });
+});
+
+/** Corpus 14 with its parts patched (`edit` on each part's text) and its body's end added to. */
+async function patched14(edits: Record<string, (xml: string) => string>): Promise<Uint8Array> {
+  const pkg = await readPackage(corpus("14-charts-smartart.docx"));
+  const parts = new Map<string, Uint8Array>();
+  for (const [name, edit] of Object.entries(edits))
+    parts.set(name, new TextEncoder().encode(edit(pkg.text(name))));
+  return pkg.write(parts);
+}
+
+describe("charts and SmartArt from odd or hostile files (Phase 40)", () => {
+  it("takes a chart language Intl refuses as none", async () => {
+    const file = await patched14({
+      "/word/charts/chart5.xml": (x) => x.replace(/<c:lang val="[^"]*"\/>/, '<c:lang val="a"/>'),
+    });
+    const charts = graphics((await importDocx(file)).document).map(chartOf);
+    expect(charts[4]?.type).toBe("area");
+    expect(charts[4]).not.toHaveProperty("lang");
+  });
+
+  it("draws a chart past what one may hold as its placeholder, and reads a part once", async () => {
+    const ser =
+      '<c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:numCache><c:ptCount val="4096"/><c:pt idx="4095"><c:v>1</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>';
+    let first = "";
+    const file = await patched14({
+      "/word/charts/chart1.xml": (x) => x.replace(/<c:ser>.*<\/c:ser>/s, ser.repeat(40)),
+      "/word/document.xml": (x) => {
+        first = (x.match(/<w:drawing>.*?<\/w:drawing>/s) as RegExpMatchArray)[0];
+        return x.replace("</w:body>", `<w:p><w:r>${first.repeat(20)}</w:r></w:p></w:body>`);
+      },
+    });
+    const found = graphics((await importDocx(file)).document);
+    expect(found).toHaveLength(33);
+    // 40 series of 4096 points: over a chart's 32 768 values, its title kept.
+    expect(chartOf(found[0])).toEqual({
+      type: "other",
+      series: [],
+      title: expect.objectContaining({ text: "Sales by quarter" }),
+    });
+    expect(found.filter((g) => chartOf(g)?.type === "other").length).toBe(22);
+  });
+
+  it("reads a title taken from a cell, gridlines of no line, and a series' own labels", async () => {
+    const file = await patched14({
+      "/word/charts/chart2.xml": (x) =>
+        x
+          .replace(
+            /<c:title><c:overlay/,
+            '<c:title><c:tx><c:strRef><c:f>Sheet1!$A$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Linked title</c:v></c:pt></c:strCache></c:strRef></c:tx><c:overlay',
+          )
+          .replace(
+            /<c:majorGridlines>.*?<\/c:majorGridlines>/s,
+            "<c:majorGridlines><c:spPr><a:ln><a:noFill/></a:ln></c:spPr></c:majorGridlines>",
+          ),
+      "/word/charts/chart4.xml": (x) =>
+        x.replace(
+          /(<c:ser>.*?)<c:dLbls>.*?<\/c:dLbls>/s,
+          '$1<c:dLbls><c:showVal val="0"/></c:dLbls>',
+        ),
+    });
+    const charts = graphics((await importDocx(file)).document).map(chartOf);
+    expect(charts[1]?.title).toMatchObject({ text: "Linked title" });
+    expect(charts[1]?.title).not.toHaveProperty("auto");
+    expect(charts[1]?.axes).toMatchObject({ grid: null });
+    expect(charts[3]).not.toHaveProperty("labels");
+  });
+
+  it("draws a SmartArt shape of a preset DrawingML does not name as its box", async () => {
+    const file = await patched14({
+      "/word/diagrams/drawing1.xml": (x) => x.replace('prst="roundRect"', 'prst="madeUp"'),
+    });
+    const smart = graphics((await importDocx(file)).document).filter((g) => g.kind === "smartArt");
+    const shapes = (smart[0]?.drawing as { shapes: Attrs[] }).shapes;
+    expect(shapes[0]).toMatchObject({ geometry: "rect" });
+    expect(shapes[0]).not.toHaveProperty("adjust");
+  });
+
+  it("refuses to write a copy that would share its chart's parts (Word does not open it)", async () => {
+    const bytes = corpus("14-charts-smartart.docx");
+    const pkg = await readPackage(bytes);
+    const { document } = await importDocx(bytes);
+    const copy = structuredClone(document);
+    const body = copy.content.content as NodeJSON[];
+    const paragraph = body.find((p) => (p.content ?? []).some((n) => n.type === "graphic"));
+    const graphic = paragraph?.content?.find((n) => n.type === "graphic") as NodeJSON;
+    paragraph?.content?.push(structuredClone(graphic));
+    await expect(exportDocx(parseDocument(copy), pkg)).rejects.toThrow(/in the document twice/);
+  });
+
+  it("writes a floating graphic back in line", async () => {
+    const bytes = corpus("14-charts-smartart.docx");
+    const pkg = await readPackage(bytes);
+    const { document } = await importDocx(bytes);
+    const copy = structuredClone(document);
+    const visit = (nodes: NodeJSON[] | undefined) => {
+      for (const node of nodes ?? []) {
+        if (node.type === "graphic" && node.attrs?.float)
+          (node as { attrs: Attrs }).attrs = { ...node.attrs, float: null };
+        visit(node.content as NodeJSON[] | undefined);
+      }
+    };
+    visit(copy.content.content as NodeJSON[]);
+    const out = await exportDocx(parseDocument(copy), pkg);
+    const again = graphics((await importDocx(out)).document);
+    expect(again.filter((g) => g.float)).toHaveLength(0);
+    expect(again[8]).toMatchObject({ kind: "chart", alt: "Stacked column chart, floating" });
+    expect((await readPackage(out)).text("/word/document.xml")).not.toMatch(/<wp:anchor/);
   });
 });

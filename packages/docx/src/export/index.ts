@@ -198,7 +198,7 @@ function contextFor(
         namespaces,
         media,
       ),
-    graphic: (attrs) => graphicXml(attrs, namespaces, media),
+    graphic: (attrs) => graphicXml(attrs, namespaces, media, source),
     textBox: (attrs, context, shape) => {
       // A shape without text: nothing to write into it.
       if (shape && !attrs.story)

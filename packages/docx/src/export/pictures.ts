@@ -138,6 +138,8 @@ export class Media {
   readonly #reserved = new Set<number>();
   /** Ids the pictures written so far took. */
   readonly #claimed = new Set<number>();
+  /** The chart and diagram relationships graphics written so far name, by part (Phase 40). */
+  readonly graphicParts = new Set<string>();
   #nextId: number;
   /** Whether story `id` is as the original package has it (set by the export). */
   unchangedStory: (id: string) => boolean = () => false;

@@ -5,6 +5,7 @@
  * cached values (`chart`) or SmartArt's cached drawing (`drawing`, Word's `dsp:drawing`). A chart
  * or diagram whose part cannot be read stays opaque.
  */
+import { formatChartNumber, GEOMETRIES } from "@folijs/core/internal";
 import type { DocxPackage } from "../package.js";
 import type { XmlElement } from "../xml.js";
 import { A, elements, integer, R, textOf } from "./ooxml.js";
@@ -46,15 +47,44 @@ export interface GraphicContext extends TextBoxContext {
   ) => { type: string; external: boolean; partName?: string } | undefined;
 }
 
-/** The root element of the part relationship `id` points to, if it is of `type` and readable. */
-function partRoot(id: string | undefined, type: RegExp, context: GraphicContext) {
+/** The part relationship `id` points to, if it is of `type` and readable: its name and root. */
+function partOf(id: string | undefined, type: RegExp, context: GraphicContext) {
   const rel = id === undefined ? undefined : context.relationship(id);
   if (!rel || rel.external || !rel.partName || !type.test(rel.type)) return undefined;
   try {
-    return context.pkg.xml(rel.partName).root;
+    return { name: rel.partName, root: context.pkg.xml(rel.partName).root };
   } catch {
     return undefined;
   }
+}
+
+/**
+ * What a package's chart and diagram parts were read as, once per part (several drawings may
+ * name one), and how many chart values its graphics hold so far: a package may not make a
+ * document of more than `PACKAGE_CELLS` (a hostile file repeating one big chart).
+ */
+// shortcut: the count is per package object, so reading one package's stories again (export)
+// counts its charts again; 262 144 leaves room for that, a budget per import when one matters.
+const read = new WeakMap<DocxPackage, { parts: Map<string, unknown>; cells: number }>();
+const PACKAGE_CELLS = 262_144;
+/** What one chart may hold (core's check says the same). */
+const CHART_CELLS = 32_768;
+function memo<T>(context: GraphicContext, name: string, make: () => T): T {
+  let known = read.get(context.pkg);
+  if (!known) {
+    known = { parts: new Map(), cells: 0 };
+    read.set(context.pkg, known);
+  }
+  if (!known.parts.has(name)) known.parts.set(name, make());
+  return known.parts.get(name) as T;
+}
+
+/** A chart's values all told (series' values, x and colors, and categories). */
+function cellsOf(chart: Json): number {
+  let cells = (chart.categories as unknown[] | undefined)?.length ?? 0;
+  for (const s of chart.series as Record<string, unknown[] | undefined>[])
+    cells += (s.values?.length ?? 0) + (s.x?.length ?? 0) + (s.colors?.length ?? 0);
+  return cells;
 }
 
 /** The theme's minor (body) font, read once per package. */
@@ -96,17 +126,29 @@ export function graphicAttrs(drawing: XmlElement, context: GraphicContext): Json
   let drawn: Json;
   if (uri === CHART) {
     const ref = kid(data, CHART, "chart");
-    const root = partRoot(ref && plainR(ref, "id"), /\/chart$/, context);
-    if (!root || root.ns !== CHART || root.local !== "chartSpace") return undefined;
-    drawn = { kind: "chart", chart: chartOf(root, context) };
+    const part = partOf(ref && plainR(ref, "id"), /\/chart$/, context);
+    const root = part?.root;
+    if (!part || !root || root.ns !== CHART || root.local !== "chartSpace") return undefined;
+    let chart = memo(context, part.name, () => chartOf(root, context));
+    // Past what a chart, or the whole package, may hold: its placeholder (its title).
+    const budget = read.get(context.pkg) as { cells: number };
+    const cells = cellsOf(chart);
+    if (cells > CHART_CELLS || budget.cells + cells > PACKAGE_CELLS)
+      chart = { type: "other", series: [], ...(chart.title ? { title: chart.title } : {}) };
+    else budget.cells += cells;
+    drawn = { kind: "chart", chart };
   } else if (uri === DIAGRAM) {
     const ids = kid(data, DIAGRAM, "relIds");
-    const dataRoot = partRoot(ids && plainR(ids, "dm"), /\/diagramData$/, context);
-    if (!dataRoot) return undefined;
+    const dataPart = partOf(ids && plainR(ids, "dm"), /\/diagramData$/, context);
+    if (!dataPart) return undefined;
     // Word's cached drawing: named by the data part's `dsp:dataModelExt`, related to this part.
-    const ext = descendant(dataRoot, DSP, "dataModelExt");
-    const root = partRoot(plain(ext, "relId"), /\/diagramDrawing$/, context);
-    const shapes = root && root.ns === DSP ? diagramShapes(root, context) : undefined;
+    const ext = descendant(dataPart.root, DSP, "dataModelExt");
+    const part = partOf(plain(ext, "relId"), /\/diagramDrawing$/, context);
+    const root = part?.root;
+    const shapes =
+      part && root && root.ns === DSP
+        ? memo(context, part.name, () => diagramShapes(root, context))
+        : undefined;
     drawn = {
       kind: "smartArt",
       drawing: shapes ? { width, height, shapes } : null,
@@ -146,10 +188,12 @@ const on = (el: XmlElement | undefined, missing = false) => {
 
 /** A cache's points (`c:pt idx`) as a list of `ptCount` values. */
 function points<T>(cache: XmlElement | undefined, read: (v: string) => T): (T | null)[] {
-  if (!cache) return [];
+  const pts = cache ? elements(cache).filter((e) => e.local === "pt") : [];
+  // No point at all: nothing (a count alone makes no values).
+  if (!cache || !pts.length) return [];
   const count = Math.min(integer(val(c(cache, "ptCount"))) ?? 0, MAX_POINTS);
   const out: (T | null)[] = Array.from({ length: count }, () => null);
-  for (const pt of elements(cache).filter((e) => e.local === "pt")) {
+  for (const pt of pts) {
     const idx = integer(plain(pt, "idx"));
     const v = c(pt, "v");
     if (idx === undefined || idx < 0 || idx >= MAX_POINTS || !v) continue;
@@ -171,7 +215,11 @@ function numbersOf(source: XmlElement | undefined): (number | null)[] {
 }
 
 /** A data source's values as text (categories): strings, or numbers in their format. */
-function labelsOf(source: XmlElement | undefined, lang: string | undefined): string[] {
+function labelsOf(
+  source: XmlElement | undefined,
+  lang: string | undefined,
+  axisFormat?: string,
+): string[] {
   const str = c(source, "strRef") ?? c(source, "strLit");
   if (str) {
     const cache = c(str, "strCache") ?? str;
@@ -185,8 +233,8 @@ function labelsOf(source: XmlElement | undefined, lang: string | undefined): str
   }
   const ref = c(source, "numRef");
   const cache = ref ? c(ref, "numCache") : c(source, "numLit");
-  const code = textIn(c(cache, "formatCode")) || "General";
-  return points(cache, number).map((v) => (v === null ? "" : formatNumber(v, code, lang)));
+  const code = axisFormat ?? (textIn(c(cache, "formatCode")) || "General");
+  return points(cache, number).map((v) => (v === null ? "" : formatChartNumber(v, code, lang)));
 }
 
 /** A shape's properties' (`c:spPr`) fill: RRGGBB, null for none, undefined when not said. */
@@ -263,8 +311,12 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
   const chart = c(space, "chart");
   const plot = c(chart, "plotArea");
   const lang = val(c(space, "lang"));
-  const language =
-    lang && /^[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8}){0,7}$/.test(lang) ? lang : undefined;
+  // A tag `Intl` takes (it throws on others, `a` or `root`), as core's check wants it.
+  let language: string | undefined;
+  try {
+    if (lang && /^[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8}){0,7}$/.test(lang))
+      language = Intl.getCanonicalLocales(lang)[0];
+  } catch {}
   const groups = plot
     ? elements(plot).filter((e) => e.ns === CHART && e.local.endsWith("Chart"))
     : [];
@@ -349,32 +401,42 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     if (grouping === "stacked" || grouping === "percentStacked") result.grouping = grouping;
     else if (type === "column" || type === "bar") result.grouping = "clustered";
   }
-  const categories = serElements.length ? labelsOf(c(serElements[0], "cat"), language) : [];
+  const axes = plot
+    ? elements(plot).filter((e) => e.ns === CHART && /^(cat|val|date|ser)Ax$/.test(e.local))
+    : [];
+  // A category axis's own number format (not linked to the data's) is what its labels show.
+  const ownFormat = axes
+    .filter((ax) => ax.local === "catAx" || ax.local === "dateAx")
+    .map((ax) => c(ax, "numFmt"))
+    .find((f) => f && ["0", "false"].includes(plain(f, "sourceLinked") ?? ""));
+  const categories = serElements.length
+    ? labelsOf(c(serElements[0], "cat"), language, plain(ownFormat, "formatCode")?.slice(0, 255))
+    : [];
   if (categories.length && type !== "scatter" && type !== "other") result.categories = categories;
-  // The title: its text, else (shown, not deleted) the only series' name or Word's "Chart Title".
+  // The title: its text (typed, or a cell's), else Word's own (`auto`): the only series' name,
+  // or "Chart Title" for an empty title over several; none when not shown or deleted.
   const titleEl = c(chart, "title");
+  const only = serElements.length === 1 ? series[0]?.name : undefined;
   if (titleEl) {
-    const rich = c(c(titleEl, "tx"), "rich");
-    const text = rich
+    const tx = c(titleEl, "tx");
+    const rich = c(tx, "rich");
+    const linked = c(c(tx, "strRef"), "strCache");
+    const own = rich
       ? elements(rich)
           .filter((p) => p.local === "p")
           .map((p) => descendantsText(p))
           .join("\n")
-      : serElements.length === 1 && series[0]?.name !== undefined
-        ? String(series[0].name)
-        : "Chart Title";
+      : linked
+        ? (points(linked, (v) => v)[0] ?? "")
+        : undefined;
     result.title = {
-      text: text.slice(0, 4096),
+      text: (own ?? (only !== undefined ? String(only) : "Chart Title")).slice(0, 4096),
+      ...(own === undefined ? { auto: true } : {}),
       ...lookOf(c(titleEl, "txPr"), context),
       ...lookOf(rich, context),
     };
-  } else if (
-    !on(c(chart, "autoTitleDeleted")) &&
-    serElements.length === 1 &&
-    pie &&
-    series[0]?.name
-  )
-    result.title = { text: String(series[0].name) };
+  } else if (!on(c(chart, "autoTitleDeleted")) && only)
+    result.title = { text: String(only).slice(0, 4096), auto: true };
   const legend = c(chart, "legend");
   if (legend) {
     const position = val(c(legend, "legendPos")) ?? "r";
@@ -384,9 +446,6 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     };
   }
   // Axes: the value axis's scale and format, the category axis's format; their text and lines.
-  const axes = plot
-    ? elements(plot).filter((e) => e.ns === CHART && /^(cat|val|date|ser)Ax$/.test(e.local))
-    : [];
   if (axes.length && !pie && type !== "other") {
     const vertical = (ax: XmlElement) => ["l", "r"].includes(val(c(ax, "axPos")) ?? "");
     // The value axis: a scatter's y (on the left or right), a bar chart's horizontal one.
@@ -399,7 +458,8 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     const axisLine = lineOf(c(categoryAxis, "spPr"), context);
     out.line = axisLine ? axisLine.color : null;
     const grid = lineOf(c(c(valueAxis, "majorGridlines"), "spPr"), context);
-    out.grid = !c(valueAxis, "majorGridlines") ? null : grid ? grid.color : "D9D9D9";
+    // Gridlines: none without the element or with a line of no fill; Word's gray when unsaid.
+    out.grid = !c(valueAxis, "majorGridlines") || grid === null ? null : (grid?.color ?? "D9D9D9");
     const format = plain(c(valueAxis, "numFmt"), "formatCode");
     if (format && format !== "General") out.format = format.slice(0, 255);
     const categoryFormat = plain(c(categoryAxis, "numFmt"), "formatCode");
@@ -413,11 +473,13 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     const unit = number(val(c(valueAxis, "majorUnit")) ?? "");
     if (unit !== null && unit > 0 && val(c(valueAxis, "majorUnit")) !== undefined) out.unit = unit;
     if (valueAxis && on(c(valueAxis, "delete"))) out.hidden = true;
+    if (categoryAxis && on(c(categoryAxis, "delete"))) out.categoryHidden = true;
     result.axes = out;
   }
-  // Data labels: values shown on a series (or the whole group).
-  const labelled = [group, ...serElements]
-    .map((e) => c(e, "dLbls"))
+  // Data labels: values shown on a series, by its own labels or else its group's.
+  const groupLabels = c(group, "dLbls");
+  const labelled = serElements
+    .map((ser) => c(ser, "dLbls") ?? groupLabels)
     .find((d) => on(c(d, "showVal")));
   if (labelled) {
     const format = plain(c(labelled, "numFmt"), "formatCode");
@@ -463,89 +525,6 @@ function descendantsText(p: XmlElement): string {
   return out;
 }
 
-/**
- * `value` as a number format code (Excel's) shows it, for the codes charts use: General, fixed
- * decimals (`0.0`), thousands (`#,##0`), percent (`0%`), and dates (`m/d/yyyy`, `mmm-yy`…).
- * Others as General. `lang` gives the decimal and group separators.
- * @internal
- */
-export function formatNumber(value: number, code: string, lang?: string): string {
-  const section = (code.split(";")[value < 0 && code.includes(";") ? 1 : 0] ?? "General").replace(
-    /\[[^\]]*\]|"[^"]*"|\\./g,
-    (m) => (m.startsWith('"') ? m.slice(1, -1) : m.startsWith("\\") ? m.slice(1) : ""),
-  );
-  const abs = value < 0 && code.includes(";") ? -value : value;
-  if (/[dmy]/i.test(section) && !/^[#0.,%\s]*$/.test(section)) return formatDate(abs, section);
-  const locale = lang ?? "en-US";
-  const fixed = /0(?:\.(0+))?/.exec(section);
-  if (!fixed || /General/i.test(section)) return general(value, locale);
-  const decimals = fixed[1]?.length ?? 0;
-  const percent = section.includes("%");
-  const grouped = /#,##|0,0/.test(section);
-  const text = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-    useGrouping: grouped,
-  }).format(percent ? abs * 100 : abs);
-  return section.replace(/[#0,.]+/, text);
-}
-
-/** General: up to eleven significant digits, no grouping, as Excel shows a number. */
-function general(value: number, locale: string): string {
-  if (value !== 0 && (Math.abs(value) >= 1e11 || Math.abs(value) < 1e-9)) {
-    const [mantissa, exponent = "0"] = value.toExponential(5).split("e");
-    const sign = exponent.startsWith("-") ? "-" : "+";
-    return `${Number(mantissa)}E${sign}${exponent.replace(/^[+-]/, "").padStart(2, "0")}`;
-  }
-  return new Intl.NumberFormat(locale, { maximumSignificantDigits: 11, useGrouping: false }).format(
-    value,
-  );
-}
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const FULL = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-/** An Excel date serial (1900 system) in a date code's tokens. */
-function formatDate(serial: number, code: string): string {
-  const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86_400_000));
-  const y = date.getUTCFullYear();
-  const m = date.getUTCMonth();
-  const d = date.getUTCDate();
-  return code.replace(/yyyy|yy|mmmm|mmm|mm|m|dd|d/gi, (t) => {
-    switch (t.toLowerCase()) {
-      case "yyyy":
-        return String(y);
-      case "yy":
-        return String(y % 100).padStart(2, "0");
-      case "mmmm":
-        return FULL[m] as string;
-      case "mmm":
-        return MONTHS[m] as string;
-      case "mm":
-        return String(m + 1).padStart(2, "0");
-      case "m":
-        return String(m + 1);
-      case "dd":
-        return String(d).padStart(2, "0");
-      default:
-        return String(d);
-    }
-  });
-}
-
 // ---------------------------------------------------------------- SmartArt
 
 const ALIGN: Record<string, string> = { l: "left", ctr: "center", r: "right", just: "justify" };
@@ -584,9 +563,10 @@ function diagramShape(sp: XmlElement, context: GraphicContext): Json | undefined
     return undefined;
   const prst = kid(spPr, A, "prstGeom");
   const cust = kid(spPr, A, "custGeom");
-  const geometry = prst ? plain(prst, "prst") : cust ? "custom" : "rect";
-  if (!geometry) return undefined;
-  const adjust = prst ? adjustOf(prst) : null;
+  const named = prst ? plain(prst, "prst") : cust ? "custom" : "rect";
+  // A preset DrawingML does not name: its box (as Phase 34 draws a preset it lacks).
+  const geometry = named && GEOMETRIES.includes(named) ? named : "rect";
+  const adjust = prst && geometry === named ? adjustOf(prst) : null;
   const custom = cust ? customOf(cust) : null;
   if (adjust === undefined || custom === undefined) return undefined;
   const style = kid(sp, DSP, "style");
@@ -628,6 +608,7 @@ function diagramShape(sp: XmlElement, context: GraphicContext): Json | undefined
       const text = textIn(kid(r, A, "t"));
       const size = integer(plain(rPr, "sz"));
       const color = fillColor(rPr, context) ?? textColor;
+      if (runs.length >= 1000) break;
       runs.push({
         text: text.slice(0, 65_535),
         ...(size !== undefined && size >= 100 && size <= 400_000 ? { size } : {}),

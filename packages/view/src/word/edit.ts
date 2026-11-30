@@ -68,7 +68,7 @@ import {
   WORD_COLUMN_BREAK_ATTR,
   WORD_PAGE_BREAK_ATTR,
 } from "./blocks.js";
-import { graphicElement } from "./graphics.js";
+import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 
 /** A number per story tree, new for each tree: what a block's key holds of its text boxes. */
@@ -625,7 +625,9 @@ export class WordRenderer {
       )
     )
       for (const fragment of fragments)
-        for (const picture of fragment.querySelectorAll<HTMLElement>(`[${PICTURE_ATTR}]`))
+        for (const picture of fragment.querySelectorAll<HTMLElement>(
+          `[${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
+        ))
           picture.style.verticalAlign = "bottom";
     // An empty paragraph, or one ending in a line break, shows its last line; after a page
     // break the paragraph mark stays on the break's line, as in Word.
@@ -637,7 +639,8 @@ export class WordRenderer {
       if (
         display.braces.has(i) ||
         (codes && child.type.name === "fieldCode") ||
-        (!NOT_IN_LINE.has(child.type.name) && !(child.type.name === "picture" && child.attrs.float))
+        (!NOT_IN_LINE.has(child.type.name) &&
+          !((child.type.name === "picture" || child.type.name === "graphic") && child.attrs.float))
       )
         last = child;
     }

@@ -13,7 +13,7 @@ const BORDER = "D9D9D9";
 
 type Attrs = Record<string, unknown>;
 interface ChartLook {
-  title?: { text?: string; size?: number; color?: string; bold?: boolean };
+  title?: { text?: string; auto?: boolean; size?: number; color?: string; bold?: boolean };
   fill?: string | null;
   border?: string | null;
   font?: string;
@@ -34,7 +34,9 @@ const el = (doc: Document, name: string, attrs: Record<string, string | number> 
 /** What names a graphic for assistive technology: its alt text, else a chart's title. */
 function nameOf(attrs: Attrs): string {
   const chart = attrs.chart as ChartLook | null | undefined;
-  const label = [attrs.alt, chart?.title?.text].find((t) => typeof t === "string" && t.trim());
+  // Word's own title ("Chart Title", a series' name) names nothing: the file's does.
+  const title = chart?.title?.auto ? undefined : chart?.title?.text;
+  const label = [attrs.alt, title].find((t) => typeof t === "string" && t.trim());
   return typeof label === "string" ? label : attrs.kind === "chart" ? "Chart" : "SmartArt";
 }
 

@@ -1367,6 +1367,7 @@
                 "categories": ["Category 1", "Category 2", "Category 3", "Category 4"],
                 "title": {
                   "text": "Chart Title",
+                  "auto": true,
                   "size": 1400,
                   "color": "595959"
                 },
@@ -1518,6 +1519,7 @@
                 "categories": ["1st Qtr", "2nd Qtr", "3rd Qtr", "4th Qtr"],
                 "title": {
                   "text": "Sales",
+                  "auto": true,
                   "size": 1400,
                   "color": "595959"
                 },
@@ -1646,6 +1648,7 @@
                 ],
                 "title": {
                   "text": "Y-Values",
+                  "auto": true,
                   "size": 1400,
                   "color": "595959"
                 },
@@ -1890,6 +1893,7 @@
                 "categories": ["Category 1", "Category 2", "Category 3", "Category 4"],
                 "title": {
                   "text": "Chart Title",
+                  "auto": true,
                   "size": 1400,
                   "color": "595959"
                 },

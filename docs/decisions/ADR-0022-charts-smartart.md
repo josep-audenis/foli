@@ -36,10 +36,14 @@
    SVG Foli places on its pages; the small ones still need all that written, and the complete ones
    (Chart.js, ECharts, Vega) are 70 kB to 1 MB minified, with canvas drawing that `exportPdf` would
    rasterize. Foli's drawing is a few kilobytes in `@folijs/view`, whose budget is raised for it.
+   Read from an untrusted file, a chart holds 32 768 values at most and a package's charts
+   262 144 (a part named by many drawings is read once): past that, a chart is a placeholder.
 4. **A chart is drawn from its cached values** (`c:strCache`, `c:numCache`, never the embedded
    workbook): its categories, each series' name, values (a scatter's x and y), colors (a pie's per
-   point), line and marker; its title (an empty `c:title` with one series is the series' name,
-   with more `Chart Title`, as Word shows), legend position, gap and overlap, hole size, axis
+   point), line and marker; its title (its text, typed or a cell's; else Word's own, marked
+   `auto`: an empty `c:title`, or none while `c:autoTitleDeleted` is off, with one series is the
+   series' name, an empty one over several `Chart Title`; an automatic title does not name the
+   chart for assistive technology or the agent), legend position, gap and overlap, hole size, axis
    minimum and maximum when set, number format (General, fixed decimals, percent, thousands, and
    dates as `m/d/yyyy`-like codes; others as General) and its text's size, color and bold, the
    theme's minor font, and colors resolved from the theme (`a:schemeClr` with `lumMod`, `lumOff`,
@@ -61,7 +65,9 @@
    graphic byte for byte (`ext`); a changed one has its frame written into `ext` by `frameEdits`
    (size, position, wrapping) and its `wp:docPr` alt text and title; its parts are never touched.
    Resized, a chart is drawn anew at its size (Word does the same from its part); a SmartArt
-   graphic's cached drawing is scaled to it (Word lays it out anew on opening).
+   graphic's cached drawing is scaled to it (Word lays it out anew on opening). Word does not
+   open a file where two drawings name the same chart or diagram parts (checked with Word 16):
+   until 40.4 gives a copy parts of its own, export refuses a copy.
 7. **Accessible:** the drawing is `role="img"` named by its alt text, else its title (the chart's
    title for a chart), and hidden from assistive technology when marked decorative.
 8. **Checked against Word.** The corpus gains `14-charts-smartart.docx`, Word-made with Word 16
