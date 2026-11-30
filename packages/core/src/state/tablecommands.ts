@@ -667,10 +667,16 @@ export const toggleHeaderRow: Command = (state, dispatch) => {
   });
 };
 
-/** The table styles one can pick: the document's, with Word's Table Grid where it lacks it. */
+/**
+ * The table styles one can pick: the document's but Normal Table, with Word's Table Grid where
+ * it lacks it.
+ */
 export function tableStyles(state: EditorState): string[] {
   const styles = wordContext(state)?.envelope.styles ?? [];
-  const names = styles.filter((s) => s.type === "table" && s.name).map((s) => s.name as string);
+  // Normal Table is not offered, as in Word's gallery (setTableStyle still takes it).
+  const names = styles
+    .filter((s) => s.type === "table" && s.name && s.name.toLowerCase() !== "normal table")
+    .map((s) => s.name as string);
   return names.some((n) => n.toLowerCase() === "table grid") ? names : [...names, "Table Grid"];
 }
 
@@ -926,7 +932,10 @@ export interface TableProperties {
   cellMargins: Margins | null | undefined;
   /** Wrap text (not `w:noWrap`). */
   wrapText: boolean | undefined;
-  /** The table's default cell margins (`w:tblCellMar`, else Word's 0.08 inch left and right). */
+  /**
+   * The table's default cell margins, as drawn: the table's `w:tblCellMar` over its style
+   * chain's (the default table style when it has none); none is 0.
+   */
   tableMargins: Required<Margins>;
   /** The grid's width, twips: what a percent of a cell or the table is reckoned against. */
   gridWidth: number;
@@ -1029,16 +1038,19 @@ export function tablePropertiesAt(state: EditorState): TableProperties | null {
     ),
     wrapText: shared(cells.map(({ node }) => node.attrs.noWrap !== true)),
     tableMargins: (() => {
-      const m = (a.cellMargins ?? {}) as Record<string, MeasureJSON | undefined>;
-      const side = (s: string, alt: string, fallback: number) => {
+      // As drawn: the table's own over its style's (Normal Table's), none counting as 0 (42.17).
+      const m = (wordContext(state)?.resolver.table(a).cellMargins ??
+        a.cellMargins ??
+        {}) as Record<string, MeasureJSON | undefined>;
+      const side = (s: string, alt: string) => {
         const v = m[s] ?? m[alt];
-        return v?.type === "dxa" ? v.value : fallback;
+        return v?.type === "dxa" ? v.value : 0;
       };
       return {
-        top: side("top", "top", 0),
-        left: side("left", "start", 108),
-        bottom: side("bottom", "bottom", 0),
-        right: side("right", "end", 108),
+        top: side("top", "top"),
+        left: side("left", "start"),
+        bottom: side("bottom", "bottom"),
+        right: side("right", "end"),
       };
     })(),
     gridWidth: grid.reduce((x, y) => x + y, 0),
