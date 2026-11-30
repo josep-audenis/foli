@@ -5577,10 +5577,22 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   View: `hyphens: manual` for Don't hyphenate, `vertical-align` for a position, in both
   renderers. React: Don't hyphenate in the Paragraph dialog (mixed shown indeterminate), in six
   languages.
-- [ ] 42.4 Custom tab stops on the pages: left, center, right and decimal stops and their
+- [x] 42.4 Custom tab stops on the pages: left, center, right and decimal stops and their
   leaders laid out where the paragraph sets them, after them the default stops at the
   document's default tab stop (Tabs dialog: Default tab stops). Editing view, `renderDocument`,
   print and `exportPdf`. · M
+  Built: `word/tabs.ts`: each tab (and a list number's) an inline block as wide as the gap to
+  its stop, measured once its paragraph is laid out (`layoutTabs`: one read, the widths worked
+  out along each line, one write, checked; a paragraph whose tabs wrap goes on in another pass,
+  every paragraph at once): the paragraph's resolved stops (left, center, right, decimal on
+  the language's separator), the hanging indent's on the first line, then the default stops
+  from the paragraph's left edge as Word measures them (checked in Word 16); dot, hyphen,
+  underscore, heavy and middle-dot leaders as text in the run's font (generated content), bar
+  tabs. Editing view (blocks drawn or measured
+  again, those split over pages; the caret steps over a tab's edge in Firefox), `renderDocument`
+  (so print and `exportPdf`), headers, footers and notes. Tabs dialog: Default tab stops, in six
+  languages, its OK one undo step. Corpus against Word's PDF: 04 (its table of contents) 0.832 → 0.906 on screen,
+  0.918 → 0.992 as Foli's PDF; 05 0.968 → 0.998 both. Not done: the ruler's default stop marks.
 - [x] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
   Built: Margins ▸ Mirrored (Word's inside 1.25", outside 1"; the other presets turn mirroring

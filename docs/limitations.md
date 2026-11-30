@@ -1019,12 +1019,21 @@ Details in the [package README](../packages/docx/README.md).
 - The default unit comes from `navigator.language`, not from the operating system's
   measurement setting (a browser does not expose it). Rendered on the server, the Layout tab's
   Indent boxes show centimetres until the page runs in the browser.
-- Tab stops set in the Tabs dialog are kept and saved, but the pages lay text out with the
-  default stops every half inch (custom stops are not drawn yet, see architecture.md). The
-  dialog has no Default tab stops box: `w:defaultTabStop` is in the model since 42.3
-  (`settings.defaultTabStop`, `setDefaultTabStop`) but the pages still put the default stops
-  every half inch (task 42.4). Paragraphs with different stops show none in the list (Set and Clear All still
-  work on each).
+- Tab stops (42.4): the pages put text at left, center, right and decimal stops, at the
+  hanging indent and at the document's default stops, with dot, hyphen, underscore, heavy and
+  middle-dot leaders and bar tabs. Not as Word: a leader's characters are generated content
+  (a constructed stylesheet Foli adopts, which a Content Security Policy without
+  `'unsafe-inline'` styles allows; only a browser without `adoptedStyleSheets` falls back to a
+  `<style>` element such a policy blocks, and shows no leaders) and fill the gap from the stop
+  leftwards, not on
+  Word's grid; the decimal separator is the run's language's (`Intl`), not the operating
+  system's; stops are measured from the left edge in a right-to-left paragraph too; in a
+  justified paragraph the spaces before a tab on a line that wraps are stretched (Word does not
+  justify text before a tab); tabs in a centered or right-aligned paragraph, a right or center
+  stop past the right indent and text after a tab that wraps are laid out as the browser places
+  them, not as Word does; a tab inside content kept opaque (a field result shown from its XML)
+  still goes to CSS default stops every half inch. Paragraphs with different stops show none in
+  the list (Set and Clear All still work on each).
 - The Paragraph dialog has no Mirror indents, no automatic space before or after (Auto) and no
   Asian Typography tab.
 
@@ -1044,10 +1053,9 @@ Details in the [package README](../packages/docx/README.md).
   above or below it.
   A cell's right indent marker sits over the lower half of the border's marker: take the
   border by its top.
-- Tab stops added, moved or removed on the ruler are the document's (saved, in the Tabs dialog),
-  but the pages still lay text out at the default stops (Phase 30's limit, "Word's dialogs").
-  The tab selector has Word's five stop kinds, not its first-line and hanging indent entries,
-  and no default stops are drawn.
+- Tab stops added, moved or removed on the ruler are the document's (saved, in the Tabs dialog)
+  and the pages lay text out at them (42.4). The tab selector has Word's five stop kinds, not
+  its first-line and hanging indent entries, and the ruler draws no marks for the default stops.
 - With several paragraphs selected, a stop moved on the ruler is cleared where it was and set
   in every selected paragraph (as the Tabs dialog does). A Word start, end or list (`num`) stop
   is shown as left or right, and moving one writes it back as that kind. A stop a table style

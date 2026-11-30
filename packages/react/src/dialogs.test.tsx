@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   createEditor,
+  defaultTabStop,
   type FoliDocument,
   fontSizeAt,
   type OpenStory,
@@ -353,6 +354,29 @@ describe("Tabs dialog", () => {
     fireEvent.change(field("Tab stop position"), { target: { value: "" } });
     fireEvent.click(button("Clear All"));
     fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
+    expect(editor.state.doc.child(0).attrs.tabs).toBeNull();
+  });
+
+  it("sets the default tab stops (42.4), a wrong one marked", () => {
+    const editor = createEditor({ document: documentOf(paragraph("one")) });
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    editor.select(2);
+    act(() => {
+      editor.run(openDialog("tabs"));
+    });
+    expect(field("Default tab stops").value).toBe('0.5"');
+    fireEvent.change(field("Default tab stops"), { target: { value: "0" } });
+    fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
+    expect(screen.getByRole("alert").textContent).toBe("Check this value: Default tab stops.");
+    fireEvent.change(field("Default tab stops"), { target: { value: "1.25 cm" } });
+    // A stop set too: OK is one undo step.
+    fireEvent.change(field("Tab stop position"), { target: { value: "2" } });
+    fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(defaultTabStop(editor.state)).toBe(709);
+    expect(editor.state.doc.child(0).attrs.tabs).toEqual([{ position: 2880, kind: "left" }]);
+    editor.run(undo);
+    expect(defaultTabStop(editor.state)).toBe(720);
     expect(editor.state.doc.child(0).attrs.tabs).toBeNull();
   });
 });

@@ -1223,8 +1223,9 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `position` mark; Ctrl+Space takes it off); `defaultTabStop(state)` and
   `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
   `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
-  Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
-  (task 42.4). With mirrored margins (42.5) an even page (by its number, as Word decides it)
+  Word 16's Tabs dialog and Page Setup are; the pages follow the default tab stop and every
+  paragraph's tab stops (42.4: the editing view, `renderDocument`, print and `exportPdf`; the
+  Tabs dialog has Default tab stops). With mirrored margins (42.5) an even page (by its number, as Word decides it)
   has its left and right margins swapped, the gutter with them, in the editing view,
   `renderDocument`, print and `exportPdf`; its text is as wide. The pages keep their sides as
   Word's do: a section restarting its numbers at one of the other kind than the pages reached
