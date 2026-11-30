@@ -246,9 +246,10 @@ function Try() {
         );
       } catch (cause) {
         console.warn(cause);
+        // A file opened meanwhile keeps its pictures.
+        if (ticket !== request.current) return;
         images.current?.revoke();
         images.current = null;
-        if (ticket !== request.current) return;
         await show(
           {
             id: "sample",

@@ -1067,3 +1067,26 @@ Details in the [package README](../packages/docx/README.md).
   cover's colors are the theme's at insertion, written as RGB: changing the theme does not
   recolor it. Its fields name no glossary placeholder: emptied in Word, one shows Word's generic
   placeholder text.
+
+## The app shell (Phase 39)
+
+- Languages: six shipped (es, ca, fr, de, it, pt-PT), written in Word's terms from Microsoft's
+  published vocabulary, not checked against installed localized Word builds. One English text is
+  one message wherever it shows ("Clear" is the Tabs dialog's button and a shading pattern,
+  "Normal" a style and a margins preset): a language that needs two words for it has one.
+  Messages are not plural-aware. The view's own strings (such as the date picker's OK, a list
+  control's "Choose an item", the accessible names of the header and footer areas, a shape or a
+  text box) and what commands write into the document (a watermark's "DRAFT", a caption's label
+  "Figure", an empty table of contents' text) stay English. No right-to-left language is shipped.
+- KeyTips of translated tabs and items come from the translation's letters, not localized Word's
+  own (Word's Spanish has its own fixed letters).
+- The ribbon's collapsed groups show no KeyTip of their own; their items' letters show once
+  opened (as the More panel's). A change of width closes an open group.
+- The keyboard shortcuts' help: Ctrl+/ needs / unshifted on the layout (Ctrl+Num / works
+  everywhere); F1 is the editor's only with `wordKeymap()`.
+- `editor.dirty` counts undoing back to the saved state as a change, as Word does; a document
+  never saved shows Saved in the status bar (nothing to save). A collab peer's change makes it
+  dirty.
+- The try page keeps documents in the browser only (IndexedDB), ten files and twenty versions
+  each; comparing a version with the document as tracked changes is not there (no document
+  compare in Foli yet).
