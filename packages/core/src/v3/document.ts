@@ -600,9 +600,10 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  // Word's files say 17 by their settings: the kept XML is not scanned for them.
+  if (hasV17(doc) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 17;
   const kept = keptVersion(doc);
-  if (kept === 17 || hasV17(doc) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined))
-    return 17;
+  if (kept === 17) return 17;
   if (trees.some((tree) => laterNode(tree, 15))) return 16;
   if (kept === 15 || hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined))
     return 15;
@@ -1071,10 +1072,14 @@ const KEPT_17 = /<(?:[\w.-]+:)?(?:position|suppressAutoHyphens|outerShdw)\b/;
 const KEPT_15 = /<(?:[\w.-]+:)?(?:lang|noProof)\b/;
 const KEPT_9 = /<(?:[\w.-]+:)?(?:pgBorders|lnNumType|suppressLineNumbers)\b/;
 
+const SHADOW = /<(?:[\w.-]+:)?outerShdw\b/;
+
 /**
- * The schema whose adoption reads what `json`'s kept XML (an `ext`, a `runExt`'s `xml`) holds:
- * 17, 15, 9, or 0. A document is saved with it at least, so a value adopted and then taken off
- * is not adopted again from the XML it was read from (42.12).
+ * The schema whose adoption reads what `json`'s kept XML holds: 17, 15, 9, or 0. Only the XML
+ * the adoptions read: a paragraph's and a run's (`runExt`), a section's, and the `ext` of what
+ * is not a node (styles, the defaults, list levels, a table style's conditions); a shape's for
+ * its shadow. A document is saved with it at least, so a value adopted and then taken off is not
+ * adopted again from the XML it was read from (42.12).
  */
 function keptVersion(json: unknown): 0 | 9 | 15 | 17 {
   let found: 0 | 9 | 15 = 0;
@@ -1086,18 +1091,27 @@ function keptVersion(json: unknown): 0 | 9 | 15 | 17 {
       continue;
     }
     if (!isRecord(value)) continue;
-    const xml =
-      typeof value.ext === "string"
-        ? value.ext
-        : value.type === "runExt" && isRecord(value.attrs) && typeof value.attrs.xml === "string"
-          ? value.attrs.xml
-          : undefined;
-    if (xml !== undefined) {
+    const node = typeof value.type === "string" && isRecord(value.attrs) ? value.attrs : undefined;
+    let xml: unknown;
+    if (!node) xml = value.ext;
+    else if (value.type === "paragraph") xml = node.ext;
+    else if (value.type === "runExt") xml = node.xml;
+    else if (value.type === "shape" && typeof node.ext === "string" && SHADOW.test(node.ext))
+      return 17;
+    if (typeof xml === "string") {
       if (KEPT_17.test(xml)) return 17;
       if (KEPT_15.test(xml)) found = 15;
       else if (!found && KEPT_9.test(xml)) found = 9;
     }
-    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+    // A node's attributes (a paragraph's section, a change's previous properties), not its `ext`.
+    const children = node
+      ? [
+          ...Object.entries(node).flatMap(([k, v]) => (k === "ext" ? [] : [v])),
+          value.content,
+          value.marks,
+        ]
+      : Object.values(value);
+    for (const v of children) if (v && typeof v === "object") stack.push(v);
   }
   return found;
 }

@@ -236,9 +236,12 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * core's shape gradients and shadows they carry (the shadow's check, reader and adoption, Word's
  * gradient variations). Core and React raised in 42.12's review (133.9 and 324.6 kB; 136.0 and
  * 326.0 allowed): the style's shadow and scaled gradients, with what main added meanwhile.
+ * Core and agent raised in 42.13 (135.2 and 116.1 kB; 136.0 and 117.0 allowed): document compare
+ * (`compareDocuments`: the diff, its bounds, the comparison built as tracked changes).
+ * Core raised again with 42.12 merged after 42.13 (136.9 kB; 138.0 allowed): both together.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 139_264 },
+  { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
   { name: "@folijs/view", entry: dist("view"), budget: 184_320 },
   { name: "@folijs/react", entry: dist("react"), budget: 333_824 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
