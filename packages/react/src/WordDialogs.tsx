@@ -779,7 +779,8 @@ export function FontDialog({
     font: t("Font"),
     size: t("Size"),
     by: t("By"),
-    positionBy: t("By"),
+    // Its By, named by the box it belongs to.
+    positionBy: t("Position"),
   };
 
   const apply = (event: FormEvent) => {
@@ -1025,7 +1026,9 @@ export function FontDialog({
         />
       </Field>
       <div className="foli-setup-field">
-        <label htmlFor={`${id}-position`}>{t("Position")}</label>
+        <label id={`${id}-position-label`} htmlFor={`${id}-position`}>
+          {t("Position")}
+        </label>
         <select
           id={`${id}-position`}
           value={position}
@@ -1044,13 +1047,13 @@ export function FontDialog({
         </select>
       </div>
       <div className="foli-setup-field">
-        {/* Named "Position By" by its aria-label: the spacing's By is in the same group. */}
-        <span aria-hidden="true">{t("By")}</span>
+        {/* Named by Position and its By: the spacing's By is in the same group. */}
+        <span id={`${id}-positionBy-label`}>{t("By")}</span>
         <input
           id={`${id}-positionBy`}
           type="text"
           inputMode="decimal"
-          aria-label={`${t("Position")} ${t("By")}`}
+          aria-labelledby={`${id}-position-label ${id}-positionBy-label`}
           value={positionBy}
           disabled={position !== "raised" && position !== "lowered"}
           {...typed("positionBy", setPositionBy)}

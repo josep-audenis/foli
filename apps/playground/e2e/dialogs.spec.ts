@@ -66,7 +66,7 @@ test("the Font dialog sets the font, effects and spacing in one undo step", asyn
   await dialog.getByLabel("Small caps").check();
   await dialog.getByRole("tab", { name: "Advanced" }).click();
   await dialog.getByLabel("Spacing").selectOption("condensed");
-  await dialog.getByLabel("By", { exact: true }).fill("0.5");
+  await dialog.getByRole("textbox", { name: "By", exact: true }).fill("0.5");
   const advanced = await new AxeBuilder({ page }).include(".foli-font-dialog").analyze();
   expect(advanced.violations).toEqual([]);
   await dialog.getByRole("button", { name: "OK" }).click();
@@ -94,10 +94,10 @@ test("the Font dialog's Position raises the text by points, drawn so (42.6)", as
   await page.getByRole("button", { name: "Font settings" }).click();
   const dialog = page.getByRole("dialog", { name: "Font" });
   await dialog.getByRole("tab", { name: "Advanced" }).click();
-  await expect(dialog.getByLabel("Position By")).toBeDisabled();
-  await dialog.getByLabel("Position", { exact: true }).selectOption("raised");
-  await expect(dialog.getByLabel("Position By")).toHaveValue("3 pt");
-  await dialog.getByLabel("Position By").fill("6");
+  await expect(dialog.getByRole("textbox", { name: "Position By" })).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "Position", exact: true }).selectOption("raised");
+  await expect(dialog.getByRole("textbox", { name: "Position By" })).toHaveValue("3 pt");
+  await dialog.getByRole("textbox", { name: "Position By" }).fill("6");
   const results = await new AxeBuilder({ page }).include(".foli-font-dialog").analyze();
   expect(results.violations).toEqual([]);
   await dialog.getByRole("button", { name: "OK" }).click();

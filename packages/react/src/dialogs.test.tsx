@@ -175,6 +175,11 @@ describe("Font dialog", () => {
   };
   const dialog = () => screen.getByRole("dialog", { name: "Font" });
   const field = (name: string) => within(dialog()).getByLabelText(name) as HTMLInputElement;
+  /** A text box by its accessible name (the spacing's By and Position's By share a word). */
+  const box = (name: string) =>
+    within(dialog()).getByRole("textbox", { name, hidden: true }) as HTMLInputElement;
+  const positionBox = () =>
+    within(dialog()).getByRole("combobox", { name: "Position", hidden: true }) as HTMLSelectElement;
   const submit = () => fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
   const marksOf = (editor: ReturnType<typeof open>) =>
     editor.state.doc.child(0).firstChild?.marks.map((m) => m.toJSON());
@@ -192,7 +197,7 @@ describe("Font dialog", () => {
     fireEvent.click(field("Small caps"));
     fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
     fireEvent.change(field("Spacing"), { target: { value: "expanded" } });
-    fireEvent.change(field("By"), { target: { value: "2" } });
+    fireEvent.change(box("By"), { target: { value: "2" } });
     submit();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
@@ -262,11 +267,11 @@ describe("Font dialog", () => {
     editor.select(1, 5);
     fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
     fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
-    expect(field("Position").value).toBe("");
-    expect(field("Position By").disabled).toBe(true);
-    fireEvent.change(field("Position"), { target: { value: "lowered" } });
+    expect(positionBox().value).toBe("");
+    expect(box("Position By").disabled).toBe(true);
+    fireEvent.change(positionBox(), { target: { value: "lowered" } });
     // Word's 3 pt when Lowered is picked.
-    expect(field("Position By").value).toBe("3 pt");
+    expect(box("Position By").value).toBe("3 pt");
     fireEvent.change(field("Size"), { target: { value: "14" } });
     submit();
     expect(runPositionAt(editor.state)).toBe(-3);
@@ -275,12 +280,12 @@ describe("Font dialog", () => {
     expect(fontSizeAt(editor.state)).toBe(11);
     editor.select(1, 3);
     fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
-    expect(field("Position").value).toBe("raised");
-    expect(field("Position By").value).toBe("3 pt");
-    fireEvent.change(field("Position By"), { target: { value: "2000" } });
+    expect(positionBox().value).toBe("raised");
+    expect(box("Position By").value).toBe("3 pt");
+    fireEvent.change(box("Position By"), { target: { value: "2000" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Check this value: By.");
-    fireEvent.change(field("Position"), { target: { value: "normal" } });
+    expect(screen.getByRole("alert").textContent).toBe("Check this value: Position.");
+    fireEvent.change(positionBox(), { target: { value: "normal" } });
     submit();
     expect(runPositionAt(editor.state)).toBe(0);
     expect(editor.state.doc.child(0).firstChild?.marks).toEqual([]);
