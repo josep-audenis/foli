@@ -210,6 +210,70 @@ body.try {
   background: var(--desk);
 }
 
+/* Versions (39.4): a card under the title bar's buttons, each save kept in this browser. */
+.try-versions {
+  position: fixed;
+  z-index: 6;
+  top: 60px;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--shadow-lift);
+  color: var(--ink-2);
+}
+
+.try-versions h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 700 1.1rem / 1.2 var(--font-display);
+}
+
+.try-versions ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.try-versions li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.try-versions li span {
+  flex: 1;
+}
+
+/* The document, kept mounted (hidden) while a version shows. */
+.try-current {
+  display: contents;
+}
+
+.try-current[hidden] {
+  display: none;
+}
+
+/* A version shown read-only: a bar over its pages. */
+.try-viewing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px var(--gutter);
+  border-bottom: 1px solid var(--rule);
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+
 /* Ribbon. */
 .try-app .foli-ribbon,
 .try-app .foli-toolbar {

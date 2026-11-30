@@ -150,6 +150,15 @@ the docs at `/docs/`, built from `docs/*.md`, the API reports and the changelogs
 markdown file and one entry in `apps/site/src/docs/nav.ts`; a link to a heading that does not
 exist fails the build.
 
+`/test/` keeps what is opened there in the reader's browser, nowhere else (39.4,
+`apps/site/src/store.ts`, IndexedDB `foli-try`): the document as typed (half a second after
+the typing pauses, and when the page is left), so a reopened page shows it as it was; the ten
+latest files (Recent, in the title bar; a .docx with its bytes, read again to save losslessly);
+and a version at each save (Versions: view one read-only, or restore it; what was not saved is
+kept as a version first; twenty per file). Comparing a version with the document as tracked
+changes is not there: Foli has no document compare yet. Storage refused (a private window):
+the page works as before, from the sample.
+
 ```bash
 pnpm --filter @folijs/site dev      # http://localhost:5173, the pages rewritten on save
 pnpm --filter @folijs/site build    # static files in apps/site/dist/

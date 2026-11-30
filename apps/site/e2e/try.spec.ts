@@ -152,3 +152,94 @@ test("a narrow window starts smaller, by the editor's own zoom, and Page Width f
   });
   expect(fits).toBe(true);
 });
+
+// Phase 39.4: the try page keeps its documents in this browser (IndexedDB), with a version at each
+// save; 39.3's saved state in the status bar.
+const page1 = (page: Page) => page.getByRole("textbox", { name: "Document" });
+const savedState = (page: Page) => page.locator(".foli-status-saved");
+
+/** Types `text` at the document's start. */
+async function typeAtStart(page: Page, text: string) {
+  await page1(page).click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.type(text);
+}
+
+/** The text of the documents kept in this browser (IndexedDB `foli-try`). */
+const kept = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const request = indexedDB.open("foli-try");
+        request.onsuccess = () => {
+          const all = request.result.transaction("files").objectStore("files").getAll();
+          all.onsuccess = () => resolve(JSON.stringify(all.result));
+          all.onerror = () => resolve("");
+        };
+        request.onerror = () => resolve("");
+      }),
+  );
+
+test("a closed and reopened try page has the document as it was (39.4)", async ({
+  page,
+  context,
+}) => {
+  await open(page);
+  await typeAtStart(page, "Kept here ");
+  await expect(page1(page)).toContainText("Kept here");
+  // Kept as typed, once the typing pauses (not only when the page goes).
+  await expect.poll(() => kept(page), { timeout: 10_000 }).toContain("Kept here");
+  await page.close();
+  const again = await context.newPage();
+  await open(again);
+  await expect(page1(again)).toContainText("Kept here", { timeout: 20_000 });
+  await expect(again.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
+});
+
+test("Ctrl+S saves, keeps a version; a version shows read-only and comes back (39.3, 39.4)", async ({
+  page,
+}) => {
+  test.slow(); // axe on the whole editor takes seconds per run in Firefox
+  await open(page);
+  await expect(savedState(page)).toHaveText("Saved");
+  await typeAtStart(page, "First ");
+  await expect(savedState(page)).toHaveText("Unsaved changes");
+  const download = page.waitForEvent("download");
+  await page.keyboard.press("ControlOrMeta+s");
+  expect((await download).suggestedFilename()).toBe("services-agreement-redlined.docx");
+  await expect(savedState(page)).toHaveText("Saved");
+  await page.keyboard.type("Second ");
+  await expect(savedState(page)).toHaveText("Unsaved changes");
+
+  await page.getByRole("button", { name: "Versions" }).click();
+  const versions = page.getByRole("dialog", { name: "Versions" });
+  await expect(versions.getByRole("listitem")).toHaveCount(1);
+  await axe(page);
+  await versions.getByRole("button", { name: "View" }).click();
+  await expect(page.locator(".try-viewing")).toContainText("read-only");
+  await expect(page1(page)).toContainText("First");
+  await expect(page1(page)).not.toContainText("Second");
+  await page.getByRole("button", { name: "Back to the document" }).click();
+  await expect(page1(page)).toContainText("Second");
+
+  await page.getByRole("button", { name: "Versions" }).click();
+  await versions.getByRole("button", { name: "Restore" }).click();
+  await expect(page1(page)).toContainText("First");
+  await expect(page1(page)).not.toContainText("Second");
+  // What was not saved was kept as a version first.
+  await page.getByRole("button", { name: "Versions" }).click();
+  await expect(versions.getByRole("listitem")).toHaveCount(2);
+});
+
+test("the files opened here are listed, the latest first, and open again (39.4)", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("dialog", { name: "File" }).getByRole("button", { name: "New" }).click();
+  await expect(page.locator(".try-file")).toHaveText("New document");
+  const recent = page.getByLabel("Recent");
+  await expect(recent.locator("option")).toHaveCount(2);
+  await recent.selectOption({ index: 1 });
+  await expect(page.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
+});
