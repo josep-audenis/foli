@@ -342,6 +342,78 @@ test.describe("AutoFit, Distribute and sizing by dragging (36.4)", () => {
     await page.getByRole("button", { name: "Distribute Columns" }).click();
     expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
   });
+
+  test("AutoFit Contents fits the columns to their text; one undo step; axe (42.11)", async ({
+    page,
+  }) => {
+    test.slow(); // axe takes several seconds per run in Firefox
+    await withTable(page);
+    // A short word in the first column, one longer than a third of the page in the second.
+    await page.keyboard.type("a");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("Pneumonoultramicroscopicsilicovolcanoconiosis");
+    const before = (await table(page)).attrs.grid as number[];
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "AutoFit" }).click();
+    expect(await axe(page, ".foli-ribbon")).toEqual([]);
+    await page.getByRole("menuitem", { name: "AutoFit Contents" }).click();
+    const { attrs } = await table(page);
+    const grid = attrs.grid as number[];
+    expect(attrs.width).toEqual({ value: 0, type: "auto" });
+    expect(grid[0]).toBeLessThan((before[0] ?? 0) / 2);
+    expect(grid[1]).toBeGreaterThan(before[1] ?? 0);
+    // The table draws at the grid: its first column as narrow as the model says.
+    const cell = await page.locator("#editor td").first().boundingBox();
+    expect(Math.abs((cell?.width ?? 0) * 15 - (grid[0] ?? 0))).toBeLessThanOrEqual(45);
+    expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await table(page)).attrs.grid).toEqual(before);
+  });
+
+  const autoFitContents = async (page: Page) => {
+    await page.getByRole("tab", { name: "Table Layout" }).click();
+    await page.getByRole("button", { name: "AutoFit" }).click();
+    await page.getByRole("menuitem", { name: "AutoFit Contents" }).click();
+    return (await table(page)).attrs.grid as number[];
+  };
+  const sum = (g: number[]) => g.reduce((a, b) => a + b, 0);
+
+  test("AutoFit Contents breaks a word wider than the page: the table keeps to the text width", async ({
+    page,
+  }) => {
+    await withTable(page);
+    await page.keyboard.type("a");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("x".repeat(160));
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("b");
+    // The inserted table spans the text width.
+    const text = sum((await table(page)).attrs.grid as number[]);
+    const grid = await autoFitContents(page);
+    expect(sum(grid)).toBeLessThanOrEqual(text + 15);
+    // As Word: the short columns keep their text's width, the long word takes the rest.
+    expect(grid[1]).toBeGreaterThan(text * 0.8);
+    expect(grid[0]).toBeLessThan(text * 0.1);
+    expect(grid[2]).toBeLessThan(text * 0.1);
+  });
+
+  test("AutoFit Contents fits a table whose row splits across pages", async ({ page }) => {
+    test.slow(); // 70 lines typed: WebKit takes over 30 s
+    await withTable(page);
+    await page.keyboard.type("a");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("Pneumonoultramicroscopicsilicovolcanoconiosis");
+    await page.keyboard.press("Tab");
+    for (let i = 0; i < 70; i++) {
+      await page.keyboard.type("line");
+      await page.keyboard.press("Enter");
+    }
+    await expect(page.locator("#editor div[data-foli-frame='table']")).toHaveCount(2);
+    const before = (await table(page)).attrs.grid as number[];
+    const grid = await autoFitContents(page);
+    expect(grid[0]).toBeLessThan((before[0] ?? 0) / 2);
+    expect(grid[1]).toBeGreaterThan(before[1] ?? 0);
+  });
 });
 
 test.describe("Borders, Border Painter, Text Direction and Cell Margins (36.5)", () => {

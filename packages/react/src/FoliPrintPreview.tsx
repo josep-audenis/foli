@@ -153,6 +153,10 @@ export function FoliPrintPreview({
         review,
         ...(resource ? { resource } : {}),
         extensions: editor.extensions ?? [],
+        // Text with no language in the page's, as the editor's (not the dialog's UI locale).
+        ...(container.ownerDocument.documentElement.lang
+          ? { lang: container.ownerDocument.documentElement.lang }
+          : {}),
       });
       rendered.current = pages;
       setCount(pages.pages.length);
