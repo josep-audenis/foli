@@ -2096,7 +2096,7 @@ in any 0.x release.** No DOM and no Node built-ins. Peer dependency: `@folijs/co
 version. Details, the read format and examples: the
 [package README](../packages/agent/README.md).
 
-- `openSession(document, { author, extensions? }): Session`: opens a document (validated and
+- `openSession(document, { author, extensions?, review?, untracked? }): Session`: opens a document (validated and
   migrated as `createEditor` does) with tracking on in `author`'s name. Throws on a document
   that does not validate and on an empty author; no method of a `Session` throws (a
   checkpoint's `rollback` and `release` do, when used twice).
@@ -2154,6 +2154,16 @@ version. Details, the read format and examples: the
 - The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]`; a table's
   line gives its style and header rows (`Block.tableStyle`, `Block.headerRows`); `deleteBlock`
   says whether it was a tracked deletion or one's own insertion removed.
+- Page setup and untracked edits (43.3, ADR-0024): `pageSetup(handle | null, PageSetup)` →
+  `Changed`: the section `handle`'s block is in, or every section (null), tracked as
+  `w:sectPrChange` (`margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`,
+  `pageBorders`, in points; `removeBreak`); and the document's `mirrorMargins`, `hyphenation`,
+  `defaultTabStop`, `pageColor`, `watermark` (`WatermarkSetup`: text, or a picture's bytes),
+  `properties`, which Word cannot track: refused (`refused`) unless the session was opened with
+  `untracked: true` (`session.untracked`), then made with tracking off for their one
+  transaction and named in `Changed.untracked` and its text. `toolsFor(session)` takes
+  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`) ends its
+  description with what the session does with them.
 - Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments
   checked first); `AGENT_TOOLS`: `ToolDefinition[]`, the same over any session
@@ -2164,7 +2174,7 @@ version. Details, the read format and examples: the
 ## `@folijs/mcp`
 
 An MCP server over `@folijs/agent` (Phase 14, ADR-0009). **Unstable: 0.x.** A program first
-(`foli-mcp [--root <folder>] [--author <name>] [--overwrite] [--code] [--review]`, the tools and what it does to
+(`foli-mcp [--root <folder>] [--author <name>] [--overwrite] [--code] [--review] [--untracked]`, the tools and what it does to
 files: the [package README](../packages/mcp/README.md)); Node 20.19+. Its dependencies are
 Foli's packages, at exact versions.
 
@@ -2178,7 +2188,8 @@ Foli's packages, at exact versions.
   `run(args)` returning a `ToolResult` `{ text, isError? }` or a promise of one. Arguments are
   checked against the schema before `run`.
 - `foliServer(options: FoliServerOptions): ServerOptions` (`root`, `overwrite?`, `author?`,
-  `code?`, `review?`, `version`, `log?`): this server's
+  `code?`, `review?`, `untracked?` (43.3: what Word cannot track made and listed, ADR-0024),
+  `version`, `log?`): this server's
   tools over the `.docx` files under `root`. Throws when `root` is not a folder or is a whole
   drive, and on an `author` with nothing writable in it.
 - `PROTOCOL_VERSIONS`, `MAX_MESSAGE_BYTES` (8 MB), `MAX_RESULT_CHARS` (200,000).

@@ -639,8 +639,22 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
   table styles, shading and header rows set. Columns, merging and splitting cells and column
-  widths are refused: they cannot be recorded as tracked changes, and every edit of a session is
-  one. A table put after an empty paragraph goes before it.
+  widths are refused: Word cannot track them, and a session allowing untracked edits does not
+  make them yet (43.5). A table put after an empty paragraph goes before it.
+- Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
+  named paper or a size), equal columns, start, line numbers and page borders, tracked as one
+  `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
+  alignment and note options are not offered, and unequal columns are not scaled when the page
+  changes (the UI scales them). Page borders are a line from the page's edge with one style,
+  width, color and space for the sides given: no art borders, shadow or 3-D, and the borders
+  before are replaced, not merged. A watermark is text sized as Word's Auto or a picture as wide
+  as the first section's text, in every header the pages show; no custom size or scale. Removing
+  a break is a tracked deletion of the paragraph mark that holds it.
+- Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
+  settings (mirrored margins, hyphenation, the default tab stops) are refused unless the session
+  is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
+  one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
+  show it: a reviewer undoes it by hand.
 - Text formatting (23.4): bold, italic, underline, strike, font, size, color, highlight and
   links, on a paragraph or text in it; not superscript or subscript (core has no command for them
   yet). `read({ formatting: true })` shows a run's own formatting,

@@ -65,6 +65,7 @@ export function tools(
   documents: Documents,
   code: SandboxLimits | false = false,
   review = false,
+  untracked = false,
 ): Tool[] {
   /** A tool over an open document's session. */
   const on = (
@@ -83,14 +84,22 @@ export function tools(
       const before = session.editor.state.doc;
       const dirty = document.dirty;
       const point = session.checkpoint();
+      // A change beside the body (a setting, the page color) leaves the body as it was: a
+      // step taken is an edit to save.
+      let stepped = false;
+      const stop = session.editor.subscribe((_state, transactions) => {
+        if (transactions.some((tr) => tr.steps.length)) stepped = true;
+      });
       let result: ToolResult;
       try {
         result = run(session, a, document);
       } catch (error) {
+        stop();
         // A tool that throws keeps no checkpoint open; what it did stays, as it did before.
         point.release();
         throw error;
       }
+      stop();
       // A document is held to a weight, whatever made it heavier: what would pass it is
       // taken back.
       if (weight(session) > document.heaviest) {
@@ -100,7 +109,7 @@ export function tools(
       }
       point.release();
       // Whatever the tool answered: an edit made is an edit to save.
-      if (session.editor.state.doc !== before) document.dirty = true;
+      if (stepped || session.editor.state.doc !== before) document.dirty = true;
       return result;
     },
   });
@@ -133,7 +142,7 @@ export function tools(
         };
       },
     },
-    ...toolsFor({ reviewing: review }).map((tool) =>
+    ...toolsFor({ reviewing: review, untracked }).map((tool) =>
       on(
         tool.name,
         tool.description,

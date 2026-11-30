@@ -57,6 +57,7 @@ export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
 export { type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
+export type { PageSetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";
 export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";
@@ -120,6 +121,11 @@ export type NewParagraph = string | {
 export interface Changed {
     blocks: Block[];
     text: string;
+    /**
+     * What the call changed that Word cannot track (ADR-0024), each named ("the page color"):
+     * only in a session that allows it (`SessionOptions.untracked`). A review will not show it.
+     */
+    untracked?: string[];
 }
 export interface ReplaceOptions {
     /** Replace every place `find` is in the block. Default: refuse when there are several. */
@@ -129,6 +135,83 @@ export interface CommentOptions {
     /** Text in the block to anchor the comment to, as `read` shows it. Default: the whole block. */
     on?: string;
 }
+
+// pages.d.ts
+/** What `pageSetup` changes; what it leaves out stays. Lengths in points. */
+export interface PageSetup {
+    /** The section's margins (Word's Margins), each in points. */
+    margins?: {
+        top?: number;
+        bottom?: number;
+        left?: number;
+        right?: number;
+        gutter?: number;
+        header?: number;
+        footer?: number;
+    };
+    orientation?: "portrait" | "landscape";
+    /** A paper's name, or its width and height in points (portrait or as given). */
+    size?: "letter" | "legal" | "a3" | "a4" | "a5" | "executive" | {
+        width: number;
+        height: number;
+    };
+    /** `count` columns of equal width, `space` points apart, with a line between (`separator`). */
+    columns?: {
+        count: number;
+        space?: number;
+        separator?: boolean;
+    };
+    /** Where the section starts. */
+    start?: "nextPage" | "continuous" | "evenPage" | "oddPage";
+    /** The lines numbered in the margin; null: none. `start`: the first number. */
+    lineNumbers?: {
+        restart?: "continuous" | "newPage" | "newSection";
+        start?: number;
+        countBy?: number;
+        /** From the text, in points; left out: Word's automatic distance. */
+        distance?: number;
+    } | null;
+    /** Borders around the pages; null: none. Width in points, space from the page's edge in points. */
+    pageBorders?: {
+        style?: string;
+        width?: number;
+        color?: string;
+        space?: number;
+        sides?: readonly ("top" | "bottom" | "left" | "right")[];
+    } | null;
+    /** Removes the section break that ends the section (in the last section, the one before it). */
+    removeBreak?: boolean;
+    /** The document's, untracked (ADR-0024): mirrored margins. */
+    mirrorMargins?: boolean;
+    /** The document's, untracked: automatic hyphenation. */
+    hyphenation?: boolean;
+    /** The document's, untracked: the interval of the default tab stops, in points. */
+    defaultTabStop?: number;
+    /** The document's, untracked: the page color, RRGGBB; null: none. */
+    pageColor?: string | null;
+    /** The document's, untracked: a text or picture watermark in every header; null: none. */
+    watermark?: WatermarkSetup | null;
+    /** The document's, untracked: its properties (File ▸ Info); "" or null removes one. */
+    properties?: {
+        title?: string | null;
+        subject?: string | null;
+        author?: string | null;
+        keywords?: string | null;
+        comments?: string | null;
+        category?: string | null;
+    };
+}
+export type WatermarkSetup = {
+    text: string;
+    font?: string;
+    /** RRGGBB; Word's light gray by default. */
+    color?: string;
+    layout?: "diagonal" | "horizontal";
+} | {
+    picture: Uint8Array;
+    contentType?: string;
+    washout?: boolean;
+};
 
 // paragraphs.d.ts
 /** What to change of the paragraphs; what is left out stays as it is. */
@@ -263,6 +346,7 @@ import { type ChangeInfo, type ResolveOptions } from "./changes.js";
 import { type FormatOptions, type TextFormat } from "./formatting.js";
 import { type InsertItem, type InsertItemOptions } from "./inserts.js";
 import { type Changed, type CommentOptions, type NewParagraph, type ReplaceOptions } from "./operations.js";
+import { type PageSetup } from "./pages.js";
 import { type ParagraphFormat } from "./paragraphs.js";
 import { type Block } from "./read.js";
 import { type Result } from "./result.js";
@@ -278,6 +362,13 @@ export interface SessionOptions {
      * others' (23.8). Off by default: an agent's edits are proposals for a person to decide.
      */
     review?: boolean;
+    /**
+     * The session may make what Word cannot track (ADR-0024): the page color, the watermark, the
+     * document's properties and settings. Each is made with tracking off for its one transaction
+     * and listed in the answer (`Changed.untracked`). Off by default: such a change is refused,
+     * as every edit is a change a person accepts or rejects.
+     */
+    untracked?: boolean;
 }
 export interface ReadOptions {
     /** Start at this block (a handle from an earlier read). Default: the first block. */
@@ -311,6 +402,8 @@ export interface Session {
     readonly author: string;
     /** Whether the session reviews changes (`SessionOptions.review`). */
     readonly reviewing: boolean;
+    /** Whether the session makes what Word cannot track (`SessionOptions.untracked`). */
+    readonly untracked: boolean;
     /** The document as it is now, to save or to export (`exportDocx` of `@folijs/docx`). */
     document(): FoliDocument;
     /**
@@ -450,6 +543,14 @@ export interface Session {
      * or after `on` text in it. Tracked as insertions. Returns the blocks it changed or made.
      */
     insertItem(handle: string, item: InsertItem, options?: InsertItemOptions): Result<Changed>;
+    /**
+     * Changes the page setup of the section `handle`'s block is in (null: every section), tracked
+     * as Word tracks it (`w:sectPrChange`; a removed break as its deleted paragraph mark), and the
+     * document's settings Word cannot track (`mirrorMargins`, `hyphenation`, `defaultTabStop`,
+     * `pageColor`, `watermark`, `properties`), refused unless the session is `untracked`. What
+     * `setup` leaves out stays. All or nothing.
+     */
+    pageSetup(handle: string | null, setup: PageSetup): Result<Changed>;
     /**
      * Marks the document as it is now, to come back to: `rollback` takes back every edit made
      * since, the session's own and those made through `editor`, as if none had been (no tracked
@@ -622,12 +723,21 @@ export interface ToolDefinition {
     methods: readonly ScriptMethod[];
     /** Only for a session that reviews changes (`SessionOptions.review`, 23.8). */
     review?: true;
+    /**
+     * It makes changes Word cannot track (ADR-0024): `toolsFor` ends its description with what
+     * the session does with them.
+     */
+    untracked?: true;
 }
 /** The tools, in the order a model is given them. */
 export declare const AGENT_TOOLS: readonly ToolDefinition[];
-/** The tools a session is given: the review tool only to one that reviews changes. */
+/**
+ * The tools a session is given: the review tool only to one that reviews changes; a tool making
+ * what Word cannot track says whether the session makes it (`untracked`, ADR-0024).
+ */
 export declare const toolsFor: (session: {
     reviewing: boolean;
+    untracked?: boolean;
 }) => readonly ToolDefinition[];
 /**
  * The tools over one session, for an app that runs its own model loop: give the model
@@ -636,3 +746,6 @@ export declare const toolsFor: (session: {
  * gives the `insert` tool a picture's bytes by path; without it, pictures are refused.
  */
 export declare function agentTools(session: Session, host?: ToolHost): AgentTool[];
+
+// untracked.d.ts
+export {};

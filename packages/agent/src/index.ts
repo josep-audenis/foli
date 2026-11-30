@@ -7,6 +7,7 @@ export {
   type PictureItem,
 } from "./inserts.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
+export type { PageSetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";
 export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";

@@ -33,6 +33,7 @@ import {
   setStyle,
   styles,
 } from "./operations.js";
+import { type PageSetup, pageSetup } from "./pages.js";
 import { formatParagraphs, type ParagraphFormat } from "./paragraphs.js";
 import {
   type Block,
@@ -74,6 +75,13 @@ export interface SessionOptions {
    * others' (23.8). Off by default: an agent's edits are proposals for a person to decide.
    */
   review?: boolean;
+  /**
+   * The session may make what Word cannot track (ADR-0024): the page color, the watermark, the
+   * document's properties and settings. Each is made with tracking off for its one transaction
+   * and listed in the answer (`Changed.untracked`). Off by default: such a change is refused,
+   * as every edit is a change a person accepts or rejects.
+   */
+  untracked?: boolean;
 }
 
 export interface ReadOptions {
@@ -110,6 +118,8 @@ export interface Session {
   readonly author: string;
   /** Whether the session reviews changes (`SessionOptions.review`). */
   readonly reviewing: boolean;
+  /** Whether the session makes what Word cannot track (`SessionOptions.untracked`). */
+  readonly untracked: boolean;
   /** The document as it is now, to save or to export (`exportDocx` of `@folijs/docx`). */
   document(): FoliDocument;
   /**
@@ -251,6 +261,14 @@ export interface Session {
    */
   insertItem(handle: string, item: InsertItem, options?: InsertItemOptions): Result<Changed>;
   /**
+   * Changes the page setup of the section `handle`'s block is in (null: every section), tracked
+   * as Word tracks it (`w:sectPrChange`; a removed break as its deleted paragraph mark), and the
+   * document's settings Word cannot track (`mirrorMargins`, `hyphenation`, `defaultTabStop`,
+   * `pageColor`, `watermark`, `properties`), refused unless the session is `untracked`. What
+   * `setup` leaves out stays. All or nothing.
+   */
+  pageSetup(handle: string | null, setup: PageSetup): Result<Changed>;
+  /**
    * Marks the document as it is now, to come back to: `rollback` takes back every edit made
    * since, the session's own and those made through `editor`, as if none had been (no tracked
    * change is left of them, and every handle names the block it named). `release` ends the
@@ -272,7 +290,7 @@ export interface Checkpoint {
  * Throws on a document that does not validate, and on an empty `author`.
  */
 export function openSession(document: EditorDocument, options: SessionOptions): Session {
-  const { author, extensions, review = false } = options;
+  const { author, extensions, review = false, untracked: allowed = false } = options;
   if (!author.trim()) throw new TypeError("openSession: `author` must name who edits");
   const editor = createEditor({
     document,
@@ -290,7 +308,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     );
   const handles = new Handles(editor);
 
-  const context: Context = { editor, handles, author };
+  const context: Context = { editor, handles, author, untracked: allowed };
 
   /** Headers' and footers' handles: `h1`…, `f1`…, each kind counted across its stories. */
   const counters = { header: { n: 0 }, footer: { n: 0 } };
@@ -313,6 +331,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
         editor: story,
         handles: new Handles(story, prefix, counters[kind], { body: editor, id }),
         author,
+        untracked: allowed,
       };
       stories.set(id, found);
     }
@@ -486,6 +505,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     editor,
     author,
     reviewing: review,
+    untracked: allowed,
     changes: () => (review ? { ok: true, ...listChanges(context) } : NO_REVIEW),
     acceptChanges: (ids, options) =>
       review ? resolveChanges(context, ids, true, options) : NO_REVIEW,
@@ -531,5 +551,6 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
       oneStory(handles) ?? whole(() => formatParagraphs(contextOf(handles), handles, format)),
     formatText: (handle, format, options) =>
       whole(() => formatText(contextOf(handle), handle, format, options)),
+    pageSetup: (handle, setup) => whole(() => pageSetup(contextOf(handle), handle, setup)),
   };
 }
