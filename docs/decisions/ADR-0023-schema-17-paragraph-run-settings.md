@@ -45,6 +45,19 @@
    sets. `AutoHyphenation` is undone in Word too, so Layout ▸ Hyphenation becomes one undo step
    (it was kept out of undo in 38.4); `ShowSpellingErrors` is not, and Review ▸ Spelling stays
    out of undo, as tracking's switch.
+5. **A shape's outer shadow joins schema 17 (42.12).** A `shape`'s optional `shadow` (its own
+   `a:effectLst/a:outerShdw`, else its style's through `a:effectRef`: color, opacity, blur,
+   distance, direction, alignment, size), set by Shape Effects ▸ Shadow and drawn; a shape
+   holding one needs 17; a gradient's `scaled` (`a:lin scaled="1"`, Word's gallery's) is new with
+   it. ADR-0017 kept effects in the shape's `ext` only, so a document of 16 or less has its
+   shapes' own shadows adopted from there (core's `outerShadowOf`, the reader `.docx` import uses,
+   so export never sees a kept shadow as removed). A style's shadow needs the theme's effect
+   styles, which core does not hold: export leaves it as the file has it in a document that says
+   16 or less.
+6. **Adopted, taken off, stays off (42.12).** A document is saved with at least the schema whose
+   adoption reads what its kept XML holds (9, 15 or 17: `keptVersion`), not only what its model
+   holds: otherwise a value adopted and then taken off (a run's position set to 0, a language
+   cleared) leaves a lower schema, and the next read adopts it again from the same kept XML.
 
 ## Options rejected
 
