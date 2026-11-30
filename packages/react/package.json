@@ -20,6 +20,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./locales/*": {
+      "@folijs/source": "./src/locales/*.ts",
+      "types": "./dist/locales/*.d.ts",
+      "default": "./dist/locales/*.js"
+    },
     "./styles.css": "./styles.css"
   },
   "files": [
@@ -51,6 +56,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./locales/*": {
+        "types": "./dist/locales/*.d.ts",
+        "default": "./dist/locales/*.js"
       },
       "./styles.css": "./styles.css"
     }

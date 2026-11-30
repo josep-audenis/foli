@@ -18,25 +18,30 @@ export function shownLanguage(tag: string | null): string | null {
   }
 }
 
-let names: Intl.DisplayNames | null | undefined;
+const namers = new Map<string, Intl.DisplayNames | null>();
 
 /**
- * A language's name as Word's lists show it ("English (United Kingdom)"); the tag where the
- * platform has none.
- * shortcut: names are in English, as the components' other strings; follow the components'
- * language when they have one (Phase 39).
+ * A language's name as Word's lists show it, in the components' language `lang` (the locale's,
+ * 39.1): "English (United Kingdom)", "Inglés (Reino Unido)" (capitalized, as Word's). The tag
+ * where the platform has none.
  * @internal
  */
-export function languageName(tag: string): string {
+export function languageName(tag: string, lang = "en"): string {
+  let names = namers.get(lang);
   if (names === undefined) {
     try {
-      names = new Intl.DisplayNames(["en"], { type: "language", languageDisplay: "standard" });
+      names = new Intl.DisplayNames([lang, "en"], {
+        type: "language",
+        languageDisplay: "standard",
+      });
     } catch {
       names = null;
     }
+    namers.set(lang, names);
   }
   try {
-    return names?.of(tag) ?? tag;
+    const name = names?.of(tag) ?? tag;
+    return name.charAt(0).toLocaleUpperCase(lang) + name.slice(1);
   } catch {
     return tag;
   }

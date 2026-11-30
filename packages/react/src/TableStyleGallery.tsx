@@ -11,7 +11,7 @@ import { galleryStyle, Resolver, wordContext } from "@folijs/core/internal";
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
-import { type ToolbarMessage, useT } from "./messages.js";
+import { type ToolbarMessage, type Translate, useT } from "./messages.js";
 
 /** A preview's size: Word's thumbnails show five columns of five rows. */
 const SIZE = 5;
@@ -22,15 +22,22 @@ interface Square {
   text: CSSProperties;
 }
 
-/** A style as the gallery shows it: its name (the file's), Word's for it, and its preview. */
+/** A style as the gallery shows it: its name (the file's), whether it is Word's, its preview. */
 interface Tile {
   name: string;
-  label: string;
+  gallery: boolean;
   cells: Square[][];
 }
 
-/** Word's name for a gallery style: "Grid Table 4 - Accent 1" for the file's "Grid Table 4 Accent 1". */
-const shown = (name: string) => name.replace(/ (Accent \d)$/, " - $1");
+/**
+ * Word's name for a gallery style, in the reader's language (39.1): "Grid Table 4 - Accent 1"
+ * for the file's "Grid Table 4 Accent 1".
+ */
+function shown(t: Translate, name: string): string {
+  const [, style = name, accent] = /^(.*?)(?: Accent (\d))?$/.exec(name) ?? [];
+  const named = t(style as ToolbarMessage);
+  return accent ? t("{style} - Accent {accent}", { style: named, accent }) : named;
+}
 
 const css = (border: BorderJSON | undefined): string => {
   if (!border || border.style === "none" || border.style === "nil") return "none";
@@ -110,7 +117,7 @@ function tiles(state: EditorState): Tile[] {
         };
       }),
     );
-    return { name, label: inGallery.has(key(name)) ? shown(name) : name, cells };
+    return { name, gallery: inGallery.has(key(name)), cells };
   });
   known.set(lookKey, made);
   return made;
@@ -218,8 +225,8 @@ export function TableStyleGallery({
             id={`${id}-${i}`}
             role="option"
             aria-selected={tile.name.toLowerCase() === current?.toLowerCase()}
-            aria-label={tile.label}
-            title={tile.label}
+            aria-label={tile.gallery ? shown(t, tile.name) : tile.name}
+            title={tile.gallery ? shown(t, tile.name) : tile.name}
             className={`foli-style-gallery-item foli-table-gallery-item${i === at ? " foli-style-gallery-active" : ""}`}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => apply(tile.name)}

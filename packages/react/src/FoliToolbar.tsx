@@ -239,11 +239,13 @@ import {
   type ToolbarMessage,
   type ToolbarMessages,
   translator,
+  useLang,
+  useMessages,
   useT,
 } from "./messages.js";
 import { shade, shadesOf } from "./palette.js";
 import { ShapeGallery } from "./ShapeGallery.js";
-import { StyleGallery } from "./StyleGallery.js";
+import { StyleGallery, styleName } from "./StyleGallery.js";
 import { BorderPainterButton, TableOptionsDialog, TablePen, tablePen } from "./TableBorders.js";
 import { TablePropertiesDialog } from "./TableDialogs.js";
 import { TableStyleGallery } from "./TableStyleGallery.js";
@@ -429,7 +431,10 @@ export interface ToolbarTab {
    * (`.foli-ribbon-tab-contextual`, in the accent color). Usually with `visible`.
    */
   readonly contextual?: boolean | undefined;
-  /** Its KeyTip, a letter or digit (default: Word's for its key, else one from its label). */
+  /**
+   * Its KeyTip, a letter or digit (default: Word's for its key, else one from its label; with
+   * its label translated, one from the translation).
+   */
   readonly keyTip?: string | undefined;
 }
 
@@ -451,7 +456,10 @@ interface ToolbarItemBase {
    * drawn small (the icon alone, else the text) when the row is too narrow.
    */
   readonly size?: "large" | "medium" | undefined;
-  /** Its KeyTip, a letter or digit (default: one from its label that its tab has free). */
+  /**
+   * Its KeyTip, a letter or digit (default: one from its label that its tab has free). Ignored
+   * when `messages` translate its label: the translation gives one (39.1).
+   */
   readonly keyTip?: string | undefined;
   /**
    * Whether it can be used now. Default: a button's dry run of its `command` (`editor.can`); for
@@ -4072,8 +4080,9 @@ export function FoliToolbar({
   zoom,
   hidden = false,
   overflow = "wrap",
-  messages,
+  messages: ownMessages,
 }: FoliToolbarProps) {
+  const messages = useMessages(ownMessages);
   const unit = units ?? defaultUnit();
   // A collapsed ribbon's panel shown over the document: a command run from it puts it away.
   const [floating, setFloating] = useState(false);
@@ -4084,7 +4093,9 @@ export function FoliToolbar({
   const tr = translator(messages);
   /** A label that may be one of the toolbar's messages (a built-in item's, a tab's…). */
   const trLabel = (text: string) => tr(text as ToolbarMessage);
-  const label = givenLabel ?? tr("Formatting");
+  // An app's own label is shown as it is; a built-in one (the mini toolbar's) is a message.
+  const label = givenLabel === undefined ? tr("Formatting") : trLabel(givenLabel);
+  const lang = useLang();
   const id = useId();
   const body = useEditorOrContext(given, "FoliToolbar");
   // Word's File tab (37.3): the backstage over the page while open, the focus back on File after.
@@ -4926,18 +4937,30 @@ export function FoliToolbar({
   // KeyTips: none, the tabs', or the shown tab's items'.
   const [tips, setTips] = useState<null | "tabs" | "items">(null);
   const withFile = !!backstage;
+  // Word's letters are its English names': a translated name gives its own (39.1), as Word's
+  // KeyTips in another language follow its names.
+  const wordTip = (name: string, tip: string | undefined) =>
+    trLabel(name) === name ? tip : undefined;
   const headTips =
     tips && tabs
       ? keyTipsFor([
-          ...(withFile ? [{ tip: "F", name: tr("File") }] : []),
-          ...tabs.map((t) => ({ tip: t.keyTip ?? TAB_TIPS[t.key], name: trLabel(t.label) })),
+          ...(withFile ? [{ tip: wordTip("File", "F"), name: tr("File") }] : []),
+          ...tabs.map((t) => ({
+            tip: t.keyTip ?? wordTip(t.label, TAB_TIPS[t.key]),
+            name: trLabel(t.label),
+          })),
         ])
       : [];
   const fileTip = withFile ? (headTips[0] ?? "") : "";
   const tabTips = withFile ? headTips.slice(1) : headTips;
   const itemTips =
     tips === "items"
-      ? keyTipsFor(items.map((i) => ({ tip: i.keyTip, name: trLabel(i.text ?? i.label) })))
+      ? keyTipsFor(
+          items.map((i) => ({
+            tip: wordTip(i.text ?? i.label, i.keyTip),
+            name: trLabel(i.text ?? i.label),
+          })),
+        )
       : [];
   /** What the keys see, as rendered last. */
   const tipsNow = useRef({
@@ -5097,6 +5120,7 @@ export function FoliToolbar({
       // biome-ignore lint/a11y/noStaticElementInteractions: it only notes whether the focus is inside.
       <div
         ref={ribbon}
+        lang={lang}
         hidden={hidden || undefined}
         className={[
           "foli-ribbon",
@@ -5304,6 +5328,7 @@ export function FoliToolbar({
             <div
               role="toolbar"
               aria-label={label}
+              lang={lang}
               ref={bar}
               hidden={(hidden && !tabs) || undefined}
               // With tabs, `className` is the ribbon's.
@@ -5430,7 +5455,11 @@ export function FoliToolbar({
                           )}
                           {options.map((o) => (
                             <option key={o.value} value={o.value}>
-                              {DATA_BOXES.has(item.key) ? o.label : trLabel(o.label)}
+                              {item.key === "style"
+                                ? styleName(tr, o.label)
+                                : DATA_BOXES.has(item.key)
+                                  ? o.label
+                                  : trLabel(o.label)}
                             </option>
                           ))}
                         </select>

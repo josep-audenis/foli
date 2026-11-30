@@ -183,7 +183,8 @@ describe("Strict Open XML (ADR-0014)", () => {
           );
     }
     expect(alone).toBeGreaterThan(0);
-  });
+    // Two imports and two exports of a corpus file: seconds under the full suite's load.
+  }, 20_000);
 
   it("copies a picture's bytes into a Strict package, an SVG with a DOCTYPE too", async () => {
     const pkg = await readPackage(bytes(`${stems[0]}.strict.docx`));

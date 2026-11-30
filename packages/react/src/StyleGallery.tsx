@@ -8,7 +8,54 @@ import { wordContext } from "@folijs/core/internal";
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
-import { type ToolbarMessage, useT } from "./messages.js";
+import { type ToolbarMessage, type Translate, useT } from "./messages.js";
+
+/**
+ * Word's built-in paragraph styles: Word shows their names in its own language (Normal is
+ * "Normal", Heading 1 "Título 1" in Spanish), and so does a locale (39.1). Other names are the
+ * document's own.
+ */
+const BUILT_IN_STYLES = new Set<string>([
+  "Normal",
+  "No Spacing",
+  "Heading 1",
+  "Heading 2",
+  "Heading 3",
+  "Heading 4",
+  "Heading 5",
+  "Heading 6",
+  "Heading 7",
+  "Heading 8",
+  "Heading 9",
+  "Title",
+  "Subtitle",
+  "Subtle Emphasis",
+  "Emphasis",
+  "Intense Emphasis",
+  "Strong",
+  "Quote",
+  "Intense Quote",
+  "Subtle Reference",
+  "Intense Reference",
+  "Book Title",
+  "List Paragraph",
+  "Caption",
+  "TOC Heading",
+  "Table of Figures",
+  "Footnote Text",
+  "Endnote Text",
+  "Header",
+  "Footer",
+]);
+
+/** A paragraph style's name as shown: a built-in's in the reader's language (39.1). @internal */
+export const styleName = (t: Translate, name: string): string =>
+  BUILT_IN.get(name.toLowerCase()) === undefined
+    ? name
+    : t(BUILT_IN.get(name.toLowerCase()) as ToolbarMessage);
+
+/** The built-in names by their lowercase form: Word's files name some so ("footnote text"). */
+const BUILT_IN = new Map([...BUILT_IN_STYLES].map((name) => [name.toLowerCase(), name]));
 
 /** One style as the gallery draws it: its name, in its own look. */
 interface Look {
@@ -180,7 +227,7 @@ export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => apply(look.id)}
           >
-            <span style={look.style}>{look.name}</span>
+            <span style={look.style}>{styleName(t, look.name)}</span>
           </div>
         ))}
       </div>

@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, createElement, type ReactNode, useContext, useMemo } from "react";
 
 /**
  * Every string the toolbar shows or announces, in English: its items and their tooltips, menu
@@ -86,6 +86,17 @@ export const toolbarMessages = [
   "Arrange",
   "Arrow at End",
   "Arrow at Start",
+  "Arrow: Chevron",
+  "Arrow: Down",
+  "Arrow: Left",
+  "Arrow: Left-Right",
+  "Arrow: Notched Right",
+  "Arrow: Pentagon",
+  "Arrow: Quad",
+  "Arrow: Right",
+  "Arrow: Striped Right",
+  "Arrow: Up",
+  "Arrow: Up-Down",
   "Arrows",
   "Arrows at Both Ends",
   "At",
@@ -105,6 +116,7 @@ export const toolbarMessages = [
   "Banded Rows",
   "Bar",
   "Basic Latin",
+  "Basic Shapes",
   "Before",
   "Behind Text",
   "Behind text",
@@ -115,11 +127,13 @@ export const toolbarMessages = [
   "Black",
   "Blank Page",
   "Blank page",
+  "Block Arrows",
   "Block Elements",
   "Blue",
   "Body Text",
   "Bold",
   "Bold Italic",
+  "Book Title",
   "Bookmark: {name}",
   "Bookmarks…",
   "Border Painter",
@@ -146,6 +160,7 @@ export const toolbarMessages = [
   "Bring to Front",
   "Bulleted list",
   "By",
+  "Callouts",
   "Cancel",
   "Capitalize Each Word",
   "Caption",
@@ -171,6 +186,7 @@ export const toolbarMessages = [
   "Check spelling as you type",
   "Check this value: {field}.",
   "Choose an image file.",
+  "Circle: Hollow",
   "Clear",
   "Clear All",
   "Clear all formatting",
@@ -203,6 +219,8 @@ export const toolbarMessages = [
   "Comments",
   "Condensed",
   "Confidential",
+  "Connector: Curved",
+  "Connector: Elbow",
   "Content control properties",
   "Content controls",
   "Continuous",
@@ -216,11 +234,14 @@ export const toolbarMessages = [
   "Cover page",
   "Crop",
   "Crop (%)",
+  "Cross",
   "Cross-reference…",
+  "Cube",
   "Currency Symbols",
   "Custom",
   "Custom margins…",
   "Custom watermark…",
+  "Cylinder",
   "Cyrillic",
   "Dark blue",
   "Dark horizontal",
@@ -255,6 +276,7 @@ export const toolbarMessages = [
   "Diagonal",
   "Diagonal Down Border",
   "Diagonal Up Border",
+  "Diamond",
   "Different first page",
   "Different odd and even pages",
   "Dingbats",
@@ -292,12 +314,14 @@ export const toolbarMessages = [
   "Ellipsis",
   "Em Dash",
   "Em Space",
+  "Emphasis",
   "En Dash",
   "En Space",
   "Enclosed Alphanumerics",
   "End of document",
   "End of section",
   "Endnote",
+  "Endnote Text",
   "Endnotes",
   "English (United Kingdom)",
   "English (United States)",
@@ -326,19 +350,28 @@ export const toolbarMessages = [
   "First line",
   "Fix Position on Page",
   "Fixed Column Width",
+  "Flowchart",
+  "Flowchart: Alternate Process",
+  "Flowchart: Connector",
+  "Flowchart: Decision",
+  "Flowchart: Process",
+  "Flowchart: Terminator",
   "Focus",
   "Font",
   "Font color",
   "Font settings",
   "Font size",
   "Font style",
+  "Footer",
   "Footnote",
+  "Footnote Text",
   "Footnotes",
   "Footnotes and endnotes",
   "Format painter",
   "Formatting",
   "Formatting exceptions",
   "Fourier Series",
+  "Frame",
   "French (France)",
   "From text",
   "Full Screen",
@@ -352,15 +385,34 @@ export const toolbarMessages = [
   "Gray 50%",
   "Greek and Coptic",
   "Green",
+  "Grid Table 1 Light",
+  "Grid Table 2",
+  "Grid Table 3",
+  "Grid Table 4",
+  "Grid Table 5 Dark",
+  "Grid Table 6 Colorful",
+  "Grid Table 7 Colorful",
+  "Grid Table Light",
   "H",
   "Hanging",
   "Header",
   "Header & Footer",
   "Header Row",
   "Header and footer",
+  "Heading 1",
+  "Heading 2",
+  "Heading 3",
+  "Heading 4",
+  "Heading 5",
+  "Heading 6",
+  "Heading 7",
+  "Heading 8",
+  "Heading 9",
+  "Heart",
   "Hebrew",
   "Height",
   "Height (px)",
+  "Hexagon",
   "Hidden",
   "Highlight",
   "Home",
@@ -416,6 +468,10 @@ export const toolbarMessages = [
   "Inside Margin",
   "Inside Vertical Border",
   "Inside horizontal border",
+  "Intense Emphasis",
+  "Intense Quote",
+  "Intense Reference",
+  "Isosceles Triangle",
   "Italian (Italy)",
   "Italic",
   "Its page number",
@@ -452,7 +508,9 @@ export const toolbarMessages = [
   "Light blue",
   "Light green",
   "Lighter {percent}%",
+  "Lightning Bolt",
   "Line",
+  "Line Arrow",
   "Line Numbers",
   "Line Style",
   "Line Weight",
@@ -462,10 +520,19 @@ export const toolbarMessages = [
   "Line numbers",
   "Line spacing",
   "Linear form",
+  "Lines",
   "Link",
   "Link to it",
   "Link to previous",
   "Links",
+  "List Paragraph",
+  "List Table 1 Light",
+  "List Table 2",
+  "List Table 3",
+  "List Table 4",
+  "List Table 5 Dark",
+  "List Table 6 Colorful",
+  "List Table 7 Colorful",
   "List items, one per line (shown | value)",
   "Lock aspect ratio",
   "Long Dash",
@@ -482,6 +549,7 @@ export const toolbarMessages = [
   "Middle center",
   "Middle left",
   "Middle right",
+  "Mini toolbar",
   "Miscellaneous Symbols",
   "Miscellaneous Technical",
   "Moderate",
@@ -510,6 +578,7 @@ export const toolbarMessages = [
   "No Color",
   "No Fill",
   "No Outline",
+  "No Spacing",
   "No border",
   "No markup",
   "No underline",
@@ -528,6 +597,7 @@ export const toolbarMessages = [
   "Numbered list",
   "Numbering",
   "OK",
+  "Octagon",
   "Odd page",
   "One",
   "One Page",
@@ -544,6 +614,7 @@ export const toolbarMessages = [
   "Outside Borders",
   "Outside Margin",
   "Outside borders",
+  "Oval",
   "Page",
   "Page Background",
   "Page Borders",
@@ -564,6 +635,7 @@ export const toolbarMessages = [
   "Paragraph",
   "Paragraph settings",
   "Paragraph style",
+  "Parallelogram",
   "Pattern color",
   "Pattern style",
   "Pen",
@@ -576,7 +648,13 @@ export const toolbarMessages = [
   "Picture…",
   "Pin the ribbon",
   "Pink",
+  "Plain Table 1",
+  "Plain Table 2",
+  "Plain Table 3",
+  "Plain Table 4",
+  "Plain Table 5",
   "Plain text",
+  "Plaque",
   "Portrait",
   "Portuguese (Brazil)",
   "Position",
@@ -590,14 +668,24 @@ export const toolbarMessages = [
   "Purple",
   "Pythagorean Theorem",
   "Quadratic Formula",
+  "Quote",
   "Read Mode",
   "Recently used symbols",
+  "Rectangle",
+  "Rectangle: Folded Corner",
+  "Rectangle: Rounded Corners",
+  "Rectangle: Single Corner Rounded",
+  "Rectangle: Single Corner Snipped",
+  "Rectangle: Top Corners Rounded",
+  "Rectangle: Top Corners Snipped",
+  "Rectangles",
   "Red",
   "Redo",
   "Refer to",
   "References",
   "Registered",
   "Regular",
+  "Regular Pentagon",
   "Reject",
   "Reject all",
   "Reject all changes",
@@ -619,6 +707,7 @@ export const toolbarMessages = [
   "Right",
   "Right Border",
   "Right Margin",
+  "Right Triangle",
   "Right border",
   "Right margin",
   "Right only",
@@ -682,6 +771,7 @@ export const toolbarMessages = [
   "Size",
   "Size…",
   "Small caps",
+  "Smiley Face",
   "Solid",
   "Solid (100%)",
   "Space between columns",
@@ -695,29 +785,42 @@ export const toolbarMessages = [
   "Special Characters",
   "Special characters",
   "Specify height",
+  "Speech Bubble: Oval",
+  "Speech Bubble: Rectangle",
+  "Speech Bubble: Rectangle with Corners Rounded",
   "Spelling",
   "Split cell",
   "Square",
   "Square Dot",
+  "Star: 4 Points",
+  "Star: 5 Points",
+  "Star: 6 Points",
+  "Stars and Banners",
   "Start at",
   "Stops",
   "Strikethrough",
+  "Strong",
   "Style",
   "Styles",
   "Subscript",
   "Subset",
+  "Subtitle",
+  "Subtle Emphasis",
+  "Subtle Reference",
   "Superscript",
   "Superscripts and Subscripts",
   "Suppress for current paragraph",
   "Suppress line numbers",
   "Symbol",
   "Symbols",
+  "TOC Heading",
   "Tab stop position",
   "Tab stops",
   "Tab stops to be cleared: all",
   "Tab stops to be cleared: {stops}",
   "Table",
   "Table Design",
+  "Table Grid",
   "Table Layout",
   "Table Options",
   "Table Properties",
@@ -778,6 +881,7 @@ export const toolbarMessages = [
   "Track changes",
   "Tracking",
   "Trademark",
+  "Trapezoid",
   "Trig Identity 1",
   "Trig Identity 2",
   "Triple line",
@@ -824,6 +928,7 @@ export const toolbarMessages = [
   "lowercase",
   "tOGGLE cASE",
   "{columns}x{rows} Table",
+  "{style} - Accent {accent}",
 ] as const;
 
 /** One of `toolbarMessages`. */
@@ -841,15 +946,65 @@ export type Translate = (
 /** The toolbar's messages, for the menus and dialogs it renders. @internal */
 export const MessagesContext = createContext<ToolbarMessages | undefined>(undefined);
 
+/** `message` in `messages`, its `{name}`s filled in; a string that is not a message is itself. @internal */
+export function translate(
+  messages: Partial<Readonly<Record<string, string>>> | undefined,
+  message: string,
+  values?: Record<string, string | number>,
+): string {
+  const text = messages?.[message] ?? message;
+  return values
+    ? text.replace(/\{(\w+)\}/g, (all, name: string) => String(values[name] ?? all))
+    : text;
+}
+
 /** `messages` as a function; a string that is not a message (an app's own label) is itself. @internal */
 export const translator =
   (messages: ToolbarMessages | undefined): Translate =>
-  (message, values) => {
-    const text = messages?.[message] ?? message;
-    return values
-      ? text.replace(/\{(\w+)\}/g, (all, name: string) => String(values[name] ?? all))
-      : text;
-  };
+  (message, values) =>
+    translate(messages, message, values);
+
+/**
+ * A language for every component at once (39.1): its BCP 47 tag, which names languages and
+ * dates, and the messages of every component in one object, each by its English text. Foli
+ * ships `@folijs/react/locales/<lang>` (es, ca, fr, de, it, pt); an app can make its own.
+ */
+export interface FoliLocale {
+  readonly lang: string;
+  readonly messages: Readonly<Record<string, string>>;
+}
+
+/** The locale of the components inside (`FoliEditor`'s `locale`, `FoliLocaleProvider`). @internal */
+export const LocaleContext = createContext<FoliLocale | undefined>(undefined);
+
+/**
+ * Gives `locale` to every Foli component inside it: for an app that composes them itself
+ * (`FoliEditor` takes a `locale` prop). A component's own `messages` win over it.
+ */
+export function FoliLocaleProvider({
+  locale,
+  children,
+}: {
+  locale: FoliLocale | undefined;
+  children?: ReactNode;
+}) {
+  return createElement(LocaleContext.Provider, { value: locale }, children);
+}
+
+/**
+ * The language the components around speak: the locale's tag, undefined outside one (their
+ * text is then English, numbers and dates the browser's). Also their `lang` attribute, so a
+ * screen reader reads a Spanish toolbar on an English page as Spanish. @internal
+ */
+export const useLang = (): string | undefined => useContext(LocaleContext)?.lang;
+
+/** A component's `messages` over the locale's around it (the same object while neither changes). @internal */
+export function useMessages<M extends Partial<Readonly<Record<string, string>>>>(
+  own: M | undefined,
+): M | undefined {
+  const locale = useContext(LocaleContext);
+  return useMemo(() => (locale ? ({ ...locale.messages, ...own } as M) : own), [locale, own]);
+}
 
 /** The translator of the toolbar around (English outside one). @internal */
 export const useT = (): Translate => translator(useContext(MessagesContext));

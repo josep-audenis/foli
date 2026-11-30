@@ -34,6 +34,8 @@ import {
   FoliComments,
   FoliContextMenu,
   FoliLayoutOptions,
+  type FoliLocale,
+  FoliLocaleProvider,
   FoliMiniToolbar,
   FoliNavigation,
   FoliOutline,
@@ -56,7 +58,30 @@ const PEOPLE = [
 
 import "@folijs/react/styles.css";
 import { EditorView } from "@folijs/view";
-import { createRoot } from "react-dom/client";
+import type { ReactNode } from "react";
+import { createRoot as createReactRoot } from "react-dom/client";
+
+/** `?locale=de`: every component in one of the shipped languages (39.1). */
+const LOCALES: Record<string, () => Promise<{ default: FoliLocale }>> = {
+  es: () => import("@folijs/react/locales/es"),
+  ca: () => import("@folijs/react/locales/ca"),
+  fr: () => import("@folijs/react/locales/fr"),
+  de: () => import("@folijs/react/locales/de"),
+  it: () => import("@folijs/react/locales/it"),
+  pt: () => import("@folijs/react/locales/pt"),
+};
+const localeName = new URLSearchParams(location.search).get("locale") ?? "";
+const locale = Object.hasOwn(LOCALES, localeName)
+  ? (await (LOCALES[localeName] as () => Promise<{ default: FoliLocale }>)()).default
+  : undefined;
+/** A React root whose components speak `?locale`'s language. */
+const createRoot = (element: HTMLElement) => {
+  const root = createReactRoot(element);
+  return {
+    render: (node: ReactNode) =>
+      root.render(<FoliLocaleProvider locale={locale}>{node}</FoliLocaleProvider>),
+  };
+};
 
 /** A short A4 document with Word's Normal and Heading 1 styles. */
 export const SAMPLE: FoliDocument = {

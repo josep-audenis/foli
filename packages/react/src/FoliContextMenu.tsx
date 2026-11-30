@@ -17,6 +17,7 @@ import {
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useLang, useMessages } from "./messages.js";
 
 /** One entry of the right-click menu. */
 export interface ContextMenuItem {
@@ -200,12 +201,14 @@ export function FoliContextMenu({
   editor,
   at,
   items = defaultContextMenuItems,
-  messages,
+  messages: ownMessages,
   onClose,
   onFocusDocument,
   readOnly = false,
   commentOnly = false,
 }: FoliContextMenuProps) {
+  const messages = useMessages(ownMessages);
+  const lang = useLang();
   const t = (label: string) => messages?.[label] ?? label;
   const all = typeof items === "function" ? items(defaultContextMenuItems) : items;
   const state = editor.state;
@@ -255,6 +258,7 @@ export function FoliContextMenu({
     <div
       ref={menu}
       role="menu"
+      lang={lang}
       aria-label={t("Document menu")}
       className="foli-menu foli-context-menu"
       style={{ position: "fixed", left: at.x, top: at.y }}

@@ -31,7 +31,9 @@ exactly its own version (since 1.0.0). Stylesheet: `@folijs/react/styles.css`
 `ToolbarCustomProps`, `ToolbarItemName`, `toolbarItems`,
 `defaultToolbarItems`, `ToolbarGroup`, `ToolbarGroups`, `ToolbarTab`, `defaultToolbarTabs`,
 `wordRibbonTabs`, `selectionInTable`,
-`toolbarMessages`, `ToolbarMessage`, `ToolbarMessages`), the
+`toolbarMessages`, `ToolbarMessage`, `ToolbarMessages`), the languages (39.1: `FoliLocale`,
+`CompleteLocale`, `FoliLocaleProvider`, `foliMessages`, `FoliMessage`, each component's message
+list and type, and the shipped `@folijs/react/locales/<lang>`), the
 hooks and their options and results (`UseFoliEditorOptions`, `UseEditorStateOptions`,
 `UseCommandOptions`, `CommandState`).
 
@@ -58,6 +60,7 @@ migrated (`parseDocument`), and what it reports is v5.
 | `ruler`           | `boolean \| Pick<FoliRulerProps, "units" \| "messages">`                                                 | —             | Word's rulers (`FoliRuler`) above and beside the pages while the View tab's Ruler is on (`rulerShown`, off at first); `true` also turns it on when the editor is made, `false` never draws them. |
 | `contextMenu`     | `boolean \| { items?, messages? }`                                                                       | `false`       | Word's right-click menu on the document (1.11, `FoliContextMenu`); Shift+right-click keeps the browser's.                                                                                        |
 | `miniToolbar`     | `boolean \| { items?, messages? }`                                                                       | `false`       | Word's mini toolbar above a selection made with the pointer (1.11, `FoliMiniToolbar`).                                                                                                           |
+| `locale`          | `FoliLocale`                                                                                             | English       | The language of every component it shows and of its `children` ([Languages](#languages)); a new one changes them all at once. A component's own `messages` win over it.                          |
 | `layoutOptions`   | `boolean`                                                                                                | `true`        | Word's Layout Options button beside a selected picture or text box (33.4, `FoliLayoutOptions`): its wrapping, moving with text or fixed.                                                         |
 | `onlyOwnComments` | `boolean`                                                                                                | `commentOnly` | The comments pane edits and deletes only `author`'s comments (`FoliComments`).                                                                                                                   |
 | `readOnly`        | `boolean`                                                                                                | `false`       | Read, select, copy; no editing. Disables the toolbar.                                                                                                                                            |
@@ -262,7 +265,7 @@ of plain text, a line per paragraph), Resolve/Reopen, Delete; a new empty commen
 New comment) opens for writing (Ctrl/Cmd+Enter saves, Escape cancels; one left empty is
 deleted). Focusing a thread outlines its text; a caret in commented text marks its thread. Not
 printed. Props: `editor` (default: the nearest provider's), `readOnly` (no actions), `label`
-(default "Comments"), `className`, `hidden` (not shown, still following the editor),
+(default "Comments"), `messages` (by the English text, `commentsMessages`), `className`, `hidden` (not shown, still following the editor),
 `onlyOwnComments` (Edit and Delete only on the comments whose author is the editor's `author`,
 by name; it hides buttons, the commands still change any comment), `mentions` (people a comment
 can tag, `{ name, email }[]` or a function from the text after `@` to them, sync or a promise:
@@ -280,7 +283,7 @@ nearest ancestor that holds them.
 
 Finding and going places, as in Word (`FoliEditor` includes it; alone, render it next to the view
 of the same editor). Props: `editor` (default: the nearest provider's), `readOnly` (no replacing,
-no changing bookmarks).
+no changing bookmarks), `messages` (by the English text, `navigationMessages`).
 
 - **Find and replace** (`.foli-find-panel`, a dialog that is not modal, with Find, Replace and Go to
   tabs): Ctrl+F, Ctrl+H, Ctrl+G (Cmd on Apple platforms). Typing marks the matches of the body and
@@ -689,9 +692,10 @@ import { FoliEditor, wordRibbonTabs } from "@folijs/react";
 #### Toolbar messages
 
 `messages` gives the toolbar's strings in another language. A message's key is its English text,
-as gettext does, and `toolbarMessages` lists them all (about 300: items' names, tooltips and
+as gettext does, and `toolbarMessages` lists them all (about 920: items' names, tooltips and
 letters, menu entries, colors, tabs, More, the dialogs' labels, buttons and messages, the
-default `label` "Formatting"). `ToolbarMessages` types the object, so a key that is not a message
+default `label` "Formatting", and the names Word shows in its own language: the built-in
+paragraph styles, the table style gallery's styles and the shapes). `ToolbarMessages` types the object, so a key that is not a message
 is a type error:
 
 ```tsx
@@ -721,8 +725,42 @@ const es: ToolbarMessages = {
   toolbar no longer shows stays in the list, so a typed translation keeps compiling).
   `pnpm check` fails when the list and the toolbar differ, or when the toolbar shows a literal
   string without `t(…)`. Not translated by it: the document's
-  own names (styles, fonts, table styles, headings, bookmarks), numbers, `FoliNavigation`,
-  `FoliComments` and the canvas.
+  own names (its own styles, fonts, headings, bookmarks; Word's built-in style names are) and
+  numbers. Each other component has its own list (`statusBarMessages`, `commentsMessages`,
+  `navigationMessages`…); a `FoliLocale` gives them all at once ([Languages](#languages)).
+
+#### Languages
+
+Foli ships its components in Spanish, Catalan, French, German, Italian and Portuguese (39.1),
+each a `FoliLocale` of its own entry point: an app that does not import one does not load it.
+
+```tsx
+import { FoliEditor, wordRibbonTabs } from "@folijs/react";
+import { es } from "@folijs/react/locales/es"; // or ca, fr, de, it, pt
+
+<FoliEditor locale={es} toolbar={wordRibbonTabs} statusBar />;
+```
+
+- `FoliLocale` is `{ lang, messages }`: `lang` a BCP 47 tag (language names in Set Proofing
+  Language and the status bar, dates and numbers in the File tab and Word Count), `messages`
+  every component's strings in one object by their English text (`foliMessages` lists them all,
+  `FoliMessage` types one). A shipped locale is a `CompleteLocale`: a message missing or extra is
+  a type error, and a test checks each keeps its `{values}`.
+- `FoliEditor`'s `locale` reaches every component it shows (toolbar and its dialogs, status bar,
+  rulers, context menu, mini toolbar, File tab, print preview, outline, comments, find panel,
+  canvas) and the ones in its `children`. An app composing the components itself wraps them in
+  `<FoliLocaleProvider locale={es}>`. A component's own `messages` win over the locale's, so an
+  app can change a few words: `toolbarProps={{ messages: { Bold: "Negreta" } }}`.
+- KeyTips follow the translated names: a built-in item or tab whose name is translated takes a
+  letter of the translation, not English Word's.
+- An app's own language: `const gl: FoliLocale = { lang: "gl", messages: { … } }` (typed
+  `CompleteLocale` to be told what is missing). Not translated: the view's own few strings (the
+  date picker's OK, a list control's "No items", the header and footer areas' names for screen
+  readers), and what goes into the document (a watermark's text stays "DRAFT", the names of the
+  styles a command adds).
+- Each component's root has the locale's `lang`, so a screen reader reads it in that language
+  on a page in another. Without a locale the text is English and numbers and dates follow the
+  browser, as before.
 
 #### Toolbar overflow
 

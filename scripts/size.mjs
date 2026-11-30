@@ -215,16 +215,28 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Core raised in 38.4 (128.0 kB; 134.0 allowed): Phase 38's languages (marks, their adoption,
  * Set Proofing Language, dates in their field's language), spelling and hyphenation settings,
  * with room for 38.5's `autoFormat()`.
+ * React and FoliEditor raised in 39.1 (306.4 and 299.8 kB; 320.0 allowed): the comments pane,
+ * the find panel and the canvas translatable, the locale context, about 160 new toolbar messages
+ * (Word's built-in style, table style and shape names), with room for 39.2's keyboard help, 39.3's
+ * saved state and 39.6's collapsed groups. The translations themselves are not in it: each is its
+ * own entry (`@folijs/react/locales/<lang>`, 13.5 kB for German, the longest; 16.0 allowed).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
   { name: "@folijs/view", entry: dist("view"), budget: 172_032 },
-  { name: "@folijs/react", entry: dist("react"), budget: 315_392 },
-  { name: "FoliEditor only", entry: appEntry, budget: 315_392 },
+  { name: "@folijs/react", entry: dist("react"), budget: 327_680 },
+  { name: "FoliEditor only", entry: appEntry, budget: 327_680 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 90_112 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 24_576 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 82_000 },
+  // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
+  // imports it.
+  {
+    name: "a locale (@folijs/react/locales/de)",
+    entry: join(root, "packages", "react", "dist", "locales", "de.js").replaceAll("\\", "/"),
+    budget: 16_384,
+  },
 ];
 /** Bundles built as they ship (minified scripts): their gzipped bytes, with their budget. */
 const BUILT = [
