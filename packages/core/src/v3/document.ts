@@ -717,7 +717,7 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     if (version < 17 && hasV17(input))
       fail(
         "content or envelope",
-        `Don't hyphenate or a run's position is of schema 17 (the document says schema ${version})`,
+        `Don't hyphenate, a run's position or a paragraph mark's move is of schema 17 (the document says schema ${version})`,
       );
     const v17 =
       version < 17 ? V17_SETTINGS.find((k) => doc.settings?.[k] !== undefined) : undefined;
@@ -1062,7 +1062,7 @@ const V15_SETTINGS = ["hideSpellingErrors", "autoHyphenation"] as const;
 /** The settings schema 17 added (ADR-0023). */
 const V17_SETTINGS = ["defaultTabStop", "mirrorMargins"] as const;
 
-/** Whether `json` (a document, or part of one) says Don't hyphenate or holds a run's position. */
+/** Whether `json` (a document, or part of one) holds what schema 17 added to content (ADR-0023, 42.9). */
 function hasV17(json: unknown): boolean {
   const stack: unknown[] = [json];
   while (stack.length) {
@@ -1073,6 +1073,13 @@ function hasV17(json: unknown): boolean {
     }
     if (!isRecord(value)) continue;
     if (value.suppressAutoHyphens != null || (value.type === "position" && isRecord(value.attrs)))
+      return true;
+    // A paragraph mark's tracked move (42.9).
+    const revision = value.type === "paragraph" && isRecord(value.attrs) && value.attrs.revision;
+    if (
+      isRecord(revision) &&
+      [revision.insertion, revision.deletion].some((r) => isRecord(r) && r.move != null)
+    )
       return true;
     for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
   }

@@ -46,8 +46,28 @@ describe("Don't hyphenate (42.3, schema 17)", () => {
     });
     expect(doc.schemaVersion).toBe(17);
     expect(() => parseDocument({ ...doc, schemaVersion: 16 })).toThrow(
-      /Don't hyphenate or a run's position is of schema 17 \(the document says schema 16\)/,
+      /Don't hyphenate, a run's position or a paragraph mark's move is of schema 17 \(the document says schema 16\)/,
     );
+  });
+});
+
+describe("a paragraph mark's tracked move (42.9, schema 17)", () => {
+  it("needs schema 17", () => {
+    const moved = (move?: string) =>
+      createDocument({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            attrs: {
+              revision: { deletion: { id: 1, author: "A", ...(move ? { move } : {}) } },
+            },
+          },
+        ],
+      });
+    expect(moved().schemaVersion).toBe(5);
+    expect(moved("m1").schemaVersion).toBe(17);
+    expect(() => parseDocument({ ...moved("m1"), schemaVersion: 16 })).toThrow(/schema 17/);
   });
 });
 

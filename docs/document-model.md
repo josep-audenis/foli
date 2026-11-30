@@ -614,8 +614,8 @@ or less holding one is refused. From Phase 34 a shape (a `shape` node) needs 11,
 that says 10 or less holding one is refused; from Phase 35 an equation needs 12, from Phase 36 a
 theme tint or shade 13, from Phase 37 the document's properties (`properties`) 14, from Phase
 38 a language or do-not-check mark 15, from Phase 40 a chart or SmartArt (`graphic`) 16, and
-from Phase 42 Don't hyphenate, a run's `position`, `settings.defaultTabStop` or
-`settings.mirrorMargins` 17, each refused in a document that says less.
+from Phase 42 Don't hyphenate, a run's `position`, a paragraph mark's tracked `move`,
+`settings.defaultTabStop` or `settings.mirrorMargins` 17, each refused in a document that says less.
 
 0.1.0 reads only version 1: it rejects documents saved by 0.2.0 ("Unsupported schemaVersion: 2").
 0.2.0 reads versions 1 and 2: it rejects documents saved by 0.3.0.

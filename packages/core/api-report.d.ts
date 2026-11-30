@@ -4096,32 +4096,31 @@ export declare function spellingShown(state: EditorState): boolean;
 /**
  * Shows or hides spelling marks for the document (`settings.hideSpellingErrors`, Word's Hide
  * spelling errors in this document only): a setting of the document, as tracking's switch is (a
- * step other editors receive, kept out of undo). False when it already is so.
+ * step other editors receive, kept out of undo, as Word 16 keeps it). False when it already is so.
  */
 export declare function setSpellingShown(shown: boolean): Command;
 /** Whether the document's words are hyphenated at line ends (Layout ▸ Hyphenation, 38.4). */
 export declare function autoHyphenation(state: EditorState): boolean;
 /**
  * Hyphenates the document's words at line ends, or not: Layout ▸ Hyphenation ▸ Automatic or
- * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; a step other editors receive,
- * kept out of undo). The view hyphenates by CSS in each paragraph's language. False when it
- * already is so.
+ * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; one undo step, as in Word 16).
+ * The view hyphenates by CSS in each paragraph's language. False when it already is so.
  */
 export declare function setAutoHyphenation(on: boolean): Command;
 /** The interval of the document's default tab stops, in twips (Word's 720 when it says none). */
 export declare function defaultTabStop(state: EditorState): number;
 /**
  * Sets the interval of the document's default tab stops, in twips (Word's Tabs dialog, Default
- * tab stops: 1 to 31680; `settings.defaultTabStop`, `w:defaultTabStop`, schema 17; a step other
- * editors receive, kept out of undo). False when it already is so.
+ * tab stops: 1 to 31680; `settings.defaultTabStop`, `w:defaultTabStop`, schema 17; one undo
+ * step, as the dialog's OK in Word 16). False when it already is so.
  */
 export declare function setDefaultTabStop(twips: number): Command;
 /** Whether the document's margins are mirrored (Layout ▸ Margins ▸ Mirrored). */
 export declare function mirrorMargins(state: EditorState): boolean;
 /**
  * Mirrors the document's margins, or not: left and right become inside and outside, swapped on
- * even pages (`settings.mirrorMargins`, Word's `w:mirrorMargins`, schema 17; a step other editors
- * receive, kept out of undo). False when it already is so.
+ * even pages (`settings.mirrorMargins`, Word's `w:mirrorMargins`, schema 17; one undo step, as
+ * in Word 16). False when it already is so.
  */
 export declare function setMirrorMargins(on: boolean): Command;
 /** The on/off effects of Word's Font dialog, and its Font style (bold, italic). */
