@@ -415,3 +415,41 @@ test("Shape Format: fill, outline color, weight, dashes, arrows and styles (34.5
   await expect.poll(async () => (await shapeAttrs(page))?.outline ?? null).toBeNull();
   expect((await new AxeBuilder({ page }).include(".foli-ribbon").analyze()).violations).toEqual([]);
 });
+
+test("Shape Format: a gradient and a shadow from the ribbon, drawn, one undo each (42.12)", async ({
+  page,
+}) => {
+  await ribbon(page);
+  const button = page.getByRole("button", { name: "Shapes" });
+  await button.focus();
+  await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await page.getByRole("tab", { name: "Shape Format" }).click();
+  await page.getByRole("button", { name: "Gradient" }).click();
+  const gradients = page.getByRole("menu", { name: "Gradient" });
+  await expect(gradients).toBeVisible();
+  await expect(gradients.getByText("Dark Variations")).toBeVisible();
+  expect((await new AxeBuilder({ page }).include(".foli-menu").analyze()).violations).toEqual([]);
+  await gradients.getByRole("menuitem", { name: "Linear Down, Light Variations" }).click();
+  await expect
+    .poll(async () => ((await shapeAttrs(page))?.gradient as { angle?: number } | undefined)?.angle)
+    .toBe(5_400_000);
+  await expect(page.locator("[data-foli-shape] linearGradient stop")).toHaveCount(3);
+  await page.getByRole("button", { name: "Shape effects" }).click();
+  const effects = page.getByRole("menu", { name: "Shape effects" });
+  expect((await new AxeBuilder({ page }).include(".foli-menu").analyze()).violations).toEqual([]);
+  await effects.getByRole("menuitemcheckbox", { name: "Offset: Bottom Right, Outer" }).click();
+  await expect
+    .poll(async () => shapeAttrs(page))
+    .toMatchObject({ shadow: { direction: 2_700_000, align: "tl", alpha: 40_000 } });
+  // Drawn under the shape: its silhouette offset and blurred.
+  await expect(page.locator("[data-foli-shape] svg > g[filter]")).toHaveCount(1);
+  await expect(page.locator("[data-foli-shape] filter feGaussianBlur")).toHaveCount(1);
+  // One undo step each: the shadow goes, the gradient stays.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await shapeAttrs(page))?.shadow ?? null).toBeNull();
+  await expect(page.locator("[data-foli-shape] svg > g[filter]")).toHaveCount(0);
+  expect((await shapeAttrs(page))?.gradient).toBeTruthy();
+  expect((await new AxeBuilder({ page }).include(".foli-ribbon").analyze()).violations).toEqual([]);
+});

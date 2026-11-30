@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
-import { createDocument, type FoliDocument, type NodeJSON, parseDocument } from "@folijs/core";
+import {
+  createDocument,
+  type FoliDocument,
+  gradientVariation,
+  type NodeJSON,
+  parseDocument,
+} from "@folijs/core";
 import { describe, expect, it } from "vitest";
 import { exportDocx, importDocx, readPackage } from "./index.js";
 import { docx } from "./testing/package.js";
@@ -8,6 +14,22 @@ const corpus = (name: string) =>
   new Uint8Array(readFileSync(new URL(`../../../corpus/word/${name}`, import.meta.url)));
 
 type Attrs = Record<string, unknown>;
+
+/** Word's Shadow ▸ Outer ▸ Offset: Bottom Right (`msoShadow21`, as Word saves it). */
+const SHADOW = {
+  color: "000000",
+  alpha: 40_000,
+  blur: 50_800,
+  distance: 38_100,
+  direction: 2_700_000,
+  align: "tl",
+};
+
+/** A gradient with its first stop as the fill, as a gradient is read. */
+const graded = (gradient: ReturnType<typeof gradientVariation>) => ({
+  gradient,
+  fill: gradient.stops[0]?.color,
+});
 
 /** The `shape` nodes of a document (body, then stories), in order. */
 function shapes(doc: FoliDocument): Attrs[] {
@@ -181,6 +203,14 @@ describe("shapes (Phase 34)", () => {
         },
       ],
       ["Preset 9", { fill: null, outline: null }],
+      // Shape Effects ▸ Shadow and Shape Fill ▸ Gradient (42.12): a shadow into a shape without
+      // effects, and into one whose effect list is empty; a gradient from the center.
+      ["Preset 3", { shadow: SHADOW, ...graded(gradientVariation("156082", "dark", null)) }],
+      ["Preset 4", graded(gradientVariation("156082", "light", 13_500_000))],
+      [
+        "Dashed oval, no fill",
+        { shadow: { color: "FF0000", blur: 63_500, scaleX: 102_000, scaleY: 102_000 } },
+      ],
       ["Rounded rectangle with text", { textColor: "FFC000", fill: "002060" }],
       [
         "Freeform",
@@ -275,6 +305,109 @@ describe("shapes (Phase 34)", () => {
     const [shape] = shapes(document);
     expect(look(shape as Attrs)).toEqual(look(shapes(parsed)[0] as Attrs));
     expect(textOf(document.stories?.[String(shape?.story)]?.content as NodeJSON)).toBe("Go");
+  });
+
+  it("reads a shape's own outer shadow, and writes a changed one keeping its other effects (42.12)", async () => {
+    const wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    // As Word saves Shadow ▸ Offset: Bottom Right (`msoShadow21`), with a glow beside it.
+    const effects =
+      '<a:effectLst><a:glow rad="63500"><a:srgbClr val="FFC000"/></a:glow>' +
+      '<a:outerShdw blurRad="50800" dist="38100" dir="2700000" algn="tl"><a:prstClr val="black">' +
+      '<a:alpha val="40000"/></a:prstClr></a:outerShdw><a:softEdge rad="12700"/></a:effectLst>';
+    const body =
+      `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="1" name="x"/>` +
+      `<a:graphic><a:graphicData uri="${wps}"><wps:wsp><wps:cNvSpPr/><wps:spPr>` +
+      `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>` +
+      `${effects}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    const ns =
+      `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ` +
+      `xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ` +
+      `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="${wps}"`;
+    const { document, package: pkg } = await importDocx(
+      await docx(body, {
+        root: `<w:document ${ns}><w:body>${body}<w:sectPr/></w:body></w:document>`,
+      }),
+    );
+    expect(shapes(document)[0]?.shadow).toEqual(SHADOW);
+    const xml = async (shadow: Attrs | null) => {
+      const copy = structuredClone(document);
+      const node = copy.content.content?.[0]?.content?.[0] as { attrs: Attrs };
+      node.attrs = { ...node.attrs, shadow };
+      return (await readPackage(await exportDocx(parseDocument(copy), pkg))).text(
+        "/word/document.xml",
+      );
+    };
+    // Unchanged: as read. Moved to the top: the glow and soft edges kept around it.
+    expect(await xml(SHADOW)).toContain(effects);
+    const top = await xml({ ...SHADOW, direction: 16_200_000, align: "b" });
+    expect(top).toMatch(
+      /<a:glow rad="63500">.*<\/a:glow><a:outerShdw blurRad="50800" dist="38100" dir="16200000" algn="b" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="40000"\/><\/a:srgbClr><\/a:outerShdw><a:softEdge rad="12700"\/>/,
+    );
+    // No Shadow: the shadow alone goes.
+    const none = await xml(null);
+    expect(none).not.toContain("outerShdw");
+    expect(none).toContain('<a:softEdge rad="12700"/>');
+  });
+
+  it("reads a style's shadow, takes it off with an empty effect list, and draws no hidden one (42.12)", async () => {
+    const wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    const a = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    // The Office theme's third effect style, as Word 2013 and later have it.
+    const theme =
+      `<a:theme xmlns:a="${a}" name="T"><a:themeElements><a:fmtScheme name="F"><a:fillStyleLst/>` +
+      `<a:lnStyleLst/><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle>` +
+      `<a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst>` +
+      `<a:outerShdw blurRad="57150" dist="19050" dir="5400000" algn="ctr" rotWithShape="0">` +
+      `<a:srgbClr val="000000"><a:alpha val="63000"/></a:srgbClr></a:outerShdw></a:effectLst>` +
+      `</a:effectStyle></a:effectStyleLst><a:bgFillStyleLst/></a:fmtScheme></a:themeElements></a:theme>`;
+    const shape = (alt: string, effects: string, idx: number) =>
+      `<w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><wp:docPr id="${idx + 1}" name="x" descr="${alt}"/>` +
+      `<a:graphic><a:graphicData uri="${wps}"><wps:wsp><wps:cNvSpPr/><wps:spPr>` +
+      `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>` +
+      `${effects}</wps:spPr><wps:style><a:lnRef idx="0"><a:srgbClr val="000000"/></a:lnRef>` +
+      `<a:fillRef idx="0"><a:srgbClr val="000000"/></a:fillRef><a:effectRef idx="${idx}"><a:srgbClr val="000000"/></a:effectRef>` +
+      `<a:fontRef idx="minor"><a:srgbClr val="FFFFFF"/></a:fontRef></wps:style><wps:bodyPr/></wps:wsp>` +
+      `</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    // Word's Shadow ▸ No Shadow over a style's: an empty list, the shadow kept hidden.
+    const hidden =
+      '<a:effectLst/><a:extLst><a:ext uri="{AF507438-7753-43E0-B8FC-AC1667EBCBE1}">' +
+      '<a14:hiddenEffects xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main"><a:effectLst>' +
+      '<a:outerShdw blurRad="57150" dist="19050" dir="5400000" algn="ctr" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="63000"/></a:srgbClr></a:outerShdw>' +
+      "</a:effectLst></a14:hiddenEffects></a:ext></a:extLst>";
+    const body = `<w:p>${shape("styled", "", 3)}${shape("hidden", hidden, 3)}</w:p>`;
+    const ns =
+      `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ` +
+      `xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ` +
+      `xmlns:a="${a}" xmlns:wps="${wps}"`;
+    const { document, package: pkg } = await importDocx(
+      await docx(body, {
+        root: `<w:document ${ns}><w:body>${body}<w:sectPr/></w:body></w:document>`,
+        rels: '<Relationship Id="rIdT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>',
+        parts: { "word/theme/theme1.xml": theme },
+      }),
+    );
+    const styled = {
+      color: "000000",
+      alpha: 63_000,
+      blur: 57_150,
+      distance: 19_050,
+      direction: 5_400_000,
+      align: "ctr",
+    };
+    expect(byAlt(document, "styled").shadow).toEqual(styled);
+    expect(byAlt(document, "hidden").shadow).toBeUndefined();
+    // No Shadow on the styled one: its own empty list, as Word writes it.
+    const none = patched(document, "styled", { shadow: null });
+    const xml = (await readPackage(await exportDocx(none, pkg))).text("/word/document.xml");
+    expect(xml).toMatch(/descr="styled".*?<\/a:solidFill><a:effectLst\/><\/wps:spPr>/s);
+    expect(byAlt((await importDocx(await exportDocx(none, pkg))).document, "styled").shadow).toBe(
+      undefined,
+    );
+    // Saved before schema 17, a document has no style's shadow in its model: it stays.
+    const older = structuredClone(none);
+    older.schemaVersion = 16;
+    const kept = (await readPackage(await exportDocx(older, pkg))).text("/word/document.xml");
+    expect(kept).toMatch(/descr="styled".*?<\/a:solidFill><\/wps:spPr>/s);
   });
 
   it("keeps a group and a picture-filled shape opaque, and refuses a shape in a note", async () => {
