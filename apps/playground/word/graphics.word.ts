@@ -125,6 +125,8 @@ test("the corpus's charts and SmartArt are drawn close to Word's (14)", async ({
   );
   // Every chart Foli draws (the radar is a placeholder).
   expect(results.filter((r) => r.kind === "chart")).toHaveLength(8);
+  // And the four SmartArt graphics (40.3).
+  expect(results.filter((r) => r.kind === "smartArt")).toHaveLength(4);
   const below = results.filter((r) => r.score < (TOLERANCE[r.kind] ?? 1));
   expect(below, JSON.stringify(below)).toEqual([]);
 });
