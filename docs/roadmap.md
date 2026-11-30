@@ -5581,8 +5581,22 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   leaders laid out where the paragraph sets them, after them the default stops at the
   document's default tab stop (Tabs dialog: Default tab stops). Editing view, `renderDocument`,
   print and `exportPdf`. · M
-- [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
+- [x] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
+  Built: Margins ▸ Mirrored (Word's inside 1.25", outside 1"; the other presets turn mirroring
+  off, each one undo step through `chainCommands`, run on the body from an open header too:
+  core's internal `onBody`) and Page setup's Multiple pages (Normal, Mirror margins; Left and
+  Right read Inside and Outside), in six languages. The pages keep their sides as Word 16's
+  do: a section restarting its numbers at a number of the other kind than the pages reached
+  gets a blank page first, next page sections too, with mirrored margins or even and odd
+  headers (the flow's `keepSides`; before, even and odd headers kept them for even and odd page
+  sections only); toggling mirroring flows again. An even page by its number (a first section
+  numbered from 2 mirrors its first page) swaps its left and right margins, the gutter with them, and its header and footer, footnotes, line numbers
+  and page borders follow: the editing view's sheets (`sheetOfPage`), `renderDocument`, print
+  and `exportPdf`; the text keeps its width, no reflow. The ruler measures the caret's page
+  (`RulerGeometry.mirrored`: its left margin handle sets the outside one). Word 16 opens the
+  export with `PageSetup.MirrorMargins` on. `mirror.test.ts`, `dialogs.test.tsx`,
+  `ruler.test.tsx`, `layout.spec.ts` in three engines with axe.
 - [x] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
   Built: the Font dialog's Advanced tab has Word's Position (Normal, Raised, Lowered) and its
   By in points (3 pt when Raised or Lowered is picked, 0.5 to 1584 pt; blank where the runs
@@ -5715,6 +5729,15 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   pressing it opens the group with its items' letters only, one of them runs it; Escape steps
   back (group's letters, its button's, the tabs'). `ribbon.test.tsx`; `ribbon-fit.spec.ts`
   (Table Design at 1280 px, three engines, axe).
+- [x] 42.17 A table inserted in a document without Word's Normal Table (the playground's,
+  `createDocument`'s) has Word's cell margins: 0.19 cm left and right, not none. · S
+  Built: `ensureStyle` adds Word's Normal Table (`TableNormal`: default unless another table
+  style is, indent 0, cell margins 0 / 108 / 0 / 108 twips) before a gallery style that would
+  sit on none, and bases that style on it, in the same envelope (one undo step). The resolver's
+  none-is-0 stays: a Word file without Normal Table draws as Word draws it. Table Properties'
+  Cell Margins show the resolved margins (the table's over its style chain), 0 where none, as
+  drawn. Word 16 opens an inserted table with LeftPadding 5.4 pt (was 0). `tablecommands.test.ts`,
+  `tablestyles.test.ts` (round trip, the style as Word's own).
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
 
@@ -5781,20 +5804,49 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   guide is in the site's Guides and linked from both READMEs. Checked against `main` (2ce7c9e)
   and Phase 42's open PRs (#406, #407, #409–#412): the tools, `UNTRACKED_TABLE_EDIT`, the
   pinned track state, and which core commands refuse while tracking.
-- [ ] 43.2 Text and paragraph formatting, all tracked: `format_text` `underline` styles,
+- [x] 43.2 Text and paragraph formatting, all tracked: `format_text` `underline` styles,
   `script` (superscript, subscript), `doubleStrike`, `caps`, `smallCaps`, `hidden`, `spacing`,
   `position` (42.6), `case` (a deletion and an insertion, as Word), `clear`, `language`,
   `noProof`; `format_paragraph` `indentLeft`, `indentRight`, `firstLine`, `lineSpacing`
   exactly and at least, `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`,
   `contextualSpacing`, `suppressLineNumbers`, `noHyphenation` (42.3), `outlineLevel`, `tabs`,
   `borders`, `shading`. `read` `formatting` shows what they set. · M
-- [ ] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
+  Built: each option through the command the UI runs (`setUnderline`, `setRunEffects`,
+  `setVerticalAlign`, `setCharacterSpacing`, `setRunPosition`, `setLanguage`, `setNoProof`,
+  `clearFormatting` (Ctrl+Space, first), `changeCase` (last; refused with `link` in one call);
+  `setLineSpacing` with its rule, `setIndent` (`firstLine` negative hangs), `setParagraphFlags`
+  (`keepWithNext` is `keepNext`, `noHyphenation` `suppressAutoHyphens`), `setOutlineLevel`
+  (Word's levels 1 to 9, null Body Text), `setTabStops`, `setParagraphBorders` (the sides given
+  in one line, as the Borders and Shading dialog writes it), `setParagraphShading` (a clear
+  fill). Exported as `w:rPrChange`/`w:pPrChange` (checked in the agent and MCP tests, and in
+  `mcp:e2e`'s 04 task, which `agent-roundtrip.mjs` mirrors). `read` `formatting` names them
+  all. A paragraph past 64 tab stops (Word's limit) is refused before any change. Cost: 14
+  tools, 5,333 description characters, 16,348 with schemas (`format_text` about 2,340 of them,
+  `format_paragraph` 3,170).
+- [x] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
   section) `margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`, `pageBorders`,
   `removeBreak`, tracked (`w:sectPrChange`); the document's `mirrorMargins` (42.5),
   `hyphenation`, `defaultTabStop` (42.3), `pageColor`, `watermark` (text or a picture under
   the root) and `properties`, untracked. `SessionOptions.untracked`, `toolsFor({ untracked })`,
   `--untracked` and `Changed.untracked` land here (ADR-0024), and `edit_table`'s refusal names
   the option. · M
+  Built: `session.pageSetup(handle | null, setup)` and the `page_setup` tool (code mode's
+  `doc.pageSetup`), the section's keys through one `setSectionSetup` per section (page
+  borders too, so a section's change is one record), the removal through `removeSectionBreak`,
+  the document's through `setMirrorMargins`, `setAutoHyphenation`, `setDefaultTabStop`,
+  `setPageColor`, `setWatermark` (a text sized as the UI's Auto, a picture as wide as the text)
+  and `setDocumentProperties`. The untracked mechanism is `untracked.ts`: `context.untracked`,
+  `untrackedRefusal(what)`, `runUntracked(context, command)` (tracking off for that one
+  transaction, on again after it, inside the call's checkpoint) and `withUntracked(result,
+  made)`; `run` lists a script's untracked changes. The server marks a document unsaved on any
+  step, so a change beside the body (a setting, the last section) is one to save. The tool's
+  objects are described in words, not schemas: 2,869 characters with its schema (ADR-0013's
+  table). Checked through the agent, the server and `mcp:e2e` (`05-business-letter` read back
+  from the saved file). Review: a tracked page setup's `w:sectPrChange` now writes off what the
+  change turned on (`w:orient="portrait"`, `w:lnNumType w:countBy="0"`, page borders `none`), as
+  Word does: before, Word's Reject All left them (checked with Word 16, the UI's change too);
+  values Word cannot hold (control characters in a watermark or a property, an art border) are
+  refused.
 - [ ] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
   `table_of_figures`, `cross_reference`, `bookmark` (`--untracked`), `content_control`,
   `column_break`, `blank_page`, `text_box`, `shape`, `equation` (UnicodeMath's linear form;

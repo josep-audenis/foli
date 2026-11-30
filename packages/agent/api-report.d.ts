@@ -25,12 +25,40 @@ export interface ResolveOptions {
 }
 
 // formatting.d.ts
+/**
+ * Text formatting (23.4, 43.2): bold, italic, underline (and its styles), strike, font, size,
+ * color, highlight, links and the Font dialog's effects, spacing, position, case, language and
+ * proofing on a paragraph or on text in it, each through core's command for it, so every change
+ * is tracked as the editor tracks it (a formatting change; a link or a case change as the text
+ * deleted and inserted again, 23.2).
+ */
+import { type TextCase, UNDERLINE_STYLES } from "@folijs/core";
 /** What to change of the text; what is left out stays as it is. */
 export interface TextFormat {
     bold?: boolean;
     italic?: boolean;
-    underline?: boolean;
+    /** On or off, or one of Word's underline styles ("double", "thick", "dotted", "wave"…). */
+    underline?: boolean | (typeof UNDERLINE_STYLES)[number];
     strike?: boolean;
+    doubleStrike?: boolean;
+    /** All caps. */
+    caps?: boolean;
+    smallCaps?: boolean;
+    hidden?: boolean;
+    /** Superscript or subscript; "baseline" puts the text back on the line. */
+    script?: "superscript" | "subscript" | "baseline";
+    /** Space between the characters in points: positive expands, negative condenses; null: the style's. */
+    spacing?: number | null;
+    /** Raised (positive) or lowered (negative) in points, the size kept; null: the style's. */
+    position?: number | null;
+    /** Word's Change Case, tracked as a deletion and an insertion. */
+    case?: Exclude<TextCase, "cycle">;
+    /** Takes the text's own character formatting off first (Ctrl+Space). */
+    clear?: true;
+    /** The proofing language, a BCP 47 tag ("en-GB", "fr-FR"); null: the style's. */
+    language?: string | null;
+    /** Do not check spelling or grammar. */
+    noProof?: boolean;
     /** A font's name ("Arial"); null: the style's. */
     font?: string | null;
     /** In points (11, 10.5); null: the style's. */
@@ -57,6 +85,7 @@ export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
 export { type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
+export type { PageSetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";
 export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";
@@ -120,6 +149,11 @@ export type NewParagraph = string | {
 export interface Changed {
     blocks: Block[];
     text: string;
+    /**
+     * What the call changed that Word cannot track (ADR-0024), each named ("the page color"):
+     * only in a session that allows it (`SessionOptions.untracked`). A review will not show it.
+     */
+    untracked?: string[];
 }
 export interface ReplaceOptions {
     /** Replace every place `find` is in the block. Default: refuse when there are several. */
@@ -130,13 +164,101 @@ export interface CommentOptions {
     on?: string;
 }
 
+// pages.d.ts
+/** What `pageSetup` changes; what it leaves out stays. Lengths in points. */
+export interface PageSetup {
+    /** The section's margins (Word's Margins), each in points. */
+    margins?: {
+        top?: number;
+        bottom?: number;
+        left?: number;
+        right?: number;
+        gutter?: number;
+        header?: number;
+        footer?: number;
+    };
+    orientation?: "portrait" | "landscape";
+    /** A paper's name, or its width and height in points (portrait or as given). */
+    size?: "letter" | "legal" | "a3" | "a4" | "a5" | "executive" | {
+        width: number;
+        height: number;
+    };
+    /** `count` columns of equal width, `space` points apart, with a line between (`separator`). */
+    columns?: {
+        count: number;
+        space?: number;
+        separator?: boolean;
+    };
+    /** Where the section starts. */
+    start?: "nextPage" | "continuous" | "evenPage" | "oddPage";
+    /** The lines numbered in the margin; null: none. `start`: the first number. */
+    lineNumbers?: {
+        restart?: "continuous" | "newPage" | "newSection";
+        start?: number;
+        countBy?: number;
+        /** From the text, in points; left out: Word's automatic distance. */
+        distance?: number;
+    } | null;
+    /** Borders around the pages; null: none. Width in points, space from the page's edge in points. */
+    pageBorders?: {
+        style?: string;
+        width?: number;
+        color?: string;
+        space?: number;
+        sides?: readonly ("top" | "bottom" | "left" | "right")[];
+    } | null;
+    /** Removes the section break that ends the section (in the last section, the one before it). */
+    removeBreak?: boolean;
+    /** The document's, untracked (ADR-0024): mirrored margins. */
+    mirrorMargins?: boolean;
+    /** The document's, untracked: automatic hyphenation. */
+    hyphenation?: boolean;
+    /** The document's, untracked: the interval of the default tab stops, in points. */
+    defaultTabStop?: number;
+    /** The document's, untracked: the page color, RRGGBB; null: none. */
+    pageColor?: string | null;
+    /** The document's, untracked: a text or picture watermark in every header; null: none. */
+    watermark?: WatermarkSetup | null;
+    /** The document's, untracked: its properties (File ▸ Info); "" or null removes one. */
+    properties?: {
+        title?: string | null;
+        subject?: string | null;
+        author?: string | null;
+        keywords?: string | null;
+        comments?: string | null;
+        category?: string | null;
+    };
+}
+export type WatermarkSetup = {
+    text: string;
+    font?: string;
+    /** RRGGBB; Word's light gray by default. */
+    color?: string;
+    layout?: "diagonal" | "horizontal";
+} | {
+    picture: Uint8Array;
+    contentType?: string;
+    washout?: boolean;
+};
+
 // paragraphs.d.ts
+/**
+ * Paragraph formatting and lists (23.5, 43.2): alignment, line spacing, space before and after,
+ * indentation, list numbering and the Paragraph dialog's line and page breaks, outline level,
+ * tabs, borders and shading of paragraphs, each through core's command for it, so every change
+ * is a tracked formatting change as the editor makes it.
+ */
+import { type TabStop } from "@folijs/core";
 /** What to change of the paragraphs; what is left out stays as it is. */
 export interface ParagraphFormat {
     /** left, center, right or justify. */
     align?: "left" | "center" | "right" | "justify";
-    /** A multiple of single spacing (1, 1.15, 1.5, 2); null: the style's. */
-    lineSpacing?: number | null;
+    /** A multiple of single spacing (1, 1.15, 1.5, 2), or exactly or at least points; null: the style's. */
+    lineSpacing?: number | {
+        exactly: number;
+    } | {
+        atLeast: number;
+    } | null;
     /** Space before, in points; null: the style's. */
     spaceBefore?: number | null;
     /** Space after, in points; null: the style's. */
@@ -145,6 +267,44 @@ export interface ParagraphFormat {
     indent?: "more" | "less";
     /** Number the paragraphs as a list (one list for paragraphs next to each other); null: none. */
     list?: "bullet" | "numbered" | null;
+    /** The left indent in points (negative: into the margin); null: the style's. */
+    indentLeft?: number | null;
+    /** The right indent in points (negative: into the margin); null: the style's. */
+    indentRight?: number | null;
+    /** The first line's indent in points, negative a hanging indent, 0 none; null: the style's. */
+    firstLine?: number | null;
+    keepWithNext?: boolean;
+    /** Keep lines together. */
+    keepLines?: boolean;
+    /** Widow/Orphan control. */
+    widowControl?: boolean;
+    pageBreakBefore?: boolean;
+    /** Don't add space between paragraphs of the same style. */
+    contextualSpacing?: boolean;
+    suppressLineNumbers?: boolean;
+    /** Don't hyphenate. */
+    noHyphenation?: boolean;
+    /** Word's outline level 1 to 9; null: Body Text. */
+    outlineLevel?: number | null;
+    /** Tab stops in points: `clear` these (or "all"), then `set` these. */
+    tabs?: {
+        set?: {
+            position: number;
+            alignment?: TabStop["alignment"];
+            leader?: NonNullable<TabStop["leader"]>;
+        }[];
+        clear?: number[] | "all";
+    };
+    /** Borders on these sides (the others none), in a style, width in points and color; null: none. */
+    borders?: {
+        sides: ("top" | "bottom" | "left" | "right" | "between")[];
+        /** Word's line styles, as its Borders and Shading dialog lists them. */
+        style?: "single" | "dotted" | "dashed" | "dashSmallGap" | "dotDash" | "double" | "triple" | "thick" | "wave";
+        width?: number;
+        color?: string;
+    } | null;
+    /** The shading's fill, RRGGBB ("D9E2F3"); null: none. */
+    shading?: string | null;
 }
 
 // read.d.ts
@@ -263,6 +423,7 @@ import { type ChangeInfo, type ResolveOptions } from "./changes.js";
 import { type FormatOptions, type TextFormat } from "./formatting.js";
 import { type InsertItem, type InsertItemOptions } from "./inserts.js";
 import { type Changed, type CommentOptions, type NewParagraph, type ReplaceOptions } from "./operations.js";
+import { type PageSetup } from "./pages.js";
 import { type ParagraphFormat } from "./paragraphs.js";
 import { type Block } from "./read.js";
 import { type Result } from "./result.js";
@@ -278,6 +439,13 @@ export interface SessionOptions {
      * others' (23.8). Off by default: an agent's edits are proposals for a person to decide.
      */
     review?: boolean;
+    /**
+     * The session may make what Word cannot track (ADR-0024): the page color, the watermark, the
+     * document's properties and settings. Each is made with tracking off for its one transaction
+     * and listed in the answer (`Changed.untracked`). Off by default: such a change is refused,
+     * as every edit is a change a person accepts or rejects.
+     */
+    untracked?: boolean;
 }
 export interface ReadOptions {
     /** Start at this block (a handle from an earlier read). Default: the first block. */
@@ -311,6 +479,8 @@ export interface Session {
     readonly author: string;
     /** Whether the session reviews changes (`SessionOptions.review`). */
     readonly reviewing: boolean;
+    /** Whether the session makes what Word cannot track (`SessionOptions.untracked`). */
+    readonly untracked: boolean;
     /** The document as it is now, to save or to export (`exportDocx` of `@folijs/docx`). */
     document(): FoliDocument;
     /**
@@ -451,6 +621,14 @@ export interface Session {
      */
     insertItem(handle: string, item: InsertItem, options?: InsertItemOptions): Result<Changed>;
     /**
+     * Changes the page setup of the section `handle`'s block is in (null: every section), tracked
+     * as Word tracks it (`w:sectPrChange`; a removed break as its deleted paragraph mark), and the
+     * document's settings Word cannot track (`mirrorMargins`, `hyphenation`, `defaultTabStop`,
+     * `pageColor`, `watermark`, `properties`), refused unless the session is `untracked`. What
+     * `setup` leaves out stays. All or nothing.
+     */
+    pageSetup(handle: string | null, setup: PageSetup): Result<Changed>;
+    /**
      * Marks the document as it is now, to come back to: `rollback` takes back every edit made
      * since, the session's own and those made through `editor`, as if none had been (no tracked
      * change is left of them, and every handle names the block it named). `release` ends the
@@ -548,12 +726,6 @@ export interface UpdateFieldsOptions {
 }
 
 // tools.d.ts
-/**
- * The tools (ADR-0013): what a model is given to edit a session's document, with the words it
- * reads (names, descriptions, JSON Schemas, the instructions). An app running its own model
- * loop gives it `agentTools(session)`; `@folijs/mcp` serves the same definitions, and its code
- * mode (`run`) gets its methods from them.
- */
 import type { Result } from "./result.js";
 import { type JsonSchema } from "./schema.js";
 import type { Session } from "./session.js";
@@ -622,12 +794,21 @@ export interface ToolDefinition {
     methods: readonly ScriptMethod[];
     /** Only for a session that reviews changes (`SessionOptions.review`, 23.8). */
     review?: true;
+    /**
+     * It makes changes Word cannot track (ADR-0024): `toolsFor` ends its description with what
+     * the session does with them.
+     */
+    untracked?: true;
 }
 /** The tools, in the order a model is given them. */
 export declare const AGENT_TOOLS: readonly ToolDefinition[];
-/** The tools a session is given: the review tool only to one that reviews changes. */
+/**
+ * The tools a session is given: the review tool only to one that reviews changes; a tool making
+ * what Word cannot track says whether the session makes it (`untracked`, ADR-0024).
+ */
 export declare const toolsFor: (session: {
     reviewing: boolean;
+    untracked?: boolean;
 }) => readonly ToolDefinition[];
 /**
  * The tools over one session, for an app that runs its own model loop: give the model
@@ -636,3 +817,6 @@ export declare const toolsFor: (session: {
  * gives the `insert` tool a picture's bytes by path; without it, pictures are refused.
  */
 export declare function agentTools(session: Session, host?: ToolHost): AgentTool[];
+
+// untracked.d.ts
+export {};

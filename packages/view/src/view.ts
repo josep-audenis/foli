@@ -45,6 +45,7 @@ import {
   listBookmarks,
   type Node as ModelNode,
   marksAt,
+  mirrorMargins,
   moveObject,
   type NavigationRequest,
   NodeSelection,
@@ -449,6 +450,25 @@ function sheetOf(settings: DocumentSettings, index: number): Sheet {
     `box-sizing: border-box; width: ${pageSize.width}mm; min-height: ${pageSize.height}mm; ` +
     `padding: ${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;`;
   return { settings, css, index };
+}
+
+const mirroredSheets = new WeakMap<Sheet, Sheet>();
+/**
+ * A page setup with its left and right margins swapped: an even page's where the document mirrors
+ * its margins (42.5; the gutter, inside the left one, goes to the right with it).
+ */
+function mirroredSheet(sheet: Sheet): Sheet {
+  let mirrored = mirroredSheets.get(sheet);
+  if (!mirrored) {
+    const { margins } = sheet.settings;
+    const settings = {
+      ...sheet.settings,
+      margins: { ...margins, left: margins.right, right: margins.left },
+    };
+    mirrored = sheetOf(settings, sheet.index);
+    mirroredSheets.set(sheet, mirrored);
+  }
+  return mirrored;
 }
 
 /** The style each page element was last given (its `cssText` reads back normalized). */
@@ -1739,7 +1759,9 @@ export class EditorView {
       const rules = {
         ...WORD_RULES,
         addSpacing: context.resolver.addsParagraphSpacing,
-        evenAndOddHeaders: context.envelope.settings?.evenAndOddHeaders === true,
+        keepSides:
+          context.envelope.settings?.evenAndOddHeaders === true ||
+          context.envelope.settings?.mirrorMargins === true,
         notes: notes?.flowRules(),
       };
       const flowHeight = contentHeight(this.editor.settings);
@@ -2027,12 +2049,14 @@ export class EditorView {
       return false;
     this.regionsFor = { stories, settings, sections };
     const key = `${regions.key()}|${this.notes?.key() ?? ""}`;
-    // Even and odd headers also decide the blank pages: the flow depends on them.
+    // Even and odd headers and mirrored margins also decide the blank pages: the flow depends
+    // on them.
+    const was = known?.settings as WordSettingsJSON | undefined;
     const changed =
       key !== this.regionsKey ||
       (known?.settings !== settings &&
-        (known?.settings as WordSettingsJSON | undefined)?.evenAndOddHeaders !==
-          settings?.evenAndOddHeaders);
+        (was?.evenAndOddHeaders !== settings?.evenAndOddHeaders ||
+          was?.mirrorMargins !== settings?.mirrorMargins));
     this.regionsKey = key;
     return changed;
   }
@@ -2095,6 +2119,9 @@ export class EditorView {
         element.append(withOwnIds(drawing.content.content.cloneNode(true)));
         own[side] = { element, drawing: drawing.content, section: page.section, id: drawing.id };
       }
+      // Kept ones too: the page's margins may have turned (mirrored, 42.5).
+      for (const region of Object.values(own))
+        regions.between(region.element, page.section, this.mirrored(p));
       return own;
     });
     this.pageMargins = facts.map((page, p) => {
@@ -2117,7 +2144,17 @@ export class EditorView {
 
   /** The page setup page `p` has, or will have once placed. */
   private sheetOfPage(p: number): Sheet {
-    return this.sheets[p] ?? this.sheets[this.sheets.length - 1] ?? this.lastSheet();
+    const sheet = this.sheets[p] ?? this.sheets[this.sheets.length - 1] ?? this.lastSheet();
+    return this.mirrored(p) ? mirroredSheet(sheet) : sheet;
+  }
+
+  /**
+   * Whether page `p` has its margins swapped: an even page, by its number as Word decides it, of
+   * a document that mirrors its margins (42.5).
+   */
+  private mirrored(p: number): boolean {
+    const number = this.facts[p]?.number;
+    return this.paged && number !== undefined && number % 2 === 0 && mirrorMargins(this.state);
   }
 
   /**
@@ -3672,7 +3709,8 @@ export class EditorView {
     const setups = context ? this.sections() : [];
     // Line numbers (32.5): a holder on each page, filled once the pages are laid out.
     const numbered = setups.some((setup) => setup.lineNumbers);
-    this.sheets.forEach((sheet, p) => {
+    this.sheets.forEach((_sheet, p) => {
+      const sheet = this.sheetOfPage(p);
       const page = this.pages[p] as HTMLElement;
       const key = `${sheet.index} ${sheet.css}`;
       if (pageSheets.get(page) !== key) {
@@ -3784,9 +3822,9 @@ export class EditorView {
       const doc = this.host.ownerDocument;
       const shown = lineNumberElements(
         doc,
-        this.sheets.map((sheet, p) => ({
+        this.sheets.map((_sheet, p) => ({
           page: this.pages[p] as HTMLElement,
-          box: pageBox(sheet),
+          box: pageBox(this.sheetOfPage(p)),
           blocks: (byPage.get(p) ?? []).map((item) => {
             const node = this.state.doc.child(item.index);
             return {
@@ -5925,16 +5963,16 @@ export class EditorView {
     const pageElement = (placed as Element | null)?.closest?.(".foli-page") as HTMLElement | null;
     const index = pageElement ? this.pages.indexOf(pageElement) : -1;
     const page = this.pages[index];
-    const sheet = this.sheets[index];
-    if (!page || !sheet) return null;
+    if (!page || !this.sheets[index]) return null;
     const pxPerTwip = PX_PER_TWIP * this.scale();
     const pxPerMm = PX_PER_MM * this.scale();
     const box = page.getBoundingClientRect();
-    const { margins } = sheet.settings;
+    const { margins } = this.sheetOfPage(index).settings;
     const gutter = this.sections()[this.facts[index]?.section ?? -1]?.margins?.gutter ?? 0;
     const geometry: RulerGeometry = {
       pxPerTwip,
       gutter: gutter * pxPerTwip,
+      ...(this.mirrored(index) ? { mirrored: true } : {}),
       page: { index, left: box.left, top: box.top, right: box.right, bottom: box.bottom },
       margins: {
         left: box.left + margins.left * pxPerMm,

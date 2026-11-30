@@ -453,7 +453,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   elsewhere (a header, a footer, a text box) from the paragraph's stretch between line breaks,
   where deleted text in the final view, hidden text and shown field codes count as text whatever
   is shown. Exactly cuts the picture off at its line's top; selected, its outline is cut there
-  too. Only the top and bottom of a drawing's effect extent are read, not its sides.
+  too. Only the top and bottom of a drawing's effect extent are read, not its sides. With At
+  least (or Multiple) beside text, the text sits half the extra leading above the picture's foot
+  (a CSS limit: Word puts the baseline at the foot). A paragraph measured at more than one width
+  (columns of unequal widths) keeps its pictures' alignment from the last width measured; near a
+  floating picture, a line's height changed by that alignment can move where lines break.
 - Pages settle after an edit near a floating picture (checked with one split across two
   pages); a block that might move back and forth between two pages beside a float is not
   tested.
@@ -644,21 +648,41 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
   table styles, shading and header rows set. Columns, merging and splitting cells and column
-  widths are refused: they cannot be recorded as tracked changes, and every edit of a session is
-  one. A table put after an empty paragraph goes before it.
-- Text formatting (23.4): bold, italic, underline, strike, font, size, color, highlight and
-  links, on a paragraph or text in it; not superscript or subscript (core has no command for them
-  yet). `read({ formatting: true })` shows a run's own formatting,
-  not what its style gives; underline is on or off (Word's other underline styles are kept, not
-  set); highlight is one of Word's named colors.
-- Paragraph formatting (23.5): alignment, line spacing as a multiple, space before and after,
-  indentation by half-inch steps (a list level in a list) and bullet or numbered lists of
-  Word's default kinds. Exact line spacing, right and first-line indents, borders, tabs and
-  other list formats are not offered. A paragraph's own properties are what
-  `read({ formatting: true })` shows, not its style's (exact line spacing and right indents are
-  not shown). Numbering paragraphs already in two numbered lists leaves two lists; table cells
-  are apart, each its own list. A paragraph in a locked content control is refused, and so is
-  the call. Left and right are Word's `left` and `right` (not checked in right-to-left text).
+  widths are refused: Word cannot track them, and a session allowing untracked edits does not
+  make them yet (43.5). A table put after an empty paragraph goes before it.
+- Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
+  named paper or a size), equal columns, start, line numbers and page borders, tracked as one
+  `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
+  alignment and note options are not offered, and unequal columns are not scaled when the page
+  changes (the UI scales them). Page borders are a line from the page's edge with one style,
+  width, color and space for the sides given: no art borders, shadow or 3-D, and the borders
+  before are replaced, not merged. A watermark is text sized as Word's Auto or a picture as wide
+  as the first section's text, in every header the pages show; no custom size or scale. Removing
+  a break is a tracked deletion of the paragraph mark that holds it.
+- Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
+  settings (mirrored margins, hyphenation, the default tab stops) are refused unless the session
+  is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
+  one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
+  show it: a reviewer undoes it by hand.
+- Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
+  strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
+  highlight, character spacing, position, language, do-not-check and links, on a paragraph or
+  text in it; Change Case (a tracked deletion and insertion, as Word) and Ctrl+Space's clearing.
+  Not the underline's own color, text effects (outline, shadow, emboss), shading of text or
+  Clear All Formatting (which also takes the paragraph style off: `set_style` does that).
+  `read({ formatting: true })` shows a run's own formatting, not what its style gives;
+  highlight is one of Word's named colors. `case` and `link` go in separate calls.
+- Paragraph formatting (23.5, 43.2): alignment, line spacing as a multiple, exactly or at
+  least, space before and after, indents (half-inch steps, a list level in a list, or left,
+  right and first line or hanging in points), bullet or numbered lists of Word's default kinds,
+  the Line and Page Breaks switches, outline level, tab stops, borders and shading. Borders
+  set the sides given in one line (the others none: a paragraph's own bar border goes too);
+  shading is a solid fill, not a pattern; more than 64 tab stops in a paragraph (Word's limit)
+  are refused; other list formats are not offered. A paragraph's own properties are what
+  `read({ formatting: true })` shows, not its style's. Numbering
+  paragraphs already in two numbered lists leaves two lists; table cells are apart, each its
+  own list. A paragraph in a locked content control is refused, and so is the call. Left and
+  right are Word's `left` and `right` (not checked in right-to-left text).
 - Inserting (23.6): a picture or a horizontal line goes in a paragraph of its own; a page or
   section break at a paragraph's end or start (a section break in the body only, and the
   paragraph splits there as in Word); a footnote or endnote at a paragraph's end or after text in
@@ -968,9 +992,17 @@ Details in the [package README](../packages/docx/README.md).
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
   paragraph marks, which Foli keeps (`markFormat`) but does not set from the dialog.
-- The Layout tab's Margins menu has no Mirrored preset yet (`w:mirrorMargins` is in the model
-  since 42.3, `setMirrorMargins`, but the pages do not mirror the margins: task 42.5) and no
-  Last Custom Setting; Orientation swaps the page's sides but leaves the
+- The Layout tab's Margins menu has no Last Custom Setting and no Office 2003 Default; its
+  presets are Word's inch values in every locale (Word's metric ones differ slightly). Page
+  setup's Multiple pages has Normal and Mirror margins only (no 2 pages per sheet, no Book
+  fold), and no gutter position: a gutter is always drawn inside the left margin (inside on a
+  mirrored even page); Word's gutter at the top (`w:gutterAtTop`, kept in the file's settings)
+  is never drawn. With mirrored margins, on an even page a wrapped floating object (square,
+  tight, through, top and bottom) placed against the page moves with the text, by the inside
+  margin plus the gutter less the outside one, and one behind or in front of text keeps the odd
+  page's place against the page, so one placed against a margin drifts from it by as much;
+  Word places both against the even page's own margins and mirrors inside and outside
+  positions. Orientation swaps the page's sides but leaves the
   margins as they are (Word turns them with the page); Size checks an entry within a millimetre of its paper. Breaks has Remove
   section break, which Word's has not, for the Section menu it replaces in the ribbon.
 - The default unit comes from `navigator.language`, not from the operating system's

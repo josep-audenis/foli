@@ -170,12 +170,12 @@ export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 export { equationText } from "./state/find.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
-export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, noteKindOf, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
+export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, noteKindOf, onBody, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
 export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
-export { htmlLang } from "./state/wordformat.js";
+export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 export { checkProperties, outerShadowOf } from "./v3/document.js";
@@ -1425,6 +1425,12 @@ export interface RulerGeometry {
     pxPerTwip: number;
     /** The width of the section's gutter (px), inside `margins.left`; 0 without one. */
     gutter: number;
+    /**
+     * The page is an even one of a document that mirrors its margins (42.5): its left margin is
+     * the section's right (outside) one and its right margin the left (inside) one, the gutter
+     * inside `margins.right`.
+     */
+    mirrored?: boolean;
     /** The caret's page (its index from 0) and its box. */
     page: {
         index: number;
@@ -2229,7 +2235,7 @@ export { type InsertTextBoxOptions, insertTextBox, selectedTextBox, } from "./te
 export { type ReviewView, setReviewView, setTrackChanges, type TrackState, trackState, trackTransaction, untracked, } from "./track.js";
 export { focusModeOn, pagesSideBySide, setFocusMode, setPagesSideBySide, setViewLayout, type ViewLayout, viewLayout, } from "./views.js";
 export { CommentStep, documentJSON, EnvelopeStep, StoryEditStep, StoryStep, setComments, type WordContext, type WordEnvelope, withEnvelope, wordContext, } from "./word.js";
-export { copiedDefinitions, editsStory, type FittedPaste, fitPaste, fitPastedV2, type WordDefinitions, } from "./wordclip.js";
+export { copiedDefinitions, editsStory, type FittedPaste, fitPaste, fitPastedV2, onBody, type WordDefinitions, } from "./wordclip.js";
 export { autoHyphenation, type BorderPreset, canOutdent, changeCase, changeIndent, clearFormatting, copyFormat, defaultTabStop, fontFamilyAt, fontSizeAt, formatPainterState, formattingMarksShown, HIGHLIGHT_HEX, type LineRule, type ListKind, languageAt, languageScript, lineSpacingAt, mirrorMargins, nextFontSize, noProofAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, pasteFormat, type RunEffects, rulerShown, runFormatAt, runPositionAt, setAutoHyphenation, setCharacterSpacing, setDefaultTabStop, setFontFamily, setFontSize, setIndent, setLanguage, setLineSpacing, setMirrorMargins, setNoProof, setOutlineLevel, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setRulerShown, setRunEffects, setRunPosition, setSpellingShown, setTabStops, setUnderline, setVerticalAlign, spellingShown, stepFontSize, stopFormatPainter, type TabStop, type TextCase, toggleFormattingMarks, toggleRuler, toggleVerticalAlign, UNDERLINE_STYLES, underlineAt, type VerticalAlign, verticalAlignAt, } from "./wordformat.js";
 export { wordKeymap } from "./wordkeys.js";
 
@@ -3348,7 +3354,10 @@ export declare function isHeaderRow(state: EditorState): boolean;
  * ordinary rows. While tracking, a tracked formatting change of each row (`w:trPrChange`).
  */
 export declare const toggleHeaderRow: Command;
-/** The table styles one can pick: the document's, with Word's Table Grid where it lacks it. */
+/**
+ * The table styles one can pick: the document's but Normal Table, with Word's Table Grid where
+ * it lacks it.
+ */
 export declare function tableStyles(state: EditorState): string[];
 /** The name of the style of the table around the selection (null: none, or no table). */
 export declare function tableStyleAt(state: EditorState): string | null;
@@ -3438,7 +3447,10 @@ export interface TableProperties {
     cellMargins: Margins | null | undefined;
     /** Wrap text (not `w:noWrap`). */
     wrapText: boolean | undefined;
-    /** The table's default cell margins (`w:tblCellMar`, else Word's 0.08 inch left and right). */
+    /**
+     * The table's default cell margins, as drawn: the table's `w:tblCellMar` over its style
+     * chain's (the default table style when it has none); none is 0.
+     */
     tableMargins: Required<Margins>;
     /** The grid's width, twips: what a percent of a cell or the table is reckoned against. */
     gridWidth: number;
@@ -3902,7 +3914,7 @@ export declare function wordContext(state: EditorState): WordContext | null;
  */
 import type { Node } from "../model/index.js";
 import { type AbstractNumberingJSON, type CommentJSON, type NumberingInstanceJSON, type ResourceJSON, type StoryJSON, type StyleJSON } from "../v3/document.js";
-import type { EditorState } from "./state.js";
+import type { Command, EditorState } from "./state.js";
 import { type Story, type WordContext, type WordEnvelope } from "./word.js";
 /** What a v3 copy carries beside its content: the definitions the content references. */
 export interface WordDefinitions {
@@ -3926,6 +3938,12 @@ export interface WordDefinitions {
 }
 /** Whether `state` edits a story (a header, a note…): a copy's charts stay there (Phase 40). */
 export declare const editsStory: (state: EditorState) => boolean;
+/**
+ * `command` run on the body of the story `state` edits, or on `state` when it is the body's: a
+ * chain of the body's commands (the section's setup, the document's settings) in one undo step
+ * from an open header too, where each would otherwise run on the body on its own (42.5).
+ */
+export declare const onBody: (command: Command) => Command;
 /** What a paste brings: the content, the envelope it needs, and new notes. */
 export interface FittedPaste {
     doc: Node;
@@ -4146,6 +4164,11 @@ export declare function languageScript(tag: string): "value" | "eastAsia" | "bid
  * script if a screen reader or spell-checker needs it.
  */
 export declare function htmlLang(lang: RunFormat["lang"], text?: string): string | null;
+/**
+ * A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`); the agent checks its argument with it,
+ * through `@folijs/core/internal`.
+ */
+export declare const LANGUAGE_TAG: RegExp;
 /**
  * Marks the selected text (or the text typed next) as written in `tag`: Word's Set Proofing
  * Language. The tag goes where Word writes it for its script (`w:val` for Latin text,

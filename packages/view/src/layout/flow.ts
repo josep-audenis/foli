@@ -170,8 +170,12 @@ export interface FlowRules {
    * `w:doNotUseHTMLParagraphAutoSpacing`, in every compatibility mode).
    */
   addSpacing?: boolean;
-  /** The document has even and odd headers: a section restarting its numbers still keeps sides. */
-  evenAndOddHeaders?: boolean;
+  /**
+   * The document keeps its pages' sides (even and odd headers, or mirrored margins: Word 16): a
+   * section restarting its numbers gets a blank page before it where its first number is not of
+   * the kind the pages have reached, so odd numbers stay on right-hand pages.
+   */
+  keepSides?: boolean;
   /** What goes above footnotes: on a page they start on, and on one they continue on. */
   notes?: { separator: FlowNote; continuation: FlowNote } | undefined;
 }
@@ -561,12 +565,16 @@ export function flowFrom(
       (section.start === "evenPage" && number % 2 === 1);
     // Word's even and odd page sections (its PDFs, every kind, start and page before): a blank
     // page when the number the pages have reached is the wrong kind, unless the section restarts
-    // its numbers in a document without even and odd headers. A restart then takes its start, or
-    // the next number when that is the wrong kind.
-    if (wrongKind(state.number) && (section.pageStart === undefined || rules.evenAndOddHeaders))
+    // its numbers in a document that does not keep sides. A restart then takes its start, or
+    // the next number when that is the wrong kind; keeping sides, after a blank page when that
+    // number is not of the kind the pages reached (a next page section too, 42.5).
+    if (wrongKind(state.number) && (section.pageStart === undefined || rules.keepSides))
       newPage(true);
-    if (section.pageStart !== undefined)
-      state.number = section.pageStart + (wrongKind(section.pageStart) ? 1 : 0);
+    if (section.pageStart !== undefined) {
+      const start = section.pageStart + (wrongKind(section.pageStart) ? 1 : 0);
+      if (rules.keepSides && start % 2 !== state.number % 2) newPage(true);
+      state.number = start;
+    }
     state.sectionPage = state.page;
     return undefined;
   };

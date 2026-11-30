@@ -69,6 +69,49 @@ describe("the tools a client lists", () => {
     await client.close();
   });
 
+  it("make what Word cannot track only with --untracked, and list it (43.3, ADR-0024)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "foli-mcp-"));
+    made.push(root);
+    copyFileSync(new URL("01-mutual-nda.docx", CORPUS), join(root, "01.docx"));
+    const session = async (untracked: boolean) => {
+      const client = await connect(
+        foliServer({ root, version: "0.0.0", author: "Agent", untracked }),
+      );
+      const call = async (tool: string, args: Record<string, unknown> = {}) => {
+        const result = await client.callTool({ name: tool, arguments: args });
+        return {
+          text: (result.content as { text: string }[])[0]?.text ?? "",
+          refused: result.isError === true,
+        };
+      };
+      await call("open", { path: "01.docx" });
+      const described = (await client.listTools()).tools.find((t) => t.name === "page_setup");
+      return { client, call, described: described?.description ?? "" };
+    };
+    const plain = await session(false);
+    expect(plain.described).toMatch(/refuses what Word cannot track/);
+    const refused = await plain.call("page_setup", { pageColor: "FFF2CC" });
+    expect(refused.refused).toBe(true);
+    expect(refused.text).toMatch(/Word cannot track the page color.*--untracked/);
+    // A section's setup is tracked: no option needed, and the document is one to save.
+    const tracked = await plain.call("page_setup", { orientation: "landscape", document: "d1" });
+    expect(tracked).toMatchObject({ refused: false });
+    expect((await plain.call("close")).refused).toBe(true);
+    await plain.client.close();
+
+    const allowed = await session(true);
+    expect(allowed.described).toMatch(/makes what Word cannot track untracked/);
+    const done = await allowed.call("page_setup", {
+      pageColor: "FFF2CC",
+      watermark: { text: "DRAFT" },
+    });
+    expect(done.refused).toBe(false);
+    expect(done.text).toMatch(/Untracked.*the page color, the watermark/);
+    // Unsaved: close refuses until it is saved.
+    expect((await allowed.call("close")).refused).toBe(true);
+    await allowed.client.close();
+  });
+
   it("are these, each described, with a schema the SDK's client takes", async () => {
     const { client } = await opened("01-mutual-nda");
     expect(client.getInstructions()).toBe(INSTRUCTIONS);
@@ -90,6 +133,7 @@ describe("the tools a client lists", () => {
       "format_text",
       "format_paragraph",
       "insert",
+      "page_setup",
       "save",
       "close",
       "list_documents",

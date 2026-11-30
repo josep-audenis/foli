@@ -99,6 +99,12 @@ export interface FoliServerOptions {
      * anyone's. Default false: the model's edits are proposals for a person to decide.
      */
     review?: boolean;
+    /**
+     * Untracked edits (ADR-0024): what Word cannot track (the page color, the watermark, the
+     * document's properties and settings) is made, untracked, and listed in the answer. Default
+     * false: refused, so every edit is a change a person accepts or rejects.
+     */
+    untracked?: boolean;
     version: string;
     log?: (message: string) => void;
 }

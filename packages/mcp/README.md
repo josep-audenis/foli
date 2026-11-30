@@ -17,7 +17,7 @@ Foli's own packages and, for the sandbox of `--code`, QuickJS as WebAssembly (MI
 The server is a program the client starts. It needs Node 20.19 or later.
 
 ```
-foli-mcp [--root <folder>] [--author <name>] [--overwrite] [--code] [--review]
+foli-mcp [--root <folder>] [--author <name>] [--overwrite] [--code] [--review] [--untracked]
 ```
 
 In Claude Code, for the project you are in:
@@ -50,6 +50,11 @@ Clients that are configured with a file take the same command, in the shape most
 - **`--review`**: adds the `review` tool, which lists the documents' tracked changes and
   accepts or rejects them, anyone's, by id or all at once. Off by default: without it, the
   model's edits are proposals a person accepts or rejects in Word.
+- **`--untracked`**: lets the tools make what Word cannot track either: the page color, the
+  watermark, the document's properties and settings (mirrored margins, hyphenation, default
+  tab stops). Each is listed as untracked in the tool's answer, which a review in Word will not
+  show. Off by default: such a change is refused, and every edit is a change a person accepts
+  or rejects ([ADR-0024](https://github.com/josep-audenis/foli/blob/main/docs/decisions/ADR-0024-untracked-agent-edits.md)).
 - **`--code`**: adds the `run` tool, which runs a script the model writes in a sandbox
   ([code mode](#code-mode---code)). Without it the server runs no code it is given.
 
@@ -70,9 +75,10 @@ with a handle (`[b7]`), and edits by handle:
 | `list_controls`, `fill_control`   | A template's content controls: text, lists, dates, check boxes    |
 | `update_fields`                   | Fills merge fields from data; updates dates and references        |
 | `edit_table`                      | Inserts tables; rows in and out, cells' text, style, shading      |
-| `format_text`                     | Bold, italic, font, size, color, highlight, links on text         |
-| `format_paragraph`                | Alignment, spacing, indentation, bullet and numbered lists        |
+| `format_text`                     | Font and Font dialog: effects, spacing, case, language, links     |
+| `format_paragraph`                | Paragraph dialog: spacing, indents, breaks, tabs, borders, lists  |
 | `insert`                          | Pictures (a file under the root), breaks, lines, footnotes        |
+| `page_setup`                      | Margins, size, columns, borders; page color, watermark untracked  |
 | `save`                            | Writes a `.docx`                                                  |
 | `run` (with `--code` only)        | Runs a script the model writes over a document, in a sandbox      |
 | `review` (with `--review` only)   | Lists tracked changes; accepts or rejects them, by id or all      |

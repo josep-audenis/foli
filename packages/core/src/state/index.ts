@@ -446,6 +446,7 @@ export {
   type FittedPaste,
   fitPaste,
   fitPastedV2,
+  onBody,
   type WordDefinitions,
 } from "./wordclip.js";
 export {

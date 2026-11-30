@@ -157,6 +157,49 @@ describe("insertTable", () => {
     valid(editor);
   });
 
+  it("adds Word's Normal Table under Table Grid when the document has none (42.17)", () => {
+    const editor = editorOf([p("abcd")]);
+    select(editor, 3);
+    expect(editor.run(insertTable(2, 2))).toBe(true);
+    const { styles } = editor.getDocument();
+    const normal = styles.find((s) => s.name === "Normal Table");
+    expect(normal).toMatchObject({ id: "TableNormal", type: "table", isDefault: true });
+    expect(normal?.table?.cellMargins?.left).toEqual({ value: 108, type: "dxa" });
+    expect(styles.find((s) => s.name === "Table Grid")?.basedOn).toBe("TableNormal");
+    // The dialog shows what is drawn: Normal Table's 0.19 cm.
+    expect(tablePropertiesAt(editor.state)?.tableMargins).toEqual({
+      top: 0,
+      left: 108,
+      bottom: 0,
+      right: 108,
+    });
+    // Not offered, as in Word's gallery; still set by name.
+    expect(tableStyles(editor.state)).toEqual(["Table Grid"]);
+    expect(editor.run(setTableStyle("Normal Table"))).toBe(true);
+    expect(tableStyleAt(editor.state)).toBe("Normal Table");
+    editor.commands.undo();
+    // A second table adds neither again; one undo step took both styles in.
+    editor.run(insertTable(1, 1));
+    expect(editor.getDocument().styles.filter((s) => s.type === "table")).toHaveLength(2);
+    editor.commands.undo();
+    editor.commands.undo();
+    expect(editor.getDocument().styles.filter((s) => s.type === "table")).toHaveLength(0);
+    valid(editor);
+  });
+
+  it("bases Table Grid on the document's own Normal Table, adding none", () => {
+    const document = documentOf(p("abcd"));
+    document.styles.push({ id: "Plain", type: "table", name: "Normal Table", isDefault: true });
+    const editor = createEditor({ document });
+    select(editor, 3);
+    editor.run(insertTable(1, 1));
+    const tables = editor.getDocument().styles.filter((s) => s.type === "table");
+    expect(tables.map((s) => [s.id, s.basedOn])).toEqual([
+      ["Plain", undefined],
+      ["TableGrid", "Plain"],
+    ]);
+  });
+
   it("puts a paragraph after a table inserted at the end of the last paragraph", () => {
     const editor = editorOf([p("end")]);
     select(editor, 4);
@@ -1051,11 +1094,12 @@ describe("Table Properties (36.3)", () => {
     expect(editor.run(setTableProperties({ indent: -108 }))).toBe(true);
     expect(tableOf(editor)?.attrs?.indent).toEqual({ value: -108, type: "dxa" });
     expect(tablePropertiesAt(editor.state)?.indent).toBe(-108);
+    // No style, no margins of its own: drawn with none, so the dialog says none (42.17).
     expect(tablePropertiesAt(editor.state)?.tableMargins).toEqual({
       top: 0,
-      left: 108,
+      left: 0,
       bottom: 0,
-      right: 108,
+      right: 0,
     });
   });
 

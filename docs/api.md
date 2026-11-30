@@ -361,7 +361,8 @@ Section is a menu button of the same kind: Page setup…, section breaks (next p
 even page, odd page), Remove section break, Column break. Page setup… opens a dialog under the
 toolbar (`.foli-setup-dialog`, `role="dialog"`, "Page setup") for the caret's section: how it
 starts, orientation (swapping width and height), page size and margins in the toolbar's unit
-(`units`, below), columns,
+(`units`, below), Multiple pages (Normal or Mirror margins, 42.5: the left and right margins
+then read Inside and Outside; applied with the rest in one undo step), columns,
 the space between them, a line between them and set widths. Only what changed is applied; a wrong
 value marks its field with an announced message; Apply (Enter), Cancel (Escape).
 
@@ -424,7 +425,9 @@ dialog), `headerRow` (a toggle); `pageSetup`, `controlProperties`, `noteOptions`
 `crossReference` (their dialogs); `paragraphSettings` (Word's Paragraph dialog, the
 launcher of `wordRibbonTabs`' Paragraph groups on Home and Layout, 1.11) and `fontSettings` (the
 Font dialog, the Font group's launcher on Home); Word's Layout tab (1.11): the menus `margins`
-(Normal, Narrow, Moderate, Wide, Custom margins… to Page setup), `orientation` (Portrait,
+(Normal, Narrow, Moderate, Wide, Mirrored, Custom margins… to Page setup; Mirrored sets
+Word's inside 1.25" and outside 1" and mirrors the margins, the others turn that off, each one
+undo step), `orientation` (Portrait,
 Landscape: the page's sides swap), `pageSize` (Letter, Legal, A3, A4, A5, Executive, More paper
 sizes…), `columns` (One, Two, Three, Left, Right, More columns…) and `breaks` (Page, Column,
 Text wrapping, the four section breaks, Remove section break), the page menus' entries checked
@@ -1221,7 +1224,11 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
   `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
   Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
-  or mirrored margins (tasks 42.4, 42.5).
+  (task 42.4). With mirrored margins (42.5) an even page (by its number, as Word decides it)
+  has its left and right margins swapped, the gutter with them, in the editing view,
+  `renderDocument`, print and `exportPdf`; its text is as wide. The pages keep their sides as
+  Word's do: a section restarting its numbers at one of the other kind than the pages reached
+  gets a blank page first (with even and odd headers too).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless
@@ -1828,7 +1835,8 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
 - `view.rulerGeometry()` (31.1; also `editor.storyView.rulerGeometry`, optional there): where a
   ruler's parts are on the screen for the caret, in client px, read when called (it follows
   scrolling and the zoom; `RulerGeometry`): `pxPerTwip`; `gutter` (its width, inside the left
-  margin); `page` (`index` from 0, `left`, `top`, `right`, `bottom`); `margins` (the text area's
+  margin, or the right one when `mirrored`); `mirrored` (42.5: an even page of a document
+  with mirrored margins, whose left margin is the section's right one); `page` (`index` from 0, `left`, `top`, `right`, `bottom`); `margins` (the text area's
   edges as the page's section sets them: the left one after the gutter, the top and bottom ones
   as set even where a taller header or footer pushes the text); `text` (what the caret's
   paragraph lines up in: its column, or its table cell's content); `paragraph` (`left`, the
@@ -2088,7 +2096,7 @@ in any 0.x release.** No DOM and no Node built-ins. Peer dependency: `@folijs/co
 version. Details, the read format and examples: the
 [package README](../packages/agent/README.md).
 
-- `openSession(document, { author, extensions? }): Session`: opens a document (validated and
+- `openSession(document, { author, extensions?, review?, untracked? }): Session`: opens a document (validated and
   migrated as `createEditor` does) with tracking on in `author`'s name. Throws on a document
   that does not validate and on an empty author; no method of a `Session` throws (a
   checkpoint's `rollback` and `release` do, when used twice).
@@ -2123,14 +2131,23 @@ version. Details, the read format and examples: the
   CellText[])` (`{ row, column, text }`), `tableStyles()`, `setTableStyle(table, style | null)`,
   `shadeCells(table, fill | null, ShadeOptions?)` (`{ row?, column? }`), `setHeaderRows(table,
   count)`; a table by its handle or a cell paragraph's, rows and columns as `read` numbers them.
-- Formatting (0.4, 23.4): `formatText(handle, TextFormat, { on?, all? })` (`bold`, `italic`,
-  `underline`, `strike`, `font`, `size` in points, `color` RRGGBB, `highlight` by Word's name,
-  `link`; null gives font, size or color back to the style, takes highlight and link off);
-  `read({ formatting: true })` fills `Block.formatting`.
-- Paragraphs (0.4, 23.5): `formatParagraphs(handles, ParagraphFormat)` (`align` left, center,
-  right or justify; `lineSpacing` a multiple; `spaceBefore`, `spaceAfter` in points; `indent`
-  "more" or "less"; `list` "bullet", "numbered" or null); `Block.formatting` starts with the
-  paragraph's own properties.
+- Formatting (0.4, 23.4, 43.2): `formatText(handle, TextFormat, { on?, all? })` (`bold`,
+  `italic`, `underline` true, false or one of core's `UNDERLINE_STYLES`, `strike`,
+  `doubleStrike`, `caps`, `smallCaps`, `hidden`, `noProof`, `script` "superscript",
+  "subscript" or "baseline", `font`, `size` in points, `color` RRGGBB, `highlight` by Word's
+  name, `spacing` and `position` in points, `language` a BCP 47 tag, `link`, `case` "sentence",
+  "lower", "upper", "title" or "toggle" (a tracked deletion and insertion), `clear` true
+  (Ctrl+Space, first); null gives font, size, color, spacing, position or language back to the
+  style, takes highlight and link off); `read({ formatting: true })` fills `Block.formatting`.
+- Paragraphs (0.4, 23.5, 43.2): `formatParagraphs(handles, ParagraphFormat)` (`align` left,
+  center, right or justify; `lineSpacing` a multiple, `{ exactly }` or `{ atLeast }` points;
+  `spaceBefore`, `spaceAfter` in points; `indent` "more" or "less"; `indentLeft`,
+  `indentRight`, `firstLine` in points (negative: hanging); `list` "bullet", "numbered" or
+  null; `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`, `contextualSpacing`,
+  `suppressLineNumbers`, `noHyphenation`; `outlineLevel` 1 to 9 or null; `tabs` `{ set?: [{
+  position, alignment?, leader? }], clear?: positions | "all" }`; `borders` `{ sides, style?,
+  width?, color? }` or null; `shading` a fill RRGGBB or null); `Block.formatting` starts with
+  the paragraph's own properties.
 - Inserting (0.4, 23.6): `insertItem(handle, InsertItem, { where? })` (`picture` with `data`,
   `alt`, `contentType?`, `width?`, `height?` in points; `pageBreak`; `sectionBreak` with
   `start?`; `horizontalRule`; `footnote` and `endnote` with `text`, `on?`); `imageInfo(bytes)`,
@@ -2146,6 +2163,16 @@ version. Details, the read format and examples: the
 - The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]`; a table's
   line gives its style and header rows (`Block.tableStyle`, `Block.headerRows`); `deleteBlock`
   says whether it was a tracked deletion or one's own insertion removed.
+- Page setup and untracked edits (43.3, ADR-0024): `pageSetup(handle | null, PageSetup)` →
+  `Changed`: the section `handle`'s block is in, or every section (null), tracked as
+  `w:sectPrChange` (`margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`,
+  `pageBorders`, in points; `removeBreak`); and the document's `mirrorMargins`, `hyphenation`,
+  `defaultTabStop`, `pageColor`, `watermark` (`WatermarkSetup`: text, or a picture's bytes),
+  `properties`, which Word cannot track: refused (`refused`) unless the session was opened with
+  `untracked: true` (`session.untracked`), then made with tracking off for their one
+  transaction and named in `Changed.untracked` and its text. `toolsFor(session)` takes
+  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`) ends its
+  description with what the session does with them.
 - Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments
   checked first); `AGENT_TOOLS`: `ToolDefinition[]`, the same over any session
@@ -2156,7 +2183,7 @@ version. Details, the read format and examples: the
 ## `@folijs/mcp`
 
 An MCP server over `@folijs/agent` (Phase 14, ADR-0009). **Unstable: 0.x.** A program first
-(`foli-mcp [--root <folder>] [--author <name>] [--overwrite] [--code] [--review]`, the tools and what it does to
+(`foli-mcp [--root <folder>] [--author <name>] [--overwrite] [--code] [--review] [--untracked]`, the tools and what it does to
 files: the [package README](../packages/mcp/README.md)); Node 20.19+. Its dependencies are
 Foli's packages, at exact versions.
 
@@ -2170,7 +2197,8 @@ Foli's packages, at exact versions.
   `run(args)` returning a `ToolResult` `{ text, isError? }` or a promise of one. Arguments are
   checked against the schema before `run`.
 - `foliServer(options: FoliServerOptions): ServerOptions` (`root`, `overwrite?`, `author?`,
-  `code?`, `review?`, `version`, `log?`): this server's
+  `code?`, `review?`, `untracked?` (43.3: what Word cannot track made and listed, ADR-0024),
+  `version`, `log?`): this server's
   tools over the `.docx` files under `root`. Throws when `root` is not a folder or is a whole
   drive, and on an `author` with nothing writable in it.
 - `PROTOCOL_VERSIONS`, `MAX_MESSAGE_BYTES` (8 MB), `MAX_RESULT_CHARS` (200,000).
