@@ -9,6 +9,7 @@ import {
   outlineItems,
   outlineLevelAt,
 } from "./outline.js";
+import { trackedChanges } from "./review.js";
 import { AllSelection, TextSelection } from "./selection.js";
 import { setOutlineLevel } from "./wordformat.js";
 
@@ -20,8 +21,12 @@ const h = (level: number, text: string): NodeJSON => ({
 const p = (text: string): NodeJSON => ({ type: "paragraph", content: [{ type: "text", text }] });
 
 /** An editor on `blocks`, the caret in the block whose text starts with `at`. */
-function editorAt(blocks: NodeJSON[], at: string) {
-  const editor = createEditor({ document: createDocument({ type: "doc", content: blocks }) });
+function editorAt(blocks: NodeJSON[], at: string, trackChanges = false) {
+  const editor = createEditor({
+    document: createDocument({ type: "doc", content: blocks }),
+    author: "Me",
+    trackChanges,
+  });
   let pos = -1;
   editor.state.doc.forEach((node, offset) => {
     if (pos < 0 && node.textContent.startsWith(at)) pos = offset + 1;
@@ -209,5 +214,53 @@ describe("Outline view (37.5)", () => {
     const sub = editorAt(doc, "A.1");
     expect(sub.run(moveOutlineItem(-1))).toBe(true);
     expect(outline(sub)).toEqual(["1 A", "2 A.1", "- a1 text", "- a text", "1 B", "- b text"]);
+  });
+
+  it("records a move while tracking: Word's moveFrom and moveTo under one name (42.9)", () => {
+    const blocks = [h(1, "A"), p("a"), h(1, "B"), p("b"), h(1, "C")];
+    const editor = editorAt(blocks, "B", true);
+    const before = editor.getDocument().content;
+    expect(editor.run(moveOutlineItem(-1))).toBe(true);
+    const changes = trackedChanges(editor.state.doc);
+    const names = new Set(changes.map((c) => c.move));
+    // Text and paragraph marks, at both ends, one move.
+    expect(names.size).toBe(1);
+    const [name] = names;
+    expect(name).toMatch(/^move\d+$/);
+    expect(changes.map((c) => c.kind).sort()).toEqual([
+      "deletion",
+      "deletion",
+      "insertion",
+      "insertion",
+      "paragraphDeletion",
+      "paragraphDeletion",
+      "paragraphInsertion",
+      "paragraphInsertion",
+    ]);
+    // One undo step.
+    editor.commands.undo();
+    expect(editor.getDocument().content).toEqual(before);
+    editor.commands.redo();
+    // Accepting one end accepts both: the text at the new place only.
+    const accepted = editorAt(blocks, "B", true);
+    accepted.run(moveOutlineItem(-1));
+    accepted.select(2);
+    expect(accepted.commands.acceptChange()).toBe(true);
+    expect(trackedChanges(accepted.state.doc)).toEqual([]);
+    expect(outline(accepted)).toEqual(["1 B", "- b", "1 A", "- a", "1 C"]);
+    // Rejecting: back at the old place.
+    expect(editor.commands.rejectAllChanges()).toBe(true);
+    expect(editor.getDocument().content).toEqual(before);
+  });
+
+  it("moves one's own insertion as it is, recording no move (42.9)", () => {
+    const editor = editorAt([h(1, "A"), p("a"), h(1, "C")], "A", true);
+    editor.select(editor.state.doc.content.size - 1);
+    editor.commands.splitBlock();
+    editor.commands.insertText("new");
+    expect(editor.run(moveOutlineItem(-1))).toBe(true);
+    const changes = trackedChanges(editor.state.doc);
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.every((c) => c.move === null)).toBe(true);
   });
 });
