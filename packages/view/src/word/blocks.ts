@@ -22,6 +22,7 @@ import {
   type RunFormat,
   resolvedCommentIds,
   SYMBOL_BULLETS,
+  textScript,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
 import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
@@ -866,7 +867,7 @@ export function lineHeight(paragraph: ParagraphFormat, run: RunFormat, ratio: nu
  * Run formatting as inline CSS on `element`.
  * @internal
  */
-export function styleRun(element: HTMLElement, run: RunFormat, line: string): void {
+export function styleRun(element: HTMLElement, run: RunFormat, line: string, text?: string): void {
   const { style } = element;
   style.fontFamily = fontStack(latin(run));
   style.fontSize = `${run.size / 2}pt`;
@@ -897,7 +898,7 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
   }
   if (run.characterSpacing) style.letterSpacing = `${run.characterSpacing * PX_PER_TWIP}px`;
   if (run.hidden) style.display = "none";
-  styleLanguage(element, run);
+  styleLanguage(element, run, text);
 }
 
 /**
@@ -918,10 +919,11 @@ export function hyphenate(element: HTMLElement, on: boolean): void {
  * The language of `element`'s text (`lang`, 38.1), so the browser spell-checks and hyphenates
  * it and a screen reader speaks it in it, and `spellcheck="false"` for text not checked. A
  * paragraph takes its style's, not its mark's: the pilcrow's alone are Word's paragraph mark's.
+ * A run's `text` wholly East Asian or complex script takes that script's language (42.8).
  * @internal
  */
-export function styleLanguage(element: HTMLElement, run: RunFormat): void {
-  const lang = domLanguage(run);
+export function styleLanguage(element: HTMLElement, run: RunFormat, text?: string): void {
+  const lang = domLanguage(run, text);
   if (lang) element.lang = lang;
   else element.removeAttribute("lang");
   if (run.noProof) element.setAttribute("spellcheck", "false");
@@ -929,13 +931,14 @@ export function styleLanguage(element: HTMLElement, run: RunFormat): void {
 }
 
 /**
- * The language a run's text is in for the DOM's `lang`: its `w:lang` for Latin text, when it
- * is a BCP 47 tag (not `x-none` or an older file's hexadecimal LCID).
- * shortcut: East Asian and complex-script text take the Latin language too (Foli models no
- * right-to-left runs and picks no script per character); use `eastAsia`/`bidi` when it does.
+ * The language a run's text is in for the DOM's `lang`: its `w:lang` for its script (`w:eastAsia`
+ * or `w:bidi` for text wholly in one, else Latin text's), when it is a BCP 47 tag (not `x-none` or
+ * an older file's hexadecimal LCID).
+ * shortcut: mixed-script text takes the Latin language (no span per character); split runs by
+ * script if a screen reader or spell-checker needs it.
  */
-function domLanguage(run: RunFormat): string | undefined {
-  const tag = run.lang.value;
+function domLanguage(run: RunFormat, text = ""): string | undefined {
+  const tag = (text && run.lang[textScript(text)]) || run.lang.value;
   return tag && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(tag) ? tag : undefined;
 }
 
@@ -1511,7 +1514,7 @@ function renderInline(
     } else continue;
     const run = resolver.run(paragraphRun, marks);
     let element: HTMLElement = doc.createElement("span");
-    styleRun(element, run, lineHeight(paragraph, run, ratio(fontStack(latin(run)))));
+    styleRun(element, run, lineHeight(paragraph, run, ratio(fontStack(latin(run)))), text);
     if (drawn) {
       element.dataset.foliCustom = node.type;
       element.append(drawn);

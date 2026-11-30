@@ -363,6 +363,18 @@ describe("renderBlocks: runs", () => {
     expect(b?.hasAttribute("spellcheck")).toBe(false);
   });
 
+  it("says a run's language for its script when its text is wholly in one (42.8)", () => {
+    const both = mark("lang", { value: "es-ES", eastAsia: "ja-JP", bidi: "he-IL" });
+    const [block] = render([
+      p({}, text("日本語。", [both]), text("שלום!", [both]), text("Hi 日本", [both])),
+    ]);
+    const element = block?.element as HTMLElement;
+    const [japanese, hebrew, mixed] = [...element.querySelectorAll("span")];
+    expect(japanese?.lang).toBe("ja-JP");
+    expect(hebrew?.lang).toBe("he-IL");
+    expect(mixed?.lang).toBe("es-ES");
+  });
+
   it("raises superscripts without growing the line, hides hidden text, shades", () => {
     const sup = runOf([mark("verticalAlign", { value: "superscript" })]);
     expect(sup.style.verticalAlign).toBe("super");

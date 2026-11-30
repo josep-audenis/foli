@@ -862,13 +862,12 @@ Details in the [package README](../packages/docx/README.md).
 - Zoom is CSS `zoom`: a picture's resize handles and a header or footer edited at a zoom other
   than 100% are not checked by hand yet. A device sending page-mode wheel deltas barely zooms.
 - The status bar has no line count, and no proofing icon (Word's book that opens the Editor
-  pane); language names (there and in the Language dialog) are in English, whatever the
-  components' messages. The Language dialog has no Detect language automatically and no Set As
-  Default, and offers 63 languages and the selection's (Word lists every one Windows knows).
-  The status bar and the dialog show Latin text's language (`w:val`) also for East Asian or
-  complex-script text (Word shows the language of the script at the caret), and the dialog
-  cannot take an East Asian or complex-script language off again (pick another of its script).
-  HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
+  pane). The Language dialog has no Detect language automatically and no Set As Default, and
+  offers 63 languages and the selection's (Word lists every one Windows knows). A language is
+  set where Word writes it for its script, so the dialog cannot take an East Asian or
+  complex-script language off again (pick another of its script). The editor's `lang` for text
+  mixing scripts in one run (formatted alike) is Latin text's: a run wholly East Asian or
+  complex script says its own (42.8). HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
   each move.
 - Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
   grammar, no custom dictionary of the document. Chromium checks text in the languages the user
