@@ -129,12 +129,20 @@ export function graphicAttrs(drawing: XmlElement, context: GraphicContext): Json
     const part = partOf(ref && plainR(ref, "id"), /\/chart$/, context);
     const root = part?.root;
     if (!part || !root || root.ns !== CHART || root.local !== "chartSpace") return undefined;
-    let chart = memo(context, part.name, () => chartOf(root, context));
-    // Past what a chart, or the whole package, may hold: its placeholder (its title).
+    const placeholder = (from: Json): Json => ({
+      type: "other",
+      series: [],
+      ...(from.title ? { title: from.title } : {}),
+    });
+    // Past what a chart may hold: its placeholder (its title), kept instead of what was read.
+    let chart = memo(context, part.name, () => {
+      const got = chartOf(root, context);
+      return cellsOf(got) > CHART_CELLS ? placeholder(got) : got;
+    });
+    // Past what the package's charts may hold together: placeholders too.
     const budget = read.get(context.pkg) as { cells: number };
     const cells = cellsOf(chart);
-    if (cells > CHART_CELLS || budget.cells + cells > PACKAGE_CELLS)
-      chart = { type: "other", series: [], ...(chart.title ? { title: chart.title } : {}) };
+    if (budget.cells + cells > PACKAGE_CELLS) chart = placeholder(chart);
     else budget.cells += cells;
     drawn = { kind: "chart", chart };
   } else if (uri === DIAGRAM) {
@@ -193,6 +201,9 @@ function points<T>(cache: XmlElement | undefined, read: (v: string) => T): (T | 
   if (!cache || !pts.length) return [];
   const count = Math.min(integer(val(c(cache, "ptCount"))) ?? 0, MAX_POINTS);
   const out: (T | null)[] = Array.from({ length: count }, () => null);
+  // Up to the last point the cache holds (a count past it adds nothing drawn).
+  const last = Math.max(...pts.map((pt) => integer(plain(pt, "idx")) ?? -1));
+  out.length = Math.min(out.length, last + 1);
   for (const pt of pts) {
     const idx = integer(plain(pt, "idx"));
     const v = c(pt, "v");

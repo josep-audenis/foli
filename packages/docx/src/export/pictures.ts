@@ -140,6 +140,12 @@ export class Media {
   readonly #claimed = new Set<number>();
   /** The chart and diagram relationships graphics written so far name, by part (Phase 40). */
   readonly graphicParts = new Set<string>();
+
+  /** Forgets part `name`'s graphics: it is about to be written again (a shared header). */
+  forgetGraphics(name: string): void {
+    for (const key of this.graphicParts)
+      if (key.startsWith(`${name}|`)) this.graphicParts.delete(key);
+  }
   #nextId: number;
   /** Whether story `id` is as the original package has it (set by the export). */
   unchangedStory: (id: string) => boolean = () => false;

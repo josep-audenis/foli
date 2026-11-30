@@ -677,6 +677,8 @@ async function intoPackage(
     const name = existing?.name ?? freePart(story.kind, (n) => !!pkg.part(n) || newNames.has(n));
     const { o, ns } = existing ? originalOf(existing.name) : { o: undefined, ns: namespaces };
     const partRels = ownRelationships(name, !!existing);
+    // A part two relationships share is written for each: its graphics are not copies.
+    media.forgetGraphics(name);
     const inner = blocksXml(story.content.content ?? [], contextFor(ns, partRels, media, name));
     const text = checkedPart(name, wrapPart(o, root, ns, inner));
     // Two relationships can share a part: both stories must then say the same.

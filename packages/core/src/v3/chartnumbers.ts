@@ -13,7 +13,9 @@ function pieces(section: string): Piece[] {
     if (m[1] !== undefined) out.push({ text: m[1] });
     else if (m[2] !== undefined) out.push({ text: m[2] });
     else if (m[3] !== undefined) out.push({ code: m[3] });
-    // `[Red]`, `[>100]`, `[$-409]`: colors, conditions and locales, not shown.
+    // Elapsed time (`[h]`, `[mm]`): its token; colors, conditions and locales (`[Red]`, `[>100]`,
+    // `[$-409]`) are not shown.
+    else if (/^\[(h+|m+|s+)\]$/i.test(m[0])) out.push({ code: m[0].slice(1, -1) });
   }
   return out;
 }
@@ -32,9 +34,19 @@ function locale(lang: string | undefined): string {
  * `value` as a number format code (Excel's) shows it, for the codes charts use: General, fixed
  * decimals (`0.0`), thousands (`#,##0`, a trailing comma dividing by a thousand), percent
  * (`0%`), dates and times (`m/d/yyyy`, `mmm-yy`, `h:mm`), quoted text, and the sections for
- * negative numbers and zero. Others as General. `lang` gives the decimal and group separators.
+ * negative numbers and zero. Others (scientific `0.00E+00`, fractions) as General. `lang` gives
+ * the decimal and group separators. Never throws: what a code cannot show is shown as General.
  */
 export function formatChartNumber(value: number, code: string, lang?: string): string {
+  try {
+    return formatted(value, code, lang);
+  } catch {
+    return Number.isFinite(value) ? general(value, "en-US") : String(value);
+  }
+}
+
+function formatted(value: number, code: string, lang?: string): string {
+  if (!Number.isFinite(value)) return String(value);
   const sections = code.split(";");
   const negative = value < 0 && sections.length > 1;
   const zero = value === 0 && sections.length > 2;
@@ -42,14 +54,17 @@ export function formatChartNumber(value: number, code: string, lang?: string): s
   const bare = parts.map((p) => ("code" in p ? p.code : "")).join("");
   const abs = negative ? -value : value;
   const tag = locale(lang);
+  // Scientific notation and fractions: shown as General.
+  if (/E[+-]|\?\/|#\//i.test(bare)) return general(value, tag);
   if (/General/i.test(bare) || !bare.trim()) {
     const shown = /General/i.test(bare) ? general(value, tag) : "";
     return parts.map((p) => ("code" in p ? p.code.replace(/General/i, shown) : p.text)).join("");
   }
-  if (/[dmyhs]/i.test(bare.replace(/E[+-]/gi, ""))) return formatDate(abs, parts);
+  if (/[dmyhs]/i.test(bare)) return formatDate(abs, parts, tag);
   const fixed = /0(?:\.(0+))?/.exec(bare) ?? /#(?:\.(#+))?/.exec(bare);
   if (!fixed) return general(value, tag);
-  const decimals = fixed[1]?.length ?? 0;
+  // Intl takes 100 at most; a chart shows no more than 20.
+  const decimals = Math.min(fixed[1]?.length ?? 0, 20);
   const percent = bare.includes("%");
   const grouped = /[#0],[#0]/.test(bare);
   // Commas after the last placeholder: thousands, millions…
@@ -106,17 +121,24 @@ const FULL = [
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** An Excel date serial (1900 system) in a date code's tokens; quoted text as it is. */
-function formatDate(serial: number, parts: Piece[]): string {
+function formatDate(serial: number, parts: Piece[], tag: string): string {
   const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86_400_000));
+  if (!Number.isFinite(date.getTime())) return general(serial, tag);
+  // A 12-hour clock when the code says AM/PM or A/P.
+  const twelve = parts.some((p) => "code" in p && /AM\/PM|A\/P/i.test(p.code));
   const y = date.getUTCFullYear();
   const m = date.getUTCMonth();
   const d = date.getUTCDate();
   const two = (n: number) => String(n).padStart(2, "0");
   let afterHour = false;
-  const token = (t: string): string => {
+  const hours = date.getUTCHours();
+  const token = (t: string, at: number, code: string): string => {
     const lower = t.toLowerCase();
-    // `m` after an hour (or before seconds) is minutes.
-    if ((lower === "m" || lower === "mm") && afterHour) {
+    if (lower === "am/pm") return hours < 12 ? "AM" : "PM";
+    if (lower === "a/p") return hours < 12 ? "A" : "P";
+    // `m` after an hour, or before seconds, is minutes.
+    const beforeSeconds = /^[^a-z]*s/i.test(code.slice(at + t.length));
+    if ((lower === "m" || lower === "mm") && (afterHour || beforeSeconds)) {
       afterHour = false;
       return lower === "mm" ? two(date.getUTCMinutes()) : String(date.getUTCMinutes());
     }
@@ -144,7 +166,10 @@ function formatDate(serial: number, parts: Piece[]): string {
       case "hh":
       case "h":
         afterHour = true;
-        return lower === "hh" ? two(date.getUTCHours()) : String(date.getUTCHours());
+        {
+          const shown = twelve ? ((hours + 11) % 12) + 1 : hours;
+          return lower === "hh" ? two(shown) : String(shown);
+        }
       case "ss":
         return two(date.getUTCSeconds());
       default:
@@ -154,7 +179,7 @@ function formatDate(serial: number, parts: Piece[]): string {
   return parts
     .map((p) =>
       "code" in p
-        ? p.code.replace(/yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s/gi, token)
+        ? p.code.replace(/AM\/PM|A\/P|yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s/gi, token)
         : p.text,
     )
     .join("");

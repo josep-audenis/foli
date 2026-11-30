@@ -35,6 +35,20 @@ describe("numbers as a chart shows them (Phase 40)", () => {
     expect(formatChartNumber(1.5e-7, "General")).toBe("1.5E-07");
   });
 
+  it("shows 12-hour times, minutes before seconds and elapsed hours, scientific codes as General", () => {
+    expect(formatChartNumber(0.75, "h:mm AM/PM")).toBe("6:00 PM");
+    expect(formatChartNumber(0.25 + 90 / 86_400, "mm:ss")).toBe("01:30");
+    expect(formatChartNumber(0.5, "[h]:mm")).toBe("12:00");
+    expect(formatChartNumber(1234, "0.00E+00")).toBe("1234");
+  });
+
+  it("never throws, whatever the code or the value", () => {
+    expect(formatChartNumber(1.5, `0.${"0".repeat(150)}`)).toMatch(/^1\.50{19}$/);
+    expect(formatChartNumber(1e300, "ddd")).toBe("1E+300");
+    expect(formatChartNumber(1e300, "dddd mmm d")).toBe("1E+300");
+    expect(formatChartNumber(Number.NaN, "0")).toBe("NaN");
+  });
+
   it("takes any language tag without throwing", () => {
     for (const lang of ["a", "12345", "root", "x-none", "en-US"])
       expect(formatChartNumber(1.5, "General", lang)).toMatch(/^1[.,]5$/);
