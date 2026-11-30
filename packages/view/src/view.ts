@@ -4976,7 +4976,8 @@ export class EditorView {
    * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
    * table layout with no widths (each column between its widest word and its text unwrapped,
    * cell margins included, within the text width: Word's algorithm, near enough), then read as
-   * `drawnColumns` reads a table. Null when it is not drawn.
+   * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
+   * breaks them and the table takes the text width. Null when it is not drawn.
    */
   private fitColumns(pos: number): number[] | null {
     const table = this.state.doc.nodeAt(pos);
@@ -4989,8 +4990,19 @@ export class EditorView {
     const body = element?.querySelector(":scope > tbody");
     if (!element || !body) return null;
     for (const part of wrappers.slice(1))
-      for (const tr of part.querySelectorAll(`:scope > table > tbody > tr:not([${REPEATED_ATTR}])`))
-        body.append(tr.cloneNode(true));
+      for (const tr of part.querySelectorAll(
+        `:scope > table > tbody > tr:not([${REPEATED_ATTR}])`,
+      )) {
+        // A row split across pages: its cells' lines on this page join the row's cells.
+        const row = body.querySelector(
+          `:scope > tr[data-foli-row="${tr.getAttribute("data-foli-row")}"]`,
+        );
+        if (!row) body.append(tr.cloneNode(true));
+        else
+          [...tr.children].forEach((td, i) => {
+            row.children[i]?.append(...[...td.childNodes].map((n) => n.cloneNode(true)));
+          });
+      }
     element.querySelector(":scope > colgroup")?.remove();
     element.style.width = "";
     element.style.tableLayout = "auto";
@@ -4998,11 +5010,22 @@ export class EditorView {
     Object.assign(copy.style, { height: "0", overflow: "hidden", visibility: "hidden" });
     const pending = this.observer.takeRecords();
     first.after(copy);
-    const columns = drawnColumns(frame, copy, this.scale());
-    copy.remove();
-    this.observer.takeRecords();
-    if (pending.length) this.onMutations(pending);
-    return columns ?? null;
+    try {
+      const box = copy.getBoundingClientRect();
+      const drawn = element.getBoundingClientRect();
+      if (drawn.right > box.right + 1) {
+        // Wider than the text: Word breaks the long words; the table is the text's width.
+        // (Paragraphs set their own `break-word`, which keeps a word whole in the layout.)
+        for (const own of copy.querySelectorAll<HTMLElement>('[style*="overflow-wrap"]'))
+          own.style.overflowWrap = "anywhere";
+        element.style.width = `${(box.right - drawn.left) / this.scale()}px`;
+      }
+      return drawnColumns(frame, copy, this.scale()) ?? null;
+    } finally {
+      copy.remove();
+      this.observer.takeRecords();
+      if (pending.length) this.onMutations(pending);
+    }
   }
 
   /** The pointer over a table border or its corner shows that it can be dragged. */

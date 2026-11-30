@@ -1259,13 +1259,15 @@ export function autoFitTable(
         }),
       );
     }
-    const fitted =
-      widths?.length === grid.length && widths.every((w) => Number.isFinite(w) && w > 0)
-        ? {
-            grid: widths.map((w) => Math.min(Math.max(Math.round(w), MIN_COLUMN), MAX_TWIPS)),
-            gridExt: null,
-          }
-        : {};
+    let fitted = {};
+    if (widths?.length === grid.length && widths.every((w) => Number.isFinite(w) && w > 0)) {
+      const next = widths.map((w) => Math.min(Math.max(Math.round(w), MIN_COLUMN), MAX_TWIPS));
+      // What the 0.1 inch columns gained comes from the widest, so the table keeps its width.
+      const widest = next.indexOf(Math.max(...next));
+      const over = sum(next) - sum(widths.map((w) => Math.min(Math.round(w), MAX_TWIPS)));
+      next[widest] = Math.max((next[widest] as number) - over, MIN_COLUMN);
+      fitted = { grid: next, gridExt: null };
+    }
     return rebuilt(
       state,
       dispatch,

@@ -235,9 +235,10 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   or text box's. Cell spacing is drawn as none.
 - AutoFit Contents (36.4, 42.11) fits the columns to their text as the browsers' automatic
   table layout measures it (within about a point of Word's per column), once: they do not follow
-  later typing until it is run again (Word refits an autofit table as its text changes). A nested
-  table's columns, and any table's without a view (`autoFitTable("contents")` alone), are not
-  fitted: Word fits them when it opens the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
+  later typing until it is run again (Word refits an autofit table as its text changes). A word
+  wider than the page breaks anywhere, where Word breaks it at the cell's edge. The columns of a
+  nested table, of a table in a header, footer, note or text box, and of any table without a
+  view (`autoFitTable("contents")` alone) are not fitted: Word fits them when it opens the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
   corner handle scales the rows drawn on its page only. Row borders and the corner are dragged
   with a mouse, not by touch or from the keyboard (Table Properties sets the same), on top-level
   tables of the body; Distribute Rows measures those, and a table in a header, footer, note or

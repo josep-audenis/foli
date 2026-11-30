@@ -838,7 +838,8 @@ export declare class EditorView {
      * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
      * table layout with no widths (each column between its widest word and its text unwrapped,
      * cell margins included, within the text width: Word's algorithm, near enough), then read as
-     * `drawnColumns` reads a table. Null when it is not drawn.
+     * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
+     * breaks them and the table takes the text width. Null when it is not drawn.
      */
     private fitColumns;
     /** The pointer over a table border or its corner shows that it can be dragged. */

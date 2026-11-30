@@ -1129,8 +1129,9 @@ describe("AutoFit, Distribute, row heights and the table's size (36.4)", () => {
     select(editor, inside(editor, "r0c0"));
     expect(editor.run(autoFitTable("contents", [2500.4, 50]))).toBe(true);
     const t = tableOf(editor);
-    // Each column 0.1 inch at least, as everywhere; the cells keep no width, as Word writes.
-    expect(t?.attrs?.grid).toEqual([2500, 144]);
+    // Each column 0.1 inch at least, as everywhere, taken from the widest (the table's width
+    // stays); the cells keep no width, as Word writes.
+    expect(t?.attrs?.grid).toEqual([2406, 144]);
     expect(t?.attrs?.width).toEqual({ value: 0, type: "auto" });
     expect(t?.content?.[0]?.content?.[0]?.attrs?.width).toEqual({ value: 0, type: "auto" });
     expect(() => valid(editor)).not.toThrow();
