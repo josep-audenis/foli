@@ -362,7 +362,7 @@ ${" ".repeat(start.length)}  formatting: ${block.formatting}`
   return blocks.map(line).join("\n");
 }
 
-/** What a run's own marks make it, in words; empty for none. */
+/** The on/off run marks' names in a read. */
 const EFFECT_NAMES: Record<string, string> = {
   doubleStrike: "double strike",
   caps: "all caps",
@@ -371,6 +371,7 @@ const EFFECT_NAMES: Record<string, string> = {
   noProof: "no proofing",
 };
 
+/** What a run's own marks make it, in words; empty for none. */
 function described(marks: readonly Mark[]): string[] {
   const out: string[] = [];
   for (const mark of marks) {

@@ -215,16 +215,14 @@ export interface ParagraphFormat {
     /** Borders on these sides (the others none), in a style, width in points and color; null: none. */
     borders?: {
         sides: ("top" | "bottom" | "left" | "right" | "between")[];
-        style?: (typeof BORDER_STYLES)[number];
+        /** Word's line styles, as its Borders and Shading dialog lists them. */
+        style?: "single" | "dotted" | "dashed" | "dashSmallGap" | "dotDash" | "double" | "triple" | "thick" | "wave";
         width?: number;
         color?: string;
     } | null;
     /** The shading's fill, RRGGBB ("D9E2F3"); null: none. */
     shading?: string | null;
 }
-/** Word's line styles for borders, as its Borders and Shading dialog lists them. */
-declare const BORDER_STYLES: readonly ["single", "dotted", "dashed", "dashSmallGap", "dotDash", "double", "triple", "thick", "wave"];
-export {};
 
 // read.d.ts
 /** A block as an agent reads it: the document as it would be with every change accepted. */

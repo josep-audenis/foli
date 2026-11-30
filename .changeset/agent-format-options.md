@@ -1,6 +1,7 @@
 ---
 "@folijs/agent": minor
 "@folijs/mcp": minor
+"@folijs/core": patch
 ---
 
 `format_text` and `format_paragraph` take the Font and Paragraph dialogs' options, each a tracked

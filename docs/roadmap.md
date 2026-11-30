@@ -5796,8 +5796,9 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   in one line, as the Borders and Shading dialog writes it), `setParagraphShading` (a clear
   fill). Exported as `w:rPrChange`/`w:pPrChange` (checked in the agent and MCP tests, and in
   `mcp:e2e`'s 04 task, which `agent-roundtrip.mjs` mirrors). `read` `formatting` names them
-  all. Cost: 14 tools, 5,542 description characters, 16,557 with schemas (`format_text` about
-  2,460 of them, `format_paragraph` 3,270).
+  all. A paragraph past 64 tab stops (Word's limit) is refused before any change. Cost: 14
+  tools, 5,333 description characters, 16,348 with schemas (`format_text` about 2,340 of them,
+  `format_paragraph` 3,170).
 - [ ] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
   section) `margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`, `pageBorders`,
   `removeBreak`, tracked (`w:sectPrChange`); the document's `mirrorMargins` (42.5),

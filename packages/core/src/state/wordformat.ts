@@ -1568,8 +1568,11 @@ function lastLetter(text: string, end: number): string | undefined {
   return undefined;
 }
 
-/** A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`). */
-const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,7}$/;
+/**
+ * A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`); the agent checks its argument with it,
+ * through `@folijs/core/internal`.
+ */
+export const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,7}$/;
 
 /**
  * Marks the selected text (or the text typed next) as written in `tag`: Word's Set Proofing

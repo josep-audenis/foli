@@ -5,6 +5,8 @@
  * mode (`run`) gets its methods from them.
  */
 import { UNDERLINE_STYLES } from "@folijs/core";
+import { CASES, SCRIPTS } from "./formatting.js";
+import { BORDER_STYLES, SIDES, TAB_ALIGNMENTS, TAB_LEADERS } from "./paragraphs.js";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 import type { Session } from "./session.js";
@@ -638,7 +640,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_text",
     description:
-      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: bold, italic, underline (or a style: double, thick, dotted…), strike, doubleStrike, caps, smallCaps, hidden, noProof (true or false), script (superscript, subscript, baseline), font (a name), size (points), color (RRGGBB), highlight (a Word highlight color by name: yellow, green…), spacing (points between characters, negative condenses), position (points raised, negative lowers), language (a tag: en-GB), link (an address; null takes a link off), case (sentence, lower, upper, title, toggle: the text deleted and inserted again), clear (true: its own formatting off first); null gives font, size, color, spacing, position or language back to the style. read with formatting shows what text has now. Returns the block as it reads now.",
+      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: true or false for bold, italic, strike, doubleStrike, caps, smallCaps, hidden, noProof; underline true, false or a style; font (a name), size (points), color (RRGGBB), highlight (a Word highlight color: yellow…), spacing (points between characters, negative condenses), position (points raised, negative lowers), language (a tag: en-GB), link (an address; null takes it off), script, case (the text deleted and inserted again), clear (own formatting off, first); null gives font, size, color, spacing, position or language back to the style. read with formatting shows what text has now. Returns the block as it reads now.",
     inputSchema: args(
       {
         handle: HANDLE,
@@ -657,11 +659,11 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             smallCaps: { type: "boolean" },
             hidden: { type: "boolean" },
             noProof: { type: "boolean" },
-            script: { type: "string", enum: ["superscript", "subscript", "baseline"] },
+            script: { type: "string", enum: SCRIPTS },
             spacing: { anyOf: [{ type: "number" }, { type: "null" }] },
             position: { anyOf: [{ type: "number" }, { type: "null" }] },
             language: { anyOf: [{ type: "string" }, { type: "null" }] },
-            case: { type: "string", enum: ["sentence", "lower", "upper", "title", "toggle"] },
+            case: { type: "string", enum: CASES },
             clear: { type: "boolean", enum: [true] },
             font: { anyOf: [{ type: "string" }, { type: "null" }] },
             size: { anyOf: [{ type: "number" }, { type: "null" }] },
@@ -698,7 +700,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_paragraph",
     description:
-      "Formats paragraphs, as tracked formatting changes: handles, one or several (paragraphs next to each other become one list). format says what to change, the rest stays: align (left, center, right, justify), lineSpacing (a multiple: 1, 1.15, 1.5, 2; or { exactly } or { atLeast } points), spaceBefore and spaceAfter (points), indent (more or less: half an inch, or a list level), indentLeft, indentRight, firstLine (points; firstLine negative hangs), list (bullet, numbered; null takes the numbering off), keepWithNext, keepLines, widowControl, pageBreakBefore, contextualSpacing, suppressLineNumbers, noHyphenation (true or false), outlineLevel (1 to 9; null: body text), tabs ({ set: [{ position, alignment, leader }], clear: [positions] or all }, points), borders ({ sides, style, width, color }; null: none), shading (a fill, RRGGBB; null: none); null gives spacing or an indent back to the style. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
+      "Formats paragraphs, as tracked formatting changes: handles, one or several (paragraphs next to each other become one list). format says what to change, the rest stays: align, lineSpacing (a multiple: 1, 1.15, 2; or { exactly } or { atLeast } points), spaceBefore, spaceAfter, indentLeft, indentRight, firstLine (points; negative hangs), indent (more or less: half an inch, or a list level), list (null: no numbering), true or false for keepWithNext, keepLines, widowControl, pageBreakBefore, contextualSpacing, suppressLineNumbers, noHyphenation; outlineLevel (1 to 9; null: body text), tabs (stops to set, positions to clear or all; points), borders (the sides drawn, the others none; width in points; null: none), shading (a fill, RRGGBB; null: none); null gives spacing or an indent back to the style. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
     inputSchema: args(
       {
         handles: {
@@ -748,14 +750,8 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
                     type: "object",
                     properties: {
                       position: { type: "number" },
-                      alignment: {
-                        type: "string",
-                        enum: ["left", "center", "right", "decimal", "bar"],
-                      },
-                      leader: {
-                        type: "string",
-                        enum: ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"],
-                      },
+                      alignment: { type: "string", enum: TAB_ALIGNMENTS },
+                      leader: { type: "string", enum: TAB_LEADERS },
                     },
                     required: ["position"],
                     additionalProperties: false,
@@ -775,27 +771,8 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
                 {
                   type: "object",
                   properties: {
-                    sides: {
-                      type: "array",
-                      items: {
-                        type: "string",
-                        enum: ["top", "bottom", "left", "right", "between"],
-                      },
-                    },
-                    style: {
-                      type: "string",
-                      enum: [
-                        "single",
-                        "dotted",
-                        "dashed",
-                        "dashSmallGap",
-                        "dotDash",
-                        "double",
-                        "triple",
-                        "thick",
-                        "wave",
-                      ],
-                    },
+                    sides: { type: "array", items: { type: "string", enum: SIDES } },
+                    style: { type: "string", enum: BORDER_STYLES },
                     width: { type: "number" },
                     color: { type: "string" },
                   },

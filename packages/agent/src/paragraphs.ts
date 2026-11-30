@@ -24,6 +24,7 @@ import {
   toggleList,
   wrapInList,
 } from "@folijs/core";
+import { wordContext } from "@folijs/core/internal";
 import {
   type Changed,
   type Context,
@@ -79,7 +80,17 @@ export interface ParagraphFormat {
   /** Borders on these sides (the others none), in a style, width in points and color; null: none. */
   borders?: {
     sides: ("top" | "bottom" | "left" | "right" | "between")[];
-    style?: (typeof BORDER_STYLES)[number];
+    /** Word's line styles, as its Borders and Shading dialog lists them. */
+    style?:
+      | "single"
+      | "dotted"
+      | "dashed"
+      | "dashSmallGap"
+      | "dotDash"
+      | "double"
+      | "triple"
+      | "thick"
+      | "wave";
     width?: number;
     color?: string;
   } | null;
@@ -87,8 +98,10 @@ export interface ParagraphFormat {
   shading?: string | null;
 }
 
-/** Word's line styles for borders, as its Borders and Shading dialog lists them. */
-const BORDER_STYLES = [
+/** @internal The schema's values of `borders.style`. */
+export const BORDER_STYLES: readonly NonNullable<
+  NonNullable<ParagraphFormat["borders"]>["style"]
+>[] = [
   "single",
   "dotted",
   "dashed",
@@ -99,9 +112,12 @@ const BORDER_STYLES = [
   "thick",
   "wave",
 ] as const;
-const SIDES = ["top", "bottom", "left", "right", "between"];
-const TAB_ALIGNMENTS = ["left", "center", "right", "decimal", "bar"];
-const TAB_LEADERS = ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"];
+/** @internal The schema's values of `borders.sides`. */
+export const SIDES = ["top", "bottom", "left", "right", "between"];
+/** @internal The schema's values of a tab stop's `alignment`. */
+export const TAB_ALIGNMENTS = ["left", "center", "right", "decimal", "bar"];
+/** @internal The schema's values of a tab stop's `leader`. */
+export const TAB_LEADERS = ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"];
 /** format_paragraph's names for core's paragraph flags. */
 const FLAGS: Record<string, keyof ParagraphFlags> = {
   keepWithNext: "keepNext",
@@ -154,7 +170,13 @@ function wrongParts(f: Record<string, unknown>): string | null {
   }
   if (f.tabs !== undefined) {
     const t = f.tabs;
-    if (!isObject(t) || Object.keys(t).some((k) => k !== "set" && k !== "clear")) return TABS;
+    if (
+      !isObject(t) ||
+      !Object.keys(t).length ||
+      Object.keys(t).some((k) => k !== "set" && k !== "clear")
+    )
+      return TABS;
+    if (Array.isArray(t.set) && t.set.length > MAX_TABS) return TOO_MANY_TABS;
     if (
       t.set !== undefined &&
       !(
@@ -195,6 +217,9 @@ function wrongParts(f: Record<string, unknown>): string | null {
   }
   return null;
 }
+/** Word's limit of tab stops in a paragraph (core's `setTabStops` takes no more). */
+const MAX_TABS = 64;
+const TOO_MANY_TABS = `A paragraph would have more than ${MAX_TABS} tab stops (Word's limit), its own stops counted: nothing was changed.`;
 const LINE =
   'lineSpacing is a multiple of single spacing (1, 1.15, 1.5, 2; at least 0.25), { "exactly": points } or { "atLeast": points }, or null.';
 const TABS =
@@ -258,6 +283,24 @@ function indentOf(format: ParagraphFormat): Parameters<typeof setIndent>[0] | nu
   return Object.keys(out).length ? out : null;
 }
 
+/** Whether a paragraph would get more tab stops than Word takes, counted as `setTabStops` does. */
+function tooManyTabs(
+  context: Context,
+  targets: readonly { node: Node }[],
+  tabs: NonNullable<ParagraphFormat["tabs"]>,
+): boolean {
+  const resolver = wordContext(context.editor.state)?.resolver;
+  const twips = (pt: number) => Math.round(pt * 20);
+  return targets.some(({ node }) => {
+    const shown =
+      tabs.clear === "all" ? [] : (resolver?.paragraph(node.attrs).paragraph.tabs ?? []);
+    const stops = new Set(shown.map((t) => t.position));
+    if (Array.isArray(tabs.clear)) for (const pt of tabs.clear) stops.delete(twips(pt));
+    for (const s of tabs.set ?? []) stops.add(twips(s.position));
+    return stops.size > MAX_TABS;
+  });
+}
+
 /** The borders `format` gives, as Word's Borders and Shading dialog writes them. */
 function bordersOf(borders: ParagraphFormat["borders"]): ParagraphBorders | null {
   if (!borders) return null;
@@ -318,6 +361,9 @@ export function formatParagraphs(
       );
     targets.push(target);
   }
+  // Before any change: core's setTabStops does nothing past the limit, which would leave the rest.
+  if (format.tabs && tooManyTabs(context, targets, format.tabs))
+    return refuse("refused", TOO_MANY_TABS);
   const before = editor.state.doc;
   // No step here moves positions: each run as it comes.
   const was = new Map(targets.map((t) => [t.pos, t.node]));

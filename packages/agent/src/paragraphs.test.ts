@@ -205,11 +205,35 @@ describe("the Paragraph dialog's options (43.2)", () => {
       { outlineLevel: 10 },
       { tabs: { set: [{ position: 72, alignment: "middle" }] } },
       { tabs: { clear: "some" } },
+      { tabs: {} },
       { borders: { sides: [] } },
       { borders: { sides: ["top"], style: "zigzag" } },
       { borders: { sides: ["top"], width: 20 } },
       { shading: "yellow" },
     ])
       expect(session.formatParagraphs(x, format as never).ok).toBe(false);
+  });
+
+  it("refuses more than 64 tab stops in a paragraph (Word's limit), its own counted, changing nothing", () => {
+    const session = open("a", "b");
+    const [a, b] = handles(session) as [string, string];
+    const stops = (n: number, from = 0) =>
+      Array.from({ length: n }, (_, i) => ({ position: (from + i + 1) * 6 }));
+    const many = session.formatParagraphs(a, { tabs: { set: stops(10_000) } });
+    expect(many.ok || many.message).toMatch(/more than 64 tab stops/);
+    expect(session.formatParagraphs(b, { tabs: { set: stops(60) } }).ok).toBe(true);
+    const before = session.editor.state.doc;
+    const refused = session.formatParagraphs([a, b], {
+      align: "center",
+      tabs: { set: stops(10, 60) },
+    });
+    expect(refused.ok || refused.message).toMatch(/more than 64 tab stops.*nothing was changed/);
+    expect(session.editor.state.doc).toBe(before);
+    // Clearing first makes room: the count is what the paragraph ends with.
+    expect(session.formatParagraphs(b, { tabs: { clear: "all", set: stops(10, 60) } }).ok).toBe(
+      true,
+    );
+    expect(session.formatParagraphs(b, { tabs: { clear: "all", set: stops(64) } }).ok).toBe(true);
+    expect(session.formatParagraphs(b, { tabs: { clear: "all", set: stops(65) } }).ok).toBe(false);
   });
 });

@@ -30,6 +30,7 @@ import {
   toggleMark,
   UNDERLINE_STYLES,
 } from "@folijs/core";
+import { LANGUAGE_TAG } from "@folijs/core/internal";
 import { type Changed, type Context, changed, paragraphAt, placesIn, quote } from "./operations.js";
 import { type Result, refuse } from "./result.js";
 
@@ -80,8 +81,10 @@ export interface FormatOptions {
 
 const TOGGLES = ["bold", "italic", "underline", "strike"] as const;
 const EFFECTS = ["doubleStrike", "caps", "smallCaps", "hidden"] as const;
-const CASES = ["sentence", "lower", "upper", "title", "toggle"];
-const SCRIPTS = ["superscript", "subscript", "baseline"];
+/** @internal `case`'s values, for the tool's schema. */
+export const CASES = ["sentence", "lower", "upper", "title", "toggle"];
+/** @internal `script`'s values, for the tool's schema. */
+export const SCRIPTS = ["superscript", "subscript", "baseline"];
 const KEYS = new Set<string>([
   ...TOGGLES,
   ...EFFECTS,
@@ -99,8 +102,6 @@ const KEYS = new Set<string>([
   "noProof",
 ]);
 const HIGHLIGHTS = Object.keys(HIGHLIGHT_HEX);
-/** As core's setLanguage takes a tag. */
-const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,7}$/;
 const points = (v: unknown) => v === null || (typeof v === "number" && v >= -1584 && v <= 1584);
 
 /** Why `format` cannot be applied as given, or null. */

@@ -654,8 +654,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   right and first line or hanging in points), bullet or numbered lists of Word's default kinds,
   the Line and Page Breaks switches, outline level, tab stops, borders and shading. Borders
   set the sides given in one line (the others none: a paragraph's own bar border goes too);
-  shading is a solid fill, not a pattern; other list formats are not offered. A paragraph's
-  own properties are what `read({ formatting: true })` shows, not its style's. Numbering
+  shading is a solid fill, not a pattern; more than 64 tab stops in a paragraph (Word's limit)
+  are refused; other list formats are not offered. A paragraph's own properties are what `read({ formatting: true })` shows, not its style's. Numbering
   paragraphs already in two numbered lists leaves two lists; table cells are apart, each its
   own list. A paragraph in a locked content control is refused, and so is the call. Left and
   right are Word's `left` and `right` (not checked in right-to-left text).
