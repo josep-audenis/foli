@@ -112,8 +112,11 @@ async function reviewAt(page: Page, width: number) {
 }
 const stateOf = (page: Page) =>
   toolbar(page).evaluate((bar) => ({
-    // A collapsed group's button (39.6) is not an item, and not one of the large buttons.
-    large: bar.querySelectorAll(".foli-toolbar-large:not(.foli-toolbar-collapse)").length,
+    // A collapsed group's button (39.6) is not an item, and not one of the large buttons; its
+    // panel shows the group as it is (large buttons in it are not the row's).
+    large: [...bar.querySelectorAll(".foli-toolbar-large:not(.foli-toolbar-collapse)")].filter(
+      (b) => !b.closest(".foli-toolbar-collapsed-panel"),
+    ).length,
     more: bar.querySelector(".foli-toolbar-more-panel") !== null,
     items: bar.querySelectorAll(
       ".foli-toolbar-button:not(.foli-toolbar-more, .foli-toolbar-collapse), .foli-toolbar-select",

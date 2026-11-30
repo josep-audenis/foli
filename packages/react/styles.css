@@ -811,6 +811,8 @@
   top: 100%;
   inset-inline-start: 0;
   z-index: 10;
+  /* The group as wide as in the row (the toolbar moves it back inside its width). */
+  width: max-content;
   margin-top: 2px;
   padding: 4px 8px;
   border: 1px solid var(--foli-border-color);
@@ -820,6 +822,11 @@
 }
 .foli-toolbar-collapsed-panel[hidden] {
   display: none;
+}
+/* A menu of an item in it opens toward the panel's start, as in the More panel. */
+.foli-toolbar-collapsed-panel .foli-menu {
+  left: auto;
+  inset-inline-end: 0;
 }
 
 /* A group with a caption (`ToolbarGroup`): its items in a row, the caption under them. */
@@ -2301,7 +2308,8 @@
     .foli-find-panel,
     .foli-style-gallery-list,
     .foli-shape-gallery-menu,
-    .foli-toolbar-more-panel
+    .foli-toolbar-more-panel,
+    .foli-toolbar-collapsed-panel
   ) {
   z-index: 950;
 }

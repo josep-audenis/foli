@@ -4215,18 +4215,30 @@ export function FoliToolbar({
   // Still too wide with every large button small: Word's groups become one button that opens
   // them (39.6), this many of the captioned groups of two items or more, from the end of the row.
   const [folds, setFolds] = useState(0);
+  // Groups of two items or more with one wider than an icon: a group of icons alone (Undo and
+  // Redo) is about as narrow as its button would be, and Word does not fold it.
   const collapsible = useMemo(
     () =>
-      groups.flatMap((group, g) =>
-        group.label !== undefined && group.items.filter((i) => i !== group.launcher).length > 1
-          ? [g]
-          : [],
-      ),
+      groups.flatMap((group, g) => {
+        const items = group.items.filter((i) => i !== group.launcher);
+        const wide = items.some(
+          (i) =>
+            i.size === "large" ||
+            i.size === "medium" ||
+            i.select !== undefined ||
+            i.render !== undefined ||
+            i.icon === undefined,
+        );
+        return group.label !== undefined && items.length > 1 && wide ? [g] : [];
+      }),
     [groups],
   );
-  const collapsedGroups = new Set(collapsible.slice(collapsible.length - folds));
-  /** While measuring: the row's width before the last group collapsed, and whether to stop. */
-  const collapsing = useRef<{ from: number | null; done: boolean }>({ from: null, done: false });
+  /** Groups whose button did not narrow the row: left open, the ones before them still tried. */
+  const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
+  const foldable = collapsible.filter((g) => !skipped.has(g));
+  const collapsedGroups = new Set(foldable.slice(foldable.length - folds));
+  /** While measuring: the row's width before the last group collapsed. */
+  const collapsing = useRef<{ from: number | null }>({ from: null });
   /** Each group's first item, by group. */
   const groupStarts = useMemo(() => {
     let at = 0;
@@ -4271,7 +4283,8 @@ export function FoliToolbar({
     setSmall(0);
     shrinking.current = { from: null, done: false };
     setFolds(0);
-    collapsing.current = { from: null, done: false };
+    setSkipped(new Set());
+    collapsing.current = { from: null };
     setOpenGroup(null);
     setFit(null);
   }, [overflowing, groups, panelShown]);
@@ -4300,19 +4313,16 @@ export function FoliToolbar({
       setSmall(small + 1);
       return;
     }
-    // Then a group at a time becomes its button, kept so only if that narrowed the row.
+    // Then a group at a time becomes its button, kept so only if that narrowed the row (else
+    // skipped, and the one before it tried).
     const beforeCollapse = collapsing.current.from;
     collapsing.current.from = null;
     if (beforeCollapse !== null && element.scrollWidth >= beforeCollapse - 0.5) {
-      collapsing.current.done = true;
+      setSkipped(new Set([...skipped, foldable[foldable.length - folds] as number]));
       setFolds(folds - 1);
       return;
     }
-    if (
-      !collapsing.current.done &&
-      folds < collapsible.length &&
-      element.scrollWidth - more > element.clientWidth + 0.5
-    ) {
+    if (folds < foldable.length && element.scrollWidth - more > element.clientWidth + 0.5) {
       collapsing.current.from = element.scrollWidth;
       setFolds(folds + 1);
       return;
@@ -4347,7 +4357,7 @@ export function FoliToolbar({
       more: (moreButton.current?.getBoundingClientRect().width ?? 0) + 4,
     };
     setFit(fitNow(element));
-  }, [overflowing, fit, groups, small, folds]);
+  }, [overflowing, fit, groups, small, folds, skipped]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fitNow` reads refs only.
   useEffect(() => {
     const element = bar.current;
@@ -4367,8 +4377,7 @@ export function FoliToolbar({
         was !== null &&
         ((width > was && (smallNow > 0 || folded > 0)) ||
           (width < was &&
-            ((smallNow < large && !shrinking.current.done) ||
-              (folded < folding && !collapsing.current.done)) &&
+            ((smallNow < large && !shrinking.current.done) || folded < folding) &&
             next !== null &&
             next < measured.current.ends.length))
       ) {
@@ -4376,7 +4385,8 @@ export function FoliToolbar({
         setSmall(0);
         shrinking.current = { from: null, done: false };
         setFolds(0);
-        collapsing.current = { from: null, done: false };
+        setSkipped(new Set());
+        collapsing.current = { from: null };
         setOpenGroup(null);
         setFit(null);
         return;
@@ -4390,7 +4400,7 @@ export function FoliToolbar({
   shrinkNow.current = {
     large: largeGroups.length,
     small,
-    collapsible: collapsible.length,
+    collapsible: foldable.length,
     folds,
   };
   /** Whether group `g` is drawn as its button now: collapsed and in the row (not under More). */
@@ -4416,6 +4426,37 @@ export function FoliToolbar({
   });
   /** Each collapsed group's box (its button and its panel), by group. */
   const groupBoxes = useRef<(HTMLDivElement | null)[]>([]);
+  /** Opens collapsed group `g`, the focus on its first item. */
+  const openFolded = (g: number) => {
+    const first = groupStarts[g] as number;
+    focusNext.current = first;
+    setActive(first);
+    setMoreOpen(false);
+    setOpenGroup(g);
+  };
+  // An open group's panel stays in the toolbar's width: moved back from its end (the groups that
+  // fold are the row's last), as wide as the toolbar at most.
+  useIsomorphicLayoutEffect(() => {
+    const panel =
+      openGroup === null
+        ? null
+        : groupBoxes.current[openGroup]?.querySelector<HTMLElement>(
+            ".foli-toolbar-collapsed-panel",
+          );
+    const row = bar.current;
+    if (!panel || !row) return;
+    const edge = row.getBoundingClientRect();
+    panel.style.maxWidth = `${edge.width}px`;
+    panel.style.translate = "";
+    const box = panel.getBoundingClientRect();
+    const shift =
+      box.right > edge.right
+        ? Math.max(edge.right - box.right, edge.left - box.left)
+        : box.left < edge.left
+          ? edge.left - box.left
+          : 0;
+    if (shift) panel.style.translate = `${shift}px 0`;
+  }, [openGroup]);
   const inMore = overflowing && firstInMore < items.length;
   // The panel closes with a press outside it (a click in it keeps the document's focus, so
   // there is no blur to hear), and when nothing is in it any more.
@@ -4444,12 +4485,17 @@ export function FoliToolbar({
     focusNext.current = null;
   }, [moreOpen, openGroup]);
   // The tab stop stays on the toolbar when items are taken away, and out of a closed panel.
+  /** Whether item `i` can take the focus now: not in a closed panel (More's, a group's). */
+  const reachable = (i: number) =>
+    (i < firstInMore || moreOpen || !inMore) && (!folded(groupOf(i)) || openGroup === groupOf(i));
+  // Else the first that can (with every group folded, More holds the rest), else the first.
   const active =
-    focused < items.length &&
-    (focused < firstInMore || moreOpen || !inMore) &&
-    (!folded(groupOf(focused)) || openGroup === groupOf(focused))
+    focused < items.length && reachable(focused)
       ? focused
-      : 0;
+      : Math.max(
+          0,
+          items.findIndex((_item, i) => reachable(i)),
+        );
   /** The focus back to a dialog's button: to More when the button is in the closed panel. */
   const giveBack = (element: HTMLElement | null | undefined) => {
     if (element?.closest<HTMLElement>(".foli-ribbon-panel")?.hidden) {
@@ -5221,7 +5267,7 @@ export function FoliToolbar({
           ]
         : itemTips.flatMap((tip, i) => place(buttons.current[i], tip)),
     );
-  }, [tips, tab?.key, floating, items, fit, small]);
+  }, [tips, tab?.key, floating, items, fit, small, folds, openGroup]);
   // With tabs, a ribbon: the tab list and the selected tab's panel, which holds the toolbar.
   const panel = (bar: ReactNode) =>
     tabs && tab ? (
@@ -5350,9 +5396,26 @@ export function FoliToolbar({
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const count = items.length;
     const right = rightStep(event.currentTarget);
+    // From a collapsed group's button (39.6): ArrowDown opens it on its first item; the other
+    // arrows go past the group, from the button's place in the row.
+    const button = (event.target as Element).closest?.<HTMLElement>(".foli-toolbar-collapse");
+    const from = button ? Number(button.dataset.group) : null;
+    if (from !== null && event.key === "ArrowDown") {
+      event.preventDefault();
+      openFolded(from);
+      return;
+    }
+    const step = (delta: number) => {
+      const start = from === null ? active : (groupStarts[from] as number);
+      const base =
+        from === null || delta < 0
+          ? start
+          : start + (groups[from] as { items: readonly unknown[] }).items.length - 1;
+      return (base + delta + count) % count;
+    };
     const moves: Record<string, number> = {
-      ArrowRight: (active + right + count) % count,
-      ArrowLeft: (active - right + count) % count,
+      ArrowRight: step(right),
+      ArrowLeft: step(-right),
       Home: 0,
       End: count - 1,
     };
@@ -5390,6 +5453,7 @@ export function FoliToolbar({
     if (inMore && next >= firstInMore && !moreOpen) {
       // Into the panel: it opens, then the item takes the focus.
       focusNext.current = next;
+      setOpenGroup(null);
       setMoreOpen(true);
       return;
     }
@@ -5477,7 +5541,8 @@ export function FoliToolbar({
                     const i = index++;
                     const state = states[i];
                     const launcher = item === group.launcher;
-                    const drawn = smallGroups.has(g) ? undefined : item.size;
+                    // Small to fit the row; a collapsed group's panel shows it as it is (Word's).
+                    const drawn = smallGroups.has(g) && !folded(g) ? undefined : item.size;
                     const large = drawn === "large";
                     const medium = drawn === "medium" && item.icon !== undefined;
                     // Inserting a picture needs the app's upload; editing a selected one does not.
@@ -5841,10 +5906,16 @@ export function FoliToolbar({
                             className="foli-toolbar-button foli-toolbar-large foli-toolbar-collapse"
                             aria-expanded={openGroup === g}
                             aria-controls={`${id}-group-${g}`}
-                            // The items are reached with the arrow keys: this is the pointer's way.
+                            data-group={g}
+                            // The items are reached with the arrow keys: this is the pointer's way
+                            // (and the focus's after Escape in the group).
                             tabIndex={-1}
                             onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => setOpenGroup((open) => (open === g ? null : g))}
+                            onClick={(event) => {
+                              // Enter or Space: open, the focus on its first item (Word's).
+                              if (event.detail === 0 && openGroup !== g) openFolded(g);
+                              else setOpenGroup((open) => (open === g ? null : g));
+                            }}
                           >
                             {icon !== undefined && (
                               <span className="foli-toolbar-large-icon" aria-hidden="true">

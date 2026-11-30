@@ -96,3 +96,27 @@ test("a collapsed group opens under its button, with the pointer and the arrow k
   await expect(button).toHaveCount(0);
   await expect(toolbar.getByRole("group", { name, exact: true })).toBeVisible();
 });
+
+test("narrow, the ribbon keeps a tab stop that shows, and an open group stays on the page (39.6)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 900 });
+  await open(page, "");
+  await page.getByRole("tab", { name: "Home" }).focus();
+  await page.keyboard.press("Tab");
+  const focused = page.locator(".foli-ribbon :focus");
+  await expect(focused).toBeVisible();
+  await expect(focused).not.toHaveClass(/foli-ribbon-collapse/);
+  for (const button of await page.locator(".foli-toolbar-collapse").all()) {
+    await button.click();
+    const panel = page.locator(".foli-toolbar-collapsed-panel:not([hidden])");
+    const box = await panel.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(600);
+    // The group as it is in the row: wider than its button.
+    expect(box?.width ?? 0).toBeGreaterThan((await button.boundingBox())?.width ?? 0);
+    await button.click();
+    await expect(panel).toHaveCount(0);
+  }
+});

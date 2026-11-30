@@ -394,17 +394,21 @@ describe("wordRibbonTabs", () => {
 
   describe('with overflow="menu" in a row too narrow', () => {
     // jsdom lays nothing out: the row's widths are given, from its large buttons.
-    const widths = (scroll: (large: number) => number) => {
+    const widths = (scroll: (large: number, folds: number) => number) => {
       const bar = (e: Element) => e.classList.contains("foli-toolbar");
-      // Large and medium buttons, which drawn small save room.
+      // Large and medium buttons, which drawn small save room (not in a collapsed group's
+      // panel), and collapsed groups' buttons (39.6).
+      const inRow = (e: Element, selector: string) =>
+        [...e.querySelectorAll(selector)].filter((b) => !b.closest(".foli-toolbar-collapsed-panel"))
+          .length;
       const large = (e: Element) =>
-        e.querySelectorAll(".foli-toolbar-large, .foli-toolbar-medium").length;
+        inRow(e, ".foli-toolbar-large:not(.foli-toolbar-collapse), .foli-toolbar-medium");
       const scrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, "scrollWidth");
       const clientWidth = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth");
       Object.defineProperty(Element.prototype, "scrollWidth", {
         configurable: true,
         get(this: Element) {
-          return bar(this) ? scroll(large(this)) : 0;
+          return bar(this) ? scroll(large(this), inRow(this, ".foli-toolbar-collapse")) : 0;
         },
       });
       Object.defineProperty(Element.prototype, "clientWidth", {
@@ -479,6 +483,44 @@ describe("wordRibbonTabs", () => {
       const m = container.querySelector(".foli-toolbar-m") as HTMLElement;
       expect(m.classList.contains("foli-toolbar-medium")).toBe(false);
       expect(m.getAttribute("aria-label")).toBe("m");
+    });
+
+    it("then folds the last group into a button that opens it, the keys going through (39.6)", () => {
+      // Small buttons save 40 px each, a folded group 100: both groups small, then Two folded.
+      widths((large, folds) => 500 + 40 * large - 100 * folds);
+      const editor = createEditor({ document: word });
+      const { container } = render(<FoliToolbar editor={editor} tabs={tabs} overflow="menu" />);
+      const fold = screen.getByRole("button", { name: "Two" });
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      const panel = container.querySelector(".foli-toolbar-collapsed-panel") as HTMLElement;
+      expect(panel.hidden).toBe(true);
+      // The tab stop is on an item that shows.
+      const a = screen.getByRole("button", { name: "A" });
+      expect(a.tabIndex).toBe(0);
+      // The arrows go into the group (it opens) and Escape closes it, the focus on its button.
+      a.focus();
+      fireEvent.keyDown(a, { key: "ArrowRight" });
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "B" }));
+      // In it, the group's own sizes (large).
+      expect(screen.getByRole("button", { name: "B" }).classList).toContain("foli-toolbar-large");
+      fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(fold);
+      // From its button: ArrowDown opens it on its first item, ArrowRight goes past it.
+      fireEvent.keyDown(fold, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "B" }));
+      fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+      fireEvent.keyDown(fold, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(a);
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("keeps a group open when folding it does not narrow the row", () => {
+      widths((large) => 500 + 40 * large);
+      const editor = createEditor({ document: word });
+      const { container } = render(<FoliToolbar editor={editor} tabs={tabs} overflow="menu" />);
+      expect(container.querySelector(".foli-toolbar-collapse")).toBeNull();
     });
 
     it("keeps them large when drawing them small does not narrow the row", () => {
