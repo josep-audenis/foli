@@ -173,6 +173,11 @@ describe("insertTable", () => {
       bottom: 0,
       right: 108,
     });
+    // Not offered, as in Word's gallery; still set by name.
+    expect(tableStyles(editor.state)).toEqual(["Table Grid"]);
+    expect(editor.run(setTableStyle("Normal Table"))).toBe(true);
+    expect(tableStyleAt(editor.state)).toBe("Normal Table");
+    editor.commands.undo();
     // A second table adds neither again; one undo step took both styles in.
     editor.run(insertTable(1, 1));
     expect(editor.getDocument().styles.filter((s) => s.type === "table")).toHaveLength(2);

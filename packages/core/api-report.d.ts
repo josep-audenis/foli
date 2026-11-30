@@ -3354,7 +3354,10 @@ export declare function isHeaderRow(state: EditorState): boolean;
  * ordinary rows. While tracking, a tracked formatting change of each row (`w:trPrChange`).
  */
 export declare const toggleHeaderRow: Command;
-/** The table styles one can pick: the document's, with Word's Table Grid where it lacks it. */
+/**
+ * The table styles one can pick: the document's but Normal Table, with Word's Table Grid where
+ * it lacks it.
+ */
 export declare function tableStyles(state: EditorState): string[];
 /** The name of the style of the table around the selection (null: none, or no table). */
 export declare function tableStyleAt(state: EditorState): string | null;
@@ -3444,7 +3447,10 @@ export interface TableProperties {
     cellMargins: Margins | null | undefined;
     /** Wrap text (not `w:noWrap`). */
     wrapText: boolean | undefined;
-    /** The table's default cell margins (`w:tblCellMar`, else Word's 0.08 inch left and right). */
+    /**
+     * The table's default cell margins, as drawn: the table's `w:tblCellMar` over its style
+     * chain's (the default table style when it has none); none is 0.
+     */
     tableMargins: Required<Margins>;
     /** The grid's width, twips: what a percent of a cell or the table is reckoned against. */
     gridWidth: number;
