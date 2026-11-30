@@ -125,8 +125,43 @@ describe("layoutTabs", () => {
     plain.p.remove();
     const dots = paragraph("2880:right:dot", 30, "7");
     layoutTabs([dots.p], 720);
-    expect(dots.tab.style.backgroundImage).toContain("radial-gradient");
-    expect(dots.tab.style.backgroundRepeat).toBe("repeat-x");
+    // Drawn as text by a rule of the document's (no DOM text of its own).
+    expect(dots.tab.getAttribute("data-foli-leader")).toBe("dot");
+    expect(dots.tab.textContent).toBe("	");
+    expect(dots.tab.getAttribute("data-foli-leader-text")).toMatch(/^\.{5,}$/);
+    expect(document.head.querySelector("style[data-foli-leaders]")?.textContent).toContain(
+      "[data-foli-leader]::before{content:attr(data-foli-leader-text)",
+    );
+  });
+
+  it("lays a paragraph out a tab at a time when a widened tab moves text to another line", () => {
+    const p = document.createElement("p");
+    p.setAttribute(STOPS_ATTR, "");
+    const [first, second] = [0, 1].map(() => {
+      const tab = document.createElement("span");
+      tab.setAttribute(TAB_ATTR, "");
+      tab.textContent = "\t";
+      return tab;
+    }) as [HTMLElement, HTMLElement];
+    p.append("a", first, "b", second, "c");
+    document.body.append(p);
+    vi.spyOn(p, "getBoundingClientRect").mockReturnValue(rect(0, 100));
+    const width = (tab: HTMLElement) => Number.parseFloat(tab.style.width) || 0;
+    vi.spyOn(first, "getClientRects").mockImplementation(
+      () => [rect(6, 6 + width(first))] as unknown as DOMRectList,
+    );
+    // Past 90 px the second tab wraps: the next line, at its start.
+    vi.spyOn(second, "getClientRects").mockImplementation(() => {
+      const left = 12 + width(first);
+      const at = left > 90 ? { ...rect(0, width(second)), top: 20, bottom: 40 } : rect(left);
+      return [at] as unknown as DOMRectList;
+    });
+    p.setAttribute(STOPS_ATTR, "1440:left:none");
+    layoutTabs([p], 720);
+    expect(width(first)).toBeCloseTo(90);
+    // On its own line, from its start: the paragraph's stop again (worked out along the first
+    // line it would have gone to a default stop past 102 px).
+    expect(width(second)).toBeCloseTo(96);
   });
 
   it("leaves a tab not laid out (or not in a paragraph) as it is", () => {

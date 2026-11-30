@@ -319,11 +319,15 @@ describe("Tabs dialog", () => {
     fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
     expect(screen.getByRole("alert").textContent).toBe("Check this value: Default tab stops.");
     fireEvent.change(field("Default tab stops"), { target: { value: "1.25 cm" } });
+    // A stop set too: OK is one undo step.
+    fireEvent.change(field("Tab stop position"), { target: { value: "2" } });
     fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(defaultTabStop(editor.state)).toBe(709);
+    expect(editor.state.doc.child(0).attrs.tabs).toEqual([{ position: 2880, kind: "left" }]);
     editor.run(undo);
     expect(defaultTabStop(editor.state)).toBe(720);
+    expect(editor.state.doc.child(0).attrs.tabs).toBeNull();
   });
 });
 

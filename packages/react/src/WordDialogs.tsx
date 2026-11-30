@@ -1219,16 +1219,21 @@ export function TabsDialog({
     const stopsChanged = toSet.length > 0 || cleared.length > 0 || clearAll;
     if (!stopsChanged && every === null) return onClose(false);
     const pt = (twips: number) => twips / 20;
-    const command = setTabStops({
-      set: toSet.map((s) => ({
-        position: pt(s.position),
-        alignment: s.alignment,
-        leader: s.leader,
-      })),
-      clear: clearAll ? "all" : cleared.map(pt),
-    });
-    const applied = stopsChanged && editor.run(command);
-    onClose((every !== null && editor.run(setDefaultTabStop(every))) || applied);
+    const commands = [];
+    if (stopsChanged)
+      commands.push(
+        setTabStops({
+          set: toSet.map((s) => ({
+            position: pt(s.position),
+            alignment: s.alignment,
+            leader: s.leader,
+          })),
+          clear: clearAll ? "all" : cleared.map(pt),
+        }),
+      );
+    if (every !== null) commands.push(setDefaultTabStop(every));
+    // One undo step, as Word's OK.
+    onClose(editor.run(chainCommands(commands)));
   };
 
   const picked = at;

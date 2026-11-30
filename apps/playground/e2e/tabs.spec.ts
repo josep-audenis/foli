@@ -91,14 +91,22 @@ test("text after a tab is at its left, centre, right, decimal or default stop", 
   near((await place(page, 4, "Default"))?.left, 720 * PX);
   // After a list-like number, the hanging indent's stop: the left indent.
   near((await place(page, 5, "Hanging"))?.left, 1440 * PX);
-  // The right stop's dots are drawn in its gap.
-  const leader = await page.evaluate(
-    () =>
-      document
-        .querySelectorAll<HTMLElement>("section.foli-page [data-foli-tabs]")[2]
-        ?.querySelector<HTMLElement>("[data-foli-tab]")?.style.backgroundImage ?? "",
-  );
-  expect(leader).toContain("radial-gradient");
+  // The right stop's dots are text in its gap, generated (not the document's).
+  const leader = await page.evaluate(() => {
+    const tab = document
+      .querySelectorAll<HTMLElement>("section.foli-page [data-foli-tabs]")[2]
+      ?.querySelector<HTMLElement>("[data-foli-tab]") as HTMLElement;
+    const before = getComputedStyle(tab, "::before");
+    return {
+      content: before.content,
+      width: Number.parseFloat(before.width),
+      tab: tab.getBoundingClientRect().width,
+      text: tab.textContent,
+    };
+  });
+  expect(leader.content).toContain("....");
+  expect(Math.abs(leader.width - leader.tab)).toBeLessThan(1);
+  expect(leader.text).toBe("\t");
 });
 
 test("the caret moves over a tab; typing beside it keeps the text at the stop", async ({

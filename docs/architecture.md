@@ -1023,10 +1023,15 @@ its hanging indent) in `data-foli-tabs` and draws bar tabs as backgrounds. Once 
 out in their width, before anything measures their lines, `layoutTabs` makes each tab an inline
 block as wide as the gap to its stop (`nextStop`: the paragraph's stops, the hanging indent on
 the first line, then the default stops every `settings.defaultTabStop`, from the paragraph's
-left edge): one round per tab of a paragraph, each round reading every paragraph's next tab and
-the text after it (for right, center and decimal stops) and then writing the widths, so a
-document costs as many layouts as its paragraph with the most tabs has tabs. Leaders are
-backgrounds at the font's baseline (measured once per family). The editing view runs it on the
+left edge). A pass reads every tab where it is laid out now and the text after it (for right,
+center and decimal stops), works the widths out along each line (the text between two tabs is
+as wide whatever their widths; a word past the line's end starts the next line, a tab past it
+ends its line), writes them all and reads them back; a paragraph goes on from its first tab not
+where it was worked out, or not worked out (a wrap with a break in it), on the next pass, so a
+document costs about as many layouts as a paragraph's tabs wrap over lines, usually one besides
+the one its measuring needs. Leaders are the characters of `data-foli-leader-text` (as many as
+fill the gap), drawn by a stylesheet rule as an inline block in the tab, clipped at its start:
+text in the run's font, also in a PDF. The editing view runs it on the
 blocks it draws or measures again (and again on those split over pages), `renderDocument` on
 each section's measuring column, headers, footers and notes on their drawings; the view also
 steps the caret across a tab's edge (`crossTab`: Firefox stops twice there).

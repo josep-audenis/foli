@@ -957,14 +957,16 @@ Details in the [package README](../packages/docx/README.md).
   Indent boxes show centimetres until the page runs in the browser.
 - Tab stops (42.4): the pages put text at left, center, right and decimal stops, at the
   hanging indent and at the document's default stops, with dot, hyphen, underscore, heavy and
-  middle-dot leaders and bar tabs. Not as Word: a leader is drawn (dots or a line in the run's
-  color, at the font's measured baseline), not typed in the run's font, so its dots are spaced
-  a little differently; the decimal separator is the run's language's (`Intl`), not the
-  operating system's; tabs in a centered or right-aligned paragraph, a right or center stop
-  past the right indent and text after a tab that wraps are laid out as the browser places
+  middle-dot leaders and bar tabs. Not as Word: a leader's characters are generated content
+  (a stylesheet rule Foli adds to the page, so a Content Security Policy without
+  `'unsafe-inline'` styles shows no leaders) and fill the gap from the stop leftwards, not on
+  Word's grid; the decimal separator is the run's language's (`Intl`), not the operating
+  system's; stops are measured from the left edge in a right-to-left paragraph too; in a
+  justified paragraph the spaces before a tab on a line that wraps are stretched (Word does not
+  justify text before a tab); tabs in a centered or right-aligned paragraph, a right or center
+  stop past the right indent and text after a tab that wraps are laid out as the browser places
   them, not as Word does; a tab inside content kept opaque (a field result shown from its XML)
-  still goes to CSS default stops every half inch. The dialog's Default tab stops and its
-  stops apply as two undo steps when both change. Paragraphs with different stops show none in
+  still goes to CSS default stops every half inch. Paragraphs with different stops show none in
   the list (Set and Clear All still work on each).
 - The Paragraph dialog has no Mirror indents, no automatic space before or after (Auto) and no
   Asian Typography tab.

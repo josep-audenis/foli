@@ -77,43 +77,6 @@ export function nextStop(
   return { position: (Math.floor(after / step) + 1) * step, kind: "left", leader: "none" };
 }
 
-/** Font measures per family, at 1px: the baseline's offset from a line's middle, a period's width. */
-const metrics = new Map<string, { baseline: number; period: number }>();
-
-/** Measures the families of `tabs` not measured yet (probes added together, read, removed). */
-function measureFonts(doc: Document, families: Iterable<string>): void {
-  const body = doc.body ?? doc.documentElement;
-  const probes = [...new Set(families)]
-    .filter((family) => !metrics.has(family))
-    .map((family) => {
-      const probe = doc.createElement("div");
-      const { style } = probe;
-      style.position = "absolute";
-      style.visibility = "hidden";
-      style.fontFamily = family;
-      style.fontSize = "100px";
-      style.lineHeight = "normal";
-      style.whiteSpace = "pre";
-      // An empty inline block's bottom is the baseline.
-      const baseline = doc.createElement("span");
-      baseline.style.display = "inline-block";
-      const period = doc.createElement("span");
-      period.textContent = ".";
-      probe.append(baseline, period);
-      body.append(probe);
-      return { family, probe, baseline, period };
-    });
-  for (const { family, probe, baseline, period } of probes) {
-    const box = probe.getBoundingClientRect();
-    const at = baseline.getBoundingClientRect().bottom - box.top;
-    metrics.set(family, {
-      baseline: box.height ? (at - box.height / 2) / 100 : 0.3,
-      period: period.getBoundingClientRect().width / 100 || 0.25,
-    });
-  }
-  for (const { probe } of probes) probe.remove();
-}
-
 /** The decimal separator of a language ("." unless it writes ","). */
 const separators = new Map<string, string>();
 function decimalOf(element: Element): string {
@@ -172,50 +135,51 @@ function following(
   return end - line.right;
 }
 
-/** The background that draws a leader in a tab's gap. */
-function leaderStyle(
-  style: CSSStyleDeclaration,
-  leader: string,
-  box: { height: number; size: number; family: string },
-): void {
-  const font = metrics.get(box.family) ?? { baseline: 0.3, period: 0.25 };
-  const { size } = box;
-  // The baseline, from the box's top: its middle plus the font's offset.
-  const baseline = box.height / 2 + font.baseline * size;
-  const thin = Math.max(1, size * 0.07);
-  let image = "linear-gradient(currentColor, currentColor)";
-  let tile = `100% ${thin}px`;
-  let top = baseline + size * 0.08;
-  let repeat = "no-repeat";
-  if (leader === "dot" || leader === "middleDot") {
-    const dot = Math.max(1.2, size * 0.09);
-    image = `radial-gradient(circle, currentColor ${dot / 2}px, transparent ${dot / 2 + 0.5}px)`;
-    tile = `${font.period * size}px ${dot + 1}px`;
-    top = (leader === "dot" ? baseline : baseline - size * 0.28) - dot - 0.5;
-    repeat = "repeat-x";
-  } else if (leader === "hyphen") {
-    image = "linear-gradient(to right, currentColor 60%, transparent 60%)";
-    tile = `${font.period * size * 1.25}px ${thin}px`;
-    top = baseline - size * 0.27;
-    repeat = "repeat-x";
-  } else if (leader === "heavy") tile = `100% ${Math.max(2, size * 0.12)}px`;
-  style.backgroundImage = image;
-  style.backgroundSize = tile;
-  style.backgroundRepeat = repeat;
-  // Anchored at the stop: the dots of tabs to one stop line up, as in Word.
-  style.backgroundPosition = `right 0 top ${top}px`;
-  style.setProperty("print-color-adjust", "exact");
-  style.setProperty("-webkit-print-color-adjust", "exact");
+/**
+ * Marks a tab's leader (its kind), and holds its text (`LEADER_TEXT_ATTR`): drawn in the run's
+ * font as the generated content of `LEADER_STYLES` (not document text: never read back, copied
+ * or found; text, not an image, in a PDF).
+ * @internal
+ */
+export const LEADER_ATTR = "data-foli-leader";
+const LEADER_TEXT_ATTR = "data-foli-leader-text";
+/** Each leader's character, and the narrowest it is in a font (em): how many fill a gap. */
+const LEADER_CHARS: Readonly<Record<string, readonly [string, number]>> = {
+  dot: [".", 0.2],
+  hyphen: ["-", 0.25],
+  underscore: ["_", 0.4],
+  heavy: ["_", 0.4],
+  middleDot: ["\u00b7", 0.2],
+};
+/**
+ * The leaders' rule: the characters in a box over the tab, ending at its stop (right to left,
+ * the overflow clipped on the left), on the tab's own line and baseline. The second `content`
+ * has no alternative text: screen readers say nothing of it.
+ */
+const LEADER_STYLES = `[${LEADER_ATTR}]::before{content:attr(${LEADER_TEXT_ATTR});content:attr(${LEADER_TEXT_ATTR}) / "";display:inline-block;width:100%;margin-right:-100%;vertical-align:top;overflow:hidden;direction:rtl;pointer-events:none;user-select:none;-webkit-user-select:none}[${LEADER_ATTR}=heavy]::before{font-weight:bold}`;
+
+/** Adds `LEADER_STYLES` once to the document or shadow root `node` is in. */
+function leaderStyles(node: Node): void {
+  const root = node.getRootNode();
+  const parent =
+    root.nodeType === Node.DOCUMENT_FRAGMENT_NODE
+      ? (root as ShadowRoot)
+      : root.nodeType === Node.DOCUMENT_NODE
+        ? ((root as Document).head ?? (root as Document).documentElement)
+        : null;
+  if (!parent || parent.querySelector("style[data-foli-leaders]")) return;
+  const style = node.ownerDocument?.createElement("style");
+  if (!style) return;
+  style.setAttribute("data-foli-leaders", "");
+  style.textContent = LEADER_STYLES;
+  parent.append(style);
 }
 
-const LEADERS = new Set(["dot", "hyphen", "underscore", "heavy", "middleDot"]);
-
-/** A tab as an inline block `width` px wide, its leader drawn (or none). */
-function setTab(
-  tab: HTMLElement,
-  width: number,
-  leader?: { kind: string; height: number; size: number; family: string },
-): void {
+/**
+ * A tab as an inline block `width` px wide, with `leader` (or none), its characters as many as
+ * fill it in a font of `size` px.
+ */
+function setTab(tab: HTMLElement, width: number, leader = "none", size = 16): void {
   const { style } = tab;
   style.display = "inline-block";
   style.width = `${width}px`;
@@ -223,19 +187,26 @@ function setTab(
   style.tabSize = `${width}px`;
   style.textIndent = "0";
   style.whiteSpace = "pre";
-  if (leader && LEADERS.has(leader.kind)) leaderStyle(style, leader.kind, leader);
-  else if (style.backgroundImage) {
-    for (const property of [
-      "background-image",
-      "background-size",
-      "background-repeat",
-      "background-position",
-      "print-color-adjust",
-      "-webkit-print-color-adjust",
-    ])
-      style.removeProperty(property);
+  const kind = Object.hasOwn(LEADER_CHARS, leader) ? LEADER_CHARS[leader] : undefined;
+  if (kind && width > 0) {
+    const text = kind[0].repeat(Math.ceil(width / (kind[1] * size)) + 1);
+    if (tab.getAttribute(LEADER_ATTR) !== leader) tab.setAttribute(LEADER_ATTR, leader);
+    if (tab.getAttribute(LEADER_TEXT_ATTR) !== text) tab.setAttribute(LEADER_TEXT_ATTR, text);
+  } else if (tab.hasAttribute(LEADER_ATTR)) {
+    tab.removeAttribute(LEADER_ATTR);
+    tab.removeAttribute(LEADER_TEXT_ATTR);
   }
 }
+
+/** A tab's width as worked out, and where it was to start. */
+type Plan = {
+  width: number;
+  leader: string;
+  x: number;
+  size?: number;
+  /** A tab still drawn as the browser draws it, as wide already: left so (no layout to redo). */
+  kept?: boolean;
+};
 
 interface Item {
   paragraph: HTMLElement;
@@ -246,12 +217,41 @@ interface Item {
   scale?: number;
 }
 
+/** Where an item's paragraph starts, in client px, and its scale (read once). */
+function edgeOf(item: Item): number {
+  const box = item.paragraph.getBoundingClientRect();
+  item.scale ??= item.paragraph.offsetWidth ? box.width / item.paragraph.offsetWidth || 1 : 1;
+  return box.left;
+}
+
+/** A tab's width and leader once at `x` (layout px from the paragraph's edge). */
+function widthAt(
+  item: Item,
+  k: number,
+  x: number,
+  line: DOMRect,
+  interval: number,
+): { width: number; leader: string } {
+  const tab = item.tabs[k] as HTMLElement;
+  const scale = item.scale ?? 1;
+  const stop = nextStop(x / PX_PER_TWIP, item.stops, interval, item.hanging);
+  let width = stop.position * PX_PER_TWIP - x;
+  const after = (decimal: boolean) =>
+    following(tab, item.tabs[k + 1], item.paragraph, line, decimal) / scale;
+  if (stop.kind === "right" || stop.kind === "end") width -= after(false);
+  else if (stop.kind === "decimal") width -= after(true);
+  else if (stop.kind === "center") width -= after(false) / 2;
+  return { width: Math.max(0, width), leader: stop.leader };
+}
+
 /**
  * Sets the width of every tab in `roots` (laid out, in their final width) to reach its stop
- * (`interval`: the default stops' interval, twips). Each paragraph's tabs go in order, one per
- * round, a round reading every paragraph's next tab then writing their widths: one layout per
- * round, as many rounds as a paragraph has tabs. A tab not shown (inside hidden content) is
- * left empty.
+ * (`interval`: the default stops' interval, twips), every paragraph at once. A pass empties the
+ * tabs not yet placed, reads where each starts and what follows it, works their widths out
+ * along each line, writes them and reads them back: tabs up to the first one not where it was
+ * worked out to be (a widened tab moved text to another line) are placed; the next pass goes on
+ * from it. Passes: about as many as the lines a paragraph's tabs wrap over, two layouts each. A
+ * tab not shown (inside hidden content) is left empty.
  * @internal
  */
 export function layoutTabs(roots: Iterable<Element>, interval: number): void {
@@ -269,67 +269,102 @@ export function layoutTabs(roots: Iterable<Element>, interval: number): void {
       item.tabs.push(tab);
     }
   if (!items.size) return;
-  const all = [...items.values()];
-  // Leaders are drawn in their fonts' measures.
-  const families = new Map<HTMLElement, { family: string; size: number }>();
-  for (const item of all) {
-    if (!item.stops.some((s) => LEADERS.has(s.leader))) continue;
-    for (const tab of item.tabs) {
-      const computed = tab.ownerDocument.defaultView?.getComputedStyle(tab);
-      families.set(tab, {
-        family: computed?.fontFamily ?? "",
-        size: Number.parseFloat(computed?.fontSize ?? "") || 16,
+  let open = [...items.values()];
+  if (open.some((item) => item.stops.some((s) => Object.hasOwn(LEADER_CHARS, s.leader))))
+    leaderStyles((open[0] as Item).paragraph);
+  /** Per paragraph, its first tab not placed yet. */
+  const from = new Map<Item, number>(open.map((item) => [item, 0]));
+  while (open.length) {
+    // Read: each tab's place as laid out now (the text between tabs is as wide whatever their
+    // widths), then its width worked out along its line, up to where the line would wrap
+    // (worked out on the next pass, from the layout). No layout of its own: the one any reading
+    // of the page needs.
+    const planned = open.map((item) => {
+      const edge = edgeOf(item);
+      const scale = item.scale ?? 1;
+      const { paragraph } = item;
+      // The text's right edge (none known: not laid out, as in tests).
+      const end = paragraph.clientWidth
+        ? paragraph.clientLeft +
+          paragraph.clientWidth -
+          (Number.parseFloat(paragraph.style.paddingRight) || 0)
+        : Number.POSITIVE_INFINITY;
+      const first = from.get(item) as number;
+      const plan: (Plan | null | undefined)[] = [];
+      /** The tab before as laid out now; where it ends as worked out; whether it ends its line. */
+      let before: { right: number; line: DOMRect; tab: HTMLElement } | undefined;
+      let cursor = 0;
+      let endsLine = false;
+      for (let k = first; k < item.tabs.length; k++) {
+        const tab = item.tabs[k] as HTMLElement;
+        const line = tab.getClientRects()[0];
+        if (!line) {
+          plan[k] = null;
+          continue;
+        }
+        const left = (line.left - edge) / scale;
+        let x = left;
+        if (before) {
+          // The text from the tab before, on one line as laid out now (else its wrapping is the
+          // next pass's, from the layout).
+          if (!sameLine(before.line, line)) break;
+          const text = left - before.right;
+          x = endsLine ? text : cursor + text;
+          if (x > end) {
+            // Past the line's end: a word with no break in it starts the next line.
+            const range = paragraph.ownerDocument.createRange();
+            range.setStartAfter(before.tab);
+            range.setEndBefore(tab);
+            if (/[\s\u00ad-]/.test(range.toString()) || text > end) break;
+            x = text;
+          }
+        }
+        const found = widthAt(item, k, x, line, interval);
+        // Past the text's edge: the tab ends its line (Word's tab reaches the margin).
+        endsLine = x + found.width > end - 0.5;
+        if (endsLine) found.width = Math.max(0, end - x - 0.5);
+        cursor = x + found.width;
+        before = { right: (line.right - edge) / scale, line, tab };
+        const size = Object.hasOwn(LEADER_CHARS, found.leader)
+          ? Number.parseFloat(getComputedStyle(tab).fontSize) || 16
+          : undefined;
+        // The browser's own stops (every half inch from the text's start) often are the stop.
+        const kept =
+          !size &&
+          tab.style.display !== "inline-block" &&
+          Math.abs(left - x) < 0.05 &&
+          Math.abs(line.width / scale - found.width) < 0.05;
+        plan[k] = { ...found, x, ...(size ? { size } : {}), ...(kept ? { kept } : {}) };
+      }
+      return plan;
+    });
+    open.forEach((item, i) => {
+      item.tabs.forEach((tab, k) => {
+        const found = planned[i]?.[k];
+        if (found && !found.kept) setTab(tab, found.width, found.leader, found.size);
       });
-    }
-  }
-  const doc = (all[0] as Item).paragraph.ownerDocument;
-  if (families.size)
-    measureFonts(
-      doc,
-      [...families.values()].map((f) => f.family),
-    );
-  // Every tab empty first: what follows a tab starts where it does.
-  for (const item of all) for (const tab of item.tabs) setTab(tab, 0);
-  for (let k = 0; ; k++) {
-    const now = all.filter((item) => item.tabs.length > k);
-    if (!now.length) break;
-    const widths = now.map((item) => measureTab(item, k, interval));
-    now.forEach((item, i) => {
-      const found = widths[i];
-      if (!found) return;
-      const tab = item.tabs[k] as HTMLElement;
-      const font = families.get(tab);
-      setTab(
-        tab,
-        found.width,
-        found.leader !== "none" && font
-          ? { kind: found.leader, height: found.height, ...font }
-          : undefined,
-      );
+    });
+    // Check: placed up to the first tab not where it was worked out to be, or not worked out.
+    open = open.filter((item, i) => {
+      const edge = edgeOf(item);
+      const first = from.get(item) as number;
+      const plan = planned[i] ?? [];
+      let next = item.tabs.findIndex((tab, k) => {
+        if (k < first || plan[k] === null) return false;
+        const found = plan[k];
+        if (!found) return true;
+        const line = tab.getClientRects()[0];
+        return !!line && Math.abs((line.left - edge) / (item.scale ?? 1) - found.x) > 0.5;
+      });
+      if (next < 0) return false;
+      // The first tab itself moved (its line's end): it stays there, empty, the text after it
+      // on the next line.
+      if (next === first) {
+        setTab(item.tabs[next] as HTMLElement, 0);
+        next++;
+      }
+      from.set(item, next);
+      return next < item.tabs.length;
     });
   }
-}
-
-/** The `k`th tab's width and leader, read from the layout; null when it is not shown. */
-function measureTab(
-  item: Item,
-  k: number,
-  interval: number,
-): { width: number; leader: string; height: number } | null {
-  const tab = item.tabs[k] as HTMLElement;
-  const line = tab.getClientRects()[0];
-  if (!line) return null;
-  const { paragraph } = item;
-  const box = paragraph.getBoundingClientRect();
-  item.scale ??= paragraph.offsetWidth ? box.width / paragraph.offsetWidth || 1 : 1;
-  const scale = item.scale;
-  const x = (line.left - box.left) / scale;
-  const stop = nextStop(x / PX_PER_TWIP, item.stops, interval, item.hanging);
-  let width = stop.position * PX_PER_TWIP - x;
-  if (stop.kind === "right" || stop.kind === "end" || stop.kind === "decimal") {
-    const decimal = stop.kind === "decimal";
-    width -= following(tab, item.tabs[k + 1], paragraph, line, decimal) / scale;
-  } else if (stop.kind === "center")
-    width -= following(tab, item.tabs[k + 1], paragraph, line, false) / scale / 2;
-  return { width: Math.max(0, width), leader: stop.leader, height: line.height / scale };
 }
