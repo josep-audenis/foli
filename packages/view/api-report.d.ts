@@ -455,6 +455,11 @@ export declare class EditorView {
     /** The page setup page `p` has, or will have once placed. */
     private sheetOfPage;
     /**
+     * Whether page `p` has its margins swapped: an even page, by its number as Word decides it, of
+     * a document that mirrors its margins (42.5).
+     */
+    private mirrored;
+    /**
      * After a story changed: its occurrences redrawn. False when a height changed, which takes a
      * new flow (`render`), or during a composition.
      */

@@ -930,9 +930,12 @@ Details in the [package README](../packages/docx/README.md).
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
   paragraph marks, which Foli keeps (`markFormat`) but does not set from the dialog.
-- The Layout tab's Margins menu has no Mirrored preset yet (`w:mirrorMargins` is in the model
-  since 42.3, `setMirrorMargins`, but the pages do not mirror the margins: task 42.5) and no
-  Last Custom Setting; Orientation swaps the page's sides but leaves the
+- The Layout tab's Margins menu has no Last Custom Setting and no Office 2003 Default; its
+  presets are Word's inch values in every locale (Word's metric ones differ slightly). Page
+  setup's Multiple pages has Normal and Mirror margins only (no 2 pages per sheet, no Book
+  fold), and no gutter position. With mirrored margins, a floating object placed against the
+  page or its margins keeps the odd page's place on an even page (Word mirrors inside and
+  outside positions); Orientation swaps the page's sides but leaves the
   margins as they are (Word turns them with the page); Size checks an entry within a millimetre of its paper. Breaks has Remove
   section break, which Word's has not, for the Section menu it replaces in the ribbon.
 - The default unit comes from `navigator.language`, not from the operating system's

@@ -361,7 +361,8 @@ Section is a menu button of the same kind: Page setup…, section breaks (next p
 even page, odd page), Remove section break, Column break. Page setup… opens a dialog under the
 toolbar (`.foli-setup-dialog`, `role="dialog"`, "Page setup") for the caret's section: how it
 starts, orientation (swapping width and height), page size and margins in the toolbar's unit
-(`units`, below), columns,
+(`units`, below), Multiple pages (Normal or Mirror margins, 42.5: the left and right margins
+then read Inside and Outside; applied with the rest in one undo step), columns,
 the space between them, a line between them and set widths. Only what changed is applied; a wrong
 value marks its field with an announced message; Apply (Enter), Cancel (Escape).
 
@@ -424,7 +425,9 @@ dialog), `headerRow` (a toggle); `pageSetup`, `controlProperties`, `noteOptions`
 `crossReference` (their dialogs); `paragraphSettings` (Word's Paragraph dialog, the
 launcher of `wordRibbonTabs`' Paragraph groups on Home and Layout, 1.11) and `fontSettings` (the
 Font dialog, the Font group's launcher on Home); Word's Layout tab (1.11): the menus `margins`
-(Normal, Narrow, Moderate, Wide, Custom margins… to Page setup), `orientation` (Portrait,
+(Normal, Narrow, Moderate, Wide, Mirrored, Custom margins… to Page setup; Mirrored sets
+Word's inside 1.25" and outside 1" and mirrors the margins, the others turn that off, each one
+undo step), `orientation` (Portrait,
 Landscape: the page's sides swap), `pageSize` (Letter, Legal, A3, A4, A5, Executive, More paper
 sizes…), `columns` (One, Two, Three, Left, Right, More columns…) and `breaks` (Page, Column,
 Text wrapping, the four section breaks, Remove section break), the page menus' entries checked
@@ -1197,7 +1200,9 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
   `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
   Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
-  or mirrored margins (tasks 42.4, 42.5).
+  (task 42.4). With mirrored margins (42.5) an even page (by its number, as Word decides it)
+  has its left and right margins swapped, the gutter with them, in the editing view,
+  `renderDocument`, print and `exportPdf`; its text is as wide.
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless
@@ -1793,7 +1798,8 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
 - `view.rulerGeometry()` (31.1; also `editor.storyView.rulerGeometry`, optional there): where a
   ruler's parts are on the screen for the caret, in client px, read when called (it follows
   scrolling and the zoom; `RulerGeometry`): `pxPerTwip`; `gutter` (its width, inside the left
-  margin); `page` (`index` from 0, `left`, `top`, `right`, `bottom`); `margins` (the text area's
+  margin, or the right one when `mirrored`); `mirrored` (42.5: an even page of a document
+  with mirrored margins, whose left margin is the section's right one); `page` (`index` from 0, `left`, `top`, `right`, `bottom`); `margins` (the text area's
   edges as the page's section sets them: the left one after the gutter, the top and bottom ones
   as set even where a taller header or footer pushes the text); `text` (what the caret's
   paragraph lines up in: its column, or its table cell's content); `paragraph` (`left`, the

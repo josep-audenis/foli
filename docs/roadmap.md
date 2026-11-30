@@ -5581,8 +5581,18 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   leaders laid out where the paragraph sets them, after them the default stops at the
   document's default tab stop (Tabs dialog: Default tab stops). Editing view, `renderDocument`,
   print and `exportPdf`. · M
-- [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
+- [x] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
+  Built: Margins ▸ Mirrored (Word's inside 1.25", outside 1"; the other presets turn mirroring
+  off, each one undo step through `chainCommands`) and Page setup's Multiple pages (Normal,
+  Mirror margins; Left and Right read Inside and Outside), in six languages. An even page by its
+  number (checked in Word 16: a section numbered from 2 mirrors its first page) swaps its left
+  and right margins, the gutter with them, and its header and footer, footnotes, line numbers
+  and page borders follow: the editing view's sheets (`sheetOfPage`), `renderDocument`, print
+  and `exportPdf`; the text keeps its width, no reflow. The ruler measures the caret's page
+  (`RulerGeometry.mirrored`: its left margin handle sets the outside one). Word 16 opens the
+  export with `PageSetup.MirrorMargins` on. `mirror.test.ts`, `dialogs.test.tsx`,
+  `ruler.test.tsx`, `layout.spec.ts` in three engines with axe.
 - [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
 - [ ] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S

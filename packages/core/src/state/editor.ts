@@ -175,6 +175,12 @@ export interface RulerGeometry {
   pxPerTwip: number;
   /** The width of the section's gutter (px), inside `margins.left`; 0 without one. */
   gutter: number;
+  /**
+   * The page is an even one of a document that mirrors its margins (42.5): its left margin is
+   * the section's right (outside) one and its right margin the left (inside) one, the gutter
+   * inside `margins.right`.
+   */
+  mirrored?: boolean;
   /** The caret's page (its index from 0) and its box. */
   page: { index: number; left: number; top: number; right: number; bottom: number };
   /**

@@ -14,6 +14,7 @@ import {
   type ControlJSON,
   canOutdent,
   cellsHaveBorder,
+  chainCommands,
   changeCase,
   changeIndent,
   clearFormatting,
@@ -71,6 +72,7 @@ import {
   linkAt,
   listKindAt,
   mergeCells,
+  mirrorMargins,
   type NavigationRequest,
   type NoteKind,
   type NotePropertiesJSON,
@@ -126,6 +128,7 @@ import {
   setHighlight,
   setLineSpacing,
   setLink,
+  setMirrorMargins,
   setNoteProperties,
   setObjectMovesWithText,
   setObjectOrder,
@@ -967,30 +970,47 @@ const sectionEntry = (
   checked: (state) => sectionAt(state) !== null && shows(state),
 });
 
-/** Word's margin presets, in twips: top, bottom, left, right. */
+/**
+ * Word's margin presets, in twips: top, bottom, left (inside when mirrored), right (outside).
+ * Mirrored (42.5) mirrors the document's margins; the others turn that off, as Word's do.
+ */
 const MARGINS = [
   { key: "normal", label: "Normal", top: 1440, bottom: 1440, left: 1440, right: 1440 },
   { key: "narrow", label: "Narrow", top: 720, bottom: 720, left: 720, right: 720 },
   { key: "moderate", label: "Moderate", top: 1440, bottom: 1440, left: 1080, right: 1080 },
   { key: "wide", label: "Wide", top: 1440, bottom: 1440, left: 2880, right: 2880 },
+  { key: "mirrored", label: "Mirrored", top: 1440, bottom: 1440, left: 1800, right: 1440 },
 ] as const;
 const MARGIN_ACTIONS: readonly Action[] = [
-  ...MARGINS.map(({ key, label, top, bottom, left, right }) =>
-    sectionEntry(
-      `margins-${key}`,
+  ...MARGINS.map(({ key, label, top, bottom, left, right }): Action => {
+    const mirror = key === "mirrored";
+    const shows = (state: EditorState) => {
+      const m = pageOf(state).setup.margins ?? {};
+      return (
+        mirrorMargins(state) === mirror &&
+        Math.abs(m.top ?? 1440) === top &&
+        Math.abs(m.bottom ?? 1440) === bottom &&
+        (m.left ?? 1440) === left &&
+        (m.right ?? 1440) === right
+      );
+    };
+    return {
+      key: `margins-${key}`,
       label,
-      () => ({ margins: { top, bottom, left, right } }),
-      (state) => {
-        const m = pageOf(state).setup.margins ?? {};
-        return (
-          Math.abs(m.top ?? 1440) === top &&
-          Math.abs(m.bottom ?? 1440) === bottom &&
-          (m.left ?? 1440) === left &&
-          (m.right ?? 1440) === right
-        );
+      // The one already shown stays enabled (Word's menus pick it again): it changes nothing.
+      command: (state, dispatch) => {
+        const at = sectionAt(state);
+        if (!at) return false;
+        if (shows(state)) return true;
+        // The margins and the mirroring in one undo step.
+        return chainCommands([
+          setSectionSetup(refitted(at.setup, { margins: { top, bottom, left, right } })),
+          setMirrorMargins(mirror),
+        ])(state, dispatch);
       },
-    ),
-  ),
+      checked: (state) => sectionAt(state) !== null && shows(state),
+    };
+  }),
   {
     key: "customMargins",
     label: "Custom margins…",
@@ -7614,6 +7634,15 @@ function PageSetupDialog({
       } satisfies Record<SetupField, string>,
     };
   });
+  const [mirrored] = useState(() => mirrorMargins(editor.state));
+  const [mirror, setMirror] = useState(mirrored);
+  /** A field's label: Word's Inside and Outside for the left and right margins when mirrored. */
+  const labelOf = (name: SetupField) =>
+    mirror && name === "left"
+      ? t("Inside margin")
+      : mirror && name === "right"
+        ? t("Outside margin")
+        : t(SETUP_LABELS[name]);
   const [start, setStart] = useState<string>(initial.start);
   const [orientation, setOrientation] = useState<string>(initial.orientation);
   const [separator, setSeparator] = useState(initial.separator);
@@ -7712,9 +7741,14 @@ function PageSetupDialog({
           : {}),
       };
     }
-    if (!Object.keys(setup).length) return onClose(false);
-    if (editor.run(setSectionSetup(setup))) return onClose(true);
-    setError("setup");
+    const commands: Command[] = [];
+    if (Object.keys(setup).length) {
+      if (!setSectionSetup(setup)(editor.state)) return setError("setup");
+      commands.push(setSectionSetup(setup));
+    }
+    if (mirror !== mirrored) commands.push(setMirrorMargins(mirror));
+    // The setup and Multiple pages in one undo step.
+    onClose(commands.length > 0 && editor.run(chainCommands(commands)));
   };
   const setOrientationSwapping = (next: string) => {
     if (next !== orientation)
@@ -7725,7 +7759,7 @@ function PageSetupDialog({
   const marked = (name: SetupField) => error === name || (name === "count" && error === "mismatch");
   const field = (name: SetupField) => (
     <div key={name} className="foli-setup-field">
-      <label htmlFor={`${id}-${name}`}>{t(SETUP_LABELS[name])}</label>
+      <label htmlFor={`${id}-${name}`}>{labelOf(name)}</label>
       <input
         id={`${id}-${name}`}
         type="text"
@@ -7779,9 +7813,19 @@ function PageSetupDialog({
             <option value="landscape">{t("Landscape")}</option>
           </select>
         </div>
-        {(["width", "height", "top", "bottom", "left", "right", "count", "space"] as const).map(
-          field,
-        )}
+        {(["width", "height", "top", "bottom", "left", "right"] as const).map(field)}
+        <div className="foli-setup-field">
+          <label htmlFor={`${id}-pages`}>{t("Multiple pages")}</label>
+          <select
+            id={`${id}-pages`}
+            value={mirror ? "mirror" : "normal"}
+            onChange={(event) => setMirror(event.target.value === "mirror")}
+          >
+            <option value="normal">{t("Normal")}</option>
+            <option value="mirror">{t("Mirror margins")}</option>
+          </select>
+        </div>
+        {(["count", "space"] as const).map(field)}
         <div className="foli-setup-field foli-setup-check">
           <input
             id={`${id}-separator`}
@@ -7804,7 +7848,7 @@ function PageSetupDialog({
                 ? t(
                     "The number of columns differs from the set widths: list one width per column, or clear them for equal columns.",
                   )
-                : t("Check this value: {field}.", { field: t(SETUP_LABELS[error]) })}
+                : t("Check this value: {field}.", { field: labelOf(error) })}
           </p>
         )}
       </form>

@@ -505,8 +505,18 @@ export class PageRegions {
     };
   }
 
-  /** A new header or footer element for a page of section `index`. */
-  element(index: number, side: StorySide): HTMLElement {
+  /**
+   * Puts a header or footer element of section `index` between its page's margins: swapped on an
+   * even page of a document that mirrors its margins (`mirrored`, 42.5).
+   */
+  between(region: HTMLElement, index: number, mirrored: boolean): void {
+    const { left, right } = this.edgesAt(index);
+    region.style.paddingLeft = `${mirrored ? right : left}px`;
+    region.style.paddingRight = `${mirrored ? left : right}px`;
+  }
+
+  /** A new header or footer element for a page of section `index` (`mirrored`: see `between`). */
+  element(index: number, side: StorySide, mirrored = false): HTMLElement {
     const edges = this.edgesAt(index);
     const region = this.doc.createElement("div");
     region.className = `${REGION_CLASS} foli-${side}`;
@@ -520,8 +530,7 @@ export class PageRegions {
     // Not part of what the body's selection shows.
     style.userSelect = "none";
     style.setProperty("-webkit-user-select", "none");
-    style.paddingLeft = `${edges.left}px`;
-    style.paddingRight = `${edges.right}px`;
+    this.between(region, index, mirrored);
     if (side === "header") style.paddingTop = `${edges.header}px`;
     else {
       style.display = "flex";
