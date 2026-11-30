@@ -23,6 +23,7 @@ export const NAV: Group[] = [
     entries: [
       { md: "docs/styling.md" },
       { md: "docs/guides/theming.md" },
+      { md: "docs/guides/localization.md" },
       { md: "docs/guides/extensions.md" },
       { md: "docs/keyboard.md" },
       { md: "docs/document-model.md" },

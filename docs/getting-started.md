@@ -418,6 +418,8 @@ buttons and JSON save and load: [examples/vanilla](../examples/vanilla).
 - [Keyboard](keyboard.md): every key per platform, and which a plugin can take
 - [Styling](styling.md): CSS variables, classes, print; [theming](guides/theming.md): a complete
   theme, dark, forced colors
+- [Localisation](guides/localization.md): the components in Spanish, Catalan, French, German,
+  Italian or Portuguese (`locale`), a few words changed, a language of your own.
 - [Extensions](guides/extensions.md): custom nodes and marks, plugins, commands, keys, toolbar
   items
 - [Migrating from 0.x](guides/migrating-from-0x.md)

@@ -1530,3 +1530,26 @@ CSS framework.
   browser's.
 - `@folijs/react`: Word's Language dialog, the status bar's language, Review ▸ Proofing ▸
   Spelling, Review ▸ Language, Layout ▸ Hyphenation.
+
+### The app shell: languages, help, saving (Phase 39)
+
+- `@folijs/react`: every component's strings are messages keyed by their English text, gettext's
+  way (`toolbarMessages`, `statusBarMessages`, `commentsMessages`, `navigationMessages`…;
+  `foliMessages` all of them). A `FoliLocale` (`{ lang, messages }`) reaches every component
+  through a context (`LocaleContext`, set by `FoliEditor`'s `locale` or `FoliLocaleProvider`); a
+  component's own `messages` win over it (`useMessages`). `lang` names languages, formats dates
+  and numbers, and is each component's root's `lang`. The shipped languages are entry points of
+  their own (`@folijs/react/locales/<lang>`, `exports["./locales/*"]`), importing nothing at
+  run time, so an app that uses none pays nothing; `CompleteLocale` makes a missing message a
+  type error. KeyTips of a translated name come from the translation.
+- The ribbon (`overflow="menu"`) fits its row in Word's steps: large buttons drawn small, then
+  captioned groups folded into one button that opens them (`.foli-toolbar-collapsed-panel`),
+  then More; each step measured and kept only if it narrows the row.
+- `@folijs/core`: `openDialog("shortcuts")` (Ctrl+/, F1 in `wordKeymap()`) asks the toolbar for
+  the keyboard shortcuts' help, whose data a test keeps equal to `docs/keyboard.md`.
+  `editor.dirty` compares the body and the Word envelope with the ones last marked saved
+  (`markSaved(state?)`); both are immutable, so a change is a new object, and the view's settings
+  (plugin state) never count. `FoliEditor`'s `onSaveRequest` answers Ctrl+S; `FoliBackstage`'s
+  Save marks the document saved after the app's save.
+- `apps/site`'s `/test/` keeps documents in IndexedDB (`store.ts`): as typed, the ten latest
+  files, a version at each save.
