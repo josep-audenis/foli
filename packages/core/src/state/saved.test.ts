@@ -12,6 +12,7 @@ import {
   setViewLayout,
   undo,
 } from "../index.js";
+import { createDocument, SCHEMA_VERSION } from "../v3/document.js";
 
 describe("editor.dirty and markSaved (39.3)", () => {
   it("is false for a new or set document, true after a change, false once marked saved", () => {
@@ -74,5 +75,33 @@ describe("editor.dirty and markSaved (39.3)", () => {
     editor.select(1, 6);
     expect(editor.run(addComment("Why?"))).toBe(true);
     expect(editor.dirty).toBe(true);
+  });
+
+  it("counts a header's edit, and a story's editor marks the document saved", () => {
+    const editor = createEditor({
+      document: {
+        ...createDocument(),
+        schemaVersion: SCHEMA_VERSION,
+        section: { headers: { default: "h1" } },
+        content: { type: "doc", content: [{ type: "paragraph" }] },
+        stories: {
+          h1: {
+            kind: "header",
+            content: {
+              type: "doc",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "head" }] }],
+            },
+          },
+        },
+      },
+    });
+    const head = editor.story("h1");
+    expect(head).not.toBeNull();
+    head?.select(1);
+    head?.run(insertText("x"));
+    expect(editor.dirty).toBe(true);
+    expect(head?.dirty).toBe(true);
+    head?.markSaved(head.state);
+    expect(editor.dirty).toBe(false);
   });
 });

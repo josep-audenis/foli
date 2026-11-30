@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { type Editor, insertText } from "@folijs/core";
+import { createEditor, type Editor, insertText, openDialog } from "@folijs/core";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { FoliBackstage, FoliEditor, type FoliEditorHandle } from "./index.js";
+import { FoliBackstage, FoliEditor, type FoliEditorHandle, FoliToolbar } from "./index.js";
 
 afterEach(cleanup);
 
@@ -91,5 +91,21 @@ describe("saved state (39.3)", () => {
     });
     expect(saves).toBe(1);
     expect(editor.dirty).toBe(false);
+  });
+
+  it("a save finishing while a toolbar dialog is open leaves it open", () => {
+    const editor = createEditor();
+    render(<FoliToolbar editor={editor} />);
+    act(() => {
+      editor.select(1);
+      editor.run(insertText("a"));
+      editor.run(openDialog("paragraph"));
+    });
+    expect(screen.getByRole("dialog", { name: "Paragraph" })).toBeTruthy();
+    act(() => editor.markSaved());
+    expect(screen.getByRole("dialog", { name: "Paragraph" })).toBeTruthy();
+    // Another document closes it, as before.
+    act(() => editor.setDocument(editor.getDocument()));
+    expect(screen.queryByRole("dialog", { name: "Paragraph" })).toBeNull();
   });
 });

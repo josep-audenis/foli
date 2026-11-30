@@ -4644,10 +4644,16 @@ export function FoliToolbar({
       );
     };
   }, [editor]);
+  /** The document the dialogs were last told of. */
+  const seenDoc = useRef(editor.state.doc);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `openBuiltIn` only sets state and reads the editor.
   useEffect(
     () =>
       editor.subscribe((state, transactions) => {
+        // No transaction and another document: it was replaced (`setDocument`). No transaction
+        // and the same one (`markSaved`, a story opened): the dialogs stay (39.3).
+        const replaced = !transactions.length && state.doc !== seenDoc.current;
+        seenDoc.current = state.doc;
         if (disabled) return;
         // `openDialog`: one toolbar opens it, as one opens the link dialog.
         const asked = transactions.map(requestedDialog).find((name) => name !== null);
@@ -4668,7 +4674,7 @@ export function FoliToolbar({
           // document, set with no transaction, included).
           setPictureDialog((current) =>
             current &&
-            (!transactions.length ||
+            (replaced ||
               transactions.some((tr) => tr.docChanged) ||
               !state.selection.eq(current.selection))
               ? null
@@ -4677,21 +4683,21 @@ export function FoliToolbar({
           // The cross-reference dialog inserts at the selection it opened on.
           setReferenceDialog((current) =>
             current &&
-            (!transactions.length ||
+            (replaced ||
               transactions.some((tr) => tr.docChanged) ||
               !state.selection.eq(current.selection))
               ? null
               : current,
           );
           setNoteDialog((current) =>
-            current && (!transactions.length || transactions.some((tr) => tr.docChanged))
+            current && (replaced || transactions.some((tr) => tr.docChanged))
               ? null
               : current,
           );
           // The control properties dialog is for the control it opened on.
           setControlDialog((current) =>
             current &&
-            (!transactions.length ||
+            (replaced ||
               transactions.some((tr) => tr.docChanged) ||
               !state.selection.eq(current.selection))
               ? null
@@ -4704,7 +4710,7 @@ export function FoliToolbar({
             current?.name === "symbol" && symbolInsert
               ? { ...current, selection: state.selection }
               : current &&
-                  (!transactions.length ||
+                  (replaced ||
                     transactions.some((tr) => tr.docChanged) ||
                     !state.selection.eq(current.selection))
                 ? null
@@ -4713,7 +4719,7 @@ export function FoliToolbar({
           // So is the page setup dialog: its section may have changed.
           setSetupDialog((current) =>
             current &&
-            (!transactions.length ||
+            (replaced ||
               transactions.some((tr) => tr.docChanged) ||
               !state.selection.eq(current.selection))
               ? null
@@ -4722,7 +4728,7 @@ export function FoliToolbar({
           // The insert table dialog is for the caret it opened on, as the link dialog is.
           setTableDialog((current) =>
             current &&
-            (!transactions.length ||
+            (replaced ||
               transactions.some((tr) => tr.docChanged) ||
               !state.selection.eq(current.selection))
               ? null
@@ -4730,7 +4736,7 @@ export function FoliToolbar({
           );
           setDialog((current) =>
             current &&
-            (!transactions.length ||
+            (replaced ||
               transactions.some((tr) => tr.docChanged) ||
               !state.selection.eq(current.selection))
               ? null

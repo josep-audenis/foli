@@ -7,8 +7,6 @@ import type { CompleteLocale } from "../locale.js";
 export const fr: CompleteLocale = {
   lang: "fr",
   messages: {
-    Saved: "Enregistré",
-    "Unsaved changes": "Modifications non enregistrées",
     "(normal text)": "(texte normal)",
     "*, †, ‡": "*, †, ‡",
     "0.25 pt": "0,25 pt",
@@ -1034,6 +1032,8 @@ export const fr: CompleteLocale = {
     "Zoom in": "Zoom avant",
     "Fit page width": "Ajuster à la largeur de la page",
     "Whole page": "Page entière",
+    Saved: "Enregistré",
+    "Unsaved changes": "Modifications non enregistrées",
     "Document menu": "Menu du document",
     Cut: "Couper",
     Copy: "Copier",

@@ -801,7 +801,8 @@ export function createEditor({
       return now.doc !== savedAs.doc || now.envelope !== savedAs.envelope;
     },
     mark(at) {
-      savedAs = shown(at);
+      // A story editor's state is not the document's: the body's as it is now.
+      savedAs = shown(at && !storyBody(at) ? at : state);
       notify([]);
     },
   };

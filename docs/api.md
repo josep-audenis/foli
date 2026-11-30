@@ -186,7 +186,8 @@ with `onZoomChange`, the zoom: Fit page width and Whole page (with `fitZoom`), m
 through Word's steps (10, 25, 50, 75, 100, 125, 150, 200, 300, 400, 500%), a slider and the
 percentage. Props: `editor`, `page`, `words`, `language`, `trackChanges` (each part shown by
 default), `saved` (39.3, default false: "Saved", or "Unsaved changes" while `editor.dirty`, a
-`role="status"` that speaks when it changes; `FoliEditor` turns it on with `onSaveRequest`),
+`role="status"` that speaks when it changes; a document never saved yet shows Saved: nothing to
+save; `FoliEditor` turns it on with `onSaveRequest`),
 `zoom`, `onZoomChange`, `fitZoom` (`FoliCanvasHandle.fitZoom`), `messages` (by the English
 text, `statusBarMessages`), `className`. `FoliEditor`'s `statusBar` puts it under the pages.
 It is a `role="group"` named "Status bar", not a live region: the count is not announced at
@@ -213,8 +214,8 @@ text one described by what this document would lose in it (`ExportResult.dropped
 `FoliPrintPreview`. Foli reads and writes no file: New, Open, Save and Close call `onNew`,
 `onOpen`, `onSave`, `onClose` (each entry shown only when its hook is given) after the
 backstage closes (after `onSave`, 39.3, the editor is marked saved as it was when Save was
-picked, unless it answers `false` or its promise rejects: `SaveResult`), and a format picked calls `onSaveAs(format, exported)` with the
-`ExportResult` core made for HTML, Markdown and text (`exportOptions` says how: pictures'
+picked, unless it answers `false` or its promise rejects: `SaveResult`), and a format picked
+calls `onSaveAs(format, exported)` with the `ExportResult` core made for HTML, Markdown and text (`exportOptions` says how: pictures'
 URLs, comments) and nothing for `.docx` and PDF, which the app makes (`exportDocx`,
 `exportPdf`). Props also: `editor`, `onBack` (required: Back, Escape and every entry that acts
 call it), `page` (the first one shown), `onPrint`, `resource`, `units` (as `FoliPrintPreview`'s),
