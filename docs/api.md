@@ -1207,7 +1207,9 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
   (task 42.4). With mirrored margins (42.5) an even page (by its number, as Word decides it)
   has its left and right margins swapped, the gutter with them, in the editing view,
-  `renderDocument`, print and `exportPdf`; its text is as wide.
+  `renderDocument`, print and `exportPdf`; its text is as wide. The pages keep their sides as
+  Word's do: a section restarting its numbers at one of the other kind than the pages reached
+  gets a blank page first (with even and odd headers too).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless

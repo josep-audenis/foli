@@ -7,8 +7,11 @@ import { renderDocument } from "./pages.js";
 /** Mirrored margins (42.5): an even page's left and right margins swapped, its text as wide. */
 
 const MARGINS = { left: 1800, right: 1440 };
-/** Two pages (a next-page section break), margins mirrored or not. */
-const twoPages = (mirror: boolean): FoliDocument => {
+/**
+ * Two pages (a next-page section break), margins mirrored or not; `restart`: the second section
+ * numbers its pages from it.
+ */
+const twoPages = (mirror: boolean, restart?: number): FoliDocument => {
   const doc = createDocument(
     {
       type: "doc",
@@ -21,7 +24,7 @@ const twoPages = (mirror: boolean): FoliDocument => {
         { type: "paragraph", content: [{ type: "text", text: "Even" }] },
       ],
     },
-    { margins: MARGINS },
+    { margins: MARGINS, ...(restart ? { pageNumbers: { start: restart } } : {}) },
   );
   return { ...doc, schemaVersion: 17, settings: mirror ? { mirrorMargins: true } : {} };
 };
@@ -65,5 +68,32 @@ describe("mirrored margins", () => {
     expect(Number.parseFloat(page(1)?.style.paddingRight ?? "")).toBeCloseTo(31.75);
     expect(editor.run(setMirrorMargins(false))).toBe(true);
     expect(left(1)).toBeCloseTo(31.75);
+  });
+
+  it("keep the pages' sides: a section restarting at 1 on page 2 starts on page 3", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    cleanup.push(() => container.remove());
+    // As Word 16: a blank page 2 (no text), the section's page 1 on the right-hand page 3.
+    const { pages } = renderDocument(twoPages(true, 1), container);
+    expect(pages).toHaveLength(3);
+    expect(pages[1]?.textContent).toBe("");
+    expect(pages[2]?.textContent).toContain("Even");
+    expect(sides(pages[2])).toEqual(["120px", "96px"]);
+    // Not mirrored: no blank page.
+    expect(renderDocument(twoPages(false, 1), container).pages).toHaveLength(2);
+    // In the editing view too, and turning mirroring off flows again.
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = createEditor({ document: twoPages(true, 1) });
+    const view = new EditorView(host, editor);
+    cleanup.push(() => {
+      view.destroy();
+      host.remove();
+    });
+    const count = () => host.querySelectorAll(".foli-page").length;
+    expect(count()).toBe(3);
+    editor.run(setMirrorMargins(false));
+    expect(count()).toBe(2);
   });
 });

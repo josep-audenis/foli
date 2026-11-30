@@ -24,6 +24,7 @@ export {
   fitPastedV2,
   keepTablesApart,
   noteKindOf,
+  onBody,
   referencesIn,
   StoryEditStep,
   StoryStep,

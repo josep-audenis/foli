@@ -950,9 +950,14 @@ Details in the [package README](../packages/docx/README.md).
 - The Layout tab's Margins menu has no Last Custom Setting and no Office 2003 Default; its
   presets are Word's inch values in every locale (Word's metric ones differ slightly). Page
   setup's Multiple pages has Normal and Mirror margins only (no 2 pages per sheet, no Book
-  fold), and no gutter position. With mirrored margins, a floating object placed against the
-  page or its margins keeps the odd page's place on an even page (Word mirrors inside and
-  outside positions); Orientation swaps the page's sides but leaves the
+  fold), and no gutter position: a gutter is always drawn inside the left margin (inside on a
+  mirrored even page); Word's gutter at the top (`w:gutterAtTop`, kept in the file's settings)
+  is never drawn. With mirrored margins, on an even page a wrapped floating object (square,
+  tight, through, top and bottom) placed against the page moves with the text, by the inside
+  margin plus the gutter less the outside one, and one behind or in front of text keeps the odd
+  page's place against the page, so one placed against a margin drifts from it by as much;
+  Word places both against the even page's own margins and mirrors inside and outside
+  positions. Orientation swaps the page's sides but leaves the
   margins as they are (Word turns them with the page); Size checks an entry within a millimetre of its paper. Breaks has Remove
   section break, which Word's has not, for the Section menu it replaces in the ribbon.
 - The default unit comes from `navigator.language`, not from the operating system's

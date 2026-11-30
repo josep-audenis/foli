@@ -1758,7 +1758,9 @@ export class EditorView {
       const rules = {
         ...WORD_RULES,
         addSpacing: context.resolver.addsParagraphSpacing,
-        evenAndOddHeaders: context.envelope.settings?.evenAndOddHeaders === true,
+        keepSides:
+          context.envelope.settings?.evenAndOddHeaders === true ||
+          context.envelope.settings?.mirrorMargins === true,
         notes: notes?.flowRules(),
       };
       const flowHeight = contentHeight(this.editor.settings);
@@ -2046,12 +2048,14 @@ export class EditorView {
       return false;
     this.regionsFor = { stories, settings, sections };
     const key = `${regions.key()}|${this.notes?.key() ?? ""}`;
-    // Even and odd headers also decide the blank pages: the flow depends on them.
+    // Even and odd headers and mirrored margins also decide the blank pages: the flow depends
+    // on them.
+    const was = known?.settings as WordSettingsJSON | undefined;
     const changed =
       key !== this.regionsKey ||
       (known?.settings !== settings &&
-        (known?.settings as WordSettingsJSON | undefined)?.evenAndOddHeaders !==
-          settings?.evenAndOddHeaders);
+        (was?.evenAndOddHeaders !== settings?.evenAndOddHeaders ||
+          was?.mirrorMargins !== settings?.mirrorMargins));
     this.regionsKey = key;
     return changed;
   }

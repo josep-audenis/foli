@@ -2,6 +2,7 @@
 import {
   createEditor,
   type FoliDocument,
+  type OpenStory,
   openDialog,
   setMirrorMargins,
   setParagraphFlags,
@@ -431,6 +432,55 @@ describe("Layout tab", () => {
     expect((within(setup).getByLabelText("Multiple pages") as HTMLSelectElement).value).toBe(
       "mirror",
     );
+  });
+
+  it("mirrors in one undo step from an open header too (42.5)", () => {
+    const editor = createEditor({
+      document: {
+        ...documentOf(paragraph("one")),
+        section: { headers: { default: "h" } },
+        stories: {
+          h: {
+            kind: "header",
+            content: { type: "doc", content: [paragraph("Head")] as never },
+          },
+        },
+      },
+    });
+    let open: OpenStory | null = null;
+    editor.storyView = {
+      get open() {
+        return open;
+      },
+      edit: () => false,
+      close: () => {},
+      focus: () => {},
+    } as never;
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} tab="layout" />);
+    act(() => {
+      open = { id: "h", side: "header", variant: "default", section: 0 };
+      editor.storyChanged();
+    });
+    const mirrored = () => editor.getDocument().settings?.mirrorMargins === true;
+    pick("Margins", "Mirrored");
+    expect(mirrored()).toBe(true);
+    expect(editor.getDocument().section.margins).toMatchObject({ left: 1800 });
+    editor.run(undo);
+    expect(mirrored()).toBe(false);
+    expect(editor.getDocument().section.margins?.left ?? 1440).toBe(1440);
+    fireEvent.click(screen.getByRole("button", { name: "Page setup…" }));
+    const setup = screen.getByRole("dialog", { name: "Page setup" });
+    fireEvent.change(within(setup).getByLabelText("Multiple pages"), {
+      target: { value: "mirror" },
+    });
+    fireEvent.change(within(setup).getByLabelText("Inside margin"), { target: { value: '1.5"' } });
+    fireEvent.submit(setup.querySelector("form") as HTMLFormElement);
+    // Applied, and the dialog closed as applied.
+    expect(screen.queryByRole("dialog", { name: "Page setup" })).toBeNull();
+    expect(mirrored()).toBe(true);
+    editor.run(undo);
+    expect(mirrored()).toBe(false);
+    expect(editor.getDocument().section.margins?.left ?? 1440).toBe(1440);
   });
 
   it("inserts Word's breaks", () => {

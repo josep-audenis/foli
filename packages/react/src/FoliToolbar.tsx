@@ -186,7 +186,7 @@ import {
   viewLayout,
   watermarkOf,
 } from "@folijs/core";
-import { wordContext } from "@folijs/core/internal";
+import { onBody, wordContext } from "@folijs/core/internal";
 import {
   type EditorViewOptions,
   EMU_PER_PX,
@@ -1002,11 +1002,13 @@ const MARGIN_ACTIONS: readonly Action[] = [
         const at = sectionAt(state);
         if (!at) return false;
         if (shows(state)) return true;
-        // The margins and the mirroring in one undo step.
-        return chainCommands([
-          setSectionSetup(refitted(at.setup, { margins: { top, bottom, left, right } })),
-          setMirrorMargins(mirror),
-        ])(state, dispatch);
+        // The margins and the mirroring in one undo step, from an open header too.
+        return onBody(
+          chainCommands([
+            setSectionSetup(refitted(at.setup, { margins: { top, bottom, left, right } })),
+            setMirrorMargins(mirror),
+          ]),
+        )(state, dispatch);
       },
       checked: (state) => sectionAt(state) !== null && shows(state),
     };
@@ -7772,7 +7774,7 @@ function PageSetupDialog({
     }
     if (mirror !== mirrored) commands.push(setMirrorMargins(mirror));
     // The setup and Multiple pages in one undo step.
-    onClose(commands.length > 0 && editor.run(chainCommands(commands)));
+    onClose(commands.length > 0 && editor.run(onBody(chainCommands(commands))));
   };
   const setOrientationSwapping = (next: string) => {
     if (next !== orientation)

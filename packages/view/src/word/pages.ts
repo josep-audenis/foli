@@ -488,7 +488,8 @@ export function renderDocument(
     widows: 2,
     spacing: "word",
     addSpacing: document.settings?.doNotUseHTMLParagraphAutoSpacing === true,
-    evenAndOddHeaders: document.settings?.evenAndOddHeaders === true,
+    keepSides:
+      document.settings?.evenAndOddHeaders === true || document.settings?.mirrorMargins === true,
     notes: notes.flowRules(),
   } as const;
   let flowed = flowFrom(boxes, 0, rules);

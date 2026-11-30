@@ -5584,10 +5584,14 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [x] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
   Built: Margins ▸ Mirrored (Word's inside 1.25", outside 1"; the other presets turn mirroring
-  off, each one undo step through `chainCommands`) and Page setup's Multiple pages (Normal,
-  Mirror margins; Left and Right read Inside and Outside), in six languages. An even page by its
-  number (checked in Word 16: a section numbered from 2 mirrors its first page) swaps its left
-  and right margins, the gutter with them, and its header and footer, footnotes, line numbers
+  off, each one undo step through `chainCommands`, run on the body from an open header too:
+  core's internal `onBody`) and Page setup's Multiple pages (Normal, Mirror margins; Left and
+  Right read Inside and Outside), in six languages. The pages keep their sides as Word 16's
+  do: a section restarting its numbers at a number of the other kind than the pages reached
+  gets a blank page first, next page sections too, with mirrored margins or even and odd
+  headers (the flow's `keepSides`; before, even and odd headers kept them for even and odd page
+  sections only); toggling mirroring flows again. An even page by its number (a first section
+  numbered from 2 mirrors its first page) swaps its left and right margins, the gutter with them, and its header and footer, footnotes, line numbers
   and page borders follow: the editing view's sheets (`sheetOfPage`), `renderDocument`, print
   and `exportPdf`; the text keeps its width, no reflow. The ruler measures the caret's page
   (`RulerGeometry.mirrored`: its left margin handle sets the outside one). Word 16 opens the
