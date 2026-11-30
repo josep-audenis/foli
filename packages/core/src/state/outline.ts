@@ -9,6 +9,7 @@ import { headingLevel } from "./fieldupdate.js";
 import { closeHistory } from "./history.js";
 import { TextSelection } from "./selection.js";
 import type { Command, EditorState } from "./state.js";
+import { trackedMove, trackState } from "./track.js";
 import { storyBody, type WordContext, wordContext } from "./word.js";
 import { setOutlineLevel, setStyleNamed } from "./wordformat.js";
 
@@ -343,6 +344,34 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
         : tr.mapping.mapResult(pos, assoc),
   };
   tr.setSelection(selection.map(out, mapping));
+  // While tracking, a move as Word records it, unless all of it is one's own insertion (which
+  // simply moves, nothing recorded at the old place) or it holds a table.
+  if (recordsDeletion(state, moved)) tr.setMeta(trackedMove, true);
   dispatch?.(tr.setMeta(closeHistory, true));
   return true;
+}
+
+/**
+ * Whether tracking would record deleting `blocks` as a move: they hold what is not one's own
+ * insertion, and no table (rows are inserted and deleted, `w:trPr` has no move: such a move is
+ * recorded as a deletion and an insertion).
+ */
+function recordsDeletion(state: EditorState, blocks: readonly Node[]): boolean {
+  const track = trackState(state);
+  if (!track?.on || blocks.some((b) => b.type.name === "table")) return false;
+  const own = (author: unknown) => author === track.author;
+  let recorded = false;
+  for (const block of blocks)
+    block.descendants((node) => {
+      if (node.isTextblock) {
+        const revision = node.attrs.revision as { insertion?: { author: string } } | null;
+        if (!own(revision?.insertion?.author)) recorded = true;
+      } else if (
+        node.isText &&
+        !node.marks.some((m) => m.type.name === "insertion" && own(m.attrs.author))
+      )
+        recorded = true;
+      return !recorded;
+    });
+  return recorded;
 }
