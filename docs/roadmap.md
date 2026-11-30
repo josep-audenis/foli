@@ -53,6 +53,8 @@ place that says what is in progress; check it before starting work.
 | 39 App shell                  | In review                | `phase-39/app-shell`      | 39.1–39.6 merged (#387–#392, close); bench as before the phase (A/B with 38, busy machine)                                                                                                    |
 | 40 Charts & SmartArt          | In review                | `phase-40/charts`         | 40.1–40.4 merged (#394–#397, close); bench as before the phase but exportPdf +5–11% (A/B with 39, busy machine)                                                                               |
 | 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
+| 42 Gaps of 29–40              | In progress              | `phase-42/gaps`           | Planned 2026-11-30 from an audit of Phases 29–40: what is fixed now and what stays a limitation, with why                                                                                     |
+| 43 Agent and MCP parity       | In progress              | `phase-43/agent-parity`   | Planned 2026-11-30: every document change a person makes in the UI reachable by `@folijs/agent` and `@folijs/mcp`                                                                             |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
@@ -4240,6 +4242,8 @@ builds on Phase 29's ribbon, status bar, menus or zoom, merged and waiting for t
 | 39    | App shell: languages, help, saving | M    | 29            |
 | 40    | Charts and SmartArt shown          | L    | 34            |
 | 41    | Extension gallery                  | S    | —             |
+| 42    | Word parity: the gaps of 29–40     | L    | 29–40         |
+| 43    | Agent and MCP parity with the UI   | M    | 42            |
 
 ## Phase 30 — Font, Paragraph and Layout dialogs · M → next minor
 
@@ -5528,6 +5532,113 @@ in: a QR code, a Mermaid diagram, an ECharts chart, a signature box, a video lin
 - Each example runs on the site, saves to `.docx` with a fallback Word shows, and passes axe.
 
 - `pnpm check` green; axe finds no new violation.
+
+## Phase 42 — Word parity: the gaps of 29–40 · L → next minor
+
+What Phases 29–40 left unbuilt, asked for by the owner on 2026-11-30 before their release.
+
+**Starts from:** an audit (2026-11-30) of each phase's tasks and acceptance against `main`
+(a3065f6), the "Not done" of each phase's close, the phases' hand-over notes and
+`limitations.md`. Every item found is below: a task when it is fixed now, or in "Stays a
+limitation" with the reason. One schema bump for the phase (17, in 42.3: every model value the
+phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did).
+
+### Tasks
+
+- [ ] 42.1 This plan. · S
+- [ ] 42.2 `pdf.spec.ts` 04 and 08 (failing on `main` since Phase 30): the editor's print gives
+  the pages `exportPdf` gives (no blank landscape page first, none after). · S
+- [ ] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
+  document's default tab stop (`w:defaultTabStop`), mirrored margins (`w:mirrorMargins`) and a
+  run's raised or lowered position (`w:position`) modeled, read, written, adopted from a ≤16
+  document's kept XML; Don't hyphenate followed on the pages and offered in the Paragraph
+  dialog's Line and Page Breaks tab. · M
+- [ ] 42.4 Custom tab stops on the pages: left, center, right and decimal stops and their
+  leaders laid out where the paragraph sets them, after them the default stops at the
+  document's default tab stop (Tabs dialog: Default tab stops). Editing view, `renderDocument`,
+  print and `exportPdf`. · M
+- [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
+  pages drawn with inside and outside margins swapped. · S
+- [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
+- [ ] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
+  hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
+- [ ] 42.8 The language at the caret by script: the status bar and the Language dialog show the
+  East Asian or complex-script language for such text; language names in the components'
+  locale. · S
+- [ ] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
+  deletion and an insertion. · S
+- [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
+- [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
+- [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
+  shape's outer shadow drawn. · M
+- [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
+  versions compared with the open document (39.4's missing half). · M
+- [ ] 42.14 A line holding an inline object as tall as Word's (object plus the font's descent;
+  a line of objects alone not shorter): corpus 14's pages as Word's. · M
+- [ ] 42.15 KeyTips for a collapsed group's buttons. · S
+- [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
+  a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
+
+### Stays a limitation
+
+Kept in `limitations.md`, each with why it is not done now:
+
+- The Font dialog's Scale (`w:w`): CSS widens no glyphs in text that wraps (a transform does
+  not reflow the line); kept and written as read.
+- The status bar's line count, the Language dialog's Detect language and Set As Default: no
+  value a user misses in an editor that saves Word's file (the count needs every page laid out).
+- The ruler: right-to-left paragraphs, nested tables' columns, a section's columns, header and
+  footer distances: each its own ruler mode, none blocking an edit the dialogs make.
+- Page decoration: Fill Effects, art and 3-D page borders, a theme page color kept as a theme
+  color, DrawingML watermarks, neighbouring paragraphs' borders joined, shading patterns,
+  Word's Line Number style: each a drawing of its own; all are kept in the file as read.
+- Text boxes: tight and through wrap polygons (a polygon flow the layout has not), a header's
+  box opened from the body, corner crop handles, a file's own z-order before the first move.
+- Shapes: 3-D, glow, soft edges and reflections drawn; groups, canvases, picture and pattern
+  fills, linked boxes, vertical text, presets past the ~50 drawn, shapes in stories, a keyboard
+  adjust and a touch drag: each a model or layout extension of its own; all kept as read.
+- Insert: symbol fonts' `w:sym`, Word's date formats per language, captions renumbered before
+  fields update, line-broken equations, equations edited in place, Word's own cover designs
+  (Microsoft's content), cover fields bound to the document's properties.
+- Tables: floating tables' wrap and position, the Border Painter in stories, the pen's theme
+  colors.
+- Views: Word's Draft view (Web Layout is the one flow); equations' linear form in exports
+  (needs the view's OMML reader in core).
+- Proofing: Word's Manual hyphenation and Hyphenation Options (the browser hyphenates), dead-key
+  quotes curled (a composition), AutoFormat at a tab, the AutoCorrect Options button,
+  `lang` in Markdown (CommonMark without raw HTML has no place for it).
+- The app shell: the view's own strings and what commands write into the document (Figure,
+  Table of Contents…) stay English, as Word writes its own language's.
+- Charts: styles other than Word's default, axis titles, trendlines, secondary axes, Word 2016's
+  `cx:chart`, editing data: each a part of a chart editor, an L phase of its own.
+- IME, dead keys and screen readers stay the manual checks of ADR-0003.
+
+### Acceptance
+
+- Each task's change round-trips through `.docx` where it is the document's, undoes in one
+  step, has its strings in all six locales, and passes axe where it shows.
+- `pdf.spec.ts` passes; `pnpm check` green; the full e2e run in three engines recorded.
+
+## Phase 43 — Agent and MCP parity with the UI · M → agent and mcp minors
+
+Every change a person can make to a document in Foli's UI, an agent can make through
+`@folijs/agent` and `@folijs/mcp`, under the MCP's rules (edits tracked, the sandbox's limits).
+
+**Starts from:** the agent's tools of Phase 23 (text, paragraphs, styles, tables, formatting,
+lists, pictures, headers, comments, review, fields, controls) and none of Phases 29–42's.
+
+### Tasks
+
+- [ ] 43.1 The parity table (`docs/guides/agent-parity.md`): every user-facing capability of
+  the ribbon, dialogs, galleries, ruler and menus, the tool that does it, or why none (a view
+  setting such as zoom). · S
+- [ ] 43.2 and on: the tools the table finds missing, a PR each, tested, `mcp` e2e green, the
+  server's instructions and docs updated. Tasks written in after 43.1.
+
+### Acceptance
+
+- Every row of the parity table that changes the document names a tool, tested through the
+  agent and through the MCP server.
 ## After 1.0
 
 Not a phase yet: the backlog written down on 2026-11-21, from [limitations.md](limitations.md),
