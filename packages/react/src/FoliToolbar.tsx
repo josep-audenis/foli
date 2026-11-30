@@ -5164,6 +5164,7 @@ export function FoliToolbar({
     groupTips,
     foldedGroups,
     openGroup,
+    openFolded,
     groupOf,
     tabs,
     firstInMore,
@@ -5184,6 +5185,7 @@ export function FoliToolbar({
     groupTips,
     foldedGroups,
     openGroup,
+    openFolded,
     groupOf,
     tabs,
     firstInMore,
@@ -5247,17 +5249,14 @@ export function FoliToolbar({
         event.preventDefault();
         event.stopPropagation();
         // From a collapsed group's letters: the group closes, its button's letter shows again.
-        if (now.tips === "group") {
-          const box = groupBoxes.current[now.openGroup ?? -1];
-          if (box?.contains(document.activeElement)) {
-            box.querySelector<HTMLElement>(".foli-toolbar-collapse")?.focus();
-          }
-          setOpenGroup(null);
-        }
         setTips(now.tips === "group" ? "items" : now.tips === "items" ? "tabs" : null);
         return;
       }
       if (!plain || !/^[A-Z0-9]$/.test(key)) {
+        // The arrow keys go on in an open group (the focus in it), as Word's; other keys close it.
+        keepGroup.current =
+          /^(Arrow|Home$|End$)/.test(key) &&
+          !!groupBoxes.current[now.openGroup ?? -1]?.contains(document.activeElement);
         setTips(null);
         return;
       }
@@ -5279,13 +5278,14 @@ export function FoliToolbar({
       }
       const fold = now.tips === "items" ? now.foldedGroups[now.groupTips.indexOf(key)] : undefined;
       if (fold !== undefined) {
-        setMoreOpen(false);
-        setOpenGroup(fold);
+        // Open, the focus on its first item (Word's): the arrow keys go on from there.
+        now.openFolded(fold);
         setTips("group");
         return;
       }
       const index = now.itemTips.indexOf(key);
       if (index < 0 || (now.tips === "group" && now.groupOf(index) !== now.openGroup)) return;
+      keepGroup.current = true;
       setTips(null);
       press(index);
     };
@@ -5297,8 +5297,10 @@ export function FoliToolbar({
       event.preventDefault();
       setTips((current) => (current ? null : "tabs"));
     };
-    const off = () => {
+    const off = (event: Event) => {
       armed = false;
+      // A press: the group's own handler closes it when outside it (a click in it is a click).
+      keepGroup.current = event.type === "pointerdown";
       if (tipsNow.current.tips) setTips(null);
     };
     document.addEventListener("keydown", onKeyDown, true);
@@ -5316,6 +5318,23 @@ export function FoliToolbar({
   useEffect(() => {
     if (disabled) setTips(null);
   }, [disabled]);
+  // The group a KeyTip opened closes when its letters go (Escape, Alt, another key, the window
+  // left), unless one of its items was pressed, the arrow keys go on in it, or the pointer decides.
+  const keepGroup = useRef(false);
+  const tipsBefore = useRef(tips);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on the letters' change only.
+  useEffect(() => {
+    const was = tipsBefore.current;
+    tipsBefore.current = tips;
+    const keep = keepGroup.current;
+    keepGroup.current = false;
+    if (was !== "group" || tips === "group" || keep || openGroup === null) return;
+    const box = groupBoxes.current[openGroup];
+    if (box?.contains(document.activeElement)) {
+      box.querySelector<HTMLElement>(".foli-toolbar-collapse")?.focus();
+    }
+    setOpenGroup(null);
+  }, [tips]);
   // The group whose letters show closed another way (a press, a new width): its tab's letters.
   useEffect(() => {
     if (tips === "group" && openGroup === null) setTips("items");

@@ -519,7 +519,8 @@ describe("wordRibbonTabs", () => {
       expect(fold.getAttribute("aria-expanded")).toBe("false");
     });
 
-    it("gives a collapsed group a KeyTip that opens it on its items' letters (42.15)", () => {
+    /** Two groups, Two folded, its letter T shown: the items' runs, its button, the keys. */
+    const keyTipped = () => {
       widths((large, folds) => 500 + 40 * large - 100 * folds);
       const ran: string[] = [];
       const run = (key: string, label: string) => ({
@@ -548,26 +549,41 @@ describe("wordRibbonTabs", () => {
         />,
       );
       const fold = screen.getByRole("button", { name: "Two" });
-      const key = (k: string) => fireEvent.keyDown(document.body, { key: k });
-      fireEvent.keyDown(document.body, { key: "Alt", altKey: true });
-      fireEvent.keyUp(document.body, { key: "Alt" });
-      key("t");
-      // A, B and C are the items'; the group takes T, the first free letter of its name.
-      key("t");
+      const key = (k: string, init: object = {}) =>
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: k, ...init });
+      const alt = () => {
+        key("Alt", { altKey: true });
+        fireEvent.keyUp(document.activeElement ?? document.body, { key: "Alt" });
+      };
+      // Alt, the tab's T, then the group's T (A, B and C are the items': T is its name's first
+      // free letter).
+      const open = () => {
+        alt();
+        key("t");
+        key("t");
+      };
+      return { ran, fold, key, alt, open };
+    };
+
+    it("gives a collapsed group a KeyTip that opens it on its items' letters (42.15)", () => {
+      const { ran, fold, key, alt, open } = keyTipped();
+      open();
       expect(fold.getAttribute("aria-expanded")).toBe("true");
+      // The focus on its first item (Word's).
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "B" }));
       // Only the open group's letters work: A is outside it.
       key("a");
       expect(ran).toEqual([]);
-      // Escape steps back: the group closes, its button's letter works again.
+      // Escape steps back: the group closes (the focus on its button), its letter works again.
       key("Escape");
       expect(fold.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(fold);
       key("t");
       expect(fold.getAttribute("aria-expanded")).toBe("true");
       key("c");
       expect(ran).toEqual(["c"]);
       // Escape twice from the group: back to the tabs' letters (T shows the tab again).
-      fireEvent.keyDown(document.body, { key: "Alt", altKey: true });
-      fireEvent.keyUp(document.body, { key: "Alt" });
+      alt();
       key("t");
       key("t");
       key("Escape");
@@ -576,6 +592,30 @@ describe("wordRibbonTabs", () => {
       expect(fold.getAttribute("aria-expanded")).toBe("false");
       key("t");
       expect(fold.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("closes the group a KeyTip opened when Alt is pressed again or the window is left", () => {
+      const { fold, alt, open } = keyTipped();
+      open();
+      alt();
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(fold);
+      open();
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+      fireEvent.blur(window);
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("keeps the group a KeyTip opened for the arrow keys, closes it for others", () => {
+      const { fold, key, open } = keyTipped();
+      open();
+      key("ArrowRight");
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "C" }));
+      open();
+      key("Tab");
+      expect(fold.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(fold);
     });
 
     it("keeps a group open when folding it does not narrow the row", () => {

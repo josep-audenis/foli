@@ -123,76 +123,85 @@ test("a collapsed group opens under its button, with the pointer and the arrow k
   await expect(toolbar.getByRole("group", { name, exact: true })).toBeVisible();
 });
 
-test("a collapsed group's KeyTip opens it on its items' KeyTips; Escape steps back (42.15)", async ({
-  page,
-}) => {
-  test.slow(); // axe takes several seconds per run in Firefox
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await open(page, "");
-  await page.getByRole("textbox", { name: "Document" }).locator("td").first().click();
-  const toolbar = page.getByRole("toolbar", { name: "Formatting" });
-  const button = toolbar.locator(".foli-toolbar-collapse");
-  const tips = page.locator(".foli-keytip");
-  // The letter drawn under an element (centred, at its bottom), else null.
-  const tipOf = (element: ReturnType<Page["locator"]>) =>
-    element.evaluate((e) => {
-      const ribbon = (e.closest(".foli-ribbon") as HTMLElement).getBoundingClientRect();
-      const rect = e.getBoundingClientRect();
-      const x = rect.left - ribbon.left + rect.width / 2;
-      const y = rect.bottom - ribbon.top;
-      const badge = [...document.querySelectorAll<HTMLElement>(".foli-keytip")].find(
-        (b) =>
-          Math.abs(Number.parseFloat(b.style.left) - x) < 1 &&
-          Math.abs(Number.parseFloat(b.style.top) - y) < 1,
-      );
-      return badge?.textContent ?? null;
+for (const locale of ["", "de"]) {
+  const t = (english: string) =>
+    locale ? ((de.messages as Record<string, string>)[english] ?? english) : english;
+  test(`a collapsed group's KeyTip opens it on its items' KeyTips${locale ? ` in ${locale}` : ""} (42.15)`, async ({
+    page,
+  }) => {
+    test.slow(); // axe takes several seconds per run in Firefox
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await open(page, locale);
+    await page.getByRole("textbox", { name: "Document" }).locator("td").first().click();
+    const toolbar = page.getByRole("toolbar", { name: t("Formatting") });
+    const button = toolbar.locator(".foli-toolbar-collapse").last();
+    const tips = page.locator(".foli-keytip");
+    // The letter drawn under an element (centred, at its bottom), else null.
+    const tipOf = (element: ReturnType<Page["locator"]>) =>
+      element.evaluate((e) => {
+        const ribbon = (e.closest(".foli-ribbon") as HTMLElement).getBoundingClientRect();
+        const rect = e.getBoundingClientRect();
+        const x = rect.left - ribbon.left + rect.width / 2;
+        const y = rect.bottom - ribbon.top;
+        const badge = [...document.querySelectorAll<HTMLElement>(".foli-keytip")].find(
+          (b) =>
+            Math.abs(Number.parseFloat(b.style.left) - x) < 1 &&
+            Math.abs(Number.parseFloat(b.style.top) - y) < 1,
+        );
+        return badge?.textContent ?? null;
+      });
+    await page.keyboard.press("Alt");
+    const tab = page.getByRole("tab", { name: t("Table Design") });
+    await page.keyboard.press(((await tipOf(tab)) ?? "?").toLowerCase());
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(button).toBeVisible();
+    // The group's button has a letter of its own, none of the tab's others.
+    const letter = (await tipOf(button)) ?? "";
+    expect(letter).toMatch(/^[A-Z0-9]$/);
+    const shown = await tips.allTextContents();
+    expect(shown.filter((t) => t === letter)).toHaveLength(1);
+    await page.keyboard.press(letter.toLowerCase());
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    // Its items' letters, and only theirs, as they are with the group open.
+    const name = (await button.textContent())?.trim() ?? "";
+    const group = toolbar.getByRole("group", { name, exact: true });
+    await expect(group).toBeVisible();
+    // The focus on its first item (Word's): the arrow keys go on in it.
+    await expect(group.locator(":focus")).toHaveCount(1);
+    await expect(tips.first()).toBeVisible();
+    const inGroup = await tips.allTextContents();
+    expect(inGroup.length).toBeGreaterThan(0);
+    expect(inGroup).not.toContain(letter);
+    const outside = await page.evaluate(() => {
+      const ribbon = (
+        document.querySelector(".foli-ribbon") as HTMLElement
+      ).getBoundingClientRect();
+      const panel = (
+        document.querySelector(".foli-toolbar-collapsed-panel:not([hidden])") as HTMLElement
+      ).getBoundingClientRect();
+      return [...document.querySelectorAll<HTMLElement>(".foli-keytip")].filter((b) => {
+        const x = ribbon.left + Number.parseFloat(b.style.left);
+        const y = ribbon.top + Number.parseFloat(b.style.top);
+        return x < panel.left || x > panel.right || y < panel.top || y > panel.bottom + 1;
+      }).length;
     });
-  await page.keyboard.press("Alt");
-  const tab = page.getByRole("tab", { name: "Table Design" });
-  await page.keyboard.press(((await tipOf(tab)) ?? "?").toLowerCase());
-  await expect(tab).toHaveAttribute("aria-selected", "true");
-  await expect(button).toHaveCount(1);
-  // The group's button has a letter of its own, none of the tab's others.
-  const letter = (await tipOf(button)) ?? "";
-  expect(letter).toMatch(/^[A-Z0-9]$/);
-  const shown = await tips.allTextContents();
-  expect(shown.filter((t) => t === letter)).toHaveLength(1);
-  await page.keyboard.press(letter.toLowerCase());
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  // Its items' letters, and only theirs, as they are with the group open.
-  const name = (await button.textContent())?.trim() ?? "";
-  const group = toolbar.getByRole("group", { name, exact: true });
-  await expect(group).toBeVisible();
-  await expect(tips.first()).toBeVisible();
-  const inGroup = await tips.allTextContents();
-  expect(inGroup.length).toBeGreaterThan(0);
-  expect(inGroup).not.toContain(letter);
-  const outside = await page.evaluate(() => {
-    const ribbon = (document.querySelector(".foli-ribbon") as HTMLElement).getBoundingClientRect();
-    const panel = (
-      document.querySelector(".foli-toolbar-collapsed-panel:not([hidden])") as HTMLElement
-    ).getBoundingClientRect();
-    return [...document.querySelectorAll<HTMLElement>(".foli-keytip")].filter((b) => {
-      const x = ribbon.left + Number.parseFloat(b.style.left);
-      const y = ribbon.top + Number.parseFloat(b.style.top);
-      return x < panel.left || x > panel.right || y < panel.top || y > panel.bottom + 1;
-    }).length;
+    expect(outside).toBe(0);
+    const scan = async () =>
+      (await new AxeBuilder({ page }).include(".foli-ribbon").analyze()).violations.map(
+        (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`,
+      );
+    expect(await scan()).toEqual([]);
+    // Escape: the group closes, its button's letter shows; again: the tabs'; again: none.
+    await page.keyboard.press("Escape");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(button).toBeFocused();
+    await expect.poll(() => tipOf(button)).toBe(letter);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => tipOf(tab)).not.toBeNull();
+    await page.keyboard.press("Escape");
+    await expect(tips).toHaveCount(0);
   });
-  expect(outside).toBe(0);
-  const scan = async () =>
-    (await new AxeBuilder({ page }).include(".foli-ribbon").analyze()).violations.map(
-      (v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`,
-    );
-  expect(await scan()).toEqual([]);
-  // Escape: the group closes, its button's letter shows; again: the tabs'; again: none.
-  await page.keyboard.press("Escape");
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(() => tipOf(button)).toBe(letter);
-  await page.keyboard.press("Escape");
-  await expect.poll(() => tipOf(tab)).not.toBeNull();
-  await page.keyboard.press("Escape");
-  await expect(tips).toHaveCount(0);
-});
+}
 
 test("narrow, the ribbon keeps a tab stop that shows, and an open group stays on the page (39.6)", async ({
   page,
