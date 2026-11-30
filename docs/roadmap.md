@@ -5820,8 +5820,8 @@ Tabs dialog's OK two undo steps, leaders as gradients (glyphs now), a read and a
 then the leaders' rule under a strict CSP; 42.5's pages not keeping their sides after a restart
 in a next page section, and two undo steps from an open header; 42.6's By without its name;
 42.7's `destroy()` dropping an app's own `lang`, Print Preview without the page's, a hostile
-`w:lang`; 42.8's a caret walk over the whole paragraph, Word's East Asian ranges, kept runs'
-languages; 42.9's move ranges ending before the last paragraph, ranges left after resolving,
+`w:lang`; 42.8's the caret's script read by a walk not local to it, Word's East Asian ranges (fullwidth
+forms, Bopomofo, Yi), kept runs' languages; 42.9's move ranges ending before the last paragraph, ranges left after resolving,
 move names colliding with kept ones, moves holding a table; 42.10's nested tables losing their
 arrows, vertical rows split in print, text not wrapped at the page's height; 42.11's a word
 wider than the page widening the table, a row split over pages measured in part, the copy left
