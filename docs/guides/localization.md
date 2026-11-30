@@ -15,7 +15,7 @@ entry point, so an app that imports none pays nothing for them:
 import { de } from "@folijs/react/locales/de"; // or es, ca, fr, it, pt
 ```
 
-A component showing it:
+A component showing it (`FoliEditor` and `wordRibbonTabs` from `@folijs/react`):
 
 ```tsx
 export function GermanEditor() {
@@ -34,7 +34,7 @@ The locale's `lang` (`"de"`, `"pt-PT"`…) also:
 
 - names languages in Set Proofing Language and the status bar ("Englisch (Vereinigtes
   Königreich)");
-- writes dates and numbers in the File tab and Word Count;
+- writes dates and numbers in the File tab, the status bar and Word Count;
 - is the `lang` attribute of each component's root, so a screen reader reads a German ribbon in
   German on an English page. Set the page's own `<html lang>` as usual.
 
@@ -82,7 +82,9 @@ export function Composed({ editor }: { editor: Editor }) {
 A component's own `messages` win over the locale's, by the message's English text:
 
 ```tsx
-export const fewWords = <FoliEditor locale={es} toolbarProps={{ messages: { Bold: "Negreta" } }} />;
+// Made once, outside the component: the same object on every render.
+const fewWordsProps = { messages: { Comments: "Notas" } };
+export const fewWords = <FoliEditor locale={es} toolbarProps={fewWordsProps} />;
 ```
 
 Or spread a shipped locale into your own:
@@ -123,19 +125,24 @@ fails to compile until you add them, which is the point.
 
 ## Not translated
 
-- The document: its text, its own style names, the names of what a command adds (a watermark's
-  "DRAFT", a table of contents' heading, which Word writes in the document's language).
-- The view's few strings (`@folijs/view`): the date picker's OK, a list control's "No items",
-  the header and footer areas' accessible names.
+- What commands write into the document: a watermark's "DRAFT", a caption's label ("Figure 1",
+  whatever the Caption dialog shows), an empty table of contents' "No table of contents entries
+  found." (Word writes them in its own language). The document's own text and style names are
+  its own.
+- The view's own strings (`@folijs/view`), such as the date picker's OK, a list control's "Choose
+  an item" and "No items", and the accessible names of the header and footer areas, a shape or a
+  text box.
 - Messages are not plural-aware: they are worded to read well with any number ("Shortcuts
   found: {count}").
 - No right-to-left language is shipped.
 
 ## Adding a shipped language (contributors)
 
-Add `packages/react/src/locales/<lang>.ts` typed `CompleteLocale` (the type check and
-`locale.test.tsx` then cover it), import it in `locale.test.tsx`'s `SHIPPED`, and the package's
-`exports["./locales/*"]` already publishes it. Messages are collected from the components by
+Add `packages/react/src/locales/<lang>.ts` exporting the locale by name and as
+`export default <lang>` (the dynamic import above reads `.default`), typed `CompleteLocale`
+(the type check and `locale.test.tsx` then cover it), import it in `locale.test.tsx`'s
+`SHIPPED`, and the package's `exports["./locales/*"]` already publishes it. Messages are collected from the components by
 `scripts/toolbar-messages.mjs` (the toolbar's) and by each component's own list
-(`statusBarMessages`, `commentsMessages`…): a string shown without going through `t()` fails
-`pnpm check`.
+(`statusBarMessages`, `commentsMessages`…). `pnpm check` fails when the toolbar's sources show a
+literal string without `t()`, and `locale.test.tsx` when the components it renders (the ribbon,
+status bar, rulers, comments, find panel, outline) show one; a new dialog needs its own check.

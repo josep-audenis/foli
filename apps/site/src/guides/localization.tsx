@@ -43,7 +43,9 @@ export function Composed({ editor }: { editor: Editor }) {
   );
 }
 
-export const fewWords = <FoliEditor locale={es} toolbarProps={{ messages: { Bold: "Negreta" } }} />;
+// Made once, outside the component: the same object on every render.
+const fewWordsProps = { messages: { Comments: "Notas" } };
+export const fewWords = <FoliEditor locale={es} toolbarProps={fewWordsProps} />;
 
 export const myEs: FoliLocale = { ...es, messages: { ...es.messages, Comments: "Notas" } };
 

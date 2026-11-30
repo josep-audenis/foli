@@ -735,8 +735,9 @@ const es: ToolbarMessages = {
 
 #### Languages
 
-(How-to: [the localisation guide](guides/localization.md).) Foli ships its components in Spanish, Catalan, French, German, Italian and Portuguese (39.1),
-each a `FoliLocale` of its own entry point: an app that does not import one does not load it.
+(How-to: [the localisation guide](guides/localization.md).) Foli ships its components in
+Spanish, Catalan, French, German, Italian and Portuguese (39.1), each a `FoliLocale` of its own
+entry point: an app that does not import one does not load it.
 
 ```tsx
 import { FoliEditor, wordRibbonTabs } from "@folijs/react";

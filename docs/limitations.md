@@ -1074,9 +1074,10 @@ Details in the [package README](../packages/docx/README.md).
   published vocabulary, not checked against installed localized Word builds. One English text is
   one message wherever it shows ("Clear" is the Tabs dialog's button and a shading pattern,
   "Normal" a style and a margins preset): a language that needs two words for it has one.
-  Messages are not plural-aware. The view's own strings (the date picker's OK, a list control's
-  "No items", the header and footer areas' accessible names) and what commands write into the
-  document (a watermark's "DRAFT") stay English. No right-to-left language is shipped.
+  Messages are not plural-aware. The view's own strings (such as the date picker's OK, a list
+  control's "Choose an item", the accessible names of the header and footer areas, a shape or a
+  text box) and what commands write into the document (a watermark's "DRAFT", a caption's label
+  "Figure", an empty table of contents' text) stay English. No right-to-left language is shipped.
 - KeyTips of translated tabs and items come from the translation's letters, not localized Word's
   own (Word's Spanish has its own fixed letters).
 - The ribbon's collapsed groups show no KeyTip of their own; their items' letters show once
