@@ -244,9 +244,13 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   the application's). The Border Painter paints with a mouse press near a cell's edge (not by
   touch, not by dragging along edges), in the body's tables, not in a header's, footer's, note's
   or text box's. Cell spacing is drawn as none.
-- AutoFit Contents (36.4) writes what Word writes for it (no preferred widths, an autofit
-  layout), but Foli's pages keep the columns' widths: Word fits them to their text when it opens
-  the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
+- AutoFit Contents (36.4, 42.11) fits the columns to their text as the browsers' automatic
+  table layout measures it (close to Word's; a column that wraps or a table at the text width may
+  differ by a few points), once: they do not follow
+  later typing until it is run again (Word refits an autofit table as its text changes). A word
+  wider than the page breaks anywhere, where Word breaks it at the cell's edge. The columns of a
+  nested table, of a table in a header, footer, note or text box, and of any table without a
+  view (`autoFitTable("contents")` alone) are not fitted: Word fits them when it opens the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
   corner handle scales the rows drawn on its page only. Row borders and the corner are dragged
   with a mouse, not by touch or from the keyboard (Table Properties sets the same), on top-level
   tables of the body; Distribute Rows measures those, and a table in a header, footer, note or

@@ -1487,9 +1487,11 @@ with its rule, `header`, `allowBreak`; the selected columns' `columnWidth` in th
 row's cells and a table width in twips following, not while tracking; the selected cells'
 `cellWidth`, `verticalAlign`, `cellMargins`, `wrapText`; one undo step, tracked as formatting
 changes; a value the selected rows or cells differ in reads `undefined`; `wrapping` says whether
-the table floats), `autoFitTable("contents" | "window" | "fixed")` (Word's AutoFit, 36.4: no
-preferred widths and an autofit layout; 100 % of the text width, each cell its share in percent; or
-the columns' widths kept in twips, the layout fixed), `distributeColumns` and
+the table floats), `autoFitTable("contents" | "window" | "fixed", widths?)` (Word's AutoFit, 36.4: no
+preferred widths and an autofit layout, with `widths` the grid set to them, twips per column,
+which the view's `storyView.fitColumns(tablePos)` measures from the content, 42.11; 100 % of the
+text width, each cell its share in percent; or the columns' widths kept in twips, the layout
+fixed), `distributeColumns` and
 `distributeRows(heights)` (the selected columns or rows, all for a caret, evened out; rows at
 least their average drawn height, which the view's `storyView.rowHeights(tablePos)` measures),
 `setRowHeight(tablePos, row, twips)` and `resizeTable(tablePos, width, heights?)` (what dragging a

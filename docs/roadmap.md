@@ -5627,7 +5627,16 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   opaque tables. A row with vertical text breaks between rows only (`breaksOf`; `keepRows`
   through `data-foli-cant-split`); in it the arrows are the browser's. `lrTbV`/`tbLrV` stay
   horizontal. e2e in three engines.
-- [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
+- [x] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
+  Built: the view's `storyView.fitColumns(tablePos)` lays a copy of the drawn table (every
+  page's rows) out with the browsers' automatic table layout and no widths, beside it and drawn
+  nowhere: each column between its widest word and its text unwrapped, cell margins included,
+  within the text width; merged cells widen their columns only when they need more; a nested
+  table counts at its width. Read as `drawnColumns` reads a table. The ribbon passes the widths
+  to `autoFitTable("contents", widths)`, which sets the grid (the cells keep no width, as Word
+  writes them); without a view, or for a nested table, the grid stays. Against Word 16 (Arial
+  11): [727, 3295, 4472] twips vs Foli's [749, 3308, 4447] (Chromium, Firefox), [734, 3302, 4468]
+  (WebKit); [1791, 1779, 1094] vs [1812, 1793, 1116]. `tables.spec.ts` in three engines.
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
 - [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
