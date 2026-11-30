@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { NodeJSON } from "../model/index.js";
 import { createDocument, parseDocument } from "../v3/document.js";
 import { createEditor } from "./editor.js";
-import { undo } from "./history.js";
+import { redo, undo } from "./history.js";
 import {
   clearFormatting,
   defaultTabStop,
@@ -76,7 +76,7 @@ describe("a run's position (42.3, schema 17)", () => {
 });
 
 describe("the default tab stop and mirrored margins (42.3, schema 17)", () => {
-  it("are settings of the document, kept out of undo", () => {
+  it("are settings of the document, one undo step each as in Word", () => {
     const editor = createEditor({ document: createDocument() });
     expect(defaultTabStop(editor.state)).toBe(720);
     expect(mirrorMargins(editor.state)).toBe(false);
@@ -87,7 +87,14 @@ describe("the default tab stop and mirrored margins (42.3, schema 17)", () => {
     expect(editor.run(setMirrorMargins(true))).toBe(true);
     expect(defaultTabStop(editor.state)).toBe(708);
     expect(mirrorMargins(editor.state)).toBe(true);
-    expect(editor.run(undo)).toBe(false);
+    expect(editor.run(undo)).toBe(true);
+    expect(mirrorMargins(editor.state)).toBe(false);
+    expect(defaultTabStop(editor.state)).toBe(708);
+    expect(editor.run(undo)).toBe(true);
+    expect(defaultTabStop(editor.state)).toBe(720);
+    expect(editor.run(redo)).toBe(true);
+    expect(editor.run(redo)).toBe(true);
+    expect(mirrorMargins(editor.state)).toBe(true);
     const saved = editor.getDocument();
     expect(saved.settings).toEqual({ defaultTabStop: 708, mirrorMargins: true });
     expect(saved.schemaVersion).toBe(17);

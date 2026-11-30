@@ -39,8 +39,12 @@
    step; the Paragraph dialog's Line and Page Breaks tab), `setRunPosition(points)` and
    `runPositionAt` (as `setCharacterSpacing`; Ctrl+Space and Clear All Formatting take it off,
    as they do the other Font dialog values), `setDefaultTabStop(twips)`, `defaultTabStop`,
-   `setMirrorMargins(on)`, `mirrorMargins` (settings steps kept out of undo, as tracking's,
-   spelling's and hyphenation's switches).
+   `setMirrorMargins(on)`, `mirrorMargins`. The two settings are one undo step each (redo too),
+   as in Word 16, checked through its object model: the Tabs dialog's Default tab stops and
+   `PageSetup.MirrorMargins` are undone, so 42.5's Margins ▸ Mirrored undoes with the margins it
+   sets. `AutoHyphenation` is undone in Word too, so Layout ▸ Hyphenation becomes one undo step
+   (it was kept out of undo in 38.4); `ShowSpellingErrors` is not, and Review ▸ Spelling stays
+   out of undo, as tracking's switch.
 
 ## Options rejected
 

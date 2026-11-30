@@ -382,11 +382,14 @@ describe("renderBlocks: runs", () => {
     expect(up.style.verticalAlign).toBe("3.5pt");
     expect(up.style.fontSize).toBe("11pt");
     expect(runOf([mark("position", { value: -4 })]).style.verticalAlign).toBe("-2pt");
-    // With a superscript, from where the superscript is.
-    expect(
-      runOf([mark("verticalAlign", { value: "superscript" }), mark("position", { value: 2 })]).style
-        .verticalAlign,
-    ).toMatch(/^calc\(0\.5em \+ 1\.333/);
+    // With a superscript, from where the superscript is, and growing the line as Word's does.
+    const sup = runOf([
+      mark("verticalAlign", { value: "superscript" }),
+      mark("position", { value: 2 }),
+    ]).style;
+    expect(sup.verticalAlign).toMatch(/^calc\(0\.5em \+ 1\.333/);
+    expect(sup.lineHeight).not.toBe("0");
+    expect(sup.lineHeight).toBe(up.style.lineHeight);
   });
 
   it("does not hyphenate a paragraph that says Don't hyphenate (42.3)", () => {

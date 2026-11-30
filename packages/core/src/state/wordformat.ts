@@ -1538,23 +1538,10 @@ export function spellingShown(state: EditorState): boolean {
 /**
  * Shows or hides spelling marks for the document (`settings.hideSpellingErrors`, Word's Hide
  * spelling errors in this document only): a setting of the document, as tracking's switch is (a
- * step other editors receive, kept out of undo). False when it already is so.
+ * step other editors receive, kept out of undo, as Word 16 keeps it). False when it already is so.
  */
 export function setSpellingShown(shown: boolean): Command {
-  const command: Command = (state, dispatch) => {
-    const body = storyBody(state);
-    if (body) return dispatch ? body.run(command) : body.can(command);
-    const context = wordContext(state);
-    if (!context || spellingShown(state) === shown) return false;
-    if (dispatch) {
-      const settings = { ...context.envelope.settings, hideSpellingErrors: !shown };
-      dispatch(
-        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
-      );
-    }
-    return true;
-  };
-  return command;
+  return setSetting("hideSpellingErrors", !shown, (state) => spellingShown(state) === shown, false);
 }
 
 /** Whether the document's words are hyphenated at line ends (Layout ▸ Hyphenation, 38.4). */
@@ -1564,25 +1551,11 @@ export function autoHyphenation(state: EditorState): boolean {
 
 /**
  * Hyphenates the document's words at line ends, or not: Layout ▸ Hyphenation ▸ Automatic or
- * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; a step other editors receive,
- * kept out of undo). The view hyphenates by CSS in each paragraph's language. False when it
- * already is so.
+ * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; one undo step, as in Word 16).
+ * The view hyphenates by CSS in each paragraph's language. False when it already is so.
  */
 export function setAutoHyphenation(on: boolean): Command {
-  const command: Command = (state, dispatch) => {
-    const body = storyBody(state);
-    if (body) return dispatch ? body.run(command) : body.can(command);
-    const context = wordContext(state);
-    if (!context || autoHyphenation(state) === on) return false;
-    if (dispatch) {
-      const settings = { ...context.envelope.settings, autoHyphenation: on };
-      dispatch(
-        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
-      );
-    }
-    return true;
-  };
-  return command;
+  return setSetting("autoHyphenation", on, (state) => autoHyphenation(state) === on);
 }
 
 /** The interval of the document's default tab stops, in twips (Word's 720 when it says none). */
@@ -1592,8 +1565,8 @@ export function defaultTabStop(state: EditorState): number {
 
 /**
  * Sets the interval of the document's default tab stops, in twips (Word's Tabs dialog, Default
- * tab stops: 1 to 31680; `settings.defaultTabStop`, `w:defaultTabStop`, schema 17; a step other
- * editors receive, kept out of undo). False when it already is so.
+ * tab stops: 1 to 31680; `settings.defaultTabStop`, `w:defaultTabStop`, schema 17; one undo
+ * step, as the dialog's OK in Word 16). False when it already is so.
  */
 export function setDefaultTabStop(twips: number): Command {
   const valid = Number.isInteger(twips) && twips >= 1 && twips <= 31_680;
@@ -1607,18 +1580,24 @@ export function mirrorMargins(state: EditorState): boolean {
 
 /**
  * Mirrors the document's margins, or not: left and right become inside and outside, swapped on
- * even pages (`settings.mirrorMargins`, Word's `w:mirrorMargins`, schema 17; a step other editors
- * receive, kept out of undo). False when it already is so.
+ * even pages (`settings.mirrorMargins`, Word's `w:mirrorMargins`, schema 17; one undo step, as
+ * in Word 16). False when it already is so.
  */
 export function setMirrorMargins(on: boolean): Command {
   return setSetting("mirrorMargins", on, (state) => mirrorMargins(state) === on);
 }
 
-/** A command setting one of the document's settings to `value`, unless `refused`. */
-function setSetting<K extends "defaultTabStop" | "mirrorMargins">(
+/**
+ * A command setting one of the document's settings to `value` (a step other editors receive),
+ * unless `refused`; kept out of undo when not `undoable`.
+ */
+function setSetting<
+  K extends "hideSpellingErrors" | "autoHyphenation" | "defaultTabStop" | "mirrorMargins",
+>(
   key: K,
   value: WordSettingsJSON[K],
   refused: (state: EditorState) => boolean,
+  undoable = true,
 ): Command {
   const command: Command = (state, dispatch) => {
     const body = storyBody(state);
@@ -1626,10 +1605,11 @@ function setSetting<K extends "defaultTabStop" | "mirrorMargins">(
     const context = wordContext(state);
     if (!context || refused(state)) return false;
     if (dispatch) {
-      const settings = { ...context.envelope.settings, [key]: value };
-      dispatch(
-        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
-      );
+      const tr = setEnvelopeValue(state, state.tr, "settings", {
+        ...context.envelope.settings,
+        [key]: value,
+      });
+      dispatch(undoable ? tr : tr.setMeta("addToHistory", false));
     }
     return true;
   };

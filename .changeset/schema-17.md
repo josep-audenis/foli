@@ -12,7 +12,8 @@ and mirrored margins (`settings.mirrorMargins`, `w:mirrorMargins`), read and wri
 `@folijs/docx`; a document saved before has the two XML values its kept XML says adopted when
 parsed. Core: `setParagraphFlags({ suppressAutoHyphens })`, `setRunPosition`, `runPositionAt`
 (Ctrl+Space takes a position off), `setDefaultTabStop`, `defaultTabStop`, `setMirrorMargins`,
-`mirrorMargins` (settings kept out of undo). The view does not hyphenate a Don't hyphenate
+`mirrorMargins` (one undo step each, as in Word; Layout ▸ Hyphenation is now one undo step
+too, as Word undoes it). The view does not hyphenate a Don't hyphenate
 paragraph and draws a position raised or lowered, in the editor and `renderDocument`. The
 Paragraph dialog's Line and Page Breaks tab has Don't hyphenate (new message "Don't
 hyphenate"). Word's files now import as schema 17, which earlier releases do not read.

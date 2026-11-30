@@ -3,7 +3,7 @@ import type { MarkJSON, NodeJSON } from "../model/index.js";
 import { createDocument, type FoliDocument, parseDocument } from "../v3/document.js";
 import { createEditor } from "./editor.js";
 import { insertDate, updateFields } from "./fieldupdate.js";
-import { undo } from "./history.js";
+import { redo, undo } from "./history.js";
 import { setDifferentEvenPages } from "./sections.js";
 import {
   autoHyphenation,
@@ -201,14 +201,17 @@ describe("spelling marks for the document (38.3)", () => {
 });
 
 describe("hyphenation for the document (38.4)", () => {
-  it("turns Word's automatic hyphenation on and off, kept out of undo (schema 15)", () => {
+  it("turns Word's automatic hyphenation on and off, one undo step as in Word (schema 15)", () => {
     const editor = createEditor({ document: createDocument() });
     expect(autoHyphenation(editor.state)).toBe(false);
     expect(editor.run(setAutoHyphenation(false))).toBe(false);
     expect(editor.run(setAutoHyphenation(true))).toBe(true);
     expect(autoHyphenation(editor.state)).toBe(true);
     expect(editor.getDocument().schemaVersion).toBe(15);
-    expect(editor.run(undo)).toBe(false);
+    expect(editor.run(undo)).toBe(true);
+    expect(autoHyphenation(editor.state)).toBe(false);
+    expect(editor.run(redo)).toBe(true);
+    expect(autoHyphenation(editor.state)).toBe(true);
     editor.run(setAutoHyphenation(false));
     expect(editor.getDocument().settings).toEqual({ autoHyphenation: false });
     expect(() => parseDocument({ ...editor.getDocument(), schemaVersion: 14 })).toThrow(

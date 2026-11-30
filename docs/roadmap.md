@@ -5569,7 +5569,8 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   Built: ADR-0023 (one bump; settings left out keep the file's). Core: `suppressAutoHyphens`
   (`setParagraphFlags`), the `position` mark (`setRunPosition`, `runPositionAt`; Ctrl+Space
   takes it off), `settings.defaultTabStop` (`setDefaultTabStop`, `defaultTabStop`, 720 when
-  none) and `settings.mirrorMargins` (`setMirrorMargins`, `mirrorMargins`), kept out of undo;
+  none) and `settings.mirrorMargins` (`setMirrorMargins`, `mirrorMargins`), one undo step each as in Word 16 (Layout ▸
+  Hyphenation too, now; Hide spelling errors stays out of undo, as in Word);
   `parseDocument` adopts both XML values from a ≤16 document's paragraphs, their tracked
   changes, runs, paragraph marks, styles, levels, defaults and conditional formats. Docx reads
   and writes all four in Word's order; Word's files import as 17 (`v17-07-picture-report.json`).

@@ -1182,8 +1182,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Spelling); its suggestions are its own right-click menu, which Shift+right-click keeps over
   Foli's.
   Hyphenation (38.4): `autoHyphenation(state)` and `setAutoHyphenation(on)` (Layout ▸
-  Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; kept
-  out of undo): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
+  Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; one
+  undo step, as in Word 16, since 42.3): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
   break in each paragraph's language where the browser has its dictionary, and the pages are
   laid out with it (`exportPdf` too, for text whose language the document names).
   Schema 17 (42.3, ADR-0023): `setParagraphFlags({ suppressAutoHyphens })` (Don't hyphenate:
@@ -1192,8 +1192,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   dialog's Position: raised or lowered by -1584 to 1584 pt, kept in half-points as the
   `position` mark; Ctrl+Space takes it off); `defaultTabStop(state)` and
   `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
-  `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). The settings are
-  kept out of undo, as the other settings are; the pages do not yet follow the default tab stop
+  `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
+  Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
   or mirrored margins (tasks 42.4, 42.5).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names

@@ -904,6 +904,8 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
       run.verticalAlign
     ];
     style.verticalAlign = shift ? `calc(${run.position / 2}pt${shift})` : `${run.position / 2}pt`;
+    // Positioned, a superscript or subscript grows the line too (Word's does).
+    style.lineHeight = line;
   }
   if (run.hidden) style.display = "none";
   styleLanguage(element, run);
