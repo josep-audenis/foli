@@ -271,6 +271,7 @@ export {
   mentionText,
   mergeCells,
   mirrorMargins,
+  moveBlocks,
   moveObject,
   moveOutlineItem,
   type NavigationRequest,

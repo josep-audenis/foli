@@ -199,6 +199,15 @@ const RANGES: Readonly<Record<string, [string, string]>> = {
   bookmarkEnd: ["bookmark", "end"],
 };
 
+const holdsNote = (block: Node): boolean => {
+  let found = false;
+  block.descendants((node) => {
+    found ||= node.type.name === "noteReference";
+    return !found;
+  });
+  return found;
+};
+
 /** Whether `blocks` hold a range's start without its end (or the reverse), or half a field. */
 function partsRanges(blocks: readonly Node[]): boolean {
   const open = new Map<string, number>();
@@ -227,9 +236,9 @@ function partsRanges(blocks: readonly Node[]): boolean {
  * of its level or above), go before the block before them or after the one after them: a
  * heading's neighbour at its level with what that holds, else that one block. (Word moves an
  * expanded heading alone; here a heading always takes what it holds, as a collapsed one does.)
- * Not across a section's end, not parting a comment's, bookmark's or field's range, and not where
- * Word's rules forbid it (a table after a table, a table last). One undo step; the selection
- * moves with what it is in.
+ * Not across a section's end, not parting a comment's, bookmark's or field's range, not a
+ * footnote's or endnote's reference while tracking, and not where Word's rules forbid it (a table
+ * after a table, a table last). One undo step; the selection moves with what it is in.
  */
 export function moveOutlineItem(direction: -1 | 1): Command {
   return (state, dispatch) => {
@@ -291,20 +300,62 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
     to = posAt(end);
     insertAt = posAt(nextEnd);
   }
+  return relocate(state, from, to, insertAt, true, dispatch);
+}
+
+/**
+ * Moves the body's blocks between `from` and `to` (positions between its blocks) to `at` (such a
+ * position outside them), as Move Up and Move Down do (`moveOutlineItem`): one undo step, a
+ * tracked move while tracking (a deletion and an insertion when they hold a table, nothing
+ * recorded for one's own insertion), the selection moving with what it is in. Refused (false)
+ * where those refuse: a section's end, half a comment's, bookmark's or field's range, into or
+ * out of a field's result, a content control's blocks parted, a table after a table or last, a
+ * note's reference while tracking. Unlike Move Up and Down, the blocks may cross a section's
+ * end, but not hold one.
+ */
+export function moveBlocks(from: number, to: number, at: number): Command {
+  return (state, dispatch) => {
+    const word = wordContext(state);
+    if (!word || storyBody(state) || from >= to || (at > from && at < to)) return false;
+    try {
+      const { doc } = state;
+      // Between the body's blocks only.
+      if ([from, to, at].some((pos) => doc.resolve(pos).depth !== 0)) return false;
+      return at !== from && at !== to && relocate(state, from, to, at, false, dispatch);
+    } catch {
+      return false;
+    }
+  };
+}
+
+function relocate(
+  state: EditorState,
+  from: number,
+  to: number,
+  insertAt: number,
+  outline: boolean,
+  dispatch: Parameters<Command>[1],
+): boolean {
+  const { doc, selection } = state;
+  const direction = insertAt < from ? -1 : 1;
+  const moved: Node[] = [];
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (pos >= from) moved.push(node);
+    return false;
+  });
   const span = direction < 0 ? [insertAt, to] : [from, insertAt];
   const crossed: Node[] = [];
   doc.nodesBetween(span[0] as number, span[1] as number, (node, pos) => {
     if (pos >= (span[0] as number)) crossed.push(node);
     return false;
   });
-  // A section's end stays where it is: a block ending a section moves no other across it.
-  if (crossed.some((node) => node.attrs.section)) return false;
-  const moved: Node[] = [];
-  doc.nodesBetween(from, to, (node, pos) => {
-    if (pos >= from) moved.push(node);
-    return false;
-  });
+  // A section's end stays where it is: in the outline, a block ending a section moves no other
+  // across it; elsewhere, it does not move.
+  if ((outline ? crossed : moved).some((node) => node.attrs.section)) return false;
   if (partsRanges(moved)) return false;
+  // shortcut: a note's reference is not moved while tracking (both ends would hold it, which
+  // Word reads as a damaged file); a move giving the new end a copy of the note would.
+  if (trackState(state)?.on && moved.some(holdsNote)) return false;
   // Not out of, nor into, a field's result (a table of contents' lines, rebuilt on update).
   if (fieldDepth(doc, from) || fieldDepth(doc, insertAt)) return false;
   const slice = doc.slice(from, to).content;

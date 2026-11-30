@@ -119,10 +119,12 @@ describe("the tools a client lists", () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
       "open",
+      "compare",
       "read",
       "replace_text",
       "insert_paragraphs",
       "delete_block",
+      "move_block",
       "set_style",
       "list_styles",
       "comment",

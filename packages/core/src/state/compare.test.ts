@@ -206,6 +206,32 @@ describe("compareDocuments", () => {
   }, 60_000);
 });
 
+describe("compareDocuments and notes (43.8)", () => {
+  it("gives deleted text's note reference a copy of its note: one reference a note", () => {
+    const noted = p([text("Noted"), { type: "noteReference", attrs: { story: "footnote:1" } }]);
+    const withNote = (d: FoliDocument): FoliDocument => ({
+      ...d,
+      stories: {
+        "footnote:1": {
+          kind: "footnote",
+          content: { type: "doc", content: [p([{ type: "noteMark" }, text(" n")])] },
+        },
+      },
+    });
+    // Moved: deleted at its old place, inserted at its new one (rejected, the copy's).
+    const result = compare(
+      withNote(doc(noted, p("one"), p("two"))),
+      withNote(doc(p("one"), p("two"), noted)),
+    );
+    const stories: string[] = [];
+    createEditor({ document: result }).state.doc.descendants((node) => {
+      if (node.type.name === "noteReference") stories.push(String(node.attrs.story));
+    });
+    expect(stories).toEqual(["footnote:2", "footnote:1"]);
+    expect(Object.keys(result.stories ?? {}).sort()).toEqual(["footnote:1", "footnote:2"]);
+  });
+});
+
 describe("diff", () => {
   const ops = (a: string, b: string) =>
     diff([...a], [...b])

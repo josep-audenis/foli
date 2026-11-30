@@ -26,6 +26,7 @@ import {
   comment,
   deleteBlock,
   insert,
+  moveBlock,
   type NewParagraph,
   type ReplaceOptions,
   replaceText,
@@ -131,12 +132,14 @@ export interface Session {
   block(handle: string): Result<{ block: Block; text: string }>;
   /**
    * Replaces `find` in a paragraph by `replacement` ("" deletes it). `find` is text as `read`
-   * shows it, capitals and spaces included, and must be in the block once, unless `all`. The
-   * replacement takes the formatting of the text it replaces. Returns the block as it reads
-   * now, how many places were replaced and how many could not be (a locked control, a field).
+   * shows it, capitals and spaces included (unless `matchCase` is false), and must be in the
+   * block once, unless `all`. The replacement takes the formatting of the text it replaces.
+   * Returns the block as it reads now, how many places were replaced and how many could not be
+   * (a locked control, a field). A null `handle` replaces every place in the document, as Word's
+   * Replace All: the body, headers, footers and notes; the body's blocks changed are returned.
    */
   replaceText(
-    handle: string,
+    handle: string | null,
     find: string,
     replacement: string,
     options?: ReplaceOptions,
@@ -157,6 +160,13 @@ export interface Session {
    * and `text` says why.
    */
   deleteBlock(handle: string): Result<{ text: string }>;
+  /**
+   * Moves a block of the body, a heading with what it holds (to the next heading of its level
+   * or above), after (or before) the block `to`, as Word's Outline view moves it: a tracked move
+   * (`w:moveFrom`, `w:moveTo`; a deletion and an insertion when it holds a table). Returns the
+   * moved blocks under their new handles.
+   */
+  moveBlock(handle: string, to: string, where?: "after" | "before"): Result<Changed>;
   /**
    * Where a block is, as positions of this session's editor (`session.editor`): what core's
    * `hint` and `goTo` take, to show an agent's change in a view of that editor.
@@ -519,6 +529,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     insertAfter: (handle, paragraphs) => insert(contextOf(handle), handle, paragraphs, "after"),
     insertBefore: (handle, paragraphs) => insert(contextOf(handle), handle, paragraphs, "before"),
     deleteBlock: (handle) => deleteBlock(contextOf(handle), handle),
+    moveBlock: (handle, to, where) => moveBlock(contextOf(handle), handle, to, where),
     target: (handle) => {
       const where = contextOf(handle);
       const found = resolve(where, handle);

@@ -5,6 +5,7 @@ import { createEditor } from "./editor.js";
 import {
   changeOutlineLevel,
   demoteToBodyText,
+  moveBlocks,
   moveOutlineItem,
   outlineItems,
   outlineLevelAt,
@@ -251,6 +252,42 @@ describe("Outline view (37.5)", () => {
     // Rejecting: back at the old place.
     expect(editor.commands.rejectAllChanges()).toBe(true);
     expect(editor.getDocument().content).toEqual(before);
+  });
+
+  it("moves blocks to any place between the body's blocks, as a tracked move (43.8)", () => {
+    const blocks = [h(1, "A"), p("a"), h(1, "B"), p("b"), h(1, "C")];
+    const editor = editorAt(blocks, "A", true);
+    const at = (i: number) => {
+      let pos = editor.state.doc.content.size;
+      editor.state.doc.forEach((_node, offset, index) => {
+        if (index === i) pos = offset;
+      });
+      return pos;
+    };
+    // Inside what moves, at its own edges, inside a block: refused.
+    expect(editor.can(moveBlocks(at(0), at(2), at(1)))).toBe(false);
+    expect(editor.can(moveBlocks(at(0), at(2), at(2)))).toBe(false);
+    expect(editor.can(moveBlocks(at(0), at(2), at(3) + 1))).toBe(false);
+    // A, a: after C, as one move.
+    expect(editor.run(moveBlocks(at(0), at(2), at(5)))).toBe(true);
+    expect(new Set(trackedChanges(editor.state.doc).map((c) => c.move)).size).toBe(1);
+    editor.commands.acceptAllChanges();
+    expect(outline(editor)).toEqual(["1 B", "- b", "1 C", "1 A", "- a"]);
+    // A section's end does not move (it may be crossed).
+    const section = [h(1, "A"), { ...p("a"), attrs: { section: {} } }, h(1, "B")] as NodeJSON[];
+    const cut = editorAt(section, "A");
+    const end = cut.state.doc.content.size;
+    expect(cut.can(moveBlocks(0, cut.state.doc.child(0).nodeSize, end))).toBe(true);
+    expect(cut.can(moveBlocks(cut.state.doc.child(0).nodeSize, end - 3, end))).toBe(false);
+    // A note's reference while tracking: both ends would hold it, a file Word calls damaged.
+    const noted = [
+      { type: "paragraph", content: [{ type: "noteReference", attrs: { story: "footnote:1" } }] },
+      p("x"),
+    ] as NodeJSON[];
+    const tracked = editorAt(noted, "x", true);
+    const second = tracked.state.doc.child(0).nodeSize;
+    expect(tracked.can(moveBlocks(0, second, tracked.state.doc.content.size))).toBe(false);
+    expect(editorAt(noted, "x").can(moveBlocks(0, second, second + 3))).toBe(true);
   });
 
   it("moves one's own insertion as it is, recording no move (42.9)", () => {

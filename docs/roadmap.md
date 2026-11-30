@@ -5893,10 +5893,25 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,
   `align`, `fill`, `outline`, `gradient`, `shadow` (42.12), `adjust`, `addText`, behind
   `--untracked`. A text box's or shape's text read and edited by the text tools, tracked. · L
-- [ ] 43.8 The rest: `move_block` (a block or a heading with its content, `to` a handle, a
+- [x] 43.8 The rest: `move_block` (a block or a heading with its content, `to` a handle, a
   tracked move as 42.9's); `replace_text` `everywhere`, `matchCase`, `wholeWord`; the server's
   `compare` (`path`, `with`: 42.13's `compareDocuments`, opened as a new document); `save`
   `format` (HTML, Markdown, plain text). · M
+  Built: core's `moveBlocks(from, to, at)`, Move Up and Down's rules and record for any place
+  between the body's blocks (a section's end crossed, not moved), and `session.moveBlock(handle,
+  to, where)` with the heading's blocks found as the Outline view finds them (an empty paragraph
+  ending a section left behind), the moved blocks under new handles; `replaceText(null, …)`
+  through core's `replaceAll` (body, headers, footers, notes; 500 places), `matchCase: false`
+  following the found text's capitals, `wholeWord`; the server's `compare` (a new document, saved
+  beside the revised file) and `save` `format` (`html`, `markdown`, `text`: a copy by core's
+  exports, beside the original as `.agent.html`… or under a path, the document still unsaved;
+  no PDF, `@folijs/pdf` needs a browser). Checked in Word 16: a heading moved up, a paragraph
+  down, one across a section break (one Moved From, one Moved To, Reject All the original), a
+  Replace All, a comparison. Word called two files damaged, both fixed: a moved paragraph with
+  a footnote's reference (both ends held it: such a move is now refused while tracking, the
+  Outline view's too) and a comparison whose deleted text referred to a note the revised
+  document has (its reference now gets a copy of the note). Cost in ADR-0013's table: 21 tools,
+  24,446 characters with schemas, 29,058 with `--code`. `mcp:e2e`'s `rest` task runs them.
 - [ ] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
   READMEs, `limitations.md` (Agent editing), the parity table's last "(43.x)" gone, an `mcp`
   e2e scenario per new tool (`scripts/corpus/mcp-roundtrip.mjs`), changesets. · S

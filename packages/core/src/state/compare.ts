@@ -107,7 +107,9 @@ export function compareDocuments(
     const ours = a.doc[kind]?.[key];
     const theirs = b.doc[kind]?.[key];
     let to = key;
-    if (ours && theirs && !deepEqual(ours, theirs)) {
+    // A note the revised document has too is its references' own: deleted text refers to a copy
+    // (two references to one note are a file Word calls damaged). A picture may be shown twice.
+    if (ours && theirs && (kind === "stories" || !deepEqual(ours, theirs))) {
       // A note's key is its kind and a number (`footnote:3`); a picture's any text.
       const colon = key.lastIndexOf(":");
       const prefix = colon < 0 ? `${key}~` : key.slice(0, colon + 1);

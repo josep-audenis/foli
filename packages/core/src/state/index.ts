@@ -266,6 +266,7 @@ export {
 export {
   changeOutlineLevel,
   demoteToBodyText,
+  moveBlocks,
   moveOutlineItem,
   type OutlineItem,
   outlineItems,

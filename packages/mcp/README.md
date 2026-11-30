@@ -67,9 +67,10 @@ with a handle (`[b7]`), and edits by handle:
 | --------------------------------- | ----------------------------------------------------------------- |
 | `open`, `list_documents`, `close` | Opens a `.docx` (several at once, each with an id), lists, closes |
 | `read`                            | The body, 200 blocks at a time; with `headers`, headers, footers  |
-| `replace_text`                    | Replaces text in a paragraph                                      |
+| `replace_text`                    | Replaces text in a paragraph, or everywhere (Replace All)         |
 | `insert_paragraphs`               | New paragraphs before or after a block, in a style if named       |
 | `delete_block`                    | Deletes a paragraph, or a table                                   |
+| `move_block`                      | Moves a block, or a heading with its content, as a tracked move   |
 | `set_style`, `list_styles`        | Puts a paragraph in a style                                       |
 | `comment`                         | A comment on a paragraph, or on text in it                        |
 | `list_controls`, `fill_control`   | A template's content controls: text, lists, dates, check boxes    |
@@ -79,7 +80,8 @@ with a handle (`[b7]`), and edits by handle:
 | `format_paragraph`                | Paragraph dialog: spacing, indents, breaks, tabs, borders, lists  |
 | `insert`                          | Pictures (a file under the root), breaks, lines, footnotes        |
 | `page_setup`                      | Margins, size, columns, borders; page color, watermark untracked  |
-| `save`                            | Writes a `.docx`                                                  |
+| `save`                            | Writes a `.docx`; a copy as HTML, Markdown or text (`format`)     |
+| `compare`                         | Two `.docx` files compared: a new document of tracked changes     |
 | `run` (with `--code` only)        | Runs a script the model writes over a document, in a sandbox      |
 | `review` (with `--review` only)   | Lists tracked changes; accepts or rejects them, by id or all      |
 
@@ -91,12 +93,13 @@ Which change a person makes in Foli's UI each tool makes, and which are still to
 
 ## What it does to your files
 
-- It reads and writes **`.docx` files under the root only**, by names relative to it, and
-  reads pictures there for `insert` (`.png`, `.jpg`, `.jpeg`, `.gif`, up to 16 MB). A path
-  that leaves the root, by `..`, an absolute path or a link, is refused.
+- It reads and writes **`.docx` files under the root only**, by names relative to it (and
+  writes `save`'s `.html`, `.md` and `.txt` copies), and reads pictures there for `insert`
+  (`.png`, `.jpg`, `.jpeg`, `.gif`, up to 16 MB). A path that leaves the root, by `..`, an
+  absolute path or a link, is refused.
 - **`save` does not write over your document.** Without a path it writes a new file beside the
   original: `contract.docx` → `contract.agent.docx` (`contract.agent-2.docx` if that is
-  taken). With a path, it refuses a file that exists unless the server wrote it itself in this
+  taken; `contract.agent.html` for a `format`). A `compare` result saves beside the revised file. With a path, it refuses a file that exists unless the server wrote it itself in this
   run, or was started with `--overwrite`.
 - A save is written whole or not at all: to a new file, then moved into place.
 - Nothing is saved until the model calls `save`. A document open when the server stops is lost

@@ -909,7 +909,11 @@ block after a heading among them up to the next heading of its level or above, p
 neighbour: a heading of the first one's level with what that holds, else one block; Word moves
 an expanded heading alone, here it always takes what it holds; not across a section's end, not
 parting a comment's, bookmark's or field's range, nothing into or out of a field's result or a
-block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion or it holds a table). `outlineItems`
+block content control, not a footnote's or endnote's reference while tracking (both ends would
+hold it), not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion or it holds a table).
+`moveBlocks(from, to, at)` (43.8) moves the body's blocks between `from` and `to` (positions
+between them) to `at`, with the same rules and record, crossing a section's end but not holding
+one. `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 
@@ -1099,7 +1103,8 @@ compare does not record (its section breaks, its paragraph marks' formatting, th
 comment anchors and controls' ends in its deleted text: limitations.md). Both are compared as
 if their own changes were accepted. The original's notes, text boxes and pictures its deleted
 text refers to are kept, under keys of their own where the revised document uses theirs for
-something else; such a picture is not in the revised document's package, so `exportDocx` with
+something else (a note, whenever the revised document has its key: one reference a note, as
+Word reads it, 43.8); such a picture is not in the revised document's package, so `exportDocx` with
 that package asks for its bytes (`ExportOptions.resource`). Paragraphs are matched by their text and style, a changed one compared word by word
 (insertions, deletions; a run's or the paragraph's formatting as a formatting change); a
 paragraph only in one is a whole paragraph inserted or deleted; a table of the same columns row
@@ -2164,6 +2169,12 @@ version. Details, the read format and examples: the
 - The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]`; a table's
   line gives its style and header rows (`Block.tableStyle`, `Block.headerRows`); `deleteBlock`
   says whether it was a tracked deletion or one's own insertion removed.
+- Moving and replacing everywhere (43.8): `moveBlock(handle, to, where?)` → `Changed`, a body
+  block (a heading with what is under it) after or before `to`, through core's `moveBlocks`: a
+  tracked move, the moved blocks under new handles; `replaceText(null, find, replacement,
+  ReplaceOptions?)` replaces in the whole document (core's `replaceAll`: the body, headers,
+  footers, notes; 500 places at most); `ReplaceOptions` also takes `matchCase` (default true;
+  false follows the found text's capitals) and `wholeWord`.
 - Page setup and untracked edits (43.3, ADR-0024): `pageSetup(handle | null, PageSetup)` →
   `Changed`: the section `handle`'s block is in, or every section (null), tracked as
   `w:sectPrChange` (`margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`,
