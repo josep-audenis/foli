@@ -5583,7 +5583,14 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   print and `exportPdf`. · M
 - [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
-- [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
+- [x] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
+  Built: the Font dialog's Advanced tab has Word's Position (Normal, Raised, Lowered) and its
+  By in points (3 pt when Raised or Lowered is picked, 0.5 to 1584 pt; blank where the runs
+  differ), applied with the dialog's other changes in one undo step (`setRunPosition`; Normal
+  writes 0, which a style's position needs), shown in the preview; in six languages. The view
+  draws it since 42.3 (`vertical-align` in points). Word 16 reads the export's `Font.Position`
+  (3 pt) and Foli reads Word's back. `dialogs.test.tsx`, `dialogs.spec.ts` in three engines
+  with axe.
 - [x] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
   Built: view: `renderDocument` hyphenates its headers', footers' and notes' content as its

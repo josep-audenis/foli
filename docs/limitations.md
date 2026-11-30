@@ -940,9 +940,9 @@ Details in the [package README](../packages/docx/README.md).
   show), nor on a comment-only toolbar.
 - Paragraphs with different special indents (first line on one, hanging on another, or the same
   kind by different amounts) show Special blank: pick First line or Hanging to set By for all.
-- The Font dialog has no Scale box (the model has no `w:w`), no Position yet (raised or lowered
-  by points: `w:position` is modeled, read, written and drawn since 42.3, set by
-  `setRunPosition`; the box is task 42.6), no kerning and no OpenType features; Font color and Underline color
+- The Font dialog has no Scale box (the model has no `w:w`), no kerning and no OpenType
+  features; its preview shows a raised or lowered position by moving the sample, not against a
+  baseline as Word's does. Font color and Underline color
   list Automatic, the theme's colors and Word's standard ones (no shades, no custom picker:
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
