@@ -5584,8 +5584,14 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
 - [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
-- [ ] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
+- [x] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
+  Built: view: `renderDocument` hyphenates its headers', footers' and notes' content as its
+  blocks (`hyphens: auto`; Don't hyphenate stays `manual`), and takes `lang` for text with no
+  language (on `container` unless it has one; the document's default language first). Pdf:
+  `exportPdf`'s `lang` option, else the page's `navigator.language`. Core: `htmlLang` (the
+  view's `lang` for a run, moved from the view) gives HTML export `lang` on `html`, paragraphs,
+  list items and runs. Markdown has no place for it.
 - [x] 42.8 The language at the caret by script: the status bar and the Language dialog show the
   East Asian or complex-script language for such text; language names in the components'
   locale. · S

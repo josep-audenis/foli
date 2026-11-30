@@ -203,6 +203,34 @@ describe("exportHtml (37.1)", () => {
     expect(exportText(doc).content).toBe("7\n");
     expect(exportText(doc).dropped).toEqual(["fields", "hiddenText"]);
   });
+
+  it("writes the languages: the document's on html, a paragraph's and run's own (42.7)", () => {
+    const lang = (attrs: Record<string, string>) => ({ type: "lang", attrs });
+    const doc = createDocument({
+      type: "doc",
+      content: [
+        { type: "paragraph", attrs: { style: "Heading1" }, content: [t("Titre")] },
+        p(
+          t("Hello "),
+          t("Hola", lang({ value: "es-ES" })),
+          t(" "),
+          // Wholly East Asian: its script's language.
+          t("日本語", lang({ value: "en-US", eastAsia: "ja-JP" })),
+          t(" none", lang({ value: "x-none" })),
+        ),
+      ],
+    });
+    doc.defaults.run = [lang({ value: "en-US" })];
+    const heading = doc.styles.find((s) => s.id === "Heading1");
+    if (heading) heading.run = [...(heading.run ?? []), lang({ value: "fr-FR" })];
+    const html = exportHtml(doc).content;
+    expect(html).toContain('<html lang="en-US">');
+    expect(body(html)).toBe(
+      '<h1 lang="fr-FR">Titre</h1>\n<p>Hello <span lang="es-ES">Hola</span> <span lang="ja-JP">日本語</span> none</p>',
+    );
+    // No language anywhere: none written.
+    expect(exportHtml(createDocument()).content).toContain("<html>");
+  });
 });
 
 describe("exportMarkdown (37.1)", () => {

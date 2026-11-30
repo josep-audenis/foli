@@ -8,6 +8,7 @@ import type { Mark, Node } from "../model/index.js";
 import { isSafeHref } from "../schema.js";
 import { equationText } from "../state/find.js";
 import { noteNumbers } from "../state/notes.js";
+import { htmlLang } from "../state/wordformat.js";
 import {
   type FoliDocument,
   parseContent,
@@ -125,7 +126,15 @@ export interface Link {
 
 /** @internal */
 export type Inline =
-  | { kind: "text"; text: string; look: Look; link: Link | null; change: Change }
+  | {
+      kind: "text";
+      text: string;
+      look: Look;
+      link: Link | null;
+      change: Change;
+      /** Its language where it is not its paragraph's (`htmlLang`). */
+      lang?: string;
+    }
   | { kind: "break"; link: Link | null }
   | { kind: "pageBreak"; link: Link | null }
   | { kind: "tab"; link: Link | null }
@@ -177,6 +186,8 @@ export interface Paragraph {
   /** A numbered heading's number ("1.2"), written before its text. */
   number: string | null;
   content: Inline[];
+  /** Its language (its style's) where it is not the document's (`htmlLang`). */
+  lang?: string;
 }
 
 /** @internal */
@@ -218,6 +229,8 @@ export interface CommentEntry {
 
 /** @internal */
 export interface Walked {
+  /** The document's language (`htmlLang` of its body text's). */
+  lang: string | null;
   blocks: Block[];
   notes: Note[];
   comments: CommentEntry[];
@@ -303,6 +316,7 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
   const doc = parseContent(document.content, parseOptions);
   const resolver = new Resolver(document);
   const base = resolver.paragraph({}).run;
+  const documentLang = htmlLang(base.lang);
   const changes = options.changes ?? "final";
   const lost = new Set<ExportLoss>();
   const notes: Note[] = [];
@@ -481,6 +495,8 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
       number: marker && heading && shownMarker ? shownMarker : null,
       content: [],
     };
+    const paragraphLang = htmlLang(paragraphRun.lang);
+    if (paragraphLang && paragraphLang !== documentLang) block.lang = paragraphLang;
     const after: Block[] = [];
     /** A note with a custom mark, waiting for the text that is its mark. */
     let custom: Note | null = null;
@@ -526,18 +542,21 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
           lost.add("hiddenText");
           return;
         }
+        const lang = htmlLang(run.lang, text);
         const piece = {
           kind: "text" as const,
           text,
           look: lookOf(run, paragraphRun, heading > 0, link !== null),
           link,
           change: changeOf(child.marks),
+          ...(lang && lang !== paragraphLang ? { lang } : {}),
         };
         const last = content[content.length - 1];
         // Runs that differ only in what the format cannot show are one run.
         if (
           last?.kind === "text" &&
           last.change === piece.change &&
+          last.lang === piece.lang &&
           JSON.stringify([last.look, last.link]) === JSON.stringify([piece.look, piece.link])
         )
           last.text += piece.text;
@@ -760,7 +779,7 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
     if ((story.kind === "header" || story.kind === "footer") && hasContent(story.content))
       lost.add("headersFooters");
   if (!options.comments && document.comments.length) lost.add("comments");
-  return { blocks, notes, comments, lost };
+  return { lang: documentLang, blocks, notes, comments, lost };
 }
 
 /** Whether a story holds any text or object. */

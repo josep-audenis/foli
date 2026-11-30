@@ -179,6 +179,35 @@ test("a document makes the exporting page request nothing: no picture, font or s
   expect(requests).toEqual([]);
 });
 
+test("text with no language is in the option's, else the page's, for hyphenation (42.7)", async ({
+  context,
+}) => {
+  const printing = await context.newPage();
+  try {
+    // As `createDocument`'s: no `w:lang` in its defaults, styles or runs.
+    const plain = {
+      schemaVersion: 5,
+      section: {},
+      defaults: {},
+      styles: [{ id: "Normal", type: "paragraph", name: "Normal", isDefault: true }],
+      numbering: { abstracts: [], instances: [] },
+      comments: [],
+      content: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Silbentrennung" }] }],
+      },
+    } as never;
+    await exportPdf(plain, { page: printing, lang: "de-DE" });
+    expect(await printing.evaluate(() => window.document.body.lang)).toBe("de-DE");
+    await exportPdf(plain, { page: printing });
+    expect(await printing.evaluate(() => window.document.body.lang)).toBe(
+      await printing.evaluate(() => navigator.language),
+    );
+  } finally {
+    await printing.close();
+  }
+});
+
 test("custom nodes and marks print with the app's extensions (19.3)", async ({ page, context }) => {
   const document = {
     schemaVersion: 5,
