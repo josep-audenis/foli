@@ -15,7 +15,7 @@ function pieces(section: string): Piece[] {
     else if (m[3] !== undefined) out.push({ code: m[3] });
     // Elapsed time (`[h]`, `[mm]`): its token; colors, conditions and locales (`[Red]`, `[>100]`,
     // `[$-409]`) are not shown.
-    else if (/^\[(h+|m+|s+)\]$/i.test(m[0])) out.push({ code: m[0].slice(1, -1) });
+    else if (/^\[(h+|m+|s+)\]$/i.test(m[0])) out.push({ code: m[0] });
   }
   return out;
 }
@@ -135,6 +135,12 @@ function formatDate(serial: number, parts: Piece[], tag: string): string {
   const token = (t: string, at: number, code: string): string => {
     const lower = t.toLowerCase();
     if (lower === "am/pm") return hours < 12 ? "AM" : "PM";
+    // Elapsed time (`[h]`): the whole of it, not the time of day.
+    if (lower.startsWith("[")) {
+      const per = lower[1] === "h" ? 24 : lower[1] === "m" ? 1440 : 86_400;
+      if (lower[1] === "h") afterHour = true;
+      return String(Math.floor(serial * per + 1e-9)).padStart(lower.length - 2, "0");
+    }
     if (lower === "a/p") return hours < 12 ? "A" : "P";
     // `m` after an hour, or before seconds, is minutes.
     const beforeSeconds = /^[^a-z]*s/i.test(code.slice(at + t.length));
@@ -179,7 +185,10 @@ function formatDate(serial: number, parts: Piece[], tag: string): string {
   return parts
     .map((p) =>
       "code" in p
-        ? p.code.replace(/AM\/PM|A\/P|yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s/gi, token)
+        ? p.code.replace(
+            /\[(?:h+|m+|s+)\]|AM\/PM|A\/P|yyyy|yy|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s/gi,
+            token,
+          )
         : p.text,
     )
     .join("");

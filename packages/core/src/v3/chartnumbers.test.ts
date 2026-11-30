@@ -38,7 +38,7 @@ describe("numbers as a chart shows them (Phase 40)", () => {
   it("shows 12-hour times, minutes before seconds and elapsed hours, scientific codes as General", () => {
     expect(formatChartNumber(0.75, "h:mm AM/PM")).toBe("6:00 PM");
     expect(formatChartNumber(0.25 + 90 / 86_400, "mm:ss")).toBe("01:30");
-    expect(formatChartNumber(0.5, "[h]:mm")).toBe("12:00");
+    expect(formatChartNumber(1.5, "[h]:mm")).toBe("36:00");
     expect(formatChartNumber(1234, "0.00E+00")).toBe("1234");
   });
 

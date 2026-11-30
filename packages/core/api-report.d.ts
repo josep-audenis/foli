@@ -4578,7 +4578,8 @@ export declare class Transform {
  * `value` as a number format code (Excel's) shows it, for the codes charts use: General, fixed
  * decimals (`0.0`), thousands (`#,##0`, a trailing comma dividing by a thousand), percent
  * (`0%`), dates and times (`m/d/yyyy`, `mmm-yy`, `h:mm`), quoted text, and the sections for
- * negative numbers and zero. Others as General. `lang` gives the decimal and group separators.
+ * negative numbers and zero. Others (scientific `0.00E+00`, fractions) as General. `lang` gives
+ * the decimal and group separators. Never throws: what a code cannot show is shown as General.
  */
 export declare function formatChartNumber(value: number, code: string, lang?: string): string;
 

@@ -202,7 +202,11 @@ function points<T>(cache: XmlElement | undefined, read: (v: string) => T): (T | 
   const count = Math.min(integer(val(c(cache, "ptCount"))) ?? 0, MAX_POINTS);
   const out: (T | null)[] = Array.from({ length: count }, () => null);
   // Up to the last point the cache holds (a count past it adds nothing drawn).
-  const last = Math.max(...pts.map((pt) => integer(plain(pt, "idx")) ?? -1));
+  let last = -1;
+  for (const pt of pts) {
+    const idx = integer(plain(pt, "idx"));
+    if (idx !== undefined && idx < MAX_POINTS && idx > last) last = idx;
+  }
   out.length = Math.min(out.length, last + 1);
   for (const pt of pts) {
     const idx = integer(plain(pt, "idx"));
@@ -343,7 +347,11 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     : [];
   const pie = type === "pie" || type === "doughnut";
   const vary = on(c(group, "varyColors"));
+  // Read until the chart holds what one may (`CHART_CELLS`): past it, its placeholder.
+  let cells = 0;
+  let over = false;
   const series = serElements.map((ser, i) => {
+    if (over) return { values: [] };
     const tx = c(ser, "tx");
     const strRef = c(tx, "strRef");
     const name = strRef
@@ -404,8 +412,11 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
       }
       out.colors = colors;
     }
+    cells += cellsOf({ series: [out] });
+    if (cells > CHART_CELLS) over = true;
     return out;
   });
+  if (over) type = "other";
   const result: Json = { type, series: type === "other" ? [] : series };
   if (group && type !== "other" && type !== "scatter" && !pie) {
     const grouping = val(c(group, "grouping"));
@@ -523,6 +534,7 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
   const font = themeFont(context, face);
   if (font) result.font = font;
   if (language) result.lang = language;
+  if (over) return { type: "other", series: [], ...(result.title ? { title: result.title } : {}) };
   return result;
 }
 
