@@ -5618,7 +5618,15 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   `w:move…RangeEnd` after its last, between blocks, as Word writes them; ranges between blocks
   name moves on import. Checked in Word 16: one Moved From and one Moved To, one Accept clears
   both. `outline.test.ts`, `review.test.ts`.
-- [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
+- [x] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
+  Built: `cellBox` (`view/word/blocks.ts`): a vertical cell's blocks in a box inside it written
+  `vertical-rl` (`tbRl`, `tbRlV`, strict `rl`) or `sideways-lr` (`btLr`), as long as its text
+  up to the page's text height (then wrapped), spacing made logical (not the cell itself:
+  WebKit lays a vertical cell beside horizontal ones out wrong), placed across the cell by its
+  alignment turned as Word turns it; used by the editing view's tables, `renderDocument`'s and
+  opaque tables. A row with vertical text breaks between rows only (`breaksOf`; `keepRows`
+  through `data-foli-cant-split`); in it the arrows are the browser's. `lrTbV`/`tbLrV` stay
+  horizontal. e2e in three engines.
 - [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
