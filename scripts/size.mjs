@@ -247,6 +247,9 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent raised in 43.3 (122.4 kB; 128.0 allowed): `page_setup` carries core's section, page
  * border, watermark, settings and document property commands, with room for Phase 43's other
  * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.
+ * Agent raised in 43.7 (136.4 kB; 138.0 allowed): `object` carries core's picture, layout and
+ * shape commands (`insertPicture`, `setObjectWrap`… `setShapeLook`, `gradientVariation`,
+ * `addShapeText`) and their checks.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
@@ -255,7 +258,7 @@ const BUNDLES = [
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 133_120 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 141_312 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.

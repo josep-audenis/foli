@@ -79,6 +79,7 @@ with a handle (`[b7]`), and edits by handle:
 | `format_paragraph`                | Paragraph dialog: spacing, indents, breaks, tabs, borders, lists  |
 | `insert`                          | Pictures (a file under the root), breaks, lines, footnotes        |
 | `page_setup`                      | Margins, size, columns, borders; page color, watermark untracked  |
+| `object`                          | Pictures, shapes, text boxes: delete; size, layout untracked      |
 | `save`                            | Writes a `.docx`                                                  |
 | `run` (with `--code` only)        | Runs a script the model writes over a document, in a sandbox      |
 | `review` (with `--review` only)   | Lists tracked changes; accepts or rejects them, by id or all      |

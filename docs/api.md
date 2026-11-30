@@ -2160,7 +2160,8 @@ version. Details, the read format and examples: the
   `changes()` → `{ changes: ChangeInfo[], text }` (`id`, `kind`, `author`, `date`, `block`,
   `text`); `acceptChanges(ids | "all", { author? })`, `rejectChanges(…)`; the `review` tool,
   only in `toolsFor(session)` of a reviewing session.
-- The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]`; a table's
+- The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]` (43.7:
+  `[picture o1: its alt text]`, with its handle); a table's
   line gives its style and header rows (`Block.tableStyle`, `Block.headerRows`); `deleteBlock`
   says whether it was a tracked deletion or one's own insertion removed.
 - Page setup and untracked edits (43.3, ADR-0024): `pageSetup(handle | null, PageSetup)` →
@@ -2171,8 +2172,17 @@ version. Details, the read format and examples: the
   `properties`, which Word cannot track: refused (`refused`) unless the session was opened with
   `untracked: true` (`session.untracked`), then made with tracking off for their one
   transaction and named in `Changed.untracked` and its text. `toolsFor(session)` takes
-  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`) ends its
-  description with what the session does with them.
+  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`, `object`) ends
+  its description with what the session does with them.
+- Objects (43.7): `read` names each picture, text box, shape, chart, SmartArt graphic and
+  equation of the body with a handle (`[picture o1: Logo]`, `[text box o2]`); a text box's or
+  shape's text follows the body, its blocks `t1`… (`Block.story.kind` `"textBox"`), edited by
+  the text operations. `object(handle, ObjectChange?)` → `Changed`: with no change, the object
+  in words; `delete` and `picture` (`{ data, contentType? }`: Change Picture, width and layout
+  kept) tracked, each alone; `alt`, `decorative`, `width`, `height` (points; one keeps the
+  proportions), `crop` (percentages), `rotation` (degrees), `wrap`, `position` (a preset or
+  `{ x, y }`), `movesWithText`, `distance`, `order`, `align`, `fill`, `outline`, `gradient`,
+  `shadow`, `adjust`, `addText` untracked (`untracked: true` only), all or nothing.
 - Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments
   checked first); `AGENT_TOOLS`: `ToolDefinition[]`, the same over any session
