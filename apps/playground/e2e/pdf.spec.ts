@@ -114,6 +114,24 @@ test("12 exported: its shapes print, a shape's text with them (34.2)", async ({
   expect(words(pdf.pages.map((p) => p.text).join(" "))).toContain("Open day");
 });
 
+test("14 exported: its charts print, drawn with their titles, labels and legends (40.2)", async ({
+  page,
+  context,
+}) => {
+  const exported = await exportCorpus(context, "14-charts-smartart.docx");
+  const pdf = await read(page, exported.pdf);
+  const text = words(pdf.pages.map((p) => p.text).join(" "));
+  for (const shown of [
+    "Sales by quarter",
+    "Category 1",
+    "Series 3",
+    "Visitors",
+    "1st Qtr",
+    "Y-Values",
+  ])
+    expect(text).toContain(shown);
+});
+
 test("a document makes the exporting page request nothing: no picture, font or style URL", async ({
   context,
 }) => {

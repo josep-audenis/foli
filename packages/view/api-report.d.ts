@@ -1113,6 +1113,16 @@ export declare const EMU_PER_PX: number;
 /** How tracked changes show (`@folijs/core`'s, for `renderDocument` too). */
 export type { ReviewView } from "@folijs/core";
 
+// word/charts.d.ts
+/**
+ * Charts drawn (40.2, ADR-0022): a `graphic`'s `chart` (its cached values, as `@folijs/docx` read
+ * them) as SVG in its box, laid out as Word's default chart style lays it out: the title at the
+ * top, the legend at its side, the plot area the rest; an axis scaled as Excel scales it. Column,
+ * bar, line, area (clustered, stacked, 100% stacked), pie, doughnut and scatter; the rest is a
+ * placeholder (`graphics.ts`).
+ */
+export {};
+
 // word/columns.d.ts
 export {};
 
@@ -1136,9 +1146,9 @@ export {};
 // word/graphics.d.ts
 /**
  * Charts and SmartArt drawn (Phase 40, ADR-0022): a `graphic` node's box, `role="img"` named by
- * its alt text (else a chart's title), holding the SVG drawn from what it was read with. Until
- * Foli draws a kind (40.2 charts, 40.3 SmartArt), and for the kinds it never draws, a
- * placeholder: the box, a light border, the chart's title.
+ * its alt text (else a chart's title), holding the SVG drawn from what it was read with: a
+ * chart's by `charts.ts` (40.2). Until Foli draws SmartArt (40.3), and for the kinds it never
+ * draws, a placeholder: the box, a light border, the chart's title.
  */
 export {};
 

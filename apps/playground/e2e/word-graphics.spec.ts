@@ -72,4 +72,27 @@ test("renderDocument draws them too (print, exportPdf)", async ({ page }) => {
   const found = await graphics(page, "body");
   expect(found).toHaveLength(13);
   expect(found.every((g) => g.drawn)).toBe(true);
+  // The charts Foli draws (40.2): bars, lines, slices and their text; the radar a placeholder.
+  const drawn = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-foli-graphic="chart"]')].map((g) => ({
+      placeholder: g.hasAttribute("data-foli-placeholder"),
+      marks: g.querySelectorAll("svg rect, svg path, svg circle").length,
+      text: [...g.querySelectorAll("svg text")].map((t) => t.textContent).join(" "),
+    })),
+  );
+  expect(drawn.map((d) => d.placeholder)).toEqual([
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+  ]);
+  expect(drawn[0]?.text).toContain("Sales by quarter");
+  expect(drawn[0]?.text).toContain("Category 4");
+  expect(drawn[0]?.marks).toBeGreaterThan(12);
+  expect(drawn[7]?.text).toBe("Radar");
 });

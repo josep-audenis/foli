@@ -224,10 +224,13 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * allowed): schema 16's `graphic` node and its checks (charts' and SmartArt's descriptions), a
  * chart part's cached values and SmartArt's cached drawing read, and the graphic's placeholder
  * drawn. 40.2's and 40.3's drawing (Foli's own SVG code, ADR-0022) raises them again.
+ * View and pdf's renderer raised in 40.2 (173.1 and 125.4 kB; 180.0 and 132.0 allowed): charts
+ * drawn as SVG (layout, Excel's axis scale, bars, lines, areas, pies, markers, legends, about
+ * 5 kB gzipped), with room for 40.3's SmartArt text.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
-  { name: "@folijs/view", entry: dist("view"), budget: 176_128 },
+  { name: "@folijs/view", entry: dist("view"), budget: 184_320 },
   { name: "@folijs/react", entry: dist("react"), budget: 327_680 },
   { name: "FoliEditor only", entry: appEntry, budget: 327_680 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 96_256 },
@@ -247,7 +250,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 126_976,
+    budget: 135_168,
   },
 ];
 
