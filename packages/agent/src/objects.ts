@@ -370,7 +370,7 @@ export function changeObject(
   if (!context.untracked) return untrackedRefusal(whats.map((w) => `the ${w} of ${handle}`));
   if (change.decorative === false && change.alt === undefined && !node.attrs.alt)
     return refuse("invalid", "decorative: false needs alt: what it shows.");
-  if (change.gradient && !(change.fill ?? node.attrs.fill))
+  if (change.gradient && (change.fill === null || !(change.fill ?? node.attrs.fill)))
     return refuse("invalid", "A gradient varies the shape's fill color: give fill too.");
 
   const attrs = () => (editor.state.doc.nodeAt(pos) as Node).attrs;

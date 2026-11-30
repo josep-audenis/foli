@@ -188,6 +188,10 @@ describe("object (43.7)", () => {
       new RegExp(`\\nshape ${handle}:\\n\\[t\\d+\\] [^:]+, changed: Open`),
     );
     expect(session.object(handle, { addText: "Again" })).toMatchObject({ ok: false });
+    expect(session.object(handle, { fill: null, gradient: { variation: "dark" } })).toMatchObject({
+      ok: false,
+      message: /give fill too/,
+    });
     expect(session.object(handle, { adjust: { adj: 20000 } })).toMatchObject({ ok: true });
     expect(objectAt(session, handle).attrs.adjust).toMatchObject({ adj: 20_000 });
   });
