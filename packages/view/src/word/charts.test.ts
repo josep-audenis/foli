@@ -149,6 +149,9 @@ describe("charts from odd or hostile values (40.2)", () => {
   it("zooms in on data far from zero, and keeps a file's max off the labels", () => {
     expect(scale(1000, 1010, 200, 20).min).toBeGreaterThan(900);
     expect(scale(-1010, -1000, 200, 20).max).toBeLessThan(-900);
+    // Values all equal (or one): from zero, not zoomed.
+    expect(scale(5, 5, 300, 20).min).toBe(0);
+    expect(scale(-5, -5, 300, 20).max).toBe(0);
     const svg = chartSvg(base({ axes: { min: 0, max: 10, unit: 4 } }), 300, 200, document);
     const labels = [...svg.querySelectorAll("text")].map((t) => t.textContent);
     expect(labels).toEqual(expect.arrayContaining(["0", "4", "8"]));

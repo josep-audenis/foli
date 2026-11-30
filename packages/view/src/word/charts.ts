@@ -183,8 +183,8 @@ export function scale(
   }
   // Excel's automatic ends: zero, unless all the data is far from it.
   const near = (a: number, b: number) => Math.abs(b - a) < Math.max(Math.abs(a), Math.abs(b)) / 6;
-  const autoLo = low >= 0 ? (high > 0 && near(low, high) ? low : 0) : low;
-  const autoHi = high <= 0 ? (low < 0 && near(low, high) ? high : 0) : high;
+  const autoLo = low >= 0 ? (high > low && near(low, high) ? low : 0) : low;
+  const autoHi = high <= 0 ? (low < high && near(low, high) ? high : 0) : high;
   const lo = fmin ?? autoLo;
   let hi = fmax ?? autoHi;
   if (!wide(lo, hi)) hi = lo + (Math.abs(lo) || 1);
