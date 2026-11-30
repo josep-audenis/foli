@@ -373,6 +373,8 @@ export async function exportDocx(
   const media = new Media(doc, original, bytes, rewritten);
   // A text box whose story is as read keeps the text its file has (Phase 33).
   media.unchangedStory = unchanged;
+  media.styleShadowsUnread =
+    typeof document.schemaVersion === "number" && document.schemaVersion < 17;
   if (!original) return newPackage(doc, referenced.isReferenced, options, media);
   const written = await intoPackage(
     doc,

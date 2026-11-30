@@ -542,6 +542,27 @@ describe("sections: columns, page numbers, note properties, tracked setup", () =
     expect(values(document.section)).toEqual(section);
   });
 
+  it("writes off in the setup before what the change turned on, as Word does (43.3)", async () => {
+    const turned: SectionJSON = {
+      pageSize: { width: 15840, height: 12240, orientation: "landscape" },
+      lineNumbers: { countBy: 1 },
+      pageBorders: { offsetFrom: "page", top: { style: "single", size: 4, space: 24 } },
+      change: { id: 3, author: "Agent", date: "2026-11-30T10:00:00Z", previous: {} },
+    };
+    const bytes = await exportDocx({ ...createDocument(), schemaVersion: 9, section: turned });
+    const recorded = /<w:sectPrChange[^>]*>([\s\S]*)<\/w:sectPrChange>/.exec(
+      await main(bytes),
+    )?.[1];
+    expect(recorded).toContain('w:orient="portrait"');
+    expect(recorded).toContain('<w:lnNumType w:countBy="0"/>');
+    expect(recorded).toMatch(/<w:pgBorders w:offsetFrom="text"><w:top w:val="none" w:sz="0"/);
+    // Read back as none: rejecting the change takes them off.
+    const previous = (await importDocx(bytes)).document.section.change?.previous;
+    expect(previous?.lineNumbers).toBeUndefined();
+    expect(previous?.pageBorders).toBeUndefined();
+    expect(previous?.pageSize?.orientation).toBe("portrait");
+  });
+
   it("keeps a section read from a file byte for byte while nothing changes, and only what changed after", async () => {
     const { document, package: pkg } = await load("08-newsletter.docx");
     const sections = (document.content.content ?? []).flatMap((b) =>

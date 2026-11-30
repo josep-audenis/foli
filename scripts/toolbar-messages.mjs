@@ -37,8 +37,8 @@ const string = '"((?:[^"\\\\]|\\\\.)*)"';
 const patterns = [
   // t("…") and tr("…"), alone or with values
   new RegExp(`\\btr?\\(\\s*${string}`, "g"),
-  // labels, visible texts and color names of the built-ins
-  new RegExp(`\\b(?:label|text|name):\\s*${string}`, "g"),
+  // labels, visible texts, color names and menu headings of the built-ins
+  new RegExp(`\\b(?:label|text|name|heading):\\s*${string}`, "g"),
   // the navigation menu's entries: item("key", "Label")
   new RegExp(`\\bitem\\(\\s*"[^"]*",\\s*${string}`, "g"),
   // mark("bold", "Bold", "B") and align("start", "Align left", …)

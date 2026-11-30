@@ -4,6 +4,9 @@
  * loop gives it `agentTools(session)`; `@folijs/mcp` serves the same definitions, and its code
  * mode (`run`) gets its methods from them.
  */
+import { UNDERLINE_STYLES } from "@folijs/core";
+import { CASES, SCRIPTS } from "./formatting.js";
+import { BORDER_STYLES, SIDES, TAB_ALIGNMENTS, TAB_LEADERS } from "./paragraphs.js";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 import type { Session } from "./session.js";
@@ -81,7 +84,51 @@ export interface ToolDefinition {
   methods: readonly ScriptMethod[];
   /** Only for a session that reviews changes (`SessionOptions.review`, 23.8). */
   review?: true;
+  /**
+   * It makes changes Word cannot track (ADR-0024): `toolsFor` ends its description with what
+   * the session does with them.
+   */
+  untracked?: true;
 }
+
+/** An object of fields a description names, and null. */
+const OBJECT: JsonSchema = { type: "object", additionalProperties: true };
+const NULL: JsonSchema = { type: "null" };
+
+/** What a tool's description says of changes Word cannot track, by the session's option. */
+const UNTRACKED_SAID = {
+  off: "This session refuses what Word cannot track; the answer says what to do instead.",
+  on: "This session makes what Word cannot track untracked, and the answer lists it: tell the person.",
+};
+
+/** A watermark's picture: its path, read by the host, as `insert`'s picture. */
+const watermarkPicture = (
+  setup: unknown,
+  host: ToolHost | undefined,
+): Result<{ setup: Record<string, unknown> }> => {
+  const s = (setup ?? {}) as Record<string, unknown>;
+  const w = s.watermark as Record<string, unknown> | null | undefined;
+  if (!w || typeof w !== "object" || !("picture" in w)) return { ok: true, setup: s };
+  if (!host?.picture)
+    return {
+      ok: false,
+      code: "invalid",
+      message: "Pictures cannot be used here: the app gives no files.",
+    };
+  const file = host.picture(String(w.picture));
+  if (!file.ok) return file;
+  return {
+    ok: true,
+    setup: {
+      ...s,
+      watermark: {
+        ...w,
+        picture: file.data,
+        ...(file.contentType ? { contentType: file.contentType } : {}),
+      },
+    },
+  };
+};
 
 const HANDLE: JsonSchema = {
   type: "string",
@@ -637,7 +684,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_text",
     description:
-      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: bold, italic, underline, strike (true or false), font (a name), size (points), color (RRGGBB), highlight (a Word highlight color by name: yellow, green…), link (an address; null takes a link off); null gives font, size or color back to the style. read with formatting shows what text has now. Returns the block as it reads now.",
+      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: true or false for bold, italic, strike, doubleStrike, caps, smallCaps, hidden, noProof; underline true, false or a style; font (a name), size (points), color (RRGGBB), highlight (a Word highlight color: yellow…), spacing (points between characters, negative condenses), position (points raised, negative lowers), language (a tag: en-GB), link (an address; null takes it off), script, case (the text deleted and inserted again), clear (own formatting off, first); null gives font, size, color, spacing, position or language back to the style. read with formatting shows what text has now. Returns the block as it reads now.",
     inputSchema: args(
       {
         handle: HANDLE,
@@ -647,8 +694,21 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           properties: {
             bold: { type: "boolean" },
             italic: { type: "boolean" },
-            underline: { type: "boolean" },
+            underline: {
+              anyOf: [{ type: "boolean" }, { type: "string", enum: [...UNDERLINE_STYLES] }],
+            },
             strike: { type: "boolean" },
+            doubleStrike: { type: "boolean" },
+            caps: { type: "boolean" },
+            smallCaps: { type: "boolean" },
+            hidden: { type: "boolean" },
+            noProof: { type: "boolean" },
+            script: { type: "string", enum: SCRIPTS },
+            spacing: { anyOf: [{ type: "number" }, { type: "null" }] },
+            position: { anyOf: [{ type: "number" }, { type: "null" }] },
+            language: { anyOf: [{ type: "string" }, { type: "null" }] },
+            case: { type: "string", enum: CASES },
+            clear: { type: "boolean", enum: [true] },
             font: { anyOf: [{ type: "string" }, { type: "null" }] },
             size: { anyOf: [{ type: "number" }, { type: "null" }] },
             color: { anyOf: [{ type: "string" }, { type: "null" }] },
@@ -684,7 +744,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_paragraph",
     description:
-      "Formats paragraphs, as tracked formatting changes: handles, one or several (paragraphs next to each other become one list). format says what to change, the rest stays: align (left, center, right, justify), lineSpacing (a multiple: 1, 1.15, 1.5, 2), spaceBefore and spaceAfter (points), indent (more or less: half an inch, or a list level), list (bullet, numbered; null takes the numbering off); null gives spacing back to the style. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
+      "Formats paragraphs, as tracked formatting changes: handles, one or several (paragraphs next to each other become one list). format says what to change, the rest stays: align, lineSpacing (a multiple: 1, 1.15, 2; or { exactly } or { atLeast } points), spaceBefore, spaceAfter, indentLeft, indentRight, firstLine (points; negative hangs), indent (more or less: half an inch, or a list level), list (null: no numbering), true or false for keepWithNext, keepLines, widowControl, pageBreakBefore, contextualSpacing, suppressLineNumbers, noHyphenation; outlineLevel (1 to 9; null: body text), tabs (stops to set, positions to clear or all; points), borders (the sides drawn, the others none; width in points; null: none), shading (a fill, RRGGBB; null: none); null gives spacing or an indent back to the style. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
     inputSchema: args(
       {
         handles: {
@@ -697,13 +757,76 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           description: 'What to change: { "align": "center", "spaceAfter": 6 }.',
           properties: {
             align: { type: "string", enum: ["left", "center", "right", "justify"] },
-            lineSpacing: { anyOf: [{ type: "number" }, { type: "null" }] },
+            lineSpacing: {
+              anyOf: [
+                { type: "number" },
+                {
+                  type: "object",
+                  properties: { exactly: { type: "number" }, atLeast: { type: "number" } },
+                  additionalProperties: false,
+                },
+                { type: "null" },
+              ],
+            },
             spaceBefore: { anyOf: [{ type: "number" }, { type: "null" }] },
             spaceAfter: { anyOf: [{ type: "number" }, { type: "null" }] },
             indent: { type: "string", enum: ["more", "less"] },
             list: {
               anyOf: [{ type: "string", enum: ["bullet", "numbered"] }, { type: "null" }],
             },
+            indentLeft: { anyOf: [{ type: "number" }, { type: "null" }] },
+            indentRight: { anyOf: [{ type: "number" }, { type: "null" }] },
+            firstLine: { anyOf: [{ type: "number" }, { type: "null" }] },
+            keepWithNext: { type: "boolean" },
+            keepLines: { type: "boolean" },
+            widowControl: { type: "boolean" },
+            pageBreakBefore: { type: "boolean" },
+            contextualSpacing: { type: "boolean" },
+            suppressLineNumbers: { type: "boolean" },
+            noHyphenation: { type: "boolean" },
+            outlineLevel: { anyOf: [{ type: "integer" }, { type: "null" }] },
+            tabs: {
+              type: "object",
+              properties: {
+                set: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      position: { type: "number" },
+                      alignment: { type: "string", enum: TAB_ALIGNMENTS },
+                      leader: { type: "string", enum: TAB_LEADERS },
+                    },
+                    required: ["position"],
+                    additionalProperties: false,
+                  },
+                },
+                clear: {
+                  anyOf: [
+                    { type: "array", items: { type: "number" } },
+                    { type: "string", enum: ["all"] },
+                  ],
+                },
+              },
+              additionalProperties: false,
+            },
+            borders: {
+              anyOf: [
+                {
+                  type: "object",
+                  properties: {
+                    sides: { type: "array", items: { type: "string", enum: SIDES } },
+                    style: { type: "string", enum: BORDER_STYLES },
+                    width: { type: "number" },
+                    color: { type: "string" },
+                  },
+                  required: ["sides"],
+                  additionalProperties: false,
+                },
+                { type: "null" },
+              ],
+            },
+            shading: { anyOf: [{ type: "string" }, { type: "null" }] },
           },
           additionalProperties: false,
         },
@@ -847,6 +970,89 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    name: "page_setup",
+    untracked: true,
+    description:
+      "Changes the page setup, as Word's Layout and Design tabs do; what is left out stays. A section's, as a tracked change: margins, orientation, size, columns, start, lineNumbers, pageBorders, removeBreak. The document's, which Word cannot track: mirrorMargins, hyphenation, defaultTabStop, pageColor, watermark, properties. Lengths in points, colors RRGGBB; null takes one off.",
+    // The objects' fields are said in words, and checked by the session: a schema for each
+    // would cost the model three times the characters.
+    inputSchema: args({
+      handle: {
+        ...HANDLE,
+        description: "A block of the body in the section to change. Default: every section.",
+      },
+      margins: {
+        ...OBJECT,
+        description: "{ top, bottom, left, right, gutter, header, footer }, each optional.",
+      },
+      orientation: { type: "string", enum: ["portrait", "landscape"], description: "The page's." },
+      size: {
+        anyOf: [{ type: "string" }, OBJECT],
+        description:
+          "letter, legal, a3, a4, a5, executive (keeps the orientation), or { width, height }.",
+      },
+      columns: {
+        ...OBJECT,
+        description:
+          "Equal columns: { count, space? (between them), separator? (a line between) }.",
+      },
+      start: {
+        type: "string",
+        enum: ["nextPage", "continuous", "evenPage", "oddPage"],
+        description: "Where the section starts.",
+      },
+      lineNumbers: {
+        anyOf: [OBJECT, NULL],
+        description:
+          "{ restart?: continuous, newPage or newSection; start? (the first number); countBy?; distance? (from the text) }.",
+      },
+      pageBorders: {
+        anyOf: [OBJECT, NULL],
+        description:
+          "{ style? (single, double, dotted, dashed, thick…), width? (0.25 to 6), color?, space? (from the page's edge, 0 to 31), sides? [top, bottom, left, right] }. Default: a single half-point line on every side.",
+      },
+      removeBreak: {
+        type: "boolean",
+        description: "Remove the section break that ends handle's section, as a tracked deletion.",
+      },
+      mirrorMargins: { type: "boolean", description: "Mirrored margins." },
+      hyphenation: { type: "boolean", description: "Automatic hyphenation." },
+      defaultTabStop: { type: "number", description: "The default tab stops' interval." },
+      pageColor: { anyOf: [{ type: "string" }, NULL], description: "The pages' background." },
+      watermark: {
+        anyOf: [OBJECT, NULL],
+        description:
+          "{ text (DRAFT…), font?, color?, layout?: diagonal or horizontal }, or { picture: an image file's path, washout? }.",
+      },
+      properties: {
+        ...OBJECT,
+        description:
+          "File ▸ Info: { title, subject, author, keywords, comments, category }, each text or null.",
+      },
+    }),
+    run(session, a, host) {
+      // The rest is the setup, but for what a server adds to every tool (`document`).
+      const { handle, document: _, ...rest } = a;
+      const setup = watermarkPicture(rest, host);
+      if (!setup.ok) return { text: setup.message, isError: true };
+      return told(session.pageSetup((handle as string | undefined) ?? null, setup.setup as never));
+    },
+    methods: [
+      {
+        name: "pageSetup",
+        signature:
+          "doc.pageSetup(handle | null, setup): { blocks, untracked? }   // setup: page_setup's arguments but handle; untracked: the changes Word cannot track it made",
+        effect: "edit",
+        call(session, [a, b]: Args, host) {
+          const { blocks, untracked } = given(
+            session.pageSetup(a ?? null, given(watermarkPicture(b, host)).setup as never),
+          );
+          return { blocks, ...(untracked ? { untracked } : {}) };
+        },
+      },
+    ],
+  },
+  {
     name: "review",
     review: true,
     description:
@@ -899,9 +1105,22 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** The tools a session is given: the review tool only to one that reviews changes. */
-export const toolsFor = (session: { reviewing: boolean }): readonly ToolDefinition[] =>
-  AGENT_TOOLS.filter((tool) => !tool.review || session.reviewing);
+/**
+ * The tools a session is given: the review tool only to one that reviews changes; a tool making
+ * what Word cannot track says whether the session makes it (`untracked`, ADR-0024).
+ */
+export const toolsFor = (session: {
+  reviewing: boolean;
+  untracked?: boolean;
+}): readonly ToolDefinition[] =>
+  AGENT_TOOLS.filter((tool) => !tool.review || session.reviewing).map((tool) =>
+    tool.untracked
+      ? {
+          ...tool,
+          description: `${tool.description} ${UNTRACKED_SAID[session.untracked ? "on" : "off"]}`,
+        }
+      : tool,
+  );
 
 /**
  * The tools over one session, for an app that runs its own model loop: give the model

@@ -362,6 +362,15 @@ ${" ".repeat(start.length)}  formatting: ${block.formatting}`
   return blocks.map(line).join("\n");
 }
 
+/** The on/off run marks' names in a read. */
+const EFFECT_NAMES: Record<string, string> = {
+  doubleStrike: "double strike",
+  caps: "all caps",
+  smallCaps: "small caps",
+  hidden: "hidden",
+  noProof: "no proofing",
+};
+
 /** What a run's own marks make it, in words; empty for none. */
 function described(marks: readonly Mark[]): string[] {
   const out: string[] = [];
@@ -373,9 +382,38 @@ function described(marks: readonly Mark[]): string[] {
       case "strike":
         out.push(a.value === false ? `not ${mark.type.name}` : mark.type.name);
         break;
-      case "underline":
-        out.push(a.style === "none" ? "not underlined" : "underlined");
+      case "doubleStrike":
+      case "caps":
+      case "smallCaps":
+      case "hidden":
+      case "noProof": {
+        const name = EFFECT_NAMES[mark.type.name] as string;
+        out.push(a.value === false ? `not ${name}` : name);
         break;
+      }
+      case "underline":
+        out.push(
+          a.style === "none"
+            ? "not underlined"
+            : a.style && a.style !== "single"
+              ? `underlined ${a.style as string}`
+              : "underlined",
+        );
+        break;
+      case "verticalAlign":
+        if (a.value) out.push(a.value as string);
+        break;
+      case "characterSpacing":
+        if (typeof a.value === "number") out.push(`spacing ${a.value / 20} pt`);
+        break;
+      case "position":
+        if (typeof a.value === "number") out.push(`position ${a.value / 2} pt`);
+        break;
+      case "lang": {
+        const tags = [a.value, a.eastAsia, a.bidi].filter(Boolean);
+        if (tags.length) out.push(`language ${tags.join(", ")}`);
+        break;
+      }
       case "font": {
         const name = a.ascii ?? a.hAnsi;
         if (name) out.push(`font ${JSON.stringify(name)}`);
@@ -421,14 +459,26 @@ export function runFormatting(paragraph: Node): string {
     .join("; ");
 }
 
+const PARAGRAPH_FLAGS = [
+  ["keepNext", "keep with next"],
+  ["keepLines", "keep lines together"],
+  ["widowControl", "widow control"],
+  ["pageBreakBefore", "page break before"],
+  ["contextualSpacing", "no space between same style"],
+  ["suppressLineNumbers", "no line numbers"],
+  ["suppressAutoHyphens", "no hyphenation"],
+] as const;
+
 /**
  * @internal
- * A paragraph's own properties in words (alignment, spacing, indentation), as
- * `Block.formatting` starts with them; empty when it has none of its own.
+ * A paragraph's own properties in words (alignment, spacing, indentation, line and page breaks,
+ * outline level, tabs, borders, shading), as `Block.formatting` starts with them; empty when it
+ * has none of its own.
  */
 export function paragraphFormatting(paragraph: Node): string {
   const a = paragraph.attrs as Record<string, Record<string, unknown> | string | null>;
   const out: string[] = [];
+  const own = paragraph.attrs as Record<string, unknown>;
   const align: Record<string, string> = {
     center: "centered",
     right: "right aligned",
@@ -441,15 +491,45 @@ export function paragraphFormatting(paragraph: Node): string {
   if (typeof a.justification === "string" && align[a.justification])
     out.push(align[a.justification] as string);
   const spacing = (a.spacing ?? {}) as Record<string, unknown>;
-  if (typeof spacing.line === "number" && (spacing.lineRule ?? "auto") === "auto")
-    out.push(`line spacing ${Math.round((spacing.line / 240) * 100) / 100}`);
+  if (typeof spacing.line === "number") {
+    const rule = spacing.lineRule ?? "auto";
+    out.push(
+      rule === "auto"
+        ? `line spacing ${Math.round((spacing.line / 240) * 100) / 100}`
+        : `line spacing ${rule === "exact" ? "exactly" : "at least"} ${spacing.line / 20} pt`,
+    );
+  }
   if (typeof spacing.before === "number") out.push(`space before ${spacing.before / 20} pt`);
   if (typeof spacing.after === "number") out.push(`space after ${spacing.after / 20} pt`);
   const indent = (a.indent ?? {}) as Record<string, unknown>;
   if (typeof indent.left === "number" && indent.left) out.push(`indent ${indent.left / 20} pt`);
+  if (typeof indent.right === "number" && indent.right)
+    out.push(`right indent ${indent.right / 20} pt`);
   if (typeof indent.firstLine === "number" && indent.firstLine)
     out.push(`first line ${indent.firstLine / 20} pt`);
   if (typeof indent.hanging === "number" && indent.hanging)
     out.push(`hanging ${indent.hanging / 20} pt`);
+  for (const [key, name] of PARAGRAPH_FLAGS)
+    if (typeof own[key] === "boolean") out.push(own[key] ? name : `not ${name}`);
+  if (typeof own.outlineLevel === "number")
+    out.push(own.outlineLevel === 9 ? "body text" : `outline level ${own.outlineLevel + 1}`);
+  const tabs = own.tabs as { position: number; kind: string; leader?: string }[] | null;
+  if (tabs?.length)
+    out.push(
+      `tabs ${tabs
+        .map(
+          (t) =>
+            `${t.kind === "clear" ? "cleared" : t.kind} ${t.position / 20} pt${t.leader ? ` ${t.leader} leader` : ""}`,
+        )
+        .join(", ")}`,
+    );
+  const borders = own.borders as Record<string, { style: string }> | null;
+  const sides = Object.entries(borders ?? {}).filter(
+    ([, b]) => b.style !== "nil" && b.style !== "none",
+  );
+  if (sides.length)
+    out.push(`borders ${sides.map(([side, b]) => `${side} ${b.style}`).join(", ")}`);
+  const fill = (own.shading as { fill?: string } | null)?.fill;
+  if (fill && fill !== "auto") out.push(`shading ${fill}`);
   return out.length ? `paragraph ${out.join(", ")}` : "";
 }

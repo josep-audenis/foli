@@ -661,4 +661,4 @@ export function setHeaderRows(context: Context, handle: string, count: number): 
 
 /** @internal What the table actions Foli cannot record as tracked changes say. */
 export const UNTRACKED_TABLE_EDIT =
-  "Adding or deleting columns, merging or splitting cells and changing column widths cannot be recorded as tracked changes yet, and every edit here is one: nothing was changed. To give the reader a table with other columns, insert a new table next to this one with the cells you want, delete this one, and say why in a comment.";
+  "Word cannot track adding or deleting columns, merging or splitting cells or changing column widths, and this tool does not make them untracked yet (a session allowing untracked edits, the server's --untracked, is to): nothing was changed. To give the reader a table with other columns, insert a new table next to this one with the cells you want, delete this one, and say why in a comment.";

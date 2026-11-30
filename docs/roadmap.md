@@ -4243,7 +4243,7 @@ builds on Phase 29's ribbon, status bar, menus or zoom, merged and waiting for t
 | 40    | Charts and SmartArt shown          | L    | 34            |
 | 41    | Extension gallery                  | S    | —             |
 | 42    | Word parity: the gaps of 29–40     | L    | 29–40         |
-| 43    | Agent and MCP parity with the UI   | M    | 42            |
+| 43    | Agent and MCP parity with the UI   | L    | 42            |
 
 ## Phase 30 — Font, Paragraph and Layout dialogs · M → next minor
 
@@ -5593,9 +5593,30 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   (so print and `exportPdf`), headers, footers and notes. Tabs dialog: Default tab stops, in six
   languages, its OK one undo step. Corpus against Word's PDF: 04 (its table of contents) 0.832 → 0.906 on screen,
   0.918 → 0.992 as Foli's PDF; 05 0.968 → 0.998 both. Not done: the ruler's default stop marks.
-- [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
+- [x] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
-- [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
+  Built: Margins ▸ Mirrored (Word's inside 1.25", outside 1"; the other presets turn mirroring
+  off, each one undo step through `chainCommands`, run on the body from an open header too:
+  core's internal `onBody`) and Page setup's Multiple pages (Normal, Mirror margins; Left and
+  Right read Inside and Outside), in six languages. The pages keep their sides as Word 16's
+  do: a section restarting its numbers at a number of the other kind than the pages reached
+  gets a blank page first, next page sections too, with mirrored margins or even and odd
+  headers (the flow's `keepSides`; before, even and odd headers kept them for even and odd page
+  sections only); toggling mirroring flows again. An even page by its number (a first section
+  numbered from 2 mirrors its first page) swaps its left and right margins, the gutter with them, and its header and footer, footnotes, line numbers
+  and page borders follow: the editing view's sheets (`sheetOfPage`), `renderDocument`, print
+  and `exportPdf`; the text keeps its width, no reflow. The ruler measures the caret's page
+  (`RulerGeometry.mirrored`: its left margin handle sets the outside one). Word 16 opens the
+  export with `PageSetup.MirrorMargins` on. `mirror.test.ts`, `dialogs.test.tsx`,
+  `ruler.test.tsx`, `layout.spec.ts` in three engines with axe.
+- [x] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
+  Built: the Font dialog's Advanced tab has Word's Position (Normal, Raised, Lowered) and its
+  By in points (3 pt when Raised or Lowered is picked, 0.5 to 1584 pt; blank where the runs
+  differ), applied with the dialog's other changes in one undo step (`setRunPosition`; Normal
+  writes 0, which a style's position needs), shown in the preview; in six languages. The view
+  draws it since 42.3 (`vertical-align` in points). Word 16 reads the export's `Font.Position`
+  (3 pt) and Foli reads Word's back. `dialogs.test.tsx`, `dialogs.spec.ts` in three engines
+  with axe.
 - [x] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
   Built: view: `renderDocument` hyphenates its headers', footers' and notes' content as its
@@ -5649,10 +5670,55 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   writes them); without a view, or for a nested table, the grid stays. Against Word 16 (Arial
   11): [727, 3295, 4472] twips vs Foli's [749, 3308, 4447] (Chromium, Firefox), [734, 3302, 4468]
   (WebKit); [1791, 1779, 1094] vs [1812, 1793, 1116]. `tables.spec.ts` in three engines.
-- [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
+- [x] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
-- [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
+  Built: a shape's `shadow` (schema 17, ADR-0023: its own `a:outerShdw` or its style's through
+  the theme's effect styles, read by core's `outerShadowOf`; a ≤16 document's own ones adopted
+  from `ext`); a document is saved with the schema its kept XML's adoptions need (9, 15, 17), so
+  what was adopted and taken off stays off (42.3's position and Don't hyphenate, 38's languages,
+  32's line numbers too); `setShapeLook` takes `gradient` and `shadow`, one undo step each;
+  `gradientVariation` makes Word's light (tint 66/44.5/23.5%, satMod 160%) and dark (shade
+  30/67.5/100%, satMod 115%) variations, linear ones `scaled` as Word's gallery writes them
+  (checked against Word 16's own gallery output). Shape Format ▸ Gradient (No Gradient, Light and Dark
+  Variations: eight linear directions and From Center) and Shape Effects (No Shadow, nine Outer
+  presets, values from Word 16's `msoShadow21`–`29` as saved); a menu entry's `heading`. Drawn as
+  an SVG filter under the shape (flood, alpha, Gaussian blur, scaled about its alignment point,
+  offset not turned with the shape; a scaled linear gradient stretched with the box). Export
+  writes the shadow into `a:effectLst`, other effects kept, No Shadow over a style's an empty
+  one. Word 16 opens Foli's file: `Fill.GradientStyle` 1/3/7, `Shadow.Visible`, `OffsetX/Y`
+  2.12 pt, `Blur` 4, `Transparency` 0.6, `Size` 102 as its presets. `shapes.test.ts` (core,
+  docx, view), `word-shapes.spec.ts` (three engines, axe).
+- [x] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
   versions compared with the open document (39.4's missing half). · M
+  Built: `compareDocuments(original, revised, { author, date? })` (`state/compare.ts`): both
+  compared as if their changes were accepted (`acceptAllChanges` on copies); the revised
+  envelope, its body with the differences built as the tracking code records them (no editor
+  transaction): blocks matched by a diff over paragraphs (text and style), tables and others
+  (JSON); a changed region's alike paragraphs (half their words shared) paired and compared word
+  by word, run and paragraph formatting as formatting changes; paragraphs only in one inserted or
+  deleted whole (text and mark); a table of the same columns row by row, cell by cell, else
+  deleted and inserted (a paragraph between, as Word's tables cannot touch); a field, picture or
+  other object equal or deleted and inserted. The diff: common ends, an LCS table of at most 4M
+  cells (50M a comparison), past it patience anchors and the gaps the same, what is left deleted
+  and inserted whole (5,000 wholly changed paragraphs and a 100,000-word paragraph in seconds).
+  The original's notes, text boxes and pictures its deleted content refers to kept, under keys
+  of their own where the revised document's collide (a renamed picture's bytes asked for on
+  export); its markers, block controls and numbering the revised lacks dropped from deleted
+  content; the revised one's markers marked inserted. Accepting and rejecting (`review.ts`) fixed
+  on the way: Reject All left an empty paragraph where two or more were inserted at the end of
+  the body or a cell, Accept All one between tables going whole. Word 16: `01-mutual-nda`
+  edited (a word, a paragraph added, one removed, a word bold, a table cell) gives 6 revisions
+  (3 insertions, 2 deletions, 1 formatting), as Word's own `CompareDocuments` on the same pair;
+  `04-board-report` 4 to Word's 3 (Word shows no formatting change where bold was added to
+  bold-looking text). Ten corpus pairs (01→04, 02→03, 03→06, 04→07, 05→02, 06→05, 07→05,
+  08→01, 09→04, 11→01) saved and opened in Word: all open; Accept All gives the revised text in
+  all; Reject All the original's in seven, the other three differing only where limitations.md
+  says (section breaks, the original's style definitions, a control Word keeps). The try page's
+  versions panel: Compare with current (the comparison becomes the document, the document as it
+  was kept as a version first). `compare.test.ts` (core); the docx package's `compare.test.ts`
+  on the corpus (every pair of its 14 documents and an empty one, and 250 random edits, with
+  `FOLI_COMPARE_ALL=1`; a ring of pairs and 40 by default): Accept All gives the revised body,
+  Reject All the original's but for what is not restored; `review.test.ts`; `try.spec.ts`.
 - [ ] 42.14 A line holding an inline object as tall as Word's (object plus the font's descent;
   a line of objects alone not shorter): corpus 14's pages as Word's. · M
 - [x] 42.15 KeyTips for a collapsed group's buttons. · S
@@ -5660,6 +5726,15 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   pressing it opens the group with its items' letters only, one of them runs it; Escape steps
   back (group's letters, its button's, the tabs'). `ribbon.test.tsx`; `ribbon-fit.spec.ts`
   (Table Design at 1280 px, three engines, axe).
+- [x] 42.17 A table inserted in a document without Word's Normal Table (the playground's,
+  `createDocument`'s) has Word's cell margins: 0.19 cm left and right, not none. · S
+  Built: `ensureStyle` adds Word's Normal Table (`TableNormal`: default unless another table
+  style is, indent 0, cell margins 0 / 108 / 0 / 108 twips) before a gallery style that would
+  sit on none, and bases that style on it, in the same envelope (one undo step). The resolver's
+  none-is-0 stays: a Word file without Normal Table draws as Word draws it. Table Properties'
+  Cell Margins show the resolved margins (the table's over its style chain), 0 where none, as
+  drawn. Word 16 opens an inserted table with LeftPadding 5.4 pt (was 0). `tablecommands.test.ts`,
+  `tablestyles.test.ts` (round trip, the style as Word's own).
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
 
@@ -5703,26 +5778,116 @@ Kept in `limitations.md`, each with why it is not done now:
   step, has its strings in all six locales, and passes axe where it shows.
 - `pdf.spec.ts` passes; `pnpm check` green; the full e2e run in three engines recorded.
 
-## Phase 43 — Agent and MCP parity with the UI · M → agent and mcp minors
+## Phase 43 — Agent and MCP parity with the UI · L → agent and mcp minors
 
 Every change a person can make to a document in Foli's UI, an agent can make through
-`@folijs/agent` and `@folijs/mcp`, under the MCP's rules (edits tracked, the sandbox's limits).
+`@folijs/agent` and `@folijs/mcp`, under the MCP's rules (edits tracked, the sandbox's limits;
+what Word cannot track only where the host allows it, ADR-0024).
 
 **Starts from:** the agent's tools of Phase 23 (text, paragraphs, styles, tables, formatting,
 lists, pictures, headers, comments, review, fields, controls) and none of Phases 29–42's.
 
 ### Tasks
 
-- [ ] 43.1 The parity table (`docs/guides/agent-parity.md`): every user-facing capability of
+- [x] 43.1 The parity table (`docs/guides/agent-parity.md`): every user-facing capability of
   the ribbon, dialogs, galleries, ruler and menus, the tool that does it, or why none (a view
   setting such as zoom). · S
-- [ ] 43.2 and on: the tools the table finds missing, a PR each, tested, `mcp` e2e green, the
-  server's instructions and docs updated. Tasks written in after 43.1.
+  Built: 162 rows grouped by ribbon tab, Phase 42's included: 43 covered today, 99 planned
+  below under their tool and option names (32 of them behind `--untracked`), 20 not
+  applicable (views, zoom, ruler and marks shown, KeyTips, navigation, undo, PDF and print).
+  ADR-0024 (Agent edits Word cannot track): refused by default with Word's reason, allowed by
+  `SessionOptions.untracked` / `--untracked`, each listed as untracked in the answer; what Word
+  tracks as an insertion is inserted tracked, core made to track it where it refuses. The
+  guide is in the site's Guides and linked from both READMEs. Checked against `main` (2ce7c9e)
+  and Phase 42's open PRs (#406, #407, #409–#412): the tools, `UNTRACKED_TABLE_EDIT`, the
+  pinned track state, and which core commands refuse while tracking.
+- [x] 43.2 Text and paragraph formatting, all tracked: `format_text` `underline` styles,
+  `script` (superscript, subscript), `doubleStrike`, `caps`, `smallCaps`, `hidden`, `spacing`,
+  `position` (42.6), `case` (a deletion and an insertion, as Word), `clear`, `language`,
+  `noProof`; `format_paragraph` `indentLeft`, `indentRight`, `firstLine`, `lineSpacing`
+  exactly and at least, `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`,
+  `contextualSpacing`, `suppressLineNumbers`, `noHyphenation` (42.3), `outlineLevel`, `tabs`,
+  `borders`, `shading`. `read` `formatting` shows what they set. · M
+  Built: each option through the command the UI runs (`setUnderline`, `setRunEffects`,
+  `setVerticalAlign`, `setCharacterSpacing`, `setRunPosition`, `setLanguage`, `setNoProof`,
+  `clearFormatting` (Ctrl+Space, first), `changeCase` (last; refused with `link` in one call);
+  `setLineSpacing` with its rule, `setIndent` (`firstLine` negative hangs), `setParagraphFlags`
+  (`keepWithNext` is `keepNext`, `noHyphenation` `suppressAutoHyphens`), `setOutlineLevel`
+  (Word's levels 1 to 9, null Body Text), `setTabStops`, `setParagraphBorders` (the sides given
+  in one line, as the Borders and Shading dialog writes it), `setParagraphShading` (a clear
+  fill). Exported as `w:rPrChange`/`w:pPrChange` (checked in the agent and MCP tests, and in
+  `mcp:e2e`'s 04 task, which `agent-roundtrip.mjs` mirrors). `read` `formatting` names them
+  all. A paragraph past 64 tab stops (Word's limit) is refused before any change. Cost: 14
+  tools, 5,333 description characters, 16,348 with schemas (`format_text` about 2,340 of them,
+  `format_paragraph` 3,170).
+- [x] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
+  section) `margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`, `pageBorders`,
+  `removeBreak`, tracked (`w:sectPrChange`); the document's `mirrorMargins` (42.5),
+  `hyphenation`, `defaultTabStop` (42.3), `pageColor`, `watermark` (text or a picture under
+  the root) and `properties`, untracked. `SessionOptions.untracked`, `toolsFor({ untracked })`,
+  `--untracked` and `Changed.untracked` land here (ADR-0024), and `edit_table`'s refusal names
+  the option. · M
+  Built: `session.pageSetup(handle | null, setup)` and the `page_setup` tool (code mode's
+  `doc.pageSetup`), the section's keys through one `setSectionSetup` per section (page
+  borders too, so a section's change is one record), the removal through `removeSectionBreak`,
+  the document's through `setMirrorMargins`, `setAutoHyphenation`, `setDefaultTabStop`,
+  `setPageColor`, `setWatermark` (a text sized as the UI's Auto, a picture as wide as the text)
+  and `setDocumentProperties`. The untracked mechanism is `untracked.ts`: `context.untracked`,
+  `untrackedRefusal(what)`, `runUntracked(context, command)` (tracking off for that one
+  transaction, on again after it, inside the call's checkpoint) and `withUntracked(result,
+  made)`; `run` lists a script's untracked changes. The server marks a document unsaved on any
+  step, so a change beside the body (a setting, the last section) is one to save. The tool's
+  objects are described in words, not schemas: 2,869 characters with its schema (ADR-0013's
+  table). Checked through the agent, the server and `mcp:e2e` (`05-business-letter` read back
+  from the saved file). Review: a tracked page setup's `w:sectPrChange` now writes off what the
+  change turned on (`w:orient="portrait"`, `w:lnNumType w:countBy="0"`, page borders `none`), as
+  Word does: before, Word's Reject All left them (checked with Word 16, the UI's change too);
+  values Word cannot hold (control characters in a watermark or a property, an art border) are
+  refused.
+- [ ] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
+  `table_of_figures`, `cross_reference`, `bookmark` (`--untracked`), `content_control`,
+  `column_break`, `blank_page`, `text_box`, `shape`, `equation` (UnicodeMath's linear form;
+  its converter moved to core if the view's needs no DOM), `cover_page` (and its removal);
+  `fill_control` `addItem` and `properties` (`--untracked`). Each a tracked insertion: core
+  made to track an equation and a cover page (an insertion mark), or, if too large, those
+  behind `--untracked` with the reason. · L
+- [ ] 43.5 `edit_table`: `style_options`, `borders`, `properties` (table width, alignment,
+  indent, row height and breaking, cell alignment, wrapping, margins, spacing), `text_direction`
+  (42.10), tracked; rows distributed through `properties` `rowHeight` (Distribute Rows needs
+  the heights drawn). Behind `--untracked`: `insert_columns`, `delete_columns`, `merge_cells`,
+  `split_cell`, `column_width`, `distribute_columns`, `autofit` (42.11: Contents sets Word's
+  AutoFit; the widths are fitted by Word or Foli's view, a session measures no text). · M
+- [ ] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
+  added where none, `linked` to the previous section), `differentFirstPage`, `differentOddEven`
+  (`--untracked`), `notes` options and `convertNotes` (`--untracked`); `read` `notes` shows the
+  notes' text with handles `n1`… the text tools edit; `comment` `list` (threads, authors,
+  resolved), `reply`, `edit`, `resolve`, `reopen`, `delete` (another's comment edited or
+  deleted only with `--review`). · M
+- [ ] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
+  `object` takes that name: `picture` (replace), `delete`, `math`, tracked; `alt`, `width`,
+  `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,
+  `align`, `fill`, `outline`, `gradient`, `shadow` (42.12), `adjust`, `addText`, behind
+  `--untracked`. A text box's or shape's text read and edited by the text tools, tracked. · L
+- [ ] 43.8 The rest: `move_block` (a block or a heading with its content, `to` a handle, a
+  tracked move as 42.9's); `replace_text` `everywhere`, `matchCase`, `wholeWord`; the server's
+  `compare` (`path`, `with`: 42.13's `compareDocuments`, opened as a new document); `save`
+  `format` (HTML, Markdown, plain text). · M
+- [ ] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
+  READMEs, `limitations.md` (Agent editing), the parity table's last "(43.x)" gone, an `mcp`
+  e2e scenario per new tool (`scripts/corpus/mcp-roundtrip.mjs`), changesets. · S
 
 ### Acceptance
 
 - Every row of the parity table that changes the document names a tool, tested through the
-  agent and through the MCP server.
+  agent and through the MCP server (a scenario in the `mcp` e2e run).
+- Every tool's edit is a tracked change that Word reads back as one, except what ADR-0024
+  names: refused by default with Word's reason, made only with `untracked: true` or
+  `--untracked`, and listed as untracked in the answer.
+- What Word tracks as an insertion (equations, cover pages, boxes, shapes, captions, fields,
+  tables of contents) is inserted tracked: rejecting it leaves the document as it was.
+- The tool lists (`tools.test.ts`, `code.test.ts`, `mcp-roundtrip.mjs`) and the descriptions'
+  cost (ADR-0013) updated with each task; `pnpm check` green.
+
 ## After 1.0
 
 Not a phase yet: the backlog written down on 2026-11-21, from [limitations.md](limitations.md),

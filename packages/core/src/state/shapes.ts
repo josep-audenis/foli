@@ -33,19 +33,103 @@ export interface InsertShapeOptions {
 
 const INCH = 914_400;
 
-/** `hex` darkened to `factor` of its light (DrawingML's `a:shade`, in linear light as Word's). */
-const shade = (hex: string, factor: number) =>
-  [0, 2, 4]
-    .map((i) => {
-      const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-      const l = (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * factor;
-      const s = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
-      return Math.round(s * 255)
+/** `hex`'s channels, 0 to 1. */
+const channels = (hex: string) =>
+  [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+const toHex = (rgb: readonly number[]) =>
+  rgb
+    .map((c) =>
+      Math.round(Math.min(1, Math.max(0, c)) * 255)
         .toString(16)
-        .padStart(2, "0");
-    })
+        .padStart(2, "0"),
+    )
     .join("")
     .toUpperCase();
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const gamma = (l: number) => (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055);
+
+/** `hex` darkened to `factor` of its light (DrawingML's `a:shade`, in linear light as Word's). */
+const shade = (hex: string, factor: number) =>
+  toHex(channels(hex).map((c) => gamma(linear(c) * factor)));
+
+/**
+ * DrawingML's `a:tint` (toward white, in linear light) or `a:shade`, then `a:satMod` (HSL
+ * saturation times `sat`) of `hex`.
+ */
+function modulated(hex: string, sat: number, tint?: number, darken?: number): string {
+  const [r, g, b] = channels(hex).map((c) => {
+    const l = linear(c);
+    return gamma(tint !== undefined ? l + (1 - l) * (1 - tint) : l * (darken ?? 1));
+  }) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (!d) return toHex([r, g, b]);
+  let h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const s = Math.min(1, (d / (1 - Math.abs(2 * l - 1))) * sat);
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs((h % 2) - 1));
+  const m = l - c / 2;
+  h = Math.floor(h);
+  const rgb = [
+    [c, x, 0],
+    [x, c, 0],
+    [0, c, x],
+    [0, x, c],
+    [x, 0, c],
+    [c, 0, x],
+  ][h] as number[];
+  return toHex(rgb.map((v) => v + m));
+}
+
+/** A shape's gradient fill: its stops, linear at `angle` or from the center (`path`). */
+export interface ShapeGradient {
+  /** Position in 1000ths of a percent (0 to 100 000) and RRGGBB; two at least. */
+  stops: { position: number; color: string }[];
+  /** Clockwise from left to right, in 60 000ths of a degree. */
+  angle?: number;
+  /** The angle in the shape's box made square (`a:lin scaled="1"`): a diagonal corner to corner. */
+  scaled?: boolean;
+  path?: "circle" | "rect" | "shape";
+}
+
+/**
+ * Word's Shape Fill ▸ Gradient of `color` (RRGGBB): a Light Variation (the color's tints, 66%,
+ * 44.5% and 23.5%, saturated 160%) or a Dark Variation (its shades, 30%, 67.5% and 100%, saturated
+ * 115%), linear at `angle` (60 000ths of a degree; Linear Down is 5 400 000) or, null, From Center.
+ */
+export function gradientVariation(
+  color: string,
+  variation: "light" | "dark",
+  angle: number | null,
+): ShapeGradient {
+  const steps =
+    variation === "light"
+      ? [0.66, 0.445, 0.235].map((tint) => modulated(color, 1.6, tint))
+      : [0.3, 0.675, 1].map((factor) => modulated(color, 1.15, undefined, factor));
+  return {
+    stops: steps.map((stop, i) => ({ position: i * 50_000, color: stop })),
+    // Word's gallery scales a linear one with the shape (`a:lin scaled="1"`).
+    ...(angle === null ? { path: "circle" as const } : { angle, scaled: true }),
+  };
+}
+
+/** A shape's outer shadow (DrawingML's `a:outerShdw`). */
+export interface ShapeShadow {
+  /** RRGGBB, at `alpha` opacity (1000ths of a percent; missing: opaque). */
+  color: string;
+  alpha?: number;
+  /** In EMU. */
+  blur?: number;
+  distance?: number;
+  /** Where it falls, clockwise from the right, in 60 000ths of a degree. */
+  direction?: number;
+  /** The point it is aligned to (`tl`…`br`; missing: `b`) and its size (1000ths of a percent). */
+  align?: string;
+  scaleX?: number;
+  scaleY?: number;
+}
 
 /**
  * Inserts a shape of DrawingML preset `geometry` (Insert ▸ Shapes, 34.3): floating in front of
@@ -193,12 +277,17 @@ export interface ShapeLook {
   } | null;
   /** A shape's text color where its text sets none (a style's). */
   textColor?: string | null;
+  /** A shape's gradient fill (Shape Fill ▸ Gradient, 42.12), or null for its color alone. */
+  gradient?: ShapeGradient | null;
+  /** A shape's outer shadow (Shape Effects ▸ Shadow, 42.12), or null for none. */
+  shadow?: ShapeShadow | null;
 }
 
 /**
- * Sets the fill, line and text color of the shape or text box at `pos` (34.5: Shape Format's
- * Shape Fill, Shape Outline and Shape Styles), one undo step, kept selected. Not while tracking
- * (Word records no change of a shape's look).
+ * Sets the fill, gradient, line, shadow and text color of the shape or text box at `pos` (34.5,
+ * 42.12: Shape Format's Shape Fill, Shape Outline, Shape Effects and Shape Styles; a text box takes
+ * a fill and a line), one undo step, kept selected. Not while tracking (Word records no change of
+ * a shape's look).
  */
 export function setShapeLook(pos: number, look: ShapeLook): Command {
   return (state, dispatch) => {
@@ -228,6 +317,8 @@ export function setShapeLook(pos: number, look: ShapeLook): Command {
       }
     }
     if (look.textColor !== undefined && name === "shape") attrs.textColor = look.textColor;
+    if (look.gradient !== undefined && name === "shape") attrs.gradient = look.gradient;
+    if (look.shadow !== undefined && name === "shape") attrs.shadow = look.shadow;
     if (JSON.stringify(attrs) === JSON.stringify(node.attrs)) return false;
     return attempt(state, dispatch, (tr) => {
       tr.setMeta(closeHistory, true);

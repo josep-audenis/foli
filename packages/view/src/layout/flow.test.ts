@@ -697,8 +697,12 @@ describe("flow: pages of their own heights (headers and footers)", () => {
       ["oddPage", 3, 2, [1, 2, 3, 4]],
       ["oddPage", undefined, 1, [1, null, 3, 4]],
       ["oddPage", undefined, 2, [1, 2, 3, 4]],
+      ["nextPage", 1, 1, [1, 1, 2]],
+      ["nextPage", 3, 1, [1, 3, 4]],
     ];
-    // With even and odd headers (`w:evenAndOddHeaders`) a restart keeps the blank page.
+    // With even and odd headers (`w:evenAndOddHeaders`) or mirrored margins a restart keeps the
+    // blank page; a next page section restarting gets one where its number is of the other kind
+    // (Word 16, 42.5).
     const evenAndOdd: typeof cases = [
       ["evenPage", 1, 1, [1, 2, 3]],
       ["evenPage", 1, 2, [1, 2, null, 2, 3]],
@@ -716,8 +720,13 @@ describe("flow: pages of their own heights (headers and footers)", () => {
       ["oddPage", 3, 2, [1, 2, 3, 4]],
       ["oddPage", undefined, 1, [1, null, 3, 4]],
       ["oddPage", undefined, 2, [1, 2, 3, 4]],
+      ["nextPage", 1, 1, [1, null, 1, 2]],
+      ["nextPage", 2, 1, [1, 2, 3]],
+      ["nextPage", 3, 1, [1, null, 3, 4]],
+      ["nextPage", 1, 2, [1, 2, 1, 2]],
+      ["nextPage", undefined, 1, [1, 2, 3]],
     ];
-    const check = (list: typeof cases, rules: typeof WORD & { evenAndOddHeaders?: boolean }) => {
+    const check = (list: typeof cases, rules: typeof WORD & { keepSides?: boolean }) => {
       for (const [start, pageStart, before, numbers] of list) {
         const one = section(0);
         const two = section(1, { start, pageStart });
@@ -733,7 +742,7 @@ describe("flow: pages of their own heights (headers and footers)", () => {
       }
     };
     check(cases, WORD);
-    check(evenAndOdd, { ...WORD, evenAndOddHeaders: true });
+    check(evenAndOdd, { ...WORD, keepSides: true });
   });
 
   it("says each page's number, section and first page", () => {

@@ -356,8 +356,17 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   The agent reads a box's paragraph without the box's text.
 - Shapes (Phase 34, ADR-0017) are read from Word's DrawingML (`wps:wsp`) with their geometry,
   turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as plain colors and
-  widths. Effects (shadows, glow, soft edges, reflections, 3-D) are kept in the file, not drawn;
-  a custom dash is drawn solid (and kept in the file while the line's dash is not changed).
+  widths. A shape's outer shadow (42.12: `a:outerShdw` in its own `a:effectLst`, or without one
+  its style's, `a:effectRef` into the theme's effect styles; its color an RGB, black, white,
+  system or plain theme color at any opacity) is drawn, sized and offset as Word's, not turned
+  with the shape whatever its `rotWithShape` says; a skewed (perspective) shadow, a shadow color
+  with a tint or shade, and the other effects (inner and preset shadows, glow, soft edges,
+  reflections, 3-D) are kept in the file, not drawn. A shadow written by Foli is an RGB color
+  with its opacity, not the file's theme or preset color; the effects around it stay. No Shadow
+  over a style's writes an empty `a:effectLst` (Word also keeps the shadow hidden in an
+  extension; Foli does not). A document saved before 42.12 has its shapes' own shadows read
+  from what it kept, not its styles' (core has no theme effect styles): those stay in the file
+  and are not drawn until the `.docx` is imported again. A custom dash is drawn solid (and kept in the file while the line's dash is not changed).
   Colors are read without their transparency, saturation or hue changes (`alpha`, `satMod`,
   `hueMod`): a semi-transparent fill is drawn opaque, the Office theme's gradients slightly off.
   A line that came from the theme's style, once changed, is written without the theme's corner
@@ -381,9 +390,16 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   (Word records none of them). Adjustment handles have no keyboard way; turning has the Layout
   dialog's Size tab. Shape Format (34.5) offers Word's first two rows of shape styles (Colored
   Outline, Colored Fill) for the theme's dark color and six accents, plain fill and outline colors,
-  Word's line weights and dashes, and arrows for lines; gradients, pictures, textures, patterns,
-  effects (shadow, glow, 3-D), WordArt styles and the Format Shape pane are not offered (a
-  file's gradient is kept until another fill is chosen). A style's text color is written into
+  Word's line weights and dashes, arrows for lines, and (42.12) Shape Fill ▸ Gradient's No
+  Gradient and its light and dark variations of the shape's color (the eight linear directions
+  and From Center, Word's stops written as RGB, not as tints of a theme color, a linear one
+  scaled with the shape as Word's) and Shape Effects ▸
+  Shadow's No Shadow and nine Outer presets. A gradient's other presets, More Gradients, pictures,
+  textures, patterns, the Inner and Perspective shadows, Shadow Options, the other effects (glow,
+  soft edges, reflection, bevel, 3-D rotation), WordArt styles and the Format Shape pane are not
+  offered (a file's gradient is kept until another fill is chosen). The gradient's light and dark
+  variations are taken from the shape's fill, which for a gradient read from a file is its first
+  stop. A text box takes no gradient or shadow from the ribbon. A style's text color is written into
   the shape's style (`a:fontRef`) as a plain color, the theme link lost; a shape without text
   reads none, so a style chosen for it writes its color at each save.
   Insert ▸ Shapes (34.3) offers the shapes Foli draws (Word's
@@ -623,21 +639,41 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
   table styles, shading and header rows set. Columns, merging and splitting cells and column
-  widths are refused: they cannot be recorded as tracked changes, and every edit of a session is
-  one. A table put after an empty paragraph goes before it.
-- Text formatting (23.4): bold, italic, underline, strike, font, size, color, highlight and
-  links, on a paragraph or text in it; not superscript or subscript (core has no command for them
-  yet). `read({ formatting: true })` shows a run's own formatting,
-  not what its style gives; underline is on or off (Word's other underline styles are kept, not
-  set); highlight is one of Word's named colors.
-- Paragraph formatting (23.5): alignment, line spacing as a multiple, space before and after,
-  indentation by half-inch steps (a list level in a list) and bullet or numbered lists of
-  Word's default kinds. Exact line spacing, right and first-line indents, borders, tabs and
-  other list formats are not offered. A paragraph's own properties are what
-  `read({ formatting: true })` shows, not its style's (exact line spacing and right indents are
-  not shown). Numbering paragraphs already in two numbered lists leaves two lists; table cells
-  are apart, each its own list. A paragraph in a locked content control is refused, and so is
-  the call. Left and right are Word's `left` and `right` (not checked in right-to-left text).
+  widths are refused: Word cannot track them, and a session allowing untracked edits does not
+  make them yet (43.5). A table put after an empty paragraph goes before it.
+- Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
+  named paper or a size), equal columns, start, line numbers and page borders, tracked as one
+  `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
+  alignment and note options are not offered, and unequal columns are not scaled when the page
+  changes (the UI scales them). Page borders are a line from the page's edge with one style,
+  width, color and space for the sides given: no art borders, shadow or 3-D, and the borders
+  before are replaced, not merged. A watermark is text sized as Word's Auto or a picture as wide
+  as the first section's text, in every header the pages show; no custom size or scale. Removing
+  a break is a tracked deletion of the paragraph mark that holds it.
+- Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
+  settings (mirrored margins, hyphenation, the default tab stops) are refused unless the session
+  is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
+  one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
+  show it: a reviewer undoes it by hand.
+- Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
+  strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
+  highlight, character spacing, position, language, do-not-check and links, on a paragraph or
+  text in it; Change Case (a tracked deletion and insertion, as Word) and Ctrl+Space's clearing.
+  Not the underline's own color, text effects (outline, shadow, emboss), shading of text or
+  Clear All Formatting (which also takes the paragraph style off: `set_style` does that).
+  `read({ formatting: true })` shows a run's own formatting, not what its style gives;
+  highlight is one of Word's named colors. `case` and `link` go in separate calls.
+- Paragraph formatting (23.5, 43.2): alignment, line spacing as a multiple, exactly or at
+  least, space before and after, indents (half-inch steps, a list level in a list, or left,
+  right and first line or hanging in points), bullet or numbered lists of Word's default kinds,
+  the Line and Page Breaks switches, outline level, tab stops, borders and shading. Borders
+  set the sides given in one line (the others none: a paragraph's own bar border goes too);
+  shading is a solid fill, not a pattern; more than 64 tab stops in a paragraph (Word's limit)
+  are refused; other list formats are not offered. A paragraph's own properties are what
+  `read({ formatting: true })` shows, not its style's. Numbering
+  paragraphs already in two numbered lists leaves two lists; table cells are apart, each its
+  own list. A paragraph in a locked content control is refused, and so is the call. Left and
+  right are Word's `left` and `right` (not checked in right-to-left text).
 - Inserting (23.6): a picture or a horizontal line goes in a paragraph of its own; a page or
   section break at a paragraph's end or start (a section break in the body only, and the
   paragraph splits there as in Word); a footnote or endnote at a paragraph's end or after text in
@@ -940,16 +976,24 @@ Details in the [package README](../packages/docx/README.md).
   show), nor on a comment-only toolbar.
 - Paragraphs with different special indents (first line on one, hanging on another, or the same
   kind by different amounts) show Special blank: pick First line or Hanging to set By for all.
-- The Font dialog has no Scale box (the model has no `w:w`), no Position yet (raised or lowered
-  by points: `w:position` is modeled, read, written and drawn since 42.3, set by
-  `setRunPosition`; the box is task 42.6), no kerning and no OpenType features; Font color and Underline color
+- The Font dialog has no Scale box (the model has no `w:w`), no kerning and no OpenType
+  features; its preview shows a raised or lowered position by moving the sample, not against a
+  baseline as Word's does. Font color and Underline color
   list Automatic, the theme's colors and Word's standard ones (no shades, no custom picker:
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
   paragraph marks, which Foli keeps (`markFormat`) but does not set from the dialog.
-- The Layout tab's Margins menu has no Mirrored preset yet (`w:mirrorMargins` is in the model
-  since 42.3, `setMirrorMargins`, but the pages do not mirror the margins: task 42.5) and no
-  Last Custom Setting; Orientation swaps the page's sides but leaves the
+- The Layout tab's Margins menu has no Last Custom Setting and no Office 2003 Default; its
+  presets are Word's inch values in every locale (Word's metric ones differ slightly). Page
+  setup's Multiple pages has Normal and Mirror margins only (no 2 pages per sheet, no Book
+  fold), and no gutter position: a gutter is always drawn inside the left margin (inside on a
+  mirrored even page); Word's gutter at the top (`w:gutterAtTop`, kept in the file's settings)
+  is never drawn. With mirrored margins, on an even page a wrapped floating object (square,
+  tight, through, top and bottom) placed against the page moves with the text, by the inside
+  margin plus the gutter less the outside one, and one behind or in front of text keeps the odd
+  page's place against the page, so one placed against a margin drifts from it by as much;
+  Word places both against the even page's own margins and mirrors inside and outside
+  positions. Orientation swaps the page's sides but leaves the
   margins as they are (Word turns them with the page); Size checks an entry within a millimetre of its paper. Breaks has Remove
   section break, which Word's has not, for the Section menu it replaces in the ribbon.
 - The default unit comes from `navigator.language`, not from the operating system's
@@ -1150,5 +1194,30 @@ Details in the [package README](../packages/docx/README.md).
   never saved shows Saved in the status bar (nothing to save). A collab peer's change makes it
   dirty.
 - The try page keeps documents in the browser only (IndexedDB), ten files and twenty versions
-  each; comparing a version with the document as tracked changes is not there (no document
-  compare in Foli yet).
+  each. Its Compare with current makes the comparison the document (the document as it was kept
+  as a version), as Word opens a new one; there is no ribbon Compare (Word's asks for two
+  files) and no side-by-side panes of the original and revised.
+- Compare (`compareDocuments`, 42.13) compares the body only: the result's headers, footers,
+  notes, comments, styles, numbering and section setups are the revised document's, unmarked.
+  Word's options are fixed at its defaults (word level, formatting on); moves are a deletion
+  and an insertion; a table's, row's or cell's properties, a section break and the paragraph
+  mark's own formatting are not compared, so Reject All does not bring back the original's
+  section breaks, paragraph mark formatting or table, row and cell properties. A table whose
+  number of columns changed is deleted and inserted whole, with a paragraph between them (Word's
+  tables cannot touch) that accepting and rejecting remove. Deleted content keeps the original's
+  style ids, read in the revised document's definitions, and its list numbering where the
+  revised document has that list (else it is shown unnumbered); its bookmarks, comment anchors
+  and content controls (inline and around blocks) are dropped (not restored by Reject All;
+  Word keeps a control whose content it accepts away). The original's notes,
+  text boxes and pictures it refers to are kept under keys of their own when the revised
+  document uses the same key; such a picture's bytes are asked for on export
+  (`ExportOptions.resource`), the revised package not holding them. A picture is compared by its
+  key and properties, not its bytes. Blocks Foli keeps verbatim (an opaque or foreign block)
+  cannot be recorded as changed: one only in the original is left out, unmarked, one only in
+  the revised is kept, unmarked. A formatting change is recorded where the run's properties
+  differ, even when the text looks the same (Word compares the formatting shown). Accepting all
+  where a content control showing its placeholder was inserted whole shows the placeholder again
+  with its own formatting. A content control only in the revised document has its content
+  marked inserted, but Word keeps the control itself when rejecting (it records no control's
+  insertion): Word's Reject All leaves it empty, showing its placeholder. Beyond the bounds,
+  large changed regions show as deleted and inserted whole rather than word by word.

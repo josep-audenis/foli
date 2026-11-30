@@ -3,7 +3,11 @@ import {
   createEditor,
   defaultTabStop,
   type FoliDocument,
+  fontSizeAt,
+  type OpenStory,
   openDialog,
+  runPositionAt,
+  setMirrorMargins,
   setParagraphFlags,
   undo,
 } from "@folijs/core";
@@ -174,6 +178,11 @@ describe("Font dialog", () => {
   };
   const dialog = () => screen.getByRole("dialog", { name: "Font" });
   const field = (name: string) => within(dialog()).getByLabelText(name) as HTMLInputElement;
+  /** A text box by its accessible name (the spacing's By and Position's By share a word). */
+  const box = (name: string) =>
+    within(dialog()).getByRole("textbox", { name, hidden: true }) as HTMLInputElement;
+  const positionBox = () =>
+    within(dialog()).getByRole("combobox", { name: "Position", hidden: true }) as HTMLSelectElement;
   const submit = () => fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
   const marksOf = (editor: ReturnType<typeof open>) =>
     editor.state.doc.child(0).firstChild?.marks.map((m) => m.toJSON());
@@ -191,7 +200,7 @@ describe("Font dialog", () => {
     fireEvent.click(field("Small caps"));
     fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
     fireEvent.change(field("Spacing"), { target: { value: "expanded" } });
-    fireEvent.change(field("By"), { target: { value: "2" } });
+    fireEvent.change(box("By"), { target: { value: "2" } });
     submit();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
@@ -242,6 +251,47 @@ describe("Font dialog", () => {
       ],
       [["verticalAlign", "superscript"]],
     ]);
+  });
+
+  it("raises or lowers by points on the Advanced tab, mixed blank, in one undo step (42.6)", () => {
+    const editor = createEditor({
+      document: {
+        ...documentOf({
+          type: "paragraph",
+          content: [
+            { type: "text", text: "ab", marks: [{ type: "position", attrs: { value: 6 } }] },
+            { type: "text", text: "cd" },
+          ],
+        }),
+        schemaVersion: 17,
+      },
+    });
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    editor.select(1, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
+    expect(positionBox().value).toBe("");
+    expect(box("Position By").disabled).toBe(true);
+    fireEvent.change(positionBox(), { target: { value: "lowered" } });
+    // Word's 3 pt when Lowered is picked.
+    expect(box("Position By").value).toBe("3 pt");
+    fireEvent.change(field("Size"), { target: { value: "14" } });
+    submit();
+    expect(runPositionAt(editor.state)).toBe(-3);
+    editor.run(undo);
+    expect(runPositionAt(editor.state)).toBeNull();
+    expect(fontSizeAt(editor.state)).toBe(11);
+    editor.select(1, 3);
+    fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
+    expect(positionBox().value).toBe("raised");
+    expect(box("Position By").value).toBe("3 pt");
+    fireEvent.change(box("Position By"), { target: { value: "2000" } });
+    submit();
+    expect(screen.getByRole("alert").textContent).toBe("Check this value: Position.");
+    fireEvent.change(positionBox(), { target: { value: "normal" } });
+    submit();
+    expect(runPositionAt(editor.state)).toBe(0);
+    expect(editor.state.doc.child(0).firstChild?.marks).toEqual([]);
   });
 
   it("marks a wrong size", () => {
@@ -413,6 +463,96 @@ describe("Layout tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Margins" }));
     const narrow = screen.getAllByRole("menuitemcheckbox").find((m) => m.textContent === "Narrow");
     expect(narrow?.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("mirrors the margins from Margins ▸ Mirrored and Page setup's Multiple pages (42.5)", () => {
+    const editor = open();
+    const mirrored = () => editor.getDocument().settings?.mirrorMargins === true;
+    pick("Margins", "Mirrored");
+    expect(mirrored()).toBe(true);
+    expect(editor.getDocument().section.margins).toMatchObject({ left: 1800, right: 1440 });
+    fireEvent.click(screen.getByRole("button", { name: "Margins" }));
+    const entry = (name: string) =>
+      screen.getAllByRole("menuitemcheckbox").find((m) => m.textContent === name);
+    expect(entry("Mirrored")?.getAttribute("aria-checked")).toBe("true");
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    // The margins and the mirroring: one undo step.
+    editor.run(undo);
+    expect(mirrored()).toBe(false);
+    expect(editor.getDocument().section.margins?.left ?? 1440).toBe(1440);
+    pick("Margins", "Mirrored");
+    pick("Margins", "Normal");
+    expect(mirrored()).toBe(false);
+    // Page setup: Inside and Outside while mirrored, Multiple pages sets it with the margins.
+    fireEvent.click(screen.getByRole("button", { name: "Page setup…" }));
+    let setup = screen.getByRole("dialog", { name: "Page setup" });
+    expect(within(setup).queryByLabelText("Inside margin")).toBeNull();
+    fireEvent.change(within(setup).getByLabelText("Multiple pages"), {
+      target: { value: "mirror" },
+    });
+    fireEvent.change(within(setup).getByLabelText("Inside margin"), { target: { value: '1.5"' } });
+    expect(within(setup).getByLabelText("Outside margin")).toBeTruthy();
+    fireEvent.submit(setup.querySelector("form") as HTMLFormElement);
+    expect(mirrored()).toBe(true);
+    expect(editor.getDocument().section.margins?.left).toBe(2160);
+    editor.run(undo);
+    expect(mirrored()).toBe(false);
+    expect(editor.getDocument().section.margins?.left).toBe(1440);
+    editor.run(setMirrorMargins(true));
+    fireEvent.click(screen.getByRole("button", { name: "Page setup…" }));
+    setup = screen.getByRole("dialog", { name: "Page setup" });
+    expect((within(setup).getByLabelText("Multiple pages") as HTMLSelectElement).value).toBe(
+      "mirror",
+    );
+  });
+
+  it("mirrors in one undo step from an open header too (42.5)", () => {
+    const editor = createEditor({
+      document: {
+        ...documentOf(paragraph("one")),
+        section: { headers: { default: "h" } },
+        stories: {
+          h: {
+            kind: "header",
+            content: { type: "doc", content: [paragraph("Head")] as never },
+          },
+        },
+      },
+    });
+    let open: OpenStory | null = null;
+    editor.storyView = {
+      get open() {
+        return open;
+      },
+      edit: () => false,
+      close: () => {},
+      focus: () => {},
+    } as never;
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} tab="layout" />);
+    act(() => {
+      open = { id: "h", side: "header", variant: "default", section: 0 };
+      editor.storyChanged();
+    });
+    const mirrored = () => editor.getDocument().settings?.mirrorMargins === true;
+    pick("Margins", "Mirrored");
+    expect(mirrored()).toBe(true);
+    expect(editor.getDocument().section.margins).toMatchObject({ left: 1800 });
+    editor.run(undo);
+    expect(mirrored()).toBe(false);
+    expect(editor.getDocument().section.margins?.left ?? 1440).toBe(1440);
+    fireEvent.click(screen.getByRole("button", { name: "Page setup…" }));
+    const setup = screen.getByRole("dialog", { name: "Page setup" });
+    fireEvent.change(within(setup).getByLabelText("Multiple pages"), {
+      target: { value: "mirror" },
+    });
+    fireEvent.change(within(setup).getByLabelText("Inside margin"), { target: { value: '1.5"' } });
+    fireEvent.submit(setup.querySelector("form") as HTMLFormElement);
+    // Applied, and the dialog closed as applied.
+    expect(screen.queryByRole("dialog", { name: "Page setup" })).toBeNull();
+    expect(mirrored()).toBe(true);
+    editor.run(undo);
+    expect(mirrored()).toBe(false);
+    expect(editor.getDocument().section.margins?.left ?? 1440).toBe(1440);
   });
 
   it("inserts Word's breaks", () => {

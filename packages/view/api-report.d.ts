@@ -455,6 +455,11 @@ export declare class EditorView {
     /** The page setup page `p` has, or will have once placed. */
     private sheetOfPage;
     /**
+     * Whether page `p` has its margins swapped: an even page, by its number as Word decides it, of
+     * a document that mirrors its margins (42.5).
+     */
+    private mirrored;
+    /**
      * After a story changed: its occurrences redrawn. False when a height changed, which takes a
      * new flow (`render`), or during a composition.
      */
@@ -1330,7 +1335,8 @@ export {};
 // word/shapes.d.ts
 /**
  * Shapes drawn (Phase 34, ADR-0017): a `shape` node's geometry as SVG paths in its box, filled
- * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says.
+ * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says, with
+ * its outer shadow (42.12).
  * The box itself (size, turn, text) is `shapeElement`'s (`blocks.ts`).
  */
 /** A group of Word's Shapes gallery: its name and its shapes (DrawingML preset, Word's name). */

@@ -113,6 +113,10 @@ session.formatText("b7", { bold: true, color: "1F3864" }, { on: "Total due" });
 session.formatText("b7", { size: 14, font: "Arial" }); // the whole paragraph
 session.formatText("b7", { link: "https://example.com" }, { on: "our site" }); // null: off
 session.formatText("b7", { highlight: "yellow" }, { on: "TBD", all: true });
+session.formatText("b7", { underline: "double", smallCaps: true, spacing: 1 }, { on: "Total" });
+session.formatText("b7", { script: "superscript" }, { on: "2" }); // "baseline": back
+session.formatText("b7", { case: "upper" }, { on: "due" }); // tracked: deleted and inserted
+session.formatText("b7", { language: "fr-FR", noProof: true }, { on: "à payer" });
 // [b7] Normal, changed: Total due: 40.
 //        formatting: bold, color 1F3864: "Total due"
 ```
@@ -124,6 +128,12 @@ one list). `read({ formatting: true })` starts a paragraph's line with its own p
 session.formatParagraphs("b2", { align: "center", spaceAfter: 12 });
 session.formatParagraphs(["b5", "b6", "b7"], { list: "numbered" }); // null: no numbering
 session.formatParagraphs("b6", { indent: "more" }); // in a list: a level deeper
+session.formatParagraphs("b8", { indentLeft: 36, firstLine: -18, lineSpacing: { exactly: 14 } });
+session.formatParagraphs("b2", { keepWithNext: true, outlineLevel: 1, shading: "D9E2F3" });
+session.formatParagraphs("b9", {
+  tabs: { set: [{ position: 432, alignment: "right", leader: "dot" }] },
+  borders: { sides: ["bottom"], style: "double", width: 1.5 },
+});
 // [b2] Title, changed: Prices
 //        formatting: paragraph centered, space after 12 pt
 ```
@@ -157,6 +167,31 @@ session.changes();
 // [c13] deleted, Bob (2026-11-20), in [b7]: "net 60 days"
 session.acceptChanges([12, 13]);
 session.rejectChanges("all", { author: "Bob" }); // every story too
+```
+
+## Page setup
+
+`pageSetup` changes the page setup of the section a block is in, or of every section (`null`),
+as a tracked change Word reads back (`w:sectPrChange`): margins, orientation, size, columns,
+where it starts, line numbers, page borders; `removeBreak` removes the section break that ends
+it. Lengths are in points.
+
+```ts
+session.pageSetup(null, { size: "a4", margins: { top: 54, bottom: 54 } }); // every section
+session.pageSetup("b9", { orientation: "landscape", columns: { count: 2 } }); // b9's section
+session.pageSetup("b9", { lineNumbers: { restart: "newPage" }, pageBorders: { color: "1F3864" } });
+```
+
+The document's settings Word cannot track either (the page color, the watermark, the
+properties, mirrored margins, hyphenation, the default tab stops) are refused, nothing changed,
+unless the session is opened with `untracked: true` (ADR-0024). Then each is made with tracking
+off for its one transaction and listed in `untracked` and in the text: tell the person, as a
+review in Word will not show it.
+
+```ts
+const session = openSession(document, { author: "Agent", untracked: true });
+session.pageSetup(null, { pageColor: "FFF2CC", watermark: { text: "DRAFT" } });
+// { ok: true, untracked: ["the page color", "the watermark"], text: "…Untracked, as Word cannot track it…" }
 ```
 
 ## Pictures, breaks and notes
@@ -203,8 +238,8 @@ An operation of several edits (rows, cells, a new table) is all or nothing: one 
 refused partway takes back what it did. In a vertical merge, a new row's cell the merge goes on
 through takes no text (give `""`: the text is the merge's top cell's); a row whose every cell is
 merged, and a merge's first row without the rows it covers, are refused.
-Adding or deleting columns, merging or splitting cells and column widths are not offered: they
-cannot be recorded as tracked changes. The `edit_table` tool says so, with what to do instead.
+Adding or deleting columns, merging or splitting cells and column widths are not offered yet:
+Word cannot track them. The `edit_table` tool says so, with what to do instead.
 
 ## Templates
 
@@ -298,3 +333,5 @@ if (result.ok)
 Unstable: the API may change in any 0.x release. What is not there yet, and what rejecting the
 agent's changes does not bring back exactly:
 [limitations](https://github.com/josep-audenis/foli/blob/main/docs/limitations.md#agent-editing-folijsagent).
+Which change a person makes in Foli's UI each tool makes, and which are still to come:
+[agent parity](https://github.com/josep-audenis/foli/blob/main/docs/guides/agent-parity.md).

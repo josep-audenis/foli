@@ -25,6 +25,11 @@ export type NewParagraph = string | { text: string; style?: string };
 export interface Changed {
   blocks: Block[];
   text: string;
+  /**
+   * What the call changed that Word cannot track (ADR-0024), each named ("the page color"):
+   * only in a session that allows it (`SessionOptions.untracked`). A review will not show it.
+   */
+  untracked?: string[];
 }
 
 export interface ReplaceOptions {
@@ -49,6 +54,8 @@ export interface Context {
   author: string;
   /** The header's or footer's story id when this is one's (23.7); the body's: none. */
   story?: string;
+  /** The session makes what Word cannot track (ADR-0024, `untracked.ts`). */
+  untracked?: boolean;
 }
 
 type Attrs = Record<string, unknown>;

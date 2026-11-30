@@ -472,20 +472,29 @@ describe("files", () => {
 
 describe("the command line", () => {
   it("reads its options, and says what it does not know", () => {
-    expect(parseArgs([])).toEqual({ root: ".", overwrite: false, code: false, review: false });
+    expect(parseArgs([])).toEqual({
+      root: ".",
+      overwrite: false,
+      code: false,
+      review: false,
+      untracked: false,
+    });
     expect(parseArgs(["--review"])).toMatchObject({ review: true });
+    expect(parseArgs(["--untracked"])).toMatchObject({ untracked: true, review: false });
     expect(parseArgs(["--root", "docs", "--author", "Ada", "--overwrite"])).toEqual({
       root: "docs",
       author: "Ada",
       overwrite: true,
       code: false,
       review: false,
+      untracked: false,
     });
     expect(parseArgs(["--author", ""])).toEqual({
       root: ".",
       overwrite: false,
       code: false,
       review: false,
+      untracked: false,
       author: "",
     });
     expect(parseArgs(["--help"])).toMatchObject({ code: 0 });

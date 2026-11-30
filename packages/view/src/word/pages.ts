@@ -494,7 +494,8 @@ export function renderDocument(
     widows: 2,
     spacing: "word",
     addSpacing: document.settings?.doNotUseHTMLParagraphAutoSpacing === true,
-    evenAndOddHeaders: document.settings?.evenAndOddHeaders === true,
+    keepSides:
+      document.settings?.evenAndOddHeaders === true || document.settings?.mirrorMargins === true,
     notes: notes.flowRules(),
   } as const;
   let flowed = flowFrom(boxes, 0, rules);
@@ -546,8 +547,15 @@ export function renderDocument(
     pageSetups[p] = bandsOf[p]?.[0] ?? pageSetups[p + 1] ?? (sections.at(-1) as Section);
   const color = pageColor(document.settings);
   const image = imageSource(document.resources, options.resource);
+  /** Whether page `p` is an even one, by Word's number, of a document mirroring its margins (42.5). */
+  const mirrored = (p: number) =>
+    document.settings?.mirrorMargins === true && (facts[p]?.number ?? p + 1) % 2 === 0;
+  /** Page `p`'s geometry: its section's, the left and right margins swapped where mirrored. */
+  const geometryOn = (p: number, g: Geometry): Geometry =>
+    mirrored(p) ? { ...g, left: g.right, right: g.left } : g;
   const created = pageSetups.map((section, p) => {
-    const made = createPage(doc, section.geometry);
+    const geometry = geometryOn(p, section.geometry);
+    const made = createPage(doc, geometry);
     made.page.setAttribute(SHEET_ATTR, String(section.flow.index ?? 0));
     made.page.setAttribute(OUTPUT_ATTR, output);
     const page = facts[p];
@@ -556,16 +564,11 @@ export function renderDocument(
       made.page.style.setProperty("print-color-adjust", "exact");
       made.page.style.setProperty("-webkit-print-color-adjust", "exact");
     }
-    const frame = pageBordersElement(
-      doc,
-      section.setup.pageBorders,
-      section.geometry,
-      !!page?.first,
-    );
+    const frame = pageBordersElement(doc, section.setup.pageBorders, geometry, !!page?.first);
     if (frame) made.page.append(frame);
     if (page?.sectionPages)
       for (const watermark of regions.watermarks(page.section, page))
-        made.page.append(watermarkElement(doc, watermark, section.geometry, image));
+        made.page.append(watermarkElement(doc, watermark, geometry, image));
     // Word's blank page before an even or odd page section has no header or footer (its PDF).
     if (!page?.sectionPages) return made;
     const { top, bottom } = regions.margins(page.section, page);
@@ -574,7 +577,7 @@ export function renderDocument(
     for (const side of ["header", "footer"] as const) {
       const drawing = regions.drawing(page.section, side, page);
       if (!drawing) continue;
-      const region = regions.element(page.section, side);
+      const region = regions.element(page.section, side, mirrored(p));
       region.append(withOwnIds(drawing.content.content.cloneNode(true)));
       made.page.append(region);
     }
@@ -726,7 +729,7 @@ export function renderDocument(
       ? regions.margins(fact.section, fact).bottom
       : section.geometry.bottom;
     const place = notes.footPlace(
-      { left: section.geometry.left, bottom: margin },
+      { left: geometryOn(group.page, section.geometry).left, bottom: margin },
       notes.stacked(group, footGroups),
     );
     page.append(notes.groupElement(group, place));
@@ -749,7 +752,7 @@ export function renderDocument(
       doc,
       pages.map((page, p) => ({
         page,
-        box: (pageSetups[p] as Section).geometry,
+        box: geometryOn(p, (pageSetups[p] as Section).geometry),
         blocks: numberedBlocks
           .filter((b) => b.page === p)
           .map((b) => ({ element: b.element, section: b.section, skip: b.mark || skip(b.block) })),

@@ -232,18 +232,31 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * and SmartArt that React carries, with the graphic's Format tab; room for Phase 41's examples.
  * `@folijs/pdf` raised in 42.3 (24.2 kB; 25.0 allowed): core's schema it carries has schema 17's
  * `position` mark, settings and their adoption from what an earlier release kept.
- * View and React raised in 42.4 (179.8 and 324.6 kB; 182.0 and 326.0 allowed): tab stops laid
- * out on the pages (`word/tabs.ts`) and the Tabs dialog's Default tab stops.
+ * Pdf, agent and collab raised in 42.12 (25.1, 116.6 and 80.3 kB; 26.0, 118.0 and 82.0 allowed):
+ * core's shape gradients and shadows they carry (the shadow's check, reader and adoption, Word's
+ * gradient variations). Core and React raised in 42.12's review (133.9 and 324.6 kB; 136.0 and
+ * 326.0 allowed): the style's shadow and scaled gradients, with what main added meanwhile.
+ * Core and agent raised in 42.13 (135.2 and 116.1 kB; 136.0 and 117.0 allowed): document compare
+ * (`compareDocuments`: the diff, its bounds, the comparison built as tracked changes).
+ * Agent raised in 43.2 (122.2 kB with 42.12 merged; 123.0 allowed): `format_text`'s and
+ * `format_paragraph`'s options (their schemas, checks and `read` words) and the core commands
+ * they run (about 2.1 kB: `changeCase` and `setTabStops` the most).
+ * Core raised again with 42.12 merged after 42.13 (136.9 kB; 138.0 allowed): both together.
+ * Agent raised in 43.3 (122.4 kB; 128.0 allowed): `page_setup` carries core's section, page
+ * border, watermark, settings and document property commands, with room for Phase 43's other
+ * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.
+ * View raised in 42.4 (179.8 kB; 182.0 allowed): tab stops laid out on the pages
+ * (`word/tabs.ts`).
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
+  { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
   { name: "@folijs/view", entry: dist("view"), budget: 186_368 },
   { name: "@folijs/react", entry: dist("react"), budget: 333_824 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
-  { name: "@folijs/pdf", entry: dist("pdf"), budget: 25_600 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 82_000 },
+  { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 133_120 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {

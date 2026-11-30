@@ -588,6 +588,11 @@ Accepting and rejecting (9.4, `state/review.ts`) work on the list `trackedChange
 changes first, then removals and joins from the end of the document, so earlier positions stay.
 They carry the `untracked` meta, so tracking leaves them as they are.
 
+Compare (42.13, `state/compare.ts`) is no transaction: it accepts both documents' changes in
+editors of their own, diffs the bodies (blocks, then a changed paragraph's words, a table's rows
+and cells) and builds the revised body with the differences as the marks and paragraph and row
+revisions tracking records, then validates the result (`parseDocument`).
+
 Comments (9.6, `state/comments.ts`) are anchors in the text (`commentStart`, `commentEnd`, then
 `commentReference`, as Word writes them) and `CommentStep`s for their content, in untracked
 transactions that are undo steps of their own (`closeHistory` now keeps what follows from
@@ -1166,7 +1171,8 @@ transaction and runs core's commands. Background and what was tried:
   `fillControl`, `updateFields`; and from Phase 23 (ADR-0013) tables (`tables.ts`: table and
   row commands with the caret where they act, rows and columns numbered as `read` numbers them),
   text and paragraph formatting (`formatting.ts`, `paragraphs.ts`), pictures, breaks and notes
-  (`inserts.ts`), review (`changes.ts`, by core's `acceptChangesById`). Each returns a value: the
+  (`inserts.ts`), review (`changes.ts`, by core's `acceptChangesById`), and from Phase 43 page
+  setup (`pages.ts`). Each returns a value: the
   blocks as they read now (`deleteBlock` and `updateFields` a sentence), or a refusal with a code
   and a message written for the model. One of several edits is all or nothing (`whole`, a
   nested checkpoint).
@@ -1174,6 +1180,10 @@ transaction and runs core's commands. Background and what was tried:
   handles (`h1`, `f1`), each story's a `Handles` that follows the body editor's changes through
   the story's mapping (a story's editor tells its listeners of no steps); operations given such
   a handle run in the story's editor.
+- **Untracked edits** (`untracked.ts`, ADR-0024): what Word cannot track is refused
+  (`untrackedRefusal`) unless the session's context allows it (`untracked`); then
+  `runUntracked` runs the core command with tracking off for its one transaction (meta-only
+  transactions around it, kept out of undo) and `withUntracked` names it in `Changed.untracked`.
 - **Tools** (`tools.ts`, ADR-0013): `AGENT_TOOLS`, each with its words for a model and its
   code-mode methods; `agentTools(session, host)` binds them, the host giving pictures' bytes.
 - **Checkpoint** (`session.ts`): `checkpoint()` keeps the body as it is (a document is a value), the
