@@ -4243,7 +4243,7 @@ builds on Phase 29's ribbon, status bar, menus or zoom, merged and waiting for t
 | 40    | Charts and SmartArt shown          | L    | 34            |
 | 41    | Extension gallery                  | S    | —             |
 | 42    | Word parity: the gaps of 29–40     | L    | 29–40         |
-| 43    | Agent and MCP parity with the UI   | M    | 42            |
+| 43    | Agent and MCP parity with the UI   | L    | 42            |
 
 ## Phase 30 — Font, Paragraph and Layout dialogs · M → next minor
 
@@ -5682,10 +5682,11 @@ Kept in `limitations.md`, each with why it is not done now:
   step, has its strings in all six locales, and passes axe where it shows.
 - `pdf.spec.ts` passes; `pnpm check` green; the full e2e run in three engines recorded.
 
-## Phase 43 — Agent and MCP parity with the UI · M → agent and mcp minors
+## Phase 43 — Agent and MCP parity with the UI · L → agent and mcp minors
 
 Every change a person can make to a document in Foli's UI, an agent can make through
-`@folijs/agent` and `@folijs/mcp`, under the MCP's rules (edits tracked, the sandbox's limits).
+`@folijs/agent` and `@folijs/mcp`, under the MCP's rules (edits tracked, the sandbox's limits;
+what Word cannot track only where the host allows it, ADR-0024).
 
 **Starts from:** the agent's tools of Phase 23 (text, paragraphs, styles, tables, formatting,
 lists, pictures, headers, comments, review, fields, controls) and none of Phases 29–42's.
