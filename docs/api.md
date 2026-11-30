@@ -798,9 +798,12 @@ own width changes (a box showing a longer value, a font that loads late).
   arrow keys open it on their way through its items and close it on their way out, Escape in it
   closes it (the focus on its button), a press outside closes it, and so does a command run
   from it; on its button Enter, Space or ArrowDown open it on its first item and Left and Right
-  go past it; a KeyTip of one of its items opens it first (its items show no letters while it is
-  closed, as More's). The toolbar's tab stop stays on an item that shows. Groups under More are
-  shown whole. A change of width measures again and closes an open group. Every tab of
+  go past it. Its button has a KeyTip of its own, a letter its tab's items leave free: it opens
+  the group, the focus on its first item, with its items' letters only (as they are with it
+  open), one of which presses its item; the arrow keys go on in it; Escape closes it, the focus
+  on its button and its letter showing again; any other key, Alt or the window left closes it
+  (42.15). The toolbar's tab stop stays on an item that shows. Groups under More are shown
+  whole. A change of width measures again and closes an open group. Every tab of
   `wordRibbonTabs` fits at 1280, 1440 and 1920 px, in English and in German (the longest
   shipped translation).
 - On the server, and until the first measure, every group is in the row (cut off, not wrapped).
@@ -903,7 +906,7 @@ block after a heading among them up to the next heading of its level or above, p
 neighbour: a heading of the first one's level with what that holds, else one block; Word moves
 an expanded heading alone, here it always takes what it holds; not across a section's end, not
 parting a comment's, bookmark's or field's range, nothing into or out of a field's result or a
-block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws). `outlineItems`
+block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion or it holds a table). `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 
@@ -1182,10 +1185,19 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Spelling); its suggestions are its own right-click menu, which Shift+right-click keeps over
   Foli's.
   Hyphenation (38.4): `autoHyphenation(state)` and `setAutoHyphenation(on)` (Layout ▸
-  Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; kept
-  out of undo): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
+  Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; one
+  undo step, as in Word 16, since 42.3): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
   break in each paragraph's language where the browser has its dictionary, and the pages are
   laid out with it (`exportPdf` too, for text whose language the document names).
+  Schema 17 (42.3, ADR-0023): `setParagraphFlags({ suppressAutoHyphens })` (Don't hyphenate:
+  the paragraph is not hyphenated when the document is; the Paragraph dialog's Line and Page
+  Breaks tab has it); `setRunPosition(points | null)` and `runPositionAt(state)` (the Font
+  dialog's Position: raised or lowered by -1584 to 1584 pt, kept in half-points as the
+  `position` mark; Ctrl+Space takes it off); `defaultTabStop(state)` and
+  `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
+  `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
+  Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
+  or mirrored margins (tasks 42.4, 42.5).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless

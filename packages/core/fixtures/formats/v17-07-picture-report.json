@@ -1,0 +1,1528 @@
+{
+  "schemaVersion": 17,
+  "section": {
+    "pageSize": {
+      "width": 11906,
+      "height": 16838
+    },
+    "margins": {
+      "top": 1440,
+      "right": 1440,
+      "bottom": 1440,
+      "left": 1440,
+      "header": 708,
+      "footer": 708,
+      "gutter": 0
+    },
+    "columns": {
+      "space": 708
+    },
+    "ext": "<w:sectPr w:rsidR=\"00D35668\" w:rsidRPr=\"00D35668\" w:rsidSect=\"00D35668\"><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/><w:cols w:space=\"708\"/><w:docGrid w:linePitch=\"360\"/></w:sectPr>"
+  },
+  "defaults": {
+    "paragraph": {
+      "spacing": {
+        "after": 160,
+        "line": 259,
+        "lineRule": "auto"
+      }
+    },
+    "run": [
+      {
+        "type": "font",
+        "attrs": {
+          "asciiTheme": "minorHAnsi",
+          "hAnsiTheme": "minorHAnsi",
+          "eastAsiaTheme": "minorHAnsi",
+          "csTheme": "minorBidi"
+        }
+      },
+      {
+        "type": "fontSize",
+        "attrs": {
+          "value": 22,
+          "complexScript": 22
+        }
+      },
+      {
+        "type": "lang",
+        "attrs": {
+          "value": "es-ES",
+          "eastAsia": "en-US",
+          "bidi": "he-IL"
+        }
+      }
+    ],
+    "ext": "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme=\"minorHAnsi\" w:eastAsiaTheme=\"minorHAnsi\" w:hAnsiTheme=\"minorHAnsi\" w:cstheme=\"minorBidi\"/><w:kern w:val=\"2\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"es-ES\" w:eastAsia=\"en-US\" w:bidi=\"he-IL\"/><w14:ligatures w14:val=\"standardContextual\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
+  },
+  "styles": [
+    {
+      "id": "Normal",
+      "type": "paragraph",
+      "name": "Normal",
+      "isDefault": true,
+      "run": [
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "en-GB"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/><w:rPr><w:lang w:val=\"en-GB\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading1",
+      "type": "paragraph",
+      "name": "heading 1",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading1Char",
+      "paragraph": {
+        "spacing": {
+          "before": 360,
+          "after": 80
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 0
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 40,
+            "complexScript": 40
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading1Char\"/><w:uiPriority w:val=\"9\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"360\" w:after=\"80\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading2",
+      "type": "paragraph",
+      "name": "heading 2",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading2Char",
+      "paragraph": {
+        "spacing": {
+          "before": 160,
+          "after": 80
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 1
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 32,
+            "complexScript": 32
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading2Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"160\" w:after=\"80\"/><w:outlineLvl w:val=\"1\"/></w:pPr><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"32\"/><w:szCs w:val=\"32\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading3",
+      "type": "paragraph",
+      "name": "heading 3",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading3Char",
+      "paragraph": {
+        "spacing": {
+          "before": 160,
+          "after": 80
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 2
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading3Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"160\" w:after=\"80\"/><w:outlineLvl w:val=\"2\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading4",
+      "type": "paragraph",
+      "name": "heading 4",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading4Char",
+      "paragraph": {
+        "spacing": {
+          "before": 80,
+          "after": 40
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 3
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading4\"><w:name w:val=\"heading 4\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading4Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"80\" w:after=\"40\"/><w:outlineLvl w:val=\"3\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading5",
+      "type": "paragraph",
+      "name": "heading 5",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading5Char",
+      "paragraph": {
+        "spacing": {
+          "before": 80,
+          "after": 40
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 4
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading5\"><w:name w:val=\"heading 5\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading5Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"80\" w:after=\"40\"/><w:outlineLvl w:val=\"4\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading6",
+      "type": "paragraph",
+      "name": "heading 6",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading6Char",
+      "paragraph": {
+        "spacing": {
+          "before": 40,
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 5
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading6\"><w:name w:val=\"heading 6\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading6Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"40\" w:after=\"0\"/><w:outlineLvl w:val=\"5\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading7",
+      "type": "paragraph",
+      "name": "heading 7",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading7Char",
+      "paragraph": {
+        "spacing": {
+          "before": 40,
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 6
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading7\"><w:name w:val=\"heading 7\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading7Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"40\" w:after=\"0\"/><w:outlineLvl w:val=\"6\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading8",
+      "type": "paragraph",
+      "name": "heading 8",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading8Char",
+      "paragraph": {
+        "spacing": {
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 7
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading8\"><w:name w:val=\"heading 8\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading8Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:after=\"0\"/><w:outlineLvl w:val=\"7\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading9",
+      "type": "paragraph",
+      "name": "heading 9",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading9Char",
+      "paragraph": {
+        "spacing": {
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 8
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading9\"><w:name w:val=\"heading 9\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading9Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:after=\"0\"/><w:outlineLvl w:val=\"8\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "DefaultParagraphFont",
+      "type": "character",
+      "name": "Default Paragraph Font",
+      "isDefault": true,
+      "ext": "<w:style w:type=\"character\" w:default=\"1\" w:styleId=\"DefaultParagraphFont\"><w:name w:val=\"Default Paragraph Font\"/><w:uiPriority w:val=\"1\"/><w:semiHidden/><w:unhideWhenUsed/></w:style>"
+    },
+    {
+      "id": "TableNormal",
+      "type": "table",
+      "name": "Normal Table",
+      "isDefault": true,
+      "table": {
+        "indent": {
+          "value": 0,
+          "type": "dxa"
+        },
+        "cellMargins": {
+          "top": {
+            "value": 0,
+            "type": "dxa"
+          },
+          "left": {
+            "value": 108,
+            "type": "dxa"
+          },
+          "bottom": {
+            "value": 0,
+            "type": "dxa"
+          },
+          "right": {
+            "value": 108,
+            "type": "dxa"
+          }
+        }
+      },
+      "ext": "<w:style w:type=\"table\" w:default=\"1\" w:styleId=\"TableNormal\"><w:name w:val=\"Normal Table\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w=\"0\" w:type=\"dxa\"/><w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style>"
+    },
+    {
+      "id": "NoList",
+      "type": "numbering",
+      "name": "No List",
+      "isDefault": true,
+      "ext": "<w:style w:type=\"numbering\" w:default=\"1\" w:styleId=\"NoList\"><w:name w:val=\"No List\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/><w:unhideWhenUsed/></w:style>"
+    },
+    {
+      "id": "Heading1Char",
+      "type": "character",
+      "name": "Heading 1 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading1",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 40,
+            "complexScript": 40
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading1Char\"><w:name w:val=\"Heading 1 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading1\"/><w:uiPriority w:val=\"9\"/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading2Char",
+      "type": "character",
+      "name": "Heading 2 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading2",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 32,
+            "complexScript": 32
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading2Char\"><w:name w:val=\"Heading 2 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading2\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"32\"/><w:szCs w:val=\"32\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading3Char",
+      "type": "character",
+      "name": "Heading 3 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading3",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading3Char\"><w:name w:val=\"Heading 3 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading3\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading4Char",
+      "type": "character",
+      "name": "Heading 4 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading4",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading4Char\"><w:name w:val=\"Heading 4 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading4\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading5Char",
+      "type": "character",
+      "name": "Heading 5 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading5",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading5Char\"><w:name w:val=\"Heading 5 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading5\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading6Char",
+      "type": "character",
+      "name": "Heading 6 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading6",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading6Char\"><w:name w:val=\"Heading 6 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading6\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading7Char",
+      "type": "character",
+      "name": "Heading 7 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading7",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading7Char\"><w:name w:val=\"Heading 7 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading7\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading8Char",
+      "type": "character",
+      "name": "Heading 8 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading8",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading8Char\"><w:name w:val=\"Heading 8 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading8\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading9Char",
+      "type": "character",
+      "name": "Heading 9 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading9",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading9Char\"><w:name w:val=\"Heading 9 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading9\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Title",
+      "type": "paragraph",
+      "name": "Title",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "TitleChar",
+      "paragraph": {
+        "spacing": {
+          "after": 80,
+          "line": 240,
+          "lineRule": "auto"
+        },
+        "contextualSpacing": true
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": -10
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 56,
+            "complexScript": 56
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"TitleChar\"/><w:uiPriority w:val=\"10\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:spacing w:after=\"80\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "TitleChar",
+      "type": "character",
+      "name": "Title Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Title",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": -10
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 56,
+            "complexScript": 56
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"TitleChar\"><w:name w:val=\"Title Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Title\"/><w:uiPriority w:val=\"10\"/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Subtitle",
+      "type": "paragraph",
+      "name": "Subtitle",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "SubtitleChar",
+      "paragraph": {
+        "numbering": {
+          "level": 1
+        }
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": 15
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Subtitle\"><w:name w:val=\"Subtitle\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"SubtitleChar\"/><w:uiPriority w:val=\"11\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:numPr><w:ilvl w:val=\"1\"/></w:numPr></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:spacing w:val=\"15\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "SubtitleChar",
+      "type": "character",
+      "name": "Subtitle Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Subtitle",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": 15
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"SubtitleChar\"><w:name w:val=\"Subtitle Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Subtitle\"/><w:uiPriority w:val=\"11\"/><w:rsid w:val=\"00D35668\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:spacing w:val=\"15\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Quote",
+      "type": "paragraph",
+      "name": "Quote",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "QuoteChar",
+      "paragraph": {
+        "justification": "center",
+        "spacing": {
+          "before": 160
+        }
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "404040",
+            "themeColor": "text1",
+            "themeTint": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Quote\"><w:name w:val=\"Quote\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"QuoteChar\"/><w:uiPriority w:val=\"29\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:spacing w:before=\"160\"/><w:jc w:val=\"center\"/></w:pPr><w:rPr><w:i/><w:iCs/><w:color w:val=\"404040\" w:themeColor=\"text1\" w:themeTint=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "QuoteChar",
+      "type": "character",
+      "name": "Quote Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Quote",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "404040",
+            "themeColor": "text1",
+            "themeTint": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"QuoteChar\"><w:name w:val=\"Quote Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Quote\"/><w:uiPriority w:val=\"29\"/><w:rsid w:val=\"00D35668\"/><w:rPr><w:i/><w:iCs/><w:color w:val=\"404040\" w:themeColor=\"text1\" w:themeTint=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "ListParagraph",
+      "type": "paragraph",
+      "name": "List Paragraph",
+      "basedOn": "Normal",
+      "paragraph": {
+        "indent": {
+          "left": 720
+        },
+        "contextualSpacing": true
+      },
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>"
+    },
+    {
+      "id": "IntenseEmphasis",
+      "type": "character",
+      "name": "Intense Emphasis",
+      "basedOn": "DefaultParagraphFont",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:styleId=\"IntenseEmphasis\"><w:name w:val=\"Intense Emphasis\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:uiPriority w:val=\"21\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:rPr><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "IntenseQuote",
+      "type": "paragraph",
+      "name": "Intense Quote",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "IntenseQuoteChar",
+      "paragraph": {
+        "justification": "center",
+        "indent": {
+          "left": 864,
+          "right": 864
+        },
+        "spacing": {
+          "before": 360,
+          "after": 360
+        },
+        "borders": {
+          "top": {
+            "style": "single",
+            "size": 4,
+            "space": 10,
+            "color": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          },
+          "bottom": {
+            "style": "single",
+            "size": 4,
+            "space": 10,
+            "color": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"IntenseQuote\"><w:name w:val=\"Intense Quote\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"IntenseQuoteChar\"/><w:uiPriority w:val=\"30\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:pPr><w:pBdr><w:top w:val=\"single\" w:sz=\"4\" w:space=\"10\" w:color=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"10\" w:color=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:pBdr><w:spacing w:before=\"360\" w:after=\"360\"/><w:ind w:left=\"864\" w:right=\"864\"/><w:jc w:val=\"center\"/></w:pPr><w:rPr><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "IntenseQuoteChar",
+      "type": "character",
+      "name": "Intense Quote Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "IntenseQuote",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"IntenseQuoteChar\"><w:name w:val=\"Intense Quote Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"IntenseQuote\"/><w:uiPriority w:val=\"30\"/><w:rsid w:val=\"00D35668\"/><w:rPr><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "IntenseReference",
+      "type": "character",
+      "name": "Intense Reference",
+      "basedOn": "DefaultParagraphFont",
+      "run": [
+        {
+          "type": "bold",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "smallCaps"
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": 5
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:styleId=\"IntenseReference\"><w:name w:val=\"Intense Reference\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:uiPriority w:val=\"32\"/><w:qFormat/><w:rsid w:val=\"00D35668\"/><w:rPr><w:b/><w:bCs/><w:smallCaps/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:spacing w:val=\"5\"/></w:rPr></w:style>"
+    }
+  ],
+  "numbering": {
+    "abstracts": [],
+    "instances": []
+  },
+  "theme": {
+    "fonts": {
+      "major": {
+        "latin": "Aptos Display",
+        "eastAsia": "",
+        "cs": ""
+      },
+      "minor": {
+        "latin": "Aptos",
+        "eastAsia": "",
+        "cs": ""
+      }
+    },
+    "colors": {
+      "dk1": "000000",
+      "lt1": "FFFFFF",
+      "dk2": "0E2841",
+      "lt2": "E8E8E8",
+      "accent1": "156082",
+      "accent2": "E97132",
+      "accent3": "196B24",
+      "accent4": "0F9ED5",
+      "accent5": "A02B93",
+      "accent6": "4EA72E",
+      "hlink": "467886",
+      "folHlink": "96607D"
+    }
+  },
+  "comments": [],
+  "resources": {
+    "word/media/image1.png": {
+      "contentType": "image/png",
+      "size": 3472,
+      "part": "word/media/image1.png"
+    },
+    "word/media/image2.png": {
+      "contentType": "image/png",
+      "size": 2578,
+      "part": "word/media/image2.png"
+    }
+  },
+  "settings": {
+    "defaultTabStop": 708
+  },
+  "properties": {
+    "creator": "Sales Office",
+    "lastModifiedBy": "Sales Office",
+    "created": "2026-11-16T17:18:00Z",
+    "modified": "2026-11-16T17:19:00Z"
+  },
+  "content": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "style": "Title",
+          "ext": "<w:pPr><w:pStyle w:val=\"Title\"/></w:pPr>",
+          "attributes": {
+            "w14:paraId": "16887CB6",
+            "w14:textId": "30B665CA",
+            "w:rsidR": "003519C1",
+            "w:rsidRDefault": "00D35668",
+            "w:rsidP": "00D35668"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Site inspection report"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "2070EB4A",
+            "w14:textId": "6EC34A4F",
+            "w:rsidR": "00D35668",
+            "w:rsidRDefault": "00D35668",
+            "w:rsidP": "00D35668"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "The chart below shows the monthly readings: "
+          },
+          {
+            "type": "picture",
+            "attrs": {
+              "resource": "word/media/image1.png",
+              "width": 4572638,
+              "height": 2667372,
+              "alt": "Bar chart of monthly readings rising from 120 to 240",
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"5506A26C\" wp14:editId=\"0B00BD53\"><wp:extent cx=\"4572638\" cy=\"2667372\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:docPr id=\"1632391068\" name=\"Picture 1\" descr=\"Bar chart of monthly readings rising from 120 to 240\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"1632391068\" name=\"Picture 1\" descr=\"Bar chart of monthly readings rising from 120 to 240\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId4\"><a:extLst><a:ext uri=\"{28A0092B-C50C-407E-A947-70E740481C1C}\"><a14:useLocalDpi xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" val=\"0\"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"4572638\" cy=\"2667372\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "04972B0C",
+            "w14:textId": "63B80A14",
+            "w:rsidR": "00D35668",
+            "w:rsidRDefault": "00D35668",
+            "w:rsidP": "00D35668"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "A second copy of the chart, as received, without a description: "
+          },
+          {
+            "type": "picture",
+            "attrs": {
+              "resource": "word/media/image1.png",
+              "width": 4572638,
+              "height": 2667372,
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"26677BC8\" wp14:editId=\"2395DD17\"><wp:extent cx=\"4572638\" cy=\"2667372\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:docPr id=\"72551837\" name=\"Picture 2\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"72551837\" name=\"\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId4\"><a:extLst><a:ext uri=\"{28A0092B-C50C-407E-A947-70E740481C1C}\"><a14:useLocalDpi xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" val=\"0\"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"4572638\" cy=\"2667372\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "31E76876",
+            "w14:textId": "51E4FECD",
+            "w:rsidR": "00D35668",
+            "w:rsidRDefault": "00D35668",
+            "w:rsidP": "00D35668"
+          }
+        },
+        "content": [
+          {
+            "type": "picture",
+            "attrs": {
+              "resource": "word/media/image2.png",
+              "width": 2032000,
+              "height": 508000,
+              "alt": "Northwind logo",
+              "float": {
+                "horizontal": {
+                  "relativeTo": "column",
+                  "offset": 3810000
+                },
+                "vertical": {
+                  "relativeTo": "paragraph",
+                  "offset": 0
+                },
+                "wrap": "square",
+                "side": "bothSides",
+                "distance": {
+                  "top": 0,
+                  "bottom": 0,
+                  "left": 114300,
+                  "right": 114300
+                },
+                "allowOverlap": true,
+                "layoutInCell": true
+              },
+              "ext": "<w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"251658240\" behindDoc=\"0\" locked=\"1\" layoutInCell=\"1\" allowOverlap=\"1\" wp14:anchorId=\"590FEEF0\" wp14:editId=\"00A8F726\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:posOffset>3810000</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx=\"2032000\" cy=\"508000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"6350\"/><wp:wrapSquare wrapText=\"bothSides\"/><wp:docPr id=\"673736481\" name=\"Picture 3\" descr=\"Northwind logo\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"673736481\" name=\"Picture 3\" descr=\"Northwind logo\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId5\"><a:extLst><a:ext uri=\"{28A0092B-C50C-407E-A947-70E740481C1C}\"><a14:useLocalDpi xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" val=\"0\"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2032000\" cy=\"508000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic><wp14:sizeRelH relativeFrom=\"margin\"><wp14:pctWidth>0</wp14:pctWidth></wp14:sizeRelH><wp14:sizeRelV relativeFrom=\"margin\"><wp14:pctHeight>0</wp14:pctHeight></wp14:sizeRelV></wp:anchor></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "The inspection covered the north and south wings, the plant room and the roof. Readings were taken at the same hour each day and logged by the site manager, who also recorded the weather, the occupancy of the building and any maintenance carried out during the period. The inspection covered the north and south wings, the plant room and the roof. Readings were taken at the same hour each day and logged by the site manager, who also recorded the weather, the occupancy of the building and any maintenance carried out during the period. The inspection covered the north and south wings, the plant room and the roof. Readings were taken at the same hour each day and logged by the site manager, who also recorded the weather, the occupancy of the building and any maintenance carried out during the period. "
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "03375035",
+            "w14:textId": "35EEF12B",
+            "w:rsidR": "00D35668",
+            "w:rsidRDefault": "00D35668",
+            "w:rsidP": "00D35668"
+          }
+        },
+        "content": [
+          {
+            "type": "picture",
+            "attrs": {
+              "resource": "word/media/image1.png",
+              "width": 3048000,
+              "height": 1778000,
+              "alt": "Chart of readings, placed between paragraphs",
+              "float": {
+                "horizontal": {
+                  "relativeTo": "column",
+                  "offset": 0
+                },
+                "vertical": {
+                  "relativeTo": "paragraph",
+                  "offset": 254000
+                },
+                "wrap": "topAndBottom",
+                "distance": {
+                  "top": 0,
+                  "bottom": 0,
+                  "left": 114300,
+                  "right": 114300
+                },
+                "allowOverlap": true,
+                "layoutInCell": true
+              },
+              "ext": "<w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"251659264\" behindDoc=\"0\" locked=\"1\" layoutInCell=\"1\" allowOverlap=\"1\" wp14:anchorId=\"2AA6D910\" wp14:editId=\"461CD1ED\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>254000</wp:posOffset></wp:positionV><wp:extent cx=\"3048000\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapTopAndBottom/><wp:docPr id=\"1577375862\" name=\"Picture 4\" descr=\"Chart of readings, placed between paragraphs\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"1577375862\" name=\"Picture 4\" descr=\"Chart of readings, placed between paragraphs\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId4\"><a:extLst><a:ext uri=\"{28A0092B-C50C-407E-A947-70E740481C1C}\"><a14:useLocalDpi xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" val=\"0\"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"3048000\" cy=\"1778000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic><wp14:sizeRelH relativeFrom=\"margin\"><wp14:pctWidth>0</wp14:pctWidth></wp14:sizeRelH><wp14:sizeRelV relativeFrom=\"margin\"><wp14:pctHeight>0</wp14:pctHeight></wp14:sizeRelV></wp:anchor></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "The inspection covered the north and south wings, the plant room and the roof. Readings were taken at the same hour each day and logged by the site manager, who also recorded the weather, the occupancy of the building and any maintenance carried out during the period. The inspection covered the north and south wings, the plant room and the roof. Readings were taken at the same hour each day and logged by the site manager, who also recorded the weather, the occupancy of the building and any maintenance carried out during the period. "
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "556C40AE",
+            "w14:textId": "6C6F1FFE",
+            "w:rsidR": "00D35668",
+            "w:rsidRDefault": "00D35668",
+            "w:rsidP": "00D35668"
+          }
+        },
+        "content": [
+          {
+            "type": "picture",
+            "attrs": {
+              "resource": "word/media/image2.png",
+              "width": 3048000,
+              "height": 762000,
+              "alt": "Northwind logo as a watermark",
+              "float": {
+                "horizontal": {
+                  "relativeTo": "column",
+                  "offset": 1270000
+                },
+                "vertical": {
+                  "relativeTo": "paragraph",
+                  "offset": 127000
+                },
+                "wrap": "behind",
+                "distance": {
+                  "top": 0,
+                  "bottom": 0,
+                  "left": 114300,
+                  "right": 114300
+                },
+                "allowOverlap": true,
+                "layoutInCell": true
+              },
+              "ext": "<w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"251660288\" behindDoc=\"1\" locked=\"1\" layoutInCell=\"1\" allowOverlap=\"1\" wp14:anchorId=\"7E2B5220\" wp14:editId=\"14F0B08E\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:posOffset>1270000</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>127000</wp:posOffset></wp:positionV><wp:extent cx=\"3048000\" cy=\"762000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapNone/><wp:docPr id=\"1971169500\" name=\"Picture 5\" descr=\"Northwind logo as a watermark\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"1971169500\" name=\"Picture 5\" descr=\"Northwind logo as a watermark\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId5\"><a:extLst><a:ext uri=\"{28A0092B-C50C-407E-A947-70E740481C1C}\"><a14:useLocalDpi xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" val=\"0\"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"3048000\" cy=\"762000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "The inspection covered the north and south wings, the plant room and the roof. Readings were taken at the same hour each day and logged by the site manager, who also recorded the weather, the occupancy of the building and any maintenance carried out during the period. The inspection covered the north and south wings, the plant room and the roof. Readings were taken at the same hour each day and logged by the site manager, who also recorded the weather, the occupancy of the building and any maintenance carried out during the period. "
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "7C4ACBC1",
+            "w14:textId": "5C77A9F7",
+            "w:rsidR": "00D35668",
+            "w:rsidRPr": "00D35668",
+            "w:rsidRDefault": "00D35668",
+            "w:rsidP": "00D35668"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "End of report."
+          }
+        ]
+      }
+    ]
+  }
+}

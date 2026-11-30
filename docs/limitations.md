@@ -500,8 +500,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 ## Tracked changes and comments
 
 - While tracking, an edit that would delete or insert content Foli keeps verbatim (an opaque
-  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files but not
-  recorded: moving text records a deletion and an insertion.
+  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files; the
+  Outline view's Move Up and Move Down record a move as Word does (`w:moveFrom`/`w:moveTo` and
+  their ranges, both ends accepted or rejected together; Word 16 shows one Moved From and one
+  Moved To), except a heading moved with a table under it, recorded as a deletion and an insertion
+  (a table row's insertion or deletion cannot be part of a move). Other ways of moving text (drag
+  and drop, cut and paste) record a deletion and an insertion. A field inside moved text is
+  written with its characters in one run: Word then lists one more, empty, deletion beside the
+  move, and accepting or rejecting gives Word's text.
 - Your own inserted paragraph, deleted whole while tracking, goes without a trace, at the end of
   the document or of a cell too, except as the last after a table (a table cannot end the
   document or a cell) or when it holds someone else's text: it stays then, and accepting keeps
@@ -885,9 +891,10 @@ Details in the [package README](../packages/docx/README.md).
   `createDocument`'s) is hyphenated in the page's own `lang` in the editor (an app's
   `<html lang="en">`) but not in `exportPdf`, whose page names none: there its pages can differ
   from the editor's. Word's Manual hyphenation and Hyphenation Options (`w:hyphenationZone`,
-  `w:consecutiveHyphenLimit`, `w:doNotHyphenateCaps`, kept as the file has them) are not offered,
-  and a paragraph's Don't hyphenate (`w:suppressAutoHyphens`) is kept but not followed. Headers,
-  footers and notes are not hyphenated in the read-only pages.
+  `w:consecutiveHyphenLimit`, `w:doNotHyphenateCaps`, kept as the file has them) are not offered.
+  A paragraph's Don't hyphenate (`w:suppressAutoHyphens`, 42.3) is followed by CSS `hyphens:
+  manual`: an optional hyphen in it still breaks a line.
+  Headers, footers and notes are not hyphenated in the read-only pages.
 - AutoFormat As You Type (38.5, `autoFormat()`) does the rules in [keyboard.md](keyboard.md)
   only: no ordinals (1st), fractions (1/2), hyperlinks from typed addresses, bold and italic from
   `*` and `_`, automatic numbered styles or tables from `+---+`, and none of Word's AutoCorrect
@@ -918,14 +925,16 @@ Details in the [package README](../packages/docx/README.md).
   show), nor on a comment-only toolbar.
 - Paragraphs with different special indents (first line on one, hanging on another, or the same
   kind by different amounts) show Special blank: pick First line or Hanging to set By for all.
-- The Font dialog has no Scale box (the model has no `w:w`), no Position (raised or lowered by
-  points, `w:position`), no kerning and no OpenType features; Font color and Underline color
+- The Font dialog has no Scale box (the model has no `w:w`), no Position yet (raised or lowered
+  by points: `w:position` is modeled, read, written and drawn since 42.3, set by
+  `setRunPosition`; the box is task 42.6), no kerning and no OpenType features; Font color and Underline color
   list Automatic, the theme's colors and Word's standard ones (no shades, no custom picker:
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
   paragraph marks, which Foli keeps (`markFormat`) but does not set from the dialog.
-- The Layout tab's Margins menu has no Mirrored preset (Foli does not keep `w:mirrorMargins` in
-  the model) and no Last Custom Setting; Orientation swaps the page's sides but leaves the
+- The Layout tab's Margins menu has no Mirrored preset yet (`w:mirrorMargins` is in the model
+  since 42.3, `setMirrorMargins`, but the pages do not mirror the margins: task 42.5) and no
+  Last Custom Setting; Orientation swaps the page's sides but leaves the
   margins as they are (Word turns them with the page); Size checks an entry within a millimetre of its paper. Breaks has Remove
   section break, which Word's has not, for the Section menu it replaces in the ribbon.
 - The default unit comes from `navigator.language`, not from the operating system's
@@ -933,11 +942,12 @@ Details in the [package README](../packages/docx/README.md).
   Indent boxes show centimetres until the page runs in the browser.
 - Tab stops set in the Tabs dialog are kept and saved, but the pages lay text out with the
   default stops every half inch (custom stops are not drawn yet, see architecture.md). The
-  dialog has no Default tab stops box: Foli keeps `w:defaultTabStop` in the settings part as the
-  file has it. Paragraphs with different stops show none in the list (Set and Clear All still
+  dialog has no Default tab stops box: `w:defaultTabStop` is in the model since 42.3
+  (`settings.defaultTabStop`, `setDefaultTabStop`) but the pages still put the default stops
+  every half inch (task 42.4). Paragraphs with different stops show none in the list (Set and Clear All still
   work on each).
-- The Paragraph dialog has no Mirror indents, no automatic space before or after (Auto), no
-  Don't hyphenate or the Asian Typography tab.
+- The Paragraph dialog has no Mirror indents, no automatic space before or after (Auto) and no
+  Asian Typography tab.
 
 ## The ruler (Phase 31)
 
@@ -1110,8 +1120,9 @@ Details in the [package README](../packages/docx/README.md).
   "Figure", an empty table of contents' text) stay English. No right-to-left language is shipped.
 - KeyTips of translated tabs and items come from the translation's letters, not localized Word's
   own (Word's Spanish has its own fixed letters).
-- The ribbon's collapsed groups show no KeyTip of their own; their items' letters show once
-  opened (as the More panel's). A change of width closes an open group.
+- A collapsed group's KeyTip is one letter its tab's items leave free, not Word's two-letter
+  "Z…" ones: a tab whose items take all 35 leaves its collapsed groups none (their items'
+  letters still press them, unseen). A change of width closes an open group.
 - The keyboard shortcuts' help: Ctrl+/ needs / unshifted on the layout (Ctrl+Num / works
   everywhere); F1 is the editor's only with `wordKeymap()`.
 - `editor.dirty` counts undoing back to the saved state as a change, as Word does; a document

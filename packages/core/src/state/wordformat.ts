@@ -20,6 +20,7 @@ import type {
   NumberingInstanceJSON,
   NumberingLevelJSON,
   StyleJSON,
+  WordSettingsJSON,
 } from "../v3/document.js";
 import type { ParagraphFormat, RunFormat } from "../v3/resolve.js";
 import {
@@ -877,6 +878,8 @@ export interface ParagraphFlags {
   contextualSpacing?: boolean | null;
   /** Word's Suppress line numbers (schema 9). */
   suppressLineNumbers?: boolean | null;
+  /** Word's Don't hyphenate (`w:suppressAutoHyphens`, schema 17). */
+  suppressAutoHyphens?: boolean | null;
 }
 
 const FLAGS = [
@@ -886,13 +889,14 @@ const FLAGS = [
   "pageBreakBefore",
   "contextualSpacing",
   "suppressLineNumbers",
+  "suppressAutoHyphens",
 ] as const;
 
 /**
  * Turns the given switches of the selected paragraphs on or off (null puts back the style's):
- * keep with next, keep lines together, widow/orphan control, page break before, and no space
- * between paragraphs of the same style (`contextualSpacing`). Written directly only where the
- * style does not already give the value.
+ * keep with next, keep lines together, widow/orphan control, page break before, no space
+ * between paragraphs of the same style (`contextualSpacing`), suppress line numbers and Don't
+ * hyphenate. Written directly only where the style does not already give the value.
  */
 export function setParagraphFlags(flags: ParagraphFlags): Command {
   return (state, dispatch) => {
@@ -1435,6 +1439,27 @@ export function setCharacterSpacing(points: number | null): Command {
   };
 }
 
+/**
+ * Raises (positive) or lowers (negative) the selected text (or the text typed next) by `points`,
+ * its size kept: Word's Font dialog, Advanced, Position (-1584 to 1584 pt in half points, kept in
+ * half-points as `w:position`, schema 17); null or the styles' value puts back the styles'.
+ */
+export function setRunPosition(points: number | null): Command {
+  return (state, dispatch) => {
+    if (points !== null && !(points >= -1584 && points <= 1584)) return false;
+    const half = points === null ? null : Math.round(points * 2);
+    return setRunMark("position", (_existing, inherited, type) =>
+      half === null || inherited.position === half ? null : type.create({ value: half }),
+    )(state, dispatch);
+  };
+}
+
+/** How far the selected text (or the text typed next) is raised, in points, if all the same. */
+export function runPositionAt(state: EditorState): number | null {
+  const half = runValueAt(state, (run) => run.position);
+  return half === null ? null : half / 2;
+}
+
 // ---------- languages (38.2) ----------
 
 /** Primary languages Word writes in `w:eastAsia`. */
@@ -1513,23 +1538,10 @@ export function spellingShown(state: EditorState): boolean {
 /**
  * Shows or hides spelling marks for the document (`settings.hideSpellingErrors`, Word's Hide
  * spelling errors in this document only): a setting of the document, as tracking's switch is (a
- * step other editors receive, kept out of undo). False when it already is so.
+ * step other editors receive, kept out of undo, as Word 16 keeps it). False when it already is so.
  */
 export function setSpellingShown(shown: boolean): Command {
-  const command: Command = (state, dispatch) => {
-    const body = storyBody(state);
-    if (body) return dispatch ? body.run(command) : body.can(command);
-    const context = wordContext(state);
-    if (!context || spellingShown(state) === shown) return false;
-    if (dispatch) {
-      const settings = { ...context.envelope.settings, hideSpellingErrors: !shown };
-      dispatch(
-        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
-      );
-    }
-    return true;
-  };
-  return command;
+  return setSetting("hideSpellingErrors", !shown, (state) => spellingShown(state) === shown, false);
 }
 
 /** Whether the document's words are hyphenated at line ends (Layout ▸ Hyphenation, 38.4). */
@@ -1539,21 +1551,65 @@ export function autoHyphenation(state: EditorState): boolean {
 
 /**
  * Hyphenates the document's words at line ends, or not: Layout ▸ Hyphenation ▸ Automatic or
- * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; a step other editors receive,
- * kept out of undo). The view hyphenates by CSS in each paragraph's language. False when it
- * already is so.
+ * None (`settings.autoHyphenation`, Word's `w:autoHyphenation`; one undo step, as in Word 16).
+ * The view hyphenates by CSS in each paragraph's language. False when it already is so.
  */
 export function setAutoHyphenation(on: boolean): Command {
+  return setSetting("autoHyphenation", on, (state) => autoHyphenation(state) === on);
+}
+
+/** The interval of the document's default tab stops, in twips (Word's 720 when it says none). */
+export function defaultTabStop(state: EditorState): number {
+  return wordContext(state)?.envelope.settings?.defaultTabStop ?? 720;
+}
+
+/**
+ * Sets the interval of the document's default tab stops, in twips (Word's Tabs dialog, Default
+ * tab stops: 1 to 31680; `settings.defaultTabStop`, `w:defaultTabStop`, schema 17; one undo
+ * step, as the dialog's OK in Word 16). False when it already is so.
+ */
+export function setDefaultTabStop(twips: number): Command {
+  const valid = Number.isInteger(twips) && twips >= 1 && twips <= 31_680;
+  return setSetting("defaultTabStop", twips, (state) => !valid || defaultTabStop(state) === twips);
+}
+
+/** Whether the document's margins are mirrored (Layout ▸ Margins ▸ Mirrored). */
+export function mirrorMargins(state: EditorState): boolean {
+  return wordContext(state)?.envelope.settings?.mirrorMargins === true;
+}
+
+/**
+ * Mirrors the document's margins, or not: left and right become inside and outside, swapped on
+ * even pages (`settings.mirrorMargins`, Word's `w:mirrorMargins`, schema 17; one undo step, as
+ * in Word 16). False when it already is so.
+ */
+export function setMirrorMargins(on: boolean): Command {
+  return setSetting("mirrorMargins", on, (state) => mirrorMargins(state) === on);
+}
+
+/**
+ * A command setting one of the document's settings to `value` (a step other editors receive),
+ * unless `refused`; kept out of undo when not `undoable`.
+ */
+function setSetting<
+  K extends "hideSpellingErrors" | "autoHyphenation" | "defaultTabStop" | "mirrorMargins",
+>(
+  key: K,
+  value: WordSettingsJSON[K],
+  refused: (state: EditorState) => boolean,
+  undoable = true,
+): Command {
   const command: Command = (state, dispatch) => {
     const body = storyBody(state);
     if (body) return dispatch ? body.run(command) : body.can(command);
     const context = wordContext(state);
-    if (!context || autoHyphenation(state) === on) return false;
+    if (!context || refused(state)) return false;
     if (dispatch) {
-      const settings = { ...context.envelope.settings, autoHyphenation: on };
-      dispatch(
-        setEnvelopeValue(state, state.tr, "settings", settings).setMeta("addToHistory", false),
-      );
+      const tr = setEnvelopeValue(state, state.tr, "settings", {
+        ...context.envelope.settings,
+        [key]: value,
+      });
+      dispatch(undoable ? tr : tr.setMeta("addToHistory", false));
     }
     return true;
   };
@@ -1649,6 +1705,7 @@ const CLEARED = [
   "shading",
   "verticalAlign",
   "characterSpacing",
+  "position",
   "noProof",
 ];
 

@@ -305,6 +305,7 @@ export const de: CompleteLocale = {
     "Do not copy": "Nicht kopieren",
     "Don't add space between paragraphs of the same style":
       "Keinen Abstand zwischen Absätzen gleicher Formatierung einfügen",
+    "Don't hyphenate": "Keine Silbentrennung",
     "Dot dash": "Strich-Punkt",
     "Dot-dash": "Strich-Punkt",
     "Dot-dot-dash": "Strich-Punkt-Punkt",

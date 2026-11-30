@@ -200,3 +200,31 @@ test("Layout ▸ Hyphenation ▸ Automatic hyphenates in each paragraph's langua
     .toBe("manual");
   expect(await overflow()).toBe(false);
 });
+
+test("the Paragraph dialog's Don't hyphenate keeps a paragraph unhyphenated in a hyphenated document (42.3)", async ({
+  page,
+}) => {
+  await open(
+    page,
+    ["one", "two"].map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })),
+    true,
+  );
+  await page.getByRole("tab", { name: "Layout" }).click();
+  await page.getByRole("button", { name: "Hyphenation" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Automatic" }).click();
+  await page.evaluate(() => window.foliEdit.editor.select(2));
+  await page.getByRole("tab", { name: "Home" }).click();
+  await page.getByRole("button", { name: "Paragraph settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Paragraph" });
+  await dialog.getByRole("tab", { name: "Line and Page Breaks" }).click();
+  await dialog.getByLabel("Don't hyphenate").check();
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toHaveCount(0);
+  const hyphens = () =>
+    editor(page).evaluate((host) =>
+      [...host.querySelectorAll("p")].map((p) => getComputedStyle(p).hyphens),
+    );
+  await expect.poll(hyphens).toEqual(["manual", "auto"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(hyphens).toEqual(["auto", "auto"]);
+});

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createEditor, type FoliDocument, openDialog, undo } from "@folijs/core";
+import { createEditor, type FoliDocument, openDialog, setParagraphFlags, undo } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FoliToolbar, wordRibbonTabs } from "./index.js";
@@ -96,6 +96,26 @@ describe("Paragraph dialog", () => {
       indent: { left: 1440, right: 567 },
       keepNext: null,
     });
+  });
+
+  it("sets Don't hyphenate on the Line and Page Breaks tab, mixed shown so (42.3)", () => {
+    const editor = open(paragraph("one"), paragraph("two"));
+    editor.select(2);
+    editor.run(setParagraphFlags({ suppressAutoHyphens: true }));
+    editor.select(2, 8);
+    act(() => {
+      editor.run(openDialog("paragraph"));
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Line and Page Breaks" }));
+    const box = within(dialog()).getByLabelText("Don't hyphenate") as HTMLInputElement;
+    expect(box.indeterminate).toBe(true);
+    fireEvent.click(box);
+    submit();
+    expect(attrsOf(editor, 0).suppressAutoHyphens).toBe(true);
+    expect(attrsOf(editor, 1).suppressAutoHyphens).toBe(true);
+    editor.run(undo);
+    expect(attrsOf(editor, 1).suppressAutoHyphens).toBeNull();
+    expect(attrsOf(editor, 0).suppressAutoHyphens).toBe(true);
   });
 
   it("marks a wrong value and keeps the dialog open; Escape cancels", () => {

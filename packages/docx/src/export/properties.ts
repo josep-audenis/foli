@@ -137,6 +137,7 @@ const MARK_CHILDREN: Record<string, readonly string[]> = {
   hidden: ["vanish"],
   color: ["color"],
   characterSpacing: ["spacing"],
+  position: ["position"],
   fontSize: ["sz", "szCs"],
   highlight: ["highlight"],
   underline: ["u"],
@@ -192,6 +193,8 @@ function markChildren(m: MarkJSON | undefined, type: string, ns: Namespaces): st
       });
     case "characterSpacing":
       return val("spacing", str("value"));
+    case "position":
+      return val("position", str("value"));
     case "fontSize":
       return val("sz", str("value")) + val("szCs", str("complexScript"));
     case "highlight":
@@ -337,6 +340,7 @@ const PARAGRAPH_CHILDREN: Record<string, string> = {
   indent: "ind",
   contextualSpacing: "contextualSpacing",
   suppressLineNumbers: "suppressLineNumbers",
+  suppressAutoHyphens: "suppressAutoHyphens",
   justification: "jc",
   outlineLevel: "outlineLvl",
   section: "sectPr",
@@ -359,6 +363,7 @@ function paragraphChild(name: string, value: unknown, ns: Namespaces): string {
     case "widowControl":
     case "contextualSpacing":
     case "suppressLineNumbers":
+    case "suppressAutoHyphens":
       return onOff(name, value as boolean);
     case "numbering":
       return el("w:numPr", {}, val("ilvl", s(v.level)) + val("numId", s(v.id)));
@@ -442,7 +447,13 @@ function markRunProperties(attrs: Json, original: Original, ns: Namespaces): str
       ? (paragraphProperties(original.element, reading(original), true).revision ?? {})
       : {};
   const generated = new Map<string, string>();
-  const unchanged = same(attrs.revision ?? {}, rereadRevision);
+  // A move's name is read from the content, not the mark, and a document stored before marks
+  // held it has none: compared without it (an id is one change, moved or not).
+  const withoutMove = (r: unknown) =>
+    Object.fromEntries(
+      Object.entries((r ?? {}) as Record<string, Json>).map(([k, { move: _, ...v }]) => [k, v]),
+    );
+  const unchanged = same(withoutMove(attrs.revision), withoutMove(rereadRevision));
   if (unchanged && rPr && original) {
     // As written, moves included.
     const sub = { element: rPr, source: original.source };
@@ -452,10 +463,12 @@ function markRunProperties(attrs: Json, original: Original, ns: Namespaces): str
         keptOrFresh(sub, true, [local], () => ""),
       );
   } else {
-    generated.set("ins", change("ins", revision.insertion as Json | undefined));
-    generated.set("del", change("del", revision.deletion as Json | undefined));
-    generated.set("moveFrom", "");
-    generated.set("moveTo", "");
+    const insertion = revision.insertion as Json | undefined;
+    const deletion = revision.deletion as Json | undefined;
+    generated.set("ins", insertion?.move ? "" : change("ins", insertion));
+    generated.set("del", deletion?.move ? "" : change("del", deletion));
+    generated.set("moveFrom", deletion?.move ? change("moveFrom", deletion) : "");
+    generated.set("moveTo", insertion?.move ? change("moveTo", insertion) : "");
   }
   return runPropertiesXml(
     (attrs.markFormat as MarkJSON[]) ?? [],

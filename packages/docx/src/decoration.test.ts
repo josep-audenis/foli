@@ -32,7 +32,8 @@ const settingsPart = async (bytes: Uint8Array) =>
 describe("page decoration (schema 9)", () => {
   it("reads the page color, page borders and line numbers", async () => {
     const { document } = await importDocx(await decorated());
-    expect(document.schemaVersion).toBe(13);
+    // 17 for its default tab stop (42.3).
+    expect(document.schemaVersion).toBe(17);
     const { ext, ...background } = document.settings?.background ?? {};
     expect(background).toEqual({ color: "FFF2CC", themeColor: "accent4", themeTint: "33" });
     expect(ext).toBe(BACKGROUND);
@@ -57,8 +58,10 @@ describe("page decoration (schema 9)", () => {
     const bytes = await decorated();
     const read = await importDocx(bytes);
     const { themeShade: _shade, ...top } = read.document.section.pageBorders?.top ?? { style: "" };
+    const { defaultTabStop: _tabs, ...settings } = read.document.settings ?? {};
     const old = parseDocument({
       ...read.document,
+      settings,
       schemaVersion: 12,
       section: {
         ...read.document.section,
@@ -245,8 +248,9 @@ describe("the corpus's design memo (Word 16, 32.6)", () => {
     const bytes = new Uint8Array(readFileSync(file));
     const read = await importDocx(bytes);
     const doc = read.document;
-    // 13 for Word's theme tints; 14 for its properties (37.3); 15 for its languages (38.1).
-    expect(doc.schemaVersion).toBe(15);
+    // 13 for Word's theme tints; 14 for its properties (37.3); 15 for its languages (38.1); 17
+    // for its default tab stop (42.3).
+    expect(doc.schemaVersion).toBe(17);
     expect(doc.settings?.background?.color).toBe("DDEBF7");
     expect(doc.section.pageBorders).toMatchObject({
       offsetFrom: "page",
