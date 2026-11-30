@@ -242,6 +242,8 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * `format_paragraph`'s options (their schemas, checks and `read` words) and the core commands
  * they run (about 2.1 kB: `changeCase` and `setTabStops` the most).
  * Core raised again with 42.12 merged after 42.13 (136.9 kB; 138.0 allowed): both together.
+ * View, React and pdf's renderer raised in 42.14 (179.9, 326.2 and 131.8 kB; 182.0, 328.0 and
+ * 134.0 allowed): inline pictures set in their lines as Word sets them, settled after layout.
  * Agent raised in 43.3 (122.4 kB; 128.0 allowed): `page_setup` carries core's section, page
  * border, watermark, settings and document property commands, with room for Phase 43's other
  * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.

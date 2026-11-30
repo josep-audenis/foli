@@ -28,6 +28,20 @@ interface ChartLook {
  */
 export const GRAPHIC_ATTR = "data-foli-graphic";
 
+/**
+ * A drawing in line takes its effect extent above and below it in its line, as Word does (42.14:
+ * a chart's 1 pt below): `wp:effectExtent` of its kept XML, as margins.
+ * @internal
+ */
+export function effectMargins(style: CSSStyleDeclaration, attrs: Attrs): void {
+  if (attrs.float || typeof attrs.ext !== "string") return;
+  const extent = /<wp:effectExtent\b([^>]*)>/.exec(attrs.ext)?.[1] ?? "";
+  const side = (name: string) =>
+    Math.max(0, Number(new RegExp(`\\b${name}="(-?\\d+)"`).exec(extent)?.[1] ?? 0) / EMU_PER_PX);
+  if (side("t")) style.marginTop = `${side("t")}px`;
+  if (side("b")) style.marginBottom = `${side("b")}px`;
+}
+
 const el = (doc: Document, name: string, attrs: Record<string, string | number> = {}) => {
   const e = doc.createElementNS(SVG, name);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -133,6 +147,7 @@ export function graphicElement(attrs: Attrs, doc: Document): HTMLElement {
   style.height = `${h}px`;
   style.textIndent = "0";
   style.lineHeight = "normal";
+  effectMargins(style, attrs);
   const chart = attrs.kind === "chart" ? (attrs.chart as Chart | null | undefined) : undefined;
   const diagram =
     attrs.kind === "smartArt" ? (attrs.drawing as Diagram | null | undefined) : undefined;

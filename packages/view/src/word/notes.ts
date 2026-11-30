@@ -16,11 +16,14 @@ import {
   type BlockOptions,
   FLOAT_ATTR,
   hyphenate,
+  PICTURE_ATTR,
   renderBlocks,
+  settleInLine,
   stack,
   TEXT_BOX_ATTR,
 } from "./blocks.js";
 import { columnsPx } from "./columns.js";
+import { GRAPHIC_ATTR } from "./graphics.js";
 import { REGION_CLASS, REGION_CONTENT_CLASS, type RegionOptions } from "./regions.js";
 import { layoutTabs } from "./tabs.js";
 
@@ -45,22 +48,32 @@ export const NOTES_CLASS = "foli-notes";
  * @internal
  */
 export function lineBottoms(element: HTMLElement): number[] {
+  settleInLine(element);
   const box = element.getBoundingClientRect();
   const doc = element.ownerDocument;
   const range = doc.createRange();
   const rects: { rect: DOMRect; text: boolean }[] = [];
   // Text and line breaks only: a range over the whole block also has the boxes of the
   // elements inside it (a table's), which span many lines. A text box's text is its own: the
-  // box in line is one item of its line, a floating one none.
+  // box in line is one item of its line, a floating one none. A chart's or SmartArt's words are
+  // its drawing's, not lines (none, as a picture's).
   const walker = doc.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) =>
-      node.nodeType === Node.ELEMENT_NODE && (node as Element).hasAttribute(TEXT_BOX_ATTR)
+      node.nodeType === Node.ELEMENT_NODE &&
+      ((node as Element).hasAttribute(TEXT_BOX_ATTR) ||
+        (node as Element).hasAttribute(GRAPHIC_ATTR))
         ? NodeFilter.FILTER_REJECT
         : NodeFilter.FILTER_ACCEPT,
   });
-  for (const box of element.querySelectorAll(`[${TEXT_BOX_ATTR}]`))
+  // A picture, chart or SmartArt in line is one item of its line too: its line is as tall.
+  for (const box of element.querySelectorAll<HTMLElement>(
+    `[${TEXT_BOX_ATTR}], [${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
+  ))
     if (!box.parentElement?.closest(`[${TEXT_BOX_ATTR}],[${FLOAT_ATTR}]`))
-      rects.push({ rect: box.getBoundingClientRect(), text: true });
+      rects.push({
+        rect: box.hasAttribute(TEXT_BOX_ATTR) ? box.getBoundingClientRect() : inLine(box),
+        text: true,
+      });
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeType === Node.TEXT_NODE) {
       // A raised number says nothing about where its line is.
@@ -93,6 +106,15 @@ export function lineBottoms(element: HTMLElement): number[] {
   });
   bottoms.push(box.height);
   return bottoms;
+}
+
+/** A picture's box in its line: unturned, less what Exactly cuts off above it (`setInLine`). */
+function inLine(picture: HTMLElement): DOMRect {
+  const box = picture.getBoundingClientRect();
+  const height = picture.offsetHeight || box.height;
+  const cut = Number(/inset\(([\d.]+)px/.exec(picture.style.clipPath)?.[1] ?? 0);
+  const top = (box.top + box.bottom) / 2 - height / 2 + cut;
+  return new DOMRect(box.left, top, box.width, Math.max(0, height - cut));
 }
 
 /** Word's separators when a document has none of its own. */

@@ -54,11 +54,11 @@ import {
   onlyPictures,
   opaqueBlock,
   opaqueText,
-  PICTURE_ATTR,
   PX_PER_TWIP,
   parseOpaque,
   pictureElement,
   type ReviewView,
+  setInLine,
   shapeElement,
   styleLanguage,
   styleParagraph,
@@ -68,7 +68,7 @@ import {
   WORD_COLUMN_BREAK_ATTR,
   WORD_PAGE_BREAK_ATTR,
 } from "./blocks.js";
-import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
+import { graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { TAB_ATTR } from "./tabs.js";
 
@@ -619,18 +619,15 @@ export class WordRenderer {
     node.forEach((child) => {
       inline.push(child);
     });
-    if (
-      onlyPictures(
-        inline,
-        (child) => child.type.name,
-        (child) => !!child.attrs.float,
-      )
-    )
-      for (const fragment of fragments)
-        for (const picture of fragment.querySelectorAll<HTMLElement>(
-          `[${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
-        ))
-          picture.style.verticalAlign = "bottom";
+    const alone = onlyPictures(
+      inline,
+      (child) => child.type.name,
+      (child) => child.text ?? "",
+      (child) => !!child.attrs.float,
+      !!marker,
+    );
+    if (alone.length)
+      setInLine(fragments, alone, paragraph, mark, this.#ratio(fontStack(latin(mark))));
     // An empty paragraph, or one ending in a line break, shows its last line; after a page
     // break the paragraph mark stays on the break's line, as in Word.
     let last: ModelNode | null = null;
