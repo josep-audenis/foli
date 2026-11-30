@@ -51,7 +51,7 @@ export const docTypes = (review = false) => `${toolsFor({ reviewing: review })
 console.log(...values)                             // shown in the answer
 type Block = { handle, kind: "paragraph" | "table" | "other", style?, number?, text, rows?, columns?,
   cell?: { table, row, column, span?, merged?: "down" | "up" }, depth, changed, comments, formatting?, story?, tableStyle?, headerRows? }   // column: the grid column; formatting: with blocks({ formatting: true })
-blocks in a result are Blocks as they read after the edit. A table's own text is ""; its cells' paragraphs follow it, each with cell. style is the name as read shows it ("heading 1", "Title"): compare without capitals. blocks() is the body, blocks({ headers: true }) the headers' and footers' blocks after it (each with story); their handles (h1, f1) work with the methods too. The text of notes is not there.`;
+blocks in a result are Blocks as they read after the edit. A table's own text is ""; its cells' paragraphs follow it, each with cell. style is the name as read shows it ("heading 1", "Title"): compare without capitals. blocks() is the body, blocks({ headers: true }) the headers' and footers' blocks after it (each with story); blocks({ notes: true }) the notes' after those; their handles (h1, f1, n1) work with the methods too.`;
 
 /**
  * @internal

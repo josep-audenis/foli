@@ -27,7 +27,7 @@ Work on what read shows. read gives the document a line per block:
 [b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; "merged down" or "merged up" a vertical merge, its text in the top cell), its style, its list number, "changed" if it has tracked changes, its comments; after the colon, its text. ↵ is a line break. A line "table, 3 rows, 2 columns" is a table: its cells' blocks follow, indented. A line "not editable: …" is content you cannot change.
 Words in brackets ([picture], [note], [equation: …], [empty: Offer date]) are not text: never put them in find. [empty: …] is a content control to fill with fill_control; «Name» is a merge field to fill with update_fields.
 A handle stays its block's while you edit; a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.
-read shows the body; read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. The text of notes ([note]) is not shown.`;
+read shows the body; read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. read with notes shows the notes' text last, each under its number and the block of its [note], their handles n1…, which the same tools edit.`;
 
 /** What a tool answers the model: text, and whether it is a refusal. */
 export interface ToolAnswer {
@@ -192,13 +192,19 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         description:
           "Also read the headers and footers after the body (in parts: after the last part), each under a line saying where it is used. Their handles are h1, f1…; the other tools edit them as the body's, but for comments, breaks, notes and content controls.",
       },
+      notes: {
+        type: "boolean",
+        description:
+          "Also read the footnotes' and endnotes' text, last, each under its number. Handles n1…, edited as headers'.",
+      },
     }),
-    run(session, { from, limit, formatting, headers }) {
+    run(session, { from, limit, formatting, headers, notes }) {
       const result = session.read({
         ...(from === undefined ? {} : { from: from as string }),
         limit: (limit as number | undefined) ?? READ_LIMIT,
         ...(formatting === true ? { formatting: true } : {}),
         ...(headers === true ? { headers: true } : {}),
+        ...(notes === true ? { notes: true } : {}),
       });
       return told(result, result.ok && result.next ? `\n(more: read from "${result.next}")` : "");
     },
@@ -206,13 +212,14 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "blocks",
         signature:
-          "doc.blocks({ formatting?, headers? }): Block[]   // every block of the body (headers: then headers' and footers', each with story), in order, as it reads now (a copy: call again after edits)",
+          "doc.blocks({ formatting?, headers?, notes? }): Block[]   // every block of the body (headers: then headers' and footers'; notes: then notes', each with story), in order, as it reads now (a copy: call again after edits)",
         call: (session, [a]: Args) => {
-          const options = (a ?? {}) as { formatting?: unknown; headers?: unknown };
+          const options = (a ?? {}) as { formatting?: unknown; headers?: unknown; notes?: unknown };
           return given(
             session.read({
               formatting: options.formatting === true,
               headers: options.headers === true,
+              notes: options.notes === true,
             }),
           ).blocks;
         },
@@ -227,7 +234,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "replace_text",
     description:
-      'Replaces text in one paragraph, as a tracked change. find is the exact text as read shows it, capitals and spaces included, long enough to be in the block once (or pass all). The replacement takes the formatting of what it replaces; "" deletes. Returns the block as it reads now.',
+      'Replaces text in one paragraph, as a tracked change. find is the exact text as read shows it, capitals and spaces included, long enough to be in the block once (or pass all); in an empty paragraph, "". The replacement takes the formatting of what it replaces; "" deletes. Returns the block as it reads now.',
     inputSchema: args(
       {
         handle: HANDLE,
@@ -365,30 +372,52 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "comment",
     description:
-      "Adds a comment to a paragraph, in the margin as in Word: on the whole paragraph, or on text in it. Use it to explain a change or to ask the reader something. It does not change the text. A deleted block takes none: to explain a deletion, comment the block before or after it.",
-    inputSchema: args(
-      {
-        handle: HANDLE,
-        text: {
-          type: "string",
-          description: "The comment. A line break starts a new paragraph.",
-        },
-        on: {
-          type: "string",
-          description:
-            "Text of the block to anchor the comment to, exactly as read shows it, there once.",
-        },
+      "Comments, in the margin as in Word; not tracked changes. add (the default): a comment on a paragraph, or on text in it, to explain a change or ask the reader; a deleted block takes none. list: every comment, [id], author, date, resolved, where, its text; replies indented. reply, edit, resolve, reopen, delete: comment id (delete takes its replies). Another author's comment is edited or deleted only by a session that reviews changes.",
+    inputSchema: args({
+      action: {
+        type: "string",
+        enum: ["add", "list", "reply", "edit", "resolve", "reopen", "delete"],
+        description: "Default: add.",
       },
-      ["handle", "text"],
-    ),
-    run: (session, { handle, text, on }) =>
-      told(
-        session.comment(
-          handle as string,
-          text as string,
-          on === undefined ? {} : { on: on as string },
-        ),
-      ),
+      handle: { ...HANDLE, description: "add: the block's handle, from a read line: b7." },
+      text: {
+        type: "string",
+        description: "add, reply, edit: the comment. A line break starts a new paragraph.",
+      },
+      on: {
+        type: "string",
+        description:
+          "add: text of the block to anchor the comment to, exactly as read shows it, there once.",
+      },
+      id: { type: "integer", description: "The comment's id: [3] in list is 3." },
+    }),
+    run(session, { action = "add", handle, text, on, id }) {
+      if (action === "list") return told(session.comments());
+      if (action === "add") {
+        if (handle === undefined || text === undefined)
+          return { text: "add needs handle and text.", isError: true };
+        return told(
+          session.comment(
+            handle as string,
+            text as string,
+            on === undefined ? {} : { on: on as string },
+          ),
+        );
+      }
+      if (id === undefined) return { text: `${action as string} needs id.`, isError: true };
+      const n = id as number;
+      if ((action === "reply" || action === "edit") && text === undefined)
+        return { text: `${action} needs text.`, isError: true };
+      return told(
+        action === "reply"
+          ? session.replyToComment(n, text as string)
+          : action === "edit"
+            ? session.editComment(n, text as string)
+            : action === "delete"
+              ? session.deleteComment(n)
+              : session.resolveComment(n, action === "resolve"),
+      );
+    },
     methods: [
       {
         name: "comment",
@@ -399,6 +428,39 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           const { blocks, comment } = given(session.comment(a, b, c));
           return { blocks, comment };
         },
+      },
+      {
+        name: "comments",
+        signature:
+          "doc.comments(): { id, author, date?, parent?, resolved, block, on, text }[]   // parent: a reply's thread",
+        call: (session) => given(session.comments()).comments,
+      },
+      {
+        name: "replyToComment",
+        signature: "doc.replyToComment(id, text): { blocks, comment }",
+        effect: "edit",
+        call(session, [a, b]: Args) {
+          const { blocks, comment } = given(session.replyToComment(a, b));
+          return { blocks, comment };
+        },
+      },
+      {
+        name: "editComment",
+        signature: "doc.editComment(id, text): { blocks }",
+        call: (session, [a, b]: Args) => ({ blocks: given(session.editComment(a, b)).blocks }),
+      },
+      {
+        name: "resolveComment",
+        signature: "doc.resolveComment(id, resolved = true): { blocks }",
+        call: (session, [a, b]: Args) => ({
+          blocks: given(session.resolveComment(a, b)).blocks,
+        }),
+      },
+      {
+        name: "deleteComment",
+        signature: "doc.deleteComment(id): { blocks }",
+        effect: "edit",
+        call: (session, [a]: Args) => ({ blocks: given(session.deleteComment(a)).blocks }),
       },
     ],
   },
@@ -973,61 +1035,64 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "page_setup",
     untracked: true,
     description:
-      "Changes the page setup, as Word's Layout and Design tabs do; what is left out stays. A section's, as a tracked change: margins, orientation, size, columns, start, lineNumbers, pageBorders, removeBreak. The document's, which Word cannot track: mirrorMargins, hyphenation, defaultTabStop, pageColor, watermark, properties. Lengths in points, colors RRGGBB; null takes one off.",
+      "Word's page setup, headers and notes; what is left out stays. Up to footer: the section's, tracked. From mirrorMargins on: the document's, which Word cannot track. Points, RRGGBB; null takes one off.",
     // The objects' fields are said in words, and checked by the session: a schema for each
     // would cost the model three times the characters.
     inputSchema: args({
-      handle: {
-        ...HANDLE,
-        description: "A block of the body in the section to change. Default: every section.",
-      },
+      handle: { ...HANDLE, description: "A body block in the section. Default: every section." },
       margins: {
         ...OBJECT,
-        description: "{ top, bottom, left, right, gutter, header, footer }, each optional.",
+        description: "{ top?, bottom?, left?, right?, gutter?, header?, footer? }",
       },
       orientation: { type: "string", enum: ["portrait", "landscape"], description: "The page's." },
       size: {
         anyOf: [{ type: "string" }, OBJECT],
-        description:
-          "letter, legal, a3, a4, a5, executive (keeps the orientation), or { width, height }.",
+        description: "letter, legal, a3, a4, a5, executive, or { width, height }.",
       },
-      columns: {
-        ...OBJECT,
-        description:
-          "Equal columns: { count, space? (between them), separator? (a line between) }.",
-      },
+      columns: { ...OBJECT, description: "Equal: { count, space?, separator? (a line) }" },
       start: {
         type: "string",
         enum: ["nextPage", "continuous", "evenPage", "oddPage"],
-        description: "Where the section starts.",
+        description: "Where it starts.",
       },
       lineNumbers: {
         anyOf: [OBJECT, NULL],
-        description:
-          "{ restart?: continuous, newPage or newSection; start? (the first number); countBy?; distance? (from the text) }.",
+        description: "{ restart?, start?, countBy?, distance? }",
       },
       pageBorders: {
         anyOf: [OBJECT, NULL],
+        description: "{ style? (single…), width?, color?, space?, sides? }",
+      },
+      removeBreak: { type: "boolean", description: "Remove the break ending the section." },
+      differentFirstPage: { type: "boolean", description: "A first page header, footer." },
+      header: {
+        ...OBJECT,
         description:
-          "{ style? (single, double, dotted, dashed, thick…), width? (0.25 to 6), color?, space? (from the page's edge, 0 to 31), sides? [top, bottom, left, right] }. Default: a single half-point line on every side.",
+          "{ variant? (default, first, even), linked? (to the previous section's; true: untracked) }; without linked: added where none shows.",
       },
-      removeBreak: {
-        type: "boolean",
-        description: "Remove the section break that ends handle's section, as a tracked deletion.",
-      },
+      footer: { ...OBJECT, description: "As header." },
       mirrorMargins: { type: "boolean", description: "Mirrored margins." },
       hyphenation: { type: "boolean", description: "Automatic hyphenation." },
-      defaultTabStop: { type: "number", description: "The default tab stops' interval." },
-      pageColor: { anyOf: [{ type: "string" }, NULL], description: "The pages' background." },
+      defaultTabStop: { type: "number", description: "Tab stops' interval." },
+      pageColor: { anyOf: [{ type: "string" }, NULL], description: "Background." },
       watermark: {
         anyOf: [OBJECT, NULL],
-        description:
-          "{ text (DRAFT…), font?, color?, layout?: diagonal or horizontal }, or { picture: an image file's path, washout? }.",
+        description: "{ text, font?, color?, layout? } or { picture: a file's path, washout? }",
       },
       properties: {
         ...OBJECT,
+        description: "{ title, subject, author, keywords, comments, category }: text or null.",
+      },
+      differentOddEven: { type: "boolean", description: "Even pages' header, footer." },
+      notes: {
+        ...OBJECT,
         description:
-          "File ▸ Info: { title, subject, author, keywords, comments, category }, each text or null.",
+          "{ kind? (footnote, endnote), position?, format? (decimal…), start?, restart? (eachSect…) }",
+      },
+      convertNotes: {
+        type: "string",
+        enum: ["footnote", "endnote"],
+        description: "Every note made this kind.",
       },
     }),
     run(session, a, host) {

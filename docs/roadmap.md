@@ -5845,12 +5845,32 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   the heights drawn). Behind `--untracked`: `insert_columns`, `delete_columns`, `merge_cells`,
   `split_cell`, `column_width`, `distribute_columns`, `autofit` (42.11: Contents sets Word's
   AutoFit; the widths are fitted by Word or Foli's view, a session measures no text). · M
-- [ ] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
+- [x] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
   added where none, `linked` to the previous section), `differentFirstPage`, `differentOddEven`
   (`--untracked`), `notes` options and `convertNotes` (`--untracked`); `read` `notes` shows the
   notes' text with handles `n1`… the text tools edit; `comment` `list` (threads, authors,
   resolved), `reply`, `edit`, `resolve`, `reopen`, `delete` (another's comment edited or
   deleted only with `--review`). · M
+  Built: through the UI's commands: `ensureStory` (an empty header or footer, filled by
+  `replace_text` with `find: ""`, which now fills an empty paragraph), `setStoryLinked`,
+  `differentFirstPage` in the section's one `setSectionSetup` (`w:titlePg` in `w:sectPrChange`,
+  written off as `w:titlePg w:val="0"` in the setup before, as Word 16 records it),
+  `setDifferentEvenPages`, `setNoteProperties` (the Note Options dialog's values) and
+  `convertNotes`, the last three untracked. Checked with Word 16: creating a header part is no
+  revision and the text typed in it is a `w:ins` there; Different First Page is a
+  `w:sectPrChange`; odd and even pages, note options, converting notes and Link to Previous are
+  not tracked (linking drops the section's own header with no revision), so `linked: true` is
+  behind `--untracked` too, which the parity table did not say; Foli's export read back by Word:
+  one section revision, the header's and footer's insertions, all rejected cleanly. `read`
+  `notes` lists the notes last (`footnote 1, in [b4]:`, their mark read `[note mark]`), and the
+  text tools edit them tracked (`w:ins`/`w:del`/`w:rPrChange` in `footnotes.xml`); a comment
+  in a note is refused (core anchors comments in the body). `comment` takes `action` (`add` by
+  default, `list`, `reply`, `edit`, `resolve`, `reopen`, `delete`) and `id`; `list` gives
+  `[id] resolved, author (date), on [b7] "text": comment`, replies indented; editing or deleting
+  another author's comment is refused without `--review`. Code mode: `doc.comments`,
+  `replyToComment`, `editComment`, `resolveComment`, `deleteComment`. `mcp:e2e`'s scenario
+  (09 and 02) reads it all back from the saved files. Cost: `page_setup` 2,976 characters with
+  its schema (the objects in fewer words), `comment` 1,213, `read` 1,265 (ADR-0013's table).
 - [ ] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
   `object` takes that name: `picture` (replace), `delete`, `math`, tracked; `alt`, `width`,
   `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,

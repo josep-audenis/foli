@@ -53,7 +53,8 @@ every tracked change accepted:
 Handles come from read: [b1], [b2]…`). `styles()`, `controls()` and `document()` return theirs
 bare. Only `openSession` throws: on a document that does not validate, or an empty author.
 
-Headers and footers are read with `read({ headers: true })` (below); the text of footnotes and endnotes is not read.
+Headers and footers are read with `read({ headers: true })`, footnotes and endnotes with
+`read({ notes: true })` (below).
 
 ## Editing
 
@@ -95,6 +96,12 @@ session.comment("b25", "Why three years?", { on: "three (3) years" });
   block, or `on`, text that is in it once. A line break in `text` starts a new paragraph of the
   comment. Comments are not tracked changes: rejecting the session's changes leaves them.
   A locked content control takes comments, as in Word, and nothing else.
+- **`comments()`** lists them, each thread's replies after its first: `[3] resolved, Bob
+  (2026-11-20), on [b7] "net 30 days": text`, and `comments` with each one's id, author,
+  date, `parent`, `resolved`, `block` and `on`. **`replyToComment(id, text)`** answers a
+  thread, **`resolveComment(id, resolved = true)`** resolves or reopens it, anyone's;
+  **`editComment(id, text)`** and **`deleteComment(id)`** (with its replies) take the session's
+  own comments, another's only in a session opened with `review: true` (ADR-0024).
 
 Refusals a model can act on: `no-match` (with the block's text), `several-matches` (with how
 many), `unknown-style` (with the styles there are), `gone`, `unknown-handle`, `not-a-paragraph`,
@@ -138,12 +145,15 @@ session.formatParagraphs("b9", {
 //        formatting: paragraph centered, space after 12 pt
 ```
 
-## Headers and footers
+## Headers, footers and notes
 
 `read({ headers: true })` adds the headers and footers after the body, each under a line saying
 where it is used (in a read in parts, after its last part). Their blocks' handles are `h1`…,
 `f1`…, and the operations take them, but for `comment` (Word keeps no comments there), breaks
-and notes; a header's content controls are not listed or filled.
+and notes; a header's content controls are not listed or filled. `read({ notes: true })` adds
+the footnotes' and endnotes' text last, each under its number and the block its reference is
+in (`footnote 1, in [b4]:`), with handles `n1`… the operations take as a header's. A header or
+footer where there is none comes from `pageSetup` (below).
 
 ```ts
 session.read({ headers: true });
@@ -153,6 +163,10 @@ session.read({ headers: true });
 // footer of sections 1–2:
 // [f1] footer: Page 1 of 3
 session.replaceText("h1", "Q1 2026", "Q2 2026");
+session.read({ notes: true });
+// footnote 1, in [b4]:
+// [n1] footnote text: [note mark] Procedure P-14, issue 3.
+session.replaceText("n1", "issue 3", "issue 4");
 ```
 
 ## Review
@@ -173,8 +187,11 @@ session.rejectChanges("all", { author: "Bob" }); // every story too
 
 `pageSetup` changes the page setup of the section a block is in, or of every section (`null`),
 as a tracked change Word reads back (`w:sectPrChange`): margins, orientation, size, columns,
-where it starts, line numbers, page borders; `removeBreak` removes the section break that ends
-it. Lengths are in points.
+where it starts, line numbers, page borders, a different first page (`differentFirstPage`);
+`removeBreak` removes the section break that ends it. Lengths are in points. `header` and
+`footer` add one where the section shows none (`{ variant: "first" }`: the first page's; empty,
+filled with `replaceText(h, "", text)` as a tracked insertion, as Word records typing there), or
+make a section's its own copy (`{ linked: false }`).
 
 ```ts
 session.pageSetup(null, { size: "a4", margins: { top: 54, bottom: 54 } }); // every section
@@ -183,7 +200,10 @@ session.pageSetup("b9", { lineNumbers: { restart: "newPage" }, pageBorders: { co
 ```
 
 The document's settings Word cannot track either (the page color, the watermark, the
-properties, mirrored margins, hyphenation, the default tab stops) are refused, nothing changed,
+properties, mirrored margins, hyphenation, the default tab stops, different odd and even pages,
+the note options `notes`, `convertNotes`), and linking a section's header or footer to the
+previous one (`{ linked: true }`: Word drops the section's own without a revision) are
+refused, nothing changed,
 unless the session is opened with `untracked: true` (ADR-0024). Then each is made with tracking
 off for its one transaction and listed in `untracked` and in the text: tell the person, as a
 review in Word will not show it.

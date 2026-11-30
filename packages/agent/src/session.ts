@@ -7,6 +7,7 @@ import {
   type FieldsReport,
   type FoliDocument,
   type Node,
+  noteNumbers,
   Slice,
   type Step,
   tableStyles,
@@ -15,6 +16,7 @@ import {
 } from "@folijs/core";
 import { withEnvelope, withTrackState, wordContext } from "@folijs/core/internal";
 import { type ChangeInfo, listChanges, type ResolveOptions, resolveChanges } from "./changes.js";
+import { type CommentInfo, commentList, edit, remove, reply, resolveThread } from "./comments.js";
 import { type FormatOptions, formatText, type TextFormat } from "./formatting.js";
 import { Handles } from "./handles.js";
 import { type InsertItem, type InsertItemOptions, insertItem } from "./inserts.js";
@@ -39,6 +41,7 @@ import {
   type Block,
   formatBlocks,
   paragraphFormatting,
+  paragraphHandleAt,
   readBlocks,
   runFormatting,
 } from "./read.js";
@@ -97,6 +100,11 @@ export interface ReadOptions {
    * `Block.story` names them (23.7).
    */
   headers?: boolean;
+  /**
+   * Also the footnotes' and endnotes' text, after the body and its headers, each under a line
+   * saying its number and the block its reference is in; their blocks' handles are `n1`… (43.6).
+   */
+  notes?: boolean;
 }
 
 export interface ReadResult {
@@ -124,7 +132,8 @@ export interface Session {
   document(): FoliDocument;
   /**
    * The body as it would be with every tracked change accepted, a block per line. With
-   * `headers`, the headers and footers after it; the text of notes is not read. Refused when `from` names no block.
+   * `headers`, the headers and footers after it; with `notes`, the notes' text after them.
+   * Refused when `from` names no block.
    */
   read(options?: ReadOptions): Result<ReadResult>;
   /** One block by its handle. */
@@ -179,6 +188,22 @@ export interface Session {
     text: string,
     options?: CommentOptions,
   ): Result<Changed & { comment: number }>;
+  /**
+   * The comments, in the order their ranges come, each thread's replies after its first: id,
+   * author, date, whether resolved, the paragraph and text each is on, its text (43.6).
+   */
+  comments(): Result<{ comments: CommentInfo[]; text: string }>;
+  /** Replies to comment `id` (its thread) in the session's author's name; the reply's id. */
+  replyToComment(id: number, text: string): Result<Changed & { comment: number }>;
+  /**
+   * Replaces comment `id`'s text. The session's own comment; another's only in a session that
+   * reviews changes (ADR-0024).
+   */
+  editComment(id: number, text: string): Result<Changed>;
+  /** Resolves comment `id`'s thread, or reopens it (`resolved` false): anyone's. */
+  resolveComment(id: number, resolved?: boolean): Result<Changed>;
+  /** Deletes comment `id` with its replies: as `editComment`, another's only when reviewing. */
+  deleteComment(id: number): Result<Changed>;
   /** The body's content controls: what a template leaves to be filled, with their values. */
   controls(): Control[];
   /**
@@ -310,11 +335,14 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
 
   const context: Context = { editor, handles, author, untracked: allowed };
 
-  /** Headers' and footers' handles: `h1`…, `f1`…, each kind counted across its stories. */
-  const counters = { header: { n: 0 }, footer: { n: 0 } };
+  /** Headers', footers' and notes' handles: `h1`…, `f1`…, `n1`…, each counted across its stories. */
+  const counters = { header: { n: 0 }, footer: { n: 0 }, note: { n: 0 } };
   /** Each header's and footer's editor and handles, made when it is first read. */
   const stories = new Map<string, Context & { id: string }>();
-  const storyContext = (id: string, kind: StoryKind): (Context & { id: string }) | null => {
+  const storyContext = (
+    id: string,
+    kind: StoryKind | "note",
+  ): (Context & { id: string }) | null => {
     let found = stories.get(id);
     // The body's document replaced (`setDocument`): core made the story's editor anew.
     if (found && editor.story(id) !== found.editor) {
@@ -324,7 +352,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     if (!found) {
       const story = editor.story(id);
       if (!story) return null;
-      const prefix = kind === "header" ? "h" : "f";
+      const prefix = kind === "header" ? "h" : kind === "footer" ? "f" : "n";
       found = {
         id,
         story: id,
@@ -346,7 +374,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
   /** The context a handle's block is in: a header's or a footer's, else the body's. */
   const contextOf = (handle: unknown): Context & { id?: string } => {
     const first = Array.isArray(handle) ? handle[0] : handle;
-    if (typeof first === "string" && /^[hf][1-9]\d*$/.test(first))
+    if (typeof first === "string" && /^[hfn][1-9]\d*$/.test(first))
       for (const story of stories.values()) if (story.handles.issued(first)) return story;
     return context;
   };
@@ -358,7 +386,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
       ? null
       : refuse(
           "invalid",
-          "These blocks are in different stories (the body, a header, a footer): one call for each.",
+          "These blocks are in different stories (the body, a header, a footer, a note): one call for each.",
         );
   };
   const NO_REVIEW = refuse(
@@ -372,7 +400,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
 
   const read = (options: ReadOptions = {}): Result<ReadResult> => {
     // A model's tool call may send null for an object left out.
-    const { from, limit, formatting, headers } = options ?? {};
+    const { from, limit, formatting, headers, notes } = options ?? {};
     if (limit !== undefined && !(Number.isInteger(limit) && limit > 0))
       return refuse("invalid", "limit must be a whole number above 0.");
     const all = readBlocks(editor.state, handles);
@@ -408,6 +436,21 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
         formatted(own, story);
         blocks.push(...own);
         text += `\n${use.label}:${own.length ? `\n${formatBlocks(own)}` : " empty"}`;
+      }
+    const envelope = wordContext(editor.state)?.envelope;
+    if (notes === true && next === null && envelope)
+      for (const note of noteNumbers(editor.state.doc, envelope, { hideDeleted: true })) {
+        const story = !note.deleted && storyContext(note.story, "note");
+        if (!story) continue;
+        const own = readBlocks(story.editor.state, story.handles).map((b) => ({
+          ...b,
+          story: { id: note.story, kind: note.kind },
+        }));
+        formatted(own, story);
+        blocks.push(...own);
+        const where = paragraphHandleAt(editor.state.doc, handles, note.pos);
+        const label = `${note.kind} ${note.text || "(its own mark)"}${where ? `, in [${where}]` : ""}`;
+        text += `\n${label}:${own.length ? `\n${formatBlocks(own)}` : " empty"}`;
       }
     return { ok: true, text, blocks, next };
   };
@@ -530,8 +573,21 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     },
     styles: () => styles(context),
     setStyle: (handle, style) => setStyle(contextOf(handle), handle, style),
-    comment: (handle, text, options) =>
-      contextOf(handle) === context ? comment(context, handle, text, options) : NO_COMMENT,
+    comment: (handle, text, options) => {
+      const where = contextOf(handle);
+      if (where === context) return comment(context, handle, text, options);
+      return /^(foot|end)note:/.test(where.id ?? "")
+        ? refuse(
+            "invalid",
+            "Comments are anchored in the body: comment the paragraph whose [note] this is.",
+          )
+        : NO_COMMENT;
+    },
+    comments: () => commentList(context),
+    replyToComment: (id, text) => reply(context, id, text),
+    editComment: (id, text) => edit(context, id, text, review),
+    resolveComment: (id, resolved = true) => resolveThread(context, id, resolved !== false),
+    deleteComment: (id) => remove(context, id, review),
     controls: () => controls(context),
     fillControl: (name, value) => fillControl(context, name, value),
     updateFields: (options) => updateFields(context, options),

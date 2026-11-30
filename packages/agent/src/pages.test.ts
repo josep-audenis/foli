@@ -206,3 +206,124 @@ describe("page_setup (43.3)", () => {
     expect(off?.description).not.toBe(on?.description);
   });
 });
+
+describe("page_setup headers, footers and notes (43.6)", () => {
+  const two = (untracked = false) => {
+    const session = open(untracked, "A", "B");
+    const [first] = handles(session) as [string];
+    expect(session.insertItem(first, { kind: "sectionBreak" }).ok).toBe(true);
+    // The first block reads in section 1, the last in section 2.
+    const all = handles(session);
+    return { session, a: all[0] as string, b: all.at(-1) as string };
+  };
+  const read = (session: Session) =>
+    (session.read({ headers: true }) as { text: string }).text.split("\n");
+
+  it("adds a header where none shows, which the text tools fill as a tracked insertion", async () => {
+    const session = open();
+    const done = session.pageSetup(null, { header: {}, footer: { variant: "default" } });
+    expect(done.ok && done.text).toMatch(/A header added, empty[\s\S]*A footer added/);
+    expect(done.ok && done.untracked).toBeUndefined();
+    expect(read(session)).toEqual(
+      expect.arrayContaining(["header of section 1:", "[h1] Normal: "]),
+    );
+    expect(session.replaceText("h1", "", "Draft")).toMatchObject({ ok: true });
+    // Only an empty paragraph takes find "".
+    const full = session.replaceText("h1", "", "More");
+    expect(!full.ok && full.message).toMatch(/"" only in an empty paragraph/);
+    // Shown already: said so, nothing added.
+    const again = session.pageSetup(null, { header: {} });
+    expect(again.ok && again.text).toMatch(/shows a header already/);
+    const pkg = await readPackage(await exportDocx(session.document()));
+    const parts = pkg.parts
+      .filter((p) => /header\d*\.xml$/.test(p.name))
+      .map((p) => pkg.text(p.name));
+    // As Word records typing in a header while tracking (checked with Word 16).
+    expect(parts.join("")).toMatch(/<w:ins [^>]*><w:r><w:t[^>]*>Draft<\/w:t><\/w:r><\/w:ins>/);
+  });
+
+  it("turns on a different first page as a tracked change (w:titlePg in w:sectPrChange)", async () => {
+    const session = open();
+    const refused = session.pageSetup(null, { header: { variant: "first" } });
+    expect(!refused.ok && refused.message).toMatch(/shows only with differentFirstPage/);
+    const done = session.pageSetup(null, {
+      differentFirstPage: true,
+      header: { variant: "first" },
+    });
+    expect(done.ok && done.text).toMatch(
+      /tracked change \(differentFirstPage\)[\s\S]*first page header added/,
+    );
+    expect(sections(session)[0]?.setup.titlePage).toBe(true);
+    expect(read(session)).toContain("header of section 1, first page:");
+    const out = await xml(session);
+    expect(out).toMatch(/<w:titlePg\/>[\s\S]*<w:sectPrChange[\s\S]*<w:titlePg w:val="0"\/>/);
+    session.editor.commands.rejectAllChanges();
+    expect(sections(session)[0]?.setup.titlePage).toBeFalsy();
+  });
+
+  it("links a section's header to the previous one only untracked, and unlinks it as its own copy", () => {
+    const tracked = two();
+    tracked.session.pageSetup(null, { header: {} });
+    const refused = tracked.session.pageSetup(tracked.b, { header: { linked: true } });
+    expect(!refused.ok && refused.message).toMatch(/Word cannot track the header linked/);
+    const first = tracked.session.pageSetup(tracked.a, { header: { linked: false } });
+    expect(!first.ok && first.message).toMatch(/first has no previous one/);
+    const own = tracked.session.pageSetup(tracked.b, { header: { linked: false } });
+    expect(own.ok && own.text).toMatch(/header of section 2 is its own now/);
+    expect(read(tracked.session)).toContain("header of section 2:");
+
+    const allowed = two(true);
+    allowed.session.pageSetup(null, { header: {} });
+    allowed.session.pageSetup(allowed.b, { header: { linked: false } });
+    const linked = allowed.session.pageSetup(allowed.b, { header: { linked: true } });
+    expect(linked.ok && linked.untracked).toEqual([
+      "the header of section 2 linked to the previous",
+    ]);
+    expect(read(allowed.session)).toContain("header of sections 1–2:");
+  });
+
+  it("sets odd and even pages, note options and converts notes only untracked", async () => {
+    const refused = open().pageSetup(null, {
+      differentOddEven: true,
+      notes: { format: "upperRoman" },
+    });
+    expect(!refused.ok && refused.message).toMatch(
+      /Word cannot track different odd and even pages, the note options/,
+    );
+    const session = open(true);
+    const [one] = handles(session) as [string];
+    expect(session.insertItem(one, { kind: "footnote", text: "A note" })).toMatchObject({
+      ok: true,
+    });
+    const done = session.pageSetup(null, {
+      differentOddEven: true,
+      header: { variant: "even" },
+      notes: { format: "upperRoman", restart: "eachSect" },
+    });
+    expect(done.ok && done.untracked).toEqual(["different odd and even pages", "the note options"]);
+    expect(read(session)).toContain("header of section 1, even pages:");
+    const settings = await xml(session, "/word/settings.xml");
+    expect(settings).toContain("<w:evenAndOddHeaders/>");
+    expect(settings).toMatch(/<w:footnotePr>[\s\S]*<w:numFmt w:val="upperRoman"\/>/);
+    const converted = session.pageSetup(null, { convertNotes: "endnote" });
+    expect(converted.ok && converted.untracked).toEqual(["the notes converted"]);
+    expect((session.read({ notes: true }) as { text: string }).text).toMatch(
+      /^endnote i, in \[b1\]:$/m,
+    );
+    const same = session.pageSetup(null, { convertNotes: "endnote" });
+    expect(same.ok && same.text).toMatch(/Already so, not changed: the notes converted/);
+    for (const [setup, why] of [
+      [{ notes: { kind: "endnote", position: "pageBottom" } }, /position is docEnd or sectEnd/],
+      [{ notes: { restart: "eachSect", start: 3 } }, /restart start at 1/],
+      [{ notes: { format: "hebrew" } }, /format is one of/],
+      [{ notes: {} }, /say what to change/],
+      [{ convertNotes: "both" }, /footnote or endnote/],
+      [{ header: { variant: "odd" } }, /default, first or even/],
+      [{ footer: { side: 1 } }, /footer has no side/],
+      [{ differentFirstPage: "yes" }, /true or false/],
+    ] as const) {
+      const r = session.pageSetup(null, setup as never);
+      expect(!r.ok && r.message, JSON.stringify(setup)).toMatch(why);
+    }
+  });
+});

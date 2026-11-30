@@ -203,7 +203,7 @@ export function insertItem(
   if (context.story && item.kind !== "picture" && item.kind !== "horizontalRule")
     return refuse(
       "invalid",
-      `A header or footer holds no page or section breaks and no notes: put the ${item.kind === "footnote" || item.kind === "endnote" ? "note" : "break"} in the body.`,
+      `A header, footer or note holds no page or section breaks and no notes: put the ${item.kind === "footnote" || item.kind === "endnote" ? "note" : "break"} in the body.`,
     );
   const locked = lockedControls(context, target.pos, target.node)[0];
   if (locked)

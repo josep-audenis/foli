@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { exportDocx, importDocx } from "@folijs/docx";
+import { exportDocx, importDocx, readPackage } from "@folijs/docx";
 import { describe, expect, it } from "vitest";
 import { agentTools, openSession, type Session } from "./index.js";
 
@@ -108,5 +108,50 @@ describe("headers and footers (23.7)", () => {
     )?.handle as string;
     const mixed = session.formatParagraphs([h1, f1], { align: "center" });
     expect(mixed.ok || mixed.message).toMatch(/different stories/);
+  });
+});
+
+describe("notes (43.6)", () => {
+  const notes = (session: Session) =>
+    (session.read({ notes: true }) as { text: string }).text.split("\n");
+
+  it("reads the notes' text last, each under its number and its reference's block", async () => {
+    const { session } = await open("09-pump-test-memo.docx");
+    expect((session.read() as { text: string }).text).not.toMatch(/^\[n\d+\]/m);
+    const read = notes(session);
+    expect(read).toContain("footnote 1, in [b4]:");
+    expect(read).toContain("[n1] footnote text: [note mark] Procedure P-14, issue 3.");
+    expect(read).toContain("endnote ii, in [b10]:");
+    const block = (
+      session.read({ notes: true }) as { blocks: { handle: string; story?: object }[] }
+    ).blocks.find((b) => b.handle === "n3");
+    expect(block?.story).toMatchObject({ kind: "endnote" });
+    // With headers too: the headers first, the notes last.
+    const both = (session.read({ headers: true, notes: true }) as { text: string }).text;
+    expect(both.indexOf("[h1]")).toBeLessThan(both.indexOf("[n1]"));
+  });
+
+  it("edits a note's text with the same tools, as a tracked change Word reads", async () => {
+    const { session, pkg } = await open("09-pump-test-memo.docx");
+    notes(session);
+    const done = session.replaceText("n1", "issue 3", "issue 4");
+    expect(done.ok && done.text).toBe(
+      "[n1] footnote text, changed: [note mark] Procedure P-14, issue 4.",
+    );
+    expect(session.formatText("n1", { italic: true }, { on: "P-14" }).ok).toBe(true);
+    const out = await readPackage(await exportDocx(session.document(), pkg));
+    const footnotes = out.text("/word/footnotes.xml") ?? "";
+    expect(footnotes).toMatch(/<w:del [^>]*>(?:(?!<\/w:del>)[\s\S])*<w:delText[^>]*>[^<]*3</);
+    expect(footnotes).toMatch(/<w:ins [^>]*>(?:(?!<\/w:ins>)[\s\S])*<w:t[^>]*>[^<]*4</);
+    expect(footnotes).toContain("<w:rPrChange");
+    session.editor.commands.rejectAllChanges();
+    expect(notes(session)).toContain("[n1] footnote text: [note mark] Procedure P-14, issue 3.");
+    for (const [result, why] of [
+      [session.comment("n1", "Why?"), /comment the paragraph whose \[note\] this is/],
+      [session.insertItem("n1", { kind: "footnote", text: "x" }), /footer or note holds no/],
+    ] as const)
+      expect(result.ok || result.message).toMatch(why);
+    const tools = new Map(agentTools(session).map((t) => [t.name, t]));
+    expect(tools.get("read")?.run({ notes: true }).text).toContain("[n2] footnote text:");
   });
 });

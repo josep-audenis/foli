@@ -611,8 +611,9 @@ const NO_BORDER = { style: "none", size: 0, space: 0 };
  * The setup a tracked change records, every value it could have changed spelled out: Word finds
  * no change in what the recorded `w:sectPr` leaves out (a `w:cols` without `w:num`, checked with
  * Word 16), and rejecting it leaves what is not there (an orientation, line numbers, page
- * borders the section has now): those are written off, as Word writes them (`w:orient`
- * portrait, `w:lnNumType w:countBy="0"`, every page border `none`). One read from a file stays as
+ * borders, a different first page the section has now): those are written off, as Word writes
+ * them (`w:orient` portrait, `w:lnNumType w:countBy="0"`, every page border `none`,
+ * `w:titlePg w:val="0"`). One read from a file stays as
  * it was.
  */
 function previousSetup(previous: Json, current: Json): Json {
@@ -623,6 +624,7 @@ function previousSetup(previous: Json, current: Json): Json {
   return {
     ...previous,
     ...(current.lineNumbers && !previous.lineNumbers ? { lineNumbers: { countBy: 0 } } : {}),
+    ...(current.titlePage && !previous.titlePage ? { titlePage: false } : {}),
     ...(current.pageBorders && !previous.pageBorders
       ? {
           pageBorders: {

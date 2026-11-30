@@ -547,6 +547,7 @@ describe("sections: columns, page numbers, note properties, tracked setup", () =
       pageSize: { width: 15840, height: 12240, orientation: "landscape" },
       lineNumbers: { countBy: 1 },
       pageBorders: { offsetFrom: "page", top: { style: "single", size: 4, space: 24 } },
+      titlePage: true,
       change: { id: 3, author: "Agent", date: "2026-11-30T10:00:00Z", previous: {} },
     };
     const bytes = await exportDocx({ ...createDocument(), schemaVersion: 9, section: turned });
@@ -556,6 +557,8 @@ describe("sections: columns, page numbers, note properties, tracked setup", () =
     expect(recorded).toContain('w:orient="portrait"');
     expect(recorded).toContain('<w:lnNumType w:countBy="0"/>');
     expect(recorded).toMatch(/<w:pgBorders w:offsetFrom="text"><w:top w:val="none" w:sz="0"/);
+    // A different first page (43.6), as Word 16 records turning it on.
+    expect(recorded).toContain('<w:titlePg w:val="0"/>');
     // Read back as none: rejecting the change takes them off.
     const previous = (await importDocx(bytes)).document.section.change?.previous;
     expect(previous?.lineNumbers).toBeUndefined();

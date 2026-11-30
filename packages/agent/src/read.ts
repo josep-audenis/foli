@@ -45,8 +45,24 @@ export interface Block {
    * with what it has (`bold, 14 pt: "Total"`). The style's is not shown.
    */
   formatting?: string;
-  /** A header's or footer's block (`read` with `headers`): which story it is in. */
-  story?: { id: string; kind: "header" | "footer" };
+  /**
+   * A header's or footer's block (`read` with `headers`), or a note's (`read` with `notes`):
+   * which story it is in.
+   */
+  story?: { id: string; kind: "header" | "footer" | "footnote" | "endnote" };
+}
+
+/**
+ * @internal The handle of the paragraph holding position `pos` (in a table, the cell's), or null
+ * when none does.
+ */
+export function paragraphHandleAt(doc: Node, handles: Handles, pos: number): string | null {
+  const $pos = doc.resolve(pos);
+  for (let d = $pos.depth; d > 0; d--) {
+    const node = $pos.node(d);
+    if (node.isTextblock) return handles.at($pos.before(d), node);
+  }
+  return null;
 }
 
 type Attrs = Record<string, unknown>;
@@ -77,6 +93,8 @@ const UNSEEN = new Set([
 const STANDS_AS: Record<string, string> = {
   picture: "[picture]",
   noteReference: "[note]",
+  // The number a note starts with (43.6): its line in a read says it.
+  noteMark: "[note mark]",
   pageBreak: "[page break]",
   columnBreak: "[column break]",
 };

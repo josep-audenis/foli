@@ -48,11 +48,13 @@ Clients that are configured with a file take the same command, in the shape most
 - **`--overwrite`**: lets `save` write over existing files, the original included. Without it
   a save writes over nothing but its own earlier saves.
 - **`--review`**: adds the `review` tool, which lists the documents' tracked changes and
-  accepts or rejects them, anyone's, by id or all at once. Off by default: without it, the
+  accepts or rejects them, anyone's, by id or all at once, and lets `comment` edit or delete
+  another author's comment. Off by default: without it, the
   model's edits are proposals a person accepts or rejects in Word.
 - **`--untracked`**: lets the tools make what Word cannot track either: the page color, the
   watermark, the document's properties and settings (mirrored margins, hyphenation, default
-  tab stops). Each is listed as untracked in the tool's answer, which a review in Word will not
+  tab stops, different odd and even pages, note options), a header linked to the previous
+  section's. Each is listed as untracked in the tool's answer, which a review in Word will not
   show. Off by default: such a change is refused, and every edit is a change a person accepts
   or rejects ([ADR-0024](https://github.com/josep-audenis/foli/blob/main/docs/decisions/ADR-0024-untracked-agent-edits.md)).
 - **`--code`**: adds the `run` tool, which runs a script the model writes in a sandbox
@@ -66,19 +68,19 @@ with a handle (`[b7]`), and edits by handle:
 | Tool                              | What it does                                                      |
 | --------------------------------- | ----------------------------------------------------------------- |
 | `open`, `list_documents`, `close` | Opens a `.docx` (several at once, each with an id), lists, closes |
-| `read`                            | The body, 200 blocks at a time; with `headers`, headers, footers  |
+| `read`                            | The body, 200 blocks at a time; `headers`, `notes` read those too |
 | `replace_text`                    | Replaces text in a paragraph                                      |
 | `insert_paragraphs`               | New paragraphs before or after a block, in a style if named       |
 | `delete_block`                    | Deletes a paragraph, or a table                                   |
 | `set_style`, `list_styles`        | Puts a paragraph in a style                                       |
-| `comment`                         | A comment on a paragraph, or on text in it                        |
+| `comment`                         | Adds, lists, replies to, edits, resolves and deletes comments     |
 | `list_controls`, `fill_control`   | A template's content controls: text, lists, dates, check boxes    |
 | `update_fields`                   | Fills merge fields from data; updates dates and references        |
 | `edit_table`                      | Inserts tables; rows in and out, cells' text, style, shading      |
 | `format_text`                     | Font and Font dialog: effects, spacing, case, language, links     |
 | `format_paragraph`                | Paragraph dialog: spacing, indents, breaks, tabs, borders, lists  |
 | `insert`                          | Pictures (a file under the root), breaks, lines, footnotes        |
-| `page_setup`                      | Margins, size, columns, borders; page color, watermark untracked  |
+| `page_setup`                      | Margins, size, columns, headers; page color, notes: untracked     |
 | `save`                            | Writes a `.docx`                                                  |
 | `run` (with `--code` only)        | Runs a script the model writes over a document, in a sandbox      |
 | `review` (with `--review` only)   | Lists tracked changes; accepts or rejects them, by id or all      |
@@ -137,9 +139,8 @@ documents, as tracked changes.
   read's `(more: …)` line then names the first block cut away.
 - `null` for an argument that may be left out counts as leaving it out. A save the system
   refuses (the file open in Word, a folder not writable) says so.
-- Headers and footers are read with `read`'s `headers` and edited with the same tools (no
-  comments, breaks or notes there); the text of notes is not read (`update_fields` updates
-  their fields).
+- Headers and footers are read with `read`'s `headers`, notes' text with its `notes`, and
+  edited with the same tools (no comments, breaks or notes there).
 - No pages: `update_fields` leaves page numbers as they are, and a table of contents too
   unless asked (`contents`), when its page numbers come back empty until Word updates it.
 - One client, over stdin and stdout. No network transport.

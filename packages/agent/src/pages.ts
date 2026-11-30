@@ -6,26 +6,35 @@
 import {
   autoHyphenation,
   type Command,
+  convertNotes,
   type DocumentPropertiesJSON,
   defaultTabStop,
   documentProperties,
   documentSections,
+  ensureStory,
   type LineNumbersJSON,
   mirrorMargins,
+  type NotePropertiesJSON,
+  noteNumbers,
   pageColorOf,
   removeSectionBreak,
   type SectionJSON,
   type SectionSetup,
+  type StorySide,
   setAutoHyphenation,
   setDefaultTabStop,
+  setDifferentEvenPages,
   setDocumentProperties,
   setMirrorMargins,
+  setNoteProperties,
   setPageColor,
   setSectionSetup,
+  setStoryLinked,
   setWatermark,
   type WatermarkJSON,
   watermarkOf,
 } from "@folijs/core";
+import { wordContext } from "@folijs/core/internal";
 import { base64, imageInfo } from "./inserts.js";
 import { type Changed, type Context, changed, resolve } from "./operations.js";
 import { type Result, refuse } from "./result.js";
@@ -82,6 +91,28 @@ export interface PageSetup {
   } | null;
   /** Removes the section break that ends the section (in the last section, the one before it). */
   removeBreak?: boolean;
+  /**
+   * A header added where the section shows none (empty: the text tools fill it), or, with
+   * `linked`, the section's linked to the previous section's (true, untracked: Word drops the
+   * section's own without a revision) or made its own copy (false).
+   */
+  header?: StorySetup;
+  /** As `header`, a footer. */
+  footer?: StorySetup;
+  /** The section's own first-page header and footer, tracked (`w:titlePg`). */
+  differentFirstPage?: boolean;
+  /** The document's, untracked: even pages' own headers and footers. */
+  differentOddEven?: boolean;
+  /** The document's, untracked: how footnotes (or endnotes) are placed and numbered. */
+  notes?: {
+    kind?: "footnote" | "endnote";
+    position?: "pageBottom" | "beneathText" | "sectEnd" | "docEnd";
+    format?: "decimal" | "lowerLetter" | "upperLetter" | "lowerRoman" | "upperRoman" | "chicago";
+    start?: number;
+    restart?: "continuous" | "eachSect" | "eachPage";
+  };
+  /** The document's, untracked: every footnote made an endnote ("endnote"), or back. */
+  convertNotes?: "footnote" | "endnote";
   /** The document's, untracked (ADR-0024): mirrored margins. */
   mirrorMargins?: boolean;
   /** The document's, untracked: automatic hyphenation. */
@@ -101,6 +132,12 @@ export interface PageSetup {
     comments?: string | null;
     category?: string | null;
   };
+}
+
+export interface StorySetup {
+  /** Which: the default one, the first page's or the even pages'. Default: the default one. */
+  variant?: "default" | "first" | "even";
+  linked?: boolean;
 }
 
 export type WatermarkSetup =
@@ -134,6 +171,9 @@ const UNTRACKED = {
   pageColor: "the page color",
   watermark: "the watermark",
   properties: "the document's properties",
+  differentOddEven: "different odd and even pages",
+  notes: "the note options",
+  convertNotes: "the notes converted",
 } as const;
 const SECTION = [
   "margins",
@@ -143,7 +183,19 @@ const SECTION = [
   "start",
   "lineNumbers",
   "pageBorders",
+  "differentFirstPage",
 ] as const;
+const VARIANTS = ["default", "first", "even"] as const;
+/** The Note Options dialog's number formats. */
+const NOTE_FORMATS = [
+  "decimal",
+  "lowerLetter",
+  "upperLetter",
+  "lowerRoman",
+  "upperRoman",
+  "chicago",
+] as const;
+const NOTE_POSITIONS = { footnote: ["pageBottom", "beneathText"], endnote: ["docEnd", "sectEnd"] };
 
 const twips = (points: number) => Math.round(points * 20);
 const length = (v: unknown, most: number) => typeof v === "number" && v >= 0 && v <= most;
@@ -306,7 +358,72 @@ function sectionChange(current: SectionJSON, setup: PageSetup): SectionSetup | s
       };
     }
   }
+  if (setup.differentFirstPage !== undefined) {
+    if (typeof setup.differentFirstPage !== "boolean")
+      return "differentFirstPage is true or false.";
+    out.titlePage = setup.differentFirstPage ? true : undefined;
+  }
   return out;
+}
+
+/** A header's or footer's setup checked, or why not. */
+function storySetup(
+  side: string,
+  given: unknown,
+): (Required<Pick<StorySetup, "variant">> & StorySetup) | string {
+  const g = given as StorySetup | null;
+  if (!g || typeof g !== "object" || Array.isArray(g))
+    return `${side} is an object: { variant?, linked? }.`;
+  const extra = Object.keys(g).find((k) => k !== "variant" && k !== "linked");
+  if (extra) return `${side} has no ${extra}.`;
+  if (g.variant !== undefined && !(VARIANTS as readonly string[]).includes(g.variant))
+    return `${side} variant is default, first or even.`;
+  if (g.linked !== undefined && typeof g.linked !== "boolean")
+    return `${side} linked is true or false.`;
+  return { ...g, variant: g.variant ?? "default" };
+}
+
+/** The note options checked, as core takes them, or why not. */
+function noteSetup(
+  given: unknown,
+): { kind: "footnote" | "endnote"; changes: NotePropertiesJSON } | string {
+  const n = given as NonNullable<PageSetup["notes"]> | null;
+  if (!n || typeof n !== "object" || Array.isArray(n))
+    return "notes is an object: { kind?, position?, format?, start?, restart? }.";
+  const extra = Object.keys(n).find(
+    (k) => !["kind", "position", "format", "start", "restart"].includes(k),
+  );
+  if (extra) return `notes has no ${extra}.`;
+  const kind = n.kind ?? "footnote";
+  if (kind !== "footnote" && kind !== "endnote") return "notes kind is footnote or endnote.";
+  const changes: NotePropertiesJSON = {};
+  if (n.position !== undefined) {
+    if (!NOTE_POSITIONS[kind].includes(n.position))
+      return `An ${kind === "footnote" ? "footnote's" : "endnote's"} position is ${NOTE_POSITIONS[kind].join(" or ")}.`;
+    changes.position = n.position;
+  }
+  if (n.format !== undefined) {
+    if (!(NOTE_FORMATS as readonly string[]).includes(n.format))
+      return `notes format is one of ${NOTE_FORMATS.join(", ")}.`;
+    changes.format = n.format;
+  }
+  if (n.restart !== undefined) {
+    const restarts =
+      kind === "footnote" ? ["continuous", "eachSect", "eachPage"] : ["continuous", "eachSect"];
+    if (!restarts.includes(n.restart)) return `notes restart is ${restarts.join(", ")}.`;
+    changes.restart = n.restart;
+  }
+  if (n.start !== undefined) {
+    if (!Number.isInteger(n.start) || n.start < 1 || n.start > 16_383)
+      return "notes start is a whole number, 1 to 16383.";
+    // Word's rule: numbers that restart start at 1.
+    if ((n.restart ?? "continuous") !== "continuous" && n.start !== 1)
+      return "Numbers that restart start at 1, as in Word.";
+    changes.start = n.start;
+  }
+  if (!Object.keys(changes).length)
+    return "notes: say what to change (position, format, start, restart).";
+  return { kind, changes };
 }
 
 /** The section a block of the body is in, by its place among the document's sections. */
@@ -400,16 +517,31 @@ export function pageSetup(
   setup: PageSetup,
 ): Result<Changed> {
   if (!setup || typeof setup !== "object") return refuse("invalid", "setup is an object.");
-  const known = new Set<string>([...SECTION, "removeBreak", ...Object.keys(UNTRACKED)]);
+  const known = new Set<string>([
+    ...SECTION,
+    "removeBreak",
+    "header",
+    "footer",
+    ...Object.keys(UNTRACKED),
+  ]);
   const unknown = Object.keys(setup).find((k) => !known.has(k));
   if (unknown) return refuse("invalid", `page setup has no ${unknown}.`);
   const { editor } = context;
+  const stories: [StorySide, Required<Pick<StorySetup, "variant">> & StorySetup][] = [];
+  for (const side of ["header", "footer"] as const) {
+    if (setup[side] === undefined) continue;
+    const checked = storySetup(side, setup[side]);
+    if (typeof checked === "string") return refuse("invalid", checked);
+    stories.push([side, checked]);
+  }
   const asked = Object.keys(UNTRACKED).filter((k) => setup[k as keyof PageSetup] !== undefined);
-  const untracked = asked.map((k) => UNTRACKED[k as keyof typeof UNTRACKED]);
+  const untracked: string[] = asked.map((k) => UNTRACKED[k as keyof typeof UNTRACKED]);
+  for (const [side, s] of stories)
+    if (s.linked === true) untracked.push(`the ${side} linked to the previous section's`);
   if (untracked.length && !context.untracked) return untrackedRefusal(untracked);
   const section = SECTION.filter((k) => setup[k] !== undefined);
-  if (!section.length && !asked.length && !setup.removeBreak)
-    return refuse("invalid", "Say what to change: margins, size, pageColor…");
+  if (!section.length && !asked.length && !stories.length && !setup.removeBreak)
+    return refuse("invalid", "Say what to change: margins, size, header, pageColor…");
 
   // The sections: the block's, or every one.
   let indexes: number[];
@@ -468,6 +600,52 @@ export function pageSetup(
     if (!editor.run(removeSectionBreak))
       return refuse("refused", "The section break could not be removed. Nothing was changed.");
     said.push("Section break removed, as a tracked deletion of its paragraph mark.");
+  }
+
+  // Headers and footers: one added where none shows, or linked, as the Header & Footer tab does.
+  const made: string[] = [];
+  const at = handle === null || handle === undefined ? null : (indexes[0] as number);
+  for (const [side, { variant, linked }] of stories) {
+    const which = `${variant === "default" ? "" : `${variant === "first" ? "first page" : "even pages"} `}${side}`;
+    if (linked !== undefined) {
+      if (at === null || at < 1)
+        return refuse(
+          "invalid",
+          `${side} linked needs the handle of a block in a section after the first: the first has no previous one.`,
+        );
+      const command = setStoryLinked(side, variant, linked, at);
+      const done = linked ? runUntracked(context, command) : editor.run(command);
+      if (linked && done) made.push(`the ${which} of section ${at + 1} linked to the previous`);
+      else
+        said.push(
+          done
+            ? `The ${which} of section ${at + 1} is its own now, a copy of the previous section's: edit it apart.`
+            : `The ${which} of section ${at + 1} is ${linked ? "linked" : "its own"} already.`,
+        );
+      continue;
+    }
+    const index = at ?? 0;
+    const shown = () => {
+      if (variant === "first")
+        return documentSections(editor.state)[index]?.setup.titlePage === true;
+      if (variant === "even")
+        return (
+          setup.differentOddEven === true ||
+          (setup.differentOddEven === undefined &&
+            wordContext(editor.state)?.envelope.settings?.evenAndOddHeaders === true)
+        );
+      return true;
+    };
+    if (!shown())
+      return refuse(
+        "invalid",
+        `A ${which} shows only with ${variant === "first" ? "differentFirstPage" : "differentOddEven"}: turn it on in the same call.`,
+      );
+    said.push(
+      editor.run(ensureStory(side, variant, index))
+        ? `A ${which} added, empty: read with headers gives its handle, which the text tools fill (tracked).`
+        : `The section shows a ${which} already: read with headers gives its handle.`,
+    );
   }
 
   // The document's settings, each a command run untracked.
@@ -561,7 +739,35 @@ export function pageSetup(
       },
     ]);
   }
-  const made: string[] = [];
+  if (setup.differentOddEven !== undefined) {
+    if (typeof setup.differentOddEven !== "boolean")
+      return refuse("invalid", "differentOddEven is true or false.");
+    const on = setup.differentOddEven;
+    commands.push([
+      UNTRACKED.differentOddEven,
+      setDifferentEvenPages(on),
+      () => (wordContext(editor.state)?.envelope.settings?.evenAndOddHeaders === true) === on,
+    ]);
+  }
+  if (setup.notes !== undefined) {
+    const notes = noteSetup(setup.notes);
+    if (typeof notes === "string") return refuse("invalid", notes);
+    commands.push([UNTRACKED.notes, setNoteProperties(notes.kind, notes.changes), () => false]);
+  }
+  if (setup.convertNotes !== undefined) {
+    const to = setup.convertNotes;
+    if (to !== "footnote" && to !== "endnote")
+      return refuse("invalid", "convertNotes is footnote or endnote: what every note becomes.");
+    commands.push([
+      UNTRACKED.convertNotes,
+      convertNotes(to),
+      // None of the other kind: nothing to convert.
+      () => {
+        const envelope = wordContext(editor.state)?.envelope;
+        return !envelope || noteNumbers(editor.state.doc, envelope).every((n) => n.kind === to);
+      },
+    ]);
+  }
   const same: string[] = [];
   for (const [what, command, current] of commands) {
     if (runUntracked(context, command)) made.push(what);
