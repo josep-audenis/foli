@@ -1257,6 +1257,14 @@ export interface RenderDocumentOptions {
      * else as their `.docx` text. Give the same array the document was read with.
      */
     extensions?: readonly Extension[];
+    /**
+     * The language (`en-US`) of text the document gives none (no `w:lang` in its defaults, styles
+     * or runs, as `createDocument`'s), for the browser's hyphenation and spelling and a screen
+     * reader: written as `container`'s `lang` while the pages are shown, unless `container` has
+     * one. The document's default language (its defaults' `w:lang`) comes first. Left out, such
+     * text is in the web page's language (its `<html lang>`), as in the editor.
+     */
+    lang?: string;
 }
 /**
  * Lays a v3 document out on pages inside `container`: every section's page setup, its columns

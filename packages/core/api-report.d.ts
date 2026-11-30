@@ -47,7 +47,8 @@ import { type ExportResult, type HtmlExportOptions } from "./walk.js";
  * their alignment, lists (`ul`, `ol` with their start and letter or roman type), tables (header
  * rows, merged cells), links and bookmarks, bold, italic, underline, strikethrough, superscript,
  * subscript and highlight, line breaks, pictures (`picture` gives their URLs),
- * footnotes and endnotes after the text, and comments and tracked changes as `options` asks.
+ * footnotes and endnotes after the text, comments and tracked changes as `options` asks, and
+ * languages (`lang`: the document's on `html`, a paragraph's or run's own where it differs).
  * `dropped` lists what the document held that the page cannot. No DOM.
  */
 export declare function exportHtml(document: FoliDocument, options?: HtmlExportOptions): ExportResult;
@@ -174,7 +175,7 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
-export { textScript } from "./state/wordformat.js";
+export { htmlLang } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 export { checkProperties } from "./v3/document.js";
@@ -4070,10 +4071,13 @@ export declare function runPositionAt(state: EditorState): number | null;
 /** The `lang` attribute a language is written in: Latin text's, East Asian or complex script's. */
 export declare function languageScript(tag: string): "value" | "eastAsia" | "bidi";
 /**
- * The script of `text` whose letters are all of one (`scriptOf`); Latin's for mixed text or
- * none. The view's `lang` for a run (42.8), through `@folijs/core/internal`.
+ * The `lang` (HTML's) a run's `text` is in: its `w:lang` for the text's script (`textScript`),
+ * else Latin text's, when a BCP 47 tag (not `x-none` or an older file's hexadecimal LCID); the
+ * view's (42.8) and the HTML export's (42.7), through `@folijs/core/internal`.
+ * shortcut: mixed-script text takes the Latin language (no span per character); split runs by
+ * script if a screen reader or spell-checker needs it.
  */
-export declare function textScript(text: string): "value" | "eastAsia" | "bidi";
+export declare function htmlLang(lang: RunFormat["lang"], text?: string): string | null;
 /**
  * Marks the selected text (or the text typed next) as written in `tag`: Word's Set Proofing
  * Language. The tag goes where Word writes it for its script (`w:val` for Latin text,

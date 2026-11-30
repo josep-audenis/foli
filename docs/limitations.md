@@ -887,8 +887,8 @@ Details in the [package README](../packages/docx/README.md).
   is read from the letter alone: a run's `w:hint` (kept, not followed: `eastAsia` does not send
   shared letters to the East Asian slot) and `w:rtl`/`w:cs` (not modeled) are not. The
   editor's `lang` for text mixing scripts in one run (formatted alike) is Latin text's: a run
-  wholly East Asian or complex script says its own (42.8). HTML and Markdown export write no
-  `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted
+  wholly East Asian or complex script says its own (42.8); so does HTML export's (42.7).
+  Markdown export writes no `lang` (CommonMark without raw HTML has no place for it). `countWords` counts no text boxes (they are opaque). A large selection is counted
   again at each move.
 - Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
   grammar, no custom dictionary of the document. Chromium checks text in the languages the user
@@ -901,12 +901,11 @@ Details in the [package README](../packages/docx/README.md).
   where the browser has no dictionary for the language (Chromium on Windows: Catalan, Polish…),
   nothing is hyphenated. Text with no language (no `w:lang` in its defaults, styles or runs, as
   `createDocument`'s) is hyphenated in the page's own `lang` in the editor (an app's
-  `<html lang="en">`) but not in `exportPdf`, whose page names none: there its pages can differ
-  from the editor's. Word's Manual hyphenation and Hyphenation Options (`w:hyphenationZone`,
+  `<html lang="en">`) and in `exportPdf` in its `lang` option, else in the exporting browser's
+  `navigator.language` (42.7): when the two differ, its pages can differ from the editor's. Word's Manual hyphenation and Hyphenation Options (`w:hyphenationZone`,
   `w:consecutiveHyphenLimit`, `w:doNotHyphenateCaps`, kept as the file has them) are not offered.
   A paragraph's Don't hyphenate (`w:suppressAutoHyphens`, 42.3) is followed by CSS `hyphens:
   manual`: an optional hyphen in it still breaks a line.
-  Headers, footers and notes are not hyphenated in the read-only pages.
 - AutoFormat As You Type (38.5, `autoFormat()`) does the rules in [keyboard.md](keyboard.md)
   only: no ordinals (1st), fractions (1/2), hyperlinks from typed addresses, bold and italic from
   `*` and `_`, automatic numbered styles or tables from `+---+`, and none of Word's AutoCorrect

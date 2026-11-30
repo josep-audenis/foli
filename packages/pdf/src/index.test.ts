@@ -45,6 +45,8 @@ describe("exportPdf", () => {
     const input = calls[2]?.arg as RenderInput;
     expect(input.review).toBe("markup");
     expect(input.styles).toBe("");
+    // The page's own language (`navigator.language`) for text with none, unless given (42.7).
+    expect(input.lang).toBeUndefined();
     expect(input.document.schemaVersion).toBe(5);
     expect(calls[3]?.arg).toEqual({
       preferCSSPageSize: true,

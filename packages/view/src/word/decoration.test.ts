@@ -79,6 +79,105 @@ describe("renderDocument", () => {
     expect(plain.style.background).toContain("rgb(255, 255, 255)");
     expect(plain.querySelector(`[${PAGE_BORDERS_ATTR}]`)).toBeNull();
   });
+
+  it("hyphenates headers, footers and notes with the body; Don't hyphenate stays (42.7)", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    cleanup.push(() => container.remove());
+    // jsdom measures no lines (the notes' layout asks a range for them).
+    const range = Range.prototype as { getClientRects?: (() => unknown) | undefined };
+    const had = range.getClientRects;
+    range.getClientRects ??= () => [];
+    cleanup.push(() => {
+      range.getClientRects = had;
+    });
+    const story = (kind: "header" | "footer" | "footnote", text: string) => ({
+      kind,
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              ...(kind === "footnote" ? [{ type: "noteMark" }] : []),
+              { type: "text", text },
+            ],
+          },
+        ],
+      },
+    });
+    const hyphenated = (on: boolean): FoliDocument => {
+      const doc = createDocument({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Body" },
+              { type: "noteReference", attrs: { story: "footnote:1" } },
+            ],
+          },
+          {
+            type: "paragraph",
+            attrs: { suppressAutoHyphens: true },
+            content: [{ type: "text", text: "Kept" }],
+          },
+        ],
+      });
+      return {
+        ...doc,
+        schemaVersion: 17,
+        settings: { ...doc.settings, autoHyphenation: on },
+        section: { ...doc.section, headers: { default: "rIdH" }, footers: { default: "rIdF" } },
+        stories: {
+          rIdH: story("header", "Header"),
+          rIdF: story("footer", "Footer"),
+          "footnote:1": story("footnote", "Note"),
+        },
+      };
+    };
+    const hyphensOf = (text: string) => {
+      let element: HTMLElement | null =
+        [...container.querySelectorAll("p")].find((p) => p.textContent?.includes(text)) ?? null;
+      // `hyphens` is inherited: the nearest element that sets it.
+      while (element && !element.style.getPropertyValue("hyphens")) element = element.parentElement;
+      return element?.style.getPropertyValue("hyphens") ?? "";
+    };
+    const on = renderDocument(hyphenated(true), container);
+    for (const text of ["Body", "Header", "Footer", "Note"])
+      expect(hyphensOf(text), text).toBe("auto");
+    expect(hyphensOf("Kept")).toBe("manual");
+    on.destroy();
+    renderDocument(hyphenated(false), container);
+    for (const text of ["Body", "Header", "Footer", "Note"]) expect(hyphensOf(text), text).toBe("");
+  });
+
+  it("names the language of text with none on its container: the document's, else the option's", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    cleanup.push(() => container.remove());
+    const pages = renderDocument(createDocument(), container, { lang: "de-DE" });
+    expect(container.lang).toBe("de-DE");
+    pages.destroy();
+    expect(container.hasAttribute("lang")).toBe(false);
+    const english = createDocument();
+    english.defaults.run = [{ type: "lang", attrs: { value: "en-GB" } }];
+    renderDocument(english, container, { lang: "de-DE" });
+    expect(container.lang).toBe("en-GB");
+    // The app's own language for the container stays.
+    const own = document.createElement("div");
+    own.lang = "ca";
+    document.body.append(own);
+    cleanup.push(() => own.remove());
+    renderDocument(english, own, { lang: "de-DE" }).destroy();
+    expect(own.lang).toBe("ca");
+    // Left out, nothing: the web page's language.
+    const plain = document.createElement("div");
+    document.body.append(plain);
+    cleanup.push(() => plain.remove());
+    renderDocument(createDocument(), plain);
+    expect(plain.hasAttribute("lang")).toBe(false);
+  });
 });
 
 describe("EditorView", () => {
