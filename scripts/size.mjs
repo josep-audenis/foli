@@ -232,6 +232,9 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * and SmartArt that React carries, with the graphic's Format tab; room for Phase 41's examples.
  * `@folijs/pdf` raised in 42.3 (24.2 kB; 25.0 allowed): core's schema it carries has schema 17's
  * `position` mark, settings and their adoption from what an earlier release kept.
+ * Pdf, agent and collab raised in 42.12 (25.1, 116.6 and 80.3 kB; 26.0, 118.0 and 82.0 allowed):
+ * core's shape gradients and shadows they carry (the shadow's check, reader and adoption, Word's
+ * gradient variations).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
@@ -239,9 +242,9 @@ const BUNDLES = [
   { name: "@folijs/react", entry: dist("react"), budget: 331_776 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
-  { name: "@folijs/pdf", entry: dist("pdf"), budget: 25_600 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 82_000 },
+  { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 120_832 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {

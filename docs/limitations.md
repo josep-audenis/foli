@@ -352,8 +352,13 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   The agent reads a box's paragraph without the box's text.
 - Shapes (Phase 34, ADR-0017) are read from Word's DrawingML (`wps:wsp`) with their geometry,
   turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as plain colors and
-  widths. Effects (shadows, glow, soft edges, reflections, 3-D) are kept in the file, not drawn;
-  a custom dash is drawn solid (and kept in the file while the line's dash is not changed).
+  widths. A shape's own outer shadow (42.12: `a:outerShdw` in its `a:effectLst`, its color an
+  RGB, black, white, system or plain theme color at any opacity) is drawn, sized and offset
+  as Word's, not turned with the shape whatever its `rotWithShape` says; a skewed (perspective)
+  shadow, a shadow color with a tint or shade, a shadow its style gives (`a:effectRef`) and the
+  other effects (inner and preset shadows, glow, soft edges, reflections, 3-D) are kept in the
+  file, not drawn. A shadow written by Foli is an RGB color with its opacity, not the file's
+  theme or preset color; the effects around it stay. A custom dash is drawn solid (and kept in the file while the line's dash is not changed).
   Colors are read without their transparency, saturation or hue changes (`alpha`, `satMod`,
   `hueMod`): a semi-transparent fill is drawn opaque, the Office theme's gradients slightly off.
   A line that came from the theme's style, once changed, is written without the theme's corner
@@ -377,9 +382,15 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   (Word records none of them). Adjustment handles have no keyboard way; turning has the Layout
   dialog's Size tab. Shape Format (34.5) offers Word's first two rows of shape styles (Colored
   Outline, Colored Fill) for the theme's dark color and six accents, plain fill and outline colors,
-  Word's line weights and dashes, and arrows for lines; gradients, pictures, textures, patterns,
-  effects (shadow, glow, 3-D), WordArt styles and the Format Shape pane are not offered (a
-  file's gradient is kept until another fill is chosen). A style's text color is written into
+  Word's line weights and dashes, arrows for lines, and (42.12) Shape Fill ▸ Gradient's No
+  Gradient and its light and dark variations of the shape's color (the eight linear directions
+  and From Center, written as RGB stops, not Word's tints of a theme color) and Shape Effects ▸
+  Shadow's No Shadow and nine Outer presets. A gradient's other presets, More Gradients, pictures,
+  textures, patterns, the Inner and Perspective shadows, Shadow Options, the other effects (glow,
+  soft edges, reflection, bevel, 3-D rotation), WordArt styles and the Format Shape pane are not
+  offered (a file's gradient is kept until another fill is chosen). The gradient's light and dark
+  variations are taken from the shape's fill, which for a gradient read from a file is its first
+  stop. A text box takes no gradient or shadow from the ribbon. A style's text color is written into
   the shape's style (`a:fontRef`) as a plain color, the theme link lost; a shape without text
   reads none, so a style chosen for it writes its color at each save.
   Insert ▸ Shapes (34.3) offers the shapes Foli draws (Word's

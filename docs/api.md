@@ -1369,14 +1369,21 @@ moves it by (`step`, Word's 0.08"; `fine`, a pixel with Ctrl); `setShapeAdjust(p
 sets adjust values; `addShapeText(pos)` gives a shape a story (centered, in white), as typing on
 a selected shape does; `setObjectSize(pos, width, height, rotation)` turns it. One undo step
 each; moving and adjusting are refused while tracking.
-Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor? })` sets a shape's or text
+Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor?, gradient?, shadow? })` sets a shape's or text
 box's fill (RRGGBB or null; a gradient goes), line (null for none, else what changes of it:
 `color`, `width`, `dash`, `head`, `tail`, each null to remove; a text box's has a color and a width
 only) and a shape's text color (null: as the file has it), one undo step, refused while
-tracking. `toolbarItems` has
+tracking. A shape also takes `gradient` (a `ShapeGradient`: `stops`, each `position` 0 to 100 000
+and `color`, with `angle` or `path`; null for its color alone) and `shadow` (a `ShapeShadow`:
+`color`, `alpha`, `blur`, `distance`, `direction`, `align`, `scaleX`, `scaleY`; null for none)
+(42.12). `gradientVariation(color, "light" | "dark", angle)` is Word's Shape Fill ▸ Gradient
+variation of a color, linear at `angle` (60 000ths of a degree) or, null, From Center.
+`toolbarItems` has
 `shapeStyles` (Colored Outline and Colored Fill for the theme's dark and six accents),
-`shapeFill`, `shapeOutline`, `outlineWeight`, `outlineDashes` and `outlineArrows`, in the Shape
-Format tab with Insert Shapes, Arrange and Size.
+`shapeFill`, `shapeGradient` (No Gradient, Light and Dark Variations), `shapeOutline`,
+`outlineWeight`, `outlineDashes`, `outlineArrows` and `shapeEffects` (No Shadow and the nine
+Outer shadows), in the Shape Format tab with Insert Shapes, Arrange and Size. A built-in action
+menu's entries may carry a `heading` (Light Variations), shown over the first of its part.
 
 Layout Options (33.4) for a picture or text box: `selectedObject(state)` gives the selected one
 and its position; `objectWrap(node)` (`inline`, `square`, `tight`, `through`, `topAndBottom`,

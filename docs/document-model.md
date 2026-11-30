@@ -241,10 +241,16 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   `head` and `tail`: `type` triangle, stealth, diamond, oval or arrow, `width` and `length` sm, med
   or lg; null none), `story` (its text, a story of kind `textBox` numbered with the text boxes;
   null none), `inset`, `verticalAlign`, `autoFit` (as a text box's), `textColor` (its style's
-  font color), `alt`, `title`, `decorative`, and `ext`, the run content it was read from. A
-  theme's style is read as plain colors and widths; effects stay in `ext`. Shapes are in the
+  font color), `alt`, `title`, `decorative`, `shadow` (v17, 42.12: its own outer shadow,
+  `a:outerShdw`: `color` RRGGBB, `alpha` opacity in 1000ths of a percent, `blur` and `distance`
+  in EMU, `direction` in 60 000ths of a degree, `align` DrawingML's `tl`…`br` (left out: `b`),
+  `scaleX`, `scaleY` in 1000ths of a percent; null none), and `ext`, the run content it was read
+  from. A theme's style is read as plain colors and widths; other effects stay in `ext`. Saved
+  by a release before 42.12, a shape's shadow is only in its `ext`: `parseDocument` adopts it,
+  and a shape whose `ext` holds a shadow is saved as 17 (its shadow taken off stays off). Shapes are in the
   body, headers and footers only. Export writes a changed shape's transform, geometry, fill and
-  line into its DrawingML in place (the VML copy then left out); an unchanged one as it was.
+  line (and shadow, into its `a:effectLst`, its other effects kept) into its DrawingML in place
+  (the VML copy then left out); an unchanged one as it was.
 - **Theme tints** (v13, ADR-0019): a border has `themeTint` and `themeShade` beside its
   `themeColor`, a shading `themeFillTint` and `themeFillShade` beside its `themeFill` (hex bytes as
   Word writes them, "99"); `color` and `fill` stay the colors they give in the theme. Saved by a
@@ -614,8 +620,8 @@ or less holding one is refused. From Phase 34 a shape (a `shape` node) needs 11,
 that says 10 or less holding one is refused; from Phase 35 an equation needs 12, from Phase 36 a
 theme tint or shade 13, from Phase 37 the document's properties (`properties`) 14, from Phase
 38 a language or do-not-check mark 15, from Phase 40 a chart or SmartArt (`graphic`) 16, and
-from Phase 42 Don't hyphenate, a run's `position`, a paragraph mark's tracked `move`,
-`settings.defaultTabStop` or `settings.mirrorMargins` 17, each refused in a document that says less.
+from Phase 42 Don't hyphenate, a run's `position`, a paragraph mark's tracked `move`, a shape's
+`shadow`, `settings.defaultTabStop` or `settings.mirrorMargins` 17, each refused in a document that says less.
 
 0.1.0 reads only version 1: it rejects documents saved by 0.2.0 ("Unsupported schemaVersion: 2").
 0.2.0 reads versions 1 and 2: it rejects documents saved by 0.3.0.

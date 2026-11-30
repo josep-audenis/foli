@@ -108,6 +108,22 @@ export function fillXml(attrs: Json, a: string): string {
   return attrs.fill ? solid(attrs.fill, a) : `<${a}:noFill/>`;
 }
 
+/**
+ * A shape's outer shadow (`a:outerShdw`, 42.12), not turned with the shape (Word's presets').
+ * @internal
+ */
+export function shadowXml(shadow: Json, a: string): string {
+  const attr = (name: string, value: unknown) =>
+    typeof value === "number" || typeof value === "string" ? ` ${name}="${q(value)}"` : "";
+  const alpha = typeof shadow.alpha === "number" ? `<${a}:alpha val="${shadow.alpha}"/>` : "";
+  return (
+    `<${a}:outerShdw${attr("blurRad", shadow.blur)}${attr("dist", shadow.distance)}` +
+    `${attr("dir", shadow.direction)}${attr("sx", shadow.scaleX)}${attr("sy", shadow.scaleY)}` +
+    `${attr("algn", shadow.align)} rotWithShape="0"><${a}:srgbClr val="${q(shadow.color)}">` +
+    `${alpha}</${a}:srgbClr></${a}:outerShdw>`
+  );
+}
+
 const JOINS = new Set(["round", "bevel", "miter"]);
 
 /**
@@ -215,7 +231,8 @@ export function freshShapeXml(attrs: Json, inner: string | undefined, media: Med
     `<w:drawing>${open}<wp:docPr id="${id}" name="${name} ${id}"${alt}${title}/>` +
     `<wp:cNvGraphicFramePr/><a:graphic xmlns:a="${A}"><a:graphicData uri="${WPS}"><wps:wsp xmlns:wps="${WPS}">` +
     `${connector ? "<wps:cNvCnPr/>" : "<wps:cNvSpPr/>"}<wps:spPr>${xfrmXml(attrs, "a")}${geometryXml(attrs, "a")}` +
-    `${fillXml(attrs, "a")}${lnXml(attrs.outline as Json | null | undefined, "a")}</wps:spPr>` +
+    `${fillXml(attrs, "a")}${lnXml(attrs.outline as Json | null | undefined, "a")}` +
+    `${attrs.shadow ? `<a:effectLst>${shadowXml(attrs.shadow as Json, "a")}</a:effectLst>` : ""}</wps:spPr>` +
     `${text && typeof attrs.textColor === "string" ? styleXml(attrs.textColor, "wps", "a") : ""}` +
     `${text ? `<wps:txbx><w:txbxContent>${inner}</w:txbxContent></wps:txbx>` : ""}` +
     `<wps:bodyPr rot="0" vert="horz" wrap="square" lIns="${inset.left}" tIns="${inset.top}" ` +

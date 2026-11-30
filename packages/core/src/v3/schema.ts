@@ -570,6 +570,26 @@ const checkGradient: Check = shape(
   ["stops"],
 );
 
+/**
+ * A shape's outer shadow (`a:outerShdw`, schema 17, 42.12): its color and opacity (`alpha`, in
+ * 1000ths of a percent; missing: opaque), `blur` radius and `distance` in EMU, `direction`
+ * (60 000ths of a degree, clockwise from the right), the point it is aligned to (`align`,
+ * DrawingML's `tl`…`br`; missing: `b`) and its size (`scaleX`, `scaleY`, 1000ths of a percent).
+ */
+const checkShadow: Check = shape(
+  {
+    color,
+    alpha: int(0, 100_000),
+    blur: emu,
+    distance: emu,
+    direction: rotation,
+    align: oneOf(["tl", "t", "tr", "l", "ctr", "r", "bl", "b", "br"]),
+    scaleX: int(-10_000_000, 10_000_000),
+    scaleY: int(-10_000_000, 10_000_000),
+  },
+  ["color"],
+);
+
 const cropSide = int(-1_000_000, 99_999);
 const cropShape = shape(
   { left: cropSide, top: cropSide, right: cropSide, bottom: cropSide },
@@ -1184,8 +1204,9 @@ export const schema = new Schema({
      * picture is. `geometry` is DrawingML's preset (`a:prstGeom/@prst`: `rect`, `ellipse`,
      * `rightArrow`…) with its `adjust` values, or `custom` with `custom`'s paths; its size,
      * `float` and `rotation` are a picture's, `flipH`/`flipV` mirror it. `fill` (RRGGBB, null for
-     * none) or `gradient`, and `outline` (null for none) are what it is drawn with, a theme's
-     * style resolved; effects (shadows, glow, 3-D) stay in `ext`, the run content it was read
+     * none) or `gradient`, `outline` (null for none) and its own outer `shadow` (schema 17) are
+     * what it is drawn with, a theme's style resolved; other effects (glow, soft edges, 3-D, a
+     * style's shadow) stay in `ext`, the run content it was read
      * from (`mc:AlternateContent` or `w:drawing`). Text in it is the envelope's `stories[story]`
      * (kind `textBox`, as a text box's), drawn with `inset`, `verticalAlign`, `autoFit` and
      * `textColor` (the style's font color) inside the geometry's text rectangle.
@@ -1213,6 +1234,8 @@ export const schema = new Schema({
          * missing: solid), its ends (arrows); null for no line.
          */
         outline: nullableAttr(checkOutline),
+        /** Its outer shadow (`a:effectLst/a:outerShdw`, schema 17); null for none. */
+        shadow: nullableAttr(checkShadow),
         /** Its text (`wps:txbx`): a story of kind `textBox`; null for none. */
         story: nullableAttr(text()),
         inset: nullableAttr(shape({ left: emu, top: emu, right: emu, bottom: emu })),

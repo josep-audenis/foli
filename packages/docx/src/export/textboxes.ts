@@ -23,6 +23,7 @@ import {
   freshShapeXml,
   geometryXml,
   lnXml,
+  shadowXml,
   solid,
   textColorEdits,
   xfrmXml,
@@ -72,6 +73,7 @@ const SHAPE_LOOK = [
   "flipH",
   "flipV",
   "gradient",
+  "shadow",
   "textColor",
 ];
 const look = (attrs: Json, keys = LOOK) =>
@@ -127,8 +129,7 @@ export function textBoxXml(
       ? element
       : undefined;
   const keys = isShape ? SHAPE_LOOK : LOOK;
-  const changed = !same(look(read.attrs, keys), look(attrs, keys));
-  // A VML-only box Foli changed: written as DrawingML.
+  const changed = !same(look(read.attrs, keys), look(attrs, keys)); // A VML-only box Foli changed: written as DrawingML.
   if (!drawing && changed) return fresh(inner);
   const frame = drawing ? (kid(drawing, WP, "inline") ?? kid(drawing, WP, "anchor")) : undefined;
   const docPr = kid(frame, WP, "docPr");
@@ -266,6 +267,35 @@ function lookEdits(
     if (ln) edits.push({ from: ln.start, to: ln.end, text });
     else if (fill) edits.push({ from: fill.end, to: fill.end, text });
     else added += text;
+  }
+  if (!same(was.shadow ?? null, now.shadow ?? null)) {
+    // A shape's own outer shadow (42.12), its other effects kept.
+    const list = kid(spPr, A, "effectLst");
+    const outer = kid(list, A, "outerShdw");
+    const text = now.shadow ? shadowXml(now.shadow as Json, list?.prefix || a) : "";
+    if (outer) edits.push({ from: outer.start, to: outer.end, text });
+    else if (list && text) {
+      // CT_EffectList: the outer shadow before a preset shadow, a reflection, soft edges.
+      const next = list.children.find(
+        (c): c is XmlElement =>
+          c.kind === "element" && ["prstShdw", "reflection", "softEdge"].includes(c.local),
+      );
+      if (next) edits.push({ from: next.start, to: next.start, text });
+      else if (list.openEnd === list.closeStart && source[list.openEnd - 2] === "/")
+        edits.push({
+          from: list.start,
+          to: list.end,
+          text: `<${list.name}>${text}</${list.name}>`,
+        });
+      else edits.push({ from: list.closeStart, to: list.closeStart, text });
+    } else if (text && !kid(spPr, A, "effectDag")) {
+      // shortcut: a shape whose effects are a DAG (`a:effectDag`) gets no shadow written; rare.
+      const effects = `<${a}:effectLst>${text}</${a}:effectLst>`;
+      // CT_ShapeProperties: after the line, the fill, the geometry.
+      const at = ln ?? fill;
+      if (at) edits.push({ from: at.end, to: at.end, text: effects });
+      else added += effects;
+    }
   }
   if (added && after) edits.push({ from: after.end, to: after.end, text: added });
   if (!bodyPr) return;

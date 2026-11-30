@@ -1,6 +1,7 @@
 /**
  * Shapes drawn (Phase 34, ADR-0017): a `shape` node's geometry as SVG paths in its box, filled
- * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says.
+ * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says, with
+ * its outer shadow (42.12).
  * The box itself (size, turn, text) is `shapeElement`'s (`blocks.ts`).
  */
 
@@ -21,6 +22,16 @@ interface Gradient {
   stops?: { position: number; color: string }[];
   angle?: number;
   path?: string;
+}
+interface Shadow {
+  color?: string;
+  alpha?: number;
+  blur?: number;
+  distance?: number;
+  direction?: number;
+  align?: string;
+  scaleX?: number;
+  scaleY?: number;
 }
 
 /** `prstDash` as SVG dashes, in line widths (Word's patterns). */
@@ -58,8 +69,10 @@ export function withOwnIds<T extends Node>(copy: T): T {
     element.id = id;
   }
   if (!renamed.size) return copy;
-  for (const element of copy.querySelectorAll("[fill^='url(#'], [marker-start], [marker-end]"))
-    for (const name of ["fill", "marker-start", "marker-end"]) {
+  for (const element of copy.querySelectorAll(
+    "[fill^='url(#'], [marker-start], [marker-end], [filter]",
+  ))
+    for (const name of ["fill", "marker-start", "marker-end", "filter"]) {
       const value = element.getAttribute(name);
       const id = value?.match(/^url\(#(.+)\)$/)?.[1];
       const to = id && renamed.get(id);
@@ -219,6 +232,8 @@ export function shapeSvg(attrs: Attrs, doc: Document): SVGSVGElement {
     defs.append(markerElement(doc, line.tail, line.color, `${id}-t`, false, lineWidth));
     ends["marker-end"] = `url(#${id}-t)`;
   }
+  const shadow = attrs.shadow as Shadow | null | undefined;
+  if (shadow?.color) defs.append(shadowFilter(doc, shadow, w, h, lineWidth, `${id}-s`));
   if (defs.childNodes.length) svg.append(defs);
   const group = el(doc, "g");
   // Flipped about the box's middle (the turn is the box's own, `shapeElement`).
@@ -267,8 +282,72 @@ export function shapeSvg(attrs: Attrs, doc: Document): SVGSVGElement {
       );
     }
   }
+  if (shadow?.color) {
+    // The shape's silhouette (fill and line), blurred, sized about its alignment point and
+    // offset; not turned with the shape (Word's presets), so its turn is taken off the offset.
+    const distance = (shadow.distance ?? 0) / EMU_PER_PX;
+    const turn = typeof attrs.rotation === "number" ? attrs.rotation : 0;
+    const angle = ((((shadow.direction ?? 0) - turn) / 60_000) * Math.PI) / 180;
+    const [ax, ay] = ALIGN[shadow.align ?? "b"] ?? [0.5, 1];
+    const sx = (shadow.scaleX ?? 100_000) / 100_000;
+    const sy = (shadow.scaleY ?? 100_000) / 100_000;
+    const round = (n: number) => Math.round(n * 1000) / 1000;
+    const dx = round(distance * Math.cos(angle) + ax * w * (1 - sx));
+    const dy = round(distance * Math.sin(angle) + ay * h * (1 - sy));
+    const cast = el(doc, "g", {
+      transform: `translate(${dx} ${dy}) scale(${sx} ${sy})`,
+      filter: `url(#${id}-s)`,
+    });
+    cast.append(group.cloneNode(true));
+    svg.append(cast);
+  }
   svg.append(group);
   return svg;
+}
+
+/** Where a shadow is aligned (`algn`), as fractions of the box. */
+const ALIGN: Record<string, [number, number]> = {
+  tl: [0, 0],
+  t: [0.5, 0],
+  tr: [1, 0],
+  l: [0, 0.5],
+  ctr: [0.5, 0.5],
+  r: [1, 0.5],
+  bl: [0, 1],
+  b: [0.5, 1],
+  br: [1, 1],
+};
+
+/** An outer shadow's filter: what it is drawn on, in its color and opacity, blurred; its id. */
+function shadowFilter(
+  doc: Document,
+  shadow: Shadow,
+  w: number,
+  h: number,
+  lineWidth: number,
+  id: string,
+) {
+  // DrawingML's blur is a radius: a Gaussian of half of it, as CSS's box-shadow.
+  const blur = (shadow.blur ?? 0) / EMU_PER_PX;
+  const pad = blur * 2 + lineWidth + 2;
+  const filter = el(doc, "filter", {
+    id,
+    filterUnits: "userSpaceOnUse",
+    x: -pad,
+    y: -pad,
+    width: Math.max(w, 1) + 2 * pad,
+    height: Math.max(h, 1) + 2 * pad,
+    "color-interpolation-filters": "sRGB",
+  });
+  filter.append(
+    el(doc, "feFlood", {
+      "flood-color": `#${shadow.color}`,
+      "flood-opacity": (shadow.alpha ?? 100_000) / 100_000,
+    }),
+    el(doc, "feComposite", { in2: "SourceAlpha", operator: "in" }),
+  );
+  if (blur) filter.append(el(doc, "feGaussianBlur", { stdDeviation: blur / 2 }));
+  return filter;
 }
 
 /**

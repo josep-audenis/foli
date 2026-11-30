@@ -239,6 +239,65 @@ describe("shapes drawn (34.2)", () => {
     expect(cloud.querySelector("g path")?.getAttribute("d")).toBe("M0 0L100 0L100 50L0 50Z");
   });
 
+  it("draws an outer shadow under the shape and a gradient from the center (42.12)", () => {
+    const svg = shapeSvg(
+      {
+        geometry: "rect",
+        width: 952_500,
+        height: 476_250,
+        gradient: {
+          stops: [
+            { position: 0, color: "FFFFFF" },
+            { position: 100_000, color: "000000" },
+          ],
+          path: "circle",
+        },
+        // Offset: Bottom Right, the shape turned a quarter: the shadow still falls bottom right.
+        rotation: 5_400_000,
+        shadow: {
+          color: "000000",
+          alpha: 40_000,
+          blur: 50_800,
+          distance: 38_100,
+          direction: 2_700_000,
+          align: "tl",
+        },
+      },
+      document,
+    );
+    expect(svg.querySelector("radialGradient")?.getAttribute("cx")).toBe("50");
+    const [cast, shape] = [...svg.querySelectorAll(":scope > g")] as SVGGElement[];
+    // The shadow first, under the shape: its silhouette in the shadow's color, blurred.
+    expect(cast?.getAttribute("filter")).toMatch(/^url\(#foli-shape-.+-s\)$/);
+    expect(shape?.getAttribute("filter")).toBeNull();
+    const [, dx, dy] = (
+      cast?.getAttribute("transform")?.match(/translate\((\S+) (\S+)\)/) ?? []
+    ).map(Number);
+    // 4 px at 45° less the shape's 90°: (4 cos -45°, 4 sin -45°) in the shape's turned box.
+    expect(dx).toBeCloseTo(2.83, 1);
+    expect(dy).toBeCloseTo(-2.83, 1);
+    const flood = svg.querySelector("filter feFlood");
+    expect(flood?.getAttribute("flood-opacity")).toBe("0.4");
+    // 4 pt of blur radius: a Gaussian of 2⅔ px.
+    expect(
+      Number(svg.querySelector("filter feGaussianBlur")?.getAttribute("stdDeviation")),
+    ).toBeCloseTo(2.667, 2);
+    // Offset: Center: 102% about the middle, no offset.
+    const center = shapeSvg(
+      {
+        geometry: "rect",
+        width: 952_500,
+        height: 952_500,
+        fill: "FF0000",
+        shadow: { color: "000000", blur: 63_500, align: "ctr", scaleX: 102_000, scaleY: 102_000 },
+      },
+      document,
+    );
+    expect(center.querySelector(":scope > g")?.getAttribute("transform")).toBe(
+      "translate(-1 -1) scale(1.02 1.02)",
+    );
+  });
+
   it("moves the text rectangle with a flip, and gives a copy's definitions ids of its own", () => {
     expect(shapeTextRect({ geometry: "rtTriangle", width: 1_143_000, height: 1_143_000 })).toEqual([
       0, 70, 70, 40,

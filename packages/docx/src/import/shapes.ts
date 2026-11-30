@@ -2,12 +2,13 @@
  * Shapes (Phase 34, ADR-0017): a run's `mc:AlternateContent` whose Choice is a DrawingML shape
  * (`wps:wsp`), or a bare such `w:drawing`, that is not Word's plain text box (Phase 33 reads
  * those). The `shape` node keeps its geometry (a preset with its adjust values, or a custom
- * geometry's paths), size, position, wrapping, rotation, flips, fill, gradient and line, a theme
- * style resolved to colors, its text as a story of kind `textBox`, and the run content verbatim.
+ * geometry's paths), size, position, wrapping, rotation, flips, fill, gradient, line and own outer
+ * shadow (42.12), a theme style resolved to colors, its text as a story of kind `textBox`, and the run content verbatim.
  * A group, a canvas, a shape filled with a picture or a pattern, a linked text box, vertical
  * text, a shape in a note, a comment or a text box, and a VML-only shape stay opaque.
  */
 import type { NodeJSON } from "@folijs/core";
+import { outerShadowOf } from "@folijs/core/internal";
 import type { DocxPackage } from "../package.js";
 import type { XmlElement } from "../xml.js";
 import { A, elements, integer, isW, REL } from "./ooxml.js";
@@ -26,6 +27,7 @@ import {
   plain,
   sameInset,
   type TextBoxContext,
+  themeColors,
   WPS,
 } from "./textboxes.js";
 
@@ -350,6 +352,8 @@ function shapeIn(
   const fill = shapeFill(spPr, style, context);
   const outline = shapeLine(spPr, style, context);
   if (fill === "unknown" || outline === "unknown") return undefined;
+  // Its own outer shadow (42.12); a style's (`a:effectRef`) and other effects stay in `ext`.
+  const shadow = outerShadowOf(sourceOf(context, spPr), themeColors(context));
   const body = kid(shape, WPS, "bodyPr");
   // Vertical or turned text, drawn across, would be wrong: kept opaque.
   const vert = plain(body, "vert");
@@ -382,6 +386,7 @@ function shapeIn(
       fill: fill.fill,
       ...(fill.gradient ? { gradient: fill.gradient } : {}),
       outline,
+      ...(shadow ? { shadow } : {}),
       ...(txbx && !sameInset(inset) ? { inset } : {}),
       ...(txbx && anchor === "ctr"
         ? { verticalAlign: "center" }
