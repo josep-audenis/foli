@@ -17,7 +17,14 @@ import {
 } from "@folijs/core";
 import { formatNumber, type Resolver } from "@folijs/core/internal";
 import type { FlowPage, PageFacts } from "../layout/flow.js";
-import { type BlockOptions, PX_PER_TWIP, renderBlocks, stack, type WordBlock } from "./blocks.js";
+import {
+  type BlockOptions,
+  hyphenate,
+  PX_PER_TWIP,
+  renderBlocks,
+  stack,
+  type WordBlock,
+} from "./blocks.js";
 import { watermarksIn } from "./decoration.js";
 import { layoutTabs, TAB_ATTR } from "./tabs.js";
 
@@ -267,6 +274,11 @@ export interface RegionOptions extends Omit<BlockOptions, "resolver"> {
   measureIn(): HTMLElement;
   /** Layout px per measured px's inverse: what a scaled ancestor multiplies sizes by. */
   scale?(): number;
+  /**
+   * Stories hyphenated (38.4) where nothing around them is: `renderDocument`'s (the editor's
+   * host is, and with it its pages).
+   */
+  hyphenate?: boolean;
 }
 
 /**
@@ -354,6 +366,7 @@ export class PageRegions {
       const template = this.doc.createElement("div");
       template.className = REGION_CONTENT_CLASS;
       template.style.paddingTop = "0.01px";
+      if (this.options.hyphenate) hyphenate(template, true);
       const blocks = renderBlocks({ ...this.document, content } as FoliDocument, this.doc, {
         ...this.options,
         ...(this.resolver ? { resolver: this.resolver } : {}),

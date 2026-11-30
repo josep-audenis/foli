@@ -607,7 +607,7 @@ export class WordRenderer {
       for (const to of [...cuts, offset + text.length]) {
         const leaf = doc.createTextNode(text.slice(from - offset, to - offset));
         leaves.push({ dom: leaf, offset: from, size: to - from });
-        const span = this.#run(run, child.marks, line);
+        const span = this.#run(run, child.marks, line, leaf.data);
         decorate(span, from, to, false);
         span.append(leaf);
         holder(from).append(this.#wrap(span, child.marks, comments));
@@ -687,11 +687,12 @@ export class WordRenderer {
     paragraphRun: RunFormat,
     marks: readonly Mark[],
     line: (run: RunFormat) => string,
+    text?: string,
   ): HTMLElement {
     const json: MarkJSON[] = marks.map((m) => m.toJSON());
     const run = this.#context.resolver.run(paragraphRun, json);
     const span = this.#doc.createElement("span");
-    styleRun(span, run, line(run));
+    styleRun(span, run, line(run), text);
     // Custom marks (ADR-0008): named for CSS, styled by their mark views.
     const custom: string[] = [];
     for (const mark of marks) {

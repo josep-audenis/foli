@@ -5436,7 +5436,7 @@ against a 675 ms baseline (layout 93.3 and 182.8 ms, typing 9.8 and 18.1 ms, Ent
 (31d35cf, a temporary worktree, removed) on the same machine right after, alternating, median of
 three: 1434 against 1432 ms: the machine, not Phase 39. Baseline not changed; a quiet machine's
 run is still owed. Not done: comparing a version with the document as tracked changes (Foli has
-no document compare); KeyTips of collapsed groups' buttons; the view's few strings and what
+no document compare); KeyTips of collapsed groups' buttons (built in 42.15); the view's few strings and what
 commands write into the document stay English.
 ## Phase 40 — Charts and SmartArt shown · L → next minor
 
@@ -5594,11 +5594,27 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
 - [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
-- [ ] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
+- [x] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
-- [ ] 42.8 The language at the caret by script: the status bar and the Language dialog show the
+  Built: view: `renderDocument` hyphenates its headers', footers' and notes' content as its
+  blocks (`hyphens: auto`; Don't hyphenate stays `manual`), and takes `lang` for text with no
+  language (on `container` unless it has one; the document's default language first). Pdf:
+  `exportPdf`'s `lang` option, else the page's `navigator.language`. Core: `htmlLang` (the
+  view's `lang` for a run, moved from the view) gives HTML export `lang` on `html`, paragraphs,
+  list items and runs. Markdown has no place for it.
+- [x] 42.8 The language at the caret by script: the status bar and the Language dialog show the
   East Asian or complex-script language for such text; language names in the components'
   locale. · S
+  Built: core's `languageAt` reads the slot of the script at the caret (the letter before it,
+  after it at a paragraph's start) or of the selection's first letter (`w:eastAsia`, `w:bidi`,
+  else `w:val`, which also stands in where the script's own is not set); `scriptOf` moved from
+  the field update to `wordformat.ts`, with `textScript` (internal). The view's `lang` on a run
+  wholly East Asian or complex script is that script's tag (mixed runs keep Latin text's). The
+  status bar and the Language dialog follow `languageAt`; names in the components' locale and
+  the dialog's order by them were Phase 39's already (a German test added). The dialog still
+  takes a script's language off only by picking another of it, as the tag goes where Word
+  writes it. `languages.test.ts` (core), `blocks.test.ts` (view), `languages.test.tsx` and
+  `locale.test.tsx` (react), `proofing.spec.ts` (three engines, axe).
 - [x] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
   deletion and an insertion. · S
   Built: `moveOutlineItem` while tracking sets the `trackedMove` meta and the rebuilt transaction
@@ -5612,15 +5628,36 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   `w:move…RangeEnd` after its last, between blocks, as Word writes them; ranges between blocks
   name moves on import. Checked in Word 16: one Moved From and one Moved To, one Accept clears
   both. `outline.test.ts`, `review.test.ts`.
-- [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
-- [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
+- [x] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
+  Built: `cellBox` (`view/word/blocks.ts`): a vertical cell's blocks in a box inside it written
+  `vertical-rl` (`tbRl`, `tbRlV`, strict `rl`) or `sideways-lr` (`btLr`), as long as its text
+  up to the page's text height (then wrapped), spacing made logical (not the cell itself:
+  WebKit lays a vertical cell beside horizontal ones out wrong), placed across the cell by its
+  alignment turned as Word turns it; used by the editing view's tables, `renderDocument`'s and
+  opaque tables. A row with vertical text breaks between rows only (`breaksOf`; `keepRows`
+  through `data-foli-cant-split`); in it the arrows are the browser's. `lrTbV`/`tbLrV` stay
+  horizontal. e2e in three engines.
+- [x] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
+  Built: the view's `storyView.fitColumns(tablePos)` lays a copy of the drawn table (every
+  page's rows) out with the browsers' automatic table layout and no widths, beside it and drawn
+  nowhere: each column between its widest word and its text unwrapped, cell margins included,
+  within the text width; merged cells widen their columns only when they need more; a nested
+  table counts at its width. Read as `drawnColumns` reads a table. The ribbon passes the widths
+  to `autoFitTable("contents", widths)`, which sets the grid (the cells keep no width, as Word
+  writes them); without a view, or for a nested table, the grid stays. Against Word 16 (Arial
+  11): [727, 3295, 4472] twips vs Foli's [749, 3308, 4447] (Chromium, Firefox), [734, 3302, 4468]
+  (WebKit); [1791, 1779, 1094] vs [1812, 1793, 1116]. `tables.spec.ts` in three engines.
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
 - [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
   versions compared with the open document (39.4's missing half). · M
 - [ ] 42.14 A line holding an inline object as tall as Word's (object plus the font's descent;
   a line of objects alone not shorter): corpus 14's pages as Word's. · M
-- [ ] 42.15 KeyTips for a collapsed group's buttons. · S
+- [x] 42.15 KeyTips for a collapsed group's buttons. · S
+  Built: a collapsed group's button takes a letter its tab's items leave free (theirs unchanged);
+  pressing it opens the group with its items' letters only, one of them runs it; Escape steps
+  back (group's letters, its button's, the tabs'). `ribbon.test.tsx`; `ribbon-fit.spec.ts`
+  (Table Design at 1280 px, three engines, axe).
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
 

@@ -16,7 +16,7 @@ import {
   type ReviewView,
   type SectionJSON,
 } from "@folijs/core";
-import { Resolver } from "@folijs/core/internal";
+import { htmlLang, Resolver } from "@folijs/core/internal";
 import { customDrawing } from "../extension.js";
 import {
   type BlockBox,
@@ -246,6 +246,14 @@ export interface RenderDocumentOptions {
    * else as their `.docx` text. Give the same array the document was read with.
    */
   extensions?: readonly Extension[];
+  /**
+   * The language (`en-US`) of text the document gives none (no `w:lang` in its defaults, styles
+   * or runs, as `createDocument`'s), for the browser's hyphenation and spelling and a screen
+   * reader: written as `container`'s `lang` while the pages are shown, unless `container` has
+   * one. The document's default language (its defaults' `w:lang`) comes first. Left out, such
+   * text is in the web page's language (its `<html lang>`), as in the editor.
+   */
+  lang?: string;
 }
 
 /**
@@ -258,8 +266,11 @@ export function renderDocument(
   container: HTMLElement,
   given: RenderDocumentOptions = {},
 ): DocumentPages {
-  const { extensions, ...rest } = given;
+  const { extensions, lang, ...rest } = given;
   const options = { ...rest, custom: customDrawing(extensions) };
+  const resolver = new Resolver(document);
+  const language = container.lang ? null : (htmlLang(resolver.paragraph({}).run.lang) ?? lang);
+  if (language) container.lang = language;
   const doc = container.ownerDocument;
   const output = String(++outputs);
   // What notes show: numbers depend on the pages only where they restart on each.
@@ -284,18 +295,16 @@ export function renderDocument(
   const sections: Section[] = [];
   const setups: SectionJSON[] = [];
   const lineRatio = measureLineRatio(container);
-  const regions = new PageRegions(
-    doc,
-    { ...options, lineRatio, measureIn: () => container },
-    new WeakMap(),
-  );
-  const resolver = new Resolver(document);
+  // Headers, footers and notes too, as Word hyphenates them.
+  const storyOptions = {
+    ...options,
+    lineRatio,
+    measureIn: () => container,
+    hyphenate: !!document.settings?.autoHyphenation,
+  };
+  const regions = new PageRegions(doc, storyOptions, new WeakMap());
   regions.setDocument(document, setups, resolver);
-  const notes = new PageNotes(
-    doc,
-    { ...options, lineRatio, measureIn: () => container },
-    new WeakMap(),
-  );
+  const notes = new PageNotes(doc, storyOptions, new WeakMap());
   const geometryOf = new Map<FlowSection, Geometry>();
   const sectionOf = new Map<WordBlock, Section>();
   let current: WordBlock[] = [];
@@ -814,6 +823,8 @@ export function renderDocument(
     cellParagraphs: () => cellPages,
     destroy: () => {
       for (const page of pages) page.remove();
+      // An app's own `lang`, set since, stays.
+      if (language && container.lang === language) container.removeAttribute("lang");
     },
   };
 }

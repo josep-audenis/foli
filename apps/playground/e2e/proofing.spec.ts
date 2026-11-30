@@ -106,6 +106,35 @@ test("the status bar shows the selection's language; its dialog marks the text (
   await expect(editor(page).locator('span[lang="fr-FR"]')).toHaveCount(0);
 });
 
+test("East Asian and complex-script text show and say their script's language (42.8)", async ({
+  page,
+}) => {
+  const script = (attrs: Json): Json => ({ type: "lang", attrs });
+  await open(page, [
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Hello " },
+        { type: "text", text: "日本語", marks: [script({ eastAsia: "ja-JP" })] },
+        { type: "text", text: " " },
+        { type: "text", text: "שלום", marks: [script({ bidi: "he-IL" })] },
+      ],
+    },
+  ]);
+  const paragraph = editor(page).locator("p").first();
+  await expect(paragraph.locator("span", { hasText: "日本語" })).toHaveAttribute("lang", "ja-JP");
+  await expect(paragraph.locator("span", { hasText: "שלום" })).toHaveAttribute("lang", "he-IL");
+  await page.keyboard.press("Home");
+  await expect(bar(page).getByRole("button", { name: "English (United Kingdom)" })).toBeVisible();
+  for (let i = 0; i < "Hello 日本".length; i++) await page.keyboard.press("ArrowRight");
+  await expect(bar(page).getByRole("button", { name: "Japanese (Japan)" })).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(bar(page).getByRole("button", { name: "Hebrew (Israel)" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include(".foli-status-bar").analyze()).violations).toEqual(
+    [],
+  );
+});
+
 test("Review ▸ Language opens it; the Review tab keeps its groups at Word's widths", async ({
   page,
 }) => {

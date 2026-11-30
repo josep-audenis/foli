@@ -363,6 +363,30 @@ describe("renderBlocks: runs", () => {
     expect(b?.hasAttribute("spellcheck")).toBe(false);
   });
 
+  it("says a run's language for its script when its text is wholly in one (42.8)", () => {
+    const both = mark("lang", { value: "es-ES", eastAsia: "ja-JP", bidi: "he-IL" });
+    const [block] = render([
+      p({}, text("日本語。", [both]), text("שלום!", [both]), text("Hi 日本", [both])),
+    ]);
+    const element = block?.element as HTMLElement;
+    const [japanese, hebrew, mixed] = [...element.querySelectorAll("span")];
+    expect(japanese?.lang).toBe("ja-JP");
+    expect(hebrew?.lang).toBe("he-IL");
+    expect(mixed?.lang).toBe("es-ES");
+    // Kept XML's runs (a content control, a text box) too; a script's non-tag falls back.
+    const [sdt] = render([
+      {
+        type: "opaqueBlock",
+        attrs: {
+          xml: `<w:sdt><w:sdtContent><w:p><w:r><w:rPr><w:lang w:val="es-ES" w:eastAsia="ja-JP"/></w:rPr><w:t>日本</w:t></w:r><w:r><w:rPr><w:lang w:val="es-ES" w:eastAsia="x-none"/></w:rPr><w:t>中文</w:t></w:r></w:p></w:sdtContent></w:sdt>`,
+        },
+      },
+    ]);
+    const [kept, none] = [...(sdt?.element.querySelectorAll("p span") ?? [])];
+    expect((kept as HTMLElement | undefined)?.lang).toBe("ja-JP");
+    expect((none as HTMLElement | undefined)?.lang).toBe("es-ES");
+  });
+
   it("raises superscripts without growing the line, hides hidden text, shades", () => {
     const sup = runOf([mark("verticalAlign", { value: "superscript" })]);
     expect(sup.style.verticalAlign).toBe("super");

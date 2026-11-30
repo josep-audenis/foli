@@ -12,7 +12,14 @@ import {
 } from "@folijs/core";
 import { noteKindOf, type Resolver } from "@folijs/core/internal";
 import { arrangeNotes, type FlowNote, type FlowRules, type NotePiece } from "../layout/flow.js";
-import { type BlockOptions, FLOAT_ATTR, renderBlocks, stack, TEXT_BOX_ATTR } from "./blocks.js";
+import {
+  type BlockOptions,
+  FLOAT_ATTR,
+  hyphenate,
+  renderBlocks,
+  stack,
+  TEXT_BOX_ATTR,
+} from "./blocks.js";
 import { columnsPx } from "./columns.js";
 import { REGION_CLASS, REGION_CONTENT_CLASS, type RegionOptions } from "./regions.js";
 import { layoutTabs } from "./tabs.js";
@@ -223,6 +230,7 @@ export class PageNotes {
       const template = this.doc.createElement("div");
       template.className = REGION_CONTENT_CLASS;
       template.style.paddingTop = "0.01px";
+      if (this.options.hyphenate) hyphenate(template, true);
       const options: BlockOptions = {
         ...this.options,
         notes: { mark },

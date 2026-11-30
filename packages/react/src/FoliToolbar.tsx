@@ -1823,6 +1823,34 @@ function distributeRowsActions(body: Editor): readonly Action[] {
   ];
 }
 
+/**
+ * Table Layout ▸ AutoFit (36.4). Contents fits the columns to their text as the body's view
+ * measures it (42.11); without one (a nested table, headless) the grid stays as it is.
+ */
+function autoFitActions(body: Editor): readonly Action[] {
+  return [
+    {
+      key: "autoFitContents",
+      label: "AutoFit Contents",
+      command: (state, dispatch) => {
+        const $at =
+          state.selection instanceof CellSelection
+            ? state.selection.$anchor
+            : state.selection.$from;
+        let depth = $at.depth;
+        while (depth > 0 && $at.node(depth).type.name !== "table") depth--;
+        const widths =
+          dispatch && depth === 1 && state.doc === body.state.doc
+            ? body.storyView?.fitColumns?.($at.before(depth))
+            : null;
+        return autoFitTable("contents", widths)(state, dispatch);
+      },
+    },
+    { key: "autoFitWindow", label: "AutoFit Window", command: autoFitTable("window") },
+    { key: "autoFitFixed", label: "Fixed Column Width", command: autoFitTable("fixed") },
+  ];
+}
+
 /** Insert ▸ Text Box (33.3): a new box, the caret in it. */
 function textBoxActions(body: Editor): readonly Action[] {
   return [
@@ -2633,11 +2661,7 @@ const RIBBON_ITEMS: readonly Item[] = [
     label: "AutoFit",
     text: "AutoFit",
     enabled: canFormatTable,
-    actions: [
-      { key: "autoFitContents", label: "AutoFit Contents", command: autoFitTable("contents") },
-      { key: "autoFitWindow", label: "AutoFit Window", command: autoFitTable("window") },
-      { key: "autoFitFixed", label: "Fixed Column Width", command: autoFitTable("fixed") },
-    ],
+    actions: autoFitActions,
   },
   bodyEntry(textBoxActions, "textBox", {
     key: "textBox",
@@ -5119,8 +5143,9 @@ export function FoliToolbar({
       ribbons.splice(ribbons.indexOf(owner), 1);
     };
   }, [hasRibbon]);
-  // KeyTips: none, the tabs', or the shown tab's items'.
-  const [tips, setTips] = useState<null | "tabs" | "items">(null);
+  // KeyTips: none, the tabs', the shown tab's items' (and its collapsed groups'), or those of the
+  // collapsed group open (Word's).
+  const [tips, setTips] = useState<null | "tabs" | "items" | "group">(null);
   const withFile = !!backstage;
   // Word's letters are its English names': a translated name gives its own (39.1), as Word's
   // KeyTips in another language follow its names.
@@ -5138,15 +5163,21 @@ export function FoliToolbar({
       : [];
   const fileTip = withFile ? (headTips[0] ?? "") : "";
   const tabTips = withFile ? headTips.slice(1) : headTips;
-  const itemTips =
-    tips === "items"
-      ? keyTipsFor(
-          items.map((i) => ({
+  /** The collapsed groups' buttons in the row, by group. */
+  const foldedGroups = groups.flatMap((group, g) => (folded(g) ? [g] : []));
+  // A collapsed group's letter is one its items leave free: theirs stay as when it is open.
+  const allItemTips =
+    tips === "items" || tips === "group"
+      ? keyTipsFor([
+          ...items.map((i) => ({
             tip: wordTip(i.text ?? i.label, i.keyTip),
             name: trLabel(i.text ?? i.label),
           })),
-        )
+          ...foldedGroups.map((g) => ({ name: trLabel(groups[g]?.label ?? "") })),
+        ])
       : [];
+  const itemTips = allItemTips.slice(0, items.length);
+  const groupTips = allItemTips.slice(items.length);
   /** What the keys see, as rendered last. */
   const tipsNow = useRef({
     tips,
@@ -5154,6 +5185,11 @@ export function FoliToolbar({
     fileTip,
     tabTips,
     itemTips,
+    groupTips,
+    foldedGroups,
+    openGroup,
+    openFolded,
+    groupOf,
     tabs,
     firstInMore,
     moreOpen,
@@ -5170,6 +5206,11 @@ export function FoliToolbar({
     fileTip,
     tabTips,
     itemTips,
+    groupTips,
+    foldedGroups,
+    openGroup,
+    openFolded,
+    groupOf,
     tabs,
     firstInMore,
     moreOpen,
@@ -5231,10 +5272,15 @@ export function FoliToolbar({
       if (key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        setTips(now.tips === "items" ? "tabs" : null);
+        // From a collapsed group's letters: the group closes, its button's letter shows again.
+        setTips(now.tips === "group" ? "items" : now.tips === "items" ? "tabs" : null);
         return;
       }
       if (!plain || !/^[A-Z0-9]$/.test(key)) {
+        // The arrow keys go on in an open group (the focus in it), as Word's; other keys close it.
+        keepGroup.current =
+          /^(Arrow|Home$|End$)/.test(key) &&
+          !!groupBoxes.current[now.openGroup ?? -1]?.contains(document.activeElement);
         setTips(null);
         return;
       }
@@ -5254,8 +5300,16 @@ export function FoliToolbar({
         setTips("items");
         return;
       }
+      const fold = now.tips === "items" ? now.foldedGroups[now.groupTips.indexOf(key)] : undefined;
+      if (fold !== undefined) {
+        // Open, the focus on its first item (Word's): the arrow keys go on from there.
+        now.openFolded(fold);
+        setTips("group");
+        return;
+      }
       const index = now.itemTips.indexOf(key);
-      if (index < 0) return;
+      if (index < 0 || (now.tips === "group" && now.groupOf(index) !== now.openGroup)) return;
+      keepGroup.current = true;
       setTips(null);
       press(index);
     };
@@ -5267,8 +5321,10 @@ export function FoliToolbar({
       event.preventDefault();
       setTips((current) => (current ? null : "tabs"));
     };
-    const off = () => {
+    const off = (event: Event) => {
       armed = false;
+      // A press: the group's own handler closes it when outside it (a click in it is a click).
+      keepGroup.current = event.type === "pointerdown";
       if (tipsNow.current.tips) setTips(null);
     };
     document.addEventListener("keydown", onKeyDown, true);
@@ -5286,6 +5342,27 @@ export function FoliToolbar({
   useEffect(() => {
     if (disabled) setTips(null);
   }, [disabled]);
+  // The group a KeyTip opened closes when its letters go (Escape, Alt, another key, the window
+  // left), unless one of its items was pressed, the arrow keys go on in it, or the pointer decides.
+  const keepGroup = useRef(false);
+  const tipsBefore = useRef(tips);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on the letters' change only.
+  useEffect(() => {
+    const was = tipsBefore.current;
+    tipsBefore.current = tips;
+    const keep = keepGroup.current;
+    keepGroup.current = false;
+    if (was !== "group" || tips === "group" || keep || openGroup === null) return;
+    const box = groupBoxes.current[openGroup];
+    if (box?.contains(document.activeElement)) {
+      box.querySelector<HTMLElement>(".foli-toolbar-collapse")?.focus();
+    }
+    setOpenGroup(null);
+  }, [tips]);
+  // The group whose letters show closed another way (a press, a new width): its tab's letters.
+  useEffect(() => {
+    if (tips === "group" && openGroup === null) setTips("items");
+  }, [tips, openGroup]);
   // The letters over the tabs and items they press (positions read after layout).
   const [badges, setBadges] = useState<{ tip: string; x: number; y: number }[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: placed again whenever they show.
@@ -5308,7 +5385,21 @@ export function FoliToolbar({
             ...place(fileButton.current, fileTip),
             ...tabTips.flatMap((tip, n) => place(tabButtons.current[n], tip)),
           ]
-        : itemTips.flatMap((tip, i) => place(buttons.current[i], tip)),
+        : tips === "group"
+          ? itemTips.flatMap((tip, i) =>
+              groupOf(i) === openGroup ? place(buttons.current[i], tip) : [],
+            )
+          : [
+              ...itemTips.flatMap((tip, i) => place(buttons.current[i], tip)),
+              ...groupTips.flatMap((tip, n) =>
+                place(
+                  groupBoxes.current[foldedGroups[n] as number]?.querySelector<HTMLElement>(
+                    ".foli-toolbar-collapse",
+                  ),
+                  tip,
+                ),
+              ),
+            ],
     );
   }, [tips, tab?.key, floating, items, fit, small, folds, openGroup]);
   // With tabs, a ribbon: the tab list and the selected tab's panel, which holds the toolbar.
