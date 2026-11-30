@@ -115,14 +115,17 @@ two elements: its padding and border repeat on each part. Avoid negative margins
 ## Print
 
 The view adds print rules for each editor: one sheet per page at its section's page size
-(named pages; an engine without them prints every sheet at the last section's size), no gap. The stylesheet removes the canvas padding, page shadows, the toolbar and ribbon, the
-toolbar's dialogs, the outline, the comments pane, the status bar, the right-click menu and the
-mini toolbar in print.
+(named pages; an engine without them prints every sheet at the last section's size), no gap.
+The stylesheet removes the canvas padding, page shadows, the toolbar and ribbon, the toolbar's
+dialogs, the outline, the comments pane, the status bar, the right-click menu and the mini
+toolbar in print.
 
 Everything else on your web page prints too, and anything before or after the pages adds
-sheets. An empty wrapper after them (one holding a ruler or status bar the stylesheet hides) adds
-one only with named pages: in the editor where sections differ in size, always for
-`DocumentPages` and `exportPdf`. Hide it:
+sheets. An empty wrapper before or after them (one holding a ruler, a status bar or a pane the
+stylesheet hides, or an empty pane of your own) adds one only with named pages: in the editor
+where sections differ in size, always for `DocumentPages` and `exportPdf`. A layout that fills
+the window (a fixed height, `overflow: hidden` or `auto` around the editor, your own padding on
+`.foli-canvas`) clips or shifts the pages in print: undo it there too. Hide the rest:
 
 ```css
 @media print {
