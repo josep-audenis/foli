@@ -238,10 +238,13 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * 326.0 allowed): the style's shadow and scaled gradients, with what main added meanwhile.
  * Core and agent raised in 42.13 (135.2 and 116.1 kB; 136.0 and 117.0 allowed): document compare
  * (`compareDocuments`: the diff, its bounds, the comparison built as tracked changes).
+ * Agent raised in 43.2 (122.2 kB with 42.12 merged; 123.0 allowed): `format_text`'s and
+ * `format_paragraph`'s options (their schemas, checks and `read` words) and the core commands
+ * they run (about 2.1 kB: `changeCase` and `setTabStops` the most).
  * Core raised again with 42.12 merged after 42.13 (136.9 kB; 138.0 allowed): both together.
  * Agent raised in 43.3 (122.4 kB; 128.0 allowed): `page_setup` carries core's section, page
  * border, watermark, settings and document property commands, with room for Phase 43's other
- * tools.
+ * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
@@ -250,7 +253,7 @@ const BUNDLES = [
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 131_072 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 133_120 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.

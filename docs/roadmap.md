@@ -5789,13 +5789,25 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   guide is in the site's Guides and linked from both READMEs. Checked against `main` (2ce7c9e)
   and Phase 42's open PRs (#406, #407, #409–#412): the tools, `UNTRACKED_TABLE_EDIT`, the
   pinned track state, and which core commands refuse while tracking.
-- [ ] 43.2 Text and paragraph formatting, all tracked: `format_text` `underline` styles,
+- [x] 43.2 Text and paragraph formatting, all tracked: `format_text` `underline` styles,
   `script` (superscript, subscript), `doubleStrike`, `caps`, `smallCaps`, `hidden`, `spacing`,
   `position` (42.6), `case` (a deletion and an insertion, as Word), `clear`, `language`,
   `noProof`; `format_paragraph` `indentLeft`, `indentRight`, `firstLine`, `lineSpacing`
   exactly and at least, `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`,
   `contextualSpacing`, `suppressLineNumbers`, `noHyphenation` (42.3), `outlineLevel`, `tabs`,
   `borders`, `shading`. `read` `formatting` shows what they set. · M
+  Built: each option through the command the UI runs (`setUnderline`, `setRunEffects`,
+  `setVerticalAlign`, `setCharacterSpacing`, `setRunPosition`, `setLanguage`, `setNoProof`,
+  `clearFormatting` (Ctrl+Space, first), `changeCase` (last; refused with `link` in one call);
+  `setLineSpacing` with its rule, `setIndent` (`firstLine` negative hangs), `setParagraphFlags`
+  (`keepWithNext` is `keepNext`, `noHyphenation` `suppressAutoHyphens`), `setOutlineLevel`
+  (Word's levels 1 to 9, null Body Text), `setTabStops`, `setParagraphBorders` (the sides given
+  in one line, as the Borders and Shading dialog writes it), `setParagraphShading` (a clear
+  fill). Exported as `w:rPrChange`/`w:pPrChange` (checked in the agent and MCP tests, and in
+  `mcp:e2e`'s 04 task, which `agent-roundtrip.mjs` mirrors). `read` `formatting` names them
+  all. A paragraph past 64 tab stops (Word's limit) is refused before any change. Cost: 14
+  tools, 5,333 description characters, 16,348 with schemas (`format_text` about 2,340 of them,
+  `format_paragraph` 3,170).
 - [x] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
   section) `margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`, `pageBorders`,
   `removeBreak`, tracked (`w:sectPrChange`); the document's `mirrorMargins` (42.5),

@@ -1,22 +1,36 @@
 /**
- * Text formatting (23.4): bold, italic, underline, strike, font, size, color, highlight and links
- * on a paragraph or on text in it, each through core's command for it, so every change is
- * tracked as the editor tracks it (a formatting change; a link as the text deleted and inserted
- * again, 23.2).
+ * Text formatting (23.4, 43.2): bold, italic, underline (and its styles), strike, font, size,
+ * color, highlight, links and the Font dialog's effects, spacing, position, case, language and
+ * proofing on a paragraph or on text in it, each through core's command for it, so every change
+ * is tracked as the editor tracks it (a formatting change; a link or a case change as the text
+ * deleted and inserted again, 23.2).
  */
 import {
+  changeCase,
+  clearFormatting,
   HIGHLIGHT_HEX,
   isMarkActive,
   isSafeHref,
   normalizeHref,
+  type RunEffects,
   removeLink,
+  setCharacterSpacing,
   setFontFamily,
   setFontSize,
   setHighlight,
+  setLanguage,
   setLink,
+  setNoProof,
+  setRunEffects,
+  setRunPosition,
   setTextColor,
+  setUnderline,
+  setVerticalAlign,
+  type TextCase,
   toggleMark,
+  UNDERLINE_STYLES,
 } from "@folijs/core";
+import { LANGUAGE_TAG } from "@folijs/core/internal";
 import { type Changed, type Context, changed, paragraphAt, placesIn, quote } from "./operations.js";
 import { type Result, refuse } from "./result.js";
 
@@ -24,8 +38,28 @@ import { type Result, refuse } from "./result.js";
 export interface TextFormat {
   bold?: boolean;
   italic?: boolean;
-  underline?: boolean;
+  /** On or off, or one of Word's underline styles ("double", "thick", "dotted", "wave"…). */
+  underline?: boolean | (typeof UNDERLINE_STYLES)[number];
   strike?: boolean;
+  doubleStrike?: boolean;
+  /** All caps. */
+  caps?: boolean;
+  smallCaps?: boolean;
+  hidden?: boolean;
+  /** Superscript or subscript; "baseline" puts the text back on the line. */
+  script?: "superscript" | "subscript" | "baseline";
+  /** Space between the characters in points: positive expands, negative condenses; null: the style's. */
+  spacing?: number | null;
+  /** Raised (positive) or lowered (negative) in points, the size kept; null: the style's. */
+  position?: number | null;
+  /** Word's Change Case, tracked as a deletion and an insertion. */
+  case?: Exclude<TextCase, "cycle">;
+  /** Takes the text's own character formatting off first (Ctrl+Space). */
+  clear?: true;
+  /** The proofing language, a BCP 47 tag ("en-GB", "fr-FR"); null: the style's. */
+  language?: string | null;
+  /** Do not check spelling or grammar. */
+  noProof?: boolean;
   /** A font's name ("Arial"); null: the style's. */
   font?: string | null;
   /** In points (11, 10.5); null: the style's. */
@@ -46,8 +80,29 @@ export interface FormatOptions {
 }
 
 const TOGGLES = ["bold", "italic", "underline", "strike"] as const;
-const KEYS = new Set<string>([...TOGGLES, "font", "size", "color", "highlight", "link"]);
+const EFFECTS = ["doubleStrike", "caps", "smallCaps", "hidden"] as const;
+/** @internal `case`'s values, for the tool's schema. */
+export const CASES = ["sentence", "lower", "upper", "title", "toggle"];
+/** @internal `script`'s values, for the tool's schema. */
+export const SCRIPTS = ["superscript", "subscript", "baseline"];
+const KEYS = new Set<string>([
+  ...TOGGLES,
+  ...EFFECTS,
+  "script",
+  "spacing",
+  "position",
+  "font",
+  "size",
+  "color",
+  "highlight",
+  "link",
+  "case",
+  "clear",
+  "language",
+  "noProof",
+]);
 const HIGHLIGHTS = Object.keys(HIGHLIGHT_HEX);
+const points = (v: unknown) => v === null || (typeof v === "number" && v >= -1584 && v <= 1584);
 
 /** Why `format` cannot be applied as given, or null. */
 function wrong(format: unknown): string | null {
@@ -58,8 +113,32 @@ function wrong(format: unknown): string | null {
   if (!keys.length) return "format names nothing to change.";
   const unknown = keys.find((k) => !KEYS.has(k));
   if (unknown) return `format has no ${quote(unknown)}: it takes ${[...KEYS].join(", ")}.`;
-  for (const k of TOGGLES)
+  for (const k of ["bold", "italic", "strike", ...EFFECTS, "noProof"])
     if (f[k] !== undefined && typeof f[k] !== "boolean") return `${k} is true or false.`;
+  if (
+    f.underline !== undefined &&
+    typeof f.underline !== "boolean" &&
+    !UNDERLINE_STYLES.includes(f.underline as never)
+  )
+    return `underline is true or false, or a style: ${UNDERLINE_STYLES.join(", ")}.`;
+  if (f.script !== undefined && !SCRIPTS.includes(f.script as string))
+    return `script is ${SCRIPTS.join(", ")}.`;
+  if (f.spacing !== undefined && !points(f.spacing))
+    return "spacing is in points, -1584 to 1584 (negative condenses), or null.";
+  if (f.position !== undefined && !points(f.position))
+    return "position is in points, -1584 to 1584 (negative lowers), or null.";
+  if (f.case !== undefined && !CASES.includes(f.case as string))
+    return `case is ${CASES.join(", ")}.`;
+  if (f.case !== undefined && f.link !== undefined)
+    return "case and link both change the text: give them in two calls.";
+  if (f.clear !== undefined && f.clear !== true)
+    return "clear is true: it takes the text's own formatting off.";
+  if (
+    f.language !== undefined &&
+    f.language !== null &&
+    !(typeof f.language === "string" && LANGUAGE_TAG.test(f.language))
+  )
+    return 'language is a language tag ("en-GB", "fr-FR"), or null.';
   if (f.font !== undefined && f.font !== null && (typeof f.font !== "string" || !f.font.trim()))
     return "font is a font's name, or null.";
   if (
@@ -107,11 +186,42 @@ export function formatText(
   for (const { from, to } of [...places].reverse()) {
     if (from === to) continue;
     const select = () => editor.select(from, to);
+    if (format.clear) {
+      select();
+      editor.run(clearFormatting());
+    }
     for (const name of TOGGLES) {
       const value = format[name];
       if (value === undefined) continue;
       select();
-      if (isMarkActive(editor.state, name) !== value) editor.run(toggleMark(name));
+      if (typeof value === "string") editor.run(setUnderline(value));
+      else if (isMarkActive(editor.state, name) !== value) editor.run(toggleMark(name));
+    }
+    const effects: RunEffects = {};
+    for (const name of EFFECTS) if (format[name] !== undefined) effects[name] = format[name];
+    if (Object.keys(effects).length) {
+      select();
+      editor.run(setRunEffects(effects));
+    }
+    if (format.script !== undefined) {
+      select();
+      editor.run(setVerticalAlign(format.script));
+    }
+    if (format.spacing !== undefined) {
+      select();
+      editor.run(setCharacterSpacing(format.spacing));
+    }
+    if (format.position !== undefined) {
+      select();
+      editor.run(setRunPosition(format.position));
+    }
+    if (format.language !== undefined) {
+      select();
+      editor.run(setLanguage(format.language));
+    }
+    if (format.noProof !== undefined) {
+      select();
+      editor.run(setNoProof(format.noProof));
     }
     if (format.font !== undefined) {
       select();
@@ -135,6 +245,11 @@ export function formatText(
     if (format.link !== undefined) {
       select();
       editor.run(format.link === null ? removeLink : setLink(format.link));
+    }
+    // Last: tracked, the text is deleted and inserted again after it.
+    if (format.case !== undefined) {
+      select();
+      editor.run(changeCase(format.case));
     }
   }
   if (editor.state.doc === before) {
