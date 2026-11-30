@@ -10,6 +10,7 @@ import type { DocxPackage, Relationship } from "../package.js";
 import { readWatermark } from "../watermark.js";
 import type { XmlElement, XmlNode } from "../xml.js";
 import { controlProperties } from "./controls.js";
+import { graphicAttrs } from "./graphics.js";
 import { attr, child, deepText, elements, integer, isW, R, REL, textOf, W } from "./ooxml.js";
 import { pictureAttrs } from "./pictures.js";
 import {
@@ -707,7 +708,7 @@ function run(
         );
         const leaf = attrs && valid(node("picture", marks, attrs), el, context);
         if (!leaf) {
-          if (!textBox(el)) opaqueRun(el);
+          if (!textBox(el) && !graphic(el)) opaqueRun(el);
           break;
         }
         out.push(leaf);
@@ -856,6 +857,16 @@ function run(
       return false;
     }
     out.push(leaf);
+    return true;
+  }
+
+  /** A chart or SmartArt graphic (Phase 40) read into `out`; false when `el` is neither. */
+  function graphic(el: XmlElement): boolean {
+    const attrs = graphicAttrs(el, context);
+    const leaf = attrs && valid(node("graphic", marks, attrs), el, context);
+    if (!leaf) return false;
+    out.push(leaf);
+    if (!attrs.alt && !attrs.decorative) context.report.withoutAlt();
     return true;
   }
 

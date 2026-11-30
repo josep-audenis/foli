@@ -174,9 +174,11 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
+export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 export { checkProperties } from "./v3/document.js";
 export { type CellFormat, type CellPlace, CUSTOM_TYPE, checkControl, checkSection, foreignTextOf, formatNumber, type ListMarker, type ParagraphFormat, Resolver, RUN_PROPERTY_MARKS, type RunFormat, schema, schemaWith, type TableFormat, tableConditions, withForeignText, } from "./v3/index.js";
+export { GEOMETRIES } from "./v3/schema.js";
 
 // model/attrs.d.ts
 export type Attrs = Readonly<Record<string, unknown>>;
@@ -4567,6 +4569,20 @@ export declare class Transform {
     setNodeMarkup(pos: number, type: NodeType, attrs?: Attrs | null, marks?: readonly Mark[]): this;
 }
 
+// v3/chartnumbers.d.ts
+/**
+ * Numbers as a chart shows them (Phase 40, ADR-0022): Excel's number format codes that charts
+ * use, for `@folijs/docx` (categories read from a chart part) and the view (axis and data labels).
+ */
+/**
+ * `value` as a number format code (Excel's) shows it, for the codes charts use: General, fixed
+ * decimals (`0.0`), thousands (`#,##0`, a trailing comma dividing by a thousand), percent
+ * (`0%`), dates and times (`m/d/yyyy`, `mmm-yy`, `h:mm`), quoted text, and the sections for
+ * negative numbers and zero. Others (scientific `0.00E+00`, fractions) as General. `lang` gives
+ * the decimal and group separators. Never throws: what a code cannot show is shown as General.
+ */
+export declare function formatChartNumber(value: number, code: string, lang?: string): string;
+
 // v3/check.d.ts
 /**
  * Small validators for schema v3's JSON-valued attributes and envelope. A check returns an
@@ -4586,9 +4602,10 @@ import { type ContentOptions, type ParseOptions } from "./extensions.js";
  * crop; v7 the tracking switch in the settings, ADR-0012; v8 a table's, row's or cell's recorded
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
  * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018;
- * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021).
+ * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
+ * v16 charts and SmartArt, ADR-0022).
  */
-export declare const SCHEMA_VERSION = 15;
+export declare const SCHEMA_VERSION = 16;
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
     pageSize?: {
@@ -5064,9 +5081,9 @@ export interface FoliDocument {
     /**
      * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
      * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
-     * theme tints; 14: document properties; 15: languages and proofing).
+     * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt).
      */
-    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof SCHEMA_VERSION;
+    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof SCHEMA_VERSION;
     /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
     section: SectionJSON;
     /** Document defaults (`w:docDefaults`). */
@@ -5440,6 +5457,8 @@ export declare const HIGHLIGHT_COLORS: readonly ["black", "blue", "cyan", "green
  * break with Word's defaults.
  */
 export declare const checkSection: Check;
+/** DrawingML's preset geometries (ST_ShapeType), and `custom` for a custom geometry. */
+export declare const GEOMETRIES: readonly string[];
 /** Marks that describe how text looks: what a style, a paragraph mark or a recorded change holds. */
 export declare const RUN_PROPERTY_MARKS: string[];
 /**

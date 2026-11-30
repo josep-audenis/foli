@@ -1,0 +1,3203 @@
+{
+  "schemaVersion": 16,
+  "section": {
+    "pageSize": {
+      "width": 11906,
+      "height": 16838
+    },
+    "margins": {
+      "top": 1440,
+      "right": 1440,
+      "bottom": 1440,
+      "left": 1440,
+      "header": 708,
+      "footer": 708,
+      "gutter": 0
+    },
+    "columns": {
+      "space": 708
+    },
+    "ext": "<w:sectPr w:rsidR=\"007421AE\" w:rsidRPr=\"007421AE\" w:rsidSect=\"007421AE\"><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/><w:cols w:space=\"708\"/><w:docGrid w:linePitch=\"360\"/></w:sectPr>"
+  },
+  "defaults": {
+    "paragraph": {
+      "spacing": {
+        "after": 160,
+        "line": 259,
+        "lineRule": "auto"
+      }
+    },
+    "run": [
+      {
+        "type": "font",
+        "attrs": {
+          "asciiTheme": "minorHAnsi",
+          "hAnsiTheme": "minorHAnsi",
+          "eastAsiaTheme": "minorHAnsi",
+          "csTheme": "minorBidi"
+        }
+      },
+      {
+        "type": "fontSize",
+        "attrs": {
+          "value": 22,
+          "complexScript": 22
+        }
+      },
+      {
+        "type": "lang",
+        "attrs": {
+          "value": "es-ES",
+          "eastAsia": "en-US",
+          "bidi": "he-IL"
+        }
+      }
+    ],
+    "ext": "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme=\"minorHAnsi\" w:eastAsiaTheme=\"minorHAnsi\" w:hAnsiTheme=\"minorHAnsi\" w:cstheme=\"minorBidi\"/><w:kern w:val=\"2\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"es-ES\" w:eastAsia=\"en-US\" w:bidi=\"he-IL\"/><w14:ligatures w14:val=\"standardContextual\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
+  },
+  "styles": [
+    {
+      "id": "Normal",
+      "type": "paragraph",
+      "name": "Normal",
+      "isDefault": true,
+      "run": [
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "en-GB"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/><w:rPr><w:lang w:val=\"en-GB\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading1",
+      "type": "paragraph",
+      "name": "heading 1",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading1Char",
+      "paragraph": {
+        "spacing": {
+          "before": 360,
+          "after": 80
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 0
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 40,
+            "complexScript": 40
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading1Char\"/><w:uiPriority w:val=\"9\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"360\" w:after=\"80\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading2",
+      "type": "paragraph",
+      "name": "heading 2",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading2Char",
+      "paragraph": {
+        "spacing": {
+          "before": 160,
+          "after": 80
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 1
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 32,
+            "complexScript": 32
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading2Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"160\" w:after=\"80\"/><w:outlineLvl w:val=\"1\"/></w:pPr><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"32\"/><w:szCs w:val=\"32\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading3",
+      "type": "paragraph",
+      "name": "heading 3",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading3Char",
+      "paragraph": {
+        "spacing": {
+          "before": 160,
+          "after": 80
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 2
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading3Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"160\" w:after=\"80\"/><w:outlineLvl w:val=\"2\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading4",
+      "type": "paragraph",
+      "name": "heading 4",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading4Char",
+      "paragraph": {
+        "spacing": {
+          "before": 80,
+          "after": 40
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 3
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading4\"><w:name w:val=\"heading 4\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading4Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"80\" w:after=\"40\"/><w:outlineLvl w:val=\"3\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading5",
+      "type": "paragraph",
+      "name": "heading 5",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading5Char",
+      "paragraph": {
+        "spacing": {
+          "before": 80,
+          "after": 40
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 4
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading5\"><w:name w:val=\"heading 5\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading5Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"80\" w:after=\"40\"/><w:outlineLvl w:val=\"4\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading6",
+      "type": "paragraph",
+      "name": "heading 6",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading6Char",
+      "paragraph": {
+        "spacing": {
+          "before": 40,
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 5
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading6\"><w:name w:val=\"heading 6\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading6Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"40\" w:after=\"0\"/><w:outlineLvl w:val=\"5\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading7",
+      "type": "paragraph",
+      "name": "heading 7",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading7Char",
+      "paragraph": {
+        "spacing": {
+          "before": 40,
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 6
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading7\"><w:name w:val=\"heading 7\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading7Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"40\" w:after=\"0\"/><w:outlineLvl w:val=\"6\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading8",
+      "type": "paragraph",
+      "name": "heading 8",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading8Char",
+      "paragraph": {
+        "spacing": {
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 7
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading8\"><w:name w:val=\"heading 8\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading8Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:after=\"0\"/><w:outlineLvl w:val=\"7\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading9",
+      "type": "paragraph",
+      "name": "heading 9",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "Heading9Char",
+      "paragraph": {
+        "spacing": {
+          "after": 0
+        },
+        "keepNext": true,
+        "keepLines": true,
+        "outlineLevel": 8
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Heading9\"><w:name w:val=\"heading 9\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"Heading9Char\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:unhideWhenUsed/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:after=\"0\"/><w:outlineLvl w:val=\"8\"/></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "DefaultParagraphFont",
+      "type": "character",
+      "name": "Default Paragraph Font",
+      "isDefault": true,
+      "ext": "<w:style w:type=\"character\" w:default=\"1\" w:styleId=\"DefaultParagraphFont\"><w:name w:val=\"Default Paragraph Font\"/><w:uiPriority w:val=\"1\"/><w:semiHidden/><w:unhideWhenUsed/></w:style>"
+    },
+    {
+      "id": "TableNormal",
+      "type": "table",
+      "name": "Normal Table",
+      "isDefault": true,
+      "table": {
+        "indent": {
+          "value": 0,
+          "type": "dxa"
+        },
+        "cellMargins": {
+          "top": {
+            "value": 0,
+            "type": "dxa"
+          },
+          "left": {
+            "value": 108,
+            "type": "dxa"
+          },
+          "bottom": {
+            "value": 0,
+            "type": "dxa"
+          },
+          "right": {
+            "value": 108,
+            "type": "dxa"
+          }
+        }
+      },
+      "ext": "<w:style w:type=\"table\" w:default=\"1\" w:styleId=\"TableNormal\"><w:name w:val=\"Normal Table\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w=\"0\" w:type=\"dxa\"/><w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style>"
+    },
+    {
+      "id": "NoList",
+      "type": "numbering",
+      "name": "No List",
+      "isDefault": true,
+      "ext": "<w:style w:type=\"numbering\" w:default=\"1\" w:styleId=\"NoList\"><w:name w:val=\"No List\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/><w:unhideWhenUsed/></w:style>"
+    },
+    {
+      "id": "Heading1Char",
+      "type": "character",
+      "name": "Heading 1 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading1",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 40,
+            "complexScript": 40
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading1Char\"><w:name w:val=\"Heading 1 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading1\"/><w:uiPriority w:val=\"9\"/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading2Char",
+      "type": "character",
+      "name": "Heading 2 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading2",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 32,
+            "complexScript": 32
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading2Char\"><w:name w:val=\"Heading 2 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading2\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"32\"/><w:szCs w:val=\"32\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading3Char",
+      "type": "character",
+      "name": "Heading 3 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading3",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading3Char\"><w:name w:val=\"Heading 3 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading3\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading4Char",
+      "type": "character",
+      "name": "Heading 4 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading4",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading4Char\"><w:name w:val=\"Heading 4 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading4\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading5Char",
+      "type": "character",
+      "name": "Heading 5 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading5",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading5Char\"><w:name w:val=\"Heading 5 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading5\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading6Char",
+      "type": "character",
+      "name": "Heading 6 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading6",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading6Char\"><w:name w:val=\"Heading 6 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading6\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading7Char",
+      "type": "character",
+      "name": "Heading 7 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading7",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading7Char\"><w:name w:val=\"Heading 7 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading7\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading8Char",
+      "type": "character",
+      "name": "Heading 8 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading8",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading8Char\"><w:name w:val=\"Heading 8 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading8\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:i/><w:iCs/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Heading9Char",
+      "type": "character",
+      "name": "Heading 9 Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Heading9",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "272727",
+            "themeColor": "text1",
+            "themeTint": "D8"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"Heading9Char\"><w:name w:val=\"Heading 9 Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Heading9\"/><w:uiPriority w:val=\"9\"/><w:semiHidden/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"272727\" w:themeColor=\"text1\" w:themeTint=\"D8\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Title",
+      "type": "paragraph",
+      "name": "Title",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "TitleChar",
+      "paragraph": {
+        "spacing": {
+          "after": 80,
+          "line": 240,
+          "lineRule": "auto"
+        },
+        "contextualSpacing": true
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": -10
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 56,
+            "complexScript": 56
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"TitleChar\"/><w:uiPriority w:val=\"10\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:spacing w:after=\"80\" w:line=\"240\" w:lineRule=\"auto\"/><w:contextualSpacing/></w:pPr><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "TitleChar",
+      "type": "character",
+      "name": "Title Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Title",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "asciiTheme": "majorHAnsi",
+            "hAnsiTheme": "majorHAnsi",
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": -10
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 56,
+            "complexScript": 56
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"TitleChar\"><w:name w:val=\"Title Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Title\"/><w:uiPriority w:val=\"10\"/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\" w:eastAsiaTheme=\"majorEastAsia\" w:hAnsiTheme=\"majorHAnsi\" w:cstheme=\"majorBidi\"/><w:spacing w:val=\"-10\"/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Subtitle",
+      "type": "paragraph",
+      "name": "Subtitle",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "SubtitleChar",
+      "paragraph": {
+        "numbering": {
+          "level": 1
+        }
+      },
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": 15
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Subtitle\"><w:name w:val=\"Subtitle\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"SubtitleChar\"/><w:uiPriority w:val=\"11\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:numPr><w:ilvl w:val=\"1\"/></w:numPr></w:pPr><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:spacing w:val=\"15\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "SubtitleChar",
+      "type": "character",
+      "name": "Subtitle Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Subtitle",
+      "run": [
+        {
+          "type": "font",
+          "attrs": {
+            "eastAsiaTheme": "majorEastAsia",
+            "csTheme": "majorBidi"
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "595959",
+            "themeColor": "text1",
+            "themeTint": "A6"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": 15
+          }
+        },
+        {
+          "type": "fontSize",
+          "attrs": {
+            "value": 28,
+            "complexScript": 28
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"SubtitleChar\"><w:name w:val=\"Subtitle Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Subtitle\"/><w:uiPriority w:val=\"11\"/><w:rsid w:val=\"007421AE\"/><w:rPr><w:rFonts w:eastAsiaTheme=\"majorEastAsia\" w:cstheme=\"majorBidi\"/><w:color w:val=\"595959\" w:themeColor=\"text1\" w:themeTint=\"A6\"/><w:spacing w:val=\"15\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "Quote",
+      "type": "paragraph",
+      "name": "Quote",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "QuoteChar",
+      "paragraph": {
+        "justification": "center",
+        "spacing": {
+          "before": 160
+        }
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "404040",
+            "themeColor": "text1",
+            "themeTint": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"Quote\"><w:name w:val=\"Quote\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"QuoteChar\"/><w:uiPriority w:val=\"29\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:spacing w:before=\"160\"/><w:jc w:val=\"center\"/></w:pPr><w:rPr><w:i/><w:iCs/><w:color w:val=\"404040\" w:themeColor=\"text1\" w:themeTint=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "QuoteChar",
+      "type": "character",
+      "name": "Quote Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "Quote",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "404040",
+            "themeColor": "text1",
+            "themeTint": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"QuoteChar\"><w:name w:val=\"Quote Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"Quote\"/><w:uiPriority w:val=\"29\"/><w:rsid w:val=\"007421AE\"/><w:rPr><w:i/><w:iCs/><w:color w:val=\"404040\" w:themeColor=\"text1\" w:themeTint=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "ListParagraph",
+      "type": "paragraph",
+      "name": "List Paragraph",
+      "basedOn": "Normal",
+      "paragraph": {
+        "indent": {
+          "left": 720
+        },
+        "contextualSpacing": true
+      },
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>"
+    },
+    {
+      "id": "IntenseEmphasis",
+      "type": "character",
+      "name": "Intense Emphasis",
+      "basedOn": "DefaultParagraphFont",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:styleId=\"IntenseEmphasis\"><w:name w:val=\"Intense Emphasis\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:uiPriority w:val=\"21\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:rPr><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "IntenseQuote",
+      "type": "paragraph",
+      "name": "Intense Quote",
+      "basedOn": "Normal",
+      "next": "Normal",
+      "link": "IntenseQuoteChar",
+      "paragraph": {
+        "justification": "center",
+        "indent": {
+          "left": 864,
+          "right": 864
+        },
+        "spacing": {
+          "before": 360,
+          "after": 360
+        },
+        "borders": {
+          "top": {
+            "style": "single",
+            "size": 4,
+            "space": 10,
+            "color": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          },
+          "bottom": {
+            "style": "single",
+            "size": 4,
+            "space": 10,
+            "color": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      },
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"paragraph\" w:styleId=\"IntenseQuote\"><w:name w:val=\"Intense Quote\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:link w:val=\"IntenseQuoteChar\"/><w:uiPriority w:val=\"30\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:pPr><w:pBdr><w:top w:val=\"single\" w:sz=\"4\" w:space=\"10\" w:color=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"10\" w:color=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:pBdr><w:spacing w:before=\"360\" w:after=\"360\"/><w:ind w:left=\"864\" w:right=\"864\"/><w:jc w:val=\"center\"/></w:pPr><w:rPr><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "IntenseQuoteChar",
+      "type": "character",
+      "name": "Intense Quote Char",
+      "basedOn": "DefaultParagraphFont",
+      "link": "IntenseQuote",
+      "run": [
+        {
+          "type": "italic",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "lang",
+          "attrs": {
+            "value": "ca-ES"
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"IntenseQuoteChar\"><w:name w:val=\"Intense Quote Char\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:link w:val=\"IntenseQuote\"/><w:uiPriority w:val=\"30\"/><w:rsid w:val=\"007421AE\"/><w:rPr><w:i/><w:iCs/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:lang w:val=\"ca-ES\"/></w:rPr></w:style>"
+    },
+    {
+      "id": "IntenseReference",
+      "type": "character",
+      "name": "Intense Reference",
+      "basedOn": "DefaultParagraphFont",
+      "run": [
+        {
+          "type": "bold",
+          "attrs": {
+            "complexScript": true
+          }
+        },
+        {
+          "type": "smallCaps"
+        },
+        {
+          "type": "color",
+          "attrs": {
+            "value": "0F4761",
+            "themeColor": "accent1",
+            "themeShade": "BF"
+          }
+        },
+        {
+          "type": "characterSpacing",
+          "attrs": {
+            "value": 5
+          }
+        }
+      ],
+      "ext": "<w:style w:type=\"character\" w:styleId=\"IntenseReference\"><w:name w:val=\"Intense Reference\"/><w:basedOn w:val=\"DefaultParagraphFont\"/><w:uiPriority w:val=\"32\"/><w:qFormat/><w:rsid w:val=\"007421AE\"/><w:rPr><w:b/><w:bCs/><w:smallCaps/><w:color w:val=\"0F4761\" w:themeColor=\"accent1\" w:themeShade=\"BF\"/><w:spacing w:val=\"5\"/></w:rPr></w:style>"
+    }
+  ],
+  "numbering": {
+    "abstracts": [],
+    "instances": []
+  },
+  "theme": {
+    "fonts": {
+      "major": {
+        "latin": "Aptos Display",
+        "eastAsia": "",
+        "cs": ""
+      },
+      "minor": {
+        "latin": "Aptos",
+        "eastAsia": "",
+        "cs": ""
+      }
+    },
+    "colors": {
+      "dk1": "000000",
+      "lt1": "FFFFFF",
+      "dk2": "0E2841",
+      "lt2": "E8E8E8",
+      "accent1": "156082",
+      "accent2": "E97132",
+      "accent3": "196B24",
+      "accent4": "0F9ED5",
+      "accent5": "A02B93",
+      "accent6": "4EA72E",
+      "hlink": "467886",
+      "folHlink": "96607D"
+    }
+  },
+  "comments": [],
+  "properties": {
+    "creator": "Analyst",
+    "lastModifiedBy": "Analyst",
+    "created": "2026-11-30T13:11:00Z",
+    "modified": "2026-11-30T13:12:00Z"
+  },
+  "content": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "style": "Title",
+          "ext": "<w:pPr><w:pStyle w:val=\"Title\"/></w:pPr>",
+          "attributes": {
+            "w14:paraId": "42D09679",
+            "w14:textId": "78AC31EF",
+            "w:rsidR": "003519C1",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Charts and SmartArt"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "style": "Heading1",
+          "ext": "<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr>",
+          "attributes": {
+            "w14:paraId": "28A82A4B",
+            "w14:textId": "566B5A82",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Charts"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "073FD542",
+            "w14:textId": "64A8F1EF",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "alt": "Column chart of three series over four categories",
+              "chart": {
+                "type": "column",
+                "series": [
+                  {
+                    "name": "Series 1",
+                    "values": [4.3, 2.5, 3.5, 4.5],
+                    "color": "156082"
+                  },
+                  {
+                    "name": "Series 2",
+                    "values": [2.4, 4.4, 1.8, 2.8],
+                    "color": "E97132"
+                  },
+                  {
+                    "name": "Series 3",
+                    "values": [2, 2, 3, 5],
+                    "color": "196B24"
+                  }
+                ],
+                "grouping": "clustered",
+                "categories": ["Category 1", "Category 2", "Category 3", "Category 4"],
+                "title": {
+                  "text": "Sales by quarter",
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "b",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "axes": {
+                  "size": 900,
+                  "color": "595959",
+                  "line": "D9D9D9",
+                  "grid": "D9D9D9"
+                },
+                "gap": 219,
+                "overlap": -27,
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"1118256F\" wp14:editId=\"0B448A64\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"990190406\" name=\"Chart 1\" descr=\"Column chart of three series over four categories\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId4\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " "
+          },
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "chart": {
+                "type": "bar",
+                "series": [
+                  {
+                    "name": "Series 1",
+                    "values": [4.3, 2.5, 3.5, 4.5],
+                    "color": "156082"
+                  },
+                  {
+                    "name": "Series 2",
+                    "values": [2.4, 4.4, 1.8, 2.8],
+                    "color": "E97132"
+                  },
+                  {
+                    "name": "Series 3",
+                    "values": [2, 2, 3, 5],
+                    "color": "196B24"
+                  }
+                ],
+                "grouping": "clustered",
+                "categories": ["Category 1", "Category 2", "Category 3", "Category 4"],
+                "title": {
+                  "text": "Chart Title",
+                  "auto": true,
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "b",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "axes": {
+                  "size": 900,
+                  "color": "595959",
+                  "line": "D9D9D9",
+                  "grid": "D9D9D9"
+                },
+                "gap": 182,
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"6A1569F8\" wp14:editId=\"0D48E519\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"139671324\" name=\"Chart 2\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId5\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "71CBD8D5",
+            "w14:textId": "40565AA8",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "chart": {
+                "type": "line",
+                "series": [
+                  {
+                    "name": "Series 1",
+                    "values": [4.3, 2.5, 3.5, 4.5],
+                    "line": {
+                      "color": "156082",
+                      "width": 28575
+                    },
+                    "marker": "circle",
+                    "markerSize": 5,
+                    "color": "156082"
+                  },
+                  {
+                    "name": "Series 2",
+                    "values": [2.4, 4.4, 1.8, 2.8],
+                    "line": {
+                      "color": "E97132",
+                      "width": 28575
+                    },
+                    "marker": "circle",
+                    "markerSize": 5,
+                    "color": "E97132"
+                  },
+                  {
+                    "name": "Series 3",
+                    "values": [2, 2, 3, 5],
+                    "line": {
+                      "color": "196B24",
+                      "width": 28575
+                    },
+                    "marker": "circle",
+                    "markerSize": 5,
+                    "color": "196B24"
+                  }
+                ],
+                "categories": ["Category 1", "Category 2", "Category 3", "Category 4"],
+                "title": {
+                  "text": "Visitors",
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "b",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "axes": {
+                  "size": 900,
+                  "color": "595959",
+                  "line": "D9D9D9",
+                  "grid": "D9D9D9"
+                },
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"743E6F36\" wp14:editId=\"7729E291\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"1481908691\" name=\"Chart 3\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId6\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " "
+          },
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "alt": "Pie chart of sales",
+              "chart": {
+                "type": "pie",
+                "series": [
+                  {
+                    "name": "Sales",
+                    "values": [8.2, 3.2, 1.4, 1.2],
+                    "color": "156082",
+                    "colors": ["156082", "E97132", "196B24", "0F9ED5"]
+                  }
+                ],
+                "categories": ["1st Qtr", "2nd Qtr", "3rd Qtr", "4th Qtr"],
+                "title": {
+                  "text": "Sales",
+                  "auto": true,
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "b",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "labels": {
+                  "size": 900,
+                  "color": "404040"
+                },
+                "angle": 0,
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"007D5545\" wp14:editId=\"201CCB97\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"1941225627\" name=\"Chart 4\" descr=\"Pie chart of sales\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId7\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "4BB3F931",
+            "w14:textId": "4BE0AA09",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "chart": {
+                "type": "area",
+                "series": [
+                  {
+                    "name": "Series 1",
+                    "values": [32, 32, 28, 12, 15],
+                    "color": "156082"
+                  },
+                  {
+                    "name": "Series 2",
+                    "values": [12, 12, 12, 21, 28],
+                    "color": "E97132"
+                  }
+                ],
+                "grouping": "stacked",
+                "categories": ["5/1/2002", "6/1/2002", "7/1/2002", "8/1/2002", "9/1/2002"],
+                "title": {
+                  "text": "Stacked area",
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "b",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "axes": {
+                  "size": 900,
+                  "color": "595959",
+                  "line": "D9D9D9",
+                  "grid": "D9D9D9"
+                },
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"6D823A6D\" wp14:editId=\"5A0BFC16\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"119269697\" name=\"Chart 5\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId8\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " "
+          },
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "chart": {
+                "type": "scatter",
+                "series": [
+                  {
+                    "name": "Y-Values",
+                    "values": [2.7, 3.2, 0.8],
+                    "x": [0.7, 1.8, 2.6],
+                    "line": null,
+                    "marker": "circle",
+                    "markerSize": 5,
+                    "color": "156082"
+                  }
+                ],
+                "title": {
+                  "text": "Y-Values",
+                  "auto": true,
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "axes": {
+                  "size": 900,
+                  "color": "595959",
+                  "line": "BFBFBF",
+                  "grid": "D9D9D9"
+                },
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"232791CB\" wp14:editId=\"0BB8F0B2\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"692671425\" name=\"Chart 6\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId9\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "2BFF833E",
+            "w14:textId": "04E7EE4B",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "chart": {
+                "type": "doughnut",
+                "series": [
+                  {
+                    "name": "Sales",
+                    "values": [8.2, 3.2, 1.4, 1.2],
+                    "color": "156082",
+                    "colors": ["156082", "E97132", "196B24", "0F9ED5"]
+                  }
+                ],
+                "categories": ["1st Qtr", "2nd Qtr", "3rd Qtr", "4th Qtr"],
+                "title": {
+                  "text": "Doughnut",
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "b",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "angle": 0,
+                "hole": 75,
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"7BC9C631\" wp14:editId=\"0AAC58A6\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"810711312\" name=\"Chart 7\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId10\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " "
+          },
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2603500,
+              "height": 1778000,
+              "chart": {
+                "type": "other",
+                "series": [],
+                "title": {
+                  "text": "Radar",
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "t",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"1A0DA7FC\" wp14:editId=\"46A5E0AC\"><wp:extent cx=\"2603500\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"6350\" b=\"12700\"/><wp:docPr id=\"1117976511\" name=\"Chart 8\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId11\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "28C607CF",
+            "w14:textId": "502662B2",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "pageBreak"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "6BA51FFA",
+            "w14:textId": "77777777",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "style": "Heading1",
+          "ext": "<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr>",
+          "attributes": {
+            "w14:paraId": "04CC6A01",
+            "w14:textId": "310B5492",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "SmartArt"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "2A48444A",
+            "w14:textId": "30B48520",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "chart",
+              "width": 2286000,
+              "height": 1651000,
+              "float": {
+                "horizontal": {
+                  "relativeTo": "margin",
+                  "offset": 3556000
+                },
+                "vertical": {
+                  "relativeTo": "paragraph",
+                  "offset": 0
+                },
+                "wrap": "square",
+                "side": "bothSides",
+                "distance": {
+                  "top": 0,
+                  "bottom": 0,
+                  "left": 114300,
+                  "right": 114300
+                },
+                "allowOverlap": true,
+                "layoutInCell": true
+              },
+              "alt": "Stacked column chart, floating",
+              "chart": {
+                "type": "column",
+                "series": [
+                  {
+                    "name": "Series 1",
+                    "values": [4.3, 2.5, 3.5, 4.5],
+                    "color": "156082"
+                  },
+                  {
+                    "name": "Series 2",
+                    "values": [2.4, 4.4, 1.8, 2.8],
+                    "color": "E97132"
+                  },
+                  {
+                    "name": "Series 3",
+                    "values": [2, 2, 3, 5],
+                    "color": "196B24"
+                  }
+                ],
+                "grouping": "stacked",
+                "categories": ["Category 1", "Category 2", "Category 3", "Category 4"],
+                "title": {
+                  "text": "Chart Title",
+                  "auto": true,
+                  "size": 1400,
+                  "color": "595959"
+                },
+                "legend": {
+                  "position": "b",
+                  "size": 900,
+                  "color": "595959"
+                },
+                "axes": {
+                  "size": 900,
+                  "color": "595959",
+                  "line": "D9D9D9",
+                  "grid": "D9D9D9"
+                },
+                "gap": 150,
+                "overlap": 100,
+                "fill": "FFFFFF",
+                "border": "D9D9D9",
+                "font": "Aptos",
+                "lang": "en-US"
+              },
+              "ext": "<w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"251658240\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\" wp14:anchorId=\"1863E143\" wp14:editId=\"16EE3FE4\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"margin\"><wp:posOffset>3556000</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx=\"2286000\" cy=\"1651000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"6350\"/><wp:wrapSquare wrapText=\"bothSides\"/><wp:docPr id=\"344914305\" name=\"Chart 9\" descr=\"Stacked column chart, floating\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId12\"/></a:graphicData></a:graphic></wp:anchor></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "A stacked column chart floats on the right of this paragraph, wrapped square, and the text runs beside it as Word lays it out. The SmartArt graphics below are Word's own: their shapes are drawn from the drawing Word cached in the file."
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "58324D29",
+            "w14:textId": "190C2E1C",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "smartArt",
+              "width": 5588000,
+              "height": 889000,
+              "alt": "Basic process: plan, build, ship",
+              "drawing": {
+                "width": 5588000,
+                "height": 889000,
+                "shapes": [
+                  {
+                    "x": 4911,
+                    "y": 4117,
+                    "width": 1467941,
+                    "height": 880764,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Plan",
+                            "size": 3800,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 144780,
+                      "top": 144780,
+                      "right": 144780,
+                      "bottom": 144780
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 30708,
+                      "y": 29914,
+                      "width": 1416347,
+                      "height": 829170
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 1619646,
+                    "y": 262475,
+                    "width": 311203,
+                    "height": 364049,
+                    "geometry": "rightArrow",
+                    "adjust": {
+                      "adj1": 60000,
+                      "adj2": 50000
+                    },
+                    "fill": "AAB6C1",
+                    "outline": null
+                  },
+                  {
+                    "x": 2060029,
+                    "y": 4117,
+                    "width": 1467941,
+                    "height": 880764,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Build",
+                            "size": 3800,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 144780,
+                      "top": 144780,
+                      "right": 144780,
+                      "bottom": 144780
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 2085826,
+                      "y": 29914,
+                      "width": 1416347,
+                      "height": 829170
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 3674764,
+                    "y": 262475,
+                    "width": 311203,
+                    "height": 364049,
+                    "geometry": "rightArrow",
+                    "adjust": {
+                      "adj1": 60000,
+                      "adj2": 50000
+                    },
+                    "fill": "AAB6C1",
+                    "outline": null
+                  },
+                  {
+                    "x": 4115147,
+                    "y": 4117,
+                    "width": 1467941,
+                    "height": 880764,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Ship",
+                            "size": 3800,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 144780,
+                      "top": 144780,
+                      "right": 144780,
+                      "bottom": 144780
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 4140944,
+                      "y": 29914,
+                      "width": 1416347,
+                      "height": 829170
+                    },
+                    "font": "Aptos"
+                  }
+                ]
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"03519A4E\" wp14:editId=\"6C600D8B\"><wp:extent cx=\"5588000\" cy=\"889000\"/><wp:effectExtent l=\"19050\" t=\"19050\" r=\"12700\" b=\"44450\"/><wp:docPr id=\"1189315001\" name=\"Diagram 10\" descr=\"Basic process: plan, build, ship\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"><dgm:relIds xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:dm=\"rId13\" r:lo=\"rId14\" r:qs=\"rId15\" r:cs=\"rId16\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "02B4AC19",
+            "w14:textId": "3571D18F",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "smartArt",
+              "width": 5588000,
+              "height": 1778000,
+              "drawing": {
+                "width": 5588000,
+                "height": 1778000,
+                "shapes": [
+                  {
+                    "x": 3547598,
+                    "y": 1070369,
+                    "width": 91440,
+                    "height": 199258,
+                    "geometry": "custom",
+                    "custom": {
+                      "paths": [
+                        {
+                          "commands": [
+                            {
+                              "op": "M",
+                              "args": ["45720", "0"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["45720", "199258"]
+                            }
+                          ]
+                        }
+                      ],
+                      "text": {
+                        "l": "0",
+                        "t": "0",
+                        "r": "0",
+                        "b": "0"
+                      }
+                    },
+                    "fill": null,
+                    "outline": {
+                      "color": "125675",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 2965282,
+                    "y": 436052,
+                    "width": 628036,
+                    "height": 199258,
+                    "geometry": "custom",
+                    "custom": {
+                      "paths": [
+                        {
+                          "commands": [
+                            {
+                              "op": "M",
+                              "args": ["0", "0"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["0", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["628036", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["628036", "199258"]
+                            }
+                          ]
+                        }
+                      ],
+                      "text": {
+                        "l": "0",
+                        "t": "0",
+                        "r": "0",
+                        "b": "0"
+                      }
+                    },
+                    "fill": null,
+                    "outline": {
+                      "color": "0E4B66",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 2337246,
+                    "y": 1070369,
+                    "width": 418690,
+                    "height": 199258,
+                    "geometry": "custom",
+                    "custom": {
+                      "paths": [
+                        {
+                          "commands": [
+                            {
+                              "op": "M",
+                              "args": ["0", "0"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["0", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["418690", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["418690", "199258"]
+                            }
+                          ]
+                        }
+                      ],
+                      "text": {
+                        "l": "0",
+                        "t": "0",
+                        "r": "0",
+                        "b": "0"
+                      }
+                    },
+                    "fill": null,
+                    "outline": {
+                      "color": "125675",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 1918555,
+                    "y": 1070369,
+                    "width": 418690,
+                    "height": 199258,
+                    "geometry": "custom",
+                    "custom": {
+                      "paths": [
+                        {
+                          "commands": [
+                            {
+                              "op": "M",
+                              "args": ["418690", "0"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["418690", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["0", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["0", "199258"]
+                            }
+                          ]
+                        }
+                      ],
+                      "text": {
+                        "l": "0",
+                        "t": "0",
+                        "r": "0",
+                        "b": "0"
+                      }
+                    },
+                    "fill": null,
+                    "outline": {
+                      "color": "125675",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 2337246,
+                    "y": 436052,
+                    "width": 628036,
+                    "height": 199258,
+                    "geometry": "custom",
+                    "custom": {
+                      "paths": [
+                        {
+                          "commands": [
+                            {
+                              "op": "M",
+                              "args": ["628036", "0"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["628036", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["0", "135789"]
+                            },
+                            {
+                              "op": "L",
+                              "args": ["0", "199258"]
+                            }
+                          ]
+                        }
+                      ],
+                      "text": {
+                        "l": "0",
+                        "t": "0",
+                        "r": "0",
+                        "b": "0"
+                      }
+                    },
+                    "fill": null,
+                    "outline": {
+                      "color": "0E4B66",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 2622717,
+                    "y": 995,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 2698843,
+                    "y": 73314,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "FFFFFF",
+                    "outline": {
+                      "color": "156082",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Board",
+                            "size": 900
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 34290,
+                      "top": 34290,
+                      "right": 34290,
+                      "bottom": 34290
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 2711585,
+                      "y": 86056,
+                      "width": 659646,
+                      "height": 409573
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 1994681,
+                    "y": 635311,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 2070806,
+                    "y": 707630,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "FFFFFF",
+                    "outline": {
+                      "color": "156082",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Sales",
+                            "size": 900
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 34290,
+                      "top": 34290,
+                      "right": 34290,
+                      "bottom": 34290
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 2083548,
+                      "y": 720372,
+                      "width": 659646,
+                      "height": 409573
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 1575990,
+                    "y": 1269627,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 1652116,
+                    "y": 1341947,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "FFFFFF",
+                    "outline": {
+                      "color": "156082",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "North",
+                            "size": 900
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 34290,
+                      "top": 34290,
+                      "right": 34290,
+                      "bottom": 34290
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 1664858,
+                      "y": 1354689,
+                      "width": 659646,
+                      "height": 409573
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 2413372,
+                    "y": 1269627,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 2489497,
+                    "y": 1341947,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "FFFFFF",
+                    "outline": {
+                      "color": "156082",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "South",
+                            "size": 900
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 34290,
+                      "top": 34290,
+                      "right": 34290,
+                      "bottom": 34290
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 2502239,
+                      "y": 1354689,
+                      "width": 659646,
+                      "height": 409573
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 3250753,
+                    "y": 635311,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 3326879,
+                    "y": 707630,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "FFFFFF",
+                    "outline": {
+                      "color": "156082",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Operations",
+                            "size": 900
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 34290,
+                      "top": 34290,
+                      "right": 34290,
+                      "bottom": 34290
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 3339621,
+                      "y": 720372,
+                      "width": 659646,
+                      "height": 409573
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 3250753,
+                    "y": 1269627,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    }
+                  },
+                  {
+                    "x": 3326879,
+                    "y": 1341947,
+                    "width": 685130,
+                    "height": 435057,
+                    "geometry": "roundRect",
+                    "adjust": {
+                      "adj": 10000
+                    },
+                    "fill": "FFFFFF",
+                    "outline": {
+                      "color": "156082",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Plant",
+                            "size": 900
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 34290,
+                      "top": 34290,
+                      "right": 34290,
+                      "bottom": 34290
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 3339621,
+                      "y": 1354689,
+                      "width": 659646,
+                      "height": 409573
+                    },
+                    "font": "Aptos"
+                  }
+                ]
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"6A812CC5\" wp14:editId=\"2E5CE59C\"><wp:extent cx=\"5588000\" cy=\"1778000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"50800\"/><wp:docPr id=\"593813323\" name=\"Diagram 11\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"><dgm:relIds xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:dm=\"rId18\" r:lo=\"rId19\" r:qs=\"rId20\" r:cs=\"rId21\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "0ABAA1D3",
+            "w14:textId": "63E22978",
+            "w:rsidR": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "smartArt",
+              "width": 5588000,
+              "height": 1905000,
+              "drawing": {
+                "width": 5588000,
+                "height": 1905000,
+                "shapes": [
+                  {
+                    "x": 2506141,
+                    "y": 16,
+                    "width": 575716,
+                    "height": 575716,
+                    "geometry": "ellipse",
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Read",
+                            "size": 900,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 11430,
+                      "top": 11430,
+                      "right": 11430,
+                      "bottom": 11430
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 2590453,
+                      "y": 84328,
+                      "width": 407092,
+                      "height": 407092
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 3063576,
+                    "y": 442047,
+                    "width": 152683,
+                    "height": 194304,
+                    "geometry": "rightArrow",
+                    "adjust": {
+                      "adj1": 60000,
+                      "adj2": 50000
+                    },
+                    "rotation": 2160000,
+                    "fill": "AAB6C1",
+                    "outline": null
+                  },
+                  {
+                    "x": 3204969,
+                    "y": 507745,
+                    "width": 575716,
+                    "height": 575716,
+                    "geometry": "ellipse",
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Write",
+                            "size": 900,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 11430,
+                      "top": 11430,
+                      "right": 11430,
+                      "bottom": 11430
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 3289281,
+                      "y": 592057,
+                      "width": 407092,
+                      "height": 407092
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 3284357,
+                    "y": 1105102,
+                    "width": 152683,
+                    "height": 194304,
+                    "geometry": "rightArrow",
+                    "adjust": {
+                      "adj1": 60000,
+                      "adj2": 50000
+                    },
+                    "rotation": 6480000,
+                    "fill": "AAB6C1",
+                    "outline": null
+                  },
+                  {
+                    "x": 2938040,
+                    "y": 1329266,
+                    "width": 575716,
+                    "height": 575716,
+                    "geometry": "ellipse",
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Review",
+                            "size": 900,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 11430,
+                      "top": 11430,
+                      "right": 11430,
+                      "bottom": 11430
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 3022352,
+                      "y": 1413578,
+                      "width": 407092,
+                      "height": 407092
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 2721979,
+                    "y": 1519972,
+                    "width": 152683,
+                    "height": 194304,
+                    "geometry": "rightArrow",
+                    "adjust": {
+                      "adj1": 60000,
+                      "adj2": 50000
+                    },
+                    "rotation": 10800000,
+                    "fill": "AAB6C1",
+                    "outline": null
+                  },
+                  {
+                    "x": 2074242,
+                    "y": 1329266,
+                    "width": 575716,
+                    "height": 575716,
+                    "geometry": "ellipse",
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Publish",
+                            "size": 900,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 11430,
+                      "top": 11430,
+                      "right": 11430,
+                      "bottom": 11430
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 2158554,
+                      "y": 1413578,
+                      "width": 407092,
+                      "height": 407092
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 2153630,
+                    "y": 1113321,
+                    "width": 152683,
+                    "height": 194304,
+                    "geometry": "rightArrow",
+                    "adjust": {
+                      "adj1": 60000,
+                      "adj2": 50000
+                    },
+                    "rotation": 15120000,
+                    "fill": "AAB6C1",
+                    "outline": null
+                  },
+                  {
+                    "x": 1807313,
+                    "y": 507745,
+                    "width": 575716,
+                    "height": 575716,
+                    "geometry": "ellipse",
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "align": "center",
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Learn",
+                            "size": 900,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 11430,
+                      "top": 11430,
+                      "right": 11430,
+                      "bottom": 11430
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 1891625,
+                      "y": 592057,
+                      "width": 407092,
+                      "height": 407092
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 2364748,
+                    "y": 447127,
+                    "width": 152683,
+                    "height": 194304,
+                    "geometry": "rightArrow",
+                    "adjust": {
+                      "adj1": 60000,
+                      "adj2": 50000
+                    },
+                    "rotation": 19440000,
+                    "fill": "AAB6C1",
+                    "outline": null
+                  }
+                ]
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"765DBBA1\" wp14:editId=\"0C33F581\"><wp:extent cx=\"5588000\" cy=\"1905000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"19050\"/><wp:docPr id=\"501102431\" name=\"Diagram 12\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"><dgm:relIds xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:dm=\"rId23\" r:lo=\"rId24\" r:qs=\"rId25\" r:cs=\"rId26\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "attributes": {
+            "w14:paraId": "58FCEED0",
+            "w14:textId": "2EAF1565",
+            "w:rsidR": "007421AE",
+            "w:rsidRPr": "007421AE",
+            "w:rsidRDefault": "007421AE",
+            "w:rsidP": "007421AE"
+          }
+        },
+        "content": [
+          {
+            "type": "graphic",
+            "attrs": {
+              "kind": "smartArt",
+              "width": 5588000,
+              "height": 1397000,
+              "drawing": {
+                "width": 5588000,
+                "height": 1397000,
+                "shapes": [
+                  {
+                    "x": 0,
+                    "y": 40419,
+                    "width": 5588000,
+                    "height": 393120,
+                    "geometry": "roundRect",
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "Charts",
+                            "size": 1600,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 60960,
+                      "top": 60960,
+                      "right": 60960,
+                      "bottom": 60960
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 19191,
+                      "y": 59610,
+                      "width": 5549618,
+                      "height": 354738
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 0,
+                    "y": 433540,
+                    "width": 5588000,
+                    "height": 264960,
+                    "geometry": "rect",
+                    "fill": null,
+                    "outline": null,
+                    "text": [
+                      {
+                        "spacing": 90000,
+                        "indent": 114300,
+                        "bullet": "•",
+                        "runs": [
+                          {
+                            "text": "Drawn from their cached values",
+                            "size": 1200
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 177419,
+                      "top": 20320,
+                      "right": 113792,
+                      "bottom": 20320
+                    },
+                    "textBox": {
+                      "x": 0,
+                      "y": 433540,
+                      "width": 5588000,
+                      "height": 264960
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 0,
+                    "y": 698500,
+                    "width": 5588000,
+                    "height": 393120,
+                    "geometry": "roundRect",
+                    "fill": "156082",
+                    "outline": {
+                      "color": "FFFFFF",
+                      "width": 12700
+                    },
+                    "text": [
+                      {
+                        "spacing": 90000,
+                        "runs": [
+                          {
+                            "text": "SmartArt",
+                            "size": 1600,
+                            "color": "FFFFFF"
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 60960,
+                      "top": 60960,
+                      "right": 60960,
+                      "bottom": 60960
+                    },
+                    "verticalAlign": "center",
+                    "textBox": {
+                      "x": 19191,
+                      "y": 717691,
+                      "width": 5549618,
+                      "height": 354738
+                    },
+                    "font": "Aptos"
+                  },
+                  {
+                    "x": 0,
+                    "y": 1091620,
+                    "width": 5588000,
+                    "height": 264960,
+                    "geometry": "rect",
+                    "fill": null,
+                    "outline": null,
+                    "text": [
+                      {
+                        "spacing": 90000,
+                        "indent": 114300,
+                        "bullet": "•",
+                        "runs": [
+                          {
+                            "text": "Drawn from its cached shapes",
+                            "size": 1200
+                          }
+                        ]
+                      }
+                    ],
+                    "inset": {
+                      "left": 177419,
+                      "top": 20320,
+                      "right": 113792,
+                      "bottom": 20320
+                    },
+                    "textBox": {
+                      "x": 0,
+                      "y": 1091620,
+                      "width": 5588000,
+                      "height": 264960
+                    },
+                    "font": "Aptos"
+                  }
+                ]
+              },
+              "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" wp14:anchorId=\"0DD4864E\" wp14:editId=\"3E7B68D3\"><wp:extent cx=\"5588000\" cy=\"1397000\"/><wp:effectExtent l=\"38100\" t=\"0\" r=\"12700\" b=\"0\"/><wp:docPr id=\"1238002945\" name=\"Diagram 13\"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"><dgm:relIds xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:dm=\"rId28\" r:lo=\"rId29\" r:qs=\"rId30\" r:cs=\"rId31\"/></a:graphicData></a:graphic></wp:inline></w:drawing>"
+            },
+            "marks": [
+              {
+                "type": "noProof"
+              },
+              {
+                "type": "runExt",
+                "attrs": {
+                  "xml": "<w:rPr><w:noProof/></w:rPr>"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

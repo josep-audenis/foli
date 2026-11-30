@@ -30,7 +30,9 @@ const paragraphs = (d: FoliDocument) =>
     .map((p) =>
       // Word's text shows a picture as "/" and an equation in math letters; Foli's has neither:
       // such paragraphs are not compared.
-      (p.content ?? []).some((n) => ["opaqueInline", "picture", "equation"].includes(n.type))
+      (p.content ?? []).some((n) =>
+        ["opaqueInline", "picture", "graphic", "equation"].includes(n.type),
+      )
         ? null
         : textOf(p).toLowerCase(),
     );

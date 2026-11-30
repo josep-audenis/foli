@@ -34,6 +34,7 @@ import { parseXml, type XmlElement } from "../xml.js";
 import { deflateEntry, writeZip } from "../zip.js";
 import { balanced } from "./balance.js";
 import { blocksXml, type WriteContext } from "./content.js";
+import { graphicXml } from "./graphics.js";
 import {
   commentsExtendedXml,
   commentsXml,
@@ -197,6 +198,7 @@ function contextFor(
         namespaces,
         media,
       ),
+    graphic: (attrs) => graphicXml(attrs, namespaces, media, source),
     textBox: (attrs, context, shape) => {
       // A shape without text: nothing to write into it.
       if (shape && !attrs.story)
@@ -675,6 +677,8 @@ async function intoPackage(
     const name = existing?.name ?? freePart(story.kind, (n) => !!pkg.part(n) || newNames.has(n));
     const { o, ns } = existing ? originalOf(existing.name) : { o: undefined, ns: namespaces };
     const partRels = ownRelationships(name, !!existing);
+    // A part two relationships share is written for each: its graphics are not copies.
+    media.forgetGraphics(name);
     const inner = blocksXml(story.content.content ?? [], contextFor(ns, partRels, media, name));
     const text = checkedPart(name, wrapPart(o, root, ns, inner));
     // Two relationships can share a part: both stories must then say the same.
@@ -994,6 +998,10 @@ function packageReference(doc: FoliDocument): string | undefined {
   JSON.stringify([doc.content, doc.comments, doc.stories], (key, value) => {
     if (!found && key === "xml" && typeof value === "string" && /\sr:[A-Za-z]+="/.test(value))
       found = "content kept verbatim";
+    // A chart's or SmartArt's parts (Phase 40) are the package's.
+    const graphic = value as { type?: string; attrs?: { kind?: unknown } } | null;
+    if (!found && graphic?.type === "graphic")
+      found = graphic.attrs?.kind === "chart" ? "a chart" : "a SmartArt graphic";
     const link = value as {
       type?: string;
       attrs?: { href?: unknown; attributes?: Record<string, string> };

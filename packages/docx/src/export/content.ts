@@ -48,6 +48,8 @@ export interface WriteContext {
   ) => string;
   /** A watermark's `w:pict`: as read while it says what it did, else written anew. */
   readonly watermark: (attrs: Record<string, unknown>) => string;
+  /** A chart's or SmartArt graphic's `w:drawing` (Phase 40): as read, its frame as the model's. */
+  readonly graphic: (attrs: Record<string, unknown>) => string;
   /** The kind of note being written: what its `noteMark` is. */
   readonly note?: "footnote" | "endnote";
   /** The document's content controls. */
@@ -383,6 +385,7 @@ function inRun(node: NodeJSON): boolean {
     "picture",
     "textBox",
     "shape",
+    "graphic",
     "fieldStart",
     "fieldCode",
     "fieldSeparator",
@@ -529,6 +532,8 @@ function runContentXml(node: NodeJSON, deleted: boolean, context: WriteContext):
       return context.textBox(a, context);
     case "shape":
       return context.textBox(a, context, true);
+    case "graphic":
+      return context.graphic(a);
     default:
       return notYet(node);
   }

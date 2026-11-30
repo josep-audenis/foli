@@ -489,7 +489,7 @@ const pathCommand: Check = (v) => {
 };
 
 /** DrawingML's preset geometries (ST_ShapeType), and `custom` for a custom geometry. */
-const GEOMETRIES =
+export const GEOMETRIES: readonly string[] =
   `line lineInv triangle rtTriangle rect diamond parallelogram trapezoid nonIsoscelesTrapezoid pentagon hexagon heptagon octagon decagon dodecagon star4 star5 star6 star7 star8 star10 star12 star16 star24 star32 roundRect round1Rect round2SameRect round2DiagRect snipRoundRect snip1Rect snip2SameRect snip2DiagRect plaque ellipse teardrop homePlate chevron pieWedge pie blockArc donut noSmoking rightArrow leftArrow upArrow downArrow stripedRightArrow notchedRightArrow bentUpArrow leftRightArrow upDownArrow leftUpArrow leftRightUpArrow quadArrow leftArrowCallout rightArrowCallout upArrowCallout downArrowCallout leftRightArrowCallout upDownArrowCallout quadArrowCallout bentArrow uturnArrow circularArrow leftCircularArrow leftRightCircularArrow curvedRightArrow curvedLeftArrow curvedUpArrow curvedDownArrow swooshArrow cube can lightningBolt heart sun moon smileyFace irregularSeal1 irregularSeal2 foldedCorner bevel frame halfFrame corner diagStripe chord arc leftBracket rightBracket leftBrace rightBrace bracketPair bracePair straightConnector1 bentConnector2 bentConnector3 bentConnector4 bentConnector5 curvedConnector2 curvedConnector3 curvedConnector4 curvedConnector5 callout1 callout2 callout3 accentCallout1 accentCallout2 accentCallout3 borderCallout1 borderCallout2 borderCallout3 accentBorderCallout1 accentBorderCallout2 accentBorderCallout3 wedgeRectCallout wedgeRoundRectCallout wedgeEllipseCallout cloudCallout cloud ribbon ribbon2 ellipseRibbon ellipseRibbon2 leftRightRibbon verticalScroll horizontalScroll wave doubleWave plus flowChartProcess flowChartDecision flowChartInputOutput flowChartPredefinedProcess flowChartInternalStorage flowChartDocument flowChartMultidocument flowChartTerminator flowChartPreparation flowChartManualInput flowChartManualOperation flowChartConnector flowChartPunchedCard flowChartPunchedTape flowChartSummingJunction flowChartOr flowChartCollate flowChartSort flowChartExtract flowChartMerge flowChartOfflineStorage flowChartOnlineStorage flowChartMagneticTape flowChartMagneticDisk flowChartMagneticDrum flowChartDisplay flowChartDelay flowChartAlternateProcess flowChartOffpageConnector actionButtonBlank actionButtonHome actionButtonHelp actionButtonInformation actionButtonForwardNext actionButtonBackPrevious actionButtonEnd actionButtonBeginning actionButtonReturn actionButtonDocument actionButtonSound actionButtonMovie gear6 gear9 funnel mathPlus mathMinus mathMultiply mathDivide mathEqual mathNotEqual cornerTabs squareTabs plaqueTabs chartX chartStar chartPlus custom`.split(
     " ",
   );
@@ -582,6 +582,162 @@ const checkCrop: Check = (v) => {
     ? "must leave some of the image"
     : undefined;
 };
+
+/** A shape's line: color, width, Word's dash, its ends (schema 11, ADR-0017). */
+const checkOutline = shape(
+  { color, width: emu, dash: oneOf(DASHES), head: lineEnd, tail: lineEnd },
+  ["color", "width"],
+);
+
+/** A number a chart shows: finite, or null for an empty cell. */
+const cell: Check = (v) =>
+  v === null || (typeof v === "number" && Number.isFinite(v))
+    ? undefined
+    : "must be a finite number or null";
+const finite: Check = (v) =>
+  typeof v === "number" && Number.isFinite(v) ? undefined : "must be a finite number";
+/** A font size in hundredths of a point (DrawingML's `sz`: 1 to 4000 pt). */
+const fontSize = int(100, 400_000);
+/** How a chart's or a SmartArt shape's text looks. */
+const textLook = { size: fontSize, color, bold: bool, italic: bool };
+const MAX_POINTS = 4096;
+
+/** The kinds of chart Foli draws, and `other` for the rest (drawn as a placeholder). */
+const CHART_TYPES = ["column", "bar", "line", "pie", "doughnut", "area", "scatter", "other"];
+/** A line chart's or a scatter chart's markers (`c:symbol`). */
+const MARKERS = ["none", "circle", "square", "diamond", "triangle", "x", "star", "dash", "dot"];
+
+/**
+ * What a chart is drawn from (schema 16, ADR-0022): read from its chart part's cached values on
+ * import, never written back. `type` and `grouping` (bars, lines and areas side by side, stacked,
+ * or stacked to 100%); `title` with its look; the `legend`'s place and look; `categories` (as
+ * shown) and `series`: each one's `name`, `values` (a scatter's y; null an empty cell) and `x`,
+ * fill `color` (a pie's `colors` per point), `line`, `marker`, `smooth`; the `axes`' text look, line
+ * and gridline colors, number `format` and the value axis's `min`, `max` and `unit` when set;
+ * data `labels` (values shown) with their look and format; the bars' `gap` and `overlap`, a
+ * pie's first slice `angle` and a doughnut's `hole` (percent); the chart's `fill` and `border`,
+ * its text's `font` (the theme's) and `lang`, its numbers' language.
+ */
+const chartShape: Check = shape(
+  {
+    type: oneOf(CHART_TYPES),
+    grouping: oneOf(["clustered", "stacked", "percentStacked"]),
+    /** `auto`: Word's own title (the only series' name, or "Chart Title"), not the file's text. */
+    title: shape({ text: str(4096), auto: bool, ...textLook }, ["text"]),
+    legend: shape({ position: oneOf(["r", "l", "t", "b", "tr"]), ...textLook }, ["position"]),
+    categories: listOf(str(1024), MAX_POINTS),
+    series: listOf(
+      shape(
+        {
+          name: str(1024),
+          values: listOf(cell, MAX_POINTS),
+          x: listOf(cell, MAX_POINTS),
+          color: nullable(color),
+          colors: listOf(nullable(color), MAX_POINTS),
+          line: nullable(shape({ color, width: emu }, ["color", "width"])),
+          marker: oneOf(MARKERS),
+          markerSize: int(2, 72),
+          smooth: bool,
+        },
+        ["values"],
+      ),
+      255,
+    ),
+    axes: shape({
+      ...textLook,
+      line: nullable(color),
+      grid: nullable(color),
+      format: str(255),
+      categoryFormat: str(255),
+      min: finite,
+      max: finite,
+      unit: finite,
+      /** The value axis deleted (`c:delete`): no labels. */
+      hidden: bool,
+      /** The category (or a scatter's x) axis deleted: no labels. */
+      categoryHidden: bool,
+    }),
+    labels: shape({ ...textLook, format: str(255) }, [], true),
+    gap: int(0, 500),
+    overlap: int(-100, 100),
+    angle: int(0, 360),
+    hole: int(1, 90),
+    fill: nullable(color),
+    border: nullable(color),
+    font: text(255),
+    lang: languageTag,
+  },
+  ["type", "series"],
+);
+/** A chart's values all told: what one chart may hold (a part's series by its points). */
+const MAX_CELLS = 32_768;
+const checkChart: Check = (v) => {
+  const error = chartShape(v);
+  if (error || !isRecord(v)) return error;
+  let cells = 0;
+  for (const s of v.series as Record<string, unknown[] | undefined>[])
+    cells += (s.values?.length ?? 0) + (s.x?.length ?? 0) + (s.colors?.length ?? 0);
+  cells += (v.categories as unknown[] | undefined)?.length ?? 0;
+  return cells > MAX_CELLS ? `must hold at most ${MAX_CELLS} values` : undefined;
+};
+
+/** A paragraph of a SmartArt shape's text (`a:p`): its runs, alignment, indent and bullet. */
+const diagramParagraph = shape(
+  {
+    align: oneOf(["left", "center", "right", "justify"]),
+    /** Line spacing in 1000ths of a percent (`a:lnSpc/a:spcPct`: 90 000 is 90%). */
+    spacing: int(0, 13_200_000),
+    indent: emu,
+    bullet: text(8),
+    runs: listOf(shape({ text: str(65_535), ...textLook }, ["text"]), 1000),
+  },
+  ["runs"],
+);
+
+/**
+ * A shape of a SmartArt graphic's cached drawing (`dsp:sp`, schema 16, ADR-0022): a `shape`
+ * node's geometry, size, turn, flips, fill and line, at `x`, `y` in the graphic (EMU), with its
+ * `text` drawn in `textBox` (`dsp:txXfrm`: the box and its turn, in the graphic) inside its
+ * `inset`, at its `verticalAlign`, in the theme's `font`.
+ */
+const diagramShape = shape(
+  {
+    x: offset,
+    y: offset,
+    width: emu,
+    height: emu,
+    geometry: oneOf(GEOMETRIES),
+    adjust: checkAdjust,
+    custom: checkCustomGeometry,
+    rotation,
+    flipH: bool,
+    flipV: bool,
+    fill: nullable(color),
+    gradient: checkGradient,
+    outline: nullable(checkOutline),
+    text: listOf(diagramParagraph, 1000),
+    textBox: shape({ x: offset, y: offset, width: emu, height: emu, rotation }, [
+      "x",
+      "y",
+      "width",
+      "height",
+    ]),
+    inset: shape({ left: emu, top: emu, right: emu, bottom: emu }),
+    verticalAlign: oneOf(["top", "center", "bottom"]),
+    font: text(255),
+  },
+  ["x", "y", "width", "height", "geometry"],
+);
+
+/**
+ * SmartArt's cached drawing (`dsp:drawing`): its shapes in a space `width` by `height` EMU (the
+ * graphic's size when read; drawn scaled to the graphic's size now).
+ */
+const checkDiagram: Check = shape({ width: emu, height: emu, shapes: listOf(diagramShape, 1000) }, [
+  "width",
+  "height",
+  "shapes",
+]);
 
 /** Marks that describe how text looks: what a style, a paragraph mark or a recorded change holds. */
 export const RUN_PROPERTY_MARKS = [
@@ -1049,12 +1205,7 @@ export const schema = new Schema({
          * The line: color RRGGBB, width in EMU, Word's dash (`a:prstDash`: `dash`, `sysDot`…,
          * missing: solid), its ends (arrows); null for no line.
          */
-        outline: nullableAttr(
-          shape({ color, width: emu, dash: oneOf(DASHES), head: lineEnd, tail: lineEnd }, [
-            "color",
-            "width",
-          ]),
-        ),
+        outline: nullableAttr(checkOutline),
         /** Its text (`wps:txbx`): a story of kind `textBox`; null for none. */
         story: nullableAttr(text()),
         inset: nullableAttr(shape({ left: emu, top: emu, right: emu, bottom: emu })),
@@ -1066,6 +1217,31 @@ export const schema = new Schema({
         title: nullableAttr(str(65_535)),
         decorative: nullableAttr(bool),
         ext: nullableAttr(xml),
+      },
+    },
+    /**
+     * A chart or a SmartArt graphic (schema 16, ADR-0022): Word's `w:drawing` whose graphic is a
+     * chart part (`kind` chart) or a diagram (`smartArt`), inline or floating as a picture is,
+     * read-only. `ext` is the drawing as read, written back with only its frame (size, `float`)
+     * and its alt text and title changed; its parts are never touched. It is drawn from `chart`
+     * (the chart's cached values) or `drawing` (SmartArt's cached shapes, in the graphic's box):
+     * both read on import and not written back. Null: drawn as a placeholder.
+     */
+    graphic: {
+      group: "inline",
+      inline: true,
+      attrs: {
+        kind: { validate: oneOf(["chart", "smartArt"]) },
+        /** In EMU. */
+        width: { validate: emu },
+        height: { validate: emu },
+        float: nullableAttr(checkFloat),
+        alt: nullableAttr(str(65_535)),
+        title: nullableAttr(str(65_535)),
+        decorative: nullableAttr(bool),
+        chart: nullableAttr(checkChart),
+        drawing: nullableAttr(checkDiagram),
+        ext: { validate: xml },
       },
     },
     /**

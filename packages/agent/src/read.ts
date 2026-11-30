@@ -14,7 +14,8 @@ export interface Block {
   number?: string;
   /**
    * A paragraph's text: tabs as tabs, line breaks as "\n". What is not text stands in brackets:
-   * "[picture]" (with its alt text: "[picture: …]"), "[note]" (a note's reference), "[page break]", "[column break]", "[empty: Offer
+   * "[picture]" (with its alt text: "[picture: …]"), "[chart: …]" and "[SmartArt: …]" (by
+   * their alt text or title), "[note]" (a note's reference), "[page break]", "[column break]", "[empty: Offer
    * date]" (a content control showing its placeholder, by its title), "[object]". Text deleted
    * as a tracked change, hidden text and field codes are left out. A table: "". Other: what it
    * is.
@@ -132,14 +133,27 @@ function paragraphText(node: Node, pos: number, hiddenAt: (at: number) => Hidden
     else if (child.type.spec.text) text += child.type.spec.text(child.attrs);
     // An equation (35.5) as its characters: the agent reads it, it does not edit it.
     else if (name === "equation") text += `[equation: ${equationText(String(child.attrs.xml))}]`;
-    else if (name === "picture" && typeof child.attrs.alt === "string" && child.attrs.alt.trim()) {
+    else if (name === "picture" && typeof child.attrs.alt === "string" && child.attrs.alt.trim())
       // Its alt text: what tells a model which picture it is (23.9's trial asked for it).
-      const alt = child.attrs.alt.replace(/[\s[\]]+/g, " ").trim();
-      const cut = [...alt];
-      text += `[picture: ${cut.length > 60 ? `${cut.slice(0, 57).join("")}…` : alt}]`;
+      text += `[picture: ${shortened(child.attrs.alt)}]`;
+    else if (name === "graphic") {
+      // A chart or SmartArt (Phase 40): read-only; its alt text, else a chart's title.
+      const kind = child.attrs.kind === "chart" ? "chart" : "SmartArt";
+      const chart = child.attrs.chart as { title?: { text?: string; auto?: boolean } } | null;
+      // The file's title, not Word's own ("Chart Title", a series' name).
+      const title = chart?.title?.auto ? undefined : chart?.title?.text;
+      const label = [child.attrs.alt, title].find((t) => typeof t === "string" && t.trim());
+      text += label ? `[${kind}: ${shortened(String(label))}]` : `[${kind}]`;
     } else if (!UNSEEN.has(name)) text += STANDS_AS[name] ?? "[object]";
   });
   return { text, changed, comments };
+}
+
+/** A label in brackets: on one line, without brackets, at most 60 characters. */
+function shortened(label: string): string {
+  const one = label.replace(/[\s[\]]+/g, " ").trim();
+  const cut = [...one];
+  return cut.length > 60 ? `${cut.slice(0, 57).join("")}…` : one;
 }
 
 /**

@@ -24,6 +24,7 @@ import {
   SYMBOL_BULLETS,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
+import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { shapeSvg, shapeTextRect } from "./shapes.js";
 
@@ -1199,7 +1200,9 @@ function renderBlocksNow(
         (node) => !!node.attrs?.float,
       )
     )
-      for (const picture of element.querySelectorAll<HTMLElement>(`[${PICTURE_ATTR}]`))
+      for (const picture of element.querySelectorAll<HTMLElement>(
+        `[${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
+      ))
         picture.style.verticalAlign = "bottom";
     // An empty paragraph, or one ending in a line break, shows its last (empty) line; after a
     // page break the paragraph mark stays on the break's line, as in Word.
@@ -1263,7 +1266,8 @@ export function onlyPictures<T>(
   let found = false;
   for (const node of inline) {
     const name = type(node);
-    if (name === "picture") found ||= !floats(node);
+    // A chart or SmartArt (Phase 40) is laid out as a picture.
+    if (name === "picture" || name === "graphic") found ||= !floats(node);
     else if (!INVISIBLE.has(name)) return false;
   }
   return found;
@@ -1424,6 +1428,13 @@ function renderInline(
         if (attrs.float) floats.push(...floatElements(attrs, doc, image, context.geometry).nodes);
         else parent.append(pictureElement(attrs, doc, image));
         continue;
+      case "graphic": {
+        const box = graphicElement(attrs, doc);
+        if (attrs.float)
+          floats.push(...floatElements(attrs, doc, image, context.geometry, box).nodes);
+        else parent.append(box);
+        continue;
+      }
       case "textBox":
       case "shape": {
         const now = rendering;

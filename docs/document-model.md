@@ -270,6 +270,18 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   Foli wrote it from the equation's linear form; written back as it is. Drawn as MathML by the
   view, found by its characters. Saved by a release before Phase 35, an equation is an
   `opaqueInline` holding the same XML.
+- **Charts and SmartArt** (v16, ADR-0022): a `graphic` is a run atom placed as a picture is
+  (`width`, `height` in EMU, `float`, `alt`, `title`, `decorative`), read-only: `kind` (`chart`
+  or `smartArt`), `ext` (the `w:drawing` read, verbatim) and what it is drawn from, read from its
+  parts on import and never written back: `chart` (a chart part's cached values: `type` column,
+  bar, line, pie, doughnut, area, scatter or `other`, `grouping`, `title`, `legend`,
+  `categories`, `series` with their `values`, `x`, colors, line and marker, `axes`, `labels`,
+  `gap`, `overlap`, `angle`, `hole`, `fill`, `border`, `font`, `lang`) or `drawing` (SmartArt's
+  cached `dsp:drawing`: its `width` and `height` and its `shapes`, each a `shape`'s geometry and
+  look at `x`, `y` with its `text` paragraphs). Export writes `ext` with only its frame, alt text
+  and title changed; the chart and diagram parts stay as they are, so a graphic needs its
+  original package. Saved by a release before Phase 40, a chart or SmartArt is an
+  `opaqueInline` holding the same XML.
 - **Links:** `href` keeps the target as the file has it (`file:` and network paths included):
   whether a link may be opened is decided where it is opened (`isSafeHref`, at rendering), so
   real documents load and keep their links.
@@ -571,7 +583,8 @@ Migrations never drop content. A published version never changes in place.
 | 12      | next minor  | v12 → v13: only the version changes (`@folijs/docx` adopts the theme tints an element's `ext` kept, ADR-0019)         |
 | 13      | next minor  | v13 → v14: only the version changes (a `.docx`'s `core.xml` stays in its package until it is imported again)          |
 | 14      | next minor  | v14 → v15: what `ext` kept is adopted (a run's, paragraph mark's, style's, level's, defaults' `w:lang`, `w:noProof`)  |
-| 15      | next minor  | — (the current version: languages and proofing, `lang` and `noProof`, 38.1)                                           |
+| 15      | next minor  | v15 → v16: only the version changes (a chart or SmartArt kept opaque stays so until its `.docx` is imported again)    |
+| 16      | next minor  | — (the current version: charts and SmartArt, `graphic`, 40.1)                                                         |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
 picture is rotated or cropped, so 1.0 to 1.3 keep reading what 1.4 saves without those; one that
@@ -587,8 +600,9 @@ recorded) needs 9, and a document that says 8 or less holding one is refused. Fr
 text box (a `textBox` node, or a story of kind `textBox`) needs 10, and a document that says 9
 or less holding one is refused. From Phase 34 a shape (a `shape` node) needs 11, and a document
 that says 10 or less holding one is refused; from Phase 35 an equation needs 12, from Phase 36 a
-theme tint or shade 13, and from Phase 37 the document's properties (`properties`) 14, each
-refused in a document that says less.
+theme tint or shade 13, from Phase 37 the document's properties (`properties`) 14, from Phase
+38 a language or do-not-check mark 15, and from Phase 40 a chart or SmartArt (`graphic`) 16,
+each refused in a document that says less.
 
 0.1.0 reads only version 1: it rejects documents saved by 0.2.0 ("Unsupported schemaVersion: 2").
 0.2.0 reads versions 1 and 2: it rejects documents saved by 0.3.0.

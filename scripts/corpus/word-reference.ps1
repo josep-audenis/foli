@@ -11,6 +11,8 @@
 #   - revisionsAccepted: tracked changes in the document. All are accepted (in memory) before
 #     measuring, so the numbers describe the final text whatever the user's markup view;
 #   - pages: Word's page count;
+#   - graphics: each chart and SmartArt graphic of the main text (Phase 40), its kind and then
+#     as a picture;
 #   - pictures: each picture of the main text (inline, then floating ones): page, position and
 #     size in points (an inline one from the page's corner; a floating one from what it is
 #     relative to, recorded, or its alignment when aligned), alt text, and a floating one's
@@ -120,6 +122,7 @@ try {
       pictures = @()
       textBoxes = @()
       shapes = @()
+      graphics = @()
       evenAndOddHeaders = $null
       pageSections = @()
       sections = @()
@@ -171,7 +174,23 @@ try {
       # (WdRelativeHorizontalPosition and WdRelativeVerticalPosition: 0 margin, 1 page, 2 column
       # or paragraph...), with the page of their anchor. Points.
       $pictures = New-Object System.Collections.Generic.List[object]
+      $graphics = New-Object System.Collections.Generic.List[object]
       foreach ($s in $doc.InlineShapes) {
+        # Charts and SmartArt (wdInlineShapeChart 12, wdInlineShapeSmartArt 15): graphics.
+        if ([int]$s.Type -eq 12 -or [int]$s.Type -eq 15) {
+          $graphics.Add([ordered]@{
+              kind = if ([int]$s.Type -eq 12) { "chart" } else { "smartArt" }
+              float = $false
+              page = [int]$s.Range.Information($INFO_PAGE)
+              left = [math]::Round([double]$s.Range.Information(5), 1)
+              top = [math]::Round([double]$s.Range.Information(6), 1)
+              width = [math]::Round([double]$s.Width, 1)
+              height = [math]::Round([double]$s.Height, 1)
+              alt = [string]$s.AlternativeText
+              wrap = $null
+            })
+          continue
+        }
         $pictures.Add([ordered]@{
             float = $false
             page = [int]$s.Range.Information($INFO_PAGE)
@@ -184,15 +203,17 @@ try {
           })
       }
       foreach ($s in $doc.Shapes) {
-        # Pictures only (msoPicture 13, msoLinkedPicture 11): other shapes stay out of the record.
-        if ($s.Type -ne 13 -and $s.Type -ne 11) { continue }
+        # Pictures (msoPicture 13, msoLinkedPicture 11), and charts and SmartArt (msoChart 3,
+        # msoSmartArt 24) as graphics: other shapes stay out of the record.
+        $graphic = [int]$s.Type -eq 3 -or [int]$s.Type -eq 24
+        if ($s.Type -ne 13 -and $s.Type -ne 11 -and -not $graphic) { continue }
         # An aligned picture's Left or Top is one of Word's constants (wdShapeRight -999996…), not
         # a position: recorded as the alignment, the position then null.
         $left = [double]$s.Left; $top = [double]$s.Top
         # The anchor's paragraph, numbered from 1 as Word numbers the main text's paragraphs.
         $anchorParagraph = $doc.Range(0, $s.Anchor.Start).Paragraphs.Count
         if ($s.Anchor.Start -eq $doc.Paragraphs.Item($anchorParagraph).Range.End) { $anchorParagraph++ }
-        $pictures.Add([ordered]@{
+        $record = [ordered]@{
             float = $true
             page = [int]$s.Anchor.Information($INFO_PAGE)
             paragraph = $anchorParagraph
@@ -206,9 +227,14 @@ try {
             wrap = [int]$s.WrapFormat.Type
             horizontalTo = [int]$s.RelativeHorizontalPosition
             verticalTo = [int]$s.RelativeVerticalPosition
-          })
+          }
+        if ($graphic) {
+          $record.Insert(0, "kind", $(if ([int]$s.Type -eq 3) { "chart" } else { "smartArt" }))
+          $graphics.Add($record)
+        } else { $pictures.Add($record) }
       }
       $result.pictures = $pictures.ToArray()
+      $result.graphics = $graphics.ToArray()
       $boxes = New-Object System.Collections.Generic.List[object]
       foreach ($s in $doc.Shapes) {
         if ($s.Type -ne 17) { continue }   # msoTextBox
