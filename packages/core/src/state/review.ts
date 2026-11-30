@@ -266,11 +266,25 @@ function resolve(
   const changes = dropMoveRanges(tr, resolving);
   const schema = tr.doc.type.schema;
   const removed: [number, number][] = [];
-  const joins: { pos: number; keepFirst: boolean }[] = [];
+  const joins: { pos: number; keepFirst: boolean; emptied: boolean }[] = [];
   /** Rows that go, by their table (its position): a table losing every row goes whole. */
   const rowsGoing = new Map<number, [number, number][]>();
   /** Whether whole rows or paragraphs go: what lies inside them must not be removed again. */
   let wholes = false;
+  /** The rows that go (their positions), and whether `node` at `pos` is a table they all are. */
+  const goingRows = new Set(
+    changes.filter((c) => c.kind === (accept ? "rowDeletion" : "rowInsertion")).map((c) => c.from),
+  );
+  const goesWhole = (node: Node, pos: number) => {
+    if (node.type.name !== "table") return false;
+    let at = pos + 1;
+    let all = true;
+    node.forEach((row) => {
+      if (!goingRows.has(at)) all = false;
+      at += row.nodeSize;
+    });
+    return all;
+  };
   // Setups first: a section break that goes then hands the next section what is restored.
   const ordered = [
     ...changes.filter((c) => c.kind === "sectionFormatting"),
@@ -386,7 +400,7 @@ function resolve(
           if (!joining)
             tr.setNodeMarkup(start, node.type, { ...node.attrs, revision: next, section: null });
         }
-        if (joining) joins.push({ pos: end, keepFirst: accept && !emptied });
+        if (joining) joins.push({ pos: end, keepFirst: accept && !emptied, emptied });
         // Nothing to join with (a table follows, or a cell ends): a paragraph left empty goes
         // whole, inserted and rejected or deleted and accepted (Word's rules are restored after:
         // `keepTablesApart`). (Never a cell's only paragraph: a cell ends with one.)
@@ -405,14 +419,41 @@ function resolve(
           first -= (tr.doc.resolve(first).nodeBefore as Node).nodeSize;
           into = joins.find((j) => j.pos === first);
         }
+        // Tables going whole keep nothing apart (a compared table deleted and inserted): look
+        // past them, and past paragraphs going whole, for the paragraph that stays before.
+        let back = first;
+        let before = first >= 0 ? tr.doc.resolve(first).nodeBefore : null;
+        let pastTable = false;
+        while (
+          before &&
+          (goesWhole(before, back - before.nodeSize) ||
+            (before.isTextblock && !staysBefore(before, back, removed)))
+        ) {
+          pastTable ||= before.type.name === "table";
+          back -= before.nodeSize;
+          before = tr.doc.resolve(back).nodeBefore;
+        }
+        const after = tr.doc.resolve(end).nodeAfter;
+        // A table going whole after it, or before it up to the start: nothing it keeps apart.
+        const pastAfter =
+          (!!after && goesWhole(after, end) && !!tr.doc.resolve(end + after.nodeSize).nodeAfter) ||
+          (pastTable && !before && first >= 0);
         if (
           goes &&
           !joining &&
           (!node.content.size || emptied) &&
           tr.doc.resolve(start).parent.childCount > 1 &&
-          (!accept || (first >= 0 && staysBefore(tr.doc.resolve(first).nodeBefore, first, removed)))
+          (!accept || (first >= 0 && (staysBefore(before, back, removed) || pastAfter)))
         ) {
-          removed.push([accept ? first : start, end]);
+          // Rejected: the emptied paragraphs joining it go with it (else the first stays, empty).
+          let gone = start;
+          for (
+            let into = joins.find((j) => j.pos === gone);
+            into?.emptied;
+            into = joins.find((j) => j.pos === gone)
+          )
+            gone -= (tr.doc.resolve(gone).nodeBefore as Node).nodeSize;
+          removed.push([accept ? first : gone, end]);
           wholes = true;
         }
         break;
