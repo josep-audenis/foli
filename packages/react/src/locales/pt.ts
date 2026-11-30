@@ -281,6 +281,7 @@ export const pt: CompleteLocale = {
     "Decrease list level": "Diminuir nível da lista",
     "Default cell margins": "Margens predefinidas das células",
     "Default cell spacing": "Espaçamento predefinido entre células",
+    "Default tab stops": "Tabulações predefinidas",
     Delete: "Eliminar",
     "Delete columns": "Eliminar colunas",
     "Delete rows": "Eliminar linhas",

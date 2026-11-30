@@ -1193,8 +1193,9 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `position` mark; Ctrl+Space takes it off); `defaultTabStop(state)` and
   `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
   `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
-  Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
-  or mirrored margins (tasks 42.4, 42.5).
+  Word 16's Tabs dialog and Page Setup are; the pages follow the default tab stop and every
+  paragraph's tab stops (42.4: the editing view, `renderDocument`, print and `exportPdf`; the
+  Tabs dialog has Default tab stops), not yet mirrored margins (task 42.5).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless

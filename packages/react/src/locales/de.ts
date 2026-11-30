@@ -280,6 +280,7 @@ export const de: CompleteLocale = {
     "Decrease list level": "Listenebene verringern",
     "Default cell margins": "Standardzellenbegrenzungen",
     "Default cell spacing": "Standardzellenabstand",
+    "Default tab stops": "Standardtabstopps",
     Delete: "Löschen",
     "Delete columns": "Spalten löschen",
     "Delete rows": "Zeilen löschen",

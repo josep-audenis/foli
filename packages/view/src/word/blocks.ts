@@ -27,6 +27,7 @@ import { applyAttrs, type DecorationAttrs } from "../extension.js";
 import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { shapeSvg, shapeTextRect } from "./shapes.js";
+import { STOPS_ATTR, stopsAttr, TAB_ATTR } from "./tabs.js";
 
 /**
  * Custom nodes and marks drawn by extensions' node and mark views outside the editor
@@ -961,9 +962,22 @@ export function styleParagraph(element: HTMLElement, paragraph: ParagraphFormat)
   style.margin = "0";
   style.whiteSpace = "pre-wrap";
   style.overflowWrap = "break-word";
-  // Word's default tab stops: every half inch.
+  // Tabs reach their stops once laid out (`layoutTabs`); until then, and a tab in content kept
+  // opaque, Word's default stops of every half inch.
   style.tabSize = `${720 * PX_PER_TWIP}px`;
   const { left, right, firstLine, hanging } = paragraph.indent;
+  element.setAttribute(STOPS_ATTR, stopsAttr(paragraph.tabs, hanging > 0 ? left : null));
+  // Bar tabs: a vertical line at each, down the paragraph (no stop for text).
+  const bars = paragraph.tabs.filter((t) => t.kind === "bar");
+  if (bars.length) {
+    style.backgroundImage = bars.map(() => "linear-gradient(currentColor, currentColor)").join();
+    style.backgroundSize = bars.map(() => "1px 100%").join();
+    style.backgroundPosition = bars.map((t) => `${t.position * PX_PER_TWIP}px 0`).join();
+    style.backgroundRepeat = "no-repeat";
+    style.backgroundOrigin = "border-box";
+    style.setProperty("print-color-adjust", "exact");
+    style.setProperty("-webkit-print-color-adjust", "exact");
+  }
   style.paddingLeft = `${left * PX_PER_TWIP}px`;
   style.paddingRight = `${right * PX_PER_TWIP}px`;
   style.textIndent = `${(firstLine - hanging) * PX_PER_TWIP}px`;
@@ -1370,15 +1384,13 @@ export function markerElement(
     span.textContent = glyph;
     span.style.fontFamily = "sans-serif";
   }
-  const hanging = paragraph.indent.hanging * PX_PER_TWIP;
-  if (marker.suffix === "tab" && hanging > 0) {
-    // shortcut: a marker wider than the hanging indent goes to the next default tab stop in
-    // Word; here the text follows it directly.
-    span.style.display = "inline-block";
-    span.style.minWidth = `${hanging}px`;
-    span.style.textIndent = "0";
-  } else if (marker.suffix === "tab") span.textContent += "\t";
-  else if (marker.suffix === "space") span.textContent += " ";
+  if (marker.suffix === "tab") {
+    // A tab to the next stop: the hanging indent's, or past a wider number the next one.
+    const tab = doc.createElement("span");
+    tab.setAttribute(TAB_ATTR, "");
+    tab.textContent = "\t";
+    span.append(tab);
+  } else if (marker.suffix === "space") span.textContent += " ";
   return span;
 }
 
@@ -1532,6 +1544,7 @@ function renderInline(
       element.dataset.foliCustom = node.type;
       element.append(drawn);
     } else element.textContent = text;
+    if (node.type === "tab" && !code) element.setAttribute(TAB_ATTR, "");
     for (const mark of marks) {
       const custom = CUSTOM_TYPE.test(mark.type) ? drawing?.mark(mark) : null;
       if (custom) applyAttrs(element, custom);

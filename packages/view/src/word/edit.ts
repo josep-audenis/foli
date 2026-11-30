@@ -70,6 +70,7 @@ import {
 } from "./blocks.js";
 import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
+import { TAB_ATTR } from "./tabs.js";
 
 /** A number per story tree, new for each tree: what a block's key holds of its text boxes. */
 const serials = new WeakMap<object, number>();
@@ -448,6 +449,7 @@ export class WordRenderer {
         case "tab": {
           // A tab is text to the line layout (tab stops) and to the read-back.
           const span = this.#run(run, child.marks, line);
+          span.setAttribute(TAB_ATTR, "");
           decorate(span, offset, offset + 1, true);
           const tab = doc.createTextNode("\t");
           span.append(tab);

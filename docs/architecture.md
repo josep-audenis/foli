@@ -1017,6 +1017,20 @@ and when scrolling brings other pages near; an open story's view marks its own t
 copies of other stories are searched as text. `reveal` opens a story through the same path as a
 double click, without moving the focus, so the panel keeps it.
 
+Tab stops (42.4, `word/tabs.ts`, both renderers): a tab is a span (`data-foli-tab`) holding
+its "\t", a list number's tab too; `styleParagraph` writes the paragraph's resolved stops (and
+its hanging indent) in `data-foli-tabs` and draws bar tabs as backgrounds. Once blocks are laid
+out in their width, before anything measures their lines, `layoutTabs` makes each tab an inline
+block as wide as the gap to its stop (`nextStop`: the paragraph's stops, the hanging indent on
+the first line, then the default stops every `settings.defaultTabStop`, from the paragraph's
+left edge): one round per tab of a paragraph, each round reading every paragraph's next tab and
+the text after it (for right, center and decimal stops) and then writing the widths, so a
+document costs as many layouts as its paragraph with the most tabs has tabs. Leaders are
+backgrounds at the font's baseline (measured once per family). The editing view runs it on the
+blocks it draws or measures again (and again on those split over pages), `renderDocument` on
+each section's measuring column, headers, footers and notes on their drawings; the view also
+steps the caret across a tab's edge (`crossTab`: Firefox stops twice there).
+
 Footnotes and endnotes (11.10, `word/notes.ts`, both renderers): `PageNotes` draws each note from
 its story with its number and measures it as lines for the flow (`BlockBox.notes`, `endnotes`,
 `FlowRules.notes`); the flow's `NotePiece`s, held by the fragments that brought them, say which
@@ -1026,10 +1040,8 @@ or after the text. Numbers come from `noteNumbers` in core and are drawn, never 
 Not yet: floating objects other than pictures (10.9: drawn as
 in the editing view; the blocks are measured on one long page without the space between
 paragraphs, so the lines after a floating picture may go around it a little differently than
-on the page), custom tab stops (default
-stops every half inch), widow control turned off for one paragraph, right-aligned or centered
-list numbers, and a marker wider than its hanging indent (Word moves the text to the next tab
-stop). A table row
+on the page), widow control turned off for one paragraph, and right-aligned or centered
+list numbers. A table row
 splits between its lines. Paragraphs inside opaque blocks and table cells collapse their
 spacing (the larger of after and before) where Word adds it. Measuring is synchronous: fonts
 must have loaded, and the container must not be scaled (`transform`, `zoom`).

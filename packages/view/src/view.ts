@@ -16,6 +16,7 @@ import {
   croppingAt,
   type DocumentSettings,
   type DocumentTarget,
+  defaultTabStop,
   deleteBackward,
   deleteForward,
   deleteSelection,
@@ -219,6 +220,7 @@ import {
   REPEATED_ATTR,
   type Unit,
 } from "./word/table.js";
+import { layoutTabs, TAB_ATTR } from "./word/tabs.js";
 
 /** What the flow needs of a table: no paragraph spacing or keep rules of its own. */
 const TABLE_WORD: WordInfo = {
@@ -1413,6 +1415,8 @@ export class EditorView {
       drawn.envelope.comments !== context.envelope.comments ||
       // Hyphenated or not, lines break elsewhere: every block is measured again.
       autoHyphenation(this.state) !== (drawn.envelope.settings?.autoHyphenation === true) ||
+      // Other default tab stops: tabs move.
+      defaultTabStop(this.state) !== (drawn.envelope.settings?.defaultTabStop ?? 720) ||
       (this.fontsChanged && !this.composing);
     if (renewed) this.fontsChanged = false;
     let word = this.word as WordRenderer;
@@ -1517,6 +1521,8 @@ export class EditorView {
       for (let u = frame.first; u < frame.end; u++) remeasureUnit[u] = true;
     }
     let blocks: WordBlockDesc[] = [];
+    // Blocks drawn now or measured again: their tabs are set to their stops once placed (42.4).
+    const tabbed: WordBlockDesc[] = [];
     // Nodes still in the document: an old block or table at an index is only taken over (during
     // a composition) when its node is gone, never when an insertion moved it along.
     const present = new Set<ModelNode>(units.map((unit) => unit.node));
@@ -1532,6 +1538,7 @@ export class EditorView {
       if (reused) previous.delete(node);
       const desc = reused ?? word.render(node, i, [], unit.cell);
       blocks.push(desc);
+      if (!reused || remeasure) tabbed.push(desc);
       // Drawn again in a table cell: the new block takes the old one's place there, so a table
       // kept as it is (during a composition, which moves nothing) still holds it. During a
       // composition a block whose node changed takes the place of the block drawn at its index.
@@ -1609,6 +1616,11 @@ export class EditorView {
       pages,
       slots,
       layout,
+    );
+    const tabStop = defaultTabStop(this.state);
+    layoutTabs(
+      tabbed.flatMap((desc) => desc.fragments),
+      tabStop,
     );
     if (!this.composing) {
       // DOM reads only for blocks without a valid measurement (new, changed or stale ones).
@@ -1799,11 +1811,15 @@ export class EditorView {
           );
         }
       });
+      const split: WordBlockDesc[] = [];
       blocks = blocks.map((desc, u) => {
         const splits = splitsOf.get(u) ?? [];
         const same =
           splits.length === desc.splits.length && splits.every((at, k) => at === desc.splits[k]);
-        return same ? desc : word.render(desc.node, u, splits, (units[u] as Unit).cell);
+        if (same) return desc;
+        const drawn = word.render(desc.node, u, splits, (units[u] as Unit).cell);
+        split.push(drawn);
+        return drawn;
       });
       pages = items.map((item, i) => {
         const fragments = flowed[i] ?? [];
@@ -1846,6 +1862,10 @@ export class EditorView {
         pages,
         slots,
         layout,
+      );
+      layoutTabs(
+        split.flatMap((desc) => desc.fragments),
+        tabStop,
       );
       this.afterPlace();
     }
@@ -6207,7 +6227,7 @@ export class EditorView {
     this.syncSelection();
     // A selected floating object moves with the arrow keys; typing on a shape writes in it (34.4).
     if (this.nudgeObject(event) || this.typeInShape(event)) return;
-    if (this.crossFragmentEdge(event) || this.crossListNumber(event)) {
+    if (this.crossFragmentEdge(event) || this.crossListNumber(event) || this.crossTab(event)) {
       event.preventDefault();
       return;
     }
@@ -6373,6 +6393,60 @@ export class EditorView {
         forward ? "forward" : "backward",
         word ? "word" : "character",
       );
+    this.syncSelection();
+    return true;
+  }
+
+  /**
+   * A tab is an inline block (42.4): Firefox stops the caret at its end inside it and again
+   * after it, one model position, so Right there, or Left after it, would seem to do nothing.
+   * The caret steps to the tab's far side first (out of it going right, into its end going
+   * left), then the browser makes the move. Word moves are left to the browser.
+   */
+  private crossTab(event: KeyboardEvent): boolean {
+    const forward = event.key === "ArrowRight";
+    if (!this.word || (!forward && event.key !== "ArrowLeft")) return false;
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    const sel = this.domSelection();
+    if (!sel?.focusNode || !sel.anchorNode || !sel.modify) return false;
+    if (!event.shiftKey && !sel.isCollapsed) return false;
+    const { focusNode, focusOffset } = sel;
+    const tabOf = (node: Node) =>
+      (node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element))?.closest(
+        `[${TAB_ATTR}]`,
+      );
+    const inTab = tabOf(focusNode);
+    /** The text beside `node` in its block, editable: where Firefox's caret goes on from. */
+    const beside = (node: Node): Text | null => {
+      const block = this.blockElement(node);
+      if (!block) return null;
+      const walker = this.host.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      walker.currentNode = node;
+      for (let n = forward ? walker.nextNode() : walker.previousNode(); n; ) {
+        if ((n as Text).length && !n.parentElement?.closest("[contenteditable=false]"))
+          return n as Text;
+        n = forward ? walker.nextNode() : walker.previousNode();
+      }
+      return null;
+    };
+    let target: DomPoint | null = null;
+    const edge = forward ? focusOffset > 0 : focusOffset === 0;
+    if (inTab && edge && focusNode.nodeType === Node.TEXT_NODE) {
+      // At the tab's end going right (its start going left): from the text beyond it.
+      const text = beside(focusNode);
+      if (text) target = { node: text, offset: forward ? 0 : text.length };
+    } else if (!forward && !inTab) {
+      const head = this.posFromDOM(focusNode, focusOffset);
+      if (head === null || this.state.doc.resolve(head).nodeBefore?.type.name !== "tab")
+        return false;
+      const point = this.domFromPos(head);
+      if (tabOf(point.node)) target = point;
+    }
+    if (!target) return false;
+    if (event.shiftKey)
+      sel.setBaseAndExtent(sel.anchorNode, sel.anchorOffset, target.node, target.offset);
+    else sel.collapse(target.node, target.offset);
+    sel.modify(event.shiftKey ? "extend" : "move", forward ? "forward" : "backward", "character");
     this.syncSelection();
     return true;
   }

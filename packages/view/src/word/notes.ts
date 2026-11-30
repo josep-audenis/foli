@@ -15,6 +15,7 @@ import { arrangeNotes, type FlowNote, type FlowRules, type NotePiece } from "../
 import { type BlockOptions, FLOAT_ATTR, renderBlocks, stack, TEXT_BOX_ATTR } from "./blocks.js";
 import { columnsPx } from "./columns.js";
 import { REGION_CLASS, REGION_CONTENT_CLASS, type RegionOptions } from "./regions.js";
+import { layoutTabs } from "./tabs.js";
 
 /**
  * On a piece of a note drawn on a page: the story.
@@ -238,6 +239,7 @@ export class PageNotes {
       style.visibility = "hidden";
       style.width = `${width}px`;
       this.options.measureIn().append(template);
+      layoutTabs([template], this.document?.settings?.defaultTabStop ?? 720);
       const scale = this.options.scale?.() ?? 1;
       const top = template.getBoundingClientRect().top;
       const lines = blocks.flatMap(({ element }) => {

@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { createEditor, type FoliDocument, openDialog, setParagraphFlags, undo } from "@folijs/core";
+import {
+  createEditor,
+  defaultTabStop,
+  type FoliDocument,
+  openDialog,
+  setParagraphFlags,
+  undo,
+} from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FoliToolbar, wordRibbonTabs } from "./index.js";
@@ -298,6 +305,25 @@ describe("Tabs dialog", () => {
     fireEvent.click(button("Clear All"));
     fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
     expect(editor.state.doc.child(0).attrs.tabs).toBeNull();
+  });
+
+  it("sets the default tab stops (42.4), a wrong one marked", () => {
+    const editor = createEditor({ document: documentOf(paragraph("one")) });
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    editor.select(2);
+    act(() => {
+      editor.run(openDialog("tabs"));
+    });
+    expect(field("Default tab stops").value).toBe('0.5"');
+    fireEvent.change(field("Default tab stops"), { target: { value: "0" } });
+    fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
+    expect(screen.getByRole("alert").textContent).toBe("Check this value: Default tab stops.");
+    fireEvent.change(field("Default tab stops"), { target: { value: "1.25 cm" } });
+    fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(defaultTabStop(editor.state)).toBe(709);
+    editor.run(undo);
+    expect(defaultTabStop(editor.state)).toBe(720);
   });
 });
 

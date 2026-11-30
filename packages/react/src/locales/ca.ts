@@ -280,6 +280,7 @@ export const ca: CompleteLocale = {
     "Decrease list level": "Disminueix el nivell de llista",
     "Default cell margins": "Marges de cel·la per defecte",
     "Default cell spacing": "Espaiat de cel·la per defecte",
+    "Default tab stops": "Tabulacions per defecte",
     Delete: "Suprimeix",
     "Delete columns": "Suprimeix les columnes",
     "Delete rows": "Suprimeix les files",
