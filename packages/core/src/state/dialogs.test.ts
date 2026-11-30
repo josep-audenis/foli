@@ -271,6 +271,24 @@ describe("openDialog and chainCommands", () => {
     expect(editor.run(openDialog("nope" as "paragraph"))).toBe(false);
   });
 
+  it("asks for the keyboard shortcuts' help with Ctrl+/, and F1 in wordKeymap (39.2)", () => {
+    const editor = createEditor({
+      document: editorOf([p({}, text("a"))]).getDocument(),
+      plugins: [wordKeymap()],
+    });
+    const asked: (string | null)[] = [];
+    editor.subscribe((_s, trs) => {
+      for (const tr of trs) asked.push(requestedDialog(tr));
+    });
+    const before = editor.state.doc;
+    expect(editor.handleKey("Mod-/")).toBe(true);
+    expect(editor.handleKey("F1")).toBe(true);
+    expect(asked).toEqual(["shortcuts", "shortcuts"]);
+    expect(editor.state.doc).toBe(before);
+    // Without wordKeymap, F1 is not the editor's.
+    expect(editorOf([p({}, text("a"))]).handleKey("F1")).toBe(false);
+  });
+
   it("runs commands as one transaction, one undo step", () => {
     const editor = editorOf([p({}, text("abc"))]);
     editor.select(1, 4);

@@ -61,36 +61,37 @@ below are not keymap keys: a binding of them may run but cannot stop what the vi
 In order: content controls, tables, lists, then the base keymap (`baseKeymap()`), the first
 command that applies wins.
 
-| Windows and Linux          | macOS                    | Name                         | Command                                                                   |
-| -------------------------- | ------------------------ | ---------------------------- | ------------------------------------------------------------------------- |
-| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | in a control: its edge selects its content (controls plugin)              |
-| Enter                      | Return                   | `Enter`                      | in a control: a line break (multi-line text) or nothing (controls plugin) |
-| Space                      | Space                    | `" "`                        | on a check box control: checks or unchecks it (`setControlValue`)         |
-| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a table: the next or previous cell (`goToCell(1)`, `goToCell(-1)`)     |
-| Enter                      | Return                   | `Enter`                      | in a list: `splitListItem` (an empty item ends the list)                  |
-| Backspace                  | Delete                   | `Backspace`                  | at a numbered paragraph's start: `liftListItemAtStart`                    |
-| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a list: `sinkListItem`, `liftListItem`                                 |
-| Ctrl+Shift+7, Ctrl+Shift+8 | Cmd+Shift+7, Cmd+Shift+8 | `Mod-Shift-7`, `Mod-Shift-8` | `toggleList("orderedList")`, `toggleList("bulletList")`                   |
-| Enter                      | Return                   | `Enter`                      | `splitBlock`                                                              |
-| Shift+Enter                | Shift+Return             | `Shift-Enter`                | `insertHardBreak`                                                         |
-| Ctrl+Enter                 | Cmd+Return               | `Mod-Enter`                  | `insertPageBreak`                                                         |
-| Tab                        | Tab                      | `Tab`                        | `insertTab` (Escape, then Tab, leaves the editor: reserved, below)        |
-| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | `deleteBackward()`, `deleteForward()`                                     |
-| Ctrl+B, Ctrl+I, Ctrl+U     | Cmd+B, Cmd+I, Cmd+U      | `Mod-b`, `Mod-i`, `Mod-u`    | `toggleMark("bold")`, `toggleMark("italic")`, `toggleMark("underline")`   |
-| Ctrl+Shift+=, Ctrl+=       | Cmd+Shift+=, Cmd+=       | `Mod-Shift-+`, `Mod-=`       | `toggleVerticalAlign("superscript")`, `toggleVerticalAlign("subscript")`  |
-| Ctrl+Space                 | Ctrl+Space               | `Mod- `, `Ctrl- `            | `clearFormatting()`: direct character formatting off                      |
-| Ctrl+Shift+>, Ctrl+Shift+< | Cmd+Shift+>, Cmd+Shift+< | `Mod-Shift->`, `Mod-Shift-<` | `stepFontSize(1)`, `stepFontSize(-1)`                                     |
-| Ctrl+Alt+Num -             | Cmd+Option+Num -         | `Mod-Alt--`                  | `insertText("—")`: an em dash (Word's special characters, 35.1)           |
-| Ctrl+Shift+\_              | Cmd+Shift+\_             | `Mod-Shift-_`                | `insertText("‑")`: a nonbreaking hyphen                                   |
-| Ctrl+Shift+Space           | Cmd+Shift+Space          | `Mod-Shift- `                | `insertText(" ")`: a nonbreaking space                                    |
-| Ctrl+Alt+C, R, T           | Cmd+Option+C, R, T       | `Mod-Alt-c`, `-r`, `-t`      | `insertText("©")`, `"®"`, `"™"`                                           |
-| Ctrl+Alt+.                 | Cmd+Option+.             | `Mod-Alt-.`                  | `insertText("…")`: an ellipsis                                            |
-| Ctrl+K                     | Cmd+K                    | `Mod-k`                      | `openLinkEditor` (the app's link dialog: `FoliToolbar` answers it)        |
-| Ctrl+A                     | Cmd+A                    | `Mod-a`                      | `selectAll`                                                               |
-| Left, Right                | the same                 | `ArrowLeft`, `ArrowRight`    | `arrowAcrossLeaf(±1, "char")`: over a picture or an opaque leaf           |
-| Up, Down                   | the same                 | `ArrowUp`, `ArrowDown`       | `arrowAcrossLeaf(±1, "none")`                                             |
-| Ctrl+Z                     | Cmd+Z                    | `Mod-z`                      | `undo`                                                                    |
-| Ctrl+Y, Ctrl+Shift+Z       | Cmd+Y, Cmd+Shift+Z       | `Mod-y`, `Mod-Shift-z`       | `redo`                                                                    |
+| Windows and Linux          | macOS                    | Name                         | Command                                                                                            |
+| -------------------------- | ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | in a control: its edge selects its content (controls plugin)                                       |
+| Enter                      | Return                   | `Enter`                      | in a control: a line break (multi-line text) or nothing (controls plugin)                          |
+| Space                      | Space                    | `" "`                        | on a check box control: checks or unchecks it (`setControlValue`)                                  |
+| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a table: the next or previous cell (`goToCell(1)`, `goToCell(-1)`)                              |
+| Enter                      | Return                   | `Enter`                      | in a list: `splitListItem` (an empty item ends the list)                                           |
+| Backspace                  | Delete                   | `Backspace`                  | at a numbered paragraph's start: `liftListItemAtStart`                                             |
+| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a list: `sinkListItem`, `liftListItem`                                                          |
+| Ctrl+Shift+7, Ctrl+Shift+8 | Cmd+Shift+7, Cmd+Shift+8 | `Mod-Shift-7`, `Mod-Shift-8` | `toggleList("orderedList")`, `toggleList("bulletList")`                                            |
+| Enter                      | Return                   | `Enter`                      | `splitBlock`                                                                                       |
+| Shift+Enter                | Shift+Return             | `Shift-Enter`                | `insertHardBreak`                                                                                  |
+| Ctrl+Enter                 | Cmd+Return               | `Mod-Enter`                  | `insertPageBreak`                                                                                  |
+| Tab                        | Tab                      | `Tab`                        | `insertTab` (Escape, then Tab, leaves the editor: reserved, below)                                 |
+| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | `deleteBackward()`, `deleteForward()`                                                              |
+| Ctrl+B, Ctrl+I, Ctrl+U     | Cmd+B, Cmd+I, Cmd+U      | `Mod-b`, `Mod-i`, `Mod-u`    | `toggleMark("bold")`, `toggleMark("italic")`, `toggleMark("underline")`                            |
+| Ctrl+Shift+=, Ctrl+=       | Cmd+Shift+=, Cmd+=       | `Mod-Shift-+`, `Mod-=`       | `toggleVerticalAlign("superscript")`, `toggleVerticalAlign("subscript")`                           |
+| Ctrl+Space                 | Ctrl+Space               | `Mod- `, `Ctrl- `            | `clearFormatting()`: direct character formatting off                                               |
+| Ctrl+Shift+>, Ctrl+Shift+< | Cmd+Shift+>, Cmd+Shift+< | `Mod-Shift->`, `Mod-Shift-<` | `stepFontSize(1)`, `stepFontSize(-1)`                                                              |
+| Ctrl+Alt+Num -             | Cmd+Option+Num -         | `Mod-Alt--`                  | `insertText("—")`: an em dash (Word's special characters, 35.1)                                    |
+| Ctrl+Shift+\_              | Cmd+Shift+\_             | `Mod-Shift-_`                | `insertText("‑")`: a nonbreaking hyphen                                                            |
+| Ctrl+Shift+Space           | Cmd+Shift+Space          | `Mod-Shift- `                | `insertText(" ")`: a nonbreaking space                                                             |
+| Ctrl+Alt+C, R, T           | Cmd+Option+C, R, T       | `Mod-Alt-c`, `-r`, `-t`      | `insertText("©")`, `"®"`, `"™"`                                                                    |
+| Ctrl+Alt+.                 | Cmd+Option+.             | `Mod-Alt-.`                  | `insertText("…")`: an ellipsis                                                                     |
+| Ctrl+K                     | Cmd+K                    | `Mod-k`                      | `openLinkEditor` (the app's link dialog: `FoliToolbar` answers it)                                 |
+| Ctrl+/, Ctrl+Num /         | Cmd+/                    | `Mod-/`                      | `openDialog("shortcuts")`: the keyboard shortcuts' help (39.2), where / is unshifted on the layout |
+| Ctrl+A                     | Cmd+A                    | `Mod-a`                      | `selectAll`                                                                                        |
+| Left, Right                | the same                 | `ArrowLeft`, `ArrowRight`    | `arrowAcrossLeaf(±1, "char")`: over a picture or an opaque leaf                                    |
+| Up, Down                   | the same                 | `ArrowUp`, `ArrowDown`       | `arrowAcrossLeaf(±1, "none")`                                                                      |
+| Ctrl+Z                     | Cmd+Z                    | `Mod-z`                      | `undo`                                                                                             |
+| Ctrl+Y, Ctrl+Shift+Z       | Cmd+Y, Cmd+Shift+Z       | `Mod-y`, `Mod-Shift-z`       | `redo`                                                                                             |
 
 Word and line deletion (Ctrl+Backspace, Option+Backspace, Cmd+Backspace…) differ per platform and
 are not keymap keys: the view takes them from the browser's `beforeinput` (`deleteWordBackward`
@@ -103,14 +104,15 @@ and the like), as it takes the browser's undo, redo and bold, italic, underline 
 Word's meaning; pass it in `createEditor`'s `plugins`. Its keys run before the view's and the
 core keymaps.
 
-| Windows and Linux | macOS       | Name          | Command                                                                             |
-| ----------------- | ----------- | ------------- | ----------------------------------------------------------------------------------- |
-| Shift+F3          | Shift+Fn+F3 | `Shift-F3`    | `changeCase("cycle")` (instead of find's previous result)                           |
-| Ctrl+Shift+L      | Cmd+Shift+L | `Mod-Shift-l` | `toggleList("bulletList")` (Word's List Bullet)                                     |
-| Ctrl+Shift+C      | Cmd+Shift+C | `Mod-Shift-c` | `copyFormat()`: copies the formatting at the selection                              |
-| Ctrl+Shift+V      | Cmd+Shift+V | `Mod-Shift-v` | `pasteFormat` while formatting is copied; else passes on (the plain-text paste)     |
-| Ctrl+Shift+8      | Cmd+Shift+8 | `Mod-Shift-8` | `toggleFormattingMarks` (Ctrl+*, Show/Hide ¶; instead of the bulleted list)         |
-| Ctrl+D            | Cmd+D       | `Mod-d`       | `openDialog("font")`: the toolbar's Font dialog (instead of the browser's bookmark) |
+| Windows and Linux | macOS       | Name          | Command                                                                                       |
+| ----------------- | ----------- | ------------- | --------------------------------------------------------------------------------------------- |
+| Shift+F3          | Shift+Fn+F3 | `Shift-F3`    | `changeCase("cycle")` (instead of find's previous result)                                     |
+| Ctrl+Shift+L      | Cmd+Shift+L | `Mod-Shift-l` | `toggleList("bulletList")` (Word's List Bullet)                                               |
+| Ctrl+Shift+C      | Cmd+Shift+C | `Mod-Shift-c` | `copyFormat()`: copies the formatting at the selection                                        |
+| Ctrl+Shift+V      | Cmd+Shift+V | `Mod-Shift-v` | `pasteFormat` while formatting is copied; else passes on (the plain-text paste)               |
+| Ctrl+Shift+8      | Cmd+Shift+8 | `Mod-Shift-8` | `toggleFormattingMarks` (Ctrl+*, Show/Hide ¶; instead of the bulleted list)                   |
+| Ctrl+D            | Cmd+D       | `Mod-d`       | `openDialog("font")`: the toolbar's Font dialog (instead of the browser's bookmark)           |
+| F1                | Fn+F1       | `F1`          | `openDialog("shortcuts")`: the keyboard shortcuts' help (instead of the browser's help, 39.2) |
 
 ### AutoFormat As You Type (`autoFormat()`, opt-in)
 
@@ -159,7 +161,7 @@ core commands; they run after the user's plugins and before the core keymaps abo
 After every keymap (core's included) has passed a key on, the view also moves the caret where
 the browser cannot: Up and Down beside a rule or across a table cell's edge (`ArrowUp`,
 `ArrowDown`: selects the rule, or the cell above or below with `goToCellVertically`), and
-Shift+arrows in a table (`Shift-ArrowUp` …: grows a cell selection, `extendCellSelection`). A
+Shift+arrows in a table (`Shift-ArrowUp`, `Shift-ArrowDown`, `Shift-ArrowLeft`, `Shift-ArrowRight`: grows a cell selection, `extendCellSelection`). A
 keymap binding those names runs first, so they are overridable too.
 
 `FoliToolbar` with tabs (a ribbon) also hears Ctrl+F1 (Ctrl on every platform; macOS may keep

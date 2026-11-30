@@ -21,7 +21,7 @@ test("the ribbon, its KeyTips, the status bar and the find panel speak the local
   await open(page, "es");
   const t = es.messages;
   await expect(page.getByRole("tab")).toHaveText(
-    [t.Home, t.Insert, t.Design, t.Layout, t.References, t.Review, t.View].map(String),
+    [t.Home, t.Insert, t.Design, t.Layout, t.References, t.Review, t.View, t.Help].map(String),
   );
   const toolbar = page.getByRole("toolbar", { name: t.Formatting });
   await expect(toolbar.getByRole("group", { name: t.Font })).toBeVisible();

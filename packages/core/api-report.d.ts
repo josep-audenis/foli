@@ -1300,15 +1300,19 @@ export declare const insertBlankPage: Command;
  * asks for the link dialog, and `chainCommands` applies what a dialog set in one undo step.
  */
 import type { Command, Transaction } from "./state.js";
-/** The formatting dialogs a UI opens on request (the React toolbar's built-in ones). */
-export type DialogName = "font" | "paragraph" | "tabs" | "language";
+/**
+ * The dialogs a UI opens on request (the React toolbar's built-in ones): Word's formatting
+ * dialogs, and the keyboard shortcuts' help (39.2).
+ */
+export type DialogName = "font" | "paragraph" | "tabs" | "language" | "shortcuts";
 /** Transaction metadata set by `openDialog`: the dialog's name. */
 export declare const dialogRequest = "dialogRequest";
 /**
  * Asks the UI to open Word's Font, Paragraph, Tabs or Language (Set Proofing Language, 38.2)
- * dialog for the selection, with a
- * transaction that changes nothing and carries `dialogRequest`. Applies in a Word document where the selection has a paragraph; without such
- * a UI nothing opens.
+ * dialog for the selection, or the keyboard shortcuts' help (`"shortcuts"`, 39.2), with a
+ * transaction that changes nothing and carries `dialogRequest`. A formatting dialog applies in a
+ * Word document where the selection has a paragraph, the help always; without such a UI nothing
+ * opens.
  */
 export declare function openDialog(name: DialogName): Command;
 /** The dialog `tr` asks for (`openDialog`), or null. */
@@ -4212,7 +4216,8 @@ import { Plugin } from "./state.js";
  * to `createEditor`'s plugins for an editor that behaves as Word. Shift+F3 changes case (not
  * find's previous result), Ctrl+Shift+L is the bulleted list, Ctrl+Shift+C copies formatting and
  * Ctrl+Shift+V pastes it while some is copied (else the key goes on to the plain-text paste),
- * Ctrl+Shift+8 shows or hides formatting marks, Ctrl+D asks for the Font dialog (`openDialog`).
+ * Ctrl+Shift+8 shows or hides formatting marks, Ctrl+D asks for the Font dialog (`openDialog`),
+ * F1 for the keyboard shortcuts' help.
  */
 export declare function wordKeymap(): Plugin;
 
