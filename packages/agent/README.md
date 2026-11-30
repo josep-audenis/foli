@@ -113,6 +113,10 @@ session.formatText("b7", { bold: true, color: "1F3864" }, { on: "Total due" });
 session.formatText("b7", { size: 14, font: "Arial" }); // the whole paragraph
 session.formatText("b7", { link: "https://example.com" }, { on: "our site" }); // null: off
 session.formatText("b7", { highlight: "yellow" }, { on: "TBD", all: true });
+session.formatText("b7", { underline: "double", smallCaps: true, spacing: 1 }, { on: "Total" });
+session.formatText("b7", { script: "superscript" }, { on: "2" }); // "baseline": back
+session.formatText("b7", { case: "upper" }, { on: "due" }); // tracked: deleted and inserted
+session.formatText("b7", { language: "fr-FR", noProof: true }, { on: "à payer" });
 // [b7] Normal, changed: Total due: 40.
 //        formatting: bold, color 1F3864: "Total due"
 ```
@@ -124,6 +128,12 @@ one list). `read({ formatting: true })` starts a paragraph's line with its own p
 session.formatParagraphs("b2", { align: "center", spaceAfter: 12 });
 session.formatParagraphs(["b5", "b6", "b7"], { list: "numbered" }); // null: no numbering
 session.formatParagraphs("b6", { indent: "more" }); // in a list: a level deeper
+session.formatParagraphs("b8", { indentLeft: 36, firstLine: -18, lineSpacing: { exactly: 14 } });
+session.formatParagraphs("b2", { keepWithNext: true, outlineLevel: 1, shading: "D9E2F3" });
+session.formatParagraphs("b9", {
+  tabs: { set: [{ position: 432, alignment: "right", leader: "dot" }] },
+  borders: { sides: ["bottom"], style: "double", width: 1.5 },
+});
 // [b2] Title, changed: Prices
 //        formatting: paragraph centered, space after 12 pt
 ```

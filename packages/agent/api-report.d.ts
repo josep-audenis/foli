@@ -25,12 +25,40 @@ export interface ResolveOptions {
 }
 
 // formatting.d.ts
+/**
+ * Text formatting (23.4, 43.2): bold, italic, underline (and its styles), strike, font, size,
+ * color, highlight, links and the Font dialog's effects, spacing, position, case, language and
+ * proofing on a paragraph or on text in it, each through core's command for it, so every change
+ * is tracked as the editor tracks it (a formatting change; a link or a case change as the text
+ * deleted and inserted again, 23.2).
+ */
+import { type TextCase, UNDERLINE_STYLES } from "@folijs/core";
 /** What to change of the text; what is left out stays as it is. */
 export interface TextFormat {
     bold?: boolean;
     italic?: boolean;
-    underline?: boolean;
+    /** On or off, or one of Word's underline styles ("double", "thick", "dotted", "wave"…). */
+    underline?: boolean | (typeof UNDERLINE_STYLES)[number];
     strike?: boolean;
+    doubleStrike?: boolean;
+    /** All caps. */
+    caps?: boolean;
+    smallCaps?: boolean;
+    hidden?: boolean;
+    /** Superscript or subscript; "baseline" puts the text back on the line. */
+    script?: "superscript" | "subscript" | "baseline";
+    /** Space between the characters in points: positive expands, negative condenses; null: the style's. */
+    spacing?: number | null;
+    /** Raised (positive) or lowered (negative) in points, the size kept; null: the style's. */
+    position?: number | null;
+    /** Word's Change Case, tracked as a deletion and an insertion. */
+    case?: Exclude<TextCase, "cycle">;
+    /** Takes the text's own character formatting off first (Ctrl+Space). */
+    clear?: true;
+    /** The proofing language, a BCP 47 tag ("en-GB", "fr-FR"); null: the style's. */
+    language?: string | null;
+    /** Do not check spelling or grammar. */
+    noProof?: boolean;
     /** A font's name ("Arial"); null: the style's. */
     font?: string | null;
     /** In points (11, 10.5); null: the style's. */
@@ -131,12 +159,23 @@ export interface CommentOptions {
 }
 
 // paragraphs.d.ts
+/**
+ * Paragraph formatting and lists (23.5, 43.2): alignment, line spacing, space before and after,
+ * indentation, list numbering and the Paragraph dialog's line and page breaks, outline level,
+ * tabs, borders and shading of paragraphs, each through core's command for it, so every change
+ * is a tracked formatting change as the editor makes it.
+ */
+import { type TabStop } from "@folijs/core";
 /** What to change of the paragraphs; what is left out stays as it is. */
 export interface ParagraphFormat {
     /** left, center, right or justify. */
     align?: "left" | "center" | "right" | "justify";
-    /** A multiple of single spacing (1, 1.15, 1.5, 2); null: the style's. */
-    lineSpacing?: number | null;
+    /** A multiple of single spacing (1, 1.15, 1.5, 2), or exactly or at least points; null: the style's. */
+    lineSpacing?: number | {
+        exactly: number;
+    } | {
+        atLeast: number;
+    } | null;
     /** Space before, in points; null: the style's. */
     spaceBefore?: number | null;
     /** Space after, in points; null: the style's. */
@@ -145,7 +184,47 @@ export interface ParagraphFormat {
     indent?: "more" | "less";
     /** Number the paragraphs as a list (one list for paragraphs next to each other); null: none. */
     list?: "bullet" | "numbered" | null;
+    /** The left indent in points (negative: into the margin); null: the style's. */
+    indentLeft?: number | null;
+    /** The right indent in points (negative: into the margin); null: the style's. */
+    indentRight?: number | null;
+    /** The first line's indent in points, negative a hanging indent, 0 none; null: the style's. */
+    firstLine?: number | null;
+    keepWithNext?: boolean;
+    /** Keep lines together. */
+    keepLines?: boolean;
+    /** Widow/Orphan control. */
+    widowControl?: boolean;
+    pageBreakBefore?: boolean;
+    /** Don't add space between paragraphs of the same style. */
+    contextualSpacing?: boolean;
+    suppressLineNumbers?: boolean;
+    /** Don't hyphenate. */
+    noHyphenation?: boolean;
+    /** Word's outline level 1 to 9; null: Body Text. */
+    outlineLevel?: number | null;
+    /** Tab stops in points: `clear` these (or "all"), then `set` these. */
+    tabs?: {
+        set?: {
+            position: number;
+            alignment?: TabStop["alignment"];
+            leader?: NonNullable<TabStop["leader"]>;
+        }[];
+        clear?: number[] | "all";
+    };
+    /** Borders on these sides (the others none), in a style, width in points and color; null: none. */
+    borders?: {
+        sides: ("top" | "bottom" | "left" | "right" | "between")[];
+        style?: (typeof BORDER_STYLES)[number];
+        width?: number;
+        color?: string;
+    } | null;
+    /** The shading's fill, RRGGBB ("D9E2F3"); null: none. */
+    shading?: string | null;
 }
+/** Word's line styles for borders, as its Borders and Shading dialog lists them. */
+declare const BORDER_STYLES: readonly ["single", "dotted", "dashed", "dashSmallGap", "dotDash", "double", "triple", "thick", "wave"];
+export {};
 
 // read.d.ts
 /** A block as an agent reads it: the document as it would be with every change accepted. */
@@ -548,12 +627,6 @@ export interface UpdateFieldsOptions {
 }
 
 // tools.d.ts
-/**
- * The tools (ADR-0013): what a model is given to edit a session's document, with the words it
- * reads (names, descriptions, JSON Schemas, the instructions). An app running its own model
- * loop gives it `agentTools(session)`; `@folijs/mcp` serves the same definitions, and its code
- * mode (`run`) gets its methods from them.
- */
 import type { Result } from "./result.js";
 import { type JsonSchema } from "./schema.js";
 import type { Session } from "./session.js";

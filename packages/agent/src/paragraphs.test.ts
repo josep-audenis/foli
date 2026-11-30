@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createDocument, trackedChanges } from "@folijs/core";
-import { exportDocx, importDocx } from "@folijs/docx";
+import { exportDocx, importDocx, readPackage } from "@folijs/docx";
 import { describe, expect, it } from "vitest";
 import { agentTools, openSession, type Session } from "./index.js";
 
@@ -116,5 +116,100 @@ describe("paragraph formatting and lists (23.5)", () => {
     session.formatParagraphs(b, { indent: "more" });
     const done = session.formatParagraphs([a, b], { indent: "less" });
     expect(done.ok && done.text).toContain(`no further to go: ${a})`);
+  });
+});
+
+describe("the Paragraph dialog's options (43.2)", () => {
+  it("sets indents, spacing rules, breaks, outline level, tabs, borders and shading as Word's pPrChange", async () => {
+    const session = open("Heading", "Body");
+    const [heading, body] = handles(session) as [string, string];
+    const done = [
+      session.formatParagraphs(heading, {
+        lineSpacing: { exactly: 18 },
+        keepWithNext: true,
+        keepLines: true,
+        pageBreakBefore: true,
+        widowControl: false,
+        contextualSpacing: true,
+        suppressLineNumbers: true,
+        noHyphenation: true,
+        outlineLevel: 1,
+        borders: { sides: ["bottom"], style: "double", width: 1.5, color: "1F3864" },
+        shading: "D9E2F3",
+      }),
+      session.formatParagraphs(body, {
+        lineSpacing: { atLeast: 14 },
+        indentLeft: 36,
+        indentRight: 18,
+        firstLine: -18,
+        tabs: { set: [{ position: 216, alignment: "right", leader: "dot" }] },
+      }),
+    ];
+    expect(done.map((d) => d.ok)).toEqual([true, true]);
+    expect(
+      trackedChanges(session.editor.state.doc).every((c) => c.kind === "paragraphFormatting"),
+    ).toBe(true);
+    const read = text(session);
+    expect(read).toContain(
+      "paragraph line spacing exactly 18 pt, keep with next, keep lines together, not widow control, page break before, no space between same style, no line numbers, no hyphenation, outline level 1, borders bottom double, shading D9E2F3",
+    );
+    expect(read).toContain(
+      "paragraph line spacing at least 14 pt, indent 36 pt, right indent 18 pt, hanging 18 pt, tabs right 216 pt dot leader",
+    );
+    const pkg = await readPackage(await exportDocx(session.document()));
+    const xml = pkg.text(pkg.mainDocument);
+    expect(xml).toMatch(/<w:pPrChange [^>]*w:author="Agent"/);
+    for (const element of [
+      "<w:keepNext/>",
+      "<w:keepLines/>",
+      "<w:pageBreakBefore/>",
+      '<w:widowControl w:val="0"/>',
+      "<w:suppressLineNumbers/>",
+      "<w:suppressAutoHyphens/>",
+      "<w:contextualSpacing/>",
+      '<w:outlineLvl w:val="0"/>',
+      '<w:bottom w:val="double" w:sz="12" w:space="1" w:color="1F3864"/>',
+      'w:fill="D9E2F3"',
+      'w:line="360" w:lineRule="exact"',
+      'w:line="280" w:lineRule="atLeast"',
+      '<w:tab w:val="right" w:leader="dot" w:pos="4320"/>',
+      'w:hanging="360"',
+    ])
+      expect(xml).toContain(element);
+    session.editor.commands.rejectAllChanges();
+    expect(text(session)).not.toContain("formatting:");
+  });
+
+  it("clears tabs, takes borders and shading off, and refuses options given wrong", () => {
+    const session = open("x");
+    const [x] = handles(session) as [string];
+    session.formatParagraphs(x, {
+      tabs: { set: [{ position: 72 }, { position: 144, alignment: "center" }] },
+      borders: { sides: ["top", "bottom"] },
+      shading: "FFFF00",
+    });
+    expect(text(session)).toContain(
+      "tabs left 72 pt, center 144 pt, borders top single, bottom single",
+    );
+    expect(
+      session.formatParagraphs(x, { tabs: { clear: "all" }, borders: null, shading: null }).ok,
+    ).toBe(true);
+    expect(text(session)).not.toMatch(/tabs|borders|shading/);
+    for (const format of [
+      { lineSpacing: { exactly: 0 } },
+      { lineSpacing: { exactly: 12, atLeast: 12 } },
+      { indentLeft: 2000 },
+      { firstLine: "1" },
+      { keepWithNext: 1 },
+      { outlineLevel: 0 },
+      { outlineLevel: 10 },
+      { tabs: { set: [{ position: 72, alignment: "middle" }] } },
+      { tabs: { clear: "some" } },
+      { borders: { sides: [] } },
+      { borders: { sides: ["top"], style: "zigzag" } },
+      { borders: { sides: ["top"], width: 20 } },
+      { shading: "yellow" },
+    ])
+      expect(session.formatParagraphs(x, format as never).ok).toBe(false);
   });
 });

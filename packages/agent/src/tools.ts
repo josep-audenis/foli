@@ -4,6 +4,7 @@
  * loop gives it `agentTools(session)`; `@folijs/mcp` serves the same definitions, and its code
  * mode (`run`) gets its methods from them.
  */
+import { UNDERLINE_STYLES } from "@folijs/core";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 import type { Session } from "./session.js";
@@ -637,7 +638,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_text",
     description:
-      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: bold, italic, underline, strike (true or false), font (a name), size (points), color (RRGGBB), highlight (a Word highlight color by name: yellow, green…), link (an address; null takes a link off); null gives font, size or color back to the style. read with formatting shows what text has now. Returns the block as it reads now.",
+      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: bold, italic, underline (or a style: double, thick, dotted…), strike, doubleStrike, caps, smallCaps, hidden, noProof (true or false), script (superscript, subscript, baseline), font (a name), size (points), color (RRGGBB), highlight (a Word highlight color by name: yellow, green…), spacing (points between characters, negative condenses), position (points raised, negative lowers), language (a tag: en-GB), link (an address; null takes a link off), case (sentence, lower, upper, title, toggle: the text deleted and inserted again), clear (true: its own formatting off first); null gives font, size, color, spacing, position or language back to the style. read with formatting shows what text has now. Returns the block as it reads now.",
     inputSchema: args(
       {
         handle: HANDLE,
@@ -647,8 +648,21 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           properties: {
             bold: { type: "boolean" },
             italic: { type: "boolean" },
-            underline: { type: "boolean" },
+            underline: {
+              anyOf: [{ type: "boolean" }, { type: "string", enum: [...UNDERLINE_STYLES] }],
+            },
             strike: { type: "boolean" },
+            doubleStrike: { type: "boolean" },
+            caps: { type: "boolean" },
+            smallCaps: { type: "boolean" },
+            hidden: { type: "boolean" },
+            noProof: { type: "boolean" },
+            script: { type: "string", enum: ["superscript", "subscript", "baseline"] },
+            spacing: { anyOf: [{ type: "number" }, { type: "null" }] },
+            position: { anyOf: [{ type: "number" }, { type: "null" }] },
+            language: { anyOf: [{ type: "string" }, { type: "null" }] },
+            case: { type: "string", enum: ["sentence", "lower", "upper", "title", "toggle"] },
+            clear: { type: "boolean", enum: [true] },
             font: { anyOf: [{ type: "string" }, { type: "null" }] },
             size: { anyOf: [{ type: "number" }, { type: "null" }] },
             color: { anyOf: [{ type: "string" }, { type: "null" }] },
@@ -684,7 +698,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_paragraph",
     description:
-      "Formats paragraphs, as tracked formatting changes: handles, one or several (paragraphs next to each other become one list). format says what to change, the rest stays: align (left, center, right, justify), lineSpacing (a multiple: 1, 1.15, 1.5, 2), spaceBefore and spaceAfter (points), indent (more or less: half an inch, or a list level), list (bullet, numbered; null takes the numbering off); null gives spacing back to the style. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
+      "Formats paragraphs, as tracked formatting changes: handles, one or several (paragraphs next to each other become one list). format says what to change, the rest stays: align (left, center, right, justify), lineSpacing (a multiple: 1, 1.15, 1.5, 2; or { exactly } or { atLeast } points), spaceBefore and spaceAfter (points), indent (more or less: half an inch, or a list level), indentLeft, indentRight, firstLine (points; firstLine negative hangs), list (bullet, numbered; null takes the numbering off), keepWithNext, keepLines, widowControl, pageBreakBefore, contextualSpacing, suppressLineNumbers, noHyphenation (true or false), outlineLevel (1 to 9; null: body text), tabs ({ set: [{ position, alignment, leader }], clear: [positions] or all }, points), borders ({ sides, style, width, color }; null: none), shading (a fill, RRGGBB; null: none); null gives spacing or an indent back to the style. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
     inputSchema: args(
       {
         handles: {
@@ -697,13 +711,101 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           description: 'What to change: { "align": "center", "spaceAfter": 6 }.',
           properties: {
             align: { type: "string", enum: ["left", "center", "right", "justify"] },
-            lineSpacing: { anyOf: [{ type: "number" }, { type: "null" }] },
+            lineSpacing: {
+              anyOf: [
+                { type: "number" },
+                {
+                  type: "object",
+                  properties: { exactly: { type: "number" }, atLeast: { type: "number" } },
+                  additionalProperties: false,
+                },
+                { type: "null" },
+              ],
+            },
             spaceBefore: { anyOf: [{ type: "number" }, { type: "null" }] },
             spaceAfter: { anyOf: [{ type: "number" }, { type: "null" }] },
             indent: { type: "string", enum: ["more", "less"] },
             list: {
               anyOf: [{ type: "string", enum: ["bullet", "numbered"] }, { type: "null" }],
             },
+            indentLeft: { anyOf: [{ type: "number" }, { type: "null" }] },
+            indentRight: { anyOf: [{ type: "number" }, { type: "null" }] },
+            firstLine: { anyOf: [{ type: "number" }, { type: "null" }] },
+            keepWithNext: { type: "boolean" },
+            keepLines: { type: "boolean" },
+            widowControl: { type: "boolean" },
+            pageBreakBefore: { type: "boolean" },
+            contextualSpacing: { type: "boolean" },
+            suppressLineNumbers: { type: "boolean" },
+            noHyphenation: { type: "boolean" },
+            outlineLevel: { anyOf: [{ type: "integer" }, { type: "null" }] },
+            tabs: {
+              type: "object",
+              properties: {
+                set: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      position: { type: "number" },
+                      alignment: {
+                        type: "string",
+                        enum: ["left", "center", "right", "decimal", "bar"],
+                      },
+                      leader: {
+                        type: "string",
+                        enum: ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"],
+                      },
+                    },
+                    required: ["position"],
+                    additionalProperties: false,
+                  },
+                },
+                clear: {
+                  anyOf: [
+                    { type: "array", items: { type: "number" } },
+                    { type: "string", enum: ["all"] },
+                  ],
+                },
+              },
+              additionalProperties: false,
+            },
+            borders: {
+              anyOf: [
+                {
+                  type: "object",
+                  properties: {
+                    sides: {
+                      type: "array",
+                      items: {
+                        type: "string",
+                        enum: ["top", "bottom", "left", "right", "between"],
+                      },
+                    },
+                    style: {
+                      type: "string",
+                      enum: [
+                        "single",
+                        "dotted",
+                        "dashed",
+                        "dashSmallGap",
+                        "dotDash",
+                        "double",
+                        "triple",
+                        "thick",
+                        "wave",
+                      ],
+                    },
+                    width: { type: "number" },
+                    color: { type: "string" },
+                  },
+                  required: ["sides"],
+                  additionalProperties: false,
+                },
+                { type: "null" },
+              ],
+            },
+            shading: { anyOf: [{ type: "string" }, { type: "null" }] },
           },
           additionalProperties: false,
         },

@@ -10,8 +10,8 @@ export const COMMENT = "Extended to five years to match the supply agreement.";
 
 /**
  * Per task (a corpus document's name): the kinds of revision Word must find and no other
- * (WdRevisionType: 1 insert, 2 delete, 10 paragraph property), the texts its insertions,
- * deletions and restyled paragraphs must hold, and the comment made.
+ * (WdRevisionType: 1 insert, 2 delete, 3 run property, 10 paragraph property), the texts its
+ * insertions, deletions and restyled paragraphs must hold, and the comment made.
  */
 export const EXPECT = {
   "03-offer-letter-template": {
@@ -27,8 +27,8 @@ export const EXPECT = {
   },
   "04-board-report": {
     // The headings restyled; the table of contents built again from them (insertions and
-    // deletions inside its field's result).
-    types: [1, 2, 10],
+    // deletions inside its field's result); a paragraph and its text formatted (43.2).
+    types: [1, 2, 3, 10],
     restyled: [
       "Executive summary",
       "Trading performance",

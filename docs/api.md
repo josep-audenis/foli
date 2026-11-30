@@ -2095,14 +2095,23 @@ version. Details, the read format and examples: the
   CellText[])` (`{ row, column, text }`), `tableStyles()`, `setTableStyle(table, style | null)`,
   `shadeCells(table, fill | null, ShadeOptions?)` (`{ row?, column? }`), `setHeaderRows(table,
   count)`; a table by its handle or a cell paragraph's, rows and columns as `read` numbers them.
-- Formatting (0.4, 23.4): `formatText(handle, TextFormat, { on?, all? })` (`bold`, `italic`,
-  `underline`, `strike`, `font`, `size` in points, `color` RRGGBB, `highlight` by Word's name,
-  `link`; null gives font, size or color back to the style, takes highlight and link off);
-  `read({ formatting: true })` fills `Block.formatting`.
-- Paragraphs (0.4, 23.5): `formatParagraphs(handles, ParagraphFormat)` (`align` left, center,
-  right or justify; `lineSpacing` a multiple; `spaceBefore`, `spaceAfter` in points; `indent`
-  "more" or "less"; `list` "bullet", "numbered" or null); `Block.formatting` starts with the
-  paragraph's own properties.
+- Formatting (0.4, 23.4, 43.2): `formatText(handle, TextFormat, { on?, all? })` (`bold`,
+  `italic`, `underline` true, false or one of core's `UNDERLINE_STYLES`, `strike`,
+  `doubleStrike`, `caps`, `smallCaps`, `hidden`, `noProof`, `script` "superscript",
+  "subscript" or "baseline", `font`, `size` in points, `color` RRGGBB, `highlight` by Word's
+  name, `spacing` and `position` in points, `language` a BCP 47 tag, `link`, `case` "sentence",
+  "lower", "upper", "title" or "toggle" (a tracked deletion and insertion), `clear` true
+  (Ctrl+Space, first); null gives font, size, color, spacing, position or language back to the
+  style, takes highlight and link off); `read({ formatting: true })` fills `Block.formatting`.
+- Paragraphs (0.4, 23.5, 43.2): `formatParagraphs(handles, ParagraphFormat)` (`align` left,
+  center, right or justify; `lineSpacing` a multiple, `{ exactly }` or `{ atLeast }` points;
+  `spaceBefore`, `spaceAfter` in points; `indent` "more" or "less"; `indentLeft`,
+  `indentRight`, `firstLine` in points (negative: hanging); `list` "bullet", "numbered" or
+  null; `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`, `contextualSpacing`,
+  `suppressLineNumbers`, `noHyphenation`; `outlineLevel` 1 to 9 or null; `tabs` `{ set?: [{
+  position, alignment?, leader? }], clear?: positions | "all" }`; `borders` `{ sides, style?,
+  width?, color? }` or null; `shading` a fill RRGGBB or null); `Block.formatting` starts with
+  the paragraph's own properties.
 - Inserting (0.4, 23.6): `insertItem(handle, InsertItem, { where? })` (`picture` with `data`,
   `alt`, `contentType?`, `width?`, `height?` in points; `pageBreak`; `sectionBreak` with
   `start?`; `horizontalRule`; `footnote` and `endnote` with `text`, `on?`); `imageInfo(bytes)`,

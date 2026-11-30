@@ -73,6 +73,28 @@ const RUN = {
     );
     for (const block of headings)
       done(session.setStyle(block.handle, `Heading ${Number(block.style.slice(-1)) + 1}`));
+    // The Font and Paragraph dialogs' options (43.2): tracked formatting, the text the same.
+    const ask = handleOf(session, "The Board is asked to approve");
+    done(
+      session.formatText(ask, {
+        smallCaps: true,
+        underline: "double",
+        spacing: 0.5,
+        language: "en-GB",
+      }),
+    );
+    done(
+      session.formatParagraphs([ask], {
+        lineSpacing: { atLeast: 14 },
+        indentLeft: 18,
+        firstLine: -18,
+        keepWithNext: true,
+        noHyphenation: true,
+        tabs: { set: [{ position: 144, alignment: "right", leader: "dot" }] },
+        borders: { sides: ["bottom"] },
+        shading: "F2F2F2",
+      }),
+    );
     if (done(session.updateFields({ contents: true })).rebuilt !== 1)
       throw new Error("no table of contents");
   },

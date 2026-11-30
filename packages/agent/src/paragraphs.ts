@@ -1,16 +1,26 @@
 /**
- * Paragraph formatting and lists (23.5): alignment, line spacing, space before and after,
- * indentation and list numbering of paragraphs, each through core's command for it, so every
- * change is a tracked formatting change as the editor makes it.
+ * Paragraph formatting and lists (23.5, 43.2): alignment, line spacing, space before and after,
+ * indentation, list numbering and the Paragraph dialog's line and page breaks, outline level,
+ * tabs, borders and shading of paragraphs, each through core's command for it, so every change
+ * is a tracked formatting change as the editor makes it.
  */
 import {
   type Alignment,
   changeIndent,
   listKindAt,
   type Node,
+  type ParagraphBorders,
+  type ParagraphFlags,
   setAlign,
+  setIndent,
   setLineSpacing,
+  setOutlineLevel,
+  setParagraphBorders,
+  setParagraphFlags,
+  setParagraphShading,
   setParagraphSpacing,
+  setTabStops,
+  type TabStop,
   toggleList,
   wrapInList,
 } from "@folijs/core";
@@ -28,8 +38,8 @@ import { type Refusal, type Result, refuse } from "./result.js";
 export interface ParagraphFormat {
   /** left, center, right or justify. */
   align?: "left" | "center" | "right" | "justify";
-  /** A multiple of single spacing (1, 1.15, 1.5, 2); null: the style's. */
-  lineSpacing?: number | null;
+  /** A multiple of single spacing (1, 1.15, 1.5, 2), or exactly or at least points; null: the style's. */
+  lineSpacing?: number | { exactly: number } | { atLeast: number } | null;
   /** Space before, in points; null: the style's. */
   spaceBefore?: number | null;
   /** Space after, in points; null: the style's. */
@@ -38,7 +48,72 @@ export interface ParagraphFormat {
   indent?: "more" | "less";
   /** Number the paragraphs as a list (one list for paragraphs next to each other); null: none. */
   list?: "bullet" | "numbered" | null;
+  /** The left indent in points (negative: into the margin); null: the style's. */
+  indentLeft?: number | null;
+  /** The right indent in points (negative: into the margin); null: the style's. */
+  indentRight?: number | null;
+  /** The first line's indent in points, negative a hanging indent, 0 none; null: the style's. */
+  firstLine?: number | null;
+  keepWithNext?: boolean;
+  /** Keep lines together. */
+  keepLines?: boolean;
+  /** Widow/Orphan control. */
+  widowControl?: boolean;
+  pageBreakBefore?: boolean;
+  /** Don't add space between paragraphs of the same style. */
+  contextualSpacing?: boolean;
+  suppressLineNumbers?: boolean;
+  /** Don't hyphenate. */
+  noHyphenation?: boolean;
+  /** Word's outline level 1 to 9; null: Body Text. */
+  outlineLevel?: number | null;
+  /** Tab stops in points: `clear` these (or "all"), then `set` these. */
+  tabs?: {
+    set?: {
+      position: number;
+      alignment?: TabStop["alignment"];
+      leader?: NonNullable<TabStop["leader"]>;
+    }[];
+    clear?: number[] | "all";
+  };
+  /** Borders on these sides (the others none), in a style, width in points and color; null: none. */
+  borders?: {
+    sides: ("top" | "bottom" | "left" | "right" | "between")[];
+    style?: (typeof BORDER_STYLES)[number];
+    width?: number;
+    color?: string;
+  } | null;
+  /** The shading's fill, RRGGBB ("D9E2F3"); null: none. */
+  shading?: string | null;
 }
+
+/** Word's line styles for borders, as its Borders and Shading dialog lists them. */
+const BORDER_STYLES = [
+  "single",
+  "dotted",
+  "dashed",
+  "dashSmallGap",
+  "dotDash",
+  "double",
+  "triple",
+  "thick",
+  "wave",
+] as const;
+const SIDES = ["top", "bottom", "left", "right", "between"];
+const TAB_ALIGNMENTS = ["left", "center", "right", "decimal", "bar"];
+const TAB_LEADERS = ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"];
+/** format_paragraph's names for core's paragraph flags. */
+const FLAGS: Record<string, keyof ParagraphFlags> = {
+  keepWithNext: "keepNext",
+  keepLines: "keepLines",
+  widowControl: "widowControl",
+  pageBreakBefore: "pageBreakBefore",
+  contextualSpacing: "contextualSpacing",
+  suppressLineNumbers: "suppressLineNumbers",
+  noHyphenation: "suppressAutoHyphens",
+};
+const RGB = /^#?[0-9A-Fa-f]{6}$/;
+const rgb = (v: string) => v.trim().replace(/^#/, "").toUpperCase();
 
 const ALIGN: Record<string, Alignment> = {
   left: "start",
@@ -46,8 +121,84 @@ const ALIGN: Record<string, Alignment> = {
   right: "end",
   justify: "justify",
 };
-const KEYS = new Set(["align", "lineSpacing", "spaceBefore", "spaceAfter", "indent", "list"]);
+const KEYS = new Set([
+  "align",
+  "lineSpacing",
+  "spaceBefore",
+  "spaceAfter",
+  "indent",
+  "list",
+  "indentLeft",
+  "indentRight",
+  "firstLine",
+  ...Object.keys(FLAGS),
+  "outlineLevel",
+  "tabs",
+  "borders",
+  "shading",
+]);
 const points = (v: unknown) => v === null || (typeof v === "number" && v >= 0 && v <= 1584);
+const signed = (v: unknown) => v === null || (typeof v === "number" && v >= -1584 && v <= 1584);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Why `lineSpacing`, `tabs` or `borders` cannot be applied as given, or null. */
+function wrongParts(f: Record<string, unknown>): string | null {
+  const line = f.lineSpacing;
+  if (line !== undefined && line !== null) {
+    const pt = isObject(line) ? (line.exactly ?? line.atLeast) : undefined;
+    const ok = isObject(line)
+      ? Object.keys(line).length === 1 && typeof pt === "number" && pt > 0 && pt <= 1584
+      : typeof line === "number" && line >= 0.25 && line <= 132;
+    if (!ok) return LINE;
+  }
+  if (f.tabs !== undefined) {
+    const t = f.tabs;
+    if (!isObject(t) || Object.keys(t).some((k) => k !== "set" && k !== "clear")) return TABS;
+    if (
+      t.set !== undefined &&
+      !(
+        Array.isArray(t.set) &&
+        t.set.every(
+          (s) =>
+            isObject(s) &&
+            Object.keys(s).every((k) => ["position", "alignment", "leader"].includes(k)) &&
+            signed(s.position) &&
+            s.position !== null &&
+            (s.alignment === undefined || TAB_ALIGNMENTS.includes(s.alignment as string)) &&
+            (s.leader === undefined || TAB_LEADERS.includes(s.leader as string)),
+        )
+      )
+    )
+      return TABS;
+    if (
+      t.clear !== undefined &&
+      t.clear !== "all" &&
+      !(Array.isArray(t.clear) && t.clear.every((p) => typeof p === "number" && Number.isFinite(p)))
+    )
+      return TABS;
+  }
+  const b = f.borders;
+  if (b !== undefined && b !== null) {
+    if (
+      !isObject(b) ||
+      Object.keys(b).some((k) => !["sides", "style", "width", "color"].includes(k)) ||
+      !Array.isArray(b.sides) ||
+      !b.sides.length ||
+      !b.sides.every((s) => SIDES.includes(s)) ||
+      (b.style !== undefined && !BORDER_STYLES.includes(b.style as never)) ||
+      (b.width !== undefined &&
+        !(typeof b.width === "number" && b.width >= 0.25 && b.width <= 6)) ||
+      (b.color !== undefined && !(typeof b.color === "string" && RGB.test(b.color)))
+    )
+      return `borders is { "sides": [${SIDES.map((s) => `"${s}"`).join(", ")}], "style": ${BORDER_STYLES.join(" | ")}, "width": points 0.25 to 6, "color": RRGGBB }, or null to take them off.`;
+  }
+  return null;
+}
+const LINE =
+  'lineSpacing is a multiple of single spacing (1, 1.15, 1.5, 2; at least 0.25), { "exactly": points } or { "atLeast": points }, or null.';
+const TABS =
+  'tabs is { "set": [{ "position": points, "alignment": left | center | right | decimal | bar, "leader": none | dot | hyphen | underscore | heavy | middleDot }], "clear": [points] or "all" }.';
 
 /** Why `format` cannot be applied as given, or null. */
 function wrong(format: unknown): string | null {
@@ -60,12 +211,30 @@ function wrong(format: unknown): string | null {
   if (unknown) return `format has no ${quote(unknown)}: it takes ${[...KEYS].join(", ")}.`;
   if (f.align !== undefined && !Object.hasOwn(ALIGN, String(f.align)))
     return "align is left, center, right or justify.";
+  const part = wrongParts(f);
+  if (part) return part;
+  for (const k of ["indentLeft", "indentRight"])
+    if (f[k] !== undefined && !signed(f[k])) return `${k} is in points, -1584 to 1584, or null.`;
+  if (f.firstLine !== undefined && !signed(f.firstLine))
+    return "firstLine is in points, -1584 to 1584 (negative: a hanging indent), or null.";
+  for (const k of Object.keys(FLAGS))
+    if (f[k] !== undefined && typeof f[k] !== "boolean") return `${k} is true or false.`;
   if (
-    f.lineSpacing !== undefined &&
-    f.lineSpacing !== null &&
-    !(typeof f.lineSpacing === "number" && f.lineSpacing >= 0.25 && f.lineSpacing <= 132)
+    f.outlineLevel !== undefined &&
+    f.outlineLevel !== null &&
+    !(
+      Number.isInteger(f.outlineLevel) &&
+      (f.outlineLevel as number) >= 1 &&
+      (f.outlineLevel as number) <= 9
+    )
   )
-    return "lineSpacing is a multiple of single spacing (1, 1.15, 1.5, 2; at least 0.25), or null.";
+    return "outlineLevel is 1 to 9, or null for Body Text.";
+  if (
+    f.shading !== undefined &&
+    f.shading !== null &&
+    !(typeof f.shading === "string" && RGB.test(f.shading))
+  )
+    return 'shading is a fill color as RRGGBB ("D9E2F3"), or null to take it off.';
   if (f.spaceBefore !== undefined && !points(f.spaceBefore))
     return "spaceBefore is in points, 0 to 1584, or null.";
   if (f.spaceAfter !== undefined && !points(f.spaceAfter))
@@ -75,6 +244,36 @@ function wrong(format: unknown): string | null {
   if (f.list !== undefined && f.list !== null && f.list !== "bullet" && f.list !== "numbered")
     return 'list is "bullet", "numbered", or null to take the numbering off.';
   return null;
+}
+
+/** setIndent's change for `format`'s indents, or null when it gives none. */
+function indentOf(format: ParagraphFormat): Parameters<typeof setIndent>[0] | null {
+  const out: Parameters<typeof setIndent>[0] = {};
+  if (format.indentLeft !== undefined) out.left = format.indentLeft;
+  if (format.indentRight !== undefined) out.right = format.indentRight;
+  const first = format.firstLine;
+  if (first === null) Object.assign(out, { firstLine: null, hanging: null });
+  else if (first !== undefined)
+    Object.assign(out, first < 0 ? { hanging: -first } : { firstLine: first });
+  return Object.keys(out).length ? out : null;
+}
+
+/** The borders `format` gives, as Word's Borders and Shading dialog writes them. */
+function bordersOf(borders: ParagraphFormat["borders"]): ParagraphBorders | null {
+  if (!borders) return null;
+  const line = {
+    style: borders.style ?? "single",
+    size: Math.round((borders.width ?? 0.5) * 8),
+    space: 1,
+    color: borders.color ? rgb(borders.color) : "auto",
+  };
+  // Word's dialog: four points from the text at the sides, one above and below.
+  return Object.fromEntries(
+    borders.sides.map((side) => [
+      side,
+      side === "left" || side === "right" ? { ...line, space: 4 } : line,
+    ]),
+  );
 }
 
 /** Paragraphs next to each other, as runs: one list for each run. */
@@ -130,9 +329,58 @@ export function formatParagraphs(
       select();
       editor.run(setAlign(ALIGN[format.align] as Alignment));
     }
-    if (format.lineSpacing !== undefined) {
+    const line = format.lineSpacing;
+    if (line !== undefined) {
       select();
-      editor.run(setLineSpacing(format.lineSpacing));
+      editor.run(
+        line === null || typeof line === "number"
+          ? setLineSpacing(line)
+          : "exactly" in line
+            ? setLineSpacing(line.exactly, "exact")
+            : setLineSpacing(line.atLeast, "atLeast"),
+      );
+    }
+    const indent = indentOf(format);
+    if (indent) {
+      select();
+      editor.run(setIndent(indent));
+    }
+    const flags: ParagraphFlags = {};
+    for (const [name, key] of Object.entries(FLAGS)) {
+      const value = format[name as keyof ParagraphFormat];
+      if (typeof value === "boolean") flags[key] = value;
+    }
+    if (Object.keys(flags).length) {
+      select();
+      editor.run(setParagraphFlags(flags));
+    }
+    if (format.outlineLevel !== undefined) {
+      select();
+      editor.run(setOutlineLevel(format.outlineLevel === null ? null : format.outlineLevel - 1));
+    }
+    if (format.tabs) {
+      select();
+      const { set, clear } = format.tabs;
+      editor.run(
+        setTabStops({
+          ...(set ? { set: set.map((s) => ({ alignment: "left", ...s })) } : {}),
+          ...(clear === undefined ? {} : { clear }),
+        }),
+      );
+    }
+    if (format.borders !== undefined) {
+      select();
+      editor.run(setParagraphBorders(bordersOf(format.borders)));
+    }
+    if (format.shading !== undefined) {
+      select();
+      editor.run(
+        setParagraphShading(
+          format.shading === null
+            ? null
+            : { pattern: "clear", color: "auto", fill: rgb(format.shading) },
+        ),
+      );
     }
     if (format.spaceBefore !== undefined || format.spaceAfter !== undefined) {
       select();

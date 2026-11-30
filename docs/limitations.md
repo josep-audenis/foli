@@ -625,19 +625,24 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   table styles, shading and header rows set. Columns, merging and splitting cells and column
   widths are refused: they cannot be recorded as tracked changes, and every edit of a session is
   one. A table put after an empty paragraph goes before it.
-- Text formatting (23.4): bold, italic, underline, strike, font, size, color, highlight and
-  links, on a paragraph or text in it; not superscript or subscript (core has no command for them
-  yet). `read({ formatting: true })` shows a run's own formatting,
-  not what its style gives; underline is on or off (Word's other underline styles are kept, not
-  set); highlight is one of Word's named colors.
-- Paragraph formatting (23.5): alignment, line spacing as a multiple, space before and after,
-  indentation by half-inch steps (a list level in a list) and bullet or numbered lists of
-  Word's default kinds. Exact line spacing, right and first-line indents, borders, tabs and
-  other list formats are not offered. A paragraph's own properties are what
-  `read({ formatting: true })` shows, not its style's (exact line spacing and right indents are
-  not shown). Numbering paragraphs already in two numbered lists leaves two lists; table cells
-  are apart, each its own list. A paragraph in a locked content control is refused, and so is
-  the call. Left and right are Word's `left` and `right` (not checked in right-to-left text).
+- Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
+  strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
+  highlight, character spacing, position, language, do-not-check and links, on a paragraph or
+  text in it; Change Case (a tracked deletion and insertion, as Word) and Ctrl+Space's clearing.
+  Not the underline's own color, text effects (outline, shadow, emboss), shading of text or
+  Clear All Formatting (which also takes the paragraph style off: `set_style` does that).
+  `read({ formatting: true })` shows a run's own formatting, not what its style gives;
+  highlight is one of Word's named colors. `case` and `link` go in separate calls.
+- Paragraph formatting (23.5, 43.2): alignment, line spacing as a multiple, exactly or at
+  least, space before and after, indents (half-inch steps, a list level in a list, or left,
+  right and first line or hanging in points), bullet or numbered lists of Word's default kinds,
+  the Line and Page Breaks switches, outline level, tab stops, borders and shading. Borders
+  set the sides given in one line (the others none: a paragraph's own bar border goes too);
+  shading is a solid fill, not a pattern; other list formats are not offered. A paragraph's
+  own properties are what `read({ formatting: true })` shows, not its style's. Numbering
+  paragraphs already in two numbered lists leaves two lists; table cells are apart, each its
+  own list. A paragraph in a locked content control is refused, and so is the call. Left and
+  right are Word's `left` and `right` (not checked in right-to-left text).
 - Inserting (23.6): a picture or a horizontal line goes in a paragraph of its own; a page or
   section break at a paragraph's end or start (a section break in the body only, and the
   paragraph splits there as in Word); a footnote or endnote at a paragraph's end or after text in
