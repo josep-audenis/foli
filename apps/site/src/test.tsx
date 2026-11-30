@@ -103,8 +103,14 @@ function Try() {
   const [versions, setVersions] = useState<StoredVersion[] | null>(null);
   const [viewing, setViewing] = useState<StoredVersion | null>(null);
   const versionsButton = useRef<HTMLButtonElement>(null);
-  /** The latest change not kept yet, and its timer. */
-  const pending = useRef<{ change: FoliChange; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const versionsHeading = useRef<HTMLHeadingElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  /** The latest change not kept yet, the file it was made in, and its timer. */
+  const pending = useRef<{
+    change: FoliChange;
+    file: Opened;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
   const openedRef = useRef<Opened | null>(null);
   openedRef.current = opened;
 
@@ -116,10 +122,11 @@ function Try() {
   /** Keeps the document as typed so far, now. */
   const flush = useCallback(async () => {
     const latest = pending.current;
-    const now = openedRef.current;
     pending.current = null;
-    if (!latest || !now) return;
+    if (!latest) return;
     clearTimeout(latest.timer);
+    // The file the change was made in, whatever is open now.
+    const now = latest.file;
     await keep({
       id: now.file,
       name: now.name,
@@ -131,8 +138,10 @@ function Try() {
   }, [keep]);
   const onChange = useCallback(
     (change: FoliChange) => {
+      const file = openedRef.current;
+      if (!file) return;
       if (pending.current) clearTimeout(pending.current.timer);
-      pending.current = { change, timer: setTimeout(() => void flush(), KEEP_DELAY) };
+      pending.current = { change, file, timer: setTimeout(() => void flush(), KEEP_DELAY) };
     },
     [flush],
   );
@@ -160,10 +169,12 @@ function Try() {
     [],
   );
 
-  /** Shows `file` (a .docx read from `source`, or a document): the page's current one. */
+  /**
+   * Shows `file` (a .docx read from `source`, or a document): the page's current one, unless a
+   * later request (`id`, taken when it began) came first. Whether it showed it.
+   */
   const show = useCallback(
-    async (file: StoredFile, pkg?: DocxPackage) => {
-      const id = ++request.current;
+    async (file: StoredFile, pkg?: DocxPackage, id = ++request.current) => {
       setMessage("");
       setSaved(null);
       setViewing(null);
@@ -172,7 +183,7 @@ function Try() {
       let read = pkg;
       if (!read && file.source)
         read = await (await import("@folijs/docx")).readPackage(file.source);
-      if (id !== request.current) return;
+      if (id !== request.current) return false;
       const previous = images.current;
       images.current = read ? (await import("@folijs/docx")).packageImages(read) : null;
       setOpened({
@@ -187,15 +198,23 @@ function Try() {
       // After the editor showing the previous file's pictures has gone.
       setTimeout(() => previous?.revoke(), 0);
       await keep({ ...file, changed: Date.now() });
+      return true;
     },
     [flush, keep],
   );
 
   const load = useCallback(
-    async (name: string, read: () => Promise<ArrayBuffer>, id = newId()) => {
+    async (
+      name: string,
+      read: () => Promise<ArrayBuffer>,
+      id = newId(),
+      ticket = ++request.current,
+    ) => {
       const docx = await import("@folijs/docx");
       const source = new Uint8Array(await read());
       const imported = await docx.importDocx(source);
+      // The latest open wins, not the last to finish reading.
+      if (ticket !== request.current) return;
       await show(
         {
           id,
@@ -206,49 +225,62 @@ function Try() {
           changed: Date.now(),
         },
         imported.package,
+        ticket,
       );
     },
     [show],
   );
 
-  const openSample = useCallback(async () => {
-    try {
-      await load(
-        SAMPLE_NAME,
-        async () => {
-          const response = await fetch(sampleUrl);
-          if (!response.ok) throw new Error(`The sample answered ${response.status}`);
-          return response.arrayBuffer();
-        },
-        "sample",
-      );
-    } catch (cause) {
-      console.warn(cause);
-      images.current?.revoke();
-      images.current = null;
-      await show({
-        id: "sample",
-        name: "On pages",
-        document: sample,
-        trackChanges: false,
-        changed: Date.now(),
-      });
-    }
-  }, [load, show]);
+  const openSample = useCallback(
+    async (ticket = ++request.current) => {
+      try {
+        await load(
+          SAMPLE_NAME,
+          async () => {
+            const response = await fetch(sampleUrl);
+            if (!response.ok) throw new Error(`The sample answered ${response.status}`);
+            return response.arrayBuffer();
+          },
+          "sample",
+          ticket,
+        );
+      } catch (cause) {
+        console.warn(cause);
+        images.current?.revoke();
+        images.current = null;
+        if (ticket !== request.current) return;
+        await show(
+          {
+            id: "sample",
+            name: "On pages",
+            document: sample,
+            trackChanges: false,
+            changed: Date.now(),
+          },
+          undefined,
+          ticket,
+        );
+      }
+    },
+    [load, show],
+  );
 
   // The document left here last time, else the sample (39.4).
   useEffect(() => {
     void (async () => {
+      // A file opened meanwhile wins.
+      const ticket = ++request.current;
       const last = await currentFile();
+      if (ticket !== request.current) return;
       if (last) {
         try {
-          await show(last);
+          await show(last, undefined, ticket);
           return;
         } catch (cause) {
           console.warn(cause);
         }
       }
-      await openSample();
+      await openSample(ticket);
     })();
   }, [openSample, show]);
 
@@ -311,9 +343,11 @@ function Try() {
     if (!editor || !opened) return false;
     setMessage("");
     const began = editor.state;
+    // What is saved, the .docx and its version alike: the document when Save was asked.
+    const saving = editor.getDocument();
     try {
       const { exportDocx, readPackage } = await import("@folijs/docx");
-      const bytes = await exportDocx(editor.getDocument(), opened.pkg, {
+      const bytes = await exportDocx(saving, opened.pkg, {
         trackRevisions: editor.trackingChanges,
       });
       const url = URL.createObjectURL(new Blob([bytes], { type: DOCX_TYPE }));
@@ -338,7 +372,7 @@ function Try() {
       } else {
         setMessage(`Saved ${link.download}.`);
       }
-      await keepVersion(opened.file, editor.getDocument());
+      await keepVersion(opened.file, saving);
       editor.markSaved(began);
       return true;
     } catch (cause) {
@@ -360,19 +394,29 @@ function Try() {
     const now = openedRef.current;
     if (!now) return;
     if (editor?.dirty) await keepVersion(now.file, editor.getDocument());
-    await show(
+    const shown = await show(
       {
         id: now.file,
         name: now.name,
         document: version.document,
         ...(now.source ? { source: now.source } : {}),
-        trackChanges: now.trackChanges,
+        trackChanges: editor?.trackingChanges ?? now.trackChanges,
         changed: Date.now(),
       },
       now.pkg,
     );
+    if (!shown) return;
     setMessage(`Restored the version saved ${when(version.saved)}.`);
+    versionsButton.current?.focus();
   }
+
+  // The panel takes the focus when it opens; a version shown, its way back.
+  useEffect(() => {
+    if (versions) versionsHeading.current?.focus();
+  }, [versions]);
+  useEffect(() => {
+    if (viewing) backButton.current?.focus();
+  }, [viewing]);
 
   return (
     <div className="try-app" ref={host}>
@@ -407,7 +451,11 @@ function Try() {
                 value=""
                 onChange={(event) => {
                   const file = recent.find((f) => f.id === event.target.value);
-                  if (file) void show(file);
+                  if (file)
+                    show(file).catch((cause) => {
+                      console.warn(cause);
+                      setMessage(`Could not open ${file.name} again.`);
+                    });
                 }}
               >
                 <option value="">Recent files…</option>
@@ -432,7 +480,7 @@ function Try() {
           >
             Versions
           </button>
-          <button type="button" className="try-link" onClick={openSample}>
+          <button type="button" className="try-link" onClick={() => void openSample()}>
             Reset
           </button>
           <button type="button" className="button" onClick={() => fileRef.current?.click()}>
@@ -491,7 +539,9 @@ function Try() {
             versionsButton.current?.focus();
           }}
         >
-          <h2>Versions</h2>
+          <h2 ref={versionsHeading} tabIndex={-1}>
+            Versions
+          </h2>
           {versions.length === 0 ? (
             <p>None yet: each Save keeps one here.</p>
           ) : (
@@ -533,7 +583,14 @@ function Try() {
           <button type="button" onClick={() => void restore(viewing)}>
             Restore it
           </button>
-          <button type="button" onClick={() => setViewing(null)}>
+          <button
+            ref={backButton}
+            type="button"
+            onClick={() => {
+              setViewing(null);
+              versionsButton.current?.focus();
+            }}
+          >
             Back to the document
           </button>
         </div>
@@ -544,6 +601,8 @@ function Try() {
             key={`version-${viewing.key}`}
             initialContent={viewing.document}
             readOnly
+            // Ctrl+S saves nothing here (and is not the browser's Save Page).
+            onSaveRequest={() => false}
             author="You"
             resource={resource}
             className="try-canvas"

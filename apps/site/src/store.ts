@@ -41,14 +41,21 @@ function database(): Promise<IDBDatabase | null> {
       const request = indexedDB.open(NAME, 1);
       request.onupgradeneeded = () => {
         const db = request.result;
-        db.createObjectStore("files", { keyPath: "id" });
-        db.createObjectStore("versions", { keyPath: "key", autoIncrement: true }).createIndex(
-          "file",
-          "file",
-        );
-        db.createObjectStore("state");
+        // Each store made once: a later version adds its own.
+        if (!db.objectStoreNames.contains("files"))
+          db.createObjectStore("files", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("versions"))
+          db.createObjectStore("versions", { keyPath: "key", autoIncrement: true }).createIndex(
+            "file",
+            "file",
+          );
+        if (!db.objectStoreNames.contains("state")) db.createObjectStore("state");
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        // A newer page upgrading the database: this one lets go (and keeps nothing after).
+        request.result.onversionchange = () => request.result.close();
+        resolve(request.result);
+      };
       request.onerror = () => resolve(null);
       request.onblocked = () => resolve(null);
     } catch {

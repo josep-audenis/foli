@@ -165,16 +165,35 @@ async function typeAtStart(page: Page, text: string) {
   await page.keyboard.type(text);
 }
 
-test("a closed and reopened try page has the document as it was (39.4)", async ({ page }) => {
+/** The text of the documents kept in this browser (IndexedDB `foli-try`). */
+const kept = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const request = indexedDB.open("foli-try");
+        request.onsuccess = () => {
+          const all = request.result.transaction("files").objectStore("files").getAll();
+          all.onsuccess = () => resolve(JSON.stringify(all.result));
+          all.onerror = () => resolve("");
+        };
+        request.onerror = () => resolve("");
+      }),
+  );
+
+test("a closed and reopened try page has the document as it was (39.4)", async ({
+  page,
+  context,
+}) => {
   await open(page);
   await typeAtStart(page, "Kept here ");
   await expect(page1(page)).toContainText("Kept here");
-  // Kept as typed, after a pause.
-  await page.waitForTimeout(1200);
-  await page.reload();
-  await expect(page.getByRole("group", { name: "Status bar" })).toBeVisible({ timeout: 20_000 });
-  await expect(page1(page)).toContainText("Kept here", { timeout: 20_000 });
-  await expect(page.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
+  // Kept as typed, once the typing pauses (not only when the page goes).
+  await expect.poll(() => kept(page), { timeout: 10_000 }).toContain("Kept here");
+  await page.close();
+  const again = await context.newPage();
+  await open(again);
+  await expect(page1(again)).toContainText("Kept here", { timeout: 20_000 });
+  await expect(again.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
 });
 
 test("Ctrl+S saves, keeps a version; a version shows read-only and comes back (39.3, 39.4)", async ({
