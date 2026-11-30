@@ -48,6 +48,7 @@ import {
   latin,
   lineHeight,
   marginAbove,
+  markEquation,
   markerElement,
   NOTE_NUMBER_ATTR,
   NOTE_REF_ATTR,
@@ -547,6 +548,11 @@ export class WordRenderer {
             span.style.fontFamily = MATH_FONT;
             span.append(math);
             span.dataset.foliMath = xml?.localName === "oMathPara" ? "display" : "inline";
+            markEquation(
+              span,
+              child.marks.map((m) => ({ type: m.type.name, attrs: m.attrs })),
+              this.#review,
+            );
             if (name === "opaqueInline") span.dataset.foliOpaque = String(child.attrs.label ?? "");
             span.setAttribute("contenteditable", "false");
             leafElement(span);

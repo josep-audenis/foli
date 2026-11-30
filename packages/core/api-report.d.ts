@@ -1774,7 +1774,12 @@ export declare function selectedEquation(state: EditorState): {
  * as Word does (each math run and structure marked).
  */
 export declare function insertEquation(xml: string): Command;
-/** The equation at `pos` given new OMML (its edited linear form, written back), one undo step. */
+/**
+ * The equation at `pos` given new OMML (its edited linear form, written back), one undo step.
+ * While tracking (43.4): one's own tracked insertion changes in place, still inserted; another
+ * equation becomes a tracked deletion of it and an insertion of the new one, as Word records an
+ * equation retyped; a deleted one is not edited.
+ */
 export declare function setEquation(pos: number, xml: string): Command;
 
 // state/fields.d.ts

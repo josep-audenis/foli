@@ -47,8 +47,24 @@ describe("equations (35.5, schema 12)", () => {
     expect(editor.run(insertEquation("<w:r><w:t>x</w:t></w:r>"))).toBe(false);
     editor.run(undo);
     expect(editor.state.doc.nodeAt(1)?.attrs.xml).toBe(OMATH);
-    editor.run(setTrackChanges(true));
+  });
+
+  it("are edited while tracking: one's own insertion in place, another as deleted and inserted (43.4)", () => {
+    const editor = editorOf([p({ type: "equation", attrs: { xml: OMATH } })]);
+    editor.run(setTrackChanges(true, "Ann"));
+    expect(editor.run(setEquation(1, DISPLAY))).toBe(true);
+    const [old, made] = editor.getDocument().content.content?.[0]?.content ?? [];
+    expect(old).toMatchObject({ attrs: { xml: OMATH }, marks: [{ type: "deletion" }] });
+    expect(made).toMatchObject({ attrs: { xml: DISPLAY }, marks: [{ type: "insertion" }] });
+    // The new one is Ann's insertion: edited again in place.
+    const at = 1 + (old ? 1 : 0);
+    expect(editor.run(setEquation(at, OMATH))).toBe(true);
+    expect(editor.getDocument().content.content?.[0]?.content).toHaveLength(2);
     expect(editor.run(setEquation(1, DISPLAY))).toBe(false);
+    expect(editor.run(rejectAllChanges())).toBe(true);
+    expect(editor.getDocument().content.content?.[0]).toEqual(
+      p({ type: "equation", attrs: { xml: OMATH } }),
+    );
   });
 
   it("are inserted as a tracked insertion while tracking, which rejecting removes (43.4)", () => {

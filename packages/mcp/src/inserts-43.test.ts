@@ -41,7 +41,14 @@ describe("insert's kinds through the server (43.4)", () => {
         name: "Reference",
       });
       expect(control.error).toBe(!untracked);
-      expect(control.text).toMatch(untracked ? /Untracked.*a content control/ : /--untracked/);
+      // Without the option the kind and its options are not offered at all.
+      expect(control.text).toMatch(untracked ? /Untracked.*a content control/ : /Wrong arguments/);
+      const { tools } = await client.listTools();
+      const insert = tools.find((t) => t.name === "insert");
+      expect(insert?.description).toMatch(
+        untracked ? /Untracked: bookmark/ : /cover pages need --untracked/,
+      );
+      expect(JSON.stringify(insert?.inputSchema).includes("cover_page")).toBe(untracked);
       expect((await call("save", {})).text).toMatch(/letter\.agent\.docx/);
       await client.close();
       const pkg = await readPackage(readFileSync(join(root, "letter.agent.docx")));

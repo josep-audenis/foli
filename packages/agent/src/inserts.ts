@@ -145,6 +145,9 @@ function plain(context: Context, handle: string, extra: Record<string, unknown> 
   return true;
 }
 
+/** The longest linear form an equation is read from: an equation, not a document. */
+const MAX_MATH = 10_000;
+
 /** EMU per point, as DrawingML measures. */
 const EMU = 12_700;
 /** The largest size a picture has, in EMU (as core's schema holds it). */
@@ -339,7 +342,9 @@ function wrong(item: unknown): string | null {
       if (!size(i.width) || !size(i.height)) return "width and height are in points, 1 to 15840.";
       return short(i.text) ? null : `A text box's text is at most ${MAX_WRITTEN} characters.`;
     case "equation":
-      return typeof i.math === "string" && i.math.trim() && i.math.length <= MAX_WRITTEN
+      if (typeof i.math === "string" && i.math.length > MAX_MATH)
+        return `An equation's linear form is at most ${MAX_MATH} characters.`;
+      return typeof i.math === "string" && i.math.trim()
         ? null
         : "An equation needs math: its linear form, as typed in Word's equation box (a^2+b^2=c^2).";
     case "coverPage":
@@ -469,6 +474,21 @@ export function insertItem(
     }
     case "crossReference": {
       const heading = context.handles.resolve(item.to.trim());
+      // A heading all deleted: accepted, Word's reference would show an error.
+      let kept = false;
+      heading?.node.forEach((child) => {
+        if (
+          child.isText &&
+          child.text?.trim() &&
+          !child.marks.some((m) => m.type.name === "deletion")
+        )
+          kept = true;
+      });
+      if (heading && !kept)
+        return refuse(
+          "invalid",
+          `Block ${item.to.trim()} has no text but deleted text (a tracked deletion): a reference to it would show an error once the deletion is accepted. Nothing was changed.`,
+        );
       const to = heading ? heading.pos : item.to.trim();
       const done = inline(
         insertCrossReference({ to, ...(item.show ? { show: item.show } : {}) }),

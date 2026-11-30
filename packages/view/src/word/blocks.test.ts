@@ -481,6 +481,19 @@ describe("renderBlocks: review", () => {
     expect(del.style.textDecorationLine).toBe("line-through");
   });
 
+  it("shows a tracked equation in the author's color, a line drawn under or through it (43.4)", () => {
+    const xml = "<m:oMath><m:r><m:t>x</m:t></m:r></m:oMath>";
+    const equation = (marks: MarkJSON[]): NodeJSON => ({ type: "equation", attrs: { xml }, marks });
+    const [block] = render([p({}, equation([insertion]), equation([deletion]))]);
+    const ins = block?.element.querySelector("ins [data-foli-math]") as HTMLElement;
+    const del = block?.element.querySelector("del [data-foli-math]") as HTMLElement;
+    expect(ins.dataset.foliChange).toBe("insertion");
+    expect(ins.style.backgroundImage).toMatch(/linear-gradient/);
+    expect(ins.style.color).not.toBe("");
+    expect(del.dataset.foliChange).toBe("deletion");
+    expect(del.style.backgroundPosition).toBe("0px 55%");
+  });
+
   it("shows text inserted, then deleted, as deleted", () => {
     const [block] = render([p({}, text("x", [insertion, deletion]))]);
     expect(block?.element.querySelector("ins")).toBeNull();

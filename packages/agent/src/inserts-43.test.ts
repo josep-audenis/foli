@@ -1,7 +1,7 @@
 import { createDocument, rejectAllChanges } from "@folijs/core";
 import { exportDocx, importDocx, readPackage } from "@folijs/docx";
 import { describe, expect, it } from "vitest";
-import { agentTools, type InsertItem, openSession, type Session } from "./index.js";
+import { agentTools, type InsertItem, openSession, type Session, toolsFor } from "./index.js";
 
 const open = (untracked = false) =>
   openSession(
@@ -174,6 +174,42 @@ describe("insert's kinds (43.4)", () => {
     const strict = openSession(session.document(), { author: "Agent" });
     const refused = strict.setControlProperties("Lines", { tag: "t" });
     expect(refused.ok ? "" : refused.message).toMatch(/Word cannot track the properties/);
+  });
+
+  it("refuses a reference to a heading all deleted, and an overlong linear form", () => {
+    const session = open();
+    const [intro, b] = blocks(session).map((x) => x.handle) as [string, string];
+    expect(session.replaceText(intro, "Intro", "").ok).toBe(true);
+    const done = session.insertItem(b, { kind: "crossReference", to: intro });
+    expect(done.ok ? "" : done.message).toMatch(/no text but deleted text/);
+    const long = session.insertItem(b, { kind: "equation", math: "x".repeat(10_001) });
+    expect(long.ok ? "" : long.message).toMatch(/at most 10000 characters/);
+  });
+
+  it("offers the untracked kinds and options only to a session that makes them", () => {
+    const schema = (untracked: boolean) => {
+      const tools = toolsFor({ reviewing: false, untracked });
+      const insert = tools.find((t) => t.name === "insert");
+      const fill = tools.find((t) => t.name === "fill_control");
+      return {
+        kinds: (insert?.inputSchema.properties?.what as { enum?: string[] } | undefined)?.enum,
+        options: Object.keys(insert?.inputSchema.properties ?? {}),
+        fill: Object.keys(fill?.inputSchema.properties ?? {}),
+        methods: fill?.methods.map((m) => m.name),
+        said: `${insert?.description} ${fill?.description}`,
+      };
+    };
+    const off = schema(false);
+    expect(off.kinds).not.toContain("bookmark");
+    expect(off.options).not.toContain("design");
+    expect(off.fill).toEqual(["name", "value"]);
+    expect(off.methods).toEqual(["fillControl"]);
+    expect(off.said).toMatch(/cover pages need --untracked.*properties need --untracked/);
+    const on = schema(true);
+    expect(on.kinds).toContain("cover_page");
+    expect(on.fill).toContain("addItem");
+    expect(on.methods).toContain("setControlProperties");
+    expect(on.said).toMatch(/Untracked: bookmark/);
   });
 
   it("is one tool: what names the kind, the rest its options", () => {

@@ -1360,8 +1360,9 @@ exclude label, numbering) and Table of Figures dialog (`"tableOfFigures"`: the l
 Equations (35.4–35.5, schema 12, ADR-0018): an `equation` node holds Word's OMML (`xml`, an
 `m:oMath` or a display `m:oMathPara`), drawn as MathML, found by its characters, written back as
 it is. `insertEquation(xml)` puts one at the selection (selected after) and `setEquation(pos,
-xml)` changes one, one undo step each; `setEquation` is refused while tracking, and
-`insertEquation` makes a tracked insertion of the whole equation (43.4: `@folijs/docx` writes it
+xml)` changes one, one undo step each; while tracking, `setEquation` changes one's own
+tracked insertion in place and records another as deleted and inserted (a deleted one is
+refused), and `insertEquation` makes a tracked insertion of the whole equation (43.4: `@folijs/docx` writes it
 as Word does, each math run's content in `w:ins` and each structure's in its `m:ctrlPr`, and
 reads Word's back as the node's mark); `selectedEquation(state)` and `isDisplayEquation(xml)`.
 Core reads an equation's linear form, Word's UnicodeMath, with no DOM (43.4):
@@ -2170,7 +2171,10 @@ version. Details, the read format and examples: the
   session's `addControlItem(name)` (a repeating section's item) and
   `setControlProperties(name, ControlPropertiesChange)` (`title`, `tag`, `lock`, `items`,
   `dateFormat`, `multiLine`). A header's or footer's handle takes pictures, lines, page
-  numbers, dates and equations.
+  numbers, dates and equations. A tool's `untrackedParts` (`kinds` of `what`, `options`,
+  `methods`, `on`, `off`) is what `toolsFor` leaves out of a session that refuses untracked
+  edits, ending its description with `off` (`insert`'s bookmark, content control and cover
+  page; `fill_control`'s `addItem` and `properties`).
 - Headers and footers (0.4, 23.7): `read({ headers: true })` appends them (`Block.story`:
   `{ id, kind }`); their handles (`h…`, `f…`) work with the operations but `comment`, breaks and notes (a
   header's content controls are not listed or filled), and `target` gives their story's id.

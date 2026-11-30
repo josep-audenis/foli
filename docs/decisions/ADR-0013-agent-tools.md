@@ -68,15 +68,19 @@ tools and about 15,000 characters with schemas, `run` included.
 | 23.6 (`insert`)           |    18 |                  5,275 |       15,709 |                          19, 19,579 |
 | 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
 | 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
-| 43.4 (`insert` kinds)     |    19 |                  6,678 |       23,476 |                          20, 28,065 |
+| 43.4 (`insert` kinds)     |    19 |                  6,503 |       22,336 |                          20, 26,646 |
 
 Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
 every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000
 with `--code` for the phase, each task's objects described in words rather than in schemas to
 hold it; 43.9 weighs what a fresh model uses. 43.4 measured from the server's listed tools
 (description and schema as JSON, each tool's): main before it was 21,737 and 26,092 with
-`--code`; `insert` grows from 1,673 to 2,939 (its twenty kinds' options named by the kinds
-they are for, under the 3,000 a tool is kept to) and `fill_control` from 773 to 1,246.
+`--code`; `insert` grows from 1,673 to 2,192 and `fill_control` from 773 to 853, as a session
+that refuses untracked edits lists them: `toolsFor` leaves out what only `--untracked` makes
+(`ToolDefinition.untrackedParts`: kinds, options, methods) with one line naming the option.
+With `--untracked` they are 2,875 and 1,256 (23,436 in all), under the 3,000 a tool is kept to.
+An option whose values say it all (an enum of a kind named in the description) goes without a
+description.
 
 `run`'s summary of `doc` grows with each method (23.3's eight added about 800 characters): the
 later tasks keep their method lines short. With `--code` the 15,000 aim was passed in 23.4, and without it in 23.6: it

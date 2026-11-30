@@ -89,6 +89,18 @@ export interface ToolDefinition {
    * the session does with them.
    */
   untracked?: true;
+  /**
+   * What only a session making untracked edits is given: `toolsFor` leaves these kinds of
+   * `what`, these options and methods out of one that refuses them, and ends the description
+   * with `off`; else with `on`.
+   */
+  untrackedParts?: {
+    kinds?: readonly string[];
+    options: readonly string[];
+    methods?: readonly string[];
+    on: string;
+    off: string;
+  };
 }
 
 /** An object of fields a description names, and null. */
@@ -426,7 +438,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "fill_control",
     untracked: true,
     description:
-      "Fills a content control, as a tracked change: text for a text control, one of its items for a list, a day as yyyy-mm-dd for a date, true or false for a check box; null empties it. name is the control's name from list_controls (controls that share a name are all filled; a control's id fills that one). Or, untracked, in place of value: addItem adds an item to a repeating section; properties changes the control's. Returns the blocks changed.",
+      "Fills a content control, as a tracked change: text for a text control, one of its items for a list, a day as yyyy-mm-dd for a date, true or false for a check box; null empties it. name is the control's name from list_controls (controls that share a name are all filled; a control's id fills that one). Returns the blocks changed.",
+    untrackedParts: {
+      options: ["addItem", "properties"],
+      methods: ["addControlItem", "setControlProperties"],
+      on: "Untracked, in place of value: addItem adds an item to a repeating section; properties changes the control's.",
+      off: "Adding a repeating section's item and changing a control's properties need --untracked.",
+    },
     inputSchema: args(
       {
         name: { type: "string", description: "The control's name, title or id." },
@@ -880,7 +898,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "insert",
     untracked: true,
     description:
-      "Inserts what is not text at a paragraph (handle), tracked. As a paragraph after (or before) it: picture, horizontal_rule, table_of_contents, table_of_figures; caption: below (before: above) its picture or table. At its end (or start): page_break, section_break, column_break, blank_page; or after on: footnote, endnote, page_number, date, cross_reference, equation, text_box, shape. Untracked: bookmark, content_control, cover_page. Returns the blocks changed.",
+      "Inserts what is not text at a paragraph (handle), tracked. As a paragraph after (or before) it: picture, horizontal_rule, table_of_contents, table_of_figures; caption: below (before: above) its picture or table. At its end (or start): page_break, section_break, column_break, blank_page; or after on: footnote, endnote, page_number, date, cross_reference, equation, text_box, shape. Returns the blocks changed.",
+    untrackedParts: {
+      kinds: ["bookmark", "content_control", "cover_page"],
+      options: ["name", "remove", "control", "tag", "items", "design"],
+      on: "Untracked: bookmark (over on), content_control, cover_page.",
+      off: "Bookmarks, content controls and cover pages need --untracked.",
+    },
     // Each property names the kinds it is for: a schema per kind would cost far more.
     inputSchema: args(
       {
@@ -917,17 +941,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         alt: { type: "string", description: "picture: what it shows." },
         width: { type: "number", description: "In points." },
         height: { type: "number", description: "In points." },
-        start: {
-          type: "string",
-          enum: ["nextPage", "continuous", "evenPage", "oddPage"],
-          description: "section_break.",
-        },
+        start: { type: "string", enum: ["nextPage", "continuous", "evenPage", "oddPage"] },
         text: { type: "string", description: "footnote, endnote, caption, text_box." },
         format: { type: "string", description: "date: d MMMM yyyy (default)…" },
         levels: { type: "integer", description: "table_of_contents: 3 (default)." },
         label: { type: "string", description: "caption, table_of_figures: Figure (default)…" },
         to: { type: "string", description: "cross_reference: a heading's handle, or a bookmark." },
-        show: { type: "string", enum: ["text", "page", "number"], description: "cross_reference." },
+        show: { type: "string", enum: ["text", "page", "number"] },
         math: { type: "string", description: "equation: Word's linear form (a^2+b^2=c^2)." },
         geometry: { type: "string", description: "shape: rect, ellipse, rightArrow, star5…" },
         name: { type: "string", description: "bookmark; content_control: its title." },
@@ -935,9 +955,8 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         control: {
           type: "string",
           enum: ["richText", "text", "dropDown", "comboBox", "date", "checkbox", "repeating"],
-          description: "content_control.",
         },
-        tag: { type: "string", description: "content_control." },
+        tag: { type: "string", description: "content_control: its tag." },
         items: {
           type: "array",
           items: { type: "string" },
@@ -983,7 +1002,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "insert",
         signature:
-          "doc.insert(handle, { kind, ...options }, { where? }): { blocks, untracked? }   // kind: insert's what in camelCase (pageBreak, tableOfContents…); options: insert's, but a content control's title is title; textBox takes inline, tableOfContents hyperlinks",
+          "doc.insert(handle, { kind, ...insert's options }, { where? }): { blocks, untracked? }   // kind: insert's what in camelCase; a content control's name is title",
         effect: "edit",
         call(session, [a, b, c]: Args, host) {
           const item = b as Record<string, unknown> | undefined;
@@ -1149,14 +1168,30 @@ export const toolsFor = (session: {
   reviewing: boolean;
   untracked?: boolean;
 }): readonly ToolDefinition[] =>
-  AGENT_TOOLS.filter((tool) => !tool.review || session.reviewing).map((tool) =>
-    tool.untracked
-      ? {
-          ...tool,
-          description: `${tool.description} ${UNTRACKED_SAID[session.untracked ? "on" : "off"]}`,
-        }
-      : tool,
-  );
+  AGENT_TOOLS.filter((tool) => !tool.review || session.reviewing).map((tool) => {
+    if (!tool.untracked) return tool;
+    const parts = tool.untrackedParts;
+    if (session.untracked)
+      return {
+        ...tool,
+        description: [tool.description, parts?.on, UNTRACKED_SAID.on].filter(Boolean).join(" "),
+      };
+    if (!parts) return { ...tool, description: `${tool.description} ${UNTRACKED_SAID.off}` };
+    const properties = Object.entries(tool.inputSchema.properties ?? {})
+      .filter(([name]) => !parts.options.includes(name))
+      .map(([name, schema]) => {
+        const kinds = (schema as JsonSchema).enum;
+        return name === "what" && parts.kinds && kinds
+          ? [name, { ...schema, enum: kinds.filter((k) => !parts.kinds?.includes(String(k))) }]
+          : [name, schema];
+      });
+    return {
+      ...tool,
+      description: `${tool.description} ${parts.off}`,
+      inputSchema: { ...tool.inputSchema, properties: Object.fromEntries(properties) },
+      methods: tool.methods.filter((m) => !parts.methods?.includes(m.name)),
+    };
+  });
 
 /**
  * The tools over one session, for an app that runs its own model loop: give the model

@@ -5896,8 +5896,15 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   tracked without them, a rejection leaves Word the control, empty (checked with Word 16), so
   core's cover page stays refused while tracking and the session makes them untracked
   (`untrackedRefusal(what, yet)` says Foli cannot track them yet). `read` shows `[text box]`
-  and `[shape]`. `insert` is 2,939 characters with its schema, `fill_control` 1,246 (ADR-0013's
-  table); code mode's `doc.insert` line refers to the tool's options. Checked through the agent,
+  and `[shape]` (an equation cut at 200 characters; a linear form is at most 10,000). Without
+  `--untracked` the untracked kinds, options and methods are left out of the tools
+  (`untrackedParts`), one line naming the option: `insert` is 2,192 characters with its schema,
+  `fill_control` 853 (2,875 and 1,256 with it; ADR-0013's table); code mode's `doc.insert` line
+  refers to the tool's options. Review: a tracked equation shows as a change in the view (the
+  author's color, a line drawn under or through it as its background, MathML taking no text
+  decoration), in headers, footers, print and `exportPdf` too; `setEquation` while tracking
+  edits one's own insertion in place and records another as deleted and inserted; a
+  cross-reference to a heading whose text is all deleted is refused. Checked through the agent,
   the server and `mcp:e2e` (`04-board-report`: a table of contents, a footer's page number, a
   cross-reference, an equation and a shape read back and rejected).
 - [ ] 43.5 `edit_table`: `style_options`, `borders`, `properties` (table width, alignment,

@@ -134,7 +134,8 @@ function paragraphText(node: Node, pos: number, hiddenAt: (at: number) => Hidden
     else if (name === "hardBreak") text += "\n";
     else if (child.type.spec.text) text += child.type.spec.text(child.attrs);
     // An equation (35.5) as its characters: the agent reads it, it does not edit it.
-    else if (name === "equation") text += `[equation: ${equationText(String(child.attrs.xml))}]`;
+    else if (name === "equation")
+      text += `[equation: ${shortened(equationText(String(child.attrs.xml)), 200)}]`;
     else if (name === "picture" && typeof child.attrs.alt === "string" && child.attrs.alt.trim())
       // Its alt text: what tells a model which picture it is (23.9's trial asked for it).
       text += `[picture: ${shortened(child.attrs.alt)}]`;
@@ -151,11 +152,11 @@ function paragraphText(node: Node, pos: number, hiddenAt: (at: number) => Hidden
   return { text, changed, comments };
 }
 
-/** A label in brackets: on one line, without brackets, at most 60 characters. */
-function shortened(label: string): string {
+/** A label in brackets: on one line, without brackets, at most `most` characters. */
+function shortened(label: string, most = 60): string {
   const one = label.replace(/[\s[\]]+/g, " ").trim();
   const cut = [...one];
-  return cut.length > 60 ? `${cut.slice(0, 57).join("")}…` : one;
+  return cut.length > most ? `${cut.slice(0, most - 3).join("")}…` : one;
 }
 
 /**

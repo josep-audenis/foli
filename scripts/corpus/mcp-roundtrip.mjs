@@ -316,9 +316,13 @@ async function insertKinds() {
       const done = await call("insert", args);
       check(!done.refused && done.text.includes("changed"), `04: insert ${what}: ${done.text}`);
     }
+    // Without --untracked a bookmark is not offered: the tool's description names the option.
     const no = await call("insert", { handle: body, what: "bookmark", name: "Here" });
+    const listed = (await client.listTools()).tools.find((t) => t.name === "insert");
     check(
-      no.refused && /Word cannot track the bookmark/.test(no.text),
+      no.refused &&
+        /must be one of/.test(no.text) &&
+        /Bookmarks.*need --untracked/.test(listed?.description ?? ""),
       `04: a bookmark: ${no.text}`,
     );
     const saved = await call("save", {});

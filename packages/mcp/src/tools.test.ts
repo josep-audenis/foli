@@ -142,10 +142,12 @@ describe("the tools a client lists", () => {
       expect(tool.description?.length).toBeGreaterThan(40);
       expect(tool.inputSchema.type).toBe("object");
       expect(tool.inputSchema.additionalProperties).toBe(false);
-      // Every argument says what it is.
+      // Every argument says what it is: a description, or the values it takes when only the
+      // kinds of `what` it is for (in the tool's description) would be said.
       for (const [name, property] of Object.entries(tool.inputSchema.properties ?? {}))
         expect(
-          (property as { description?: string }).description,
+          (property as { description?: string; enum?: unknown[] }).description ??
+            (property as { enum?: unknown[] }).enum,
           `${tool.name}.${name}`,
         ).toBeTruthy();
     }

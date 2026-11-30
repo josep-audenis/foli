@@ -1179,7 +1179,8 @@ Details in the [package README](../packages/docx/README.md).
   quotes are not read from it, and an equation holding them is written back as its linear form
   shows it. An edited equation loses its runs' own formatting and Word's run properties
   (written anew in Cambria Math), the spaces in its runs, and a delimiter's own separator
-  character (written as Word's default). Equations are not edited while tracking changes;
+  character (written as Word's default). Editing an equation while tracking changes records
+  the old one deleted and the new one inserted (one's own insertion is changed in place);
   inserting, deleting or pasting one while tracking marks it whole, written as Word writes it
   (each run and structure marked); an equation Word marked part by part keeps its marks as
   read, not shown as changes in Foli. In the

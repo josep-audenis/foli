@@ -906,6 +906,18 @@ export interface ToolDefinition {
      * the session does with them.
      */
     untracked?: true;
+    /**
+     * What only a session making untracked edits is given: `toolsFor` leaves these kinds of
+     * `what`, these options and methods out of one that refuses them, and ends the description
+     * with `off`; else with `on`.
+     */
+    untrackedParts?: {
+        kinds?: readonly string[];
+        options: readonly string[];
+        methods?: readonly string[];
+        on: string;
+        off: string;
+    };
 }
 /** The tools, in the order a model is given them. */
 export declare const AGENT_TOOLS: readonly ToolDefinition[];
