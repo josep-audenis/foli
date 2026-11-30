@@ -36,6 +36,7 @@ import {
   setParagraphFlags,
   setParagraphSpacing,
   setRunEffects,
+  setRunPosition,
   setTabStops,
   setTextColor,
   setUnderline,
@@ -682,11 +683,12 @@ const colorValue = (rrggbb: string | null | undefined) =>
       ? "auto"
       : `#${rrggbb.toLowerCase()}`;
 
-type FontField = "font" | "size" | "by";
+type FontField = "font" | "size" | "by" | "positionBy";
 
 /**
  * Word's Font dialog for the selected text (or the text typed next): Font (font, style, size,
- * color, underline style and color, effects) and Advanced (character spacing), with a preview.
+ * color, underline style and color, effects) and Advanced (character spacing and position),
+ * with a preview.
  * `fonts`, `sizes` and `colors` are the toolbar's Font and Size boxes' and color menu's.
  * @internal
  */
@@ -712,6 +714,7 @@ export function FontDialog({
     const size = fontSizeAt(state);
     const vertical = run.verticalAlign;
     const spacing = run.characterSpacing;
+    const position = run.position;
     const { from, to } = state.selection;
     return {
       font: fontFamilyAt(state) ?? "",
@@ -747,6 +750,10 @@ export function FontDialog({
               ? "condensed"
               : "normal",
       by: spacing ? formatLength(Math.abs(spacing), "pt") : "",
+      // Half-points; blank where the runs differ.
+      position:
+        position === undefined ? "" : position > 0 ? "raised" : position < 0 ? "lowered" : "normal",
+      positionBy: position ? formatLength(Math.abs(position) * 10, "pt") : "",
       sample: state.doc
         .textBetween(from, Math.min(to, from + 200), " ")
         .trim()
@@ -763,16 +770,23 @@ export function FontDialog({
   const [effects, setEffects] = useState(initial.effects);
   const [spacing, setSpacing] = useState(initial.spacing);
   const [by, setBy] = useState(initial.by);
+  const [position, setPosition] = useState(initial.position);
+  const [positionBy, setPositionBy] = useState(initial.positionBy);
   const [error, setError] = useState<FontField | null>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
-  const labels: Record<FontField, string> = { font: t("Font"), size: t("Size"), by: t("By") };
+  const labels: Record<FontField, string> = {
+    font: t("Font"),
+    size: t("Size"),
+    by: t("By"),
+    positionBy: t("By"),
+  };
 
   const apply = (event: FormEvent) => {
     event.preventDefault();
     const wrong = (field: FontField) => {
       setError(field);
-      setTab(field === "by" ? "advanced" : "font");
+      setTab(field === "by" || field === "positionBy" ? "advanced" : "font");
       requestAnimationFrame(() => document.getElementById(`${id}-${field}`)?.focus());
     };
     const commands: Command[] = [];
@@ -824,6 +838,15 @@ export function FontDialog({
         const twips = parseLength(by, "pt");
         if (twips === null || twips <= 0 || twips > 31_680) return wrong("by");
         commands.push(setCharacterSpacing(((spacing === "condensed" ? -1 : 1) * twips) / 20));
+      }
+    }
+    if (position && (position !== initial.position || positionBy !== initial.positionBy)) {
+      if (position === "normal") commands.push(setRunPosition(0));
+      else {
+        // Word's Position: 0.5 to 1584 pt, in half points.
+        const twips = parseLength(positionBy, "pt");
+        if (twips === null || twips < 10 || twips > 31_680) return wrong("positionBy");
+        commands.push(setRunPosition(((position === "lowered" ? -1 : 1) * twips) / 20));
       }
     }
     if (!commands.length) return onClose(false);
@@ -1001,6 +1024,38 @@ export function FontDialog({
           {...typed("by", setBy)}
         />
       </Field>
+      <div className="foli-setup-field">
+        <label htmlFor={`${id}-position`}>{t("Position")}</label>
+        <select
+          id={`${id}-position`}
+          value={position}
+          onChange={(event) => {
+            const next = event.target.value;
+            setPosition(next);
+            // Word's 3 pt when Raised or Lowered is picked.
+            setPositionBy(next === "normal" ? "" : positionBy || formatLength(60, "pt"));
+            setError(null);
+          }}
+        >
+          {initial.position === "" && <option value="" />}
+          <option value="normal">{t("Normal")}</option>
+          <option value="raised">{t("Raised")}</option>
+          <option value="lowered">{t("Lowered")}</option>
+        </select>
+      </div>
+      <div className="foli-setup-field">
+        {/* Named "Position By" by its aria-label: the spacing's By is in the same group. */}
+        <span aria-hidden="true">{t("By")}</span>
+        <input
+          id={`${id}-positionBy`}
+          type="text"
+          inputMode="decimal"
+          aria-label={`${t("Position")} ${t("By")}`}
+          value={positionBy}
+          disabled={position !== "raised" && position !== "lowered"}
+          {...typed("positionBy", setPositionBy)}
+        />
+      </div>
     </fieldset>
   );
   const spaced = spacing === "expanded" || spacing === "condensed";
@@ -1031,7 +1086,13 @@ export function FontDialog({
     letterSpacing: spaced
       ? `${((spacing === "condensed" ? -1 : 1) * (parseLength(by, "pt") ?? 0)) / 20}pt`
       : undefined,
-    verticalAlign: effects.superscript ? "super" : effects.subscript ? "sub" : undefined,
+    verticalAlign: effects.superscript
+      ? "super"
+      : effects.subscript
+        ? "sub"
+        : position === "raised" || position === "lowered"
+          ? `${((position === "lowered" ? -1 : 1) * (parseLength(positionBy, "pt") ?? 0)) / 20}pt`
+          : undefined,
     opacity: effects.hidden ? 0.5 : undefined,
   };
 

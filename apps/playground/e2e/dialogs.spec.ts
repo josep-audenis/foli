@@ -66,7 +66,7 @@ test("the Font dialog sets the font, effects and spacing in one undo step", asyn
   await dialog.getByLabel("Small caps").check();
   await dialog.getByRole("tab", { name: "Advanced" }).click();
   await dialog.getByLabel("Spacing").selectOption("condensed");
-  await dialog.getByLabel("By").fill("0.5");
+  await dialog.getByLabel("By", { exact: true }).fill("0.5");
   const advanced = await new AxeBuilder({ page }).include(".foli-font-dialog").analyze();
   expect(advanced.violations).toEqual([]);
   await dialog.getByRole("button", { name: "OK" }).click();
@@ -85,6 +85,51 @@ test("the Font dialog sets the font, effects and spacing in one undo step", asyn
   );
   await page.keyboard.press("ControlOrMeta+z");
   expect(await marks()).not.toContain("smallCaps");
+});
+
+test("the Font dialog's Position raises the text by points, drawn so (42.6)", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.foliEdit.editor.select(40, 60));
+  const run = page.locator("section.foli-page p").filter({ hasText: "Open a .docx" }).first();
+  await page.getByRole("button", { name: "Font settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Font" });
+  await dialog.getByRole("tab", { name: "Advanced" }).click();
+  await expect(dialog.getByLabel("Position By")).toBeDisabled();
+  await dialog.getByLabel("Position", { exact: true }).selectOption("raised");
+  await expect(dialog.getByLabel("Position By")).toHaveValue("3 pt");
+  await dialog.getByLabel("Position By").fill("6");
+  const results = await new AxeBuilder({ page }).include(".foli-font-dialog").analyze();
+  expect(results.violations).toEqual([]);
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toHaveCount(0);
+  const position = () =>
+    page.evaluate(() => {
+      const { state } = window.foliEdit.editor;
+      let value: unknown = null;
+      state.doc.nodesBetween(45, 46, (node) => {
+        const mark = node.isText && node.marks.find((m) => m.type.name === "position");
+        if (mark) value = mark.attrs.value;
+      });
+      return value;
+    });
+  expect(await position()).toBe(12);
+  // Drawn raised: the run's text sits higher than the text before it on its line, by 6 pt.
+  const shift = await run.evaluate((p) => {
+    const up = [...p.querySelectorAll<HTMLElement>("*")].find((e) =>
+      e.style.verticalAlign.endsWith("pt"),
+    );
+    const first = document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    const before = document.createRange();
+    before.setStart(first, 0);
+    before.setEnd(first, 1);
+    const scale = p.getBoundingClientRect().width / p.offsetWidth;
+    return (
+      (before.getBoundingClientRect().bottom - (up?.getBoundingClientRect().bottom ?? 0)) / scale
+    );
+  });
+  expect(shift).toBeCloseTo(8, 0);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await position()).toBeNull();
 });
 
 test("Font… in the right-click menu opens the Font dialog", async ({ page }) => {

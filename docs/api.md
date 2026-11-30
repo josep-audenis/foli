@@ -1227,8 +1227,9 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   takes `cm`, `mm`, `pt` or `"` after the number. `openDialog("font")` (Ctrl+D in `wordKeymap()`) opens the Font dialog the same way:
   Font (font, font style, size, font color, underline style and color, the effects
   strikethrough, double strikethrough, superscript, subscript, small caps, all caps, hidden) and
-  Advanced (character spacing: Normal, Expanded or Condensed by points), with a preview of the
-  selected text. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
+  Advanced (character spacing: Normal, Expanded or Condensed by points; Position, 42.6:
+  Normal, Raised or Lowered by points, 3 pt when picked, through `setRunPosition`), with a
+  preview of the selected text. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
   `setUnderline(style, color?)` (`color` `#rrggbb` or null for automatic; left out, the text's
   own stays), `setRunEffects` (also `bold` and `italic`, their complex-script half kept),
   `setVerticalAlign("superscript" | "subscript" | "baseline")` (not a toggle) and

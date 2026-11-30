@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { createEditor, type FoliDocument, openDialog, setParagraphFlags, undo } from "@folijs/core";
+import {
+  createEditor,
+  type FoliDocument,
+  fontSizeAt,
+  openDialog,
+  runPositionAt,
+  setParagraphFlags,
+  undo,
+} from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FoliToolbar, wordRibbonTabs } from "./index.js";
@@ -235,6 +243,47 @@ describe("Font dialog", () => {
       ],
       [["verticalAlign", "superscript"]],
     ]);
+  });
+
+  it("raises or lowers by points on the Advanced tab, mixed blank, in one undo step (42.6)", () => {
+    const editor = createEditor({
+      document: {
+        ...documentOf({
+          type: "paragraph",
+          content: [
+            { type: "text", text: "ab", marks: [{ type: "position", attrs: { value: 6 } }] },
+            { type: "text", text: "cd" },
+          ],
+        }),
+        schemaVersion: 17,
+      },
+    });
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    editor.select(1, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
+    expect(field("Position").value).toBe("");
+    expect(field("Position By").disabled).toBe(true);
+    fireEvent.change(field("Position"), { target: { value: "lowered" } });
+    // Word's 3 pt when Lowered is picked.
+    expect(field("Position By").value).toBe("3 pt");
+    fireEvent.change(field("Size"), { target: { value: "14" } });
+    submit();
+    expect(runPositionAt(editor.state)).toBe(-3);
+    editor.run(undo);
+    expect(runPositionAt(editor.state)).toBeNull();
+    expect(fontSizeAt(editor.state)).toBe(11);
+    editor.select(1, 3);
+    fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
+    expect(field("Position").value).toBe("raised");
+    expect(field("Position By").value).toBe("3 pt");
+    fireEvent.change(field("Position By"), { target: { value: "2000" } });
+    submit();
+    expect(screen.getByRole("alert").textContent).toBe("Check this value: By.");
+    fireEvent.change(field("Position"), { target: { value: "normal" } });
+    submit();
+    expect(runPositionAt(editor.state)).toBe(0);
+    expect(editor.state.doc.child(0).firstChild?.marks).toEqual([]);
   });
 
   it("marks a wrong size", () => {
