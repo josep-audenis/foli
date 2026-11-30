@@ -447,7 +447,13 @@ function markRunProperties(attrs: Json, original: Original, ns: Namespaces): str
       ? (paragraphProperties(original.element, reading(original), true).revision ?? {})
       : {};
   const generated = new Map<string, string>();
-  const unchanged = same(attrs.revision ?? {}, rereadRevision);
+  // A move's name is read from the content, not the mark, and a document stored before marks
+  // held it has none: compared without it (an id is one change, moved or not).
+  const withoutMove = (r: unknown) =>
+    Object.fromEntries(
+      Object.entries((r ?? {}) as Record<string, Json>).map(([k, { move: _, ...v }]) => [k, v]),
+    );
+  const unchanged = same(withoutMove(attrs.revision), withoutMove(rereadRevision));
   if (unchanged && rPr && original) {
     // As written, moves included.
     const sub = { element: rPr, source: original.source };
@@ -457,10 +463,12 @@ function markRunProperties(attrs: Json, original: Original, ns: Namespaces): str
         keptOrFresh(sub, true, [local], () => ""),
       );
   } else {
-    generated.set("ins", change("ins", revision.insertion as Json | undefined));
-    generated.set("del", change("del", revision.deletion as Json | undefined));
-    generated.set("moveFrom", "");
-    generated.set("moveTo", "");
+    const insertion = revision.insertion as Json | undefined;
+    const deletion = revision.deletion as Json | undefined;
+    generated.set("ins", insertion?.move ? "" : change("ins", insertion));
+    generated.set("del", deletion?.move ? "" : change("del", deletion));
+    generated.set("moveFrom", deletion?.move ? change("moveFrom", deletion) : "");
+    generated.set("moveTo", insertion?.move ? change("moveTo", insertion) : "");
   }
   return runPropertiesXml(
     (attrs.markFormat as MarkJSON[]) ?? [],

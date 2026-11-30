@@ -185,6 +185,8 @@ const nullableAttr = (check: Check): AttributeSpec => ({
 const ID = int(0, 2_147_483_647);
 const revisionFields = { id: ID, author: str(), date: nullable(date) };
 const revision = shape(revisionFields, ["id", "author"]);
+/** A paragraph mark's: `move` names a tracked move (`w:moveFrom`, `w:moveTo`; schema 17). */
+const paragraphRevision = shape({ ...revisionFields, move: text() }, ["id", "author"]);
 
 /**
  * How notes are placed and numbered (`w:footnotePr`, `w:endnotePr`), for a document or section.
@@ -972,7 +974,9 @@ export const schema = new Schema({
         /** Ends a section: its page setup. The last section's is the envelope's `section`. */
         section: nullableAttr(checkSection),
         /** The paragraph mark inserted and/or deleted as tracked changes. */
-        revision: nullableAttr(shape({ insertion: revision, deletion: revision })),
+        revision: nullableAttr(
+          shape({ insertion: paragraphRevision, deletion: paragraphRevision }),
+        ),
         /** A tracked formatting change: the paragraph properties before it. */
         formatChange: nullableAttr(
           shape({ ...revisionFields, previous: checkParagraphProperties }, [

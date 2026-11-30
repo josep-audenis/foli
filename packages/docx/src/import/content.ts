@@ -161,7 +161,17 @@ export function blocks(
       if (table) tables.set(table, node);
       out.push(table ?? opaqueOf(node, context));
     } else if (node.ns === W && DROPPED.has(node.local)) context.report.dropped(node.name);
-    else out.push(opaqueOf(node, context));
+    else {
+      // A move's range between blocks (Word ends one after the moved paragraphs) names it too.
+      const range = node.ns === W && /^move(From|To)Range(Start|End)$/.exec(node.local);
+      if (range) {
+        const side = range[1] === "From" ? "from" : "to";
+        if (range[2] === "Start")
+          context.moves.open(side, attr(node, "id") ?? "", attr(node, "name") ?? "move");
+        else context.moves.close(side, attr(node, "id") ?? "");
+      }
+      out.push(opaqueOf(node, context));
+    }
   }
   // Content does not end with a table (Word always puts a paragraph after one).
   const last = out.at(-1);
@@ -374,6 +384,20 @@ export function paragraph(p: XmlElement, context: ContentContext): NodeJSON {
   if (bag) setParagraph(attrs, "attributes", bag, p.name, context);
   const content: NodeJSON[] = [];
   inlines(p.children, [], context, content);
+  // A moved paragraph mark: the move its content's last moved text is in, else the one open.
+  const revision = attrs.revision as Record<string, { move?: string } | undefined> | undefined;
+  for (const [kind, side] of [
+    ["deletion", "from"],
+    ["insertion", "to"],
+  ] as const) {
+    const moved = revision?.[kind];
+    if (!moved?.move) continue;
+    const named = content
+      .flatMap((n) => n.marks ?? [])
+      .filter((m) => m.type === kind && m.attrs?.move)
+      .at(-1)?.attrs?.move as string | undefined;
+    moved.move = named ?? context.moves.current(side) ?? "move";
+  }
   return {
     type: "paragraph",
     ...(Object.keys(attrs).length ? { attrs } : {}),
