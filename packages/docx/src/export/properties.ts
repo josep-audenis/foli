@@ -613,36 +613,34 @@ const NO_BORDER = { style: "none", size: 0, space: 0 };
  * Word 16), and rejecting it leaves what is not there (an orientation, line numbers, page
  * borders, a different first page the section has now): those are written off, as Word writes
  * them (`w:orient` portrait, `w:lnNumType w:countBy="0"`, every page border `none`,
- * `w:titlePg w:val="0"`), also in one read from a file, which otherwise stays as
- * it was.
+ * `w:titlePg w:val="0"`). One read from a file records only what it touched, and stays as it
+ * was but for what core added to it (`withBefore`).
  */
 function previousSetup(previous: Json, current: Json): Json {
   const size = (previous.pageSize ?? {}) as Json;
   const columns = (previous.columns ?? {}) as Json;
   const now = (current.pageSize ?? {}) as Json;
-  const off: Json = {
-    ...(current.lineNumbers && !previous.lineNumbers ? { lineNumbers: { countBy: 0 } } : {}),
-    ...(current.titlePage && !previous.titlePage ? { titlePage: false } : {}),
-    ...(current.pageBorders && !previous.pageBorders
-      ? {
-          pageBorders: {
-            offsetFrom: "text",
-            top: NO_BORDER,
-            left: NO_BORDER,
-            bottom: NO_BORDER,
-            right: NO_BORDER,
-          },
-        }
-      : {}),
+  const borders = {
+    offsetFrom: "text",
+    top: NO_BORDER,
+    left: NO_BORDER,
+    bottom: NO_BORDER,
+    right: NO_BORDER,
   };
-  const portrait = now.orientation && !size.orientation;
-  // One read from a file: as it was, but for what a later change turned on (43.6 review).
+  // One read from a file records only what it touched: absent is unchanged, not off. What core
+  // added there as none (null, 43.6) is written off; the rest stays as the file has it.
   if (previous.ext)
     return {
       ...previous,
-      ...off,
-      ...(portrait && previous.pageSize ? { pageSize: { ...size, orientation: "portrait" } } : {}),
+      ...(previous.lineNumbers === null ? { lineNumbers: { countBy: 0 } } : {}),
+      ...(previous.pageBorders === null ? { pageBorders: borders } : {}),
     };
+  const off: Json = {
+    ...(current.lineNumbers && !previous.lineNumbers ? { lineNumbers: { countBy: 0 } } : {}),
+    ...(current.titlePage && !previous.titlePage ? { titlePage: false } : {}),
+    ...(current.pageBorders && !previous.pageBorders ? { pageBorders: borders } : {}),
+  };
+  const portrait = now.orientation && !size.orientation;
   return {
     ...previous,
     ...off,

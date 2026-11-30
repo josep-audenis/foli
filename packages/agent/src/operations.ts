@@ -193,7 +193,13 @@ export function replaceText(
       return refuse("read-only", `Block ${handle} is in the locked content control ${locked}.`);
     if (text.length > MAX_WRITTEN)
       return refuse("invalid", `One replace writes ${MAX_WRITTEN} characters at most.`);
-    editor.dispatch(editor.state.tr.insert(target.pos + 1, inline(editor, text)));
+    // After the starts of comments on it: the text goes in what they comment.
+    let at = target.pos + 1;
+    target.node.forEach((child, offset) => {
+      if (child.type.name === "commentStart" && at === target.pos + 1 + offset)
+        at += child.nodeSize;
+    });
+    editor.dispatch(editor.state.tr.insert(at, inline(editor, text)));
     return { ok: true, replaced: 1, refused: 0, ...changed(context, [handle]) };
   }
   if (!query)

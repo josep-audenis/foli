@@ -675,6 +675,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   in it is tracked); `differentFirstPage` is tracked (`w:titlePg` in `w:sectPrChange`, written
   off as Word 16 writes it); unlinking makes the section's own copy. A section's own header
   cannot be removed but by linking it to the previous one, which Word does not track either.
+  A page setup change made on a section another author changed joins their recorded change, as
+  Word does: one change under the latest author's name, so rejecting it takes back both.
 - Comments (43.6): `comments()` lists them with their threads; replies, resolving and
   reopening take anyone's; editing and deleting take the session's own, another author's (or a
   thread holding another's reply) only in a session that reviews changes (`--review`). Deleting

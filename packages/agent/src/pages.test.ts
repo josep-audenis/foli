@@ -234,9 +234,14 @@ describe("page_setup headers, footers and notes (43.6)", () => {
     // One that reads empty, its text deleted as a tracked change, takes it too (43.6 review).
     const other = open();
     const [one] = handles(other) as [string];
+    expect(other.comment(one, "Why?")).toMatchObject({ ok: true });
     expect(other.replaceText(one, "One", "")).toMatchObject({ ok: true });
     const filled = other.replaceText(one, "", "Uno");
-    expect(filled.ok && filled.text).toBe(`[${one}] Normal, changed: Uno`);
+    expect(filled.ok && filled.text).toBe(`[${one}] Normal, changed, 1 comment: Uno`);
+    // Inside the comment's range, after its start.
+    const names: string[] = [];
+    other.editor.state.doc.firstChild?.forEach((n) => names.push(n.type.name));
+    expect(names.slice(0, 2)).toEqual(["commentStart", "text"]);
     // Shown already: said so, nothing added.
     const again = session.pageSetup(null, { header: {} });
     expect(again.ok && again.text).toMatch(/shows a header already/);
@@ -282,6 +287,43 @@ describe("page_setup headers, footers and notes (43.6)", () => {
     expect(recorded?.[1]).toContain('w:author="Agent"');
     expect(recorded?.[2]).toContain('w:top="1440"');
     expect(recorded?.[2]).toContain('<w:titlePg w:val="0"/>');
+  });
+
+  it("on Word's change recording only its margins, leaves what it does not record (43.6 review)", async () => {
+    // As Word 16 records a tracked margin change: `w:pgMar` alone, the first page and line
+    // numbers on from before tracking.
+    const ext =
+      '<w:sectPr><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>';
+    const document = {
+      ...open().document(),
+      schemaVersion: 9,
+      section: {
+        margins: { top: 720, right: 1440, bottom: 1440, left: 1440 },
+        titlePage: true,
+        lineNumbers: { countBy: 1 },
+        change: {
+          id: 7,
+          author: "Bob",
+          date: "2026-11-30T10:00:00Z",
+          previous: { margins: { top: 1440, right: 1440, bottom: 1440, left: 1440 }, ext },
+        },
+      },
+    };
+    const session = openSession(document, { author: "Agent" });
+    expect(session.pageSetup(null, { margins: { top: 50 } }).ok).toBe(true);
+    const recorded = (await xml(session)).match(/<w:sectPrChange[\s\S]*<\/w:sectPrChange>/)?.[0];
+    expect(recorded).toContain('w:author="Agent"');
+    expect(recorded).not.toMatch(/lnNumType|titlePg/);
+    // Then turning the first page off and on again records it as it was before the edit.
+    expect(session.pageSetup(null, { differentFirstPage: false }).ok).toBe(true);
+    expect(sections(session)[0]?.setup.change?.previous.titlePage).toBe(true);
+    // Rejected: the margins back, the first page and line numbers as they were.
+    session.editor.commands.rejectAllChanges();
+    expect(sections(session)[0]?.setup).toMatchObject({
+      titlePage: true,
+      lineNumbers: { countBy: 1 },
+      margins: { top: 1440 },
+    });
   });
 
   it("links a section's header to the previous one only untracked, and unlinks it as its own copy", () => {
