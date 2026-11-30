@@ -1175,8 +1175,10 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Languages (38.2): `setLanguage(tag | null)` marks the selected text (or the text typed next)
   as in a language, Word's Set Proofing Language: the tag goes where Word writes it for its
   script (`languageScript(tag)`: `w:val` for Latin text, `w:eastAsia`, `w:bidi`), none where
-  the styles give it, null puts the styles' back; `languageAt(state)` (Latin text's, null when
-  it differs); `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
+  the styles give it, null puts the styles' back; `languageAt(state)` (null when it differs; as
+  Word's status bar, the language of the script at the caret or of the selection's first letter:
+  `w:eastAsia` for East Asian text, `w:bidi` for complex script, else `w:val`, 42.8);
+  `setNoProof(on)` and `noProofAt(state)` (Do not check spelling or grammar).
   Spelling (38.3): `spellingShown(state)` and `setSpellingShown(shown)` show or hide spelling
   marks for the document (`settings.hideSpellingErrors`, Word's Hide spelling errors in this
   document only; a step other editors receive, kept out of undo, as tracking's switch); the view

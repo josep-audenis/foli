@@ -174,6 +174,7 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
+export { textScript } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 export { checkProperties } from "./v3/document.js";
@@ -4080,6 +4081,11 @@ export declare function runPositionAt(state: EditorState): number | null;
 /** The `lang` attribute a language is written in: Latin text's, East Asian or complex script's. */
 export declare function languageScript(tag: string): "value" | "eastAsia" | "bidi";
 /**
+ * The script of `text` whose letters are all of one (`scriptOf`); Latin's for mixed text or
+ * none. The view's `lang` for a run (42.8), through `@folijs/core/internal`.
+ */
+export declare function textScript(text: string): "value" | "eastAsia" | "bidi";
+/**
  * Marks the selected text (or the text typed next) as written in `tag`: Word's Set Proofing
  * Language. The tag goes where Word writes it for its script (`w:val` for Latin text,
  * `w:eastAsia`, `w:bidi`), the other scripts' languages staying; null puts the styles' language
@@ -4088,8 +4094,10 @@ export declare function languageScript(tag: string): "value" | "eastAsia" | "bid
  */
 export declare function setLanguage(tag: string | null): Command;
 /**
- * The language of the selected text (or of the text typed next), Latin text's (`w:val`), if all
- * the same; null when they differ or nothing names one.
+ * The language of the selected text (or of the text typed next), if all the same; null when they
+ * differ or nothing names one. As Word's status bar, the language of the script at the caret (of
+ * the selection's first letter): `w:eastAsia` for East Asian text, `w:bidi` for complex script,
+ * else Latin text's (`w:val`, also where the script's own is not set).
  */
 export declare function languageAt(state: EditorState): string | null;
 /**

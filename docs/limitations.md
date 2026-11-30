@@ -226,15 +226,27 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   differently from Word; a style's whole-table conditional format (`wholeTable`) is kept
   and exported but not applied; where Word lets a table style's paragraph properties win over
   the Normal style's, Foli uses Normal's.
-- Cell borders (36.5): a cell's text direction is written (`w:textDirection`) but drawn
-  horizontal; diagonal borders are drawn from the cell's own, not a table style's. The pen's
+- A cell's text direction (36.5, drawn since 42.10): top to bottom (`tbRl`, `tbRlV`) and
+  bottom to top (`btLr`) are drawn so, from the cell's own `w:textDirection` (not a table
+  style's), in the editing view and in `renderDocument`, print and `exportPdf`; `lrTbV` and
+  `tbLrV` (East Asian text turned, which Word's dialog does not set) are drawn horizontal. The
+  row grows to the text's length, wrapped into more lines at the page's text height (the
+  document's last section's; Word also wraps it at an exact row height, Foli does not); a row
+  with vertical text breaks across pages only between rows, in both renderers; a paragraph's
+  own alignment does not move it along a row taller than it. In vertical text the arrows and
+  Shift+arrows are the browser's (no cell selection grows from there by Shift+arrows): in
+  Chromium they follow the text; Firefox moves backwards for the arrow along bottom-to-top
+  text; WebKit leaves the cell for the arrow along the text. Typing and clicking to place the
+  caret are as elsewhere.
+- Cell borders (36.5): diagonal borders are drawn from the cell's own, not a table style's. The pen's
   colors are Word's standard ones and Automatic (no theme colors or More Colors…), and its line
   styles nine of Word's; the pen is the page's (every editor's toolbar shares it, as Word's is
   the application's). The Border Painter paints with a mouse press near a cell's edge (not by
   touch, not by dragging along edges), in the body's tables, not in a header's, footer's, note's
   or text box's. Cell spacing is drawn as none.
 - AutoFit Contents (36.4, 42.11) fits the columns to their text as the browsers' automatic
-  table layout measures it (within about a point of Word's per column), once: they do not follow
+  table layout measures it (close to Word's; a column that wraps or a table at the text width may
+  differ by a few points), once: they do not follow
   later typing until it is run again (Word refits an autofit table as its text changes). A word
   wider than the page breaks anywhere, where Word breaks it at the cell's edge. The columns of a
   nested table, of a table in a header, footer, note or text box, and of any table without a
@@ -871,14 +883,17 @@ Details in the [package README](../packages/docx/README.md).
 - Zoom is CSS `zoom`: a picture's resize handles and a header or footer edited at a zoom other
   than 100% are not checked by hand yet. A device sending page-mode wheel deltas barely zooms.
 - The status bar has no line count, and no proofing icon (Word's book that opens the Editor
-  pane); language names (there and in the Language dialog) are in English, whatever the
-  components' messages. The Language dialog has no Detect language automatically and no Set As
-  Default, and offers 63 languages and the selection's (Word lists every one Windows knows).
-  The status bar and the dialog show Latin text's language (`w:val`) also for East Asian or
-  complex-script text (Word shows the language of the script at the caret), and the dialog
-  cannot take an East Asian or complex-script language off again (pick another of its script).
-  HTML and Markdown export write no `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted again at
-  each move.
+  pane). The Language dialog has no Detect language automatically and no Set As Default, and
+  offers 63 languages and the selection's (Word lists every one Windows knows). A language is
+  set where Word writes it for its script, so the dialog cannot take an East Asian or
+  complex-script language off again (pick another of its script): French picked for Japanese
+  text is written in `w:val` and the status bar goes on showing Japanese, as Word's. The script
+  is read from the letter alone: a run's `w:hint` (kept, not followed: `eastAsia` does not send
+  shared letters to the East Asian slot) and `w:rtl`/`w:cs` (not modeled) are not. The
+  editor's `lang` for text mixing scripts in one run (formatted alike) is Latin text's: a run
+  wholly East Asian or complex script says its own (42.8). HTML and Markdown export write no
+  `lang`. `countWords` counts no text boxes (they are opaque). A large selection is counted
+  again at each move.
 - Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
   grammar, no custom dictionary of the document. Chromium checks text in the languages the user
   set in the browser, whatever its `lang`; Firefox in the dictionary that matches `lang` when
