@@ -247,7 +247,7 @@ describe("charts and SmartArt from odd or hostile files (Phase 40)", () => {
       "/word/diagrams/drawing1.xml": (x) => x.replace('prst="roundRect"', 'prst="madeUp"'),
     });
     const smart = graphics((await importDocx(file)).document).filter((g) => g.kind === "smartArt");
-    const shapes = (smart[0]?.drawing as { shapes: Attrs[] }).shapes;
+    const shapes = (smart[0]?.drawing as { shapes: Attrs[] } | undefined)?.shapes ?? [];
     expect(shapes[0]).toMatchObject({ geometry: "rect" });
     expect(shapes[0]).not.toHaveProperty("adjust");
   });
