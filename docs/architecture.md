@@ -911,11 +911,14 @@ image's, so a line holding only a picture can end a page a little early; `render
 image when it matters.
 A paragraph's inline pictures, charts and SmartArt are set in their lines by `setInLine`
 (42.14, both renderers) as Word sets them, measured in Word 16: the foot on the baseline, the
-line the object plus the text's descent plus Multiple's extra; a paragraph of objects and spaces
-only has them at the line's foot (`vertical-align: bottom`) with the extra as a top margin; At
-least takes back the strut's leading; Exactly gives the object a negative top margin of its
-height and clips it. A drawing's `wp:effectExtent` top and bottom are margins
-(`effectMargins`). Per paragraph: a paragraph with text keeps the strut below its pictures.
+line the object plus the text's descent plus Multiple's extra (a top margin). An object whose
+stretch between line breaks holds no glyph (`onlyPictures`) sits at the line's foot
+(`vertical-align: bottom`); beside text it is lowered by the strut's leading below the baseline
+(`data-foli-in-line` keeps that alignment), and once laid out `settleInLine` (called by
+`lineBottoms` and the editing view's `measureLines`) moves one with no glyph on its line to the
+foot: only vertical alignment changes, never the breaks. Exactly: at the foot with a negative top
+margin of its height, clipped at the line's top. A drawing's `wp:effectExtent` top and bottom
+are margins (`effectMargins`).
 
 Floating pictures (10.9, ADR-0006; `floatElements` in `word/blocks.ts`): a picture with `float`
 is drawn first in its paragraph (the fragment its place in the text is in, on a split

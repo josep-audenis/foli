@@ -18,6 +18,7 @@ import {
   hyphenate,
   PICTURE_ATTR,
   renderBlocks,
+  settleInLine,
   stack,
   TEXT_BOX_ATTR,
 } from "./blocks.js";
@@ -46,6 +47,7 @@ export const NOTES_CLASS = "foli-notes";
  * @internal
  */
 export function lineBottoms(element: HTMLElement): number[] {
+  settleInLine(element);
   const box = element.getBoundingClientRect();
   const doc = element.ownerDocument;
   const range = doc.createRange();
@@ -63,11 +65,14 @@ export function lineBottoms(element: HTMLElement): number[] {
         : NodeFilter.FILTER_ACCEPT,
   });
   // A picture, chart or SmartArt in line is one item of its line too: its line is as tall.
-  for (const box of element.querySelectorAll(
+  for (const box of element.querySelectorAll<HTMLElement>(
     `[${TEXT_BOX_ATTR}], [${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
   ))
     if (!box.parentElement?.closest(`[${TEXT_BOX_ATTR}],[${FLOAT_ATTR}]`))
-      rects.push({ rect: box.getBoundingClientRect(), text: true });
+      rects.push({
+        rect: box.hasAttribute(TEXT_BOX_ATTR) ? box.getBoundingClientRect() : inLine(box),
+        text: true,
+      });
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeType === Node.TEXT_NODE) {
       // A raised number says nothing about where its line is.
@@ -100,6 +105,15 @@ export function lineBottoms(element: HTMLElement): number[] {
   });
   bottoms.push(box.height);
   return bottoms;
+}
+
+/** A picture's box in its line: unturned, less what Exactly cuts off above it (`setInLine`). */
+function inLine(picture: HTMLElement): DOMRect {
+  const box = picture.getBoundingClientRect();
+  const height = picture.offsetHeight || box.height;
+  const cut = Number(/inset\(([\d.]+)px/.exec(picture.style.clipPath)?.[1] ?? 0);
+  const top = (box.top + box.bottom) / 2 - height / 2 + cut;
+  return new DOMRect(box.left, top, box.width, Math.max(0, height - cut));
 }
 
 /** Word's separators when a document has none of its own. */

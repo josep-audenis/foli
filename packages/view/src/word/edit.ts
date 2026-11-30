@@ -617,21 +617,15 @@ export class WordRenderer {
     node.forEach((child) => {
       inline.push(child);
     });
-    const pictures = onlyPictures(
+    const alone = onlyPictures(
       inline,
       (child) => child.type.name,
       (child) => child.text ?? "",
       (child) => !!child.attrs.float,
+      !!marker,
     );
-    if (pictures)
-      for (const fragment of fragments)
-        setInLine(
-          fragment,
-          pictures === "alone" && !marker,
-          paragraph,
-          mark,
-          this.#ratio(fontStack(latin(mark))),
-        );
+    if (alone.length)
+      setInLine(fragments, alone, paragraph, mark, this.#ratio(fontStack(latin(mark))));
     // An empty paragraph, or one ending in a line break, shows its last line; after a page
     // break the paragraph mark stays on the break's line, as in Word.
     let last: ModelNode | null = null;

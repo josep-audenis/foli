@@ -12,12 +12,15 @@ import {
   FLOAT_ATTR,
   floatElements,
   floatGeometry,
+  IN_LINE_ATTR,
   imageSource,
   NO_ALT_LABEL,
+  onlyPictures,
   ownImageUrl,
   PICTURE_ATTR,
   pictureElement,
   renderBlocks,
+  settleInLine,
 } from "./blocks.js";
 
 /** Pictures in the view (10.8b). */
@@ -476,28 +479,67 @@ describe("a picture in its line, as Word sets it (42.14)", () => {
     expect(Number.parseFloat(shown.style.marginTop)).toBeCloseTo(0.5 * 1.25 * size, 3);
   });
 
-  it("with text: on the baseline, the strut below it", () => {
-    const { shown } = paragraph([{ type: "text", text: "Fig. " }, picture({})], {
+  it("with text: Multiple's extra above it, lowered by the strut's half of it", () => {
+    const { shown, size } = paragraph([{ type: "text", text: "Fig. " }, picture({})], {
       line: 360,
       lineRule: "auto",
     });
-    expect([shown.style.verticalAlign, shown.style.marginTop]).toEqual(["baseline", ""]);
+    expect(Number.parseFloat(shown.style.marginTop)).toBeCloseTo(0.5 * 1.25 * size, 3);
+    expect(Number.parseFloat(shown.style.verticalAlign)).toBeCloseTo(-0.25 * 1.25 * size, 3);
+    expect(shown.getAttribute(IN_LINE_ATTR)).toBe(shown.style.verticalAlign);
+    // Single: on the baseline, nothing added.
+    const one = paragraph([{ type: "text", text: "Fig. " }, picture({})], single).shown;
+    expect([one.style.verticalAlign, one.style.marginTop]).toEqual(["baseline", ""]);
   });
 
-  it("At least: no more than its least; Exactly: the line's height, the picture cut off", () => {
+  it("At least: lowered by the strut's leading, in its line; Exactly: cut off at the line", () => {
     const least = paragraph([{ type: "text", text: "a" }, picture({})], {
       line: 600,
       lineRule: "atLeast",
     });
-    expect(Number.parseFloat(least.shown.style.marginTop)).toBeCloseTo(
+    expect(least.shown.style.marginTop).toBe("");
+    expect(Number.parseFloat(least.shown.style.verticalAlign)).toBeCloseTo(
       -(40 - 1.25 * least.size) / 2,
       3,
     );
     const { shown } = paragraph([space, picture({})], { line: 300, lineRule: "exact" });
-    expect(shown.style.marginTop).toBe("-48px");
-    expect(shown.style.clipPath).toMatch(/^inset\(28px 0(px)? 0(px)? 0(px)?\)$/);
+    expect([shown.style.verticalAlign, shown.style.marginTop]).toEqual(["bottom", "-48px"]);
+    expect(shown.style.clipPath).toMatch(/^inset\(28px -4px -4px -4px\)$/);
   });
 
+  it("is alone per stretch between line breaks; a list number is text", () => {
+    const types = (...names: string[]) => names.map((type) => ({ type, text: "x" }));
+    const alone = (inline: { type: string; text: string }[], marker = false) =>
+      onlyPictures(
+        inline,
+        (n) => n.type,
+        (n) => (n.type === "space" ? " " : n.text),
+        () => false,
+        marker,
+      );
+    expect(alone(types("text", "hardBreak", "picture", "graphic"))).toEqual([true, true]);
+    expect(alone(types("picture", "text", "columnBreak", "picture"))).toEqual([false, true]);
+    expect(alone(types("picture", "pageBreak", "picture"), true)).toEqual([false, true]);
+    expect(alone(types("text"))).toEqual([]);
+  });
+
+  it("goes to its line's foot once laid out without a glyph beside it", () => {
+    const { shown } = paragraph([{ type: "text", text: "Fig." }, picture({})], single);
+    const p = shown.closest("p") as HTMLElement;
+    const rect = (top: number, bottom: number) => new DOMRect(0, top, 10, bottom - top);
+    shown.getBoundingClientRect = () => rect(20, 120);
+    let lines = [rect(0, 18)];
+    const proto = Range.prototype as unknown as { getClientRects?: () => DOMRect[] };
+    proto.getClientRects = () => lines;
+    // The text's line is above the picture's: wrapped to a line of its own.
+    settleInLine(p);
+    expect(shown.style.verticalAlign).toBe("bottom");
+    // Beside it again (a wider column): back on the baseline.
+    lines = [rect(104, 122)];
+    settleInLine(p);
+    expect(shown.style.verticalAlign).toBe("baseline");
+    delete proto.getClientRects;
+  });
   it("takes its effect extent above and below it", () => {
     const ext =
       '<w:drawing><wp:inline><wp:extent cx="1" cy="1"/><wp:effectExtent l="0" t="0" r="6350" b="12700"/></wp:inline></w:drawing>';

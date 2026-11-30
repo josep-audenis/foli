@@ -5698,17 +5698,18 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   Built: measured in Word 16 (a 50 pt picture, 22 cases): the object's foot on the baseline, the
   line as tall as it plus the text's descent, Multiple's extra (font line times multiple - 1)
   added, no descent where only spaces share the line, At least a least, Exactly clipping.
-  `setInLine` (`view/word/blocks.ts`, both renderers): a paragraph of objects and spaces sets
-  them at the line's foot with the extra above; with text, At least no longer adds the strut's
-  leading; Exactly keeps the line's height and cuts the object off; a drawing's
-  `wp:effectExtent` top and bottom are its room (a chart's 1 pt). `lineBottoms` counts a picture
-  or graphic as an item of its line and no longer reads a SmartArt's words as lines. All 22
-  cases now within 0.1 pt of Word but text beside a picture (≤ 0.7 pt, as before). Corpus 14
-  (Chromium, Aptos): on screen 0.316 → 0.973 against Word's PDF (pages 0.911/0/0.039 →
-  0.938/0.987/0.994: the page break's paragraph no longer alone on page 2), `exportPdf` 0.317 →
-  0.973, 3 pages as Word; 07 unchanged (0.394 on screen, 0.947 PDF, 2 pages), 5 of 5 paragraphs
-  on Word's line (4). Per paragraph, not per line: a picture wrapped alone in a paragraph with
-  text keeps the descent below it. `pictures.test.ts`.
+  `setInLine` (`view/word/blocks.ts`, both renderers): an object whose stretch between line
+  breaks has no glyph sits at the line's foot with the extra above; beside text it takes the
+  extra above and is lowered by the strut's leading (At least's too); `settleInLine`, once laid
+  out (`renderDocument`'s measuring, the editing view's `measureBox`/`measureLines`), moves one
+  with no glyph on its line (wrapped alone) to the foot; Exactly keeps the line's height and cuts
+  the object off at its top (a selected one's outline too); a drawing's `wp:effectExtent` top
+  and bottom are its room (a chart's 1 pt). `lineBottoms` counts a picture or graphic as an item
+  of its line (its unturned, uncut box) and no longer reads a SmartArt's words as lines. 27
+  cases: within 0.1 pt of Word, text beside a picture within 0.35 pt. Corpus (Chromium, Aptos):
+  14 on screen 0.316 → 0.973 against Word's PDF (the page break's paragraph no longer alone on
+  page 2), `exportPdf` 0.317 → 0.973, 3 pages as Word; 07 on screen 0.394 → 0.476, `exportPdf`
+  0.947 → 1.000, 5 of 5 paragraphs on Word's line (4); the others unchanged. `pictures.test.ts`.
 - [x] 42.15 KeyTips for a collapsed group's buttons. · S
   Built: a collapsed group's button takes a letter its tab's items leave free (theirs unchanged);
   pressing it opens the group with its items' letters only, one of them runs it; Escape steps

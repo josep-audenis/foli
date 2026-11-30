@@ -37,6 +37,7 @@ import {
   PICTURE_ATTR,
   PX_PER_TWIP,
   renderBlocks,
+  settleInLine,
   WORD_COLUMN_BREAK_ATTR,
   WORD_PAGE_BREAK_ATTR,
   type WordBlock,
@@ -376,7 +377,11 @@ export function renderDocument(
       column.style.width = before;
       return value;
     };
-    const height = atWidth(() => block.element.getBoundingClientRect().height);
+    // Its pictures set at their lines' foot where no text shares the line, at this width (42.14).
+    const height = atWidth(() => {
+      settleInLine(block.element);
+      return block.element.getBoundingClientRect().height;
+    });
     const hasBreak = !!block.element.querySelector(BREAKS);
     // A paragraph kept together is one line to the flow, unless it cannot be: taller than a
     // page, or broken by a page break.

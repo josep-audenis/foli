@@ -445,12 +445,15 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - In the editing view a line holding only a picture is measured from its span's box, not the
   image: such a line can end a page a little early. `renderDocument` measures a line by its text
   and its pictures (42.14).
-- A line holding an inline picture, chart or SmartArt graphic is as tall as Word's (42.14) but in
-  a paragraph with text: there the line keeps the text's descent below the picture even where the
-  picture is wrapped to a line of its own (Word's line then has none, about 3 pt less at 11 pt),
-  and with Multiple spacing above 1 gets half of Multiple's extra where Word adds it all (a
-  picture beside text at 1.5 lines: about 3 pt short). The choice is made per paragraph, not per
-  line. Only the top and bottom of a drawing's effect extent are read, not its sides.
+- A line holding an inline picture, chart or SmartArt graphic is as tall as Word's (42.14), within
+  about 0.4 pt beside text (the browser rounds the font's descent to a whole pixel). Beside text
+  the picture sits the strut's leading below the baseline (half of Multiple's extra, or of At
+  least's), so the text is that much higher on it than in Word's. Whether a line holds text is
+  read from the layout where pages are laid out (`renderDocument`, the editing view's pages);
+  elsewhere (a header, a footer, a text box) from the paragraph's stretch between line breaks,
+  where deleted text in the final view, hidden text and shown field codes count as text whatever
+  is shown. Exactly cuts the picture off at its line's top; selected, its outline is cut there
+  too. Only the top and bottom of a drawing's effect extent are read, not its sides.
 - Pages settle after an edit near a floating picture (checked with one split across two
   pages); a block that might move back and forth between two pages beside a float is not
   tested.
