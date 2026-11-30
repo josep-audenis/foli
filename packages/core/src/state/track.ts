@@ -136,10 +136,11 @@ const UNRECORDED = new Set(["markFormat", "ext"]);
 
 /** @internal Paragraph properties a formatting change records (`previous`). */
 export const RECORDED = PARAGRAPH_PROPERTY_KEYS.filter((k) => !UNRECORDED.has(k));
-/** A paragraph's recorded properties (a formatting change's `previous`): those it has. */
-const propertiesOf = (attrs: Attrs) =>
+/** @internal A paragraph's recorded properties (a formatting change's `previous`): those it has. */
+export const propertiesOf = (attrs: Attrs) =>
   Object.fromEntries(RECORDED.filter((k) => attrs[k] != null).map((k) => [k, attrs[k]]));
-const sameProperties = (a: Attrs, b: Attrs) =>
+/** @internal */
+export const sameProperties = (a: Attrs, b: Attrs) =>
   RECORDED.every((k) => deepEqual(a[k] ?? null, b[k] ?? null));
 
 /**

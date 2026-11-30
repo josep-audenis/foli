@@ -5597,7 +5597,14 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   (`RulerGeometry.mirrored`: its left margin handle sets the outside one). Word 16 opens the
   export with `PageSetup.MirrorMargins` on. `mirror.test.ts`, `dialogs.test.tsx`,
   `ruler.test.tsx`, `layout.spec.ts` in three engines with axe.
-- [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
+- [x] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
+  Built: the Font dialog's Advanced tab has Word's Position (Normal, Raised, Lowered) and its
+  By in points (3 pt when Raised or Lowered is picked, 0.5 to 1584 pt; blank where the runs
+  differ), applied with the dialog's other changes in one undo step (`setRunPosition`; Normal
+  writes 0, which a style's position needs), shown in the preview; in six languages. The view
+  draws it since 42.3 (`vertical-align` in points). Word 16 reads the export's `Font.Position`
+  (3 pt) and Foli reads Word's back. `dialogs.test.tsx`, `dialogs.spec.ts` in three engines
+  with axe.
 - [x] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
   Built: view: `renderDocument` hyphenates its headers', footers' and notes' content as its
@@ -5653,8 +5660,37 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   (WebKit); [1791, 1779, 1094] vs [1812, 1793, 1116]. `tables.spec.ts` in three engines.
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
-- [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
+- [x] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
   versions compared with the open document (39.4's missing half). · M
+  Built: `compareDocuments(original, revised, { author, date? })` (`state/compare.ts`): both
+  compared as if their changes were accepted (`acceptAllChanges` on copies); the revised
+  envelope, its body with the differences built as the tracking code records them (no editor
+  transaction): blocks matched by a diff over paragraphs (text and style), tables and others
+  (JSON); a changed region's alike paragraphs (half their words shared) paired and compared word
+  by word, run and paragraph formatting as formatting changes; paragraphs only in one inserted or
+  deleted whole (text and mark); a table of the same columns row by row, cell by cell, else
+  deleted and inserted (a paragraph between, as Word's tables cannot touch); a field, picture or
+  other object equal or deleted and inserted. The diff: common ends, an LCS table of at most 4M
+  cells (50M a comparison), past it patience anchors and the gaps the same, what is left deleted
+  and inserted whole (5,000 wholly changed paragraphs and a 100,000-word paragraph in seconds).
+  The original's notes, text boxes and pictures its deleted content refers to kept, under keys
+  of their own where the revised document's collide (a renamed picture's bytes asked for on
+  export); its markers, block controls and numbering the revised lacks dropped from deleted
+  content; the revised one's markers marked inserted. Accepting and rejecting (`review.ts`) fixed
+  on the way: Reject All left an empty paragraph where two or more were inserted at the end of
+  the body or a cell, Accept All one between tables going whole. Word 16: `01-mutual-nda`
+  edited (a word, a paragraph added, one removed, a word bold, a table cell) gives 6 revisions
+  (3 insertions, 2 deletions, 1 formatting), as Word's own `CompareDocuments` on the same pair;
+  `04-board-report` 4 to Word's 3 (Word shows no formatting change where bold was added to
+  bold-looking text). Ten corpus pairs (01→04, 02→03, 03→06, 04→07, 05→02, 06→05, 07→05,
+  08→01, 09→04, 11→01) saved and opened in Word: all open; Accept All gives the revised text in
+  all; Reject All the original's in seven, the other three differing only where limitations.md
+  says (section breaks, the original's style definitions, a control Word keeps). The try page's
+  versions panel: Compare with current (the comparison becomes the document, the document as it
+  was kept as a version first). `compare.test.ts` (core); the docx package's `compare.test.ts`
+  on the corpus (every pair of its 14 documents and an empty one, and 250 random edits, with
+  `FOLI_COMPARE_ALL=1`; a ring of pairs and 40 by default): Accept All gives the revised body,
+  Reject All the original's but for what is not restored; `review.test.ts`; `try.spec.ts`.
 - [ ] 42.14 A line holding an inline object as tall as Word's (object plus the font's descent;
   a line of objects alone not shorter): corpus 14's pages as Word's. · M
 - [x] 42.15 KeyTips for a collapsed group's buttons. · S

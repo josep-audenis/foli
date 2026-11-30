@@ -2,8 +2,10 @@
 import {
   createEditor,
   type FoliDocument,
+  fontSizeAt,
   type OpenStory,
   openDialog,
+  runPositionAt,
   setMirrorMargins,
   setParagraphFlags,
   undo,
@@ -175,6 +177,11 @@ describe("Font dialog", () => {
   };
   const dialog = () => screen.getByRole("dialog", { name: "Font" });
   const field = (name: string) => within(dialog()).getByLabelText(name) as HTMLInputElement;
+  /** A text box by its accessible name (the spacing's By and Position's By share a word). */
+  const box = (name: string) =>
+    within(dialog()).getByRole("textbox", { name, hidden: true }) as HTMLInputElement;
+  const positionBox = () =>
+    within(dialog()).getByRole("combobox", { name: "Position", hidden: true }) as HTMLSelectElement;
   const submit = () => fireEvent.submit(dialog().querySelector("form") as HTMLFormElement);
   const marksOf = (editor: ReturnType<typeof open>) =>
     editor.state.doc.child(0).firstChild?.marks.map((m) => m.toJSON());
@@ -192,7 +199,7 @@ describe("Font dialog", () => {
     fireEvent.click(field("Small caps"));
     fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
     fireEvent.change(field("Spacing"), { target: { value: "expanded" } });
-    fireEvent.change(field("By"), { target: { value: "2" } });
+    fireEvent.change(box("By"), { target: { value: "2" } });
     submit();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
@@ -243,6 +250,47 @@ describe("Font dialog", () => {
       ],
       [["verticalAlign", "superscript"]],
     ]);
+  });
+
+  it("raises or lowers by points on the Advanced tab, mixed blank, in one undo step (42.6)", () => {
+    const editor = createEditor({
+      document: {
+        ...documentOf({
+          type: "paragraph",
+          content: [
+            { type: "text", text: "ab", marks: [{ type: "position", attrs: { value: 6 } }] },
+            { type: "text", text: "cd" },
+          ],
+        }),
+        schemaVersion: 17,
+      },
+    });
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    editor.select(1, 5);
+    fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
+    expect(positionBox().value).toBe("");
+    expect(box("Position By").disabled).toBe(true);
+    fireEvent.change(positionBox(), { target: { value: "lowered" } });
+    // Word's 3 pt when Lowered is picked.
+    expect(box("Position By").value).toBe("3 pt");
+    fireEvent.change(field("Size"), { target: { value: "14" } });
+    submit();
+    expect(runPositionAt(editor.state)).toBe(-3);
+    editor.run(undo);
+    expect(runPositionAt(editor.state)).toBeNull();
+    expect(fontSizeAt(editor.state)).toBe(11);
+    editor.select(1, 3);
+    fireEvent.click(screen.getByRole("button", { name: "Font settings" }));
+    expect(positionBox().value).toBe("raised");
+    expect(box("Position By").value).toBe("3 pt");
+    fireEvent.change(box("Position By"), { target: { value: "2000" } });
+    submit();
+    expect(screen.getByRole("alert").textContent).toBe("Check this value: Position.");
+    fireEvent.change(positionBox(), { target: { value: "normal" } });
+    submit();
+    expect(runPositionAt(editor.state)).toBe(0);
+    expect(editor.state.doc.child(0).firstChild?.marks).toEqual([]);
   });
 
   it("marks a wrong size", () => {

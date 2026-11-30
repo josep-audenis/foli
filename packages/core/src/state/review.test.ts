@@ -10,6 +10,7 @@ import {
   revealSelection,
   trackedChanges,
 } from "./review.js";
+import { setTrackChanges } from "./track.js";
 
 const STYLES: StyleJSON[] = [
   { id: "Normal", type: "paragraph", name: "Normal", isDefault: true, next: "Normal" },
@@ -327,5 +328,31 @@ describe("accepting and rejecting changes", () => {
     expect(blocks(editor)).toEqual([p({}, text("a"))]);
     editor.commands.undo();
     expect(blocks(editor)).toEqual([p({}, text("a"), text("X", [ins(1)]))]);
+  });
+});
+
+describe("rejecting paragraphs typed at the end", () => {
+  it("leaves no empty paragraph after two or more inserted at the end of the body or a cell", () => {
+    const typed = (start: NodeJSON[], at: number) => {
+      const editor = editorOf(...start);
+      editor.run(setTrackChanges(true, "A"));
+      // Paragraphs after the last one (pasted there, or a comparison's): tracked as inserted.
+      editor.run((state, dispatch) => {
+        const added = ["B", "C"].map((t) => state.schema.nodeFromJSON(p({}, text(t))));
+        dispatch?.(state.tr.insert(at, added));
+        return true;
+      });
+      expect(trackedChanges(editor.state.doc).length).toBeGreaterThan(0);
+      editor.commands.rejectAllChanges();
+      return blocks(editor);
+    };
+    expect(typed([p({}, text("A"))], 3)).toEqual([p({}, text("A"))]);
+    const cell = (...content: NodeJSON[]): NodeJSON => ({
+      type: "table",
+      attrs: { grid: [2000] },
+      content: [{ type: "tableRow", content: [{ type: "tableCell", content }] }],
+    });
+    // After the cell's paragraph: table 0, row 1, cell 2, paragraph 3..6.
+    expect(typed([cell(p({}, text("A"))), p({})], 6)).toEqual([cell(p({}, text("A"))), p({})]);
   });
 });

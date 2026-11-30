@@ -940,9 +940,9 @@ Details in the [package README](../packages/docx/README.md).
   show), nor on a comment-only toolbar.
 - Paragraphs with different special indents (first line on one, hanging on another, or the same
   kind by different amounts) show Special blank: pick First line or Hanging to set By for all.
-- The Font dialog has no Scale box (the model has no `w:w`), no Position yet (raised or lowered
-  by points: `w:position` is modeled, read, written and drawn since 42.3, set by
-  `setRunPosition`; the box is task 42.6), no kerning and no OpenType features; Font color and Underline color
+- The Font dialog has no Scale box (the model has no `w:w`), no kerning and no OpenType
+  features; its preview shows a raised or lowered position by moving the sample, not against a
+  baseline as Word's does. Font color and Underline color
   list Automatic, the theme's colors and Word's standard ones (no shades, no custom picker:
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
@@ -1152,5 +1152,30 @@ Details in the [package README](../packages/docx/README.md).
   never saved shows Saved in the status bar (nothing to save). A collab peer's change makes it
   dirty.
 - The try page keeps documents in the browser only (IndexedDB), ten files and twenty versions
-  each; comparing a version with the document as tracked changes is not there (no document
-  compare in Foli yet).
+  each. Its Compare with current makes the comparison the document (the document as it was kept
+  as a version), as Word opens a new one; there is no ribbon Compare (Word's asks for two
+  files) and no side-by-side panes of the original and revised.
+- Compare (`compareDocuments`, 42.13) compares the body only: the result's headers, footers,
+  notes, comments, styles, numbering and section setups are the revised document's, unmarked.
+  Word's options are fixed at its defaults (word level, formatting on); moves are a deletion
+  and an insertion; a table's, row's or cell's properties, a section break and the paragraph
+  mark's own formatting are not compared, so Reject All does not bring back the original's
+  section breaks, paragraph mark formatting or table, row and cell properties. A table whose
+  number of columns changed is deleted and inserted whole, with a paragraph between them (Word's
+  tables cannot touch) that accepting and rejecting remove. Deleted content keeps the original's
+  style ids, read in the revised document's definitions, and its list numbering where the
+  revised document has that list (else it is shown unnumbered); its bookmarks, comment anchors
+  and content controls (inline and around blocks) are dropped (not restored by Reject All;
+  Word keeps a control whose content it accepts away). The original's notes,
+  text boxes and pictures it refers to are kept under keys of their own when the revised
+  document uses the same key; such a picture's bytes are asked for on export
+  (`ExportOptions.resource`), the revised package not holding them. A picture is compared by its
+  key and properties, not its bytes. Blocks Foli keeps verbatim (an opaque or foreign block)
+  cannot be recorded as changed: one only in the original is left out, unmarked, one only in
+  the revised is kept, unmarked. A formatting change is recorded where the run's properties
+  differ, even when the text looks the same (Word compares the formatting shown). Accepting all
+  where a content control showing its placeholder was inserted whole shows the placeholder again
+  with its own formatting. A content control only in the revised document has its content
+  marked inserted, but Word keeps the control itself when rejecting (it records no control's
+  insertion): Word's Reject All leaves it empty, showing its placeholder. Beyond the bounds,
+  large changed regions show as deleted and inserted whole rather than word by word.
