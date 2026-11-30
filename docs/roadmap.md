@@ -50,7 +50,7 @@ place that says what is in progress; check it before starting work.
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 37 File tab & views           | In review                | `phase-37/file-tab`       | 37.1–37.6 merged (#373–#378, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 38 Proofing & AutoFormat      | In review                | `phase-38/proofing`       | 38.1–38.6 merged (#380–#385, close); bench as before the phase (A/B with 37, busy machine)                                                                                                    |
-| 39 App shell                  | In progress              | `phase-39/app-shell`      | Claimed 2026-11-30; a PR per task (39.1–39.6)                                                                                                                                                 |
+| 39 App shell                  | In review                | `phase-39/app-shell`      | 39.1–39.6 merged (#387–#392, close); bench as before the phase (A/B with 38, busy machine)                                                                                                    |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 
@@ -5347,20 +5347,58 @@ try page saves by download only.
 
 ### Tasks
 
-- [ ] 39.1 Translations shipped: `@folijs/react/locales/<lang>` for es, ca, fr, de, it, pt (one
+- [x] 39.1 Translations shipped: `@folijs/react/locales/<lang>` for es, ca, fr, de, it, pt (one
   object for all components), a `locale` prop picking them, KeyTips following the translated
   names (25.7); a check that every message has every translation.
-- [ ] 39.2 Keyboard shortcuts help (F1 or Ctrl+/ with `wordKeymap`): every key the editor
+  Built: `FoliLocale` (`{ lang, messages }`), `FoliEditor`'s `locale`, `FoliLocaleProvider`,
+  `useMessages` in every component (a component's own `messages` win); `FoliComments`,
+  `FoliNavigation` and the canvas label made translatable (`commentsMessages`,
+  `navigationMessages`, `canvasMessages`); Word's built-in style names, the table style
+  gallery's and the shapes gallery's names and "Mini toolbar" collected as toolbar messages;
+  `foliMessages` (1152 now) and `CompleteLocale` (a missing translation is a type error;
+  `locale.test.tsx` checks keys and `{values}`). Six locales in Word's terms, each its own entry
+  point (`exports["./locales/*"]`; German 14.2 kB gzipped). `lang` names languages, formats
+  dates and numbers, and is each component root's `lang`. KeyTips of a translated name come
+  from the translation. `locales.spec.ts` (three engines, axe). React budget raised to 320 kB.
+- [x] 39.2 Keyboard shortcuts help (F1 or Ctrl+/ with `wordKeymap`): every key the editor
   handles, from `keyboard.md`'s tables as data, searchable.
-- [ ] 39.3 Saved state: `editor.dirty` and `markSaved()` in core, the status bar's
+  Built: core's `openDialog("shortcuts")`, Ctrl+/ (Ctrl+Num / where / is shifted) in the base
+  keymap, F1 in `wordKeymap()`; React's keyboard shortcuts' help (sections, search by name or
+  keys, key names in the locale's words, Word's keys only with `wordKeymap()`), Word's Help tab
+  with Keyboard Shortcuts, in comment-only mode too. `scripts/shortcuts.test.mjs` keeps the
+  help and keyboard.md's tables equal both ways. `shortcuts.spec.ts` (three engines, axe).
+- [x] 39.3 Saved state: `editor.dirty` and `markSaved()` in core, the status bar's
   Saved/Unsaved, `onSaveRequest` for Ctrl+S.
-- [ ] 39.4 The try page: autosave to IndexedDB, recent files, versions kept on each save (view,
+  Built: `editor.dirty` (the body and the envelope against what was saved: settings steps kept
+  out of undo count, the view's settings do not, undo back to the saved state counts as Word's),
+  `markSaved(state?)` (as it was when saving began; a story's editor marks the body);
+  `FoliEditor`'s `onSaveRequest` (Ctrl+S), `FoliBackstage`'s Save marking saved after the app's
+  save (`SaveResult`), `FoliStatusBar`'s `saved` ("Saved" / "Unsaved changes"). The toolbar's
+  dialogs stay open through a notice that changes nothing. `saved.test.ts`/`.tsx`.
+- [x] 39.4 The try page: autosave to IndexedDB, recent files, versions kept on each save (view,
   restore, compare as tracked changes against the current one).
-- [ ] 39.5 docs (a localisation guide), changesets.
-- [ ] 39.6 Ribbon groups shrink as Word's (added 2026-11-30: Insert and Table Layout no longer fit
+  Built: `apps/site/src/store.ts` (IndexedDB `foli-try`); the document kept as typed (half a
+  second after typing pauses, and on leaving), opened again on return; Recent (ten files, a
+  .docx with its bytes, read again to save losslessly); a version at each save (twenty per
+  file): view read-only, restore (what was unsaved kept as a version first). **Compare as
+  tracked changes not built: Foli has no document compare** (none in core, docx or agent);
+  left for a later phase. `try.spec.ts` (three engines, axe).
+- [x] 39.5 docs (a localisation guide), changesets.
+  Built: `docs/guides/localization.md` (shipped languages, composing, a few words changed, a
+  language of one's own, what is not translated, adding a shipped one), linked from the docs
+  site, getting-started and api.md; limitations.md's "The app shell" section; architecture.md's
+  Phase 39 section; changesets per task (`@folijs/core`, `@folijs/react` minor).
+- [x] 39.6 Ribbon groups shrink as Word's (added 2026-11-30: Insert and Table Layout no longer fit
   at 1280–1600 px, and translated labels are longer): large buttons → small → a group collapsed
   into one button that opens it, before groups go to More. Every tab fits at 1280, 1440 and
   1920 px in English and in the longest translation.
+  Built: found Insert and Table Layout already fitting after 29.2's icon-only small buttons;
+  Table Design did not (its gallery cannot shrink). Captioned groups of two items or more (one
+  wider than an icon) fold into a large button that opens the group under it, from the row's
+  end, each kept only if it narrows the row (else skipped); keys, Escape, outside press,
+  commands and KeyTips as in the More panel; the tab stop stays on what shows.
+  `ribbon-fit.spec.ts` walks every tab at 1920/1440/1280 in English and German (three engines,
+  axe); `ribbon.test.tsx`.
 
 ### Acceptance
 
@@ -5368,6 +5406,34 @@ try page saves by download only.
 - A closed and reopened try page has the document as it was.
 
 - `pnpm check` green; axe finds no new violation.
+
+Closed 2026-11-30: 39.1–39.6 merged (#387 39.1, #388 39.6, #389 39.2, #390 39.3, #391 39.4, #392
+39.5; 39.6 was done right after 39.1, as the translated labels needed it), each reviewed by a
+subagent and fixed before merging (39.1's review found Word's built-in style names matched by
+case, the mini toolbar's name left English, no `lang` on the components' roots, a Catalan
+sentence saying the opposite; 39.6's a lost tab stop when the first or every group folded, a
+panel squeezed to its button's width and past the page, both panels open at once; 39.2's the
+Home key named with the Home tab's word, Word's keys listed beside the rows they redefine, the
+Help button disabled in comment-only mode, a drift test that matched substrings; 39.3's a story
+editor's `markSaved` and the toolbar's dialogs closing on `markSaved`'s notice; 39.4's a change
+written into another file and a slower open winning over a later one; 39.5's a false example
+of what stays English). Acceptance: each shipped language covers every string
+(`CompleteLocale`, `locale.test.tsx`: 1152 messages, `{values}` kept) and switching it changes
+every component at once (`locale.test.tsx`, `locales.spec.ts`, three engines); a closed and
+reopened try page has the document as it was (`try.spec.ts`, three engines). `pnpm check` green
+on every push (after `vitest`'s workers were halved: a worker per core ran the 16 GB machine out
+of memory and the docx timing tests failed under it); axe on the ribbon, the collapsed groups,
+the shortcuts' help and the try page's Versions finds nothing. The full e2e run (2026-11-30,
+three engines, after #391): 1508 passed, 101 skipped, 2 failed, both Chromium: pdf.spec 04 and
+08 (the known difference of earlier phases). `pnpm bench --engines chromium` (2026-11-30, after
+#392, a busy machine): every metric within its range but `exportPdf` of the corpus, 1313 ms
+against a 675 ms baseline (layout 93.3 and 182.8 ms, typing 9.8 and 18.1 ms, Enter 11.4 and
+19.8 ms, reflow 147.4 and 258.6 ms, find 16–17 ms). `exportPdf` against Phase 38's main
+(31d35cf, a temporary worktree, removed) on the same machine right after, alternating, median of
+three: 1434 against 1432 ms: the machine, not Phase 39. Baseline not changed; a quiet machine's
+run is still owed. Not done: comparing a version with the document as tracked changes (Foli has
+no document compare); KeyTips of collapsed groups' buttons; the view's few strings and what
+commands write into the document stay English.
 ## Phase 40 — Charts and SmartArt shown · L → next minor
 
 Charts and SmartArt drawn where they are, read-only, and kept as they are.
