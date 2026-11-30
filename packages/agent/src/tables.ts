@@ -17,6 +17,7 @@ import {
   insertColumn,
   insertRow,
   insertTable as insertTableCommand,
+  joinHistory,
   type MeasureJSON,
   mergeCells as mergeCellsCommand,
   type Node,
@@ -74,11 +75,14 @@ interface Row {
   cells: Placed[];
 }
 
-/** The rows of the table at `pos` as `read` numbers them: those not deleted as tracked changes. */
-function rowsOf(pos: number, table: Node): Row[] {
+/**
+ * The rows of the table at `pos` as `read` numbers them: those not deleted as tracked changes
+ * (`all`: those too).
+ */
+function rowsOf(pos: number, table: Node, all = false): Row[] {
   const rows: Row[] = [];
   table.forEach((row, offset, index) => {
-    if ((row.attrs.revision as { deletion?: unknown } | null)?.deletion) return;
+    if (!all && (row.attrs.revision as { deletion?: unknown } | null)?.deletion) return;
     const start = pos + 1 + offset;
     const cells: Placed[] = [];
     let column = 1 + ((row.attrs.gridBefore as number | null) ?? 0);
@@ -173,6 +177,12 @@ function tableBlocks(context: Context, handle: string): Changed {
     .map((b) => b.handle);
   return changed(context, handles);
 }
+
+/** `command`, its change part of the undo step before it: one call, one undo step. */
+const joined =
+  (command: Command): Command =>
+  (state, dispatch) =>
+    command(state, dispatch && ((tr) => dispatch(tr.setMeta(joinHistory, true))));
 
 /** Puts the caret in a cell's first paragraph. */
 const caretIn = (context: Context, cell: { pos: number }) => context.editor.select(cell.pos + 2);
@@ -748,7 +758,7 @@ export function setCellBorders(
       "invalid",
       "borders style is a Word line style: single, double, dotted, dashed, thick, triple, wave, dotDash…",
     );
-  if (typeof width !== "number" || width < 0.25 || width > 6)
+  if (typeof width !== "number" || !Number.isFinite(width) || width < 0.25 || width > 6)
     return refuse("invalid", "borders width is in points, 0.25 to 6.");
   if (color !== "auto" && !/^[0-9A-Fa-f]{6}$/.test(color))
     return refuse("invalid", 'borders color is RRGGBB, or "auto".');
@@ -761,7 +771,12 @@ export function setCellBorders(
     color: color === "auto" ? color : color.toUpperCase(),
   };
   if (!context.editor.run(setCellBordersCommand(sides, pen, false)))
-    return refuse("refused", `The borders of table ${table.handle} could not be set.`);
+    return refuse(
+      "refused",
+      sides.startsWith("inside")
+        ? `${sides} draws between the cells named, and there is one ${sides === "insideV" ? "column" : sides === "insideH" ? "row" : "row and column"} of them: name more (leave row or column out). Nothing was changed.`
+        : `The borders of table ${table.handle} could not be set (a locked content control?).`,
+    );
   return { ok: true, ...answer(context, table.handle) };
 }
 
@@ -801,11 +816,11 @@ const twips = (v: number) => Math.round(v * 20);
 /** A preferred width in points or a percent, as core measures it; a string says what is wrong. */
 function measure(v: unknown, what: string): MeasureJSON | null | string {
   if (v === null) return null;
-  if (points(v)) return { value: twips(v as number), type: "dxa" };
+  if (points(v) && (v as number) > 0) return { value: twips(v as number), type: "dxa" };
   const percent = typeof v === "string" ? /^(\d+(?:\.\d+)?)\s*%$/.exec(v.trim()) : null;
-  if (percent && Number(percent[1]) <= 100)
-    return { value: Math.round(Number(percent[1]) * 50), type: "pct" };
-  return `${what} is in points, a percent ("50%"), or null.`;
+  const share = Number(percent?.[1]);
+  if (share > 0 && share <= 100) return { value: Math.round(share * 50), type: "pct" };
+  return `${what} is in points or a percent ("50%"), more than 0; or null.`;
 }
 
 /** Margins in points, as twips; a string says what is wrong. */
@@ -932,12 +947,19 @@ export function setTableProperties(
   const changes = propertiesChange(context, format);
   if (typeof changes === "string") return refuse("invalid", changes);
   const { change, look } = changes;
-  const failed = () =>
-    refuse("refused", `The properties of table ${table.handle} could not be set.`);
-  if (Object.keys(change).length && !editor.run(setTablePropertiesCommand(change))) return failed();
-  if (Object.keys(look).length && !editor.run(setTableStyleOptionsCommand(look))) return failed();
-  if (format.textDirection && !editor.run(setTextDirection(DIRECTIONS[format.textDirection])))
-    return failed();
+  const before = editor.state.doc;
+  // One undo step: each command after the first change joins it.
+  const commands = [
+    Object.keys(change).length ? setTablePropertiesCommand(change) : null,
+    Object.keys(look).length ? setTableStyleOptionsCommand(look) : null,
+    format.textDirection ? setTextDirection(DIRECTIONS[format.textDirection]) : null,
+  ];
+  for (const command of commands)
+    if (command && !editor.run(editor.state.doc === before ? command : joined(command)))
+      return refuse(
+        "refused",
+        `The properties of table ${table.handle} could not be set (a locked content control?).`,
+      );
   return { ok: true, ...answer(context, table.handle) };
 }
 
@@ -949,6 +971,13 @@ const TRACKED_INSTEAD =
 
 /** A step of an untracked edit: puts the selection where its command acts, and gives it. */
 type Step = () => Command | Refusal;
+
+/** How many grid columns the table's rows reach. */
+const columnsOf = (table: Table) =>
+  Math.max(
+    0,
+    ...table.rows.map((r) => r.cells.reduce((n, c) => Math.max(n, c.column + c.span - 1), 0)),
+  );
 
 /** The cell of grid column `column` that spans no other (its edges are the column's), or null. */
 function columnCell(table: Table, column: unknown): Placed | null {
@@ -964,6 +993,38 @@ const noColumn = (table: Table, column: unknown) =>
     "invalid",
     `Table ${table.handle} has no column ${String(column)} of its own (none, or merged cells span it in every row). Nothing was changed.`,
   );
+
+/**
+ * Why cells over the table's rows `from` to `to` (indexes among all its rows, those deleted as
+ * tracked changes too) cannot be merged or split, going on down through the vertical merges in
+ * grid columns `left` to `right`: a row inserted or deleted as a tracked change among them,
+ * whose rejection or acceptance would take the merged cell's text with it. Null when none is.
+ */
+function rowChangesIn(
+  table: Table,
+  from: number,
+  to: number,
+  left: number,
+  right: number,
+): Refusal | null {
+  const all = rowsOf(table.pos, table.node, true);
+  let last = to;
+  const goesOn = (row: Row | undefined) =>
+    row?.cells.some(
+      (c) => c.node.attrs.vMerge === "continue" && c.column <= right && c.column + c.span > left,
+    );
+  while (goesOn(all[last + 1])) last++;
+  const changed = all.slice(from, last + 1).some((row) => {
+    const r = row.node.attrs.revision as { insertion?: unknown; deletion?: unknown } | null;
+    return !!(r?.insertion || r?.deletion);
+  });
+  return changed
+    ? refuse(
+        "refused",
+        `Those cells of table ${table.handle} run over rows inserted or deleted as tracked changes (a deleted row read leaves out among them): accept or reject the row changes first, or choose other cells. Nothing was changed.`,
+      )
+    : null;
+}
 
 /** `command` with the caret in grid column `column`'s own cell of the table as it is then. */
 const inColumn =
@@ -997,14 +1058,16 @@ function keepHandle(context: Context, table: Table) {
 /**
  * A change Word cannot track (ADR-0024) of the table `handle` names: refused unless the session
  * makes such changes (saying `instead`, what can be done tracked); else the steps `prepare`
- * gives run untracked one after another, and the answer lists the change as `what`. The table
- * keeps its handle. The caller runs it whole.
+ * gives run untracked one after another, one undo step, and the answer lists the change as
+ * `what`; `failure` says why a step that does not apply did not. The table keeps its handle.
+ * The caller runs it whole.
  */
 function untrackedEdit(
   context: Context,
   handle: string,
   what: (table: string) => string,
   prepare: (table: Table) => readonly Step[] | Refusal,
+  failure: string,
   instead = TRACKED_INSTEAD,
 ): Result<Changed> {
   const table = tableOf(context, handle);
@@ -1016,11 +1079,13 @@ function untrackedEdit(
   }
   const steps = prepare(table);
   if (!Array.isArray(steps)) return steps as Refusal;
+  const before = context.editor.state.doc;
   for (const step of steps) {
     const command = step();
     if (typeof command !== "function") return command;
-    if (!runUntracked(context, command))
-      return refuse("refused", `Foli could not make ${label} so. Nothing was changed.`);
+    const changed = context.editor.state.doc !== before;
+    if (!runUntracked(context, changed ? joined(command) : command))
+      return refuse("refused", `${failure} Nothing was changed.`);
     keepHandle(context, table);
   }
   return { ok: true, ...withUntracked(answer(context, table.handle), [label]) };
@@ -1039,8 +1104,14 @@ export function insertColumns(
     handle,
     (t) => `the columns inserted in table ${t}`,
     (table) => {
-      if (!Number.isInteger(count) || count < 1 || count > MAX_COLUMNS)
-        return refuse("invalid", `count is 1 to ${MAX_COLUMNS}.`);
+      const room = MAX_COLUMNS - columnsOf(table);
+      if (!Number.isInteger(count) || count < 1 || count > room)
+        return refuse(
+          "invalid",
+          room > 0
+            ? `count is 1 to ${room}: a table has at most ${MAX_COLUMNS} columns, and table ${table.handle} has ${columnsOf(table)}.`
+            : `Table ${table.handle} has ${MAX_COLUMNS} columns, Word's most: no more can be inserted.`,
+        );
       if (!columnCell(table, column)) return noColumn(table, column);
       const step = inColumn(
         context,
@@ -1050,6 +1121,7 @@ export function insertColumns(
       );
       return Array.from({ length: count }, () => step);
     },
+    "The columns could not be inserted (a locked content control?).",
   );
 }
 
@@ -1068,8 +1140,12 @@ export function deleteColumns(
     handle,
     (t) => `the columns deleted from table ${t}`,
     (table) => {
-      if (!Number.isInteger(count) || count < 1)
-        return refuse("invalid", "count is how many columns, 1 or more.");
+      const columns = columnsOf(table);
+      if (!Number.isInteger(count) || count < 1 || count > columns)
+        return refuse(
+          "invalid",
+          `count is how many columns, 1 to ${columns}: table ${table.handle} has ${columns}.`,
+        );
       // From the last: the columns before keep their numbers.
       const wanted = Array.from({ length: count }, (_, i) => column + count - 1 - i);
       const missing = wanted.find((c) => !columnCell(table, c));
@@ -1082,6 +1158,7 @@ export function deleteColumns(
         );
       return wanted.map((c) => inColumn(context, table.handle, c, deleteColumnsCommand));
     },
+    "The columns could not be deleted (a locked content control?).",
   );
 }
 
@@ -1091,18 +1168,23 @@ export interface CellPlace {
   column: number;
 }
 
+/** The row of `table` (as read numbers them) that holds `cell`. */
+const rowOf = (table: Table, cell: Placed) => table.rows.find((r) => r.cells.includes(cell)) as Row;
+
 /** @internal Merges the cells from `cells[0]` to `cells[1]` (its first and last), untracked. */
 export function mergeCells(
   context: Context,
   handle: string,
   cells: readonly CellPlace[],
 ): Result<Changed> {
+  const [first, last] = Array.isArray(cells) ? cells : [];
+  const where =
+    first && last ? `r${first.row} c${first.column} to r${last.row} c${last.column}` : "";
   return untrackedEdit(
     context,
     handle,
     (t) => `the cells merged in table ${t}`,
     (table) => {
-      const [first, last] = Array.isArray(cells) ? cells : [];
       if (!first || !last || cells.length !== 2)
         return refuse(
           "invalid",
@@ -1112,6 +1194,18 @@ export function mergeCells(
       if ("ok" in anchor) return anchor;
       const head = cellAt(table, last.row, last.column);
       if ("ok" in head) return head;
+      if (anchor === head)
+        return refuse(
+          "invalid",
+          `${where} is one cell: name the first and the last cell of two or more to merge.`,
+        );
+      const [top, bottom] = [rowOf(table, anchor).index, rowOf(table, head).index].sort(
+        (a, b) => a - b,
+      ) as [number, number];
+      const left = Math.min(anchor.column, head.column);
+      const right = Math.max(anchor.column + anchor.span, head.column + head.span) - 1;
+      const changes = rowChangesIn(table, top, bottom, left, right);
+      if (changes) return changes;
       const { editor } = context;
       return [
         () => {
@@ -1124,6 +1218,7 @@ export function mergeCells(
         },
       ];
     },
+    `The cells from ${where} do not make a rectangle cells fill whole: a merged cell crosses its edge, or a row ends inside it. Take the whole merged cell in, or merge other cells.`,
   );
 }
 
@@ -1143,8 +1238,12 @@ export function splitCell(
       if ("ok" in cell) return cell;
       if (((cell.node.attrs.gridSpan as number | null) ?? 1) === 1 && !cell.node.attrs.vMerge)
         return refuse("invalid", `The cell at row ${row}, column ${column} is not merged.`);
+      const at = rowOf(table, cell).index;
+      const changes = rowChangesIn(table, at, at, cell.column, cell.column + cell.span - 1);
+      if (changes) return changes;
       return [inCell(context, cell, splitCellCommand)];
     },
+    "The cell could not be split (a locked content control?).",
   );
 }
 
@@ -1171,39 +1270,40 @@ export function setColumnWidth(
         ),
       ];
     },
+    "The table keeps no column widths of its own (Word sizes it): autofit fixed gives it them.",
     "Or, tracked: properties cellWidth on the column's cells.",
-  );
-}
-
-/** @internal Gives the table's columns the same width (Word's Distribute Columns). */
-export function distributeColumns(context: Context, handle: string): Result<Changed> {
-  return untrackedEdit(
-    context,
-    handle,
-    (t) => `the column widths of table ${t}`,
-    (table) => [inCell(context, table.rows[0]?.cells[0], distributeColumnsCommand)],
-    "Or, tracked: properties cellWidth on the cells.",
   );
 }
 
 /**
  * @internal Word's AutoFit: `contents` (the table and its cells take no width: the columns
  * follow their text when Word or Foli's view lays it out; a session measures no text, so until
- * then they keep their widths), `window` (the text's width) or `fixed` (the widths they have).
+ * then they keep their widths), `window` (the text's width) or `fixed` (the widths they have);
+ * and Distribute Columns, `distribute` (the columns as wide as each other).
  */
 export function autoFitTable(
   context: Context,
   handle: string,
-  mode: "contents" | "window" | "fixed",
+  mode: "contents" | "window" | "fixed" | "distribute",
 ): Result<Changed> {
+  const modes = ["contents", "window", "fixed", "distribute"];
   return untrackedEdit(
     context,
     handle,
-    (t) => `the AutoFit of table ${t}`,
+    (t) => `the ${mode === "distribute" ? "column widths" : "AutoFit"} of table ${t}`,
     (table) =>
-      ["contents", "window", "fixed"].includes(mode)
-        ? [inCell(context, table.rows[0]?.cells[0], autoFitTableCommand(mode))]
-        : refuse("invalid", ONE_OF("mode", ["contents", "window", "fixed"])),
+      modes.includes(mode)
+        ? [
+            inCell(
+              context,
+              table.rows[0]?.cells[0],
+              mode === "distribute" ? distributeColumnsCommand : autoFitTableCommand(mode),
+            ),
+          ]
+        : refuse("invalid", ONE_OF("mode", modes)),
+    mode === "distribute"
+      ? "The columns are as wide as each other already, or there is one, or the table keeps no widths of its own."
+      : "The table keeps no column widths of its own to fit (Word sizes it).",
     "Or, tracked: properties width and cellWidth.",
   );
 }

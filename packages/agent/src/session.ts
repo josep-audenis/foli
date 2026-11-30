@@ -51,7 +51,6 @@ import {
   type CellText,
   deleteColumns,
   deleteRows,
-  distributeColumns,
   type InsertTableOptions,
   insertColumns,
   insertRows,
@@ -251,7 +250,7 @@ export interface Session {
   setTableProperties(handle: string, format: TableFormat, where?: ShadeOptions): Result<Changed>;
   /**
    * Inserts `count` (default 1) empty columns after (or before) a grid column. Word cannot
-   * track it: refused unless the session is `untracked`, as are the six after it.
+   * track it: refused unless the session is `untracked`, as are the five after it.
    */
   insertColumns(
     handle: string,
@@ -267,13 +266,15 @@ export interface Session {
   splitCell(handle: string, row: number, column: number): Result<Changed>;
   /** Sets a grid column's width in points (the table widens or narrows), untracked. */
   setColumnWidth(handle: string, column: number, width: number): Result<Changed>;
-  /** Gives a table's columns the same width, untracked. */
-  distributeColumns(handle: string): Result<Changed>;
   /**
    * Word's AutoFit, untracked: `contents` (the columns follow their text when Word or a view
-   * lays the table out; a session measures none), `window` or `fixed`.
+   * lays the table out; a session measures none), `window` or `fixed`; or Distribute Columns,
+   * `distribute`.
    */
-  autoFitTable(handle: string, mode: "contents" | "window" | "fixed"): Result<Changed>;
+  autoFitTable(
+    handle: string,
+    mode: "contents" | "window" | "fixed" | "distribute",
+  ): Result<Changed>;
   /**
    * Formats a paragraph's text, or `on` text in it (once, or every place with `all`): bold,
    * italic, underline, strike, font, size, color, highlight, a link. What `format` leaves out
@@ -602,7 +603,6 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
       whole(() => splitCell(contextOf(handle), handle, row, column)),
     setColumnWidth: (handle, column, width) =>
       whole(() => setColumnWidth(contextOf(handle), handle, column, width)),
-    distributeColumns: (handle) => whole(() => distributeColumns(contextOf(handle), handle)),
     autoFitTable: (handle, mode) => whole(() => autoFitTable(contextOf(handle), handle, mode)),
     insertItem: (handle, item, options) =>
       whole(() => insertItem(contextOf(handle), handle, item, options)),

@@ -265,12 +265,13 @@ session.mergeCells("b9", [
 ]); // first and last
 session.splitCell("b9", 1, 1); // a merged cell back into its grid's cells
 session.setColumnWidth("b9", 1, 100); // points; the table widens or narrows
-session.distributeColumns("b9");
-session.autoFitTable("b9", "contents"); // or "window", "fixed"
+session.autoFitTable("b9", "contents"); // or "window", "fixed"; "distribute": Distribute Columns
 // { ok: true, untracked: ["the columns inserted in table b9"], text: "…" }
 ```
 
-The table keeps its handle; its cells' blocks get new ones. AutoFit `contents` takes the table's
+Each call is one undo step. Merging or splitting over rows inserted or deleted as tracked
+changes is refused: accept or reject them first. The table keeps its handle; its cells' blocks
+get new ones. AutoFit `contents` takes the table's
 and its cells' widths off, as Word does: the columns fit their text when Word or Foli's view
 next lays the table out (a session measures no text, so until then they keep their widths).
 

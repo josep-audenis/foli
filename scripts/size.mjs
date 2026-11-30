@@ -247,7 +247,7 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent raised in 43.3 (122.4 kB; 128.0 allowed): `page_setup` carries core's section, page
  * border, watermark, settings and document property commands, with room for Phase 43's other
  * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.
- * Agent raised in 43.5 (135.9 kB; 137.0 allowed): `edit_table`'s properties, borders and the
+ * Agent raised in 43.5 (136.7 kB; 137.0 allowed): `edit_table`'s properties, borders and the
  * untracked column, merge and width edits carry core's table commands (insert and delete
  * columns, merge and split, AutoFit, Distribute, borders, Table Properties).
  * View raised in 42.4 (179.8 kB; 182.0 allowed): tab stops laid out on the pages

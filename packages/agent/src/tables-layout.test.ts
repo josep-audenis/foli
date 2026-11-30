@@ -151,7 +151,7 @@ describe("edit_table's Table Design and Layout (43.5)", () => {
       ]),
       session.splitCell(table, 1, 1),
       session.setColumnWidth(table, 1, 100),
-      session.distributeColumns(table),
+      session.autoFitTable(table, "distribute"),
       session.autoFitTable(table, "window"),
     ];
     for (const r of refused) {
@@ -195,7 +195,7 @@ describe("edit_table's Table Design and Layout (43.5)", () => {
     const grid = () => tableNode(session).attrs?.grid as number[];
     ok(session.setColumnWidth(table, 1, 100));
     expect(grid()[0]).toBe(2000);
-    const even = ok(session.distributeColumns(table));
+    const even = ok(session.autoFitTable(table, "distribute"));
     expect(even.untracked).toEqual([`the column widths of table ${table}`]);
     expect(new Set(grid().slice(0, 2)).size).toBe(1);
     ok(session.autoFitTable(table, "window"));
@@ -229,5 +229,68 @@ describe("edit_table's Table Design and Layout (43.5)", () => {
     expect(method?.call(session, [table, 1] as never)).toMatchObject({
       untracked: [`the columns inserted in table ${table}`],
     });
+  });
+
+  it("bounds counts before building anything, and says what is wrong in a refusal", () => {
+    const { session, table } = open(true);
+    const huge = session.deleteColumns(table, 1, 4e9);
+    expect(!huge.ok && huge.message).toMatch(/count is how many columns, 1 to 3/);
+    const many = session.insertColumns(table, 1, 61);
+    expect(!many.ok && many.message).toMatch(/count is 1 to 60: a table has at most 63 columns/);
+    const one = session.mergeCells(table, [
+      { row: 1, column: 1 },
+      { row: 1, column: 1 },
+    ]);
+    expect(!one.ok && one.message).toMatch(/is one cell/);
+    const inside = session.setCellBorders(table, { sides: "insideH" }, { row: 1 });
+    expect(!inside.ok && inside.message).toMatch(/insideH draws between the cells named.*one row/);
+    const nan = session.setCellBorders(table, { sides: "all", width: Number.NaN });
+    expect(!nan.ok && nan.message).toMatch(/width is in points/);
+    for (const width of [0, "0%"]) {
+      const zero = session.setTableProperties(table, { width });
+      expect(!zero.ok && zero.message).toMatch(/more than 0/);
+    }
+  });
+
+  it("refuses merging or splitting over rows inserted or deleted as tracked changes", () => {
+    const { session, table } = open(true);
+    ok(session.insertRows(table, 2, [["Cake", "2.00", ""]]));
+    session.editor.commands.acceptAllChanges();
+    // Tracked: a row inserted after r1, and r4 (Cake) deleted, which read then leaves out.
+    ok(session.insertRows(table, 1, [["New", "", ""]]));
+    ok(session.deleteRows(table, [4]));
+    const before = JSON.stringify(tableNode(session));
+    const over = (rows: [number, number]) =>
+      session.mergeCells(table, [
+        { row: rows[0], column: 1 },
+        { row: rows[1], column: 2 },
+      ]);
+    // r2 is the inserted row; r3 (Tea) is the last read shows, the deleted row after it.
+    for (const rows of [
+      [1, 2],
+      [2, 3],
+    ] as [number, number][]) {
+      const refused = over(rows);
+      expect(!refused.ok && refused.message).toMatch(/accept or reject the row changes first/);
+    }
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+    // The deleted row between kept rows counts too.
+    session.editor.commands.rejectAllChanges();
+    ok(session.deleteRows(table, [2]));
+    const hidden = over([1, 2]);
+    expect(!hidden.ok && hidden.message).toMatch(/a deleted row read leaves out/);
+  });
+
+  it("makes each call one undo step", () => {
+    const { session, table } = open(true);
+    const before = JSON.stringify(tableNode(session));
+    ok(session.insertColumns(table, 1, 3));
+    session.editor.commands.undo();
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+    // Undo gives the table back rebuilt: read names it again.
+    const again = ok(session.read()).blocks.find((b) => b.kind === "table")?.handle as string;
+    ok(session.setTableProperties(again, { width: 300, bandedRows: false, textDirection: "up" }));
+    session.editor.commands.undo();
+    expect(JSON.stringify(tableNode(session))).toBe(before);
   });
 });

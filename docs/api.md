@@ -2185,9 +2185,10 @@ version. Details, the read format and examples: the
   session is `untracked`): `insertColumns(handle, column, count?, where?)`,
   `deleteColumns(handle, column, count?)`, `mergeCells(handle, [CellPlace, CellPlace])`,
   `splitCell(handle, row, column)`, `setColumnWidth(handle, column, width)`,
-  `distributeColumns(handle)`, `autoFitTable(handle, "contents" | "window" | "fixed")`. The
+  `autoFitTable(handle, "contents" | "window" | "fixed" | "distribute")`, each one undo step;
+  a merge or split over rows inserted or deleted as tracked changes is refused. The
   `edit_table` tool's actions `borders`, `properties`, `insert_columns`, `delete_columns`,
-  `merge_cells`, `split_cell`, `column_width`, `distribute_columns`, `autofit`. Core's
+  `merge_cells`, `split_cell`, `column_width`, `autofit` (Distribute Columns its mode). Core's
   `setCellBorders(preset, pen?, toggle?)`: `toggle` false always draws the edges.
 - Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments

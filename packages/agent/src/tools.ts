@@ -175,19 +175,21 @@ type Args = readonly [never, never, never, never];
  */
 const TABLE_METHODS: readonly ScriptMethod[] = (
   [
-    ["setCellBorders", "(table, borders, { row?, column? })"],
-    ["setTableProperties", "(table, properties, { row?, column? })"],
-    ["insertColumns", "(table, column, count?, where?)"],
+    ["setCellBorders", "(table, borders, { row?, column? }): { blocks }"],
+    ["setTableProperties", "(table, properties, { row?, column? }): { blocks }"],
+    [
+      "insertColumns",
+      "(table, column, count?, where?)   // and the five below: { blocks, untracked? }, untracked: what Word cannot track it made",
+    ],
     ["deleteColumns", "(table, column, count?)"],
     ["mergeCells", "(table, [{ row, column }, { row, column }])"],
     ["splitCell", "(table, row, column)"],
     ["setColumnWidth", "(table, column, width)"],
-    ["distributeColumns", "(table)"],
     ["autoFitTable", "(table, mode)"],
   ] as const
 ).map(([name, params]) => ({
   name,
-  signature: `doc.${name}${params}: { blocks, untracked? }`,
+  signature: `doc.${name}${params}`,
   effect: "edit",
   call(session, a: Args) {
     const method = session[name] as (...args: readonly unknown[]) => Result<Changed>;
@@ -520,7 +522,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "edit_table",
     untracked: true,
     description:
-      "handle: a table's, or a cell paragraph's; row, column as read numbers them (r2 c1). Tracked: insert_table (cells, next to handle's block); insert_rows (cells, next to row); delete_rows; set_cells; set_style; shade, borders, properties (the table, or row, column, or the cell at both); header_rows. Word cannot track: insert_columns, delete_columns (count from column); merge_cells (values: first and last cell); split_cell (row, column); column_width; distribute_columns; autofit (contents: fitted at the next layout). Lengths in points. Returns the table as it reads.",
+      "handle: a table's, or a cell paragraph's; row, column as read numbers them (r2 c1). Tracked: insert_table (cells, next to handle's block); insert_rows (cells, next to row); delete_rows; set_cells; set_style; shade, borders, properties (the table, or row, column, or the cell at both); header_rows. Word cannot track: insert_columns, delete_columns (count from column); merge_cells (values: first and last cell); split_cell (row, column); column_width; autofit (contents: fitted at the next layout; distribute). Lengths in points. Returns the table as it reads.",
     // The objects' fields are said in words, and checked by the session (as page_setup's).
     inputSchema: args(
       {
@@ -542,7 +544,6 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             "merge_cells",
             "split_cell",
             "column_width",
-            "distribute_columns",
             "autofit",
           ],
           description: "What to do.",
@@ -573,20 +574,25 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         count: {
           type: "integer",
           minimum: 0,
+          maximum: 1000,
           description: "header_rows (0: none); columns (1).",
         },
         borders: {
           ...OBJECT,
           description:
-            "{ sides (all, outside, inside, insideH, insideV, top, bottom, left, right, diagonalDown, diagonalUp, none), style, width, color }",
+            "{ sides (Word's Borders menu: all, outside, inside, none…), style, width, color }",
         },
         properties: {
           ...OBJECT,
           description:
-            'width (or "50%"), alignment, indent, cellSpacing, margins {top, left…}, autoResize, headerRow, totalRow, bandedRows, firstColumn, lastColumn, bandedColumns; rows: rowHeight (at least, or { exactly }), allowBreak; cells: cellWidth, verticalAlign, cellMargins, wrapText, textDirection (horizontal, down, up). null: none.',
+            'width (or "50%"), alignment, indent, cellSpacing, margins {top, left…}, autoResize, headerRow, totalRow, bandedRows, firstColumn, lastColumn, bandedColumns, rowHeight (at least, or { exactly }), allowBreak, cellWidth, verticalAlign, cellMargins, wrapText, textDirection (horizontal, down, up). null: none.',
         },
         width: { type: "number", description: "column_width." },
-        mode: { type: "string", enum: ["contents", "window", "fixed"], description: "autofit." },
+        mode: {
+          type: "string",
+          enum: ["contents", "window", "fixed", "distribute"],
+          description: "autofit.",
+        },
       },
       ["handle", "action"],
     ),
@@ -679,8 +685,6 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             need("column", "width") ??
             told(session.setColumnWidth(handle, a.column as number, a.width as number))
           );
-        case "distribute_columns":
-          return told(session.distributeColumns(handle));
         default:
           return need("mode") ?? told(session.autoFitTable(handle, a.mode as never));
       }

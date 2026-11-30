@@ -199,7 +199,7 @@ Insert, Home and the objects' table.
 | Cell Size      | AutoFit Contents (42.11), AutoFit Window, Fixed Column Width              | `autoFitTable`                   | `edit_table` `autofit` (`mode`) (`--untracked`)                 |
 | Cell Size      | Column width, cell width (dialog, ruler, drag)                            | `setColumnWidth`                 | `column_width` (`--untracked`); `properties` `cellWidth`        |
 | Cell Size      | Distribute rows                                                           | `distributeRows`                 | `edit_table` `properties` `rowHeight` on the rows               |
-| Cell Size      | Distribute columns                                                        | `distributeColumns`              | `edit_table` `distribute_columns` (`--untracked`)               |
+| Cell Size      | Distribute columns                                                        | `distributeColumns`              | `edit_table` `autofit` `distribute` (`--untracked`)             |
 | Alignment      | Text direction (42.10)                                                    | `setTextDirection`               | `edit_table` `properties` `textDirection`                       |
 | Data           | Repeat header rows                                                        | `setTableProperties({ header })` | `edit_table` `header_rows`; `insert_table` `header`             |
 | Cells          | Type in a cell                                                            | (text)                           | `edit_table` `set_cells`; the text tools on a cell's paragraphs |

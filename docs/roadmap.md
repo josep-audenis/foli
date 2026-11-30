@@ -5891,14 +5891,16 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   off). Untracked, by `runUntracked` (`untrackedEdit` in `tables.ts`, the table keeping its
   handle): `insertColumns`, `deleteColumns` (`column`, `count`), `mergeCells` (`values`: the
   first and last cell), `splitCell`, `setColumnWidth` (the dialog's: the table widens),
-  `distributeColumns`, `autoFitTable` (Contents without widths: core's no-view path). The
+  `autoFitTable` (Contents without widths: core's no-view path; `distribute`, Distribute
+  Columns), each call one undo step (`joinHistory`); a merge or split over rows inserted or
+  deleted as tracked changes is refused (rejecting them would take the merged text). The
   default refusal names `--untracked` and the tracked way instead (a new table; `cellWidth`),
   replacing `UNTRACKED_TABLE_EDIT`. Checked with Word 16 (16.0.20625) by COM: a column inserted
   with Track Changes on marks no cell (`w:cellIns`), a deleted one and merged cells no revision,
   while widths, Distribute Columns and AutoFit come out as `w:tblGridChange` with
   `w:tcPrChange`, which Foli does not model: all seven stay untracked (limitations). Foli's
   tracked properties and borders open in Word as table property revisions, and Reject All gives
-  the table back; the untracked edits show none. `edit_table` is 2,984 characters with its
+  the table back; the untracked edits show none. `edit_table` is 2,922 characters with its
   schema (ADR-0013's table); `mcp:e2e` adds `06-table-layout`.
 - [ ] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
   added where none, `linked` to the previous section), `differentFirstPage`, `differentOddEven`
