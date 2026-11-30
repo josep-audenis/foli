@@ -220,6 +220,12 @@ async function pageSetup() {
           `page_setup without --untracked: ${no.text}`,
         );
         await call("close", { discard: true });
+        check(
+          readFileSync(join(work, `${name}.docx`)).equals(
+            readFileSync(join(corpus, "05-business-letter.docx")),
+          ),
+          "05: a refused page_setup touched the file",
+        );
         continue;
       }
       const done = await call("page_setup", {
@@ -247,6 +253,13 @@ async function pageSetup() {
       );
       check(made.settings?.background?.color === "FFF2CC", "05: the page color read back");
       check(made.settings?.autoHyphenation === true, "05: hyphenation read back");
+      const { document: original } = await importDocx(
+        new Uint8Array(readFileSync(join(corpus, "05-business-letter.docx"))),
+      );
+      check(
+        made.settings?.trackRevisions === original.settings?.trackRevisions,
+        `05: the document's track setting changed: ${made.settings?.trackRevisions}`,
+      );
       check(made.properties?.title === "Letter", "05: the title read back");
       check(
         JSON.stringify(made.stories ?? {}).includes('"watermark"'),

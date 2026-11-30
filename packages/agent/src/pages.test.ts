@@ -177,6 +177,27 @@ describe("page_setup (43.3)", () => {
     expect(session.pageSetup(one, { removeBreak: true })).toMatchObject({ ok: false });
   });
 
+  it("refuses what Word cannot hold or the document refuses, and the save still works (43.3 review)", async () => {
+    const session = open(true);
+    for (const [setup, why] of [
+      [{ watermark: { text: "DR\u0001AFT" } }, /character Word cannot hold/],
+      [{ watermark: { text: "DRAFT", font: 5 } }, /font's name/],
+      [{ watermark: { text: "DRAFT", font: "x".repeat(1_000_000) } }, /font's name/],
+      [{ properties: { title: "a\u0001b" } }, /character Word cannot hold/],
+      [{ properties: { title: "a\ud800b" } }, /character Word cannot hold/],
+      [{ pageBorders: { style: "foo" } }, /line style/],
+      [{ pageBorders: { style: "apples" } }, /art borders/],
+    ] as const) {
+      const refused = session.pageSetup(null, setup as never);
+      expect(refused.ok, JSON.stringify(setup).slice(0, 80)).toBe(false);
+      expect(!refused.ok && refused.message).toMatch(why);
+    }
+    // A value the document already has is said so; one core refuses is a refusal, not "so".
+    expect(session.pageSetup(null, { hyphenation: false })).toMatchObject({ ok: true });
+    expect(session.pageSetup(null, { properties: { title: "  " } })).toMatchObject({ ok: true });
+    await exportDocx(session.document());
+  });
+
   it("is in toolsFor's list, with the session's word on untracked edits", () => {
     const names = toolsFor({ reviewing: false }).map((t) => t.name);
     expect(names).toContain("page_setup");

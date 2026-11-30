@@ -69,6 +69,11 @@ tools and about 15,000 characters with schemas, `run` included.
 | 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
 | 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
 
+Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
+every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000
+with `--code` for the phase, each task's objects described in words rather than in schemas to
+hold it; 43.9 weighs what a fresh model uses.
+
 `run`'s summary of `doc` grows with each method (23.3's eight added about 800 characters): the
 later tasks keep their method lines short. With `--code` the 15,000 aim was passed in 23.4, and without it in 23.6: it
 is raised to about 22,000 for the phase. At its end: 18 tools and 16,960 characters with schemas; 19 and 21,258 with `--code`; 19 and 17,976 with `--review`; 20 and 22,488 with both, the instructions 1,631 (the four areas still to come cost about 1,500 each),

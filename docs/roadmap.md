@@ -5792,7 +5792,11 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   step, so a change beside the body (a setting, the last section) is one to save. The tool's
   objects are described in words, not schemas: 2,869 characters with its schema (ADR-0013's
   table). Checked through the agent, the server and `mcp:e2e` (`05-business-letter` read back
-  from the saved file).
+  from the saved file). Review: a tracked page setup's `w:sectPrChange` now writes off what the
+  change turned on (`w:orient="portrait"`, `w:lnNumType w:countBy="0"`, page borders `none`), as
+  Word does: before, Word's Reject All left them (checked with Word 16, the UI's change too);
+  values Word cannot hold (control characters in a watermark or a property, an art border) are
+  refused.
 - [ ] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
   `table_of_figures`, `cross_reference`, `bookmark` (`--untracked`), `content_control`,
   `column_break`, `blank_page`, `text_box`, `shape`, `equation` (UnicodeMath's linear form;

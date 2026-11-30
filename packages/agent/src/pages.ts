@@ -4,10 +4,15 @@
  * Each through the core command the UI runs.
  */
 import {
+  autoHyphenation,
   type Command,
   type DocumentPropertiesJSON,
+  defaultTabStop,
+  documentProperties,
   documentSections,
   type LineNumbersJSON,
+  mirrorMargins,
+  pageColorOf,
   removeSectionBreak,
   type SectionJSON,
   type SectionSetup,
@@ -19,6 +24,7 @@ import {
   setSectionSetup,
   setWatermark,
   type WatermarkJSON,
+  watermarkOf,
 } from "@folijs/core";
 import { base64, imageInfo } from "./inserts.js";
 import { type Changed, type Context, changed, resolve } from "./operations.js";
@@ -142,6 +148,38 @@ const SECTION = [
 const twips = (points: number) => Math.round(points * 20);
 const length = (v: unknown, most: number) => typeof v === "number" && v >= 0 && v <= most;
 const COLOR = /^[0-9A-Fa-f]{6}$/;
+/** What XML 1.0 cannot hold (a control character, half of a character): a save would fail. */
+const UNWRITABLE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what goes
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/** Word's line styles for a page border (`ST_Border`), its art borders left out. */
+const LINES = new Set([
+  "single",
+  "thick",
+  "double",
+  "dotted",
+  "dashed",
+  "dotDash",
+  "dotDotDash",
+  "triple",
+  "thinThickSmallGap",
+  "thickThinSmallGap",
+  "thinThickThinSmallGap",
+  "thinThickMediumGap",
+  "thickThinMediumGap",
+  "thinThickThinMediumGap",
+  "thinThickLargeGap",
+  "thickThinLargeGap",
+  "thinThickThinLargeGap",
+  "wave",
+  "doubleWave",
+  "dashSmallGap",
+  "dashDotStroked",
+  "threeDEmboss",
+  "threeDEngrave",
+  "outset",
+  "inset",
+]);
 
 /** A section's setup changed as `setup` says, or why not. */
 function sectionChange(current: SectionJSON, setup: PageSetup): SectionSetup | string {
@@ -253,8 +291,8 @@ function sectionChange(current: SectionJSON, setup: PageSetup): SectionSetup | s
       const sides = b.sides ?? SIDES;
       if (!Array.isArray(sides) || !sides.length || sides.some((s) => !SIDES.includes(s)))
         return `pageBorders sides are some of ${SIDES.join(", ")}.`;
-      if (b.style !== undefined && (typeof b.style !== "string" || !/^[a-zA-Z]+$/.test(b.style)))
-        return "pageBorders style is a Word line style: single, double, dotted, dashed, thick…";
+      if (b.style !== undefined && !LINES.has(b.style as string))
+        return "pageBorders style is a Word line style: single, double, dotted, dashed, thick, triple, wave, dotDash… (art borders are not offered).";
       // Word's Page Borders dialog's: a single half-point line, 24 points from the page's edge.
       const line = {
         style: b.style ?? "single",
@@ -301,6 +339,15 @@ function watermarkFrom(
       return "A watermark's text is needed.";
     if (given.color !== undefined && !COLOR.test(given.color)) return "watermark color is RRGGBB.";
     if (given.text.length > 200) return "A watermark's text is at most 200 characters.";
+    if (UNWRITABLE.test(given.text)) return "A watermark's text has a character Word cannot hold.";
+    if (
+      given.font !== undefined &&
+      (typeof given.font !== "string" ||
+        given.font.length > 31 ||
+        given.font.includes('"') ||
+        UNWRITABLE.test(given.font))
+    )
+      return "watermark font is a font's name, at most 31 characters.";
     // As Word sizes it (the UI's textWatermark): Auto, its box a third as tall per letter.
     const letters = Math.max([...given.text].length, 1);
     const diagonal = given.layout !== "horizontal";
@@ -424,24 +471,38 @@ export function pageSetup(
   }
 
   // The document's settings, each a command run untracked.
-  const commands: [string, Command][] = [];
+  // Each with whether the document has its value already: a command that changes nothing and
+  // does not find it there refused the value.
+  const commands: [string, Command, () => boolean][] = [];
   const points = (v: unknown, most: number) => typeof v === "number" && v > 0 && v <= most;
   if (setup.mirrorMargins !== undefined) {
     if (typeof setup.mirrorMargins !== "boolean")
       return refuse("invalid", "mirrorMargins is true or false.");
-    commands.push([UNTRACKED.mirrorMargins, setMirrorMargins(setup.mirrorMargins)]);
+    const on = setup.mirrorMargins;
+    commands.push([
+      UNTRACKED.mirrorMargins,
+      setMirrorMargins(on),
+      () => mirrorMargins(editor.state) === on,
+    ]);
   }
   if (setup.hyphenation !== undefined) {
     if (typeof setup.hyphenation !== "boolean")
       return refuse("invalid", "hyphenation is true or false.");
-    commands.push([UNTRACKED.hyphenation, setAutoHyphenation(setup.hyphenation)]);
+    const on = setup.hyphenation;
+    commands.push([
+      UNTRACKED.hyphenation,
+      setAutoHyphenation(on),
+      () => autoHyphenation(editor.state) === on,
+    ]);
   }
   if (setup.defaultTabStop !== undefined) {
     if (!points(setup.defaultTabStop, 1584))
       return refuse("invalid", "defaultTabStop is in points, above 0 and at most 1584.");
+    const value = Math.max(1, twips(setup.defaultTabStop));
     commands.push([
       UNTRACKED.defaultTabStop,
-      setDefaultTabStop(Math.max(1, twips(setup.defaultTabStop))),
+      setDefaultTabStop(value),
+      () => defaultTabStop(editor.state) === value,
     ]);
   }
   if (setup.pageColor !== undefined) {
@@ -450,14 +511,28 @@ export function pageSetup(
       !(typeof setup.pageColor === "string" && COLOR.test(setup.pageColor))
     )
       return refuse("invalid", "pageColor is RRGGBB, or null for none.");
-    commands.push([UNTRACKED.pageColor, setPageColor(setup.pageColor)]);
+    const color = setup.pageColor?.toUpperCase() ?? null;
+    commands.push([
+      UNTRACKED.pageColor,
+      setPageColor(color),
+      () => (pageColorOf(editor.state)?.toUpperCase() ?? null) === color,
+    ]);
   }
   if (setup.watermark !== undefined) {
-    if (setup.watermark === null) commands.push([UNTRACKED.watermark, setWatermark(null)]);
+    if (setup.watermark === null)
+      commands.push([UNTRACKED.watermark, setWatermark(null), () => !watermarkOf(editor.state)]);
     else {
       const made = watermarkFrom(context, setup.watermark);
       if (typeof made === "string") return refuse("invalid", made);
-      commands.push([UNTRACKED.watermark, setWatermark(made.watermark, made.image)]);
+      const { picture: _, ...wanted } = made.watermark;
+      commands.push([
+        UNTRACKED.watermark,
+        setWatermark(made.watermark, made.image),
+        () => {
+          const { picture: __, ...now } = watermarkOf(editor.state) ?? { picture: "" };
+          return JSON.stringify(now) === JSON.stringify(wanted);
+        },
+      ]);
     }
   }
   if (setup.properties !== undefined) {
@@ -471,17 +546,31 @@ export function pageSetup(
         return refuse("invalid", `properties ${name} is text, or null to remove it.`);
       if (typeof value === "string" && value.length > 10_000)
         return refuse("invalid", `properties ${name} is at most 10000 characters.`);
+      if (typeof value === "string" && UNWRITABLE.test(value.replace(/[\t\n\r]/g, "")))
+        return refuse("invalid", `properties ${name} has a character Word cannot hold.`);
       changes[key] = value as string | null;
     }
-    commands.push([UNTRACKED.properties, setDocumentProperties(changes)]);
+    commands.push([
+      UNTRACKED.properties,
+      setDocumentProperties(changes),
+      () => {
+        const now = documentProperties(editor.state) as Record<string, string | undefined>;
+        return Object.entries(changes).every(
+          ([key, value]) => (now[key] ?? "") === (value?.replace(/\r\n?/g, "\n").trim() ?? ""),
+        );
+      },
+    ]);
   }
   const made: string[] = [];
   const same: string[] = [];
-  for (const [what, command] of commands) {
-    // A command that refuses changes nothing: the setting is so already (or the value is one
-    // the document cannot hold, which the checks above leave little room for).
+  for (const [what, command, current] of commands) {
     if (runUntracked(context, command)) made.push(what);
-    else same.push(what);
+    else if (current()) same.push(what);
+    else
+      return refuse(
+        "invalid",
+        `The document cannot hold that value for ${what}: nothing was changed.`,
+      );
   }
   if (same.length) said.push(`Already so, not changed: ${same.join(", ")}.`);
   if (!said.length && !made.length)

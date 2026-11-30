@@ -608,12 +608,18 @@ function sectionChange(element: XmlElement | undefined, context: Context) {
   if (!element) return undefined;
   const { id, author, date } = revisionOf(element);
   const before = child(element, "sectPr");
-  return compact({
-    id,
-    author,
-    date: date ?? undefined,
-    previous: before ? section(before, context) : {},
-  });
+  const previous = before ? section(before, context) : {};
+  // Page borders that draw nothing are how Word records that there were none (43.3).
+  const borders = previous.pageBorders as Record<string, { style?: string } | string> | undefined;
+  if (
+    borders &&
+    ["top", "left", "bottom", "right"].every((side) => {
+      const style = (borders[side] as { style?: string } | undefined)?.style;
+      return !style || style === "none" || style === "nil";
+    })
+  )
+    delete previous.pageBorders;
+  return compact({ id, author, date: date ?? undefined, previous });
 }
 
 /**
