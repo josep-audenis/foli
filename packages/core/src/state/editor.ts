@@ -246,6 +246,13 @@ export interface StoryView {
    */
   rowHeights?(pos: number): Record<number, number>;
   /**
+   * The grid columns of the top-level table at `pos` fitted to their content as Word's AutoFit
+   * Contents does (42.11), in twips: each as wide as its content unwrapped, narrowed toward its
+   * widest word when the table would not fit the text width. Null when it is not drawn. What
+   * `autoFitTable("contents", widths)` takes. Optional: a view made before Phase 42 has none.
+   */
+  fitColumns?(pos: number): number[] | null;
+  /**
    * Word's Border Painter (36.5): while `pen` is given, a press near a table cell's edge draws
    * it with the pen (null: stops). `ended` is called when it stops (Escape, or a later call).
    * Optional: a view made before Phase 36 has none.

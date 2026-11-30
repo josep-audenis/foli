@@ -4243,7 +4243,7 @@ builds on Phase 29's ribbon, status bar, menus or zoom, merged and waiting for t
 | 40    | Charts and SmartArt shown          | L    | 34            |
 | 41    | Extension gallery                  | S    | —             |
 | 42    | Word parity: the gaps of 29–40     | L    | 29–40         |
-| 43    | Agent and MCP parity with the UI   | M    | 42            |
+| 43    | Agent and MCP parity with the UI   | L    | 42            |
 
 ## Phase 30 — Font, Paragraph and Layout dialogs · M → next minor
 
@@ -5594,11 +5594,27 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   export with `PageSetup.MirrorMargins` on. `mirror.test.ts`, `dialogs.test.tsx`,
   `ruler.test.tsx`, `layout.spec.ts` in three engines with axe.
 - [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
-- [ ] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
+- [x] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
-- [ ] 42.8 The language at the caret by script: the status bar and the Language dialog show the
+  Built: view: `renderDocument` hyphenates its headers', footers' and notes' content as its
+  blocks (`hyphens: auto`; Don't hyphenate stays `manual`), and takes `lang` for text with no
+  language (on `container` unless it has one; the document's default language first). Pdf:
+  `exportPdf`'s `lang` option, else the page's `navigator.language`. Core: `htmlLang` (the
+  view's `lang` for a run, moved from the view) gives HTML export `lang` on `html`, paragraphs,
+  list items and runs. Markdown has no place for it.
+- [x] 42.8 The language at the caret by script: the status bar and the Language dialog show the
   East Asian or complex-script language for such text; language names in the components'
   locale. · S
+  Built: core's `languageAt` reads the slot of the script at the caret (the letter before it,
+  after it at a paragraph's start) or of the selection's first letter (`w:eastAsia`, `w:bidi`,
+  else `w:val`, which also stands in where the script's own is not set); `scriptOf` moved from
+  the field update to `wordformat.ts`, with `textScript` (internal). The view's `lang` on a run
+  wholly East Asian or complex script is that script's tag (mixed runs keep Latin text's). The
+  status bar and the Language dialog follow `languageAt`; names in the components' locale and
+  the dialog's order by them were Phase 39's already (a German test added). The dialog still
+  takes a script's language off only by picking another of it, as the tag goes where Word
+  writes it. `languages.test.ts` (core), `blocks.test.ts` (view), `languages.test.tsx` and
+  `locale.test.tsx` (react), `proofing.spec.ts` (three engines, axe).
 - [x] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
   deletion and an insertion. · S
   Built: `moveOutlineItem` while tracking sets the `trackedMove` meta and the rebuilt transaction
@@ -5612,8 +5628,25 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   `w:move…RangeEnd` after its last, between blocks, as Word writes them; ranges between blocks
   name moves on import. Checked in Word 16: one Moved From and one Moved To, one Accept clears
   both. `outline.test.ts`, `review.test.ts`.
-- [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
-- [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
+- [x] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
+  Built: `cellBox` (`view/word/blocks.ts`): a vertical cell's blocks in a box inside it written
+  `vertical-rl` (`tbRl`, `tbRlV`, strict `rl`) or `sideways-lr` (`btLr`), as long as its text
+  up to the page's text height (then wrapped), spacing made logical (not the cell itself:
+  WebKit lays a vertical cell beside horizontal ones out wrong), placed across the cell by its
+  alignment turned as Word turns it; used by the editing view's tables, `renderDocument`'s and
+  opaque tables. A row with vertical text breaks between rows only (`breaksOf`; `keepRows`
+  through `data-foli-cant-split`); in it the arrows are the browser's. `lrTbV`/`tbLrV` stay
+  horizontal. e2e in three engines.
+- [x] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
+  Built: the view's `storyView.fitColumns(tablePos)` lays a copy of the drawn table (every
+  page's rows) out with the browsers' automatic table layout and no widths, beside it and drawn
+  nowhere: each column between its widest word and its text unwrapped, cell margins included,
+  within the text width; merged cells widen their columns only when they need more; a nested
+  table counts at its width. Read as `drawnColumns` reads a table. The ribbon passes the widths
+  to `autoFitTable("contents", widths)`, which sets the grid (the cells keep no width, as Word
+  writes them); without a view, or for a nested table, the grid stays. Against Word 16 (Arial
+  11): [727, 3295, 4472] twips vs Foli's [749, 3308, 4447] (Chromium, Firefox), [734, 3302, 4468]
+  (WebKit); [1791, 1779, 1094] vs [1812, 1793, 1116]. `tables.spec.ts` in three engines.
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
 - [ ] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
@@ -5668,26 +5701,87 @@ Kept in `limitations.md`, each with why it is not done now:
   step, has its strings in all six locales, and passes axe where it shows.
 - `pdf.spec.ts` passes; `pnpm check` green; the full e2e run in three engines recorded.
 
-## Phase 43 — Agent and MCP parity with the UI · M → agent and mcp minors
+## Phase 43 — Agent and MCP parity with the UI · L → agent and mcp minors
 
 Every change a person can make to a document in Foli's UI, an agent can make through
-`@folijs/agent` and `@folijs/mcp`, under the MCP's rules (edits tracked, the sandbox's limits).
+`@folijs/agent` and `@folijs/mcp`, under the MCP's rules (edits tracked, the sandbox's limits;
+what Word cannot track only where the host allows it, ADR-0024).
 
 **Starts from:** the agent's tools of Phase 23 (text, paragraphs, styles, tables, formatting,
 lists, pictures, headers, comments, review, fields, controls) and none of Phases 29–42's.
 
 ### Tasks
 
-- [ ] 43.1 The parity table (`docs/guides/agent-parity.md`): every user-facing capability of
+- [x] 43.1 The parity table (`docs/guides/agent-parity.md`): every user-facing capability of
   the ribbon, dialogs, galleries, ruler and menus, the tool that does it, or why none (a view
   setting such as zoom). · S
-- [ ] 43.2 and on: the tools the table finds missing, a PR each, tested, `mcp` e2e green, the
-  server's instructions and docs updated. Tasks written in after 43.1.
+  Built: 162 rows grouped by ribbon tab, Phase 42's included: 43 covered today, 99 planned
+  below under their tool and option names (32 of them behind `--untracked`), 20 not
+  applicable (views, zoom, ruler and marks shown, KeyTips, navigation, undo, PDF and print).
+  ADR-0024 (Agent edits Word cannot track): refused by default with Word's reason, allowed by
+  `SessionOptions.untracked` / `--untracked`, each listed as untracked in the answer; what Word
+  tracks as an insertion is inserted tracked, core made to track it where it refuses. The
+  guide is in the site's Guides and linked from both READMEs. Checked against `main` (2ce7c9e)
+  and Phase 42's open PRs (#406, #407, #409–#412): the tools, `UNTRACKED_TABLE_EDIT`, the
+  pinned track state, and which core commands refuse while tracking.
+- [ ] 43.2 Text and paragraph formatting, all tracked: `format_text` `underline` styles,
+  `script` (superscript, subscript), `doubleStrike`, `caps`, `smallCaps`, `hidden`, `spacing`,
+  `position` (42.6), `case` (a deletion and an insertion, as Word), `clear`, `language`,
+  `noProof`; `format_paragraph` `indentLeft`, `indentRight`, `firstLine`, `lineSpacing`
+  exactly and at least, `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`,
+  `contextualSpacing`, `suppressLineNumbers`, `noHyphenation` (42.3), `outlineLevel`, `tabs`,
+  `borders`, `shading`. `read` `formatting` shows what they set. · M
+- [ ] 43.3 `page_setup`, and the untracked option: a section's (a block's in it, or every
+  section) `margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`, `pageBorders`,
+  `removeBreak`, tracked (`w:sectPrChange`); the document's `mirrorMargins` (42.5),
+  `hyphenation`, `defaultTabStop` (42.3), `pageColor`, `watermark` (text or a picture under
+  the root) and `properties`, untracked. `SessionOptions.untracked`, `toolsFor({ untracked })`,
+  `--untracked` and `Changed.untracked` land here (ADR-0024), and `edit_table`'s refusal names
+  the option. · M
+- [ ] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
+  `table_of_figures`, `cross_reference`, `bookmark` (`--untracked`), `content_control`,
+  `column_break`, `blank_page`, `text_box`, `shape`, `equation` (UnicodeMath's linear form;
+  its converter moved to core if the view's needs no DOM), `cover_page` (and its removal);
+  `fill_control` `addItem` and `properties` (`--untracked`). Each a tracked insertion: core
+  made to track an equation and a cover page (an insertion mark), or, if too large, those
+  behind `--untracked` with the reason. · L
+- [ ] 43.5 `edit_table`: `style_options`, `borders`, `properties` (table width, alignment,
+  indent, row height and breaking, cell alignment, wrapping, margins, spacing), `text_direction`
+  (42.10), tracked; rows distributed through `properties` `rowHeight` (Distribute Rows needs
+  the heights drawn). Behind `--untracked`: `insert_columns`, `delete_columns`, `merge_cells`,
+  `split_cell`, `column_width`, `distribute_columns`, `autofit` (42.11: Contents sets Word's
+  AutoFit; the widths are fitted by Word or Foli's view, a session measures no text). · M
+- [ ] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
+  added where none, `linked` to the previous section), `differentFirstPage`, `differentOddEven`
+  (`--untracked`), `notes` options and `convertNotes` (`--untracked`); `read` `notes` shows the
+  notes' text with handles `n1`… the text tools edit; `comment` `list` (threads, authors,
+  resolved), `reply`, `edit`, `resolve`, `reopen`, `delete` (another's comment edited or
+  deleted only with `--review`). · M
+- [ ] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
+  `object` takes that name: `picture` (replace), `delete`, `math`, tracked; `alt`, `width`,
+  `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,
+  `align`, `fill`, `outline`, `gradient`, `shadow` (42.12), `adjust`, `addText`, behind
+  `--untracked`. A text box's or shape's text read and edited by the text tools, tracked. · L
+- [ ] 43.8 The rest: `move_block` (a block or a heading with its content, `to` a handle, a
+  tracked move as 42.9's); `replace_text` `everywhere`, `matchCase`, `wholeWord`; the server's
+  `compare` (`path`, `with`: 42.13's `compareDocuments`, opened as a new document); `save`
+  `format` (HTML, Markdown, plain text). · M
+- [ ] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
+  READMEs, `limitations.md` (Agent editing), the parity table's last "(43.x)" gone, an `mcp`
+  e2e scenario per new tool (`scripts/corpus/mcp-roundtrip.mjs`), changesets. · S
 
 ### Acceptance
 
 - Every row of the parity table that changes the document names a tool, tested through the
-  agent and through the MCP server.
+  agent and through the MCP server (a scenario in the `mcp` e2e run).
+- Every tool's edit is a tracked change that Word reads back as one, except what ADR-0024
+  names: refused by default with Word's reason, made only with `untracked: true` or
+  `--untracked`, and listed as untracked in the answer.
+- What Word tracks as an insertion (equations, cover pages, boxes, shapes, captions, fields,
+  tables of contents) is inserted tracked: rejecting it leaves the document as it was.
+- The tool lists (`tools.test.ts`, `code.test.ts`, `mcp-roundtrip.mjs`) and the descriptions'
+  cost (ADR-0013) updated with each task; `pnpm check` green.
+
 ## After 1.0
 
 Not a phase yet: the backlog written down on 2026-11-21, from [limitations.md](limitations.md),

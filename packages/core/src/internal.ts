@@ -43,6 +43,8 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
+// The `lang` a run's text is in, for the view's DOM (42.8).
+export { htmlLang } from "./state/wordformat.js";
 
 // Numbers as a chart shows them (Phase 40): chart categories read, axis and data labels drawn.
 export { formatChartNumber } from "./v3/chartnumbers.js";

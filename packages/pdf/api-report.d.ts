@@ -44,6 +44,12 @@ export interface ExportPdfOptions {
     /** How tracked changes print: `markup` (default), `simple` or `final` (as if accepted). */
     review?: ReviewView | undefined;
     /**
+     * The language (`en-US`) of text the document gives none (no `w:lang` in its defaults, styles
+     * or runs, as `createDocument`'s), which Chromium hyphenates in (Layout ▸ Hyphenation): the
+     * page's `navigator.language` when left out. The document's default language comes first.
+     */
+    lang?: string | undefined;
+    /**
      * CSS added to the page before the document is laid out: `@font-face` rules for fonts the
      * machine does not have, their `src` as `data:` URLs (the page loads nothing from the network).
      * Each face declared is loaded first.
@@ -81,6 +87,7 @@ export interface RenderInput {
     images: Record<string, string | null>;
     review: ReviewView;
     styles: string;
+    lang: string | undefined;
 }
 /** What the page's renderer gives back. */
 export interface Rendered {

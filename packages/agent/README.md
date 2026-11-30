@@ -298,3 +298,5 @@ if (result.ok)
 Unstable: the API may change in any 0.x release. What is not there yet, and what rejecting the
 agent's changes does not bring back exactly:
 [limitations](https://github.com/josep-audenis/foli/blob/main/docs/limitations.md#agent-editing-folijsagent).
+Which change a person makes in Foli's UI each tool makes, and which are still to come:
+[agent parity](https://github.com/josep-audenis/foli/blob/main/docs/guides/agent-parity.md).

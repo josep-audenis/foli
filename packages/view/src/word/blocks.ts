@@ -16,6 +16,7 @@ import {
 import {
   CUSTOM_TYPE,
   foreignTextOf,
+  htmlLang,
   type ListMarker,
   type ParagraphFormat,
   Resolver,
@@ -866,7 +867,7 @@ export function lineHeight(paragraph: ParagraphFormat, run: RunFormat, ratio: nu
  * Run formatting as inline CSS on `element`.
  * @internal
  */
-export function styleRun(element: HTMLElement, run: RunFormat, line: string): void {
+export function styleRun(element: HTMLElement, run: RunFormat, line: string, text?: string): void {
   const { style } = element;
   style.fontFamily = fontStack(latin(run));
   style.fontSize = `${run.size / 2}pt`;
@@ -908,7 +909,7 @@ export function styleRun(element: HTMLElement, run: RunFormat, line: string): vo
     style.lineHeight = line;
   }
   if (run.hidden) style.display = "none";
-  styleLanguage(element, run);
+  styleLanguage(element, run, text);
 }
 
 /**
@@ -931,25 +932,17 @@ export function hyphenate(element: HTMLElement, on: boolean): void {
  * The language of `element`'s text (`lang`, 38.1), so the browser spell-checks and hyphenates
  * it and a screen reader speaks it in it, and `spellcheck="false"` for text not checked. A
  * paragraph takes its style's, not its mark's: the pilcrow's alone are Word's paragraph mark's.
+ * A run's `text` wholly East Asian or complex script takes that script's language (42.8,
+ * `htmlLang`): the editor judges each piece of a run (cut at decorations), `renderBlocks` the
+ * whole run, so the two can differ on a mixed run.
  * @internal
  */
-export function styleLanguage(element: HTMLElement, run: RunFormat): void {
-  const lang = domLanguage(run);
+export function styleLanguage(element: HTMLElement, run: RunFormat, text?: string): void {
+  const lang = htmlLang(run.lang, text);
   if (lang) element.lang = lang;
   else element.removeAttribute("lang");
   if (run.noProof) element.setAttribute("spellcheck", "false");
   else element.removeAttribute("spellcheck");
-}
-
-/**
- * The language a run's text is in for the DOM's `lang`: its `w:lang` for Latin text, when it
- * is a BCP 47 tag (not `x-none` or an older file's hexadecimal LCID).
- * shortcut: East Asian and complex-script text take the Latin language too (Foli models no
- * right-to-left runs and picks no script per character); use `eastAsia`/`bidi` when it does.
- */
-function domLanguage(run: RunFormat): string | undefined {
-  const tag = run.lang.value;
-  return tag && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(tag) ? tag : undefined;
 }
 
 /**
@@ -1527,7 +1520,7 @@ function renderInline(
     } else continue;
     const run = resolver.run(paragraphRun, marks);
     let element: HTMLElement = doc.createElement("span");
-    styleRun(element, run, lineHeight(paragraph, run, ratio(fontStack(latin(run)))));
+    styleRun(element, run, lineHeight(paragraph, run, ratio(fontStack(latin(run)))), text);
     if (drawn) {
       element.dataset.foliCustom = node.type;
       element.append(drawn);
@@ -1603,7 +1596,8 @@ export function opaqueBlock(
     element.append(
       modelTable(node, resolver, doc, ratio, image, geometry, codes, notes, review, markerOf),
     );
-  else if (xml?.localName === "tbl") element.append(opaqueTable(xml, resolver, doc, ratio));
+  else if (xml?.localName === "tbl")
+    element.append(opaqueTable(xml, resolver, doc, ratio, geometry.textHeight));
   else if (xml) {
     const paragraphs = outermost(xml, PARAGRAPHS);
     let above = 0;
@@ -1681,7 +1675,12 @@ function opaqueParagraph(
     const text = opaqueText(r);
     const formatted = resolver.run(run, runMarks(child(r, "rPr")));
     const span = doc.createElement("span");
-    styleRun(span, formatted, lineHeight(paragraph, formatted, ratio(fontStack(latin(formatted)))));
+    styleRun(
+      span,
+      formatted,
+      lineHeight(paragraph, formatted, ratio(fontStack(latin(formatted)))),
+      text,
+    );
     span.textContent = text;
     element.append(span);
   }
@@ -1716,6 +1715,17 @@ function runMarks(rPr: Element | undefined): MarkJSON[] {
   if (size > 0) marks.push({ type: "fontSize", attrs: { value: size } });
   const highlight = childValue(rPr, "highlight");
   if (highlight) marks.push({ type: "highlight", attrs: { value: highlight } });
+  // Each script's language, for the run's `lang` (42.8).
+  const lang: Record<string, string> = {};
+  for (const [slot, attribute] of [
+    ["value", "val"],
+    ["eastAsia", "eastAsia"],
+    ["bidi", "bidi"],
+  ] as const) {
+    const tag = childValue(rPr, "lang", attribute);
+    if (tag) lang[slot] = tag;
+  }
+  if (Object.keys(lang).length) marks.push({ type: "lang", attrs: lang });
   return marks;
 }
 
@@ -1750,6 +1760,8 @@ function opaqueTable(
   resolver: Resolver,
   doc: Document,
   ratio: (family: string) => number,
+  /** The page's text height (px): how long a vertical cell's text may be. */
+  length: number,
 ): HTMLElement {
   const table = doc.createElement("table");
   const { style } = table;
@@ -1815,10 +1827,12 @@ function opaqueTable(
         row.append(cell);
         continue;
       }
+      const box = cellBox(cell, childValue(tcPr, "textDirection"), "top", length, doc);
+      if (box !== cell) row.dataset.foliCantSplit = "";
       let above = 0;
       for (const p of outermost(tc, CELL_CONTENT)) {
         if (p.localName === "tbl") {
-          cell.append(opaqueTable(p, resolver, doc, ratio));
+          box.append(opaqueTable(p, resolver, doc, ratio, length));
           above = 0;
           continue;
         }
@@ -1826,8 +1840,9 @@ function opaqueTable(
         const rendered = opaqueParagraph(p, resolver, doc, ratio, above);
         rendered.element.style.marginBottom = `${rendered.after}px`;
         above = rendered.after;
-        cell.append(rendered.element);
+        box.append(rendered.element);
       }
+      spaceVertically(box);
       row.append(cell);
     }
     body.append(row);
@@ -1883,6 +1898,87 @@ export function diagonalStyle(style: CSSStyleDeclaration, diagonals: string): vo
   style.backgroundSize = "100% 100%";
   style.setProperty("print-color-adjust", "exact");
   style.setProperty("-webkit-print-color-adjust", "exact");
+}
+
+/**
+ * Word's vertical cell text directions (`w:textDirection`, transitional and strict names) as
+ * CSS writing modes. The others are drawn horizontal: `lrTb`, and `lrTbV`/`tbLrV` (East Asian
+ * text rotated, which Word's dialog does not set).
+ */
+const WRITING_MODES = new Map<string, "vertical-rl" | "sideways-lr">([
+  ["tbRl", "vertical-rl"],
+  ["tbRlV", "vertical-rl"],
+  ["rl", "vertical-rl"],
+  ["rlV", "vertical-rl"],
+  ["btLr", "sideways-lr"],
+  ["lr", "sideways-lr"],
+]);
+
+/** A cell's text direction as the writing mode it is drawn in; undefined for horizontal. @internal */
+export const writingMode = (direction: unknown) =>
+  typeof direction === "string" ? WRITING_MODES.get(direction) : undefined;
+
+/**
+ * Marks a vertical cell's box (`cellBox`).
+ * @internal
+ */
+export const VERTICAL_ATTR = "data-foli-vertical";
+
+/**
+ * Where a cell's blocks go: `td` itself, or for vertical text (42.10) a box in it written top to
+ * bottom (`tbRl`) or bottom to top (`btLr`), as long as its text so the row grows to it as
+ * Word's does, up to `length` (px: the page's text height, where Word wraps it into more lines).
+ * Not on the cell: WebKit lays a vertical cell out wrong beside horizontal ones.
+ * @internal
+ */
+export function cellBox(
+  td: HTMLElement,
+  direction: unknown,
+  verticalAlign: string,
+  length: number,
+  doc: Document,
+): HTMLElement {
+  const mode = writingMode(direction);
+  if (!mode) return td;
+  const box = doc.createElement("div");
+  box.setAttribute(VERTICAL_ATTR, "");
+  const s = box.style;
+  s.writingMode = "vertical-rl";
+  s.writingMode = mode;
+  // shortcut: an engine without `sideways-lr` (Chromium before 132) turns the box instead.
+  if (s.writingMode !== mode) s.transform = "rotate(180deg)";
+  s.inlineSize = "max-content";
+  // The row no taller than the page's text: the cell's padding and borders (2px) in it too.
+  const padding =
+    (Number.parseFloat(td.style.paddingTop) || 0) +
+    (Number.parseFloat(td.style.paddingBottom) || 0);
+  s.maxInlineSize = `${Math.max(length - padding - 2, 0)}px`;
+  // The cell's alignment turns with its text: top is the right edge for tbRl, the left for btLr.
+  const top = mode === "vertical-rl" ? "marginLeft" : "marginRight";
+  const bottom = mode === "vertical-rl" ? "marginRight" : "marginLeft";
+  if (verticalAlign === "center" || verticalAlign === "middle") s.margin = "0 auto";
+  else s[verticalAlign === "bottom" ? bottom : top] = "auto";
+  // Its lines start at the top (tbRl) or the bottom (btLr) of a row taller than they are.
+  td.style.verticalAlign = mode === "vertical-rl" ? "top" : "bottom";
+  td.append(box);
+  return box;
+}
+
+/**
+ * A vertical cell box's blocks (`cellBox`) spaced before and after along its lines' columns:
+ * their top and bottom margins made logical (the same in horizontal text). Others: nothing.
+ * @internal
+ */
+export function spaceVertically(box: HTMLElement): void {
+  if (!box.hasAttribute(VERTICAL_ATTR)) return;
+  for (const block of box.children) {
+    const s = (block as HTMLElement).style;
+    if (!s || (!s.marginTop && !s.marginBottom)) continue;
+    const [before, after] = [s.marginTop, s.marginBottom];
+    s.marginTop = s.marginBottom = "";
+    s.marginBlockStart = before;
+    s.marginBlockEnd = after;
+  }
 }
 
 /**
@@ -1962,12 +2058,21 @@ function modelTable(
       if (diagonals) diagonalStyle(cell.style, diagonals);
       row.append(cell);
       if (cellAttrs.vMerge === "continue") return;
+      const box = cellBox(
+        cell,
+        cellAttrs.textDirection,
+        format.verticalAlign,
+        geometry.textHeight,
+        doc,
+      );
+      // A row of vertical text is not split across pages (`keepRows`).
+      if (box !== cell) row.dataset.foliCantSplit = "";
       let above = 0;
       const blocks = cellNode.content ?? [];
       const displays = fieldDisplay(blocks.map(inlineTypes), codes);
       for (const [b, block] of blocks.entries()) {
         if (block.type === "table") {
-          cell.append(
+          box.append(
             modelTable(
               block,
               resolver,
@@ -1985,7 +2090,7 @@ function modelTable(
           continue;
         }
         if (block.type !== "paragraph") {
-          cell.append(
+          box.append(
             opaqueBlock(
               block,
               0,
@@ -2024,8 +2129,9 @@ function modelTable(
         // Word counts the space after a cell's last paragraph in the row's height too.
         above = paragraph.spacing.after * PX_PER_TWIP;
         element.style.marginBottom = `${above}px`;
-        cell.append(element);
+        box.append(element);
       }
+      spaceVertically(box);
     });
     body.append(row);
   });
