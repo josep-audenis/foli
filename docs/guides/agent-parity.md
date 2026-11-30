@@ -95,7 +95,7 @@ below; they have no rows of their own. Phase 42's capabilities are marked (42.x)
 | Text            | Update fields (F9)                                                                                        | `updateFields`                     | `update_fields` (and merge fields' `data`)                                                  |
 | Text            | Toggle field codes (Alt+F9)                                                                               | `toggleFieldCodes`                 | Not applicable: view only                                                                   |
 | Symbols         | Equation: gallery, linear input                                                                           | `insertEquation`                   | `insert` `equation` (`math`, linear form) (43.4)                                            |
-| Symbols         | Edit an equation                                                                                          | `setEquation`                      | `object` `math` (43.7)                                                                      |
+| Symbols         | Edit an equation                                                                                          | `setEquation`                      | `object` `math` (after 43.4)                                                                |
 | Symbols         | Symbol, special characters                                                                                | `insertSymbol`                     | `replace_text`, `insert_paragraphs` (Unicode text)                                          |
 | Keyboard        | Line break (Shift+Enter), text wrapping break                                                             | `insertHardBreak`                  | `↵` in the text                                                                             |
 | Keyboard        | Tab character                                                                                             | `insertTab`                        | A tab in the text                                                                           |
@@ -207,27 +207,27 @@ Insert, Home and the objects' table.
 ## Pictures, shapes, text boxes and charts
 
 Picture Format, Shape Format, the Format tab of charts and SmartArt, the Layout Options button and
-the Layout dialog. `object` names an object as `read` will show it (43.7).
+the Layout dialog. `object` names an object as `read` shows it: `[picture o3: Logo]`.
 
-| Area         | What a person does                                                           | Core command                         | Agent tool / MCP tool (option)                                                      |
-| ------------ | ---------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
-| Picture      | Change picture                                                               | `insertPicture`                      | `object` `picture` (`path`) (43.7)                                                  |
-| Objects      | Delete a picture, shape or text box                                          | (delete)                             | `object` `delete` (43.7)                                                            |
-| Picture      | Alt text, decorative                                                         | `setPictureAlt`                      | At insertion: `insert` `picture` `alt`; later: `object` `alt` (43.7, `--untracked`) |
-| Objects      | Size: height, width, scale (dialog, handles)                                 | `setObjectSize`, `setPictureSize`    | `object` `width`, `height` (43.7, `--untracked`)                                    |
-| Picture      | Crop                                                                         | `setPictureCrop`                     | `object` `crop` (43.7, `--untracked`)                                               |
-| Objects      | Rotate                                                                       | `setPictureRotation`                 | `object` `rotation` (43.7, `--untracked`)                                           |
-| Arrange      | Position: presets, More Layout Options, drag, arrow keys                     | `setObjectPosition`, `moveObject`    | `object` `position` (43.7, `--untracked`)                                           |
-| Arrange      | Wrap text: in line, square, tight, through, top and bottom, behind, in front | `setObjectWrap`                      | `object` `wrap` (43.7, `--untracked`)                                               |
-| Arrange      | Move with text, fix position on page                                         | `setObjectMovesWithText`             | `object` `movesWithText` (43.7, `--untracked`)                                      |
-| Arrange      | Distance from text (Layout dialog)                                           | `setObjectFloat`                     | `object` `distance` (43.7, `--untracked`)                                           |
-| Arrange      | Bring forward, to front; send backward, to back                              | `setObjectOrder`                     | `object` `order` (43.7, `--untracked`)                                              |
-| Arrange      | Align left, center, right, top, middle, bottom                               | `alignObject`                        | `object` `align` (43.7, `--untracked`)                                              |
-| Shape Styles | Shape styles, fill, outline color, weight, dashes, arrows                    | `setShapeLook`                       | `object` `fill`, `outline` (43.7, `--untracked`)                                    |
-| Shape Styles | Gradient fill, shadow (42.12)                                                | `setShapeLook({ gradient, shadow })` | `object` `gradient`, `shadow` (43.7, `--untracked`)                                 |
-| Shape        | Adjust handles                                                               | `setShapeAdjust`                     | `object` `adjust` (43.7, `--untracked`)                                             |
-| Shape        | Add text to a shape                                                          | `addShapeText`                       | `object` `addText` (43.7, `--untracked`)                                            |
-| Text box     | Type in a text box or a shape                                                | the box's story                      | `read` shows the box's blocks, then the text tools on them (43.7)                   |
+| Area         | What a person does                                                           | Core command                           | Agent tool / MCP tool (option)                                                 |
+| ------------ | ---------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
+| Picture      | Change picture                                                               | `insertPicture`                        | `object` `picture` (`path`)                                                    |
+| Objects      | Delete a picture, shape or text box                                          | (delete)                               | `object` `delete`                                                              |
+| Picture      | Alt text, decorative                                                         | `setPictureAlt`                        | At insertion: `insert` `picture` `alt`; later: `object` `alt` (`--untracked`)  |
+| Objects      | Size: height, width, scale (dialog, handles)                                 | `setObjectSize`, `setPictureSize`      | `object` `width`, `height` (`--untracked`)                                     |
+| Picture      | Crop                                                                         | `setPictureCrop`                       | `object` `crop` (`--untracked`)                                                |
+| Objects      | Rotate                                                                       | `setPictureRotation`                   | `object` `rotation` (`--untracked`)                                            |
+| Arrange      | Position: presets, More Layout Options, drag, arrow keys                     | `setObjectPosition`, `setObjectLayout` | `object` `position`: a preset or `{ x, y }` (`--untracked`)                    |
+| Arrange      | Wrap text: in line, square, tight, through, top and bottom, behind, in front | `setObjectWrap`                        | `object` `wrap` (`--untracked`)                                                |
+| Arrange      | Move with text, fix position on page                                         | `setObjectMovesWithText`               | `object` `movesWithText` (`--untracked`)                                       |
+| Arrange      | Distance from text (Layout dialog)                                           | `setObjectLayout`                      | `object` `distance` (`--untracked`)                                            |
+| Arrange      | Bring forward, to front; send backward, to back                              | `setObjectOrder`                       | `object` `order` (`--untracked`)                                               |
+| Arrange      | Align left, center, right, top, middle, bottom                               | `alignObject`                          | `object` `align` (`--untracked`)                                               |
+| Shape Styles | Shape styles, fill, outline color, weight, dashes, arrows                    | `setShapeLook`                         | `object` `fill`, `outline` (`--untracked`; arrows: not yet)                    |
+| Shape Styles | Gradient fill, shadow (42.12)                                                | `setShapeLook({ gradient, shadow })`   | `object` `gradient`, `shadow` (`--untracked`)                                  |
+| Shape        | Adjust handles                                                               | `setShapeAdjust`                       | `object` `adjust` (`--untracked`)                                              |
+| Shape        | Add text to a shape                                                          | `addShapeText`                         | `object` `addText` (`--untracked`)                                             |
+| Text box     | Type in a text box or a shape                                                | the box's story                        | `read` shows the box's blocks (`t1`…) after the body; the text tools edit them |
 
 ## File
 

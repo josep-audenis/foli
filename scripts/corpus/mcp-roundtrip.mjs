@@ -60,6 +60,7 @@ const TOOLS = [
   "format_paragraph",
   "insert",
   "page_setup",
+  "object",
   "save",
   "close",
   "list_documents",
@@ -590,7 +591,97 @@ async function main() {
   check(!stderr.trim(), `the server wrote to stderr:\n${stderr}`);
   await codeMode();
   await pageSetup();
+  await objects();
   await tableLayout();
+}
+
+/**
+ * Objects (43.7): read names them; a text box's text is edited tracked, an equation deleted
+ * tracked, a picture sized and wrapped only with `--untracked`; all read back from the saved
+ * files.
+ */
+async function objects() {
+  for (const [file, name] of [
+    ["07-picture-report", "07-objects"],
+    ["11-text-box-flyer", "11-objects"],
+    ["13-equations", "13-objects"],
+  ])
+    copyFileSync(join(corpus, `${file}.docx`), join(work, `${name}.docx`));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, "--root", work, "--author", AUTHOR, "--untracked"],
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+  await client.connect(transport);
+  const call = async (tool, args = {}) => {
+    const result = await client.callTool({ name: tool, arguments: args });
+    return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+  };
+  const back = async (name) => {
+    check(!(await call("save", {})).refused, `${name}: saved`);
+    await call("close", {});
+    const { document } = await importDocx(
+      new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))),
+    );
+    return { doc: createEditor({ document }).state.doc, document };
+  };
+  const changes = (doc) => {
+    const kinds = [];
+    doc.descendants((node) => {
+      for (const mark of node.marks)
+        if (mark.type.name === "insertion" || mark.type.name === "deletion")
+          kinds.push(`${mark.type.name} ${node.type.name}`);
+    });
+    return kinds;
+  };
+  try {
+    await call("open", { path: "07-objects.docx" });
+    check((await call("read")).text.includes("[picture o1: Bar chart"), "07: read names o1");
+    const sized = await call("object", { handle: "o1", width: 120, wrap: "square" });
+    check(
+      !sized.refused && /Untracked.*the size of o1, the wrapping of o1/.test(sized.text),
+      `07: object said ${sized.text}`,
+    );
+    let picture = null;
+    (await back("07-objects")).doc.descendants((node) => {
+      if (node.type.name === "picture" && !picture) picture = node;
+    });
+    check(
+      picture?.attrs.width === 120 * 12_700 && picture?.attrs.float?.wrap === "square",
+      `07: the picture's size and wrapping read back: ${picture?.attrs.width}`,
+    );
+
+    await call("open", { path: "11-objects.docx" });
+    check(/\ntext box o1:\n\[t1\] /.test((await call("read")).text), "11: a text box's text read");
+    check(
+      !(await call("replace_text", { handle: "t1", find: "Programme", replacement: "Plan" }))
+        .refused,
+      "11: a text box's text replaced",
+    );
+    // The change is in the text box's story, not the body.
+    const eleven = await back("11-objects");
+    const story = JSON.stringify(eleven.document.stories);
+    check(
+      changes(eleven.doc).length === 0 &&
+        story.includes('"text":"Plan"') &&
+        story.includes('"insertion"'),
+      "11: the text box's tracked change read back",
+    );
+
+    await call("open", { path: "13-objects.docx" });
+    check(!(await call("object", { handle: "o11", delete: true })).refused, "13: deleted");
+    const thirteen = changes((await back("13-objects")).doc);
+    check(
+      thirteen.join() === "deletion equation",
+      `13: the equation's deletion read back: ${thirteen}`,
+    );
+    console.log("objects: read named, sized untracked, text box and equation tracked, saved");
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close();
+  }
 }
 
 try {

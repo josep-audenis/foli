@@ -352,7 +352,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   note, a comment or another box (Word allows none of these three). Theme colors of a box's fill
   and line are read as plain colors (the file's theme link stays while unchanged). A changed box
   loses its VML copy for Word 2007, and a VML-only box that changed is written as DrawingML.
-  The agent reads a box's paragraph without the box's text.
+  The agent reads a body's box's text after the body (43.7); a header's box's text it does not
+  read.
 - Shapes (Phase 34, ADR-0017) are read from Word's DrawingML (`wps:wsp`) with their geometry,
   turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as plain colors and
   widths. A shape's outer shadow (42.12: `a:outerShdw` in its own `a:effectLst`, or without one
@@ -404,8 +405,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   Insert ▸ Shapes (34.3) offers the shapes Foli draws (Word's
   gallery has more), named in English whatever the toolbar's language, and puts a shape in the
   body only (shortcut, as text boxes), anchored at the start of the paragraph pressed; drawn from
-  a paragraph's second page, its offset counts from the paragraph's first. The agent reads a shape's
-  paragraph without its text.
+  a paragraph's second page, its offset counts from the paragraph's first. The agent reads a body's
+  shape's text after the body (43.7), not a header's.
 - A picture whose resource is a web `url` is fetched by the view as soon as it is shown (with
   no referrer) unless the app's `resource` resolver returns `null` for it: for JSON documents
   from untrusted sources, resolve or block such URLs.
@@ -676,6 +677,15 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
   one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
   show it: a reviewer undoes it by hand.
+- Objects (43.7): only the body's pictures, text boxes, shapes, charts, SmartArt and equations
+  have handles (`o1`…); a header's or footer's show without one and `object` does not reach
+  them, nor text boxes inside a text box. `object` does not edit an equation (`math` waits for
+  the linear form's converter in core, 43.4), set a title, a line's arrows, a Shape Styles
+  preset (fill and outline set the same) or a custom gradient (Word's light and dark variations
+  of the fill only); a shadow is Word's Offset kind (black at 40%), its blur, distance,
+  direction and color given. Change Picture keeps the old width and layout, its height from the
+  new image's proportions. Placing an object in line with text as floating puts it at its
+  paragraph's top left (the UI keeps it where it is drawn; a session draws nothing).
 - Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
   strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
   highlight, character spacing, position, language, do-not-check and links, on a paragraph or
@@ -714,7 +724,7 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - A paragraph whose mark is deleted as a tracked change but that keeps text is read as its own
   block; Word's final view shows it joined with the next paragraph.
 - Text is matched with its capitals and spaces as read; what stands in brackets in a read
-  (`[picture]`, `[note]`, `[page break]`, `[empty: …]`) cannot be part of a match, and text is
+  (`[picture o1]`, `[note]`, `[page break]`, `[empty: …]`) cannot be part of a match, and text is
   not matched across it.
 - A new paragraph has no formatting of its own beyond what the paragraph next to it has or the
   style named gives: no bold or links from its text.

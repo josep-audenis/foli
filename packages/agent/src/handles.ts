@@ -22,6 +22,9 @@ export class Handles {
   /** Shared by the stories of a kind: no handle is given twice among them. */
   readonly #counter: { n: number };
   readonly #mine = new Set<string>();
+  /** Objects' handles (`o1`…, 43.7): an inline node's, the body's only. */
+  readonly #objects = new Set<string>();
+  readonly #story: boolean;
 
   /**
    * `prefix`: the body's blocks are `b1`…, a header's `h1`…, a footer's `f1`… (23.7); `counter`
@@ -40,6 +43,7 @@ export class Handles {
     this.#editor = editor;
     this.#prefix = prefix;
     this.#counter = counter;
+    this.#story = !!story;
     let last = editor.state.doc;
     const mappingOf = (tr: Transaction): Mappable & { maps: readonly unknown[] } =>
       story
@@ -85,6 +89,25 @@ export class Handles {
   }
 
   /**
+   * The handle of the picture, shape, text box, chart or equation `node` at `pos` (43.7): `o1`…,
+   * kept as a block's is, by the position after it. In a story: none (null).
+   */
+  object(pos: number, node: Node): string | null {
+    if (this.#story) return null;
+    const end = pos + node.nodeSize;
+    this.#byEnd ??= new Map([...this.#ends].map(([handle, at]) => [at, handle]));
+    let handle = this.#byEnd.get(end);
+    if (!handle) {
+      handle = `o${this.#objects.size + 1}`;
+      this.#mine.add(handle);
+      this.#objects.add(handle);
+      this.#ends.set(handle, end);
+      this.#byEnd.set(end, handle);
+    }
+    return handle;
+  }
+
+  /**
    * Where every handle is now, to put back with `restore` once the document is again as it
    * is now. Handles issued in between stay issued, and name nothing: none is given twice.
    */
@@ -109,6 +132,8 @@ export class Handles {
     const doc = this.#editor.state.doc;
     if (end === undefined || end > doc.content.size) return null;
     const node = doc.resolve(end).nodeBefore;
-    return node?.isBlock ? { pos: end - node.nodeSize, node } : null;
+    return node && node.isBlock !== this.#objects.has(handle)
+      ? { pos: end - node.nodeSize, node }
+      : null;
   }
 }

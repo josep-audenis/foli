@@ -11,6 +11,7 @@ import {
   insertShape,
   setShapeAdjust,
   setShapeLook,
+  shapeAdjustNames,
 } from "./shapes.js";
 import { StoryStep, wordContext } from "./word.js";
 import { copiedDefinitions, fitPaste } from "./wordclip.js";
@@ -47,6 +48,17 @@ function shaped(): FoliDocument {
 }
 
 describe("shapes (schema 11)", () => {
+  it("sets an adjust value with the preset's others at their defaults (Word wants all)", () => {
+    const editor = createEditor({ document: shaped() });
+    let pos = -1;
+    editor.state.doc.descendants((node, at) => {
+      if (node.attrs.geometry === "rightArrow") pos = at;
+    });
+    expect(editor.run(setShapeAdjust(pos, { adj1: 30_000 }))).toBe(true);
+    expect(editor.state.doc.nodeAt(pos)?.attrs.adjust).toEqual({ adj1: 30_000, adj2: 50_000 });
+    expect(editor.run(setShapeAdjust(pos, { adj: 1 }))).toBe(false);
+  });
+
   it("needs schema 11 for a shape, and refuses one in an earlier schema", () => {
     expect(parseDocument(shaped()).schemaVersion).toBe(11);
     expect(() => parseDocument({ ...shaped(), schemaVersion: 10 })).toThrow(
@@ -266,6 +278,11 @@ describe("shapes (schema 11)", () => {
     expect(editor.run(setShapeAdjust(pos, { adj: 40_000.4 }))).toBe(true);
     expect(attrs().adjust).toEqual({ adj: 40_000 });
     expect(editor.run(setShapeAdjust(pos, { adj: 40_000 }))).toBe(false);
+    // A name its geometry does not take: Word could not open the file.
+    expect(shapeAdjustNames(editor.state.doc.nodeAt(pos) as never)).toContain("adj");
+    expect(editor.run(setShapeAdjust(pos, { adj1: 5 }))).toBe(false);
+    expect(editor.run(setShapeAdjust(pos, { zzz: 5 }))).toBe(false);
+    expect(attrs().adjust).toEqual({ adj: 40_000 });
     expect(editor.run(addShapeText(pos))).toBe(true);
     const story = String(attrs().story);
     expect(editor.getDocument().stories?.[story]?.kind).toBe("textBox");
