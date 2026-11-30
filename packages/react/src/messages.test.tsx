@@ -193,7 +193,8 @@ describe("the toolbar's messages", () => {
       "⟦Layout⟧",
       "⟦Review⟧",
     ]);
-  });
+    // Opens every menu and dialog: seconds under the pre-push load.
+  }, 20_000);
 
   it("lists every built-in item's name, menu entry and color, and nothing twice", () => {
     const editor = createEditor({ document: doc });
