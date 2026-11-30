@@ -175,7 +175,7 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
-export { htmlLang } from "./state/wordformat.js";
+export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 export { checkProperties, outerShadowOf } from "./v3/document.js";
@@ -4165,6 +4165,11 @@ export declare function languageScript(tag: string): "value" | "eastAsia" | "bid
  * script if a screen reader or spell-checker needs it.
  */
 export declare function htmlLang(lang: RunFormat["lang"], text?: string): string | null;
+/**
+ * A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`); the agent checks its argument with it,
+ * through `@folijs/core/internal`.
+ */
+export declare const LANGUAGE_TAG: RegExp;
 /**
  * Marks the selected text (or the text typed next) as written in `tag`: Word's Set Proofing
  * Language. The tag goes where Word writes it for its script (`w:val` for Latin text,

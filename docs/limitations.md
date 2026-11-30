@@ -318,10 +318,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   drawing is stretched to its box, where Word lays it out anew. Its text is wrapped as Foli
   measures it (justified text is drawn left-aligned, a bullet sits before the text rather than at
   Word's hanging indent, in the shape's font), 20 000 characters at most per graphic; without alt
-  text it is named for screen readers by its shapes' words. A line holding an
-  inline chart (with text or a space) is about 2 pt taller than Word's (its half-leading below
-  the chart, as for an inline picture): in the corpus's 14, four rows of charts push the page
-  break's paragraph to a page of its own. Word 2016's newer charts (waterfall, treemap…,
+  text it is named for screen readers by its shapes' words. Word 2016's newer charts (waterfall, treemap…,
   `cx:chart` in `mc:AlternateContent`) and a chart or diagram whose part cannot be read stay
   opaque. A graphic refers to its parts: it is exported with its original package only. A copy
   pasted in its document gets copies of its parts; pasted from another document, from a header,
@@ -446,9 +443,21 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - Pictures are inserted, and resized by dragging, no wider than the last section's text, not
   the caret's section or table cell.
 - In the editing view a line holding only a picture is measured from its span's box, not the
-  image: such a line can end a page a little early. `renderDocument` measures text lines only: a
-  paragraph holding only a picture moves to the next page whole, and a page break may fall
-  inside a picture standing between text lines.
+  image: such a line can end a page a little early. `renderDocument` measures a line by its text
+  and its pictures (42.14).
+- A line holding an inline picture, chart or SmartArt graphic is as tall as Word's (42.14), within
+  about 0.4 pt beside text (the browser rounds the font's descent to a whole pixel). Beside text
+  the picture sits the strut's leading below the baseline (half of Multiple's extra, or of At
+  least's), so the text is that much higher on it than in Word's. Whether a line holds text is
+  read from the layout where pages are laid out (`renderDocument`, the editing view's pages);
+  elsewhere (a header, a footer, a text box) from the paragraph's stretch between line breaks,
+  where deleted text in the final view, hidden text and shown field codes count as text whatever
+  is shown. Exactly cuts the picture off at its line's top; selected, its outline is cut there
+  too. Only the top and bottom of a drawing's effect extent are read, not its sides. With At
+  least (or Multiple) beside text, the text sits half the extra leading above the picture's foot
+  (a CSS limit: Word puts the baseline at the foot). A paragraph measured at more than one width
+  (columns of unequal widths) keeps its pictures' alignment from the last width measured; near a
+  floating picture, a line's height changed by that alignment can move where lines break.
 - Pages settle after an edit near a floating picture (checked with one split across two
   pages); a block that might move back and forth between two pages beside a float is not
   tested.
@@ -665,19 +674,25 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
   one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
   show it: a reviewer undoes it by hand.
-- Text formatting (23.4): bold, italic, underline, strike, font, size, color, highlight and
-  links, on a paragraph or text in it; not superscript or subscript (core has no command for them
-  yet). `read({ formatting: true })` shows a run's own formatting,
-  not what its style gives; underline is on or off (Word's other underline styles are kept, not
-  set); highlight is one of Word's named colors.
-- Paragraph formatting (23.5): alignment, line spacing as a multiple, space before and after,
-  indentation by half-inch steps (a list level in a list) and bullet or numbered lists of
-  Word's default kinds. Exact line spacing, right and first-line indents, borders, tabs and
-  other list formats are not offered. A paragraph's own properties are what
-  `read({ formatting: true })` shows, not its style's (exact line spacing and right indents are
-  not shown). Numbering paragraphs already in two numbered lists leaves two lists; table cells
-  are apart, each its own list. A paragraph in a locked content control is refused, and so is
-  the call. Left and right are Word's `left` and `right` (not checked in right-to-left text).
+- Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
+  strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
+  highlight, character spacing, position, language, do-not-check and links, on a paragraph or
+  text in it; Change Case (a tracked deletion and insertion, as Word) and Ctrl+Space's clearing.
+  Not the underline's own color, text effects (outline, shadow, emboss), shading of text or
+  Clear All Formatting (which also takes the paragraph style off: `set_style` does that).
+  `read({ formatting: true })` shows a run's own formatting, not what its style gives;
+  highlight is one of Word's named colors. `case` and `link` go in separate calls.
+- Paragraph formatting (23.5, 43.2): alignment, line spacing as a multiple, exactly or at
+  least, space before and after, indents (half-inch steps, a list level in a list, or left,
+  right and first line or hanging in points), bullet or numbered lists of Word's default kinds,
+  the Line and Page Breaks switches, outline level, tab stops, borders and shading. Borders
+  set the sides given in one line (the others none: a paragraph's own bar border goes too);
+  shading is a solid fill, not a pattern; more than 64 tab stops in a paragraph (Word's limit)
+  are refused; other list formats are not offered. A paragraph's own properties are what
+  `read({ formatting: true })` shows, not its style's. Numbering
+  paragraphs already in two numbered lists leaves two lists; table cells are apart, each its
+  own list. A paragraph in a locked content control is refused, and so is the call. Left and
+  right are Word's `left` and `right` (not checked in right-to-left text).
 - Inserting (23.6): a picture or a horizontal line goes in a paragraph of its own; a page or
   section break at a paragraph's end or start (a section break in the body only, and the
   paragraph splits there as in Word); a footnote or endnote at a paragraph's end or after text in

@@ -76,8 +76,8 @@ with a handle (`[b7]`), and edits by handle:
 | `list_controls`, `fill_control`   | A template's content controls: text, lists, dates, check boxes    |
 | `update_fields`                   | Fills merge fields from data; updates dates and references        |
 | `edit_table`                      | Tables: rows, cells, style, shading, borders, properties; columns |
-| `format_text`                     | Bold, italic, font, size, color, highlight, links on text         |
-| `format_paragraph`                | Alignment, spacing, indentation, bullet and numbered lists        |
+| `format_text`                     | Font and Font dialog: effects, spacing, case, language, links     |
+| `format_paragraph`                | Paragraph dialog: spacing, indents, breaks, tabs, borders, lists  |
 | `insert`                          | Pictures (a file under the root), breaks, lines, footnotes        |
 | `page_setup`                      | Margins, size, columns, borders; page color, watermark untracked  |
 | `save`                            | Writes a `.docx`                                                  |

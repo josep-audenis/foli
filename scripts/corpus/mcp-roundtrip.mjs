@@ -493,6 +493,27 @@ async function main() {
         }
         const wanted = EXPECT["04-board-report"].restyled.length;
         check(restyled === wanted, `04: ${restyled} headings restyled, not ${wanted}`);
+        // The Font and Paragraph dialogs' options (43.2): tracked formatting, the text the same.
+        const ask = await handleOf(document, "The Board is asked to approve");
+        await call("format_text", {
+          document,
+          handle: ask,
+          format: { smallCaps: true, underline: "double", spacing: 0.5, language: "en-GB" },
+        });
+        await call("format_paragraph", {
+          document,
+          handles: [ask],
+          format: {
+            lineSpacing: { atLeast: 14 },
+            indentLeft: 18,
+            firstLine: -18,
+            keepWithNext: true,
+            noHyphenation: true,
+            tabs: { set: [{ position: 144, alignment: "right", leader: "dot" }] },
+            borders: { sides: ["bottom"] },
+            shading: "F2F2F2",
+          },
+        });
         // The table of contents built again: at least a field changed.
         const fields = await call("update_fields", { document, contents: true });
         check(/^[1-9]\d* fields? updated/.test(fields), `04 fields: ${fields}`);

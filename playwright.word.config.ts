@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * PDF when `FOLI_WORD_PDF` names a folder of them. Not part of `pnpm check`: the numbers depend
  * on the fonts installed. See corpus/README.md.
  */
-const PORT = 5176;
+const PORT = 5176 + Number(process.env.FOLI_E2E_PORT_OFFSET ?? 0);
 
 export default defineConfig({
   testDir: "apps/playground/word",
