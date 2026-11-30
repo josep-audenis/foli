@@ -27,6 +27,7 @@
    (`wps:style`: `a:fillRef`, `a:lnRef` into the theme's `a:fmtScheme`, `a:fontRef`) is resolved
    to colors and widths on import, as Phase 33 resolves a text box's; effects (shadows, glow,
    soft edges, 3-D: `a:effectLst`, `a:scene3d`, `a:sp3d`, `a:effectRef`) stay in `ext`, not drawn.
+   (42.12, ADR-0023: a shape's own outer shadow became the `shadow` attribute, drawn.)
 2. **Text in a shape is a text box's story.** `story` (null: no text) names a story of kind
    `textBox`, numbered with the text boxes in reading order (`textbox:<n>`); `inset`,
    `verticalAlign`, `autoFit` as a text box's, and `textColor` (the style's font color, the

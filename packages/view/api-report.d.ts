@@ -1328,7 +1328,8 @@ export {};
 // word/shapes.d.ts
 /**
  * Shapes drawn (Phase 34, ADR-0017): a `shape` node's geometry as SVG paths in its box, filled
- * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says.
+ * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says, with
+ * its outer shadow (42.12).
  * The box itself (size, turn, text) is `shapeElement`'s (`blocks.ts`).
  */
 /** A group of Word's Shapes gallery: its name and its shapes (DrawingML preset, Word's name). */
