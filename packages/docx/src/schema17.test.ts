@@ -1,4 +1,12 @@
-import type { FoliDocument, MarkJSON, NodeJSON } from "@folijs/core";
+import {
+  createEditor,
+  type FoliDocument,
+  type MarkJSON,
+  type NodeJSON,
+  parseDocument,
+  setParagraphFlags,
+  setRunPosition,
+} from "@folijs/core";
 import { describe, expect, it } from "vitest";
 import { exportDocx, importDocx, readPackage } from "./index.js";
 import { newSettingsXml, readSettings, withSettings } from "./settings.js";
@@ -120,6 +128,21 @@ describe("schema 17 in .docx (42.3)", () => {
       '<w:pPr><w:suppressAutoHyphens/></w:pPr><w:rPr><w:position w:val="-4"/>',
     );
     expect(styles).toContain('<w:tblStylePr w:type="firstRow"><w:rPr><w:position w:val="2"/>');
+  });
+
+  it("does not write back what was adopted and then taken off (saved as 17)", async () => {
+    const plain =
+      '<w:p><w:pPr><w:suppressAutoHyphens/></w:pPr><w:r><w:rPr><w:position w:val="6"/></w:rPr><w:t>up</w:t></w:r></w:p>';
+    const read = await importDocx(await docx(plain));
+    const editor = createEditor({ document: parseDocument(asSchema16(read.document)) });
+    editor.select(1, 3);
+    expect(editor.run(setRunPosition(0))).toBe(true);
+    expect(editor.run(setParagraphFlags({ suppressAutoHyphens: false }))).toBe(true);
+    const saved = editor.getDocument();
+    expect(saved.schemaVersion).toBe(17);
+    const body = await part(await exportDocx(saved, read.package), "/word/document.xml");
+    expect(body).not.toContain("w:position");
+    expect(body).not.toContain("<w:suppressAutoHyphens/>");
   });
 });
 

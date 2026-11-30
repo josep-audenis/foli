@@ -336,9 +336,12 @@ export {
 } from "./selection.js";
 export {
   addShapeText,
+  gradientVariation,
   type InsertShapeOptions,
   insertShape,
+  type ShapeGradient,
   type ShapeLook,
+  type ShapeShadow,
   setShapeAdjust,
   setShapeLook,
 } from "./shapes.js";
@@ -443,6 +446,7 @@ export {
   type FittedPaste,
   fitPaste,
   fitPastedV2,
+  onBody,
   type WordDefinitions,
 } from "./wordclip.js";
 export {

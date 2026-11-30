@@ -46,7 +46,7 @@ describe("Don't hyphenate (42.3, schema 17)", () => {
     });
     expect(doc.schemaVersion).toBe(17);
     expect(() => parseDocument({ ...doc, schemaVersion: 16 })).toThrow(
-      /Don't hyphenate, a run's position or a paragraph mark's move is of schema 17 \(the document says schema 16\)/,
+      /Don't hyphenate, a run's position, a paragraph mark's move, a shape's shadow or a scaled gradient is of schema 17 \(the document says schema 16\)/,
     );
   });
 });

@@ -14,6 +14,7 @@ import {
   type ControlJSON,
   canOutdent,
   cellsHaveBorder,
+  chainCommands,
   changeCase,
   changeIndent,
   clearFormatting,
@@ -42,6 +43,7 @@ import {
   fontSizeAt,
   formatPainterState,
   formattingMarksShown,
+  gradientVariation,
   insertBlankPage,
   insertCaption,
   insertColumn,
@@ -71,6 +73,7 @@ import {
   linkAt,
   listKindAt,
   mergeCells,
+  mirrorMargins,
   type NavigationRequest,
   type NoteKind,
   type NotePropertiesJSON,
@@ -106,6 +109,7 @@ import {
   type SectionJSON,
   type SectionSetup,
   type ShapeLook,
+  type ShapeShadow,
   type StorySide,
   sectionAt,
   selectedEquation,
@@ -126,6 +130,7 @@ import {
   setHighlight,
   setLineSpacing,
   setLink,
+  setMirrorMargins,
   setNoteProperties,
   setObjectMovesWithText,
   setObjectOrder,
@@ -183,7 +188,7 @@ import {
   viewLayout,
   watermarkOf,
 } from "@folijs/core";
-import { wordContext } from "@folijs/core/internal";
+import { onBody, wordContext } from "@folijs/core/internal";
 import {
   type EditorViewOptions,
   EMU_PER_PX,
@@ -758,6 +763,8 @@ interface Action extends ToolbarAction {
   font?: string | undefined;
   /** A square of the table grid picker: the table its press inserts (`label` takes these). */
   grid?: { rows: number; columns: number } | undefined;
+  /** The heading of the part of the menu it is in (Light Variations), over its first entry. */
+  heading?: string | undefined;
 }
 
 /** Office's default theme (2023) for a document without one: its colors as `RRGGBB`. */
@@ -967,30 +974,49 @@ const sectionEntry = (
   checked: (state) => sectionAt(state) !== null && shows(state),
 });
 
-/** Word's margin presets, in twips: top, bottom, left, right. */
+/**
+ * Word's margin presets, in twips: top, bottom, left (inside when mirrored), right (outside).
+ * Mirrored (42.5) mirrors the document's margins; the others turn that off, as Word's do.
+ */
 const MARGINS = [
   { key: "normal", label: "Normal", top: 1440, bottom: 1440, left: 1440, right: 1440 },
   { key: "narrow", label: "Narrow", top: 720, bottom: 720, left: 720, right: 720 },
   { key: "moderate", label: "Moderate", top: 1440, bottom: 1440, left: 1080, right: 1080 },
   { key: "wide", label: "Wide", top: 1440, bottom: 1440, left: 2880, right: 2880 },
+  { key: "mirrored", label: "Mirrored", top: 1440, bottom: 1440, left: 1800, right: 1440 },
 ] as const;
 const MARGIN_ACTIONS: readonly Action[] = [
-  ...MARGINS.map(({ key, label, top, bottom, left, right }) =>
-    sectionEntry(
-      `margins-${key}`,
+  ...MARGINS.map(({ key, label, top, bottom, left, right }): Action => {
+    const mirror = key === "mirrored";
+    const shows = (state: EditorState) => {
+      const m = pageOf(state).setup.margins ?? {};
+      return (
+        mirrorMargins(state) === mirror &&
+        Math.abs(m.top ?? 1440) === top &&
+        Math.abs(m.bottom ?? 1440) === bottom &&
+        (m.left ?? 1440) === left &&
+        (m.right ?? 1440) === right
+      );
+    };
+    return {
+      key: `margins-${key}`,
       label,
-      () => ({ margins: { top, bottom, left, right } }),
-      (state) => {
-        const m = pageOf(state).setup.margins ?? {};
-        return (
-          Math.abs(m.top ?? 1440) === top &&
-          Math.abs(m.bottom ?? 1440) === bottom &&
-          (m.left ?? 1440) === left &&
-          (m.right ?? 1440) === right
-        );
+      // The one already shown stays enabled (Word's menus pick it again): it changes nothing.
+      command: (state, dispatch) => {
+        const at = sectionAt(state);
+        if (!at) return false;
+        if (shows(state)) return true;
+        // The margins and the mirroring in one undo step, from an open header too.
+        return onBody(
+          chainCommands([
+            setSectionSetup(refitted(at.setup, { margins: { top, bottom, left, right } })),
+            setMirrorMargins(mirror),
+          ]),
+        )(state, dispatch);
       },
-    ),
-  ),
+      checked: (state) => sectionAt(state) !== null && shows(state),
+    };
+  }),
   {
     key: "customMargins",
     label: "Custom margins…",
@@ -1389,6 +1415,115 @@ const STYLE_ACTIONS: readonly Action[] = (
             },
       )(state, dispatch);
     },
+  }),
+);
+
+/** Shape Fill ▸ Gradient's directions, in Word's gallery order: linear at an angle, or From Center. */
+const GRADIENT_DIRECTIONS = [
+  { label: "Linear Diagonal - Top Left to Bottom Right", angle: 2_700_000 },
+  { label: "Linear Down", angle: 5_400_000 },
+  { label: "Linear Diagonal - Top Right to Bottom Left", angle: 8_100_000 },
+  { label: "Linear Right", angle: 0 },
+  { label: "From Center", angle: null },
+  { label: "Linear Left", angle: 10_800_000 },
+  { label: "Linear Diagonal - Bottom Left to Top Right", angle: 18_900_000 },
+  { label: "Linear Up", angle: 16_200_000 },
+  { label: "Linear Diagonal - Bottom Right to Top Left", angle: 13_500_000 },
+] as const;
+/** Shape Fill ▸ Gradient (42.12): none, or Word's light and dark variations of the shape's color. */
+const GRADIENT_ACTIONS: readonly Action[] = [
+  {
+    key: "gradient-none",
+    label: "No Gradient",
+    command: (state, dispatch) =>
+      shapeSelected(state) && looks({ gradient: null })(state, dispatch),
+  },
+  ...(
+    [
+      { variation: "light", heading: "Light Variations" },
+      { variation: "dark", heading: "Dark Variations" },
+    ] as const
+  ).flatMap(({ variation, heading }) =>
+    GRADIENT_DIRECTIONS.map(
+      ({ label, angle }): Action => ({
+        key: `gradient-${variation}-${angle ?? "center"}`,
+        label,
+        heading,
+        command: (state, dispatch) => {
+          // Of the shape's color: none to vary, no gradient.
+          const fill = selectedDrawing(state)?.node.attrs.fill;
+          return (
+            shapeSelected(state) &&
+            typeof fill === "string" &&
+            looks({ gradient: gradientVariation(fill, variation, angle) })(state, dispatch)
+          );
+        },
+      }),
+    ),
+  ),
+];
+
+/** A shape's shadow (its kept effects aside). */
+const shadowOf = (state: EditorState) =>
+  selectedDrawing(state)?.node.attrs.shadow as ShapeShadow | null | undefined;
+/** Word's Outer shadows (`msoShadow21`–`29` as Word saves them): black at 40%, 4 pt blur. */
+const OUTER = { color: "000000", alpha: 40_000, blur: 50_800 } as const;
+/** An Outer shadow `distance` EMU toward `direction`, aligned at `align` (missing: the bottom). */
+const offset = (direction: number, align?: string): ShapeShadow => ({
+  ...OUTER,
+  distance: 38_100,
+  direction,
+  ...(align ? { align } : {}),
+});
+/** The same shadow, whatever the order of its keys. */
+const sameShadow = (a: ShapeShadow | null | undefined, b: ShapeShadow | null) =>
+  JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+/** Shape Effects ▸ Shadow (42.12): none, or Word's Outer presets in its gallery's order. */
+const SHADOW_ACTIONS: readonly Action[] = (
+  [
+    { key: "none", label: "No Shadow", heading: "Shadow", shadow: null },
+    {
+      key: "bottomRight",
+      label: "Offset: Bottom Right",
+      heading: "Outer",
+      shadow: offset(2_700_000, "tl"),
+    },
+    { key: "bottom", label: "Offset: Bottom", heading: "Outer", shadow: offset(5_400_000, "t") },
+    {
+      key: "bottomLeft",
+      label: "Offset: Bottom Left",
+      heading: "Outer",
+      shadow: offset(8_100_000, "tr"),
+    },
+    { key: "right", label: "Offset: Right", heading: "Outer", shadow: offset(0, "l") },
+    {
+      key: "center",
+      label: "Offset: Center",
+      heading: "Outer",
+      shadow: { ...OUTER, blur: 63_500, align: "ctr", scaleX: 102_000, scaleY: 102_000 },
+    },
+    { key: "left", label: "Offset: Left", heading: "Outer", shadow: offset(10_800_000, "r") },
+    {
+      key: "topRight",
+      label: "Offset: Top Right",
+      heading: "Outer",
+      shadow: offset(18_900_000, "bl"),
+    },
+    { key: "top", label: "Offset: Top", heading: "Outer", shadow: offset(16_200_000) },
+    {
+      key: "topLeft",
+      label: "Offset: Top Left",
+      heading: "Outer",
+      shadow: offset(13_500_000, "br"),
+    },
+  ] as { key: string; label: string; heading: string; shadow: ShapeShadow | null }[]
+).map(
+  ({ key, label, heading, shadow }): Action => ({
+    key: `shadow-${key}`,
+    label,
+    heading,
+    checked: (state) => sameShadow(shadowOf(state), shadow),
+    command: (state, dispatch) => shapeSelected(state) && looks({ shadow })(state, dispatch),
   }),
 );
 
@@ -2753,6 +2888,14 @@ const RIBBON_ITEMS: readonly Item[] = [
     },
   },
   {
+    key: "shapeGradient",
+    label: "Gradient",
+    text: "Gradient",
+    // A shape's (a text box's fill is a color).
+    enabled: (state) => shapeSelected(state) && !lineSelected(state),
+    actions: GRADIENT_ACTIONS,
+  },
+  {
     key: "shapeOutline",
     label: "Shape outline",
     text: "Shape Outline",
@@ -2788,6 +2931,13 @@ const RIBBON_ITEMS: readonly Item[] = [
     text: "Arrows",
     enabled: (state) => lineSelected(state) && !!outlineOf(state),
     actions: ARROW_ACTIONS,
+  },
+  {
+    key: "shapeEffects",
+    label: "Shape effects",
+    text: "Shape Effects",
+    enabled: shapeSelected,
+    actions: SHADOW_ACTIONS,
   },
   {
     key: "wrapText",
@@ -3361,10 +3511,12 @@ export type ToolbarItemName =
   | "shapes"
   | "shapeStyles"
   | "shapeFill"
+  | "shapeGradient"
   | "shapeOutline"
   | "outlineWeight"
   | "outlineDashes"
   | "outlineArrows"
+  | "shapeEffects"
   | "footnote"
   | "endnote"
   | "goToNote"
@@ -3872,10 +4024,12 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
           "Shape Styles",
           large(t.shapeStyles),
           t.shapeFill,
+          t.shapeGradient,
           t.shapeOutline,
           t.outlineWeight,
           t.outlineDashes,
           t.outlineArrows,
+          t.shapeEffects,
         ),
         group(
           "Arrange",
@@ -6910,19 +7064,35 @@ function ActionMenu({
               />
             );
           }
-          return action.checked ? (
+          // A part's heading (Light Variations) over its first entry; each entry's name says it.
+          const heading = action.heading && t(action.heading as ToolbarMessage);
+          const named = heading
+            ? { "aria-label": `${t(action.label as ToolbarMessage)}, ${heading}` }
+            : {};
+          const button = action.checked ? (
             <button
               key={action.key}
               {...props}
+              {...named}
               role="menuitemcheckbox"
               aria-checked={action.checked(state, editor)}
             >
               {t(action.label as ToolbarMessage)}
             </button>
           ) : (
-            <button key={action.key} {...props} role="menuitem">
+            <button key={action.key} {...props} {...named} role="menuitem">
               {t(action.label as ToolbarMessage)}
             </button>
+          );
+          return heading && part[j - 1]?.heading !== action.heading ? (
+            <Fragment key={action.key}>
+              <div className="foli-menu-heading" aria-hidden="true">
+                {heading}
+              </div>
+              {button}
+            </Fragment>
+          ) : (
+            button
           );
         });
         return cells && !p ? (
@@ -7638,6 +7808,15 @@ function PageSetupDialog({
       } satisfies Record<SetupField, string>,
     };
   });
+  const [mirrored] = useState(() => mirrorMargins(editor.state));
+  const [mirror, setMirror] = useState(mirrored);
+  /** A field's label: Word's Inside and Outside for the left and right margins when mirrored. */
+  const labelOf = (name: SetupField) =>
+    mirror && name === "left"
+      ? t("Inside margin")
+      : mirror && name === "right"
+        ? t("Outside margin")
+        : t(SETUP_LABELS[name]);
   const [start, setStart] = useState<string>(initial.start);
   const [orientation, setOrientation] = useState<string>(initial.orientation);
   const [separator, setSeparator] = useState(initial.separator);
@@ -7736,9 +7915,14 @@ function PageSetupDialog({
           : {}),
       };
     }
-    if (!Object.keys(setup).length) return onClose(false);
-    if (editor.run(setSectionSetup(setup))) return onClose(true);
-    setError("setup");
+    const commands: Command[] = [];
+    if (Object.keys(setup).length) {
+      if (!setSectionSetup(setup)(editor.state)) return setError("setup");
+      commands.push(setSectionSetup(setup));
+    }
+    if (mirror !== mirrored) commands.push(setMirrorMargins(mirror));
+    // The setup and Multiple pages in one undo step.
+    onClose(commands.length > 0 && editor.run(onBody(chainCommands(commands))));
   };
   const setOrientationSwapping = (next: string) => {
     if (next !== orientation)
@@ -7749,7 +7933,7 @@ function PageSetupDialog({
   const marked = (name: SetupField) => error === name || (name === "count" && error === "mismatch");
   const field = (name: SetupField) => (
     <div key={name} className="foli-setup-field">
-      <label htmlFor={`${id}-${name}`}>{t(SETUP_LABELS[name])}</label>
+      <label htmlFor={`${id}-${name}`}>{labelOf(name)}</label>
       <input
         id={`${id}-${name}`}
         type="text"
@@ -7803,9 +7987,19 @@ function PageSetupDialog({
             <option value="landscape">{t("Landscape")}</option>
           </select>
         </div>
-        {(["width", "height", "top", "bottom", "left", "right", "count", "space"] as const).map(
-          field,
-        )}
+        {(["width", "height", "top", "bottom", "left", "right"] as const).map(field)}
+        <div className="foli-setup-field">
+          <label htmlFor={`${id}-pages`}>{t("Multiple pages")}</label>
+          <select
+            id={`${id}-pages`}
+            value={mirror ? "mirror" : "normal"}
+            onChange={(event) => setMirror(event.target.value === "mirror")}
+          >
+            <option value="normal">{t("Normal")}</option>
+            <option value="mirror">{t("Mirror margins")}</option>
+          </select>
+        </div>
+        {(["count", "space"] as const).map(field)}
         <div className="foli-setup-field foli-setup-check">
           <input
             id={`${id}-separator`}
@@ -7828,7 +8022,7 @@ function PageSetupDialog({
                 ? t(
                     "The number of columns differs from the set widths: list one width per column, or clear them for equal columns.",
                   )
-                : t("Check this value: {field}.", { field: t(SETUP_LABELS[error]) })}
+                : t("Check this value: {field}.", { field: labelOf(error) })}
           </p>
         )}
       </form>

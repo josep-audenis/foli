@@ -24,6 +24,7 @@ export {
   fitPastedV2,
   keepTablesApart,
   noteKindOf,
+  onBody,
   referencesIn,
   StoryEditStep,
   StoryStep,
@@ -50,7 +51,8 @@ export { htmlLang } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 // The document's properties as `parseDocument` checks them (37.3): what `.docx` import keeps.
-export { checkProperties } from "./v3/document.js";
+// A shape's outer shadow as its kept XML says (42.12): what `.docx` import and export read.
+export { checkProperties, outerShadowOf } from "./v3/document.js";
 export {
   type CellFormat,
   type CellPlace,

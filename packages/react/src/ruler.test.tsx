@@ -190,6 +190,21 @@ describe("FoliRuler", () => {
     expect(sectionAt(editor.state)?.setup.margins?.right).toBe(2880);
   });
 
+  it("on a mirrored even page, sets the section's outside margin from the left (42.5)", async () => {
+    const editor = createEditor({ document: doc() });
+    fakeView(editor);
+    const view = editor.storyView as unknown as { rulerGeometry: () => RulerGeometry };
+    const base = view.rulerGeometry;
+    view.rulerGeometry = () => ({ ...base(), mirrored: true });
+    act(() => {
+      editor.select(2, 2);
+    });
+    render(<FoliRuler editor={editor} units="in" />);
+    await waitFor(() => screen.getByRole("slider", { name: "Left margin" }));
+    act(() => drag(slider("Left margin"), 244, 172));
+    expect(sectionAt(editor.state)?.setup.margins).toMatchObject({ left: 1440, right: 720 });
+  });
+
   it("moves a handle with the keyboard, a step an arrow, the way the arrow points", async () => {
     const editor = await setup({ left: 720, right: 720 });
     fireEvent.keyDown(slider("Left indent"), { key: "ArrowRight" });

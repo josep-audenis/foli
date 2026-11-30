@@ -356,8 +356,17 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   The agent reads a box's paragraph without the box's text.
 - Shapes (Phase 34, ADR-0017) are read from Word's DrawingML (`wps:wsp`) with their geometry,
   turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as plain colors and
-  widths. Effects (shadows, glow, soft edges, reflections, 3-D) are kept in the file, not drawn;
-  a custom dash is drawn solid (and kept in the file while the line's dash is not changed).
+  widths. A shape's outer shadow (42.12: `a:outerShdw` in its own `a:effectLst`, or without one
+  its style's, `a:effectRef` into the theme's effect styles; its color an RGB, black, white,
+  system or plain theme color at any opacity) is drawn, sized and offset as Word's, not turned
+  with the shape whatever its `rotWithShape` says; a skewed (perspective) shadow, a shadow color
+  with a tint or shade, and the other effects (inner and preset shadows, glow, soft edges,
+  reflections, 3-D) are kept in the file, not drawn. A shadow written by Foli is an RGB color
+  with its opacity, not the file's theme or preset color; the effects around it stay. No Shadow
+  over a style's writes an empty `a:effectLst` (Word also keeps the shadow hidden in an
+  extension; Foli does not). A document saved before 42.12 has its shapes' own shadows read
+  from what it kept, not its styles' (core has no theme effect styles): those stay in the file
+  and are not drawn until the `.docx` is imported again. A custom dash is drawn solid (and kept in the file while the line's dash is not changed).
   Colors are read without their transparency, saturation or hue changes (`alpha`, `satMod`,
   `hueMod`): a semi-transparent fill is drawn opaque, the Office theme's gradients slightly off.
   A line that came from the theme's style, once changed, is written without the theme's corner
@@ -381,9 +390,16 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   (Word records none of them). Adjustment handles have no keyboard way; turning has the Layout
   dialog's Size tab. Shape Format (34.5) offers Word's first two rows of shape styles (Colored
   Outline, Colored Fill) for the theme's dark color and six accents, plain fill and outline colors,
-  Word's line weights and dashes, and arrows for lines; gradients, pictures, textures, patterns,
-  effects (shadow, glow, 3-D), WordArt styles and the Format Shape pane are not offered (a
-  file's gradient is kept until another fill is chosen). A style's text color is written into
+  Word's line weights and dashes, arrows for lines, and (42.12) Shape Fill ▸ Gradient's No
+  Gradient and its light and dark variations of the shape's color (the eight linear directions
+  and From Center, Word's stops written as RGB, not as tints of a theme color, a linear one
+  scaled with the shape as Word's) and Shape Effects ▸
+  Shadow's No Shadow and nine Outer presets. A gradient's other presets, More Gradients, pictures,
+  textures, patterns, the Inner and Perspective shadows, Shadow Options, the other effects (glow,
+  soft edges, reflection, bevel, 3-D rotation), WordArt styles and the Format Shape pane are not
+  offered (a file's gradient is kept until another fill is chosen). The gradient's light and dark
+  variations are taken from the shape's fill, which for a gradient read from a file is its first
+  stop. A text box takes no gradient or shadow from the ribbon. A style's text color is written into
   the shape's style (`a:fontRef`) as a plain color, the theme link lost; a shape without text
   reads none, so a style chosen for it writes its color at each save.
   Insert ▸ Shapes (34.3) offers the shapes Foli draws (Word's
@@ -952,9 +968,17 @@ Details in the [package README](../packages/docx/README.md).
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
   paragraph marks, which Foli keeps (`markFormat`) but does not set from the dialog.
-- The Layout tab's Margins menu has no Mirrored preset yet (`w:mirrorMargins` is in the model
-  since 42.3, `setMirrorMargins`, but the pages do not mirror the margins: task 42.5) and no
-  Last Custom Setting; Orientation swaps the page's sides but leaves the
+- The Layout tab's Margins menu has no Last Custom Setting and no Office 2003 Default; its
+  presets are Word's inch values in every locale (Word's metric ones differ slightly). Page
+  setup's Multiple pages has Normal and Mirror margins only (no 2 pages per sheet, no Book
+  fold), and no gutter position: a gutter is always drawn inside the left margin (inside on a
+  mirrored even page); Word's gutter at the top (`w:gutterAtTop`, kept in the file's settings)
+  is never drawn. With mirrored margins, on an even page a wrapped floating object (square,
+  tight, through, top and bottom) placed against the page moves with the text, by the inside
+  margin plus the gutter less the outside one, and one behind or in front of text keeps the odd
+  page's place against the page, so one placed against a margin drifts from it by as much;
+  Word places both against the even page's own margins and mirrors inside and outside
+  positions. Orientation swaps the page's sides but leaves the
   margins as they are (Word turns them with the page); Size checks an entry within a millimetre of its paper. Breaks has Remove
   section break, which Word's has not, for the Section menu it replaces in the ribbon.
 - The default unit comes from `navigator.language`, not from the operating system's

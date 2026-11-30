@@ -50,7 +50,7 @@ import { Resolver } from "../v3/resolve.js";
 import { controlsIn, copiedControl, freshControlId } from "./controls.js";
 import { freshId, idsOf } from "./ids.js";
 import { noteIds, noteKindOf } from "./notes.js";
-import type { EditorState } from "./state.js";
+import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
 import {
   otherTrees,
@@ -82,6 +82,19 @@ export interface WordDefinitions {
 
 /** Whether `state` edits a story (a header, a note…): a copy's charts stay there (Phase 40). */
 export const editsStory = (state: EditorState): boolean => storyBody(state) !== null;
+
+/**
+ * `command` run on the body of the story `state` edits, or on `state` when it is the body's: a
+ * chain of the body's commands (the section's setup, the document's settings) in one undo step
+ * from an open header too, where each would otherwise run on the body on its own (42.5).
+ */
+export const onBody =
+  (command: Command): Command =>
+  (state, dispatch) => {
+    const body = storyBody(state);
+    if (!body) return command(state, dispatch);
+    return dispatch ? body.run(command) : body.can(command);
+  };
 
 /** What a paste brings: the content, the envelope it needs, and new notes. */
 export interface FittedPaste {

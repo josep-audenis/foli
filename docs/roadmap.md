@@ -5581,8 +5581,22 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   leaders laid out where the paragraph sets them, after them the default stops at the
   document's default tab stop (Tabs dialog: Default tab stops). Editing view, `renderDocument`,
   print and `exportPdf`. · M
-- [ ] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
+- [x] 42.5 Mirrored margins: Layout ▸ Margins ▸ Mirrored and Page Setup's Multiple pages; even
   pages drawn with inside and outside margins swapped. · S
+  Built: Margins ▸ Mirrored (Word's inside 1.25", outside 1"; the other presets turn mirroring
+  off, each one undo step through `chainCommands`, run on the body from an open header too:
+  core's internal `onBody`) and Page setup's Multiple pages (Normal, Mirror margins; Left and
+  Right read Inside and Outside), in six languages. The pages keep their sides as Word 16's
+  do: a section restarting its numbers at a number of the other kind than the pages reached
+  gets a blank page first, next page sections too, with mirrored margins or even and odd
+  headers (the flow's `keepSides`; before, even and odd headers kept them for even and odd page
+  sections only); toggling mirroring flows again. An even page by its number (a first section
+  numbered from 2 mirrors its first page) swaps its left and right margins, the gutter with them, and its header and footer, footnotes, line numbers
+  and page borders follow: the editing view's sheets (`sheetOfPage`), `renderDocument`, print
+  and `exportPdf`; the text keeps its width, no reflow. The ruler measures the caret's page
+  (`RulerGeometry.mirrored`: its left margin handle sets the outside one). Word 16 opens the
+  export with `PageSetup.MirrorMargins` on. `mirror.test.ts`, `dialogs.test.tsx`,
+  `ruler.test.tsx`, `layout.spec.ts` in three engines with axe.
 - [x] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
   Built: the Font dialog's Advanced tab has Word's Position (Normal, Raised, Lowered) and its
   By in points (3 pt when Raised or Lowered is picked, 0.5 to 1584 pt; blank where the runs
@@ -5644,8 +5658,24 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   writes them); without a view, or for a nested table, the grid stays. Against Word 16 (Arial
   11): [727, 3295, 4472] twips vs Foli's [749, 3308, 4447] (Chromium, Firefox), [734, 3302, 4468]
   (WebKit); [1791, 1779, 1094] vs [1812, 1793, 1116]. `tables.spec.ts` in three engines.
-- [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
+- [x] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
   shape's outer shadow drawn. · M
+  Built: a shape's `shadow` (schema 17, ADR-0023: its own `a:outerShdw` or its style's through
+  the theme's effect styles, read by core's `outerShadowOf`; a ≤16 document's own ones adopted
+  from `ext`); a document is saved with the schema its kept XML's adoptions need (9, 15, 17), so
+  what was adopted and taken off stays off (42.3's position and Don't hyphenate, 38's languages,
+  32's line numbers too); `setShapeLook` takes `gradient` and `shadow`, one undo step each;
+  `gradientVariation` makes Word's light (tint 66/44.5/23.5%, satMod 160%) and dark (shade
+  30/67.5/100%, satMod 115%) variations, linear ones `scaled` as Word's gallery writes them
+  (checked against Word 16's own gallery output). Shape Format ▸ Gradient (No Gradient, Light and Dark
+  Variations: eight linear directions and From Center) and Shape Effects (No Shadow, nine Outer
+  presets, values from Word 16's `msoShadow21`–`29` as saved); a menu entry's `heading`. Drawn as
+  an SVG filter under the shape (flood, alpha, Gaussian blur, scaled about its alignment point,
+  offset not turned with the shape; a scaled linear gradient stretched with the box). Export
+  writes the shadow into `a:effectLst`, other effects kept, No Shadow over a style's an empty
+  one. Word 16 opens Foli's file: `Fill.GradientStyle` 1/3/7, `Shadow.Visible`, `OffsetX/Y`
+  2.12 pt, `Blur` 4, `Transparency` 0.6, `Size` 102 as its presets. `shapes.test.ts` (core,
+  docx, view), `word-shapes.spec.ts` (three engines, axe).
 - [x] 42.13 Compare: two versions of a document as tracked changes (core), the try page's
   versions compared with the open document (39.4's missing half). · M
   Built: `compareDocuments(original, revised, { author, date? })` (`state/compare.ts`): both
