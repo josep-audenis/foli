@@ -32,6 +32,7 @@ export const NAV: Group[] = [
       { md: "packages/pdf/README.md", title: "PDF" },
       { md: "packages/agent/README.md", title: "Agents" },
       { md: "packages/mcp/README.md", title: "MCP server" },
+      { md: "docs/guides/agent-parity.md" },
       { md: "docs/guides/collaboration.md" },
       { md: "docs/guides/migrating-from-0x.md" },
     ],
