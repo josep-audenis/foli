@@ -120,8 +120,8 @@ toolbar's dialogs, the outline, the comments pane, the status bar, the right-cli
 mini toolbar in print.
 
 Everything else on your web page prints too, and anything before or after the pages adds
-sheets. An empty wrapper after them (one holding a ruler or status bar the stylesheet hides) adds
-one only with named pages: in the editor where sections differ in size, always for
+sheets. An empty wrapper before or after them (one holding a ruler, a status bar or a pane the
+stylesheet hides, or an empty pane of your own) adds one only with named pages: in the editor where sections differ in size, always for
 `DocumentPages` and `exportPdf`. Hide it:
 
 ```css

@@ -5546,8 +5546,16 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 ### Tasks
 
 - [ ] 42.1 This plan. · S
-- [ ] 42.2 `pdf.spec.ts` 04 and 08 (failing on `main` since Phase 30): the editor's print gives
+- [x] 42.2 `pdf.spec.ts` 04 and 08 (failing on `main` since Phase 30): the editor's print gives
   the pages `exportPdf` gives (no blank landscape page first, none after). · S
+  Built: the cause was the playground's, not the view's: its Print preview pane (`#print`, 37.2)
+  was hidden in print only when it held the preview, so empty it printed as an empty box before
+  the pages. Where sections differ in size the pages are named pages, and Chromium gave that box
+  a sheet of its own at the unnamed `@page`'s size (the last section's: landscape for 04 and 08).
+  `edit.html` hides the pane in print empty too; styling.md ("Print") says an empty pane before
+  the pages adds a sheet as one after them does. The print rules (`print.ts`) are unchanged:
+  the editor's and `exportPdf`'s are the same. `pdf.spec.ts` (21 in Chromium, all passing),
+  `print.spec.ts`, `print-preview.spec.ts`, `backstage.spec.ts` in three engines.
 - [ ] 42.3 Schema 17 (ADR): a paragraph's Don't hyphenate (`w:suppressAutoHyphens`), the
   document's default tab stop (`w:defaultTabStop`), mirrored margins (`w:mirrorMargins`) and a
   run's raised or lowered position (`w:position`) modeled, read, written, adopted from a ≤16
