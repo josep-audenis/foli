@@ -53,7 +53,7 @@ place that says what is in progress; check it before starting work.
 | 39 App shell                  | In review                | `phase-39/app-shell`      | 39.1–39.6 merged (#387–#392, close); bench as before the phase (A/B with 38, busy machine)                                                                                                    |
 | 40 Charts & SmartArt          | In review                | `phase-40/charts`         | 40.1–40.4 merged (#394–#397, close); bench as before the phase but exportPdf +5–11% (A/B with 39, busy machine)                                                                               |
 | 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
-| 42 Gaps of 29–40              | In progress              | `phase-42/gaps`           | Planned 2026-11-30 from an audit of Phases 29–40: what is fixed now and what stays a limitation, with why                                                                                     |
+| 42 Gaps of 29–40              | In review                | `phase-42/close`          | 42.1–42.15, 42.17, 42.18 merged (#399–#413, #415, #418, close); full e2e and bench recorded at release (Stage 3)                                                                              |
 | 43 Agent and MCP parity       | In progress              | `phase-43/agent-parity`   | Planned 2026-11-30: every document change a person makes in the UI reachable by `@folijs/agent` and `@folijs/mcp`                                                                             |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
@@ -5545,7 +5545,10 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 
 ### Tasks
 
-- [ ] 42.1 This plan. · S
+- [x] 42.1 This plan. · S
+  Built: the plan (#399, with Phase 43's) and the e2e port offset: `FOLI_E2E_PORT_OFFSET`
+  added to every app's port in `playwright.config.ts`, so worktrees run e2e at once, each
+  against its own servers.
 - [x] 42.2 `pdf.spec.ts` 04 and 08 (failing on `main` since Phase 30): the editor's print gives
   the pages `exportPdf` gives (no blank landscape page first, none after). · S
   Built: the cause was the playground's, not the view's: its Print preview pane (`#print`, 37.2)
@@ -5759,9 +5762,14 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   `writeZip` writes each local header's sizes as its directory record's and the entries back to
   back; `readZip` (every re-import) already refuses overlap. `export.test.ts` now checks each
   corpus export's zip without Foli's reader: local headers as the directory, entries contiguous
-  from 0 to the directory.
+  from 0 to the directory. The review's "Overlapped entries" came from the reviewer's own
+  Python script (`zipfile`'s `writestr` reusing the reader's `ZipInfo` objects, which rewrites
+  the entries over each other), not from Foli's file: withdrawn. Foli's writer is valid; the
+  guard test is kept.
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
+  Ticks at release: the docs are done (limitations.md, architecture.md's Phase 42, this
+  close); the full e2e and the bench are run and recorded at release (Stage 3).
 
 ### Stays a limitation
 
@@ -5802,6 +5810,35 @@ Kept in `limitations.md`, each with why it is not done now:
 - Each task's change round-trips through `.docx` where it is the document's, undoes in one
   step, has its strings in all six locales, and passes axe where it shows.
 - `pdf.spec.ts` passes; `pnpm check` green; the full e2e run in three engines recorded.
+
+Closed 2026-11-30 (in review): 42.1–42.15, 42.17 and 42.18 merged (#399–#413, #415, #418),
+built in parallel worktrees (each its own e2e ports), each reviewed by a subagent and fixed
+before merging (42.2's review found the try page printing its bars, a clipped window and its
+canvas padding; 42.3's the settings commands not one undo step each as in Word 16, a raised
+superscript not growing its line, a paragraph mark's tracked move needing schema 17; 42.4's
+Tabs dialog's OK two undo steps, leaders as gradients (glyphs now), a read and a write per tab,
+then the leaders' rule under a strict CSP; 42.5's pages not keeping their sides after a restart
+in a next page section, and two undo steps from an open header; 42.6's By without its name;
+42.7's `destroy()` dropping an app's own `lang`, Print Preview without the page's, a hostile
+`w:lang`; 42.8's the caret's script read by a walk not local to it, Word's East Asian ranges (fullwidth
+forms, Bopomofo, Yi), kept runs' languages; 42.9's move ranges ending before the last paragraph, ranges left after resolving,
+move names colliding with kept ones, moves holding a table; 42.10's nested tables losing their
+arrows, vertical rows split in print, text not wrapped at the page's height; 42.11's a word
+wider than the page widening the table, a row split over pages measured in part, the copy left
+on an error; 42.12's a style's shadow unread, scaled gradients, adopted values coming back
+after being taken off; 42.13's Reject All leaving an empty paragraph after two inserted at the
+end, Accept All a paragraph between tables, colliding note and picture keys, markers in deleted
+content; 42.14's pictures on later lines not settled, Multiple's extra, At least and Exactly;
+42.15's a KeyTip-opened group left open when its letters went; 42.17's the Table Styles gallery
+offering Normal Table; 42.18's "Overlapped entries" from the reviewer's own script, withdrawn).
+The close (42.16) found `try.spec.ts`'s Views and Zoom test (some 45 steps and axe on the whole
+editor) at 20 s of its 30 s alone in Firefox and 27 s in WebKit six at once, so a full run's
+load timed it out on whichever step it reached (Read Mode's click: the button is stable in every
+frame, checked in three engines); marked slow, as its axe sibling, it passes 12 of 12 at eight
+workers. The full e2e run and `pnpm bench --engines chromium` are recorded at release (Stage 3).
+Not done: what "Stays a limitation" lists (all in limitations.md, with a vertical cell's text
+longer than a page, Word's Reject All keeping an inserted control, added built-in styles without
+`w:uiPriority`); the ruler's default stop marks.
 
 ## Phase 43 — Agent and MCP parity with the UI · L → agent and mcp minors
 
