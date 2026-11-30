@@ -1,4 +1,10 @@
-import { createDocument, type EditorDocument, type ExportResult, wordKeymap } from "@folijs/core";
+import {
+  compareDocuments,
+  createDocument,
+  type EditorDocument,
+  type ExportResult,
+  wordKeymap,
+} from "@folijs/core";
 import type { DocxPackage, PackageImages } from "@folijs/docx";
 import {
   type FoliChange,
@@ -389,17 +395,31 @@ function Try() {
     setVersions(await versionsOf(opened.file));
   }
 
-  /** Makes `version` the document again; what is unsaved is kept as a version first. */
-  async function restore(version: StoredVersion) {
+  /**
+   * Makes `version` the document again; what is unsaved is kept as a version first. Compared
+   * (Word's Compare, 42.13): the document becomes what changed since `version`, as tracked
+   * changes, and the document as it was is kept as a version first.
+   */
+  async function restore(version: StoredVersion, compared = false) {
     const editor = editorRef.current?.editor;
     const now = openedRef.current;
     if (!now) return;
-    if (editor?.dirty) await keepVersion(now.file, editor.getDocument());
+    const current = editor?.getDocument();
+    let document = version.document;
+    if (compared && current)
+      try {
+        document = compareDocuments(version.document, current, { author: "Compare" });
+      } catch (cause) {
+        console.warn(cause);
+        setMessage("Could not compare this version with the document.");
+        return;
+      }
+    if (current && (compared || editor?.dirty)) await keepVersion(now.file, current);
     const shown = await show(
       {
         id: now.file,
         name: now.name,
-        document: version.document,
+        document,
         ...(now.source ? { source: now.source } : {}),
         trackChanges: editor?.trackingChanges ?? now.trackChanges,
         changed: Date.now(),
@@ -407,7 +427,11 @@ function Try() {
       now.pkg,
     );
     if (!shown) return;
-    setMessage(`Restored the version saved ${when(version.saved)}.`);
+    setMessage(
+      compared
+        ? `Changes since the version saved ${when(version.saved)} are tracked; the document as it was is kept as a version.`
+        : `Restored the version saved ${when(version.saved)}.`,
+    );
     versionsButton.current?.focus();
   }
 
@@ -561,6 +585,9 @@ function Try() {
                   </button>
                   <button type="button" onClick={() => void restore(version)}>
                     Restore
+                  </button>
+                  <button type="button" onClick={() => void restore(version, true)}>
+                    Compare with current
                   </button>
                 </li>
               ))}
