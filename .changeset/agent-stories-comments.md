@@ -2,6 +2,7 @@
 "@folijs/agent": minor
 "@folijs/mcp": minor
 "@folijs/docx": patch
+"@folijs/core": patch
 ---
 
 Headers, footers, notes and comments for an agent (43.6). `page_setup` (`pageSetup`) adds a
@@ -15,4 +16,6 @@ tracked changes; `replace_text` with `find: ""` fills an empty paragraph. `comme
 `delete`; another author's comment is edited or deleted only by a session that reviews changes
 (`--review`). The session's `comments`, `replyToComment`, `editComment`, `resolveComment` and
 `deleteComment`, also in code mode. `@folijs/docx` writes `w:titlePg w:val="0"` in a tracked
-page setup that turned a different first page on, as Word does, so rejecting it turns it off.
+page setup that turned a different first page on, as Word does, so rejecting it turns it off. It also writes them off in a change
+read from a file. `@folijs/core`: a later page setup change on a section already changed keeps
+the setup first recorded under the latest author, as Word does.

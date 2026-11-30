@@ -68,7 +68,7 @@ tools and about 15,000 characters with schemas, `run` included.
 | 23.6 (`insert`)           |    18 |                  5,275 |       15,709 |                          19, 19,579 |
 | 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
 | 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
-| 43.6 (stories, comments)  |    19 |                  6,453 |       23,405 |                          20, 28,219 |
+| 43.6 (stories, comments)  |    19 |                  6,312 |       23,103 |                          20, 27,676 |
 
 Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
 every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000

@@ -613,16 +613,14 @@ const NO_BORDER = { style: "none", size: 0, space: 0 };
  * Word 16), and rejecting it leaves what is not there (an orientation, line numbers, page
  * borders, a different first page the section has now): those are written off, as Word writes
  * them (`w:orient` portrait, `w:lnNumType w:countBy="0"`, every page border `none`,
- * `w:titlePg w:val="0"`). One read from a file stays as
+ * `w:titlePg w:val="0"`), also in one read from a file, which otherwise stays as
  * it was.
  */
 function previousSetup(previous: Json, current: Json): Json {
-  if (previous.ext) return previous;
   const size = (previous.pageSize ?? {}) as Json;
   const columns = (previous.columns ?? {}) as Json;
   const now = (current.pageSize ?? {}) as Json;
-  return {
-    ...previous,
+  const off: Json = {
     ...(current.lineNumbers && !previous.lineNumbers ? { lineNumbers: { countBy: 0 } } : {}),
     ...(current.titlePage && !previous.titlePage ? { titlePage: false } : {}),
     ...(current.pageBorders && !previous.pageBorders
@@ -636,12 +634,24 @@ function previousSetup(previous: Json, current: Json): Json {
           },
         }
       : {}),
+  };
+  const portrait = now.orientation && !size.orientation;
+  // One read from a file: as it was, but for what a later change turned on (43.6 review).
+  if (previous.ext)
+    return {
+      ...previous,
+      ...off,
+      ...(portrait && previous.pageSize ? { pageSize: { ...size, orientation: "portrait" } } : {}),
+    };
+  return {
+    ...previous,
+    ...off,
     type: previous.type ?? "nextPage",
     pageSize: {
       ...size,
       width: size.width ?? 12240,
       height: size.height ?? 15840,
-      ...(now.orientation && !size.orientation ? { orientation: "portrait" } : {}),
+      ...(portrait ? { orientation: "portrait" } : {}),
     },
     margins: previous.margins ?? {},
     columns: {

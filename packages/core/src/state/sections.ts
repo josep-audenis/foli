@@ -345,6 +345,9 @@ function writeSetup(
         footers: undefined,
       }),
     };
+  // A later change keeps the setup first recorded, under the latest author, as Word 16 does.
+  else if (revision && current.change)
+    next.change = { ...current.change, author: revision.author, date: revision.date };
   const holder = at.pos === null ? null : { pos: at.pos, node: tr.doc.nodeAt(at.pos) as Node };
   writeSection(state, tr, holder, next);
   return recorded;
@@ -353,7 +356,7 @@ function writeSetup(
 /**
  * Changes the page setup of section `index` (by default the caret's). Not when the result has no
  * room for text. While tracking it is recorded with the setup before it (`w:sectPrChange`), once:
- * later changes keep the first record, as Word's does.
+ * later changes keep the setup first recorded, under the latest author, as Word does.
  */
 export function setSectionSetup(setup: SectionSetup, index?: number): Command {
   const command: Command = (state, dispatch) => {

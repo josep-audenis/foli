@@ -5906,8 +5906,14 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   `[id] resolved, author (date), on [b7] "text": comment`, replies indented; editing or deleting
   another author's comment is refused without `--review`. Code mode: `doc.comments`,
   `replyToComment`, `editComment`, `resolveComment`, `deleteComment`. `mcp:e2e`'s scenario
-  (09 and 02) reads it all back from the saved files. Cost: `page_setup` 2,976 characters with
-  its schema (the objects in fewer words), `comment` 1,213, `read` 1,265 (ADR-0013's table).
+  (09 and 02) reads it all back from the saved files. Cost: `page_setup` 2,903 characters with
+  its schema (the objects in fewer words), `comment` 1,049, `read` 1,200; code mode's comment
+  methods on one line (ADR-0013's table). Review: a thread holding another author's reply is
+  deleted only when reviewing; `delete_block` in a note keeps its number (Word leaves a note
+  without one when the deletion of its `w:footnoteRef` is accepted); a later page setup change
+  on a section already changed keeps the setup first recorded under the latest author, and the
+  values it turned on are written off in a change read from a file too (checked with Word 16:
+  Reject All on another author's margins plus the agent's first page restores both).
 - [ ] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
   `object` takes that name: `picture` (replace), `delete`, `math`, tracked; `alt`, `width`,
   `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,

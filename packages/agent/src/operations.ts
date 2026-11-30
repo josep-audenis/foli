@@ -186,8 +186,8 @@ export function replaceText(
     return refuse("invalid", 'find and replacement must be strings (replacement "" deletes).');
   const query = typed(find);
   const text = typed(replacement);
-  // An empty paragraph (a header just added, 43.6): find "" puts the text in, tracked.
-  if (!query && !target.node.childCount && text) {
+  // A paragraph that reads empty (a header just added, 43.6): find "" puts the text at its start.
+  if (!query && text && changed(context, [handle]).blocks[0]?.text === "") {
     const locked = lockedControls(context, target.pos, target.node)[0];
     if (locked)
       return refuse("read-only", `Block ${handle} is in the locked content control ${locked}.`);
@@ -366,7 +366,8 @@ export function insert(
 /** Why a paragraph must stay where it is, or null when it may go whole. */
 function mustStay(node: Node, previous: Node | null, next: Node | null): string | null {
   if (node.attrs.section) return "it ends a section, and its section break stays with it";
-  if (!next) return "a paragraph must end the document, and a table's cell";
+  if (!next)
+    return "a paragraph must end the document, a header, footer or note, and a table's cell";
   if (next.type.name !== "paragraph")
     return previous?.type.name === "table" && next.type.name === "table"
       ? "a paragraph must stand between two tables"
@@ -411,6 +412,24 @@ export function deleteBlock(context: Context, handle: string): Result<{ text: st
       `Block ${handle} is in or holds the locked content control ${quote(locked[0] as string)}: it cannot be deleted.`,
     );
   const before = editor.state.doc;
+  // A note's number (its mark) stays: Word keeps a note with none when its deletion is accepted.
+  let markEnd = -1;
+  if (/^(foot|end)note:/.test(context.story ?? ""))
+    node.forEach((child, offset) => {
+      if (child.type.name === "noteMark") markEnd = pos + 1 + offset + child.nodeSize;
+    });
+  if (markEnd >= 0) {
+    const why =
+      "the note's number stays: a note goes with its [note] in the body (read with notes names its block)";
+    const end = pos + node.nodeSize - 1;
+    if (markEnd < end) editor.dispatch(editor.state.tr.delete(markEnd, end));
+    if (editor.state.doc === before)
+      return refuse("refused", `Block ${handle} holds nothing but the note's number: ${why}.`);
+    return {
+      ok: true,
+      text: `Block ${handle}'s text was deleted, ${why}.\n${changed(context, [handle]).text}`,
+    };
+  }
   if (name === "table") {
     // The caret in a paragraph of the table's own first cell (a cell ends with one), not in a
     // table nested there: `deleteTable` takes the innermost table around the caret.

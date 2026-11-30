@@ -218,6 +218,21 @@ export function resolveThread(context: Context, id: number, done: boolean): Resu
 export function remove(context: Context, id: number, reviewing: boolean): Result<Changed> {
   const comment = find(context, id, { reviewing, what: "deletes" });
   if ("ok" in comment) return comment;
+  // Core deletes the replies with it: another author's among them only for a reviewer.
+  const thread = new Set([id]);
+  for (let size = 0; size !== thread.size; ) {
+    size = thread.size;
+    for (const c of all(context))
+      if (c.parent !== undefined && thread.has(c.parent)) thread.add(c.id);
+  }
+  const others = reviewing
+    ? []
+    : all(context).filter((c) => c.id !== id && thread.has(c.id) && c.author !== context.author);
+  if (others.length)
+    return refuse(
+      "refused",
+      `Comment ${id}'s thread holds ${others.map((c) => `${c.author}'s reply [${c.id}]`).join(", ")}: deleting it deletes them, and this session deletes only its own comments. Delete your own replies one by one, or resolve the thread.`,
+    );
   return ran(
     context,
     deleteCommand(id),

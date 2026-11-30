@@ -64,6 +64,14 @@ describe("comment list, reply, edit, resolve, reopen, delete (43.6)", () => {
     const reviewer = (await open("Agent", true)).session;
     expect(reviewer.editComment(1, "Edited by review")).toMatchObject({ ok: true });
     expect(reviewer.deleteComment(5)).toMatchObject({ ok: true });
+    // Its own comment, but another's reply with it: refused unless reviewing (43.6 review).
+    const alice = (await open("Alice Martin")).session;
+    const thread = alice.deleteComment(1);
+    expect(!thread.ok && thread.message).toMatch(
+      /Comment 1's thread holds Bob Chen's reply \[2\][\s\S]*resolve the thread/,
+    );
+    expect((alice.comments() as { text: string }).text).toMatch(/\[2\] reply, Bob Chen/);
+    expect(alice.deleteComment(6)).toMatchObject({ ok: true });
     expect((reviewer.comments() as { text: string }).text).not.toMatch(/\[[56]\]/);
     for (const [result, why] of [
       [session.replyToComment(99, "x"), /There is no comment 99/],

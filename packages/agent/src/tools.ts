@@ -52,7 +52,7 @@ export interface AgentTool {
  */
 export interface ScriptMethod {
   name: string;
-  /** Its line in the summary of `doc` a model is given. */
+  /** Its line in the summary of `doc` a model is given; "" when another method's line says it. */
   signature: string;
   /**
    * What a run counts of it: `edit`, the blocks its value's `blocks` are; `insert`, those and
@@ -194,8 +194,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       notes: {
         type: "boolean",
-        description:
-          "Also read the footnotes' and endnotes' text, last, each under its number. Handles n1…, edited as headers'.",
+        description: "Also the notes' text, last (handles n1…).",
       },
     }),
     run(session, { from, limit, formatting, headers, notes }) {
@@ -212,7 +211,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "blocks",
         signature:
-          "doc.blocks({ formatting?, headers?, notes? }): Block[]   // every block of the body (headers: then headers' and footers'; notes: then notes', each with story), in order, as it reads now (a copy: call again after edits)",
+          "doc.blocks({ formatting?, headers?, notes? }): Block[]   // the body's blocks, then headers' and footers', then notes' (each with story), as they read now (a copy: call again after edits)",
         call: (session, [a]: Args) => {
           const options = (a ?? {}) as { formatting?: unknown; headers?: unknown; notes?: unknown };
           return given(
@@ -372,14 +371,14 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "comment",
     description:
-      "Comments, in the margin as in Word; not tracked changes. add (the default): a comment on a paragraph, or on text in it, to explain a change or ask the reader; a deleted block takes none. list: every comment, [id], author, date, resolved, where, its text; replies indented. reply, edit, resolve, reopen, delete: comment id (delete takes its replies). Another author's comment is edited or deleted only by a session that reviews changes.",
+      "Comments, in the margin as in Word; not tracked changes. add (the default): a comment on a paragraph, or on text in it, to explain a change or ask the reader; a deleted block takes none. list: every comment and reply. reply, edit, resolve, reopen, delete: comment id (delete takes its replies).",
     inputSchema: args({
       action: {
         type: "string",
         enum: ["add", "list", "reply", "edit", "resolve", "reopen", "delete"],
         description: "Default: add.",
       },
-      handle: { ...HANDLE, description: "add: the block's handle, from a read line: b7." },
+      handle: HANDLE,
       text: {
         type: "string",
         description: "add, reply, edit: the comment. A line break starts a new paragraph.",
@@ -389,7 +388,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         description:
           "add: text of the block to anchor the comment to, exactly as read shows it, there once.",
       },
-      id: { type: "integer", description: "The comment's id: [3] in list is 3." },
+      id: { type: "integer", description: "[3] in list is 3." },
     }),
     run(session, { action = "add", handle, text, on, id }) {
       if (action === "list") return told(session.comments());
@@ -432,12 +431,12 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "comments",
         signature:
-          "doc.comments(): { id, author, date?, parent?, resolved, block, on, text }[]   // parent: a reply's thread",
+          "doc.comments(): { id, author, date?, parent?, resolved, block, on, text }[]; doc.replyToComment(id, text), editComment(id, text), resolveComment(id, resolved = true), deleteComment(id): { blocks, comment? }",
         call: (session) => given(session.comments()).comments,
       },
       {
         name: "replyToComment",
-        signature: "doc.replyToComment(id, text): { blocks, comment }",
+        signature: "",
         effect: "edit",
         call(session, [a, b]: Args) {
           const { blocks, comment } = given(session.replyToComment(a, b));
@@ -446,19 +445,19 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       {
         name: "editComment",
-        signature: "doc.editComment(id, text): { blocks }",
+        signature: "",
         call: (session, [a, b]: Args) => ({ blocks: given(session.editComment(a, b)).blocks }),
       },
       {
         name: "resolveComment",
-        signature: "doc.resolveComment(id, resolved = true): { blocks }",
+        signature: "",
         call: (session, [a, b]: Args) => ({
           blocks: given(session.resolveComment(a, b)).blocks,
         }),
       },
       {
         name: "deleteComment",
-        signature: "doc.deleteComment(id): { blocks }",
+        signature: "",
         effect: "edit",
         call: (session, [a]: Args) => ({ blocks: given(session.deleteComment(a)).blocks }),
       },
@@ -1068,7 +1067,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       header: {
         ...OBJECT,
         description:
-          "{ variant? (default, first, even), linked? (to the previous section's; true: untracked) }; without linked: added where none shows.",
+          "{ variant?: default|first|even, linked? (true: untracked) }; without linked: added where none shows.",
       },
       footer: { ...OBJECT, description: "As header." },
       mirrorMargins: { type: "boolean", description: "Mirrored margins." },
@@ -1086,8 +1085,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       differentOddEven: { type: "boolean", description: "Even pages' header, footer." },
       notes: {
         ...OBJECT,
-        description:
-          "{ kind? (footnote, endnote), position?, format? (decimal…), start?, restart? (eachSect…) }",
+        description: "{ kind?, position?, format?, start?, restart? }",
       },
       convertNotes: {
         type: "string",

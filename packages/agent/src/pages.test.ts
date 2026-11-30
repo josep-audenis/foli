@@ -231,6 +231,12 @@ describe("page_setup headers, footers and notes (43.6)", () => {
     // Only an empty paragraph takes find "".
     const full = session.replaceText("h1", "", "More");
     expect(!full.ok && full.message).toMatch(/"" only in an empty paragraph/);
+    // One that reads empty, its text deleted as a tracked change, takes it too (43.6 review).
+    const other = open();
+    const [one] = handles(other) as [string];
+    expect(other.replaceText(one, "One", "")).toMatchObject({ ok: true });
+    const filled = other.replaceText(one, "", "Uno");
+    expect(filled.ok && filled.text).toBe(`[${one}] Normal, changed: Uno`);
     // Shown already: said so, nothing added.
     const again = session.pageSetup(null, { header: {} });
     expect(again.ok && again.text).toMatch(/shows a header already/);
@@ -259,6 +265,23 @@ describe("page_setup headers, footers and notes (43.6)", () => {
     expect(out).toMatch(/<w:titlePg\/>[\s\S]*<w:sectPrChange[\s\S]*<w:titlePg w:val="0"\/>/);
     session.editor.commands.rejectAllChanges();
     expect(sections(session)[0]?.setup.titlePage).toBeFalsy();
+  });
+
+  it("on another author's page setup change read from a file, records it as Word does (43.6 review)", async () => {
+    const alice = openSession(open().document(), { author: "Alice" });
+    expect(alice.pageSetup(null, { margins: { top: 36 } }).ok).toBe(true);
+    const { document, package: pkg } = await importDocx(await exportDocx(alice.document()));
+    expect(document.section?.change?.previous.ext).toBeTruthy();
+    const agent = openSession(document, { author: "Agent" });
+    expect(agent.pageSetup(null, { differentFirstPage: true }).ok).toBe(true);
+    const out = (await readPackage(await exportDocx(agent.document(), pkg))).text(
+      "/word/document.xml",
+    );
+    const recorded = /<w:sectPrChange([^>]*)>([\s\S]*)<\/w:sectPrChange>/.exec(out ?? "");
+    // One change, the setup first recorded kept, under the latest author; the first page off.
+    expect(recorded?.[1]).toContain('w:author="Agent"');
+    expect(recorded?.[2]).toContain('w:top="1440"');
+    expect(recorded?.[2]).toContain('<w:titlePg w:val="0"/>');
   });
 
   it("links a section's header to the previous one only untracked, and unlinks it as its own copy", () => {
@@ -307,6 +330,7 @@ describe("page_setup headers, footers and notes (43.6)", () => {
     expect(settings).toMatch(/<w:footnotePr>[\s\S]*<w:numFmt w:val="upperRoman"\/>/);
     const converted = session.pageSetup(null, { convertNotes: "endnote" });
     expect(converted.ok && converted.untracked).toEqual(["the notes converted"]);
+    expect(converted.ok && converted.text).toMatch(/read with notes again/);
     expect((session.read({ notes: true }) as { text: string }).text).toMatch(
       /^endnote i, in \[b1\]:$/m,
     );

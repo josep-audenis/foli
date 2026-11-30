@@ -665,8 +665,10 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   off as Word 16 writes it); unlinking makes the section's own copy. A section's own header
   cannot be removed but by linking it to the previous one, which Word does not track either.
 - Comments (43.6): `comments()` lists them with their threads; replies, resolving and
-  reopening take anyone's; editing and deleting take the session's own, another author's only in
-  a session that reviews changes (`--review`). A comment's text is plain paragraphs: no
+  reopening take anyone's; editing and deleting take the session's own, another author's (or a
+  thread holding another's reply) only in a session that reviews changes (`--review`). Deleting
+  a note's paragraph keeps its number: a note goes with its reference, which no tool deletes
+  alone. A comment's text is plain paragraphs: no
   formatting or mentions are written, and those of an edited comment are replaced. Comments go
   on the body only (Word also takes them in notes).
 - Untracked edits (ADR-0024): the page color, the watermark, the document's properties and

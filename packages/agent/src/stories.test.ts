@@ -154,4 +154,22 @@ describe("notes (43.6)", () => {
     const tools = new Map(agentTools(session).map((t) => [t.name, t]));
     expect(tools.get("read")?.run({ notes: true }).text).toContain("[n2] footnote text:");
   });
+
+  it("deletes a note's text but keeps its number, which Word needs (43.6 review)", async () => {
+    const { session, pkg } = await open("09-pump-test-memo.docx");
+    notes(session);
+    const done = session.deleteBlock("n1");
+    expect(done.ok && done.text).toMatch(
+      /^Block n1's text was deleted, the note's number stays: a note goes with its \[note\]/,
+    );
+    expect(notes(session)).toContain("[n1] footnote text, changed: [note mark]");
+    const again = session.deleteBlock("n1");
+    expect(!again.ok && again.message).toMatch(/holds nothing but the note's number/);
+    const footnotes =
+      (await readPackage(await exportDocx(session.document(), pkg))).text("/word/footnotes.xml") ??
+      "";
+    // The reference mark is never inside the deletion: accepted, the note keeps its number.
+    expect(footnotes).toMatch(/<w:del /);
+    expect(footnotes).not.toMatch(/<w:del [^>]*>(?:(?!<\/w:del>)[\s\S])*<w:footnoteRef\/>/);
+  });
 });

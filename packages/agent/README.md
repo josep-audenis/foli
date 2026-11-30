@@ -101,7 +101,8 @@ session.comment("b25", "Why three years?", { on: "three (3) years" });
   date, `parent`, `resolved`, `block` and `on`. **`replyToComment(id, text)`** answers a
   thread, **`resolveComment(id, resolved = true)`** resolves or reopens it, anyone's;
   **`editComment(id, text)`** and **`deleteComment(id)`** (with its replies) take the session's
-  own comments, another's only in a session opened with `review: true` (ADR-0024).
+  own comments (a thread holding another's reply too), another's only in a session opened
+  with `review: true` (ADR-0024).
 
 Refusals a model can act on: `no-match` (with the block's text), `several-matches` (with how
 many), `unknown-style` (with the styles there are), `gone`, `unknown-handle`, `not-a-paragraph`,

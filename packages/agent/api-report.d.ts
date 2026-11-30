@@ -837,7 +837,7 @@ export interface AgentTool {
  */
 export interface ScriptMethod {
     name: string;
-    /** Its line in the summary of `doc` a model is given. */
+    /** Its line in the summary of `doc` a model is given; "" when another method's line says it. */
     signature: string;
     /**
      * What a run counts of it: `edit`, the blocks its value's `blocks` are; `insert`, those and

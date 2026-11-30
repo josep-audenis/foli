@@ -2910,7 +2910,7 @@ export type SectionSetup = {
 /**
  * Changes the page setup of section `index` (by default the caret's). Not when the result has no
  * room for text. While tracking it is recorded with the setup before it (`w:sectPrChange`), once:
- * later changes keep the first record, as Word's does.
+ * later changes keep the setup first recorded, under the latest author, as Word does.
  */
 export declare function setSectionSetup(setup: SectionSetup, index?: number): Command;
 /**

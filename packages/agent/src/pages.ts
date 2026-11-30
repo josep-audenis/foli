@@ -779,6 +779,9 @@ export function pageSetup(
       );
   }
   if (same.length) said.push(`Already so, not changed: ${same.join(", ")}.`);
+  // Converted notes are new stories: their old handles name nothing.
+  if (made.includes(UNTRACKED.convertNotes))
+    said.push("The notes have new handles: read with notes again before editing them.");
   if (!said.length && !made.length)
     return refuse("invalid", "Nothing was changed: the page setup is so already.");
   const blocks =
