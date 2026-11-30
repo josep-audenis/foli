@@ -1477,6 +1477,82 @@ export function languageScript(tag: string): "value" | "eastAsia" | "bidi" {
   return EAST_ASIAN.has(primary) ? "eastAsia" : COMPLEX.has(primary) ? "bidi" : "value";
 }
 
+// Word's East Asian ranges: the scripts, and the fullwidth and halfwidth forms.
+const EAST_ASIAN_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Yi}\uFF01-\uFF60\uFFE0-\uFFE6]/u;
+const COMPLEX_SCRIPT =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Tibetan}]/u;
+
+/**
+ * The `lang` attribute text in `letter`'s script takes: East Asian, complex script (the scripts
+ * of the languages `languageScript` writes in `w:bidi`) or Latin (any other).
+ * @internal
+ */
+export function scriptOf(letter: string): "value" | "eastAsia" | "bidi" {
+  return EAST_ASIAN_SCRIPT.test(letter)
+    ? "eastAsia"
+    : COMPLEX_SCRIPT.test(letter)
+      ? "bidi"
+      : "value";
+}
+
+/**
+ * The script of `text` whose letters are all of one (`scriptOf`); Latin's for mixed text or
+ * none. The view's `lang` for a run (42.8), through `@folijs/core/internal`.
+ */
+export function textScript(text: string): "value" | "eastAsia" | "bidi" {
+  let script: "value" | "eastAsia" | "bidi" | null = null;
+  for (const [letter] of text.matchAll(/\p{L}/gu)) {
+    const own = scriptOf(letter);
+    if (own === "value" || (script && own !== script)) return "value";
+    script = own;
+  }
+  return script ?? "value";
+}
+
+/**
+ * The script the selection's language is read in, as Word's status bar: of the selection's first
+ * letter (in its first paragraph), or of a caret's letter before it (after it at the start).
+ */
+function selectionScript(state: EditorState): "value" | "eastAsia" | "bidi" {
+  const { $from, empty, to } = state.selection;
+  const { parent } = $from;
+  if (!parent.inlineContent) return "value";
+  const at = $from.parentOffset;
+  const end = parent.content.size;
+  if (!empty) {
+    const first = /\p{L}/u.exec(parent.textBetween(at, Math.min(end, at + to - $from.pos)));
+    return scriptOf(first?.[0] ?? "");
+  }
+  // Node by node from the caret, so a long paragraph is not read at each keystroke.
+  const index = $from.index();
+  const cut = $from.textOffset;
+  for (let i = cut ? index : index - 1; i >= 0; i--) {
+    const { text } = parent.child(i);
+    if (!text) continue;
+    const letter = lastLetter(text, i === index ? cut : text.length);
+    if (letter) return scriptOf(letter);
+  }
+  for (let i = index; i < parent.childCount; i++) {
+    const { text } = parent.child(i);
+    const letter = text && /\p{L}/u.exec(i === index ? text.slice(cut) : text);
+    if (letter) return scriptOf(letter[0]);
+  }
+  return "value";
+}
+
+/** The last letter of `text` before `end`, read backwards (a surrogate pair as one). */
+function lastLetter(text: string, end: number): string | undefined {
+  for (let j = end - 1; j >= 0; j--) {
+    const low = text.charCodeAt(j);
+    const start = j > 0 && low >= 0xdc00 && low <= 0xdfff ? j - 1 : j;
+    const character = text.slice(start, j + 1);
+    if (/\p{L}/u.test(character)) return character;
+    j = start;
+  }
+  return undefined;
+}
+
 /** A BCP 47 tag as Foli sets it (`en-GB`, `sr-Latn-RS`). */
 const LANGUAGE_TAG = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,7}$/;
 
@@ -1505,11 +1581,14 @@ export function setLanguage(tag: string | null): Command {
 }
 
 /**
- * The language of the selected text (or of the text typed next), Latin text's (`w:val`), if all
- * the same; null when they differ or nothing names one.
+ * The language of the selected text (or of the text typed next), if all the same; null when they
+ * differ or nothing names one. As Word's status bar, the language of the script at the caret (of
+ * the selection's first letter): `w:eastAsia` for East Asian text, `w:bidi` for complex script,
+ * else Latin text's (`w:val`, also where the script's own is not set).
  */
 export function languageAt(state: EditorState): string | null {
-  return runValueAt(state, (run) => run.lang.value);
+  const script = selectionScript(state);
+  return runValueAt(state, (run) => run.lang[script] ?? run.lang.value);
 }
 
 /**

@@ -144,6 +144,7 @@ describe("FoliEditor's locale (39.1)", () => {
     expect(screen.getByRole("button", { name: "Inglés (Reino Unido)" })).toBeTruthy();
     rerender(view(de));
     expect(screen.getByRole("tab", { name: de.messages.Home })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Englisch (Vereinigtes Königreich)" })).toBeTruthy();
   });
 
   it("names Word's built-in styles in the locale's language, whatever their case", () => {

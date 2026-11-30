@@ -5586,9 +5586,19 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [ ] 42.6 Font dialog Position (Normal, Raised, Lowered by points), drawn as Word draws it. · S
 - [ ] 42.7 Hyphenation and language everywhere: `renderDocument`'s headers, footers and notes
   hyphenated; `exportPdf`'s page names a language; HTML export writes `lang`. · S
-- [ ] 42.8 The language at the caret by script: the status bar and the Language dialog show the
+- [x] 42.8 The language at the caret by script: the status bar and the Language dialog show the
   East Asian or complex-script language for such text; language names in the components'
   locale. · S
+  Built: core's `languageAt` reads the slot of the script at the caret (the letter before it,
+  after it at a paragraph's start) or of the selection's first letter (`w:eastAsia`, `w:bidi`,
+  else `w:val`, which also stands in where the script's own is not set); `scriptOf` moved from
+  the field update to `wordformat.ts`, with `textScript` (internal). The view's `lang` on a run
+  wholly East Asian or complex script is that script's tag (mixed runs keep Latin text's). The
+  status bar and the Language dialog follow `languageAt`; names in the components' locale and
+  the dialog's order by them were Phase 39's already (a German test added). The dialog still
+  takes a script's language off only by picking another of it, as the tag goes where Word
+  writes it. `languages.test.ts` (core), `blocks.test.ts` (view), `languages.test.tsx` and
+  `locale.test.tsx` (react), `proofing.spec.ts` (three engines, axe).
 - [x] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
   deletion and an insertion. · S
   Built: `moveOutlineItem` while tracking sets the `trackedMove` meta and the rebuilt transaction
