@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { exportDocx, importDocx, readPackage } from "../index.js";
 import { canonical } from "../testing/canonical.js";
 import { docx } from "../testing/package.js";
-import { readZip } from "../zip.js";
+import { deflateEntry, readZip, writeZip } from "../zip.js";
 
 const CORPUS = new URL("../../../../corpus/word/", import.meta.url);
 const names = readdirSync(CORPUS).filter((n) => n.endsWith(".docx"));
@@ -80,9 +80,80 @@ describe("exporting the corpus without edits", () => {
         if (entry.name === "word/document.xml") continue;
         expect(after.find((e) => e.name === entry.name)?.raw, entry.name).toEqual(entry.raw);
       }
+      expect(zipFaults(bytes)).toEqual([]);
     });
   }
+
+  it("the strict zip check sees an entry overlapping the next", async () => {
+    const encode = (text: string) => new TextEncoder().encode(text);
+    const bytes = writeZip([
+      await deflateEntry("a.xml", encode("<a/>")),
+      await deflateEntry("b.xml", encode("<b/>")),
+    ]);
+    const view = new DataView(bytes.buffer);
+    const dir = view.getUint32(bytes.length - 22 + 16, true);
+    // The first directory record says its data is a byte longer, into b.xml's header.
+    view.setUint32(dir + 20, view.getUint32(dir + 20, true) + 1, true);
+    expect(zipFaults(bytes)).toContain("a.xml: local CRC or sizes differ from the directory");
+    expect(zipFaults(bytes).some((f) => f.startsWith("b.xml: starts at"))).toBe(true);
+  });
 });
+
+/**
+ * What a strict zip reader (Python 3.14's `zipfile`, Java's, .NET's) would object to, read
+ * without Foli's own reader: each local header must agree with its directory record, and the
+ * entries must follow one another from the start of the file to the directory, none overlapping.
+ */
+function zipFaults(zip: Uint8Array): string[] {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const u16 = (at: number) => view.getUint16(at, true);
+  const u32 = (at: number) => view.getUint32(at, true);
+  const end = zip.length - 22;
+  if (u32(end) !== 0x06054b50) return ["no end record at the end"];
+  const dirSize = u32(end + 12);
+  const dirOffset = u32(end + 16);
+  const faults: string[] = [];
+  if (dirOffset + dirSize !== end) faults.push("the directory does not end at the end record");
+  const spans: { start: number; end: number; name: string }[] = [];
+  for (let at = dirOffset, i = 0; i < u16(end + 10); i++) {
+    const nameLength = u16(at + 28);
+    const name = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + nameLength));
+    const [flags, method, crc, compressed, size] = [
+      u16(at + 8),
+      u16(at + 10),
+      u32(at + 16),
+      u32(at + 20),
+      u32(at + 24),
+    ];
+    const local = u32(at + 42);
+    at += 46 + nameLength + u16(at + 30) + u16(at + 32);
+    if (u32(local) !== 0x04034b50) {
+      faults.push(`${name}: no local header`);
+      continue;
+    }
+    const localName = new TextDecoder().decode(
+      zip.subarray(local + 30, local + 30 + u16(local + 26)),
+    );
+    if (localName !== name) faults.push(`${name}: local name differs`);
+    if (u16(local + 6) !== flags || u16(local + 8) !== method)
+      faults.push(`${name}: local flags or method differ`);
+    // With a data descriptor (flag 3) the local header may hold zeros; the descriptor follows.
+    const data = local + 30 + u16(local + 26) + u16(local + 28);
+    let stop = data + compressed;
+    if (flags & 0x08) stop += u32(stop) === 0x08074b50 ? 16 : 12;
+    else if (u32(local + 14) !== crc || u32(local + 18) !== compressed || u32(local + 22) !== size)
+      faults.push(`${name}: local CRC or sizes differ from the directory`);
+    spans.push({ start: local, end: stop, name });
+  }
+  spans.sort((a, b) => a.start - b.start);
+  let next = 0;
+  for (const span of spans) {
+    if (span.start !== next) faults.push(`${span.name}: starts at ${span.start}, not ${next}`);
+    next = span.end;
+  }
+  if (next !== dirOffset) faults.push(`the last entry ends at ${next}, not ${dirOffset}`);
+  return faults;
+}
 
 describe("the canonical comparison", () => {
   const p = (inner: string) =>

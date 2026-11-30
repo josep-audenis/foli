@@ -318,10 +318,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   drawing is stretched to its box, where Word lays it out anew. Its text is wrapped as Foli
   measures it (justified text is drawn left-aligned, a bullet sits before the text rather than at
   Word's hanging indent, in the shape's font), 20 000 characters at most per graphic; without alt
-  text it is named for screen readers by its shapes' words. A line holding an
-  inline chart (with text or a space) is about 2 pt taller than Word's (its half-leading below
-  the chart, as for an inline picture): in the corpus's 14, four rows of charts push the page
-  break's paragraph to a page of its own. Word 2016's newer charts (waterfall, treemap…,
+  text it is named for screen readers by its shapes' words. Word 2016's newer charts (waterfall, treemap…,
   `cx:chart` in `mc:AlternateContent`) and a chart or diagram whose part cannot be read stay
   opaque. A graphic refers to its parts: it is exported with its original package only. A copy
   pasted in its document gets copies of its parts; pasted from another document, from a header,
@@ -446,9 +443,21 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - Pictures are inserted, and resized by dragging, no wider than the last section's text, not
   the caret's section or table cell.
 - In the editing view a line holding only a picture is measured from its span's box, not the
-  image: such a line can end a page a little early. `renderDocument` measures text lines only: a
-  paragraph holding only a picture moves to the next page whole, and a page break may fall
-  inside a picture standing between text lines.
+  image: such a line can end a page a little early. `renderDocument` measures a line by its text
+  and its pictures (42.14).
+- A line holding an inline picture, chart or SmartArt graphic is as tall as Word's (42.14), within
+  about 0.4 pt beside text (the browser rounds the font's descent to a whole pixel). Beside text
+  the picture sits the strut's leading below the baseline (half of Multiple's extra, or of At
+  least's), so the text is that much higher on it than in Word's. Whether a line holds text is
+  read from the layout where pages are laid out (`renderDocument`, the editing view's pages);
+  elsewhere (a header, a footer, a text box) from the paragraph's stretch between line breaks,
+  where deleted text in the final view, hidden text and shown field codes count as text whatever
+  is shown. Exactly cuts the picture off at its line's top; selected, its outline is cut there
+  too. Only the top and bottom of a drawing's effect extent are read, not its sides. With At
+  least (or Multiple) beside text, the text sits half the extra leading above the picture's foot
+  (a CSS limit: Word puts the baseline at the foot). A paragraph measured at more than one width
+  (columns of unequal widths) keeps its pictures' alignment from the last width measured; near a
+  floating picture, a line's height changed by that alignment can move where lines break.
 - Pages settle after an edit near a floating picture (checked with one split across two
   pages); a block that might move back and forth between two pages beside a float is not
   tested.
