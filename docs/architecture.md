@@ -1574,3 +1574,13 @@ CSS framework.
   SmartArt's shapes through `shapeSvg` and their text wrapped in their boxes; everywhere the view
   draws (editing pages, `renderDocument`, print, `exportPdf`). It is selected, resized and moved
   as a picture. `@folijs/react`: a contextual Format tab (Arrange, Size) for a selected graphic.
+
+### Schema 17 (Phase 42, ADR-0023)
+
+- `@folijs/core`: a paragraph's `suppressAutoHyphens` (`ParagraphFormat.suppressAutoHyphens`), a
+  `position` run property mark (`RunFormat.position`, half-points), `settings.defaultTabStop`
+  and `settings.mirrorMargins` (envelope steps kept out of undo); `parseDocument` adopts
+  `w:suppressAutoHyphens` and `w:position` from a schema 16 document's kept XML (`adoptKept17`).
+- `@folijs/docx`: reads and writes them where CT_PPr, CT_RPr and CT_Settings put them.
+- `@folijs/view`: `styleParagraph` gives a Don't hyphenate paragraph `hyphens: manual` (which
+  `hyphenate` leaves), `styleRun` raises or lowers a run by `vertical-align`; both renderers.

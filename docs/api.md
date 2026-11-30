@@ -1186,6 +1186,15 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   out of undo): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
   break in each paragraph's language where the browser has its dictionary, and the pages are
   laid out with it (`exportPdf` too, for text whose language the document names).
+  Schema 17 (42.3, ADR-0023): `setParagraphFlags({ suppressAutoHyphens })` (Don't hyphenate:
+  the paragraph is not hyphenated when the document is; the Paragraph dialog's Line and Page
+  Breaks tab has it); `setRunPosition(points | null)` and `runPositionAt(state)` (the Font
+  dialog's Position: raised or lowered by -1584 to 1584 pt, kept in half-points as the
+  `position` mark; Ctrl+Space takes it off); `defaultTabStop(state)` and
+  `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
+  `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). The settings are
+  kept out of undo, as the other settings are; the pages do not yet follow the default tab stop
+  or mirrored margins (tasks 42.4, 42.5).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless

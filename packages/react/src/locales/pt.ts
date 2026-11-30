@@ -306,6 +306,7 @@ export const pt: CompleteLocale = {
     "Do not copy": "Não copiar",
     "Don't add space between paragraphs of the same style":
       "Não adicionar espaço entre parágrafos do mesmo estilo",
+    "Don't hyphenate": "Não hifenizar",
     "Dot dash": "Traço ponto",
     "Dot-dash": "Traço-ponto",
     "Dot-dot-dash": "Traço-ponto-ponto",

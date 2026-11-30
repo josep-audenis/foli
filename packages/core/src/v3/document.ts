@@ -47,9 +47,10 @@ import {
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
  * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018;
  * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
- * v16 charts and SmartArt, ADR-0022).
+ * v16 charts and SmartArt, ADR-0022; v17 Don't hyphenate, the default tab stop, mirrored margins
+ * and a run's position, ADR-0023).
  */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -167,6 +168,8 @@ export interface ParagraphPropertiesJSON {
   contextualSpacing?: boolean;
   /** `w:suppressLineNumbers` (schema 9). */
   suppressLineNumbers?: boolean;
+  /** `w:suppressAutoHyphens` (schema 17): Word's Don't hyphenate. */
+  suppressAutoHyphens?: boolean;
   outlineLevel?: number;
   numbering?: { id?: number; level?: number };
   tabs?: { position: number; kind: string; leader?: string }[];
@@ -470,6 +473,16 @@ export interface WordSettingsJSON {
    */
   autoHyphenation?: boolean;
   /**
+   * `w:defaultTabStop` (schema 17): the interval of the default tab stops, in twips (Word's Tabs
+   * dialog, Default tab stops; 720 when the file says none). Left out: the file's.
+   */
+  defaultTabStop?: number;
+  /**
+   * `w:mirrorMargins` (schema 17): left and right margins are inside and outside, mirrored on
+   * even pages (Layout ▸ Margins ▸ Mirrored). Left out: the file's.
+   */
+  mirrorMargins?: boolean;
+  /**
    * The page color (schema 9): the main document's `w:background` (it lives in `document.xml`, not
    * in the settings part). `color` is RRGGBB; a theme color also gives its tint or shade, as Word
    * writes them (two hex digits). What else the element holds (Fill Effects) is kept while the
@@ -512,9 +525,10 @@ export interface FoliDocument {
   /**
    * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
    * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
-   * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt).
+   * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt;
+   * 17: Don't hyphenate, the default tab stop, mirrored margins and a run's position).
    */
-  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof SCHEMA_VERSION;
+  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
   /** Document defaults (`w:docDefaults`). */
@@ -586,6 +600,7 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  if (hasV17(doc) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 17;
   if (trees.some((tree) => laterNode(tree, 15))) return 16;
   if (hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 15;
   if (doc.properties !== undefined) return 14;
@@ -677,7 +692,8 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 12 ||
     version === 13 ||
     version === 14 ||
-    version === 15
+    version === 15 ||
+    version === 16
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
@@ -698,6 +714,15 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     if (proofing)
       fail(`settings.${proofing}`, `is of schema 15 (the document says schema ${version})`);
     if (version < 15) adoptKeptLanguages(doc);
+    if (version < 17 && hasV17(input))
+      fail(
+        "content or envelope",
+        `Don't hyphenate or a run's position is of schema 17 (the document says schema ${version})`,
+      );
+    const v17 =
+      version < 17 ? V17_SETTINGS.find((k) => doc.settings?.[k] !== undefined) : undefined;
+    if (v17) fail(`settings.${v17}`, `is of schema 17 (the document says schema ${version})`);
+    if (version < 17) adoptKept17(doc);
     // What a later schema added is not in a document that says it is of an earlier one.
     const later = version < 5 ? laterSection(doc.section) : undefined;
     if (later) fail("section", `${later} is of schema 5 (the document says schema ${version})`);
@@ -1034,6 +1059,126 @@ function hasThemeTints(json: unknown): boolean {
 /** The settings schema 15 added (ADR-0021). */
 const V15_SETTINGS = ["hideSpellingErrors", "autoHyphenation"] as const;
 
+/** The settings schema 17 added (ADR-0023). */
+const V17_SETTINGS = ["defaultTabStop", "mirrorMargins"] as const;
+
+/** Whether `json` (a document, or part of one) says Don't hyphenate or holds a run's position. */
+function hasV17(json: unknown): boolean {
+  const stack: unknown[] = [json];
+  while (stack.length) {
+    const value = stack.pop();
+    if (Array.isArray(value)) {
+      for (const v of value) stack.push(v);
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    if (value.suppressAutoHyphens != null || (value.type === "position" && isRecord(value.attrs)))
+      return true;
+    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+  }
+  return false;
+}
+
+/** The `w:position` of a `w:rPr` (its own, not its change's) as a mark, if the schema takes it. */
+function positionMarks(rPr: string): MarkJSON[] {
+  const found = /<(?:[\w.-]+:)?position\b([^>]*?)\/?>/.exec(withoutChange(rPr, "rPrChange"));
+  const value = found ? xmlAttributes(found[1] ?? "").val : undefined;
+  if (value === undefined || !/^-?\d+$/.test(value)) return [];
+  const mark = { type: "position", attrs: { value: Number(value) } };
+  // A value the schema refuses stays in the kept XML, written back as it is.
+  return runProperties([mark]) ? [] : [mark];
+}
+
+/** `w:suppressAutoHyphens` a `w:pPr` says (its own, not its change's), if an ST_OnOff. */
+function suppressAutoHyphensOf(pPr: string): boolean | undefined {
+  const found = /<(?:[\w.-]+:)?suppressAutoHyphens\b([^>]*?)\/?>/.exec(
+    withoutChange(pPr, "pPrChange"),
+  );
+  const value = found ? xmlAttributes(found[1] ?? "").val : undefined;
+  return found ? (value === undefined ? true : ON_OFF[value]) : undefined;
+}
+
+/** The first `w:pPr` element in `xml` without its tracked changes, if any. */
+const firstParagraphProperties = (xml: string) =>
+  /<(?:[\w.-]+:)?pPr\b(?:[^>]*?\/>|[^>]*>[\s\S]*?<\/(?:[\w.-]+:)?pPr>)/.exec(
+    withoutChange(withoutChange(xml, "pPrChange"), "rPrChange"),
+  )?.[0];
+
+/**
+ * A document of schema 16 or earlier with the Don't hyphenate and run positions its kept XML says
+ * (ADR-0023): an earlier release kept `w:suppressAutoHyphens` and `w:position` verbatim in a
+ * paragraph's, a run's, a style's, a level's or the defaults' properties (and their tracked
+ * changes') without modeling them. Adopted, export writes them as they were instead of reading
+ * their absence as removed. (The settings never were in a document: left out, the file's stay.)
+ */
+function adoptKept17(doc: FoliDocument): void {
+  const paragraph = (properties: Record<string, unknown>, pPr: string | undefined) => {
+    const suppress = pPr === undefined ? undefined : suppressAutoHyphensOf(pPr);
+    if (suppress !== undefined && properties.suppressAutoHyphens == null)
+      properties.suppressAutoHyphens = suppress;
+  };
+  const visit = (node: unknown) => {
+    if (!isRecord(node)) return;
+    if (Array.isArray(node.marks)) {
+      const marks = node.marks as MarkJSON[];
+      const ext = marks.find((m) => m.type === "runExt")?.attrs?.xml;
+      if (typeof ext === "string") {
+        const adopted = adoptRun(marks, ext, positionMarks);
+        if (hasV17(adopted)) node.marks = canonical(adopted) ?? marks;
+      }
+    }
+    const attrs = isRecord(node.attrs) ? node.attrs : undefined;
+    if (attrs && node.type === "paragraph" && typeof attrs.ext === "string") {
+      // A `w:pPrChange`'s `w:pPr` holds no `w:rPr`: the first is the paragraph mark's.
+      const rPr = firstRunProperties(attrs.ext);
+      const marks = Array.isArray(attrs.markFormat) ? (attrs.markFormat as MarkJSON[]) : [];
+      const adopted = rPr ? adoptRun(marks, rPr, positionMarks) : marks;
+      if (hasV17(adopted)) attrs.markFormat = adopted;
+      paragraph(attrs, attrs.ext);
+      // The properties before a tracked change: the `w:pPr` its `w:pPrChange` holds.
+      const change = /<(?:[\w.-]+:)?pPrChange\b[\s\S]*?<\/(?:[\w.-]+:)?pPrChange>/.exec(
+        attrs.ext,
+      )?.[0];
+      const previous = isRecord(attrs.formatChange) ? attrs.formatChange.previous : undefined;
+      if (change && isRecord(previous)) paragraph(previous, change.replace(/^<[^>]*>/, ""));
+    }
+    if (Array.isArray(node.content)) for (const child of node.content) visit(child);
+  };
+  visit(doc.content);
+  for (const comment of doc.comments) for (const block of comment.content) visit(block);
+  for (const story of Object.values(doc.stories ?? {})) visit(story.content);
+  // Styles, the defaults, list levels and a table style's conditional formats keep their element
+  // whole in their own `ext`.
+  const owners: { paragraph?: ParagraphPropertiesJSON; run?: MarkJSON[]; ext?: string }[] = [
+    ...doc.styles,
+    doc.defaults,
+    ...doc.numbering.abstracts.flatMap((a) => a.levels),
+    ...doc.numbering.instances.flatMap((i) =>
+      (i.overrides ?? []).flatMap((o) => (o.definition ? [o.definition] : [])),
+    ),
+  ];
+  for (const style of doc.styles) owners.push(...(style.conditions ?? []));
+  for (const owner of owners) {
+    if (!owner.ext) continue;
+    // A table style's own properties, not its conditional formats' (a `w:tblStylePr` is its own).
+    const own = /^<(?:[\w.-]+:)?tblStylePr\b/.test(owner.ext)
+      ? owner.ext
+      : owner.ext.replace(
+          /<(?:[\w.-]+:)?tblStylePr\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:[\w.-]+:)?tblStylePr>)/g,
+          "",
+        );
+    const rPr = firstRunProperties(withoutChange(own, "pPrChange"));
+    const adopted = rPr ? positionMarks(rPr) : [];
+    if (adopted.length && !owner.run?.some((m) => m.type === "position"))
+      owner.run = [...(owner.run ?? []), ...adopted];
+    const pPr = firstParagraphProperties(own);
+    const suppress = pPr === undefined ? undefined : suppressAutoHyphensOf(pPr);
+    if (suppress !== undefined && owner.paragraph?.suppressAutoHyphens == null)
+      owner.paragraph = { ...owner.paragraph, suppressAutoHyphens: suppress };
+  }
+  doc.schemaVersion = schemaVersionOf(doc);
+}
+
 /** The run properties schema 15 added (ADR-0021). */
 const PROOFING_MARKS = new Set(["lang", "noProof"]);
 
@@ -1101,17 +1246,17 @@ function proofingMarks(rPr: string): MarkJSON[] {
   return out.filter((m) => !runProperties([m])).map((m) => schema.markFromJSON(m).toJSON());
 }
 
-/** `marks` with the proofing marks `rPr` (their kept `w:rPr`) says, and their change's. */
-function adoptRun(marks: MarkJSON[], rPr: string): MarkJSON[] {
+/** `marks` with the marks `read` finds in `rPr` (their kept `w:rPr`), and their change's. */
+function adoptRun(marks: MarkJSON[], rPr: string, read = proofingMarks): MarkJSON[] {
   const change = /<(?:[\w.-]+:)?rPrChange\b[\s\S]*?<\/(?:[\w.-]+:)?rPrChange>/.exec(rPr)?.[0];
   const inner = change && firstRunProperties(change.replace(/^<[^>]*>/, ""));
-  return [...marks, ...proofingMarks(rPr)].map((m) =>
+  return [...marks, ...read(rPr)].map((m) =>
     m.type === "formatChange" && inner && Array.isArray(m.attrs?.previous)
       ? {
           ...m,
           attrs: {
             ...m.attrs,
-            previous: [...(m.attrs.previous as MarkJSON[]), ...proofingMarks(inner)],
+            previous: [...(m.attrs.previous as MarkJSON[]), ...read(inner)],
           },
         }
       : m,
@@ -1562,6 +1707,8 @@ const checkSettings: Check = shape(
     trackRevisions: bool,
     hideSpellingErrors: bool,
     autoHyphenation: bool,
+    defaultTabStop: int(1, 31_680),
+    mirrorMargins: bool,
     background: shape({
       color,
       themeColor: token,

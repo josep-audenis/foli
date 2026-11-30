@@ -302,6 +302,9 @@ export function runProperties(rPr: XmlElement | undefined, context: Context): Ma
           mark({ type: "characterSpacing", attrs: { value: integer(val) } }, el.name, context),
         );
         break;
+      case "position":
+        marks.push(mark({ type: "position", attrs: { value: integer(val) } }, el.name, context));
+        break;
       case "rPrChange": {
         const { id, author, date } = revisionOf(el);
         // In canonical form, as the editor records it (attributes left at their defaults out).
@@ -447,6 +450,7 @@ export function paragraphProperties(
     ["pageBreakBefore", "pageBreakBefore"],
     ["contextualSpacing", "contextualSpacing"],
     ["suppressLineNumbers", "suppressLineNumbers"],
+    ["suppressAutoHyphens", "suppressAutoHyphens"],
   ] as const) {
     set(name, toggleProperty(at(local)), local);
   }

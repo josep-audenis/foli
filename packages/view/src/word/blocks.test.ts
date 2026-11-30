@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { FoliDocument, MarkJSON, NodeJSON, StyleJSON } from "@folijs/core";
 import { describe, expect, it } from "vitest";
-import { fontStack, parseOpaque, renderBlocks, WORD_PAGE_BREAK_ATTR } from "./blocks.js";
+import { fontStack, hyphenate, parseOpaque, renderBlocks, WORD_PAGE_BREAK_ATTR } from "./blocks.js";
 
 const text = (value: string, marks?: MarkJSON[]): NodeJSON => ({
   type: "text",
@@ -375,6 +375,28 @@ describe("renderBlocks: runs", () => {
     ).toBe("rgb(171, 205, 239)");
     expect(runOf([mark("underline", { style: "wave" })]).style.textDecorationStyle).toBe("wavy");
     expect(runOf([mark("doubleStrike")]).style.textDecorationStyle).toBe("double");
+  });
+
+  it("raises and lowers by a run's position, its size kept (42.3)", () => {
+    const up = runOf([mark("position", { value: 7 })]);
+    expect(up.style.verticalAlign).toBe("3.5pt");
+    expect(up.style.fontSize).toBe("11pt");
+    expect(runOf([mark("position", { value: -4 })]).style.verticalAlign).toBe("-2pt");
+    // With a superscript, from where the superscript is.
+    expect(
+      runOf([mark("verticalAlign", { value: "superscript" }), mark("position", { value: 2 })]).style
+        .verticalAlign,
+    ).toMatch(/^calc\(0\.5em \+ 1\.333/);
+  });
+
+  it("does not hyphenate a paragraph that says Don't hyphenate (42.3)", () => {
+    const [plain, kept] = render([p({}, text("a")), p({ suppressAutoHyphens: true }, text("b"))]);
+    expect(plain?.element.style.getPropertyValue("hyphens")).toBe("");
+    expect(kept?.element.style.getPropertyValue("hyphens")).toBe("manual");
+    // The document's Automatic hyphenation (renderDocument's) leaves it so.
+    for (const block of [plain, kept]) hyphenate(block?.element as HTMLElement, true);
+    expect(plain?.element.style.getPropertyValue("hyphens")).toBe("auto");
+    expect(kept?.element.style.getPropertyValue("hyphens")).toBe("manual");
   });
 
   it("keeps a link's target as data, never as a navigable href", () => {

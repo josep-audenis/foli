@@ -76,7 +76,7 @@ describe("settings in the model", () => {
       read.package,
     );
     expect(await part(off)).not.toContain("evenAndOddHeaders");
-    expect((await importDocx(off)).document.settings).toBeUndefined();
+    expect((await importDocx(off)).document.settings).toEqual({ defaultTabStop: 708 });
   });
 });
 
@@ -198,7 +198,10 @@ describe("spelling marks hidden (38.3)", () => {
     const hidden = settings(
       '<w:zoom w:percent="100"/><w:hideSpellingErrors/><w:hideGrammaticalErrors/><w:defaultTabStop w:val="720"/>',
     );
-    expect(readSettings(parseXml(hidden).root)).toEqual({ hideSpellingErrors: true });
+    expect(readSettings(parseXml(hidden).root)).toEqual({
+      hideSpellingErrors: true,
+      defaultTabStop: 720,
+    });
     expect(readSettings(parseXml(settings('<w:hideSpellingErrors w:val="0"/>')).root)).toBe(
       undefined,
     );
@@ -233,7 +236,10 @@ describe("automatic hyphenation (38.4)", () => {
     );
     const change = (source: string, value: Parameters<typeof withSettings>[2]) =>
       withSettings(source, parseXml(source).root, value);
-    expect(readSettings(parseXml(on).root)).toEqual({ autoHyphenation: true });
+    expect(readSettings(parseXml(on).root)).toEqual({
+      autoHyphenation: true,
+      defaultTabStop: 720,
+    });
     expect(change(plain, { autoHyphenation: true })).toBe(on);
     expect(change(on, { autoHyphenation: true })).toBe(on);
     expect(change(on, { autoHyphenation: false })).toBe(plain);

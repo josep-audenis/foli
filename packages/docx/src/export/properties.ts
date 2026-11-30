@@ -137,6 +137,7 @@ const MARK_CHILDREN: Record<string, readonly string[]> = {
   hidden: ["vanish"],
   color: ["color"],
   characterSpacing: ["spacing"],
+  position: ["position"],
   fontSize: ["sz", "szCs"],
   highlight: ["highlight"],
   underline: ["u"],
@@ -192,6 +193,8 @@ function markChildren(m: MarkJSON | undefined, type: string, ns: Namespaces): st
       });
     case "characterSpacing":
       return val("spacing", str("value"));
+    case "position":
+      return val("position", str("value"));
     case "fontSize":
       return val("sz", str("value")) + val("szCs", str("complexScript"));
     case "highlight":
@@ -337,6 +340,7 @@ const PARAGRAPH_CHILDREN: Record<string, string> = {
   indent: "ind",
   contextualSpacing: "contextualSpacing",
   suppressLineNumbers: "suppressLineNumbers",
+  suppressAutoHyphens: "suppressAutoHyphens",
   justification: "jc",
   outlineLevel: "outlineLvl",
   section: "sectPr",
@@ -359,6 +363,7 @@ function paragraphChild(name: string, value: unknown, ns: Namespaces): string {
     case "widowControl":
     case "contextualSpacing":
     case "suppressLineNumbers":
+    case "suppressAutoHyphens":
       return onOff(name, value as boolean);
     case "numbering":
       return el("w:numPr", {}, val("ilvl", s(v.level)) + val("numId", s(v.id)));

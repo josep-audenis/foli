@@ -165,7 +165,8 @@ moves; deleted text stays in the content, marked), `characterStyle`, `bold` and 
 (`value`, `complexScript`), `underline` (`style`, `color`), `strike`, `doubleStrike`, `caps`,
 `smallCaps`, `hidden`, `font` (per script, theme fonts, `hint`), `fontSize` (half-points, and
 complex script), `color` (`RRGGBB` or `auto`, theme color), `highlight` (Word's 16 named colors),
-`shading` (any fill), `verticalAlign`, `characterSpacing`, `noProof` (do not check spelling or
+`shading` (any fill), `verticalAlign`, `characterSpacing`, `position` (raised or lowered, in
+half-points, v17), `noProof` (do not check spelling or
 grammar, v15), `lang` (`value`, `eastAsia`, `bidi`: the text's languages for Latin, East Asian and
 complex scripts, v15), `formatChange` (the run properties before a tracked formatting change),
 `runExt`. Toggles take `value: false` to turn off what a
@@ -265,6 +266,16 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   adopts them. Word's files import as 15. `settings.hideSpellingErrors` (v15, 38.3) is
   `w:hideSpellingErrors` (left out: the file's), `settings.autoHyphenation` (v15, 38.4)
   `w:autoHyphenation`.
+- **Don't hyphenate, the default tab stop, mirrored margins, a run's position** (v17, ADR-0023):
+  a paragraph's (a style's, a level's, the defaults') `suppressAutoHyphens`
+  (`w:suppressAutoHyphens`, followed by the view as CSS `hyphens: manual`); a `position` mark
+  (`value`, half-points from -3168 to 3168, `w:position`; drawn raised or lowered by
+  `vertical-align`), in runs, paragraph marks, styles, levels and the defaults;
+  `settings.defaultTabStop` (twips, 1 to 31680, `w:defaultTabStop`; 720 when left out, as in
+  Word) and `settings.mirrorMargins` (`w:mirrorMargins`), both left out: the file's. Saved by a
+  release before Phase 42, the paragraph and run values are only in the kept `w:pPr`s and
+  `w:rPr`s (and their tracked changes'): `parseDocument` adopts them. Word's files import as 17
+  (Word always writes `w:defaultTabStop`).
 - **Equations** (v12, ADR-0018): an `equation` is an inline atom whose `xml` is Word's OMML, an
   `m:oMath` (in its line) or `m:oMathPara` (a display equation) element, as the file has it or as
   Foli wrote it from the equation's linear form; written back as it is. Drawn as MathML by the
@@ -584,7 +595,8 @@ Migrations never drop content. A published version never changes in place.
 | 13      | next minor  | v13 → v14: only the version changes (a `.docx`'s `core.xml` stays in its package until it is imported again)          |
 | 14      | next minor  | v14 → v15: what `ext` kept is adopted (a run's, paragraph mark's, style's, level's, defaults' `w:lang`, `w:noProof`)  |
 | 15      | next minor  | v15 → v16: only the version changes (a chart or SmartArt kept opaque stays so until its `.docx` is imported again)    |
-| 16      | next minor  | — (the current version: charts and SmartArt, `graphic`, 40.1)                                                         |
+| 16      | next minor  | v16 → v17: what `ext` kept is adopted (`w:suppressAutoHyphens`, `w:position`; the settings stay in the package)       |
+| 17      | next minor  | — (the current version: Don't hyphenate, default tab stop, mirrored margins, a run's position, 42.3)                  |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
 picture is rotated or cropped, so 1.0 to 1.3 keep reading what 1.4 saves without those; one that
@@ -601,8 +613,9 @@ text box (a `textBox` node, or a story of kind `textBox`) needs 10, and a docume
 or less holding one is refused. From Phase 34 a shape (a `shape` node) needs 11, and a document
 that says 10 or less holding one is refused; from Phase 35 an equation needs 12, from Phase 36 a
 theme tint or shade 13, from Phase 37 the document's properties (`properties`) 14, from Phase
-38 a language or do-not-check mark 15, and from Phase 40 a chart or SmartArt (`graphic`) 16,
-each refused in a document that says less.
+38 a language or do-not-check mark 15, from Phase 40 a chart or SmartArt (`graphic`) 16, and
+from Phase 42 Don't hyphenate, a run's `position`, `settings.defaultTabStop` or
+`settings.mirrorMargins` 17, each refused in a document that says less.
 
 0.1.0 reads only version 1: it rejects documents saved by 0.2.0 ("Unsupported schemaVersion: 2").
 0.2.0 reads versions 1 and 2: it rejects documents saved by 0.3.0.
