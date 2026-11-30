@@ -249,31 +249,34 @@ function horizontalHandles(g: RulerGeometry): Handle[] {
   const twips = (px: number) => Math.round(px / k);
   const handles: Handle[] = [];
   const { page, margins, text, paragraph } = g;
+  // Measured after the gutter, which the section keeps apart: on the right on a mirrored even
+  // page, whose left margin is the section's right (outside) one (42.5).
+  const leftGutter = g.mirrored ? 0 : g.gutter;
+  const rightGutter = g.mirrored ? g.gutter : 0;
   handles.push(
     {
-      // Measured after the gutter, which the section keeps apart.
       key: "margin-left",
       label: "Left margin",
       kind: "margin",
-      origin: page.left + g.gutter,
+      origin: page.left + leftGutter,
       sign: 1,
-      value: twips(margins.left - page.left - g.gutter),
+      value: twips(margins.left - page.left - leftGutter),
       min: 0,
-      max: twips(margins.right - page.left - g.gutter) - ROOM,
-      grid: page.left + g.gutter,
-      set: (value) => setSectionSetup({ margins: { left: value } }),
+      max: twips(margins.right - page.left - leftGutter) - ROOM,
+      grid: page.left + leftGutter,
+      set: (value) => setSectionSetup({ margins: g.mirrored ? { right: value } : { left: value } }),
     },
     {
       key: "margin-right",
       label: "Right margin",
       kind: "margin",
-      origin: page.right,
+      origin: page.right - rightGutter,
       sign: -1,
-      value: twips(page.right - margins.right),
+      value: twips(page.right - rightGutter - margins.right),
       min: 0,
-      max: twips(page.right - margins.left) - ROOM,
-      grid: page.right,
-      set: (value) => setSectionSetup({ margins: { right: value } }),
+      max: twips(page.right - rightGutter - margins.left) - ROOM,
+      grid: page.right - rightGutter,
+      set: (value) => setSectionSetup({ margins: g.mirrored ? { left: value } : { right: value } }),
     },
   );
   if (!paragraph) return handles;
