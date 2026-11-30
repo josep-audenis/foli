@@ -152,6 +152,12 @@ blocks them: the placeholder is not shown and print is not split into sheets. (P
 margins are set through the CSSOM, which such a policy allows.) Until a nonce option exists,
 allow `'unsafe-inline'` for styles if you need either.
 
+Tab leaders (42.4: the dots of a table of contents) are a third rule, added once per document
+or shadow root by the view and by `renderDocument` (so `exportPdf` too) as a constructed
+stylesheet (`adoptedStyleSheets`), which such a policy allows: leaders show under a strict
+policy. Where a browser has no `adoptedStyleSheets` it is a `<style data-foli-leaders>`
+element instead, which such a policy blocks (the tabs still reach their stops, without dots).
+
 ## Shadow DOM
 
 The stylesheet's variables are declared on `:host` too, so you can adopt it in a shadow root.
