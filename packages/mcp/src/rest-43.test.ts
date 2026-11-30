@@ -53,10 +53,10 @@ describe("move_block, replace everywhere, compare and save's formats (43.8)", ()
       ["html", "report.agent.html"],
       ["markdown", "report.agent.md"],
       ["text", "report.agent.txt"],
-    ]) {
+    ] as const) {
       const saved = await call("save", { format });
-      expect(saved.text).toMatch(new RegExp(`^Saved d1 as ${file.replace(".", "\\.")}\\.`));
-      expect(readFileSync(join(root, file as string), "utf8")).toContain("Committee");
+      expect(saved.text.startsWith(`Saved d1 as ${file}.`)).toBe(true);
+      expect(readFileSync(join(root, file), "utf8")).toContain("Committee");
     }
     expect((await call("save", { format: "html", path: "x.docx" })).text).toMatch(
       /written as a \.html or \.htm file/,

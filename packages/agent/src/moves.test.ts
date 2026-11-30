@@ -12,10 +12,13 @@ const p = (text: string): NodeJSON => ({ type: "paragraph", content: [{ type: "t
 
 const open = (blocks: NodeJSON[]) =>
   openSession(createDocument({ type: "doc", content: blocks }), { author: "Agent" });
+const blocksOf = (session: Session) => {
+  const read = session.read();
+  return read.ok ? read.blocks : [];
+};
 const handleOf = (session: Session, text: string) =>
-  (session.read().ok && session.read().blocks.find((b) => b.text === text)?.handle) as string;
-const texts = (session: Session) =>
-  (session.read().ok ? session.read().blocks : []).map((b) => b.text);
+  blocksOf(session).find((b) => b.text === text)?.handle as string;
+const texts = (session: Session) => blocksOf(session).map((b) => b.text);
 
 describe("move_block (43.8)", () => {
   it("moves a heading with what it holds, as one tracked move Word reads", async () => {
