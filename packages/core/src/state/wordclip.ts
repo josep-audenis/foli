@@ -19,6 +19,8 @@
  * - A content control copied inside its document is a new control with the same properties while
  *   the original stays (cut and pasted, it is the same one). From elsewhere its content comes
  *   without it.
+ * - A chart or SmartArt graphic is pasted from and into the body of its document only (its parts
+ *   are the body's; export gives a copy parts of its own).
  *
  * shortcut: ids inside opaque content (a table's bookmarks and paragraph ids) and tracked-change
  * ids are pasted as they are; Word tolerates repeats of both. Map them when a file shows otherwise.
@@ -71,7 +73,15 @@ export interface WordDefinitions {
   notes?: Record<string, StoryJSON>;
   /** The resources (pictures' images) the content uses, by key. */
   resources?: Record<string, ResourceJSON>;
+  /**
+   * Copied from a header, footer, note or text box (Phase 40): its charts and SmartArt name that
+   * story's parts, which the body does not have.
+   */
+  story?: boolean;
 }
+
+/** Whether `state` edits a story (a header, a note…): a copy's charts stay there (Phase 40). */
+export const editsStory = (state: EditorState): boolean => storyBody(state) !== null;
 
 /** What a paste brings: the content, the envelope it needs, and new notes. */
 export interface FittedPaste {
@@ -100,7 +110,12 @@ type Properties = Pick<ParagraphPropertiesJSON, "style" | "numbering" | "markFor
  * based on, link to or are followed by, its lists' numbering (a style's included), and its
  * comments; with the document's id.
  */
-export function copiedDefinitions(context: WordContext, content: Node): WordDefinitions {
+export function copiedDefinitions(
+  context: WordContext,
+  content: Node,
+  /** Copied from a story (`storyBody`): its charts and SmartArt go nowhere else. */
+  story = false,
+): WordDefinitions {
   const { styles, numbering, comments, stories, resources } = context.envelope;
   const noteStories = new Set<string>();
   const resourceKeys = new Set<string>();
@@ -182,6 +197,7 @@ export function copiedDefinitions(context: WordContext, content: Node): WordDefi
   );
   return {
     document: context.id,
+    ...(story ? { story: true } : {}),
     styles: styles.filter((s) => styleIds.has(s.id)),
     numbering: { abstracts: abstracts(), instances: instances() },
     comments: copied,
@@ -278,7 +294,7 @@ export function fitPaste(state: EditorState, content: unknown, definitions?: unk
       safeLinks(parseContent(content, { fragment: true, schema: state.schema }).toJSON()),
       true,
     );
-  const { document, styles, numbering, comments, notes, resources } =
+  const { document, styles, numbering, comments, notes, resources, story } =
     definitions as Partial<WordDefinitions>;
   // Validated as a document's envelope: types, ranges, no style based on itself; the content
   // as content to paste (a table may end it).
@@ -301,7 +317,7 @@ export function fitPaste(state: EditorState, content: unknown, definitions?: unk
     ...(checked.stories ? { notes: checked.stories } : {}),
     ...(checked.resources ? { resources: checked.resources } : {}),
   };
-  return fit(state, source, json, document === context.id);
+  return fit(state, source, json, document === context.id, story === true);
 }
 
 /**
@@ -352,6 +368,8 @@ function fit(
   source: WordDefinitions,
   json: NodeJSON,
   same: boolean,
+  /** Copied from a story: its charts and SmartArt name that story's parts. */
+  fromStory = false,
 ): FittedPaste {
   const target = (wordContext(state) as WordContext).envelope;
   let styles = target.styles;
@@ -585,6 +603,9 @@ function fit(
     let next: Json | undefined = attrs;
     // A shape goes where a text box may: not into a story (shortcut: a header could hold one).
     if (node.type === "shape" && inStory) return null;
+    // A chart or SmartArt (Phase 40) names its parts in this document's body: pasted from another
+    // document, from a story or into one (a header's own parts) it has none, and is left out.
+    if (node.type === "graphic" && (!same || inStory || fromStory)) return null;
     if (node.type === "textBox" || (node.type === "shape" && attrs?.story)) {
       // A copy is a box of its own: its text a new story (Word's too). Not into a story (shortcut:
       // a header could hold it), and not without its text (HTML).

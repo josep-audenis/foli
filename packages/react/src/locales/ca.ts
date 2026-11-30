@@ -812,6 +812,7 @@ export const ca: CompleteLocale = {
     Setting: "Configuració",
     Shading: "Ombrejat",
     "Shape Fill": "Emplenament de la forma",
+    Format: "Format",
     "Shape Format": "Format de la forma",
     "Shape Outline": "Contorn de la forma",
     "Shape Styles": "Estils de forma",

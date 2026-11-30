@@ -438,6 +438,7 @@ export {
 } from "./word.js";
 export {
   copiedDefinitions,
+  editsStory,
   type FittedPaste,
   fitPaste,
   fitPastedV2,

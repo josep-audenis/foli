@@ -169,7 +169,7 @@ export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 export { equationText } from "./state/find.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
-export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, noteKindOf, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
+export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, noteKindOf, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
 export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
@@ -2202,7 +2202,7 @@ export { type InsertTextBoxOptions, insertTextBox, selectedTextBox, } from "./te
 export { type ReviewView, setReviewView, setTrackChanges, type TrackState, trackState, trackTransaction, untracked, } from "./track.js";
 export { focusModeOn, pagesSideBySide, setFocusMode, setPagesSideBySide, setViewLayout, type ViewLayout, viewLayout, } from "./views.js";
 export { CommentStep, documentJSON, EnvelopeStep, StoryEditStep, StoryStep, setComments, type WordContext, type WordEnvelope, withEnvelope, wordContext, } from "./word.js";
-export { copiedDefinitions, type FittedPaste, fitPaste, fitPastedV2, type WordDefinitions, } from "./wordclip.js";
+export { copiedDefinitions, editsStory, type FittedPaste, fitPaste, fitPastedV2, type WordDefinitions, } from "./wordclip.js";
 export { autoHyphenation, type BorderPreset, canOutdent, changeCase, changeIndent, clearFormatting, copyFormat, fontFamilyAt, fontSizeAt, formatPainterState, formattingMarksShown, HIGHLIGHT_HEX, type LineRule, type ListKind, languageAt, languageScript, lineSpacingAt, nextFontSize, noProofAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, pasteFormat, type RunEffects, rulerShown, runFormatAt, setAutoHyphenation, setCharacterSpacing, setFontFamily, setFontSize, setIndent, setLanguage, setLineSpacing, setNoProof, setOutlineLevel, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setRulerShown, setRunEffects, setSpellingShown, setTabStops, setUnderline, setVerticalAlign, spellingShown, stepFontSize, stopFormatPainter, type TabStop, type TextCase, toggleFormattingMarks, toggleRuler, toggleVerticalAlign, UNDERLINE_STYLES, underlineAt, type VerticalAlign, verticalAlignAt, } from "./wordformat.js";
 export { wordKeymap } from "./wordkeys.js";
 
@@ -2235,7 +2235,10 @@ export interface ObjectPlacement {
     paragraphTop: number;
     columnLeft: number;
 }
-/** The selected picture, text box or shape (a node selection of one) and its position, if any. */
+/**
+ * The selected picture, text box, shape, chart or SmartArt graphic (a node selection of one) and
+ * its position, if any.
+ */
 export declare function selectedObject(state: EditorState): {
     node: Node;
     pos: number;
@@ -3820,6 +3823,8 @@ export declare function wordContext(state: EditorState): WordContext | null;
  * - A content control copied inside its document is a new control with the same properties while
  *   the original stays (cut and pasted, it is the same one). From elsewhere its content comes
  *   without it.
+ * - A chart or SmartArt graphic is pasted from and into the body of its document only (its parts
+ *   are the body's; export gives a copy parts of its own).
  *
  * shortcut: ids inside opaque content (a table's bookmarks and paragraph ids) and tracked-change
  * ids are pasted as they are; Word tolerates repeats of both. Map them when a file shows otherwise.
@@ -3842,7 +3847,14 @@ export interface WordDefinitions {
     notes?: Record<string, StoryJSON>;
     /** The resources (pictures' images) the content uses, by key. */
     resources?: Record<string, ResourceJSON>;
+    /**
+     * Copied from a header, footer, note or text box (Phase 40): its charts and SmartArt name that
+     * story's parts, which the body does not have.
+     */
+    story?: boolean;
 }
+/** Whether `state` edits a story (a header, a note…): a copy's charts stay there (Phase 40). */
+export declare const editsStory: (state: EditorState) => boolean;
 /** What a paste brings: the content, the envelope it needs, and new notes. */
 export interface FittedPaste {
     doc: Node;
@@ -3859,7 +3871,9 @@ export interface FittedPaste {
  * based on, link to or are followed by, its lists' numbering (a style's included), and its
  * comments; with the document's id.
  */
-export declare function copiedDefinitions(context: WordContext, content: Node): WordDefinitions;
+export declare function copiedDefinitions(context: WordContext, content: Node, 
+/** Copied from a story (`storyBody`): its charts and SmartArt go nowhere else. */
+story?: boolean): WordDefinitions;
 /**
  * Pasted HTML, read as schema v2 content (`htmlToDoc`, validated), fitted to the v3 document in
  * `state` like `fitPaste`: structured by `migrateToV3`, with Word's built-in heading, List

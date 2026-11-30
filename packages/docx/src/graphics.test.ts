@@ -252,16 +252,90 @@ describe("charts and SmartArt from odd or hostile files (Phase 40)", () => {
     expect(shapes[0]).not.toHaveProperty("adjust");
   });
 
-  it("refuses to write a copy that would share its chart's parts (Word does not open it)", async () => {
+  it("gives a copied chart and SmartArt parts of their own (Word opens no shared ones)", async () => {
     const bytes = corpus("14-charts-smartart.docx");
     const pkg = await readPackage(bytes);
     const { document } = await importDocx(bytes);
     const copy = structuredClone(document);
     const body = copy.content.content as NodeJSON[];
-    const paragraph = body.find((p) => (p.content ?? []).some((n) => n.type === "graphic"));
-    const graphic = paragraph?.content?.find((n) => n.type === "graphic") as NodeJSON;
-    paragraph?.content?.push(structuredClone(graphic));
-    await expect(exportDocx(parseDocument(copy), pkg)).rejects.toThrow(/in the document twice/);
+    const holding = (kind: string) =>
+      body.find((p) =>
+        (p.content ?? []).some((n) => n.type === "graphic" && n.attrs?.kind === kind),
+      );
+    for (const kind of ["chart", "smartArt"]) {
+      const paragraph = holding(kind);
+      const graphic = paragraph?.content?.find((n) => n.attrs?.kind === kind) as NodeJSON;
+      paragraph?.content?.push(structuredClone(graphic));
+    }
+    const out = await readPackage(await exportDocx(parseDocument(copy), pkg));
+    // Two drawings no longer name one part: every relationship id once.
+    const xml = out.text("/word/document.xml");
+    const ids = [...xml.matchAll(/r:(?:id|dm|lo|qs|cs)="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    const added = out.parts.map((p) => p.name).filter((n) => n.includes("/foli-"));
+    expect(added.filter((n) => /charts\/foli-chart/.test(n))).toHaveLength(1);
+    expect(
+      added.filter((n) => /diagrams\/foli-(data|layout|quickStyle|colors|drawing)/.test(n)),
+    ).toHaveLength(5);
+    expect(added.some((n) => /embeddings\/foli-/.test(n))).toBe(true);
+    // Read again: the copies are graphics drawn from the same values and shapes.
+    const again = graphics((await importDocx(await exportDocx(parseDocument(copy), pkg))).document);
+    expect(again).toHaveLength(15);
+    const charts = again.filter((g) => g.kind === "chart").map(chartOf);
+    expect(
+      charts.filter((c) => c?.title && (c.title as Attrs).text === "Sales by quarter"),
+    ).toHaveLength(2);
+    const smart = again.filter((g) => g.kind === "smartArt");
+    expect(smart.filter((g) => g.alt === "Basic process: plan, build, ship")).toHaveLength(2);
+    expect((smart[1]?.drawing as { shapes: Attrs[] } | undefined)?.shapes.length).toBe(5);
+  });
+
+  it("writes a chart whose frame links somewhere, and its copy, the link kept", async () => {
+    const file = await patched14({
+      "/word/document.xml": (x) =>
+        x.replace(
+          /(<wp:docPr id="\d+" name="Chart 1"[^>]*?)\/>/,
+          '$1><a:hlinkClick xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rIdFoliLink"/></wp:docPr>',
+        ),
+      "/word/_rels/document.xml.rels": (x) =>
+        x.replace(
+          "</Relationships>",
+          '<Relationship Id="rIdFoliLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>',
+        ),
+    });
+    const pkg = await readPackage(file);
+    expect(pkg.text("/word/document.xml")).toContain("rIdFoliLink");
+    const { document } = await importDocx(file);
+    const linked = graphics(document).find((g) => String(g.ext).includes("rIdFoliLink"));
+    expect(linked).toBeDefined();
+    const copy = structuredClone(document);
+    const paragraph = (copy.content.content as NodeJSON[]).find((b) =>
+      (b.content ?? []).some((n) => String(n.attrs?.ext ?? "").includes("rIdFoliLink")),
+    );
+    paragraph?.content?.push(
+      structuredClone(
+        paragraph.content.find((n) => String(n.attrs?.ext ?? "").includes("rIdFoliLink")),
+      ) as NodeJSON,
+    );
+    const out = await readPackage(await exportDocx(parseDocument(copy), pkg));
+    const xml = out.text("/word/document.xml");
+    expect(xml.match(/r:id="rIdFoliLink"/g)).toHaveLength(2);
+    expect(out.parts.some((p) => /charts\/foli-chart/.test(p.name))).toBe(true);
+  });
+
+  it("refuses a graphic whose parts are another document's", async () => {
+    const { document } = await importDocx(corpus("14-charts-smartart.docx"));
+    const other = await readPackage(corpus("12-shapes-poster.docx"));
+    const { document: poster } = await importDocx(corpus("12-shapes-poster.docx"));
+    const body = structuredClone(poster);
+    const graphic = graphics(document)[0] as Attrs;
+    (body.content.content as NodeJSON[]).push({
+      type: "paragraph",
+      content: [{ type: "graphic", attrs: graphic }],
+    });
+    await expect(exportDocx(parseDocument({ ...body, schemaVersion: 16 }), other)).rejects.toThrow(
+      /another document/,
+    );
   });
 
   it("writes a floating graphic back in line", async () => {

@@ -3864,6 +3864,25 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
         { ...group("Size", t.objectHeight, t.objectWidth), launcher: t.objectSize },
       ],
     },
+    {
+      // A chart or SmartArt graphic (Phase 40): Word's Format tab, laid out as a picture is; its
+      // data and text are not edited.
+      key: "graphicFormat",
+      label: "Format",
+      contextual: true,
+      visible: (state: EditorState) => selectedObject(state)?.node.type.name === "graphic",
+      items: [
+        group(
+          "Arrange",
+          large(t.position),
+          large(t.wrapText),
+          t.bringForward,
+          t.sendBackward,
+          t.alignObject,
+        ),
+        { ...group("Size", t.objectHeight, t.objectWidth), launcher: t.objectSize },
+      ],
+    },
   ].map(drawIcons);
 })();
 

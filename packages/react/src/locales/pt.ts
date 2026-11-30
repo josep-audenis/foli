@@ -812,6 +812,7 @@ export const pt: CompleteLocale = {
     Setting: "Definição",
     Shading: "Sombreado",
     "Shape Fill": "Preenchimento da Forma",
+    Format: "Formatar",
     "Shape Format": "Formato da Forma",
     "Shape Outline": "Contorno da Forma",
     "Shape Styles": "Estilos de Forma",

@@ -66,8 +66,12 @@
    (size, position, wrapping) and its `wp:docPr` alt text and title; its parts are never touched.
    Resized, a chart is drawn anew at its size (Word does the same from its part); a SmartArt
    graphic's cached drawing is scaled to it (Word lays it out anew on opening). Word does not
-   open a file where two drawings name the same chart or diagram parts (checked with Word 16):
-   until 40.4 gives a copy parts of its own, export refuses a copy.
+   open a file where two drawings name the same chart or diagram parts (checked with Word 16): a
+   copy pasted in its document gets copies of its parts (and of what they relate to: the
+   workbook, the chart's style and colors, the diagram's cached drawing) under new names, as Word
+   makes when it pastes one (40.4). A graphic is pasted from and into its own document's body
+   only: from another document, a header or a note, or into one, it has no parts there and is
+   left out, as it is from the copy a header unlinked from the previous section gets.
 7. **Accessible:** the drawing is `role="img"` named by its alt text, else its title (the chart's
    title for a chart), and hidden from assistive technology when marked decorative.
 8. **Checked against Word.** The corpus gains `14-charts-smartart.docx`, Word-made with Word 16

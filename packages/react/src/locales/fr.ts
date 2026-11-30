@@ -814,6 +814,7 @@ export const fr: CompleteLocale = {
     Setting: "Type",
     Shading: "Trame",
     "Shape Fill": "Remplissage de forme",
+    Format: "Format",
     "Shape Format": "Format de la forme",
     "Shape Outline": "Contour de forme",
     "Shape Styles": "Styles de formes",

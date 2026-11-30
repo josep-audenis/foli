@@ -198,7 +198,14 @@ function contextFor(
         namespaces,
         media,
       ),
-    graphic: (attrs) => graphicXml(attrs, namespaces, media, source),
+    graphic: (attrs) =>
+      graphicXml(attrs, namespaces, media, source, {
+        relationship: (id) => {
+          const r = relationships.relationship(id);
+          return r && { type: r.type, partName: relationships.target(id) };
+        },
+        add: (type, partName) => relationships.add(type, relative(source, partName), false),
+      }),
     textBox: (attrs, context, shape) => {
       // A shape without text: nothing to write into it.
       if (shape && !attrs.story)

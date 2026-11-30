@@ -308,9 +308,13 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   the chart, as for an inline picture): in the corpus's 14, four rows of charts push the page
   break's paragraph to a page of its own. Word 2016's newer charts (waterfall, treemap…,
   `cx:chart` in `mc:AlternateContent`) and a chart or diagram whose part cannot be read stay
-  opaque. A graphic refers to its parts: it is exported with its original package only, and a
-  copy of one (pasted twice) cannot be saved to `.docx` yet: Word refuses two drawings of one
-  chart part, and 40.4 gives a copy parts of its own.
+  opaque. A graphic refers to its parts: it is exported with its original package only. A copy
+  pasted in its document gets copies of its parts; pasted from another document, from a header,
+  footer, note or text box, or into one, a chart or SmartArt graphic is left out (Word would copy
+  its parts there), and a header unlinked from the previous section (Link to Previous off) gets a
+  copy without its graphics. A graphic is selected, moved, wrapped, ordered and deleted as a
+  picture and resized freely as a shape is (Shift keeps its ratio); its Format tab has Arrange and
+  Size. It does not turn, and its data and text are not edited.
 - Text boxes (Phase 33) are modeled: their text a story, the box a floating anchor (ADR-0016).
   Drawn (33.2) as Word places them, on the editing view's pages, `renderDocument`'s, in print
   and `exportPdf`: their fill, a solid line (its width and color; dashes and effects not

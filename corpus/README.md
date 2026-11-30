@@ -183,6 +183,24 @@ powershell -ExecutionPolicy Bypass -File scripts/corpus/word-reference.ps1 -In <
 node scripts/corpus/shape-roundtrip.mjs check <folder>
 ```
 
+Charts and SmartArt (Phase 40): `scripts/corpus/graphic-roundtrip.mjs make` writes the
+documents with charts or SmartArt back unchanged and edited (the first chart resized to 180 by
+120 pt and wrapped square, the floating chart moved, a SmartArt graphic's alt text changed, and a
+chart and a SmartArt graphic copied, each copy with parts of its own), `word-reference.ps1`
+records what Word makes of them (its `graphics`), and `check` compares, and checks that the
+unchanged export's chart, diagram and embedded parts are the corpus file's byte for byte. On
+2026-11-30 Word 16.0.20625 opened both without repair, the unchanged one's graphics as Word reads
+the corpus file, the edited one's as Foli wrote them. Word's PDF of `14-charts-smartart.docx` is
+committed beside its reference (`14-charts-smartart.pdf`): `apps/playground/word/graphics.word.ts`
+(`pnpm corpus:pages`) compares every chart and SmartArt drawing Foli draws with Word's, in its
+box, by ink (charts 0.908 to 0.999 against 0.8, SmartArt 0.99 or more against 0.85).
+
+```bash
+node scripts/corpus/graphic-roundtrip.mjs make <folder>
+powershell -ExecutionPolicy Bypass -File scripts/corpus/word-reference.ps1 -In <folder>/foli -Out <folder>/word
+node scripts/corpus/graphic-roundtrip.mjs check <folder>
+```
+
 ## Review content with Word (`reference/review/`)
 
 `scripts/corpus/word-review.ps1` records, for each document, its tracked changes (Word's type,

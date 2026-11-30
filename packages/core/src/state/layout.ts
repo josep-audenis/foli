@@ -53,17 +53,23 @@ export interface ObjectPlacement {
 
 /** EMU per CSS px. */
 const EMU_PER_PX = 9525;
-/** What Layout Options, Size and Arrange work on: pictures, text boxes, shapes (Phase 34). */
-const OBJECTS = new Set(["picture", "textBox", "shape"]);
+/**
+ * What Layout Options, Size and Arrange work on: pictures, text boxes, shapes (Phase 34), charts
+ * and SmartArt (Phase 40).
+ */
+const OBJECTS = new Set(["picture", "textBox", "shape", "graphic"]);
 /** Those that turn (a text box that turns is a shape, ADR-0017). */
 const ROTATES = new Set(["picture", "shape"]);
 const emu = (px: number) => Math.round(px * EMU_PER_PX);
 
-/** The selected picture, text box or shape (a node selection of one) and its position, if any. */
+/**
+ * The selected picture, text box, shape, chart or SmartArt graphic (a node selection of one) and
+ * its position, if any.
+ */
 export function selectedObject(state: EditorState): { node: Node; pos: number } | null {
   const { selection } = state;
   const name = selection instanceof NodeSelection ? selection.node.type.name : "";
-  return name === "picture" || name === "textBox" || name === "shape"
+  return OBJECTS.has(name)
     ? { node: (selection as NodeSelection).node, pos: selection.from }
     : null;
 }
