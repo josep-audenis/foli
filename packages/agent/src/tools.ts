@@ -6,11 +6,11 @@
  */
 import { UNDERLINE_STYLES } from "@folijs/core";
 import { CASES, SCRIPTS } from "./formatting.js";
+import type { Changed } from "./operations.js";
 import { BORDER_STYLES, SIDES, TAB_ALIGNMENTS, TAB_LEADERS } from "./paragraphs.js";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 import type { Session } from "./session.js";
-import { UNTRACKED_TABLE_EDIT } from "./tables.js";
 import type { Control } from "./templates.js";
 
 /** Blocks the `read` tool gives when it is not told how many. */
@@ -180,6 +180,35 @@ const control = (c: Control) =>
 // A script's arguments are JSON of any shape: the library refuses what does not fit, as it does
 // for a tool, so they are passed as they come.
 type Args = readonly [never, never, never, never];
+
+/**
+ * Code mode's methods for edit_table's actions of 43.5: each the session's method of its name,
+ * answering its blocks and the untracked changes it made.
+ */
+const TABLE_METHODS: readonly ScriptMethod[] = (
+  [
+    ["setCellBorders", "(table, borders, { row?, column? }): { blocks }"],
+    ["setTableProperties", "(table, properties, { row?, column? }): { blocks }"],
+    [
+      "insertColumns",
+      "(table, column, count?, where?)   // and the five below: { blocks, untracked? }, untracked: what Word cannot track it made",
+    ],
+    ["deleteColumns", "(table, column, count?)"],
+    ["mergeCells", "(table, [{ row, column }, { row, column }])"],
+    ["splitCell", "(table, row, column)"],
+    ["setColumnWidth", "(table, column, width)"],
+    ["autoFitTable", "(table, mode)"],
+  ] as const
+).map(([name, params]) => ({
+  name,
+  signature: `doc.${name}${params}`,
+  effect: "edit",
+  call(session, a: Args) {
+    const method = session[name] as (...args: readonly unknown[]) => Result<Changed>;
+    const { blocks, untracked } = given(method(...a));
+    return { blocks, ...(untracked ? { untracked } : {}) };
+  },
+}));
 
 /** The tools, in the order a model is given them. */
 export const AGENT_TOOLS: readonly ToolDefinition[] = [
@@ -541,15 +570,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   },
   {
     name: "edit_table",
+    untracked: true,
     description:
-      "Tables, as tracked changes. handle names a table: its \"table\" line's, or a paragraph's in one of its cells; row and column are numbered as read prints them (r2 c1). Actions: insert_table, a new table after (or before) the block handle names, cells its rows of texts; insert_rows after (or before) row, made like it, cells their texts; delete_rows, rows their numbers; set_cells, values [{ row, column, text }], each cell's whole text; set_style, style a table style's name (null: none); shade, fill RRGGBB (null: none) on the table, a row, a column or one cell; header_rows, count rows from the top repeated on each page (0: none). Columns, merging, splitting and widths cannot be tracked: the answer says what to do instead. Returns the table as it reads now.",
+      "handle: a table's, or a cell paragraph's; row, column as read numbers them (r2 c1). Tracked: insert_table (cells, next to handle's block); insert_rows (cells, next to row); delete_rows; set_cells; set_style; shade, borders, properties (the table, or row, column, or the cell at both); header_rows. Word cannot track: insert_columns, delete_columns (count from column); merge_cells (values: first and last cell); split_cell (row, column); column_width; autofit (contents: fitted at the next layout; distribute). Lengths in points. Returns the table as it reads.",
+    // The objects' fields are said in words, and checked by the session (as page_setup's).
     inputSchema: args(
       {
-        handle: {
-          ...HANDLE,
-          description:
-            "A table's handle, or a paragraph's in one of its cells (insert_table: the block to put it next to).",
-        },
+        handle: HANDLE,
         action: {
           type: "string",
           enum: [
@@ -559,61 +586,62 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             "set_cells",
             "set_style",
             "shade",
+            "borders",
+            "properties",
             "header_rows",
             "insert_columns",
             "delete_columns",
             "merge_cells",
             "split_cell",
             "column_width",
+            "autofit",
           ],
-          description: "What to do; the description says which arguments each takes.",
+          description: "What to do.",
         },
         where: { type: "string", enum: ["after", "before"], description: "Default: after." },
         cells: {
           type: "array",
-          description:
-            'Rows of cell texts: [["Item", "Price"], ["Tea", "3.50"]]. ↵ is a line break.',
+          description: 'Rows of texts: [["Item", "Price"], ["Tea", "3.5"]].',
           items: { type: "array", items: { type: "string" } },
         },
-        row: { type: "integer", minimum: 1, description: "A row, as read numbers it: r2 is 2." },
-        column: {
-          type: "integer",
-          minimum: 1,
-          description: "A grid column, as read numbers it: c1 is 1.",
-        },
-        rows: {
-          type: "array",
-          description: "delete_rows: the rows, as read numbers them.",
-          items: { type: "integer", minimum: 1 },
-        },
+        row: { type: "integer", minimum: 1, description: "r2 is 2." },
+        column: { type: "integer", minimum: 1, description: "c1 is 1." },
+        rows: { type: "array", description: "delete_rows.", items: { type: "integer" } },
         values: {
           type: "array",
-          description: "set_cells: each cell's row, column and whole new text.",
-          items: {
-            type: "object",
-            properties: {
-              row: { type: "integer", minimum: 1 },
-              column: { type: "integer", minimum: 1 },
-              text: { type: "string" },
-            },
-            required: ["row", "column", "text"],
-            additionalProperties: false,
-          },
+          description: "set_cells: [{ row, column, text }] (whole text).",
+          items: OBJECT,
         },
         header: {
           type: "boolean",
-          description:
-            "insert_table: the first row is a header row, repeated on each page (as header_rows 1).",
+          description: "insert_table: a repeated header row.",
         },
         style: {
-          anyOf: [{ type: "string" }, { type: "null" }],
-          description: "A table style's name (insert_table, set_style).",
+          anyOf: [{ type: "string" }, NULL],
+          description: "Table style; null: none.",
         },
-        fill: { anyOf: [{ type: "string" }, { type: "null" }], description: "RRGGBB: D9E2F3." },
+        fill: { anyOf: [{ type: "string" }, NULL], description: "shade: RRGGBB; null: none." },
         count: {
           type: "integer",
           minimum: 0,
-          description: "header_rows: how many rows from the top.",
+          maximum: 1000,
+          description: "header_rows (0: none); columns (1).",
+        },
+        borders: {
+          ...OBJECT,
+          description:
+            "{ sides (Word's Borders menu: all, outside, inside, none…), style, width, color }",
+        },
+        properties: {
+          ...OBJECT,
+          description:
+            'width (or "50%"), alignment, indent, cellSpacing, margins {top, left…}, autoResize, headerRow, totalRow, bandedRows, firstColumn, lastColumn, bandedColumns, rowHeight (at least, or { exactly }), allowBreak, cellWidth, verticalAlign, cellMargins, wrapText, textDirection (horizontal, down, up). null: none.',
+        },
+        width: { type: "number", description: "column_width." },
+        mode: {
+          type: "string",
+          enum: ["contents", "window", "fixed", "distribute"],
+          description: "autofit.",
         },
       },
       ["handle", "action"],
@@ -625,6 +653,11 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         return missing.length
           ? { text: `${a.action as string} needs ${missing.join(" and ")}.`, isError: true }
           : null;
+      };
+      // shade, borders, properties: the table, or a row, a column or one cell.
+      const where = {
+        ...(a.row === undefined ? {} : { row: a.row as number }),
+        ...(a.column === undefined ? {} : { column: a.column as number }),
       };
       switch (a.action) {
         case "insert_table":
@@ -657,19 +690,53 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         case "set_style":
           return need("style") ?? told(session.setTableStyle(handle, a.style as string | null));
         case "shade":
-          return (
-            need("fill") ??
-            told(
-              session.shadeCells(handle, a.fill as string | null, {
-                ...(a.row === undefined ? {} : { row: a.row as number }),
-                ...(a.column === undefined ? {} : { column: a.column as number }),
-              }),
-            )
-          );
+          return need("fill") ?? told(session.shadeCells(handle, a.fill as string | null, where));
         case "header_rows":
           return need("count") ?? told(session.setHeaderRows(handle, a.count as number));
+        case "borders":
+          return need("borders") ?? told(session.setCellBorders(handle, a.borders as never, where));
+        case "properties":
+          return (
+            need("properties") ??
+            told(session.setTableProperties(handle, a.properties as never, where))
+          );
+        case "insert_columns":
+          return (
+            need("column") ??
+            told(
+              session.insertColumns(
+                handle,
+                a.column as number,
+                (a.count as number | undefined) ?? 1,
+                a.where === "before" ? "before" : "after",
+              ),
+            )
+          );
+        case "delete_columns":
+          return (
+            need("column") ??
+            told(
+              session.deleteColumns(
+                handle,
+                a.column as number,
+                (a.count as number | undefined) ?? 1,
+              ),
+            )
+          );
+        case "merge_cells":
+          return need("values") ?? told(session.mergeCells(handle, a.values as never));
+        case "split_cell":
+          return (
+            need("row", "column") ??
+            told(session.splitCell(handle, a.row as number, a.column as number))
+          );
+        case "column_width":
+          return (
+            need("column", "width") ??
+            told(session.setColumnWidth(handle, a.column as number, a.width as number))
+          );
         default:
-          return { text: UNTRACKED_TABLE_EDIT, isError: true };
+          return need("mode") ?? told(session.autoFitTable(handle, a.mode as never));
       }
     },
     methods: [
@@ -729,6 +796,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         effect: "edit",
         call: (session, [a, b]: Args) => ({ blocks: given(session.setHeaderRows(a, b)).blocks }),
       },
+      ...TABLE_METHODS,
     ],
   },
   {

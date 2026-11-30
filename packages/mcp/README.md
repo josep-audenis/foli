@@ -52,8 +52,9 @@ Clients that are configured with a file take the same command, in the shape most
   model's edits are proposals a person accepts or rejects in Word.
 - **`--untracked`**: lets the tools make what Word cannot track either: the page color, the
   watermark, the document's properties and settings (mirrored margins, hyphenation, default
-  tab stops), bookmarks, content controls' properties; and content controls, repeating
-  sections' items and cover pages, which Foli does not track yet. Each is listed as untracked in the tool's answer, which a review in Word will not
+  tab stops), a table's columns (inserted, deleted, widths, Distribute Columns, AutoFit) and
+  merged or split cells, bookmarks and content controls' properties; and content controls,
+  repeating sections' items and cover pages, which Foli does not track yet. Each is listed as untracked in the tool's answer, which a review in Word will not
   show. Off by default: such a change is refused, and every edit is a change a person accepts
   or rejects ([ADR-0024](https://github.com/josep-audenis/foli/blob/main/docs/decisions/ADR-0024-untracked-agent-edits.md)).
 - **`--code`**: adds the `run` tool, which runs a script the model writes in a sandbox
@@ -75,7 +76,7 @@ with a handle (`[b7]`), and edits by handle:
 | `comment`                         | A comment on a paragraph, or on text in it                        |
 | `list_controls`, `fill_control`   | A template's content controls: fill; items, properties untracked  |
 | `update_fields`                   | Fills merge fields from data; updates dates and references        |
-| `edit_table`                      | Inserts tables; rows in and out, cells' text, style, shading      |
+| `edit_table`                      | Tables: rows, cells, style, shading, borders, properties; columns |
 | `format_text`                     | Font and Font dialog: effects, spacing, case, language, links     |
 | `format_paragraph`                | Paragraph dialog: spacing, indents, breaks, tabs, borders, lists  |
 | `insert`                          | Pictures, breaks, notes, fields, contents, equations, shapes…     |

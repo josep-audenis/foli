@@ -247,6 +247,9 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent raised in 43.3 (122.4 kB; 128.0 allowed): `page_setup` carries core's section, page
  * border, watermark, settings and document property commands, with room for Phase 43's other
  * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.
+ * Agent raised in 43.5 (136.7 kB; 137.0 allowed): `edit_table`'s properties, borders and the
+ * untracked column, merge and width edits carry core's table commands (insert and delete
+ * columns, merge and split, AutoFit, Distribute, borders, Table Properties).
  * View raised in 42.4 (179.8 kB; 182.0 allowed): tab stops laid out on the pages
  * (`word/tabs.ts`). View, React and pdf's renderer raised again with main merged into 42.4
  * (181.9, 328.6 and 133.2 kB; 184.0, 330.0 and 134.0 allowed): both together; React and the
@@ -254,7 +257,8 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent, core and docx raised in 43.4 (142.0, 140.2 and 98.4 kB; 144.0, 142.0 and 99.0
  * allowed): `insert`'s kinds carry core's field, caption, table of contents, cover page, text
  * box, shape, control and equation commands; core reads an equation's linear form (the view's
- * reader, moved); docx writes and reads a tracked equation as Word does.
+ * reader, moved); docx writes and reads a tracked equation as Word does. Agent raised again
+ * with 43.5 merged after 43.4 (149.9 kB; 152.0 allowed): both together.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 145_408 },
@@ -263,7 +267,7 @@ const BUNDLES = [
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 101_376 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 147_456 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 155_648 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.

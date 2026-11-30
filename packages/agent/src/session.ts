@@ -45,16 +45,27 @@ import {
 import { type Refusal, type Result, refuse } from "./result.js";
 import { type StoryKind, storyUses } from "./stories.js";
 import {
+  autoFitTable,
+  type CellBorders,
+  type CellPlace,
   type CellText,
+  deleteColumns,
   deleteRows,
   type InsertTableOptions,
+  insertColumns,
   insertRows,
   insertTable,
+  mergeCells,
   type ShadeOptions,
+  setCellBorders,
   setCells,
+  setColumnWidth,
   setHeaderRows,
+  setTableProperties,
   setTableStyle,
   shadeCells,
+  splitCell,
+  type TableFormat,
 } from "./tables.js";
 import {
   addControlItem,
@@ -245,6 +256,40 @@ export interface Session {
   shadeCells(handle: string, fill: string | null, options?: ShadeOptions): Result<Changed>;
   /** Makes the first `count` rows a table's header rows, repeated on each page; 0: none. */
   setHeaderRows(handle: string, count: number): Result<Changed>;
+  /** Draws cells' borders (or takes them off): all, a row's, a column's or one cell's; tracked. */
+  setCellBorders(handle: string, borders: CellBorders, where?: ShadeOptions): Result<Changed>;
+  /**
+   * Sets Table Properties and Table Style Options (lengths in points): the table's, and its rows'
+   * and cells' (all, a row's, a column's or one cell's), tracked as Word tracks them.
+   */
+  setTableProperties(handle: string, format: TableFormat, where?: ShadeOptions): Result<Changed>;
+  /**
+   * Inserts `count` (default 1) empty columns after (or before) a grid column. Word cannot
+   * track it: refused unless the session is `untracked`, as are the five after it.
+   */
+  insertColumns(
+    handle: string,
+    column: number,
+    count?: number,
+    where?: "after" | "before",
+  ): Result<Changed>;
+  /** Deletes `count` (default 1) grid columns from `column` (not all of them), untracked. */
+  deleteColumns(handle: string, column: number, count?: number): Result<Changed>;
+  /** Merges the cells from the first of `cells` to the last (the two), untracked. */
+  mergeCells(handle: string, cells: readonly CellPlace[]): Result<Changed>;
+  /** Splits a merged cell back into its grid's cells, untracked. */
+  splitCell(handle: string, row: number, column: number): Result<Changed>;
+  /** Sets a grid column's width in points (the table widens or narrows), untracked. */
+  setColumnWidth(handle: string, column: number, width: number): Result<Changed>;
+  /**
+   * Word's AutoFit, untracked: `contents` (the columns follow their text when Word or a view
+   * lays the table out; a session measures none), `window` or `fixed`; or Distribute Columns,
+   * `distribute`.
+   */
+  autoFitTable(
+    handle: string,
+    mode: "contents" | "window" | "fixed" | "distribute",
+  ): Result<Changed>;
   /**
    * Formats a paragraph's text, or `on` text in it (once, or every place with `all`): bold,
    * italic, underline, strike, font, size, color, highlight, a link. What `format` leaves out
@@ -563,6 +608,20 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     setTableStyle: (handle, style) => setTableStyle(contextOf(handle), handle, style),
     shadeCells: (handle, fill, options) => shadeCells(contextOf(handle), handle, fill, options),
     setHeaderRows: (handle, count) => setHeaderRows(contextOf(handle), handle, count),
+    setCellBorders: (handle, borders, where) =>
+      setCellBorders(contextOf(handle), handle, borders, where),
+    setTableProperties: (handle, format, where) =>
+      whole(() => setTableProperties(contextOf(handle), handle, format, where)),
+    insertColumns: (handle, column, count, where) =>
+      whole(() => insertColumns(contextOf(handle), handle, column, count, where)),
+    deleteColumns: (handle, column, count) =>
+      whole(() => deleteColumns(contextOf(handle), handle, column, count)),
+    mergeCells: (handle, cells) => whole(() => mergeCells(contextOf(handle), handle, cells)),
+    splitCell: (handle, row, column) =>
+      whole(() => splitCell(contextOf(handle), handle, row, column)),
+    setColumnWidth: (handle, column, width) =>
+      whole(() => setColumnWidth(contextOf(handle), handle, column, width)),
+    autoFitTable: (handle, mode) => whole(() => autoFitTable(contextOf(handle), handle, mode)),
     insertItem: (handle, item, options) =>
       whole(() => insertItem(contextOf(handle), handle, item, options)),
     formatParagraphs: (handles, format) =>

@@ -68,12 +68,15 @@ tools and about 15,000 characters with schemas, `run` included.
 | 23.6 (`insert`)           |    18 |                  5,275 |       15,709 |                          19, 19,579 |
 | 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
 | 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
+| 43.5 (`edit_table`)       |    19 |                  6,322 |       22,904 |                          20, 27,876 |
 | 43.4 (`insert` kinds)     |    19 |                  6,503 |       22,336 |                          20, 26,646 |
+| 43.4 with 43.5 merged     |    19 |                  6,384 |       22,494 |                          20, 27,287 |
 
 Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
 every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000
 with `--code` for the phase, each task's objects described in words rather than in schemas to
-hold it; 43.9 weighs what a fresh model uses. 43.4 measured from the server's listed tools
+hold it; 43.9 weighs what a fresh model uses. 43.5's row counts 43.2's options too (merged before it,
+unrecorded); `edit_table` itself went from 2,640 to 2,922 characters with its schema. 43.4 measured from the server's listed tools
 (description and schema as JSON, each tool's): main before it was 21,737 and 26,092 with
 `--code`; `insert` grows from 1,673 to 2,192 and `fill_control` from 773 to 853, as a session
 that refuses untracked edits lists them: `toolsFor` leaves out what only `--untracked` makes

@@ -93,6 +93,12 @@ describe("the tools a client lists", () => {
     const refused = await plain.call("page_setup", { pageColor: "FFF2CC" });
     expect(refused.refused).toBe(true);
     expect(refused.text).toMatch(/Word cannot track the page color.*--untracked/);
+    // edit_table's columns too (43.5), and what it says can be done tracked instead.
+    const table = /^\[(b\d+)\] table/m.exec((await plain.call("read")).text)?.[1];
+    const column = { handle: table, action: "insert_columns", column: 1 };
+    const noColumn = await plain.call("edit_table", column);
+    expect(noColumn.refused).toBe(true);
+    expect(noColumn.text).toMatch(/Word cannot track the columns inserted.*Or, tracked:/);
     // A section's setup is tracked: no option needed, and the document is one to save.
     const tracked = await plain.call("page_setup", { orientation: "landscape", document: "d1" });
     expect(tracked).toMatchObject({ refused: false });
@@ -107,6 +113,8 @@ describe("the tools a client lists", () => {
     });
     expect(done.refused).toBe(false);
     expect(done.text).toMatch(/Untracked.*the page color, the watermark/);
+    const inserted = await allowed.call("edit_table", column);
+    expect(inserted.text).toMatch(/Untracked.*the columns inserted in table/);
     // Unsaved: close refuses until it is saved.
     expect((await allowed.call("close")).refused).toBe(true);
     await allowed.client.close();

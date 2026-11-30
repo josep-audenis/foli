@@ -21,7 +21,14 @@ export {
   type Session,
   type SessionOptions,
 } from "./session.js";
-export type { CellText, InsertTableOptions, ShadeOptions } from "./tables.js";
+export type {
+  CellBorders,
+  CellPlace,
+  CellText,
+  InsertTableOptions,
+  ShadeOptions,
+  TableFormat,
+} from "./tables.js";
 export type {
   Control,
   ControlPropertiesChange,

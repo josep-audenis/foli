@@ -1328,6 +1328,13 @@ describe("cell borders, text direction and Table Options (36.5)", () => {
     expect(cellsHaveBorder(editor.state, "all")).toBe(true);
     expect(editor.run(setCellBorders("all", pen))).toBe(true);
     expect(cellAttrs(editor, 0, 0).borders).toMatchObject({ bottom: { style: "nil" } });
+    // Without the toggle (43.5): drawn again, whatever is drawn.
+    expect(editor.run(setCellBorders("all", pen, false))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toMatchObject({ bottom: pen });
+    expect(editor.run(setCellBorders("all", pen, false))).toBe(true);
+    expect(cellAttrs(editor, 0, 0).borders).toMatchObject({ bottom: pen });
+    editor.commands.undo();
+    editor.commands.undo();
     // A single row's edge beside the merge: the merge's facing edge on that row only.
     editor.commands.undo();
     editor.commands.undo();
