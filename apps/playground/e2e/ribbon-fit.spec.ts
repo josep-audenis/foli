@@ -102,9 +102,16 @@ test("narrow, the ribbon keeps a tab stop that shows, and an open group stays on
 }) => {
   await page.setViewportSize({ width: 600, height: 900 });
   await open(page, "");
-  await page.getByRole("tab", { name: "Home" }).focus();
-  await page.keyboard.press("Tab");
   const focused = page.locator(".foli-ribbon :focus");
+  // Every group of Table Design folds at 600 px: the first one's button is the tab stop.
+  await page.getByRole("textbox", { name: "Document" }).locator("td").first().click();
+  await page.getByRole("tab", { name: "Table Design" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(focused).toBeVisible();
+  await expect(focused).not.toHaveClass(/foli-ribbon-collapse/);
+  await page.getByRole("tab", { name: "Home" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
   await expect(focused).toBeVisible();
   await expect(focused).not.toHaveClass(/foli-ribbon-collapse/);
   for (const button of await page.locator(".foli-toolbar-collapse").all()) {

@@ -5908,8 +5908,9 @@ export function FoliToolbar({
                             aria-controls={`${id}-group-${g}`}
                             data-group={g}
                             // The items are reached with the arrow keys: this is the pointer's way
-                            // (and the focus's after Escape in the group).
-                            tabIndex={-1}
+                            // (and the focus's after Escape in the group). The toolbar's tab stop
+                            // when every group in the row is folded: no item shows.
+                            tabIndex={!reachable(active) && groupOf(active) === g ? 0 : -1}
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={(event) => {
                               // Enter or Space: open, the focus on its first item (Word's).
