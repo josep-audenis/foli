@@ -638,9 +638,18 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   updates the fields in every story, as tracked changes it does not report there.
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
-  table styles, shading and header rows set. Columns, merging and splitting cells and column
-  widths are refused: Word cannot track them, and a session allowing untracked edits does not
-  make them yet (43.5). A table put after an empty paragraph goes before it.
+  table styles, shading and header rows set. A table put after an empty paragraph goes before
+  it.
+- Table Design and Layout (43.5): properties, style options, borders and text direction are
+  tracked; columns inserted or deleted, cells merged or split, column widths, Distribute
+  Columns and AutoFit are made only by a session allowing untracked edits. Word 16 does not
+  mark inserted or deleted cells (`w:cellIns`, `w:cellDel`) for them either; it records a
+  column's width, Distribute Columns and AutoFit as the grid's change (`w:tblGridChange`) with
+  the cells', which Foli does not model yet: those stay untracked here. AutoFit `contents` in a
+  session measures no text: the columns keep their widths until Word or Foli's view lays the
+  table out. Borders are one pen for the edges named; Border Painter's edge by edge is a cell
+  at a time (`row` and `column`). A column is named by a cell of its own: one every row's
+  merged cells span is refused.
 - Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
   named paper or a size), equal columns, start, line numbers and page borders, tracked as one
   `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
@@ -651,7 +660,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   as the first section's text, in every header the pages show; no custom size or scale. Removing
   a break is a tracked deletion of the paragraph mark that holds it.
 - Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
-  settings (mirrored margins, hyphenation, the default tab stops) are refused unless the session
+  settings (mirrored margins, hyphenation, the default tab stops), and a table's columns and
+  merged cells (43.5) are refused unless the session
   is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
   one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
   show it: a reviewer undoes it by hand.
