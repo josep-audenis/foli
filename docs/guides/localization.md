@@ -138,10 +138,10 @@ fails to compile until you add them, which is the point.
 
 ## Adding a shipped language (contributors)
 
-Add `packages/react/src/locales/<lang>.ts` exporting the locale by name and as
-`export default <lang>` (the dynamic import above reads `.default`), typed `CompleteLocale`
-(the type check and `locale.test.tsx` then cover it), import it in `locale.test.tsx`'s
-`SHIPPED`, and the package's `exports["./locales/*"]` already publishes it. Messages are collected from the components by
+Add `packages/react/src/locales/<lang>.ts` exporting the locale by name and as `export default
+<lang>` (the dynamic import above reads `.default`), typed `CompleteLocale` (the type check and
+`locale.test.tsx` then cover it), import it in `locale.test.tsx`'s `SHIPPED`, and the package's
+`exports["./locales/*"]` already publishes it. Messages are collected from the components by
 `scripts/toolbar-messages.mjs` (the toolbar's) and by each component's own list
 (`statusBarMessages`, `commentsMessages`…). `pnpm check` fails when the toolbar's sources show a
 literal string without `t()`, and `locale.test.tsx` when the components it renders (the ribbon,
