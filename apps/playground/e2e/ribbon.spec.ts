@@ -59,8 +59,7 @@ test("shows Word's tabs in captioned groups, without axe violations", async ({ p
 test("shows the table tabs while the caret is in a table, and runs their buttons", async ({
   page,
 }) => {
-  // Table Layout's groups (Phase 36) fit at 1920 px; narrower, the last go to More (the ribbon
-  // does not shrink its groups as Word's does yet).
+  // Every group open (narrower, the table tabs fit with groups collapsed: ribbon-fit.spec.ts).
   await page.setViewportSize({ width: 1920, height: 1000 });
   await open(page, "06-price-schedule.docx");
   await expect(tab(page, "Table Layout")).toHaveCount(0);
@@ -113,10 +112,11 @@ async function reviewAt(page: Page, width: number) {
 }
 const stateOf = (page: Page) =>
   toolbar(page).evaluate((bar) => ({
-    large: bar.querySelectorAll(".foli-toolbar-large").length,
+    // A collapsed group's button (39.6) is not an item, and not one of the large buttons.
+    large: bar.querySelectorAll(".foli-toolbar-large:not(.foli-toolbar-collapse)").length,
     more: bar.querySelector(".foli-toolbar-more-panel") !== null,
     items: bar.querySelectorAll(
-      ".foli-toolbar-button:not(.foli-toolbar-more), .foli-toolbar-select",
+      ".foli-toolbar-button:not(.foli-toolbar-more, .foli-toolbar-collapse), .foli-toolbar-select",
     ).length,
     // How far the last item shown in the row passes the row's end (a hidden More, there for
     // its width, may pass it: it is not shown).

@@ -782,6 +782,18 @@ own width changes (a box showing a longer value, a font that loads late).
 - A dialog of the toolbar opens where the panel is, so the panel closes for it; when the dialog
   closes, More takes the focus if the dialog's button is in the closed panel.
 - With tabs, the selected tab's groups overflow the same way.
+- Before any group goes under More, Word's group shrinking (39.6): the large buttons of the last
+  groups are drawn small (icon only where they have one), one group at a time from the row's
+  end; then, still too wide, a captioned group of two items or more becomes one large button
+  (`.foli-toolbar-collapse`, the group's first icon and its caption, `aria-expanded`,
+  `aria-controls`) that opens the group as it is under it (`.foli-toolbar-collapsed-panel`), again
+  from the row's end. Each step is kept only if it narrowed the row. A collapsed group behaves as
+  More: the arrow keys open it on their way through its items and close it on their way out,
+  Escape in it closes it (the focus on its button), a press outside closes it, and so does a
+  command run from it; a KeyTip of one of its items opens it first (its items show no letters
+  while it is closed, as More's). Groups under More are shown whole. Every tab of
+  `wordRibbonTabs` fits at 1280, 1440 and 1920 px, in English and in German (the longest
+  shipped translation).
 - On the server, and until the first measure, every group is in the row (cut off, not wrapped).
 
 ### Hooks and provider

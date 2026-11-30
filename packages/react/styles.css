@@ -794,6 +794,34 @@
   display: none;
 }
 
+/* Word's collapsed group (39.6): one large button with the group's icon and caption; its panel,
+   the group as it is in the row, opens under it. */
+.foli-toolbar-collapsed {
+  position: relative;
+  display: inline-flex;
+}
+.foli-toolbar-collapse::after {
+  content: "";
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  border-bottom-width: 0;
+}
+.foli-toolbar-collapsed-panel {
+  position: absolute;
+  top: 100%;
+  inset-inline-start: 0;
+  z-index: 10;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+  background: var(--foli-toolbar-background);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+.foli-toolbar-collapsed-panel[hidden] {
+  display: none;
+}
+
 /* A group with a caption (`ToolbarGroup`): its items in a row, the caption under them. */
 .foli-toolbar-group {
   display: inline-flex;

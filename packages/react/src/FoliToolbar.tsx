@@ -4086,8 +4086,11 @@ export function FoliToolbar({
   const unit = units ?? defaultUnit();
   // A collapsed ribbon's panel shown over the document: a command run from it puts it away.
   const [floating, setFloating] = useState(false);
+  // A collapsed group's panel open (39.6), by the group's index: a command run from it closes it.
+  const [openGroup, setOpenGroup] = useState<number | null>(null);
   const onClickCommand = () => {
     setFloating(false);
+    setOpenGroup(null);
     givenClickCommand?.();
   };
   const tr = translator(messages);
@@ -4209,6 +4212,36 @@ export function FoliToolbar({
     [groups],
   );
   const smallGroups = new Set(largeGroups.slice(largeGroups.length - small));
+  // Still too wide with every large button small: Word's groups become one button that opens
+  // them (39.6), this many of the captioned groups of two items or more, from the end of the row.
+  const [folds, setFolds] = useState(0);
+  const collapsible = useMemo(
+    () =>
+      groups.flatMap((group, g) =>
+        group.label !== undefined && group.items.filter((i) => i !== group.launcher).length > 1
+          ? [g]
+          : [],
+      ),
+    [groups],
+  );
+  const collapsedGroups = new Set(collapsible.slice(collapsible.length - folds));
+  /** While measuring: the row's width before the last group collapsed, and whether to stop. */
+  const collapsing = useRef<{ from: number | null; done: boolean }>({ from: null, done: false });
+  /** Each group's first item, by group. */
+  const groupStarts = useMemo(() => {
+    let at = 0;
+    return groups.map((group) => {
+      const start = at;
+      at += group.items.length;
+      return start;
+    });
+  }, [groups]);
+  /** The group of item `i`. */
+  const groupOf = (i: number) => {
+    let g = 0;
+    while (g + 1 < groupStarts.length && (groupStarts[g + 1] as number) <= i) g++;
+    return g;
+  };
   /** While measuring: the row's width before the last group drawn small, and whether to stop. */
   const shrinking = useRef<{ from: number | null; done: boolean }>({ from: null, done: false });
   /** The row's width when it was last measured: another width measures again. */
@@ -4237,6 +4270,9 @@ export function FoliToolbar({
     measured.current = null;
     setSmall(0);
     shrinking.current = { from: null, done: false };
+    setFolds(0);
+    collapsing.current = { from: null, done: false };
+    setOpenGroup(null);
     setFit(null);
   }, [overflowing, groups, panelShown]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fitNow` reads what this effect measures.
@@ -4264,6 +4300,23 @@ export function FoliToolbar({
       setSmall(small + 1);
       return;
     }
+    // Then a group at a time becomes its button, kept so only if that narrowed the row.
+    const beforeCollapse = collapsing.current.from;
+    collapsing.current.from = null;
+    if (beforeCollapse !== null && element.scrollWidth >= beforeCollapse - 0.5) {
+      collapsing.current.done = true;
+      setFolds(folds - 1);
+      return;
+    }
+    if (
+      !collapsing.current.done &&
+      folds < collapsible.length &&
+      element.scrollWidth - more > element.clientWidth + 0.5
+    ) {
+      collapsing.current.from = element.scrollWidth;
+      setFolds(folds + 1);
+      return;
+    }
     measuredWidth.current = element.clientWidth;
     // Every group is in the row now: where each ends, from where the row starts.
     const box = element.getBoundingClientRect();
@@ -4280,7 +4333,9 @@ export function FoliToolbar({
         const item = buttons.current[i];
         if (!item) continue;
         const rect = (
-          item.closest<HTMLElement>(".foli-toolbar-group") ?? item
+          item.closest<HTMLElement>(".foli-toolbar-collapsed") ??
+          item.closest<HTMLElement>(".foli-toolbar-group") ??
+          item
         ).getBoundingClientRect();
         edge = Math.max(edge, rtl ? box.right - start - rect.left : rect.right - box.left - start);
         break;
@@ -4292,7 +4347,7 @@ export function FoliToolbar({
       more: (moreButton.current?.getBoundingClientRect().width ?? 0) + 4,
     };
     setFit(fitNow(element));
-  }, [overflowing, fit, groups, small]);
+  }, [overflowing, fit, groups, small, folds]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fitNow` reads refs only.
   useEffect(() => {
     const element = bar.current;
@@ -4306,20 +4361,23 @@ export function FoliToolbar({
       // (a scrollbar coming) the groups stay where they are, as without large buttons.
       const width = element.clientWidth;
       const was = measuredWidth.current;
-      const { large, small: smallNow } = shrinkNow.current;
+      const { large, small: smallNow, collapsible: folding, folds: folded } = shrinkNow.current;
       if (
         measured.current !== null &&
         was !== null &&
-        ((width > was && smallNow > 0) ||
+        ((width > was && (smallNow > 0 || folded > 0)) ||
           (width < was &&
-            smallNow < large &&
-            !shrinking.current.done &&
+            ((smallNow < large && !shrinking.current.done) ||
+              (folded < folding && !collapsing.current.done)) &&
             next !== null &&
             next < measured.current.ends.length))
       ) {
         measured.current = null;
         setSmall(0);
         shrinking.current = { from: null, done: false };
+        setFolds(0);
+        collapsing.current = { from: null, done: false };
+        setOpenGroup(null);
         setFit(null);
         return;
       }
@@ -4328,8 +4386,36 @@ export function FoliToolbar({
     observer.observe(element);
     return () => observer.disconnect();
   }, [overflowing]);
-  const shrinkNow = useRef({ large: 0, small: 0 });
-  shrinkNow.current = { large: largeGroups.length, small };
+  const shrinkNow = useRef({ large: 0, small: 0, collapsible: 0, folds: 0 });
+  shrinkNow.current = {
+    large: largeGroups.length,
+    small,
+    collapsible: collapsible.length,
+    folds,
+  };
+  /** Whether group `g` is drawn as its button now: collapsed and in the row (not under More). */
+  const folded = (g: number) => collapsedGroups.has(g) && g < rowGroups;
+  // The open group's panel closes with a press outside it, and when the group opens again.
+  useEffect(() => {
+    if (openGroup === null) return;
+    if (!folded(openGroup)) {
+      setOpenGroup(null);
+      return;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      const box = groupBoxes.current[openGroup];
+      if (box?.contains(target)) return;
+      const button = box?.querySelector<HTMLElement>(".foli-toolbar-collapse");
+      if (box?.contains(document.activeElement)) button?.focus();
+      setMenu(null);
+      setOpenGroup(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  });
+  /** Each collapsed group's box (its button and its panel), by group. */
+  const groupBoxes = useRef<(HTMLDivElement | null)[]>([]);
   const inMore = overflowing && firstInMore < items.length;
   // The panel closes with a press outside it (a click in it keeps the document's focus, so
   // there is no blur to hear), and when nothing is in it any more.
@@ -4353,17 +4439,27 @@ export function FoliToolbar({
   // An item in the panel that the arrow keys moved to before the panel was open.
   const focusNext = useRef<number | null>(null);
   useEffect(() => {
-    if (focusNext.current === null || !moreOpen) return;
+    if (focusNext.current === null || (!moreOpen && openGroup === null)) return;
     buttons.current[focusNext.current]?.focus();
     focusNext.current = null;
-  }, [moreOpen]);
+  }, [moreOpen, openGroup]);
   // The tab stop stays on the toolbar when items are taken away, and out of a closed panel.
   const active =
-    focused < items.length && (focused < firstInMore || moreOpen || !inMore) ? focused : 0;
+    focused < items.length &&
+    (focused < firstInMore || moreOpen || !inMore) &&
+    (!folded(groupOf(focused)) || openGroup === groupOf(focused))
+      ? focused
+      : 0;
   /** The focus back to a dialog's button: to More when the button is in the closed panel. */
   const giveBack = (element: HTMLElement | null | undefined) => {
     if (element?.closest<HTMLElement>(".foli-ribbon-panel")?.hidden) {
       focusTab();
+      return;
+    }
+    // In a collapsed group's closed panel: its button.
+    const folding = element?.closest<HTMLElement>(".foli-toolbar-collapsed-panel");
+    if (folding?.hidden) {
+      folding.parentElement?.querySelector<HTMLElement>(".foli-toolbar-collapse")?.focus();
       return;
     }
     const closed = morePanel.current?.hidden && morePanel.current.contains(element ?? null);
@@ -4972,6 +5068,10 @@ export function FoliToolbar({
     tabs,
     firstInMore,
     moreOpen,
+    foldedGroupOf: (i: number): number | null => {
+      const g = groupOf(i);
+      return folded(g) && openGroup !== g ? g : null;
+    },
     disabled,
     collapsed,
   });
@@ -4984,6 +5084,10 @@ export function FoliToolbar({
     tabs,
     firstInMore,
     moreOpen,
+    foldedGroupOf: (i: number): number | null => {
+      const g = groupOf(i);
+      return folded(g) && openGroup !== g ? g : null;
+    },
     disabled,
     collapsed,
   };
@@ -5003,15 +5107,19 @@ export function FoliToolbar({
       return owner !== undefined && owner === ribbonOwner.current;
     };
     const press = (index: number) => {
-      const { firstInMore: inMoreFrom, moreOpen: open } = tipsNow.current;
+      const { firstInMore: inMoreFrom, moreOpen: open, foldedGroupOf } = tipsNow.current;
       const press = () => {
         const element = buttons.current[index];
         if (!element) return;
         element.focus();
         if (!(element instanceof HTMLSelectElement)) element.click();
       };
+      const fold = foldedGroupOf(index);
       if (index >= inMoreFrom && !open) {
         setMoreOpen(true);
+        setTimeout(press);
+      } else if (fold !== null) {
+        setOpenGroup(fold);
         setTimeout(press);
       } else press();
     };
@@ -5263,6 +5371,18 @@ export function FoliToolbar({
         setActive(0);
         moreButton.current?.focus();
       }
+      // Escape in a collapsed group's panel closes it, the focus on its button.
+      const box = openGroup === null ? null : groupBoxes.current[openGroup];
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        box?.contains(event.target as Node)
+      ) {
+        event.preventDefault();
+        setOpenGroup(null);
+        setActive(0);
+        box.querySelector<HTMLElement>(".foli-toolbar-collapse")?.focus();
+      }
       return;
     }
     event.preventDefault();
@@ -5274,6 +5394,14 @@ export function FoliToolbar({
       return;
     }
     if (inMore && next < firstInMore && moreOpen) setMoreOpen(false);
+    // Into a collapsed group: its panel opens, then the item takes the focus (39.6).
+    const into = groupOf(next);
+    if (folded(into) && openGroup !== into) {
+      focusNext.current = next;
+      setOpenGroup(into);
+      return;
+    }
+    if (openGroup !== null && into !== openGroup) setOpenGroup(null);
     buttons.current[next]?.focus();
   };
   // `overflow="menu"`: the groups that fit, then More and its panel with the others.
@@ -5651,48 +5779,90 @@ export function FoliToolbar({
                     ) : (
                       row
                     );
+                  const box =
+                    group.label === undefined ? (
+                      controls
+                    ) : group.launcher ? (
+                      // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
+                      <div
+                        role="group"
+                        aria-label={trLabel(group.label)}
+                        className="foli-toolbar-group"
+                      >
+                        <div
+                          className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
+                        >
+                          {rows(controls.slice(0, -1))}
+                        </div>
+                        <div className="foli-toolbar-group-foot">
+                          <div className="foli-toolbar-group-label" aria-hidden="true">
+                            {trLabel(group.label)}
+                          </div>
+                          {controls.at(-1)}
+                        </div>
+                      </div>
+                    ) : (
+                      // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
+                      <div
+                        role="group"
+                        aria-label={trLabel(group.label)}
+                        className="foli-toolbar-group"
+                      >
+                        <div
+                          className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
+                        >
+                          {rows(controls)}
+                        </div>
+                        <div className="foli-toolbar-group-label" aria-hidden="true">
+                          {trLabel(group.label)}
+                        </div>
+                      </div>
+                    );
+                  // Word's collapsed group (39.6): one button, the group's icon and caption, that
+                  // opens the group under it. Its items stay mounted in the closed panel (the
+                  // arrow keys open it on the way, as More's).
+                  const icon = group.items.find(
+                    (item) => item !== group.launcher && item.icon !== undefined,
+                  )?.icon;
                   return (
                     <Fragment key={group.items[0]?.key}>
                       {g > 0 && (
                         <hr className="foli-toolbar-separator" aria-orientation="vertical" />
                       )}
-                      {group.label === undefined ? (
-                        controls
-                      ) : group.launcher ? (
-                        // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
+                      {folded(g) && group.label !== undefined ? (
                         <div
-                          role="group"
-                          aria-label={trLabel(group.label)}
-                          className="foli-toolbar-group"
+                          ref={(element) => {
+                            groupBoxes.current[g] = element;
+                          }}
+                          className="foli-toolbar-collapsed"
                         >
-                          <div
-                            className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
+                          <button
+                            type="button"
+                            className="foli-toolbar-button foli-toolbar-large foli-toolbar-collapse"
+                            aria-expanded={openGroup === g}
+                            aria-controls={`${id}-group-${g}`}
+                            // The items are reached with the arrow keys: this is the pointer's way.
+                            tabIndex={-1}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => setOpenGroup((open) => (open === g ? null : g))}
                           >
-                            {rows(controls.slice(0, -1))}
-                          </div>
-                          <div className="foli-toolbar-group-foot">
-                            <div className="foli-toolbar-group-label" aria-hidden="true">
-                              {trLabel(group.label)}
-                            </div>
-                            {controls.at(-1)}
+                            {icon !== undefined && (
+                              <span className="foli-toolbar-large-icon" aria-hidden="true">
+                                {typeof icon === "string" ? trLabel(icon) : icon}
+                              </span>
+                            )}
+                            <span className="foli-toolbar-large-text">{trLabel(group.label)}</span>
+                          </button>
+                          <div
+                            id={`${id}-group-${g}`}
+                            className="foli-toolbar-collapsed-panel"
+                            hidden={openGroup !== g}
+                          >
+                            {box}
                           </div>
                         </div>
                       ) : (
-                        // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
-                        <div
-                          role="group"
-                          aria-label={trLabel(group.label)}
-                          className="foli-toolbar-group"
-                        >
-                          <div
-                            className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
-                          >
-                            {rows(controls)}
-                          </div>
-                          <div className="foli-toolbar-group-label" aria-hidden="true">
-                            {trLabel(group.label)}
-                          </div>
-                        </div>
+                        box
                       )}
                     </Fragment>
                   );
