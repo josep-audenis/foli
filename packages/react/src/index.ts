@@ -16,8 +16,15 @@ export {
   type FoliBackstageProps,
   type SaveFormat,
 } from "./FoliBackstage.js";
-export { FoliCanvas, type FoliCanvasHandle, type FoliCanvasProps } from "./FoliCanvas.js";
 export {
+  canvasMessages,
+  FoliCanvas,
+  type FoliCanvasHandle,
+  type FoliCanvasProps,
+} from "./FoliCanvas.js";
+export {
+  type CommentsMessages,
+  commentsMessages,
   FoliComments,
   type FoliCommentsProps,
   type MentionEvent,
@@ -43,7 +50,12 @@ export {
   type FoliMiniToolbarProps,
   miniToolbarItems,
 } from "./FoliMiniToolbar.js";
-export { FoliNavigation, type FoliNavigationProps } from "./FoliNavigation.js";
+export {
+  FoliNavigation,
+  type FoliNavigationProps,
+  type NavigationMessages,
+  navigationMessages,
+} from "./FoliNavigation.js";
 export {
   FoliOutline,
   type FoliOutlineProps,
@@ -95,6 +107,13 @@ export {
   wordRibbonTabs,
 } from "./FoliToolbar.js";
 export { toolbarIcons } from "./icons.js";
-export { type ToolbarMessage, type ToolbarMessages, toolbarMessages } from "./messages.js";
+export { type CompleteLocale, type FoliMessage, foliMessages } from "./locale.js";
+export {
+  type FoliLocale,
+  FoliLocaleProvider,
+  type ToolbarMessage,
+  type ToolbarMessages,
+  toolbarMessages,
+} from "./messages.js";
 export type { LengthUnit } from "./units.js";
 export type { ToolbarZoom } from "./ViewTab.js";

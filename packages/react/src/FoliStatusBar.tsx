@@ -10,6 +10,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState } from "./editor.js";
 import { languageName, shownLanguage } from "./languages.js";
+import { useLang, useMessages } from "./messages.js";
 
 /** Every string the status bar shows, in English; each is its own key in `messages`. */
 export const statusBarMessages = [
@@ -89,14 +90,16 @@ export function FoliStatusBar({
   zoom = 1,
   onZoomChange,
   fitZoom,
-  messages,
+  messages: ownMessages,
   className,
 }: FoliStatusBarProps) {
+  const messages = useMessages(ownMessages);
+  const lang = useLang();
   const editor = useEditorOrContext(given, "FoliStatusBar");
   const t = (message: (typeof statusBarMessages)[number], values?: Record<string, number>) => {
     const text = messages?.[message] ?? message;
     return values
-      ? text.replace(/\{(\w+)\}/g, (all, name: string) => values[name]?.toLocaleString() ?? all)
+      ? text.replace(/\{(\w+)\}/g, (all, name: string) => values[name]?.toLocaleString(lang) ?? all)
       : text;
   };
   // Pages are laid out after a change: read again in the next frame.
@@ -174,7 +177,7 @@ export function FoliStatusBar({
           aria-haspopup="dialog"
           onClick={() => editor.run(openDialog("language"))}
         >
-          {languageName(shownLanguage)}
+          {languageName(shownLanguage, lang)}
         </button>
       )}
       {trackChanges && tracking !== null && (
@@ -267,6 +270,7 @@ function WordCountDialog({
   onClose: () => void;
 }) {
   const [notes, setNotes] = useState(false);
+  const lang = useLang();
   const id = useId();
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus(), []);
@@ -299,7 +303,7 @@ function WordCountDialog({
             value === undefined ? null : (
               <tr key={name}>
                 <th scope="row">{t(name)}</th>
-                <td>{value.toLocaleString()}</td>
+                <td>{value.toLocaleString(lang)}</td>
               </tr>
             ),
           )}

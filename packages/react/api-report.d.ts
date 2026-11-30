@@ -59,11 +59,13 @@ export interface FoliBackstageProps {
  * writes no file: New, Open, Save, Save As and Close call the app's hooks. A modal dialog over the
  * page: the focus goes to its first entry, Escape and Back give it back (`onBack`).
  */
-export declare function FoliBackstage({ editor: given, onBack, page: first, onNew, onOpen, onSave, onClose, onSaveAs, formats, exportOptions, readOnly, onPrint, resource, units, messages, className, }: FoliBackstageProps): import("react").JSX.Element;
+export declare function FoliBackstage({ editor: given, onBack, page: first, onNew, onOpen, onSave, onClose, onSaveAs, formats, exportOptions, readOnly, onPrint, resource, units, messages: ownMessages, className, }: FoliBackstageProps): import("react").JSX.Element;
 
 // FoliCanvas.d.ts
 import { type Editor, type ViewLayout } from "@folijs/core";
 import { type EditorViewOptions } from "@folijs/view";
+/** The canvas's one string, its default `label`, in English (39.1). */
+export declare const canvasMessages: readonly ["Document"];
 export interface FoliCanvasProps {
     /** Default: the editor of the nearest `FoliEditorProvider`. */
     editor?: Editor | undefined;
@@ -116,6 +118,11 @@ export declare const FoliCanvas: import("react").ForwardRefExoticComponent<FoliC
 
 // FoliComments.d.ts
 import { type CommentJSON, type CommentMention, type Editor } from "@folijs/core";
+/** Every string the comments pane shows or announces, in English (39.1). */
+export declare const commentsMessages: readonly ["Comments", "Comment by {name}", "Comment by {name}, resolved", "an unknown author", "Unknown author", "Open ({count})", "Resolved ({count})", "No resolved comments", "No open comments", "No comments", "Comment", "Reply", "Reply to {name}", "Edit", "Edit comment by {name}", "Edit reply by {name}", "Resolve", "Reopen", "Delete", "Delete comment by {name}", "Delete reply by {name}", "People", "Could not be saved here.", "Save", "Cancel"];
+type CommentsMessage = (typeof commentsMessages)[number];
+/** Translations of the comments pane's strings, by their English text (`commentsMessages`). */
+export type CommentsMessages = Partial<Readonly<Record<CommentsMessage, string>>>;
 export interface FoliCommentsProps {
     /** Default: the editor of the nearest `FoliEditorProvider`. */
     editor?: Editor | undefined;
@@ -144,6 +151,8 @@ export interface FoliCommentsProps {
      * collab peer) do not call it: a server finds their tags with `commentMentions`.
      */
     onMention?: ((event: MentionEvent) => void) | undefined;
+    /** Its strings in another language, by their English text (`commentsMessages`). */
+    messages?: CommentsMessages | undefined;
 }
 /** Who can be tagged: a list, or a function that finds them for a query. */
 export type MentionSource = readonly CommentMention[] | ((query: string) => readonly CommentMention[] | Promise<readonly CommentMention[]>);
@@ -161,7 +170,8 @@ export interface MentionEvent {
  * writing, and goes when cancelled empty. Render it beside the pages (`FoliEditor` does): it
  * finds the comments' text in the nearest ancestor holding them.
  */
-export declare function FoliComments({ editor: editorProp, readOnly, label, className, hidden, onlyOwnComments, mentions, onMention, }: FoliCommentsProps): import("react").JSX.Element;
+export declare function FoliComments({ editor: editorProp, readOnly, label, className, hidden, onlyOwnComments, mentions, onMention, messages: ownMessages, }: FoliCommentsProps): import("react").JSX.Element;
+export {};
 
 // FoliContextMenu.d.ts
 import { type Editor, type EditorState } from "@folijs/core";
@@ -216,7 +226,7 @@ export interface FoliContextMenuProps {
  * toolbar's), the arrow keys, Home and End to move, Enter to pick, Escape to close. Entries that
  * do not apply now are left out, Word's way.
  */
-export declare function FoliContextMenu({ editor, at, items, messages, onClose, onFocusDocument, readOnly, commentOnly, }: FoliContextMenuProps): import("react").JSX.Element | null;
+export declare function FoliContextMenu({ editor, at, items, messages: ownMessages, onClose, onFocusDocument, readOnly, commentOnly, }: FoliContextMenuProps): import("react").JSX.Element | null;
 
 // FoliEditor.d.ts
 import { type DocumentTarget, type Editor, type EditorDocument, type Extension, type FoliDocument, type Plugin, type ReviewView, type Transaction } from "@folijs/core";
@@ -228,6 +238,7 @@ import { type FoliMiniToolbarProps } from "./FoliMiniToolbar.js";
 import { type FoliRulerProps } from "./FoliRuler.js";
 import { type FoliStatusBarProps } from "./FoliStatusBar.js";
 import { type FoliToolbarProps, type ToolbarGroups, type ToolbarTab } from "./FoliToolbar.js";
+import { type FoliLocale } from "./messages.js";
 /**
  * A change to the document's content, as `FoliEditor` reports it. `document` is a getter:
  * spreading the object or `JSON.stringify(change)` serializes the document (and walks `editor`).
@@ -333,6 +344,14 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
     mentions?: MentionSource | undefined;
     /** A comment saved in the pane newly tags people: tell them (`FoliComments`' `onMention`). */
     onMention?: ((event: MentionEvent) => void) | undefined;
+    /**
+     * The language of every component it shows, and of the ones inside it (`children`): one of
+     * `@folijs/react/locales/<lang>` (`import { es } from "@folijs/react/locales/es"`) or an app's
+     * own (39.1). A component's own `messages` (`toolbarProps.messages`…) win over it. A new
+     * locale changes every component at once. Default: the `FoliLocaleProvider` around, else
+     * English.
+     */
+    locale?: FoliLocale | undefined;
     /** Rendered between the toolbar and the pages, inside the editor's context. */
     children?: ReactNode | undefined;
 }
@@ -415,11 +434,18 @@ export declare function FoliMiniToolbar({ editor, at, items, messages, units, co
 
 // FoliNavigation.d.ts
 import { type Editor } from "@folijs/core";
+/** Every string the find panel, Go to, the bookmarks and the outline show, in English (39.1). */
+export declare const navigationMessages: readonly ["Find and replace", "What to do", "Find", "Replace", "Go to", "Close", "Find what", "Replace with", "Match case", "Whole words", "Previous", "Next", "Replace all", "No results", "{count} found", "{position} of {count}", "{position} of {count}, in a header", "{position} of {count}, in a footer", "{position} of {count}, in a footnote", "{position} of {count}, in an endnote", "{position} of {count}, in a text box", "{status}, {count} in comments", "This match is in a header no page shows.", "This match is in a footer no page shows.", "This match is in a footnote no page shows.", "This match is in an endnote no page shows.", "This match is in a text box no page shows.", "This comment is on no text the pages show.", "Replaced {count}.", "{count} left as they are: {reasons}.", "Replaced {count} in comments.", "Replaced {count} in comments. {refused} left as they are.", "locked content", "a content control", "across a field's edge", "a field code", "deleted text", "changed text", "could not be changed", "Found in comments", "{count} in comments", "Replace in comments", "Go to what", "Page", "Bookmark", "Heading", "Page number", "There is no such place.", "Bookmarks", "Bookmark name", "Hidden bookmarks", "Add", "Rename", "Delete", "No page shows that bookmark.", "A bookmark's name starts with a letter and has only letters, digits and underscores (40 at most).", "A bookmark cannot go here.", "That bookmark is gone.", "Another bookmark has that name.", "The content here cannot change.", "Document outline", "Outline", "No headings."];
+type NavigationMessage = (typeof navigationMessages)[number];
+/** Translations of the navigation's strings, by their English text (`navigationMessages`). */
+export type NavigationMessages = Partial<Readonly<Record<NavigationMessage, string>>>;
 export interface FoliNavigationProps {
     /** Default: the editor of the nearest `FoliEditorProvider`. */
     editor?: Editor | undefined;
     /** No replacing, and no changing bookmarks. */
     readOnly?: boolean | undefined;
+    /** Its strings in another language, by their English text (`navigationMessages`). */
+    messages?: NavigationMessages | undefined;
 }
 /**
  * Word's navigation for an editor: the find and replace panel (Ctrl+F, Ctrl+H, with Go to on
@@ -427,7 +453,8 @@ export interface FoliNavigationProps {
  * and the outline. The keys are taken only while the focus is in the document or in these panels:
  * elsewhere on the page Ctrl+F stays the browser's. The toolbar's Navigate menu opens them too.
  */
-export declare function FoliNavigation({ editor: given, readOnly }: FoliNavigationProps): import("react").JSX.Element;
+export declare function FoliNavigation({ editor: given, readOnly, messages: ownMessages, }: FoliNavigationProps): import("react").JSX.Element;
+export {};
 
 // FoliOutline.d.ts
 import { type Editor } from "@folijs/core";
@@ -452,7 +479,7 @@ export interface FoliOutlineProps {
  * Word's: Alt+Shift+Left and Right promote and demote, Alt+Shift+Up and Down move, Alt+Shift+Plus
  * and Minus expand and collapse; the tree's own: Up, Down, Home, End, Left and Right.
  */
-export declare function FoliOutline({ editor: given, readOnly, messages, className, }: FoliOutlineProps): import("react").JSX.Element;
+export declare function FoliOutline({ editor: given, readOnly, messages: ownMessages, className, }: FoliOutlineProps): import("react").JSX.Element;
 
 // FoliPrintPreview.d.ts
 import { type Editor, type ResourceJSON } from "@folijs/core";
@@ -482,7 +509,7 @@ export interface FoliPrintPreviewProps {
  * dialog's. The pages are drawn by the read-only renderer (`renderDocument`) with the tracked
  * changes as the editor shows them, drawn again when the document changes.
  */
-export declare function FoliPrintPreview({ editor: given, onPrint, resource, units, messages, className, }: FoliPrintPreviewProps): import("react").JSX.Element;
+export declare function FoliPrintPreview({ editor: given, onPrint, resource, units, messages: ownMessages, className, }: FoliPrintPreviewProps): import("react").JSX.Element;
 
 // FoliRuler.d.ts
 import { type Editor } from "@folijs/core";
@@ -516,7 +543,7 @@ export interface FoliRulerProps {
  * arrow keys. Positions come from the view (`editor.storyView.rulerGeometry`): without one the
  * ruler is empty. Changes go to the story open on its page, else the editor.
  */
-export declare function FoliRuler({ editor: given, orientation, units, zoom, disabled, messages, className, }: FoliRulerProps): import("react").JSX.Element;
+export declare function FoliRuler({ editor: given, orientation, units, zoom, disabled, messages: ownMessages, className, }: FoliRulerProps): import("react").JSX.Element;
 
 // FoliStatusBar.d.ts
 import { type Editor } from "@folijs/core";
@@ -551,7 +578,7 @@ export interface FoliStatusBarProps {
  * and the zoom (minus, slider, plus, fit width, whole page). Pages come from the view of the
  * editor (`editor.storyView`): without one that part is empty.
  */
-export declare function FoliStatusBar({ editor: given, page, words, language, trackChanges, zoom, onZoomChange, fitZoom, messages, className, }: FoliStatusBarProps): import("react").JSX.Element;
+export declare function FoliStatusBar({ editor: given, page, words, language, trackChanges, zoom, onZoomChange, fitZoom, messages: ownMessages, className, }: FoliStatusBarProps): import("react").JSX.Element;
 
 // FoliToolbar.d.ts
 import { type Command, type Editor, type EditorState } from "@folijs/core";
@@ -719,7 +746,10 @@ export interface ToolbarTab {
      * (`.foli-ribbon-tab-contextual`, in the accent color). Usually with `visible`.
      */
     readonly contextual?: boolean | undefined;
-    /** Its KeyTip, a letter or digit (default: Word's for its key, else one from its label). */
+    /**
+     * Its KeyTip, a letter or digit (default: Word's for its key, else one from its label; with
+     * its label translated, one from the translation).
+     */
     readonly keyTip?: string | undefined;
 }
 /** What every toolbar item has. */
@@ -740,7 +770,10 @@ interface ToolbarItemBase {
      * drawn small (the icon alone, else the text) when the row is too narrow.
      */
     readonly size?: "large" | "medium" | undefined;
-    /** Its KeyTip, a letter or digit (default: one from its label that its tab has free). */
+    /**
+     * Its KeyTip, a letter or digit (default: one from its label that its tab has free). Ignored
+     * when `messages` translate its label: the translation gives one (39.1).
+     */
     readonly keyTip?: string | undefined;
     /**
      * Whether it can be used now. Default: a button's dry run of its `command` (`editor.can`); for
@@ -986,7 +1019,7 @@ export declare const selectionInTable: (state: EditorState) => boolean;
  * `FoliEditor`'s `toolbar`); a tab, a group or an item is left out or added as with any tabs.
  */
 export declare const wordRibbonTabs: readonly ToolbarTab[];
-export declare function FoliToolbar({ editor: given, disabled, commentOnly, onClickCommand: givenClickCommand, label: givenLabel, className, comments, localFonts, units, upload, items: givenGroups, tabs: allTabs, tab: givenTab, defaultTab, onTabChange, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, keyTips, backstage, zoom, hidden, overflow, messages, }: FoliToolbarProps): import("react").JSX.Element;
+export declare function FoliToolbar({ editor: given, disabled, commentOnly, onClickCommand: givenClickCommand, label: givenLabel, className, comments, localFonts, units, upload, items: givenGroups, tabs: allTabs, tab: givenTab, defaultTab, onTabChange, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, keyTips, backstage, zoom, hidden, overflow, messages: ownMessages, }: FoliToolbarProps): import("react").JSX.Element;
 export {};
 
 // InsertDialogs.d.ts
@@ -1119,20 +1152,21 @@ export declare const toolbarIcons: Readonly<Record<string, ReactElement>>;
 // index.d.ts
 export { type CommandState, FoliEditorProvider, type UseCommandOptions, type UseEditorStateOptions, type UseFoliEditorOptions, useCommand, useCurrentEditor, useEditorState, useFoliEditor, } from "./editor.js";
 export { type BackstageMessages, backstageMessages, FoliBackstage, type FoliBackstageProps, type SaveFormat, } from "./FoliBackstage.js";
-export { FoliCanvas, type FoliCanvasHandle, type FoliCanvasProps } from "./FoliCanvas.js";
-export { FoliComments, type FoliCommentsProps, type MentionEvent, type MentionSource, } from "./FoliComments.js";
+export { canvasMessages, FoliCanvas, type FoliCanvasHandle, type FoliCanvasProps, } from "./FoliCanvas.js";
+export { type CommentsMessages, commentsMessages, FoliComments, type FoliCommentsProps, type MentionEvent, type MentionSource, } from "./FoliComments.js";
 export { type ContextMenuItem, type ContextMenuMessages, contextMenuMessages, defaultContextMenuItems, FoliContextMenu, type FoliContextMenuProps, } from "./FoliContextMenu.js";
 export { type FoliChange, FoliEditor, type FoliEditorHandle, type FoliEditorProps, } from "./FoliEditor.js";
 export { FoliLayoutOptions, type FoliLayoutOptionsProps } from "./FoliLayoutOptions.js";
 export { FoliMiniToolbar, type FoliMiniToolbarProps, miniToolbarItems, } from "./FoliMiniToolbar.js";
-export { FoliNavigation, type FoliNavigationProps } from "./FoliNavigation.js";
+export { FoliNavigation, type FoliNavigationProps, type NavigationMessages, navigationMessages, } from "./FoliNavigation.js";
 export { FoliOutline, type FoliOutlineProps, type OutlineMessages, outlineMessages, } from "./FoliOutline.js";
 export { FoliPrintPreview, type FoliPrintPreviewProps, type PrintPreviewMessages, printPreviewMessages, } from "./FoliPrintPreview.js";
 export { FoliRuler, type FoliRulerProps, type RulerMessages, rulerMessages, } from "./FoliRuler.js";
 export { FoliStatusBar, type FoliStatusBarProps, type StatusBarMessages, statusBarMessages, } from "./FoliStatusBar.js";
 export { defaultToolbarItems, defaultToolbarTabs, FoliToolbar, type FoliToolbarProps, selectionInTable, type ToolbarAction, type ToolbarButton, type ToolbarColor, type ToolbarColorMenu, type ToolbarCustom, type ToolbarCustomProps, type ToolbarDialog, type ToolbarDialogName, type ToolbarDialogProps, type ToolbarGroup, type ToolbarGroups, type ToolbarItem, type ToolbarItemName, type ToolbarMenu, type ToolbarOption, type ToolbarSelect, type ToolbarTab, toolbarItems, wordRibbonTabs, } from "./FoliToolbar.js";
 export { toolbarIcons } from "./icons.js";
-export { type ToolbarMessage, type ToolbarMessages, toolbarMessages } from "./messages.js";
+export { type CompleteLocale, type FoliMessage, foliMessages } from "./locale.js";
+export { type FoliLocale, FoliLocaleProvider, type ToolbarMessage, type ToolbarMessages, toolbarMessages, } from "./messages.js";
 export type { LengthUnit } from "./units.js";
 export type { ToolbarZoom } from "./ViewTab.js";
 
@@ -1142,7 +1176,86 @@ export {};
 // localFonts.d.ts
 export {};
 
+// locale.d.ts
+import { backstageMessages } from "./FoliBackstage.js";
+import { canvasMessages } from "./FoliCanvas.js";
+import { commentsMessages } from "./FoliComments.js";
+import { contextMenuMessages } from "./FoliContextMenu.js";
+import { navigationMessages } from "./FoliNavigation.js";
+import { outlineMessages } from "./FoliOutline.js";
+import { printPreviewMessages } from "./FoliPrintPreview.js";
+import { rulerMessages } from "./FoliRuler.js";
+import { statusBarMessages } from "./FoliStatusBar.js";
+import type { FoliLocale } from "./messages.js";
+import { toolbarMessages } from "./messages.js";
+/**
+ * Every string of every component, in English, once each (39.1): what a locale translates
+ * (`FoliLocale.messages`).
+ */
+export declare const foliMessages: FoliMessage[];
+/** One of `foliMessages`. */
+export type FoliMessage = (typeof toolbarMessages)[number] | (typeof statusBarMessages)[number] | (typeof contextMenuMessages)[number] | (typeof rulerMessages)[number] | (typeof backstageMessages)[number] | (typeof printPreviewMessages)[number] | (typeof outlineMessages)[number] | (typeof commentsMessages)[number] | (typeof navigationMessages)[number] | (typeof canvasMessages)[number];
+/** A locale that translates every message (as Foli's shipped ones do). */
+export interface CompleteLocale extends FoliLocale {
+    readonly messages: Readonly<Record<FoliMessage, string>>;
+}
+
+// locales/ca.d.ts
+import type { CompleteLocale } from "../locale.js";
+/**
+ * Every string of Foli's components in Catalan (39.1), in Microsoft Word's Catalan words where Word has the
+ * same command: `<FoliEditor locale={ca} />`. `import { ca } from "@folijs/react/locales/ca"`.
+ */
+export declare const ca: CompleteLocale;
+export default ca;
+
+// locales/de.d.ts
+import type { CompleteLocale } from "../locale.js";
+/**
+ * Every string of Foli's components in German (Germany) (39.1), in Microsoft Word's German words where Word has the
+ * same command: `<FoliEditor locale={de} />`. `import { de } from "@folijs/react/locales/de"`.
+ */
+export declare const de: CompleteLocale;
+export default de;
+
+// locales/es.d.ts
+import type { CompleteLocale } from "../locale.js";
+/**
+ * Every string of Foli's components in Spanish (Spain) (39.1), in Microsoft Word's Spanish words where Word has the
+ * same command: `<FoliEditor locale={es} />`. `import { es } from "@folijs/react/locales/es"`.
+ */
+export declare const es: CompleteLocale;
+export default es;
+
+// locales/fr.d.ts
+import type { CompleteLocale } from "../locale.js";
+/**
+ * Every string of Foli's components in French (France) (39.1), in Microsoft Word's French words where Word has the
+ * same command: `<FoliEditor locale={fr} />`. `import { fr } from "@folijs/react/locales/fr"`.
+ */
+export declare const fr: CompleteLocale;
+export default fr;
+
+// locales/it.d.ts
+import type { CompleteLocale } from "../locale.js";
+/**
+ * Every string of Foli's components in Italian (39.1), in Microsoft Word's Italian words where Word has the
+ * same command: `<FoliEditor locale={it} />`. `import { it } from "@folijs/react/locales/it"`.
+ */
+export declare const it: CompleteLocale;
+export default it;
+
+// locales/pt.d.ts
+import type { CompleteLocale } from "../locale.js";
+/**
+ * Every string of Foli's components in Portuguese (Portugal) (39.1), in Microsoft Word's European Portuguese words where Word has the
+ * same command: `<FoliEditor locale={pt} />`. `import { pt } from "@folijs/react/locales/pt"`.
+ */
+export declare const pt: CompleteLocale;
+export default pt;
+
 // messages.d.ts
+import { type ReactNode } from "react";
 /**
  * Every string the toolbar shows or announces, in English: its items and their tooltips, menu
  * entries, colors, tabs, dialogs and their messages. Each is also its own key in `messages`
@@ -1150,11 +1263,28 @@ export {};
  * a value filled in (keep it in the translation). A string added or reworded is listed in the
  * changelog.
  */
-export declare const toolbarMessages: readonly ["(normal text)", "*, †, ‡", "0.25 pt", "0.5 pt", "0.75 pt", "1 pt", "1, 2, 3", "1, 2, 3, …", "1.5 lines", "1.5 pt", "1/4 Em Space", "10%", "100%", "2.25 pt", "20%", "25%", "3 pt", "4.5 pt", "5%", "50%", "6 pt", "75%", "A", "A cross-reference cannot be inserted here.", "A table cannot be inserted here: put the caret in a paragraph.", "A, B, C", "A, B, C, …", "A3", "A4", "A5", "ASAP", "Above selected item", "Absolute position", "Accent 1", "Accent 2", "Accent 3", "Accent 4", "Accent 5", "Accent 6", "Accept", "Accept all", "Accept all changes", "Accept the change here, or the changes selected", "Add label", "Add line numbering", "Add link", "Add repeating item", "Advanced", "After", "Align", "Align Bottom", "Align Center", "Align Left", "Align Middle", "Align Right", "Align Top", "Align left", "Align right", "Aligned", "Alignment", "All Borders", "All borders", "All caps", "All markup", "Allow line breaks", "Allow overlap", "Allow row to break across pages", "Allow spacing between cells", "Alt text", "Apply", "Apply to", "Arabic", "Area of Circle", "Around", "Arrange", "Arrow at End", "Arrow at Start", "Arrows", "Arrows at Both Ends", "At", "At least", "Auto", "AutoFit", "AutoFit Contents", "AutoFit Window", "Automatic", "Automatically resize to fit contents", "Available formats", "B", "Background 1", "Background 2", "Banded", "Banded Columns", "Banded Rows", "Bar", "Basic Latin", "Before", "Behind Text", "Behind text", "Below", "Below selected item", "Below text", "Binomial Theorem", "Black", "Blank Page", "Blank page", "Block Elements", "Blue", "Body Text", "Bold", "Bold Italic", "Bookmark: {name}", "Bookmarks…", "Border Painter", "Border between paragraphs", "Borders", "Borders and Shading", "Borders and Shading…", "Both sides", "Bottom", "Bottom Border", "Bottom Margin", "Bottom border", "Bottom center", "Bottom left", "Bottom margin", "Bottom of page", "Bottom right", "Box", "Box Drawing", "Breaks", "Bright green", "Bring Forward", "Bring in Front of Text", "Bring to Front", "Bulleted list", "By", "Cancel", "Capitalize Each Word", "Caption", "Caption label", "Captions", "Catalan", "Cell", "Cell Margins", "Cell Size", "Cell borders", "Cell margins", "Cell shading", "Cell width", "Center", "Centered", "Centimeters", "Change case", "Changes", "Character", "Character Spacing", "Character code (Unicode, hex)", "Check box", "Check spelling as you type", "Check this value: {field}.", "Choose an image file.", "Clear", "Clear All", "Clear all formatting", "Clipboard", "Close", "Close header and footer", "Collapse the ribbon", "Color", "Colored Fill - Accent 1", "Colored Fill - Accent 2", "Colored Fill - Accent 3", "Colored Fill - Accent 4", "Colored Fill - Accent 5", "Colored Fill - Accent 6", "Colored Fill - Black, Dark 1", "Colored Outline - Accent 1", "Colored Outline - Accent 2", "Colored Outline - Accent 3", "Colored Outline - Accent 4", "Colored Outline - Accent 5", "Colored Outline - Accent 6", "Colored Outline - Black, Dark 1", "Column", "Column break", "Column width", "Column widths do not change while changes are tracked.", "Column width…", "Columns", "Combo box", "Comments", "Condensed", "Confidential", "Content control properties", "Content controls", "Continuous", "Control properties…", "Controls", "Convert endnotes to footnotes", "Convert footnotes to endnotes", "Copyright", "Count by", "Cover Page", "Cover page", "Crop", "Crop (%)", "Cross-reference…", "Currency Symbols", "Custom", "Custom margins…", "Custom watermark…", "Cyrillic", "Dark blue", "Dark horizontal", "Dark red", "Dark vertical", "Dark yellow", "Darker {percent}%", "Dash", "Dash Dot", "Dashed", "Dashed, small gaps", "Dashes", "Data", "Date", "Date & Time", "Date and Time", "Date and time", "Date format", "Date picker", "Decimal", "Decorative (no alt text)", "Decrease font size", "Decrease indent", "Default cell margins", "Default cell spacing", "Delete", "Delete columns", "Delete rows", "Delete table", "Describe the picture, or mark it as decorative.", "Design", "Diagonal", "Diagonal Down Border", "Diagonal Up Border", "Different first page", "Different odd and even pages", "Dingbats", "Display (on its own line)", "Distance (pt)", "Distance from text", "Distribute Columns", "Distribute Rows", "Distribute columns", "Distribute rows", "Do not check spelling or grammar", "Do not copy", "Don't add space between paragraphs of the same style", "Dot dash", "Dot-dash", "Dot-dot-dash", "Dots", "Dotted", "Double", "Double Closing Quote", "Double Opening Quote", "Double line", "Double strikethrough", "Draft", "Drop-down list", "Dutch (Netherlands)", "Edge of page", "Edit Equation…", "Edit footer", "Edit header", "Edit link", "Edit picture", "Editing", "Effects", "Ellipsis", "Em Dash", "Em Space", "En Dash", "En Space", "Enclosed Alphanumerics", "End of document", "End of section", "Endnote", "Endnotes", "English (United Kingdom)", "English (United States)", "Enter a number of columns from 1 to {max}.", "Enter a number of rows from 1 to {max}.", "Enter a rotation in degrees.", "Enter a web or email address, or a link starting with http, https, mailto or tel.", "Enter a width and height in pixels, from 1 to {max}.", "Enter a width from {min} to {max}.", "Enter what to crop in percent, leaving some of the picture.", "Equation", "Even page", "Exactly", "Exclude label from caption", "Executive", "Expanded", "Expansion of a Sum", "Field codes", "Fields", "Figure", "File", "Fill", "Find and go to", "Find…", "First Column", "First line", "Fix Position on Page", "Fixed Column Width", "Focus", "Font", "Font color", "Font settings", "Font size", "Font style", "Footnote", "Footnotes", "Footnotes and endnotes", "Format painter", "Formatting", "Formatting exceptions", "Fourier Series", "French (France)", "From text", "Full Screen", "General", "General Punctuation", "Geometric Shapes", "German (Germany)", "Go to note or reference", "Go to…", "Gray 25%", "Gray 50%", "Greek and Coptic", "Green", "H", "Hanging", "Header", "Header & Footer", "Header Row", "Header and footer", "Hebrew", "Height", "Height (px)", "Hidden", "Highlight", "Home", "Horizontal", "Horizontal line", "Hyphenation", "I", "I, II, III", "I, II, III, …", "IPA Extensions", "Illustrations", "Image", "In Front of Text", "In Line with Text", "In front of text", "In line with text", "Inches", "Increase font size", "Increase indent", "Indent from left", "Indent left", "Indent right", "Indentation", "Indents and Spacing", "Insert", "Insert Caption", "Insert New Equation…", "Insert Shapes", "Insert Table", "Insert Table of Figures", "Insert a picture, or edit the selected one", "Insert above", "Insert below", "Insert caption", "Insert column left", "Insert column right", "Insert cross-reference", "Insert endnote", "Insert footnote", "Insert left", "Insert picture", "Insert right", "Insert row above", "Insert row below", "Insert table", "Insert table of figures", "Insert table…", "Insert text box", "Inserting the picture…", "Inside", "Inside Borders", "Inside Horizontal Border", "Inside Margin", "Inside Vertical Border", "Inside horizontal border", "Italian (Italy)", "Italic", "Its page number", "Its paragraph number", "Its text", "Justified", "Justify", "Keep lines together", "Keep proportions", "Keep with next", "Label", "Landscape", "Language", "Largest only", "Last Column", "Latin Extended-A", "Latin Extended-B", "Latin-1 Supplement", "Layout", "Layout Options", "Layout in table cell", "Leader", "Leave Focus", "Left", "Left Border", "Left Margin", "Left border", "Left margin", "Left only", "Legal", "Letter", "Letterlike Symbols", "Level {n}", "Light blue", "Light green", "Lighter {percent}%", "Line", "Line Numbers", "Line Style", "Line Weight", "Line and Page Breaks", "Line between columns", "Line numbering options…", "Line numbers", "Line spacing", "Linear form", "Link", "Link to it", "Link to previous", "Links", "List items, one per line (shown | value)", "Lock aspect ratio", "Long Dash", "Long Dash Dot", "Long Dash Dot Dot", "Margin", "Margins", "Mark selected text as:", "Mathematical Operators", "Measure from", "Measure in", "Merge", "Merge cells", "Middle center", "Middle left", "Middle right", "Miscellaneous Symbols", "Miscellaneous Technical", "Moderate", "More", "More Layout Options…", "More Symbols…", "More colors…", "More columns…", "More paper sizes…", "Move object with text", "Move with Text", "Multiple", "Multiple Pages", "Narrow", "Navigate", "Navigation pane", "New Label…", "New comment", "New comment on the selection", "New label", "Next change", "Next column", "Next page", "No Arrows", "No Border", "No Color", "No Fill", "No Outline", "No border", "No markup", "No underline", "No watermark", "No-Width Non Break", "No-Width Optional Break", "Nonbreaking Hyphen", "Nonbreaking Space", "None", "Normal", "Note options", "Note options…", "Notes", "Number Forms", "Number format", "Numbered list", "Numbering", "OK", "Odd page", "One", "One Page", "Optional Hyphen", "Options", "Orange", "Orientation", "Other color {color}", "Outline", "Outline dashes", "Outline level", "Outline weight", "Outside", "Outside Borders", "Outside Margin", "Outside borders", "Page", "Page Background", "Page Borders", "Page Color", "Page Setup", "Page Width", "Page borders", "Page break", "Page break before", "Page color", "Page height", "Page number", "Page setup", "Page setup…", "Page width", "Pages", "Pagination", "Paragraph", "Paragraph settings", "Paragraph style", "Pattern color", "Pattern style", "Pen", "Pen Color", "Percent", "Picture", "Picture (selected)", "Picture Format", "Picture watermark", "Picture…", "Pin the ribbon", "Pink", "Plain text", "Portrait", "Portuguese (Brazil)", "Position", "Preferred width", "Preview", "Previous change", "Print Layout", "Proofing", "Properties", "Properties…", "Purple", "Pythagorean Theorem", "Quadratic Formula", "Read Mode", "Recently used symbols", "Red", "Redo", "Refer to", "References", "Registered", "Regular", "Reject", "Reject all", "Reject all changes", "Reject the change here, or the changes selected", "Relative to", "Remove Current Cover Page", "Remove link", "Remove section break", "Remove watermark", "Repeat Header Rows", "Repeat as header row", "Repeat as header row at the top of each page", "Repeating section", "Replace…", "Restart each page", "Restart each section", "Review", "Rich text", "Right", "Right Border", "Right Margin", "Right border", "Right margin", "Right only", "Rotate left 90°", "Rotate right 90°", "Rotation", "Rotation (degrees)", "Round Dot", "Row", "Row height is", "Rows", "Rows & Columns", "Ruler", "S", "Same as the whole table", "Sample", "Sample text", "Scale", "Scale height (%)", "Scale width (%)", "Section", "Section break: continuous", "Section break: even page", "Section break: next page", "Section break: odd page", "Section starts", "Select picture…", "Semitransparent", "Send Backward", "Send Behind Text", "Send to Back", "Sentence case.", "Set", "Set column widths (separated by ;)", "Set proofing language", "Setting", "Shading", "Shape Fill", "Shape Format", "Shape Outline", "Shape Styles", "Shape fill", "Shape height", "Shape outline", "Shape styles", "Shape width", "Shapes", "Show", "Show changes as", "Show field codes", "Show formatting marks", "Show notes", "Sidebar", "Sides", "Simple", "Simple markup", "Single", "Single Closing Quote", "Single Opening Quote", "Single line", "Size", "Size…", "Small caps", "Solid", "Solid (100%)", "Space between columns", "Spacing", "Spacing Modifier Letters", "Spacing after", "Spacing before", "Spacing between cells", "Spanish (Spain)", "Special", "Special Characters", "Special characters", "Specify height", "Spelling", "Split cell", "Square", "Square Dot", "Start at", "Stops", "Strikethrough", "Style", "Styles", "Subscript", "Subset", "Superscript", "Superscripts and Subscripts", "Suppress for current paragraph", "Suppress line numbers", "Symbol", "Symbols", "Tab stop position", "Tab stops", "Tab stops to be cleared: all", "Tab stops to be cleared: {stops}", "Table", "Table Design", "Table Layout", "Table Options", "Table Properties", "Table Style Options", "Table Styles", "Table of Contents", "Table of Figures", "Table of contents", "Table properties…", "Table style", "Tables", "Tabs", "Tabs…", "Tag", "Taylor Expansion", "Teal", "Text", "Text 1", "Text 2", "Text Box", "Text Direction", "Text Wrapping", "Text color", "Text direction", "Text watermark", "Text wrapping", "The contents cannot be edited", "The control cannot be deleted", "The equation cannot be written here.", "The number of columns differs from the set widths: list one width per column, or clear them for equal columns.", "The picture could not be inserted: the file could not be read or uploaded here.", "The size, rotation and crop do not change while changes are tracked.", "The start must be a whole number from 1.", "Thick", "Thick line", "This column cannot be made wider or narrower.", "This picture's crop or rotation is the file's: import it again to change it.", "This section", "This section - All except first page", "This section - First page only", "This setup leaves no room for text, or its columns do not fit the page.", "Three", "Through", "Tight", "Title", "To the right of", "Top", "Top Border", "Top Margin", "Top and Bottom", "Top and bottom", "Top border", "Top center", "Top left", "Top margin", "Top right", "Total Row", "Track changes", "Tracking", "Trademark", "Trig Identity 1", "Trig Identity 2", "Triple line", "Turquoise", "Two", "U", "UPPERCASE", "URL", "Underline", "Underline color", "Underline style", "Undo", "Update all fields", "Update automatically", "Update fields", "Update selected fields", "Urgent", "Use hyperlinks instead of page numbers", "Vertical", "Vertical alignment", "View", "Views", "Violet", "Washout", "Watermark", "Wave", "Web Layout", "Weight", "Whole document", "Wide", "Widow/Orphan control", "Width", "Width (px)", "Words only", "Wrap Text", "Wrap text", "Wrapping style", "Yellow", "Zoom", "a, b, c", "a, b, c, …", "i, ii, iii", "i, ii, iii, …", "lowercase", "tOGGLE cASE", "{columns}x{rows} Table"];
+export declare const toolbarMessages: readonly ["(normal text)", "*, †, ‡", "0.25 pt", "0.5 pt", "0.75 pt", "1 pt", "1, 2, 3", "1, 2, 3, …", "1.5 lines", "1.5 pt", "1/4 Em Space", "10%", "100%", "2.25 pt", "20%", "25%", "3 pt", "4.5 pt", "5%", "50%", "6 pt", "75%", "A", "A cross-reference cannot be inserted here.", "A table cannot be inserted here: put the caret in a paragraph.", "A, B, C", "A, B, C, …", "A3", "A4", "A5", "ASAP", "Above selected item", "Absolute position", "Accent 1", "Accent 2", "Accent 3", "Accent 4", "Accent 5", "Accent 6", "Accept", "Accept all", "Accept all changes", "Accept the change here, or the changes selected", "Add label", "Add line numbering", "Add link", "Add repeating item", "Advanced", "After", "Align", "Align Bottom", "Align Center", "Align Left", "Align Middle", "Align Right", "Align Top", "Align left", "Align right", "Aligned", "Alignment", "All Borders", "All borders", "All caps", "All markup", "Allow line breaks", "Allow overlap", "Allow row to break across pages", "Allow spacing between cells", "Alt text", "Apply", "Apply to", "Arabic", "Area of Circle", "Around", "Arrange", "Arrow at End", "Arrow at Start", "Arrow: Chevron", "Arrow: Down", "Arrow: Left", "Arrow: Left-Right", "Arrow: Notched Right", "Arrow: Pentagon", "Arrow: Quad", "Arrow: Right", "Arrow: Striped Right", "Arrow: Up", "Arrow: Up-Down", "Arrows", "Arrows at Both Ends", "At", "At least", "Auto", "AutoFit", "AutoFit Contents", "AutoFit Window", "Automatic", "Automatically resize to fit contents", "Available formats", "B", "Background 1", "Background 2", "Banded", "Banded Columns", "Banded Rows", "Bar", "Basic Latin", "Basic Shapes", "Before", "Behind Text", "Behind text", "Below", "Below selected item", "Below text", "Binomial Theorem", "Black", "Blank Page", "Blank page", "Block Arrows", "Block Elements", "Blue", "Body Text", "Bold", "Bold Italic", "Book Title", "Bookmark: {name}", "Bookmarks…", "Border Painter", "Border between paragraphs", "Borders", "Borders and Shading", "Borders and Shading…", "Both sides", "Bottom", "Bottom Border", "Bottom Margin", "Bottom border", "Bottom center", "Bottom left", "Bottom margin", "Bottom of page", "Bottom right", "Box", "Box Drawing", "Breaks", "Bright green", "Bring Forward", "Bring in Front of Text", "Bring to Front", "Bulleted list", "By", "Callouts", "Cancel", "Capitalize Each Word", "Caption", "Caption label", "Captions", "Catalan", "Cell", "Cell Margins", "Cell Size", "Cell borders", "Cell margins", "Cell shading", "Cell width", "Center", "Centered", "Centimeters", "Change case", "Changes", "Character", "Character Spacing", "Character code (Unicode, hex)", "Check box", "Check spelling as you type", "Check this value: {field}.", "Choose an image file.", "Circle: Hollow", "Clear", "Clear All", "Clear all formatting", "Clipboard", "Close", "Close header and footer", "Collapse the ribbon", "Color", "Colored Fill - Accent 1", "Colored Fill - Accent 2", "Colored Fill - Accent 3", "Colored Fill - Accent 4", "Colored Fill - Accent 5", "Colored Fill - Accent 6", "Colored Fill - Black, Dark 1", "Colored Outline - Accent 1", "Colored Outline - Accent 2", "Colored Outline - Accent 3", "Colored Outline - Accent 4", "Colored Outline - Accent 5", "Colored Outline - Accent 6", "Colored Outline - Black, Dark 1", "Column", "Column break", "Column width", "Column widths do not change while changes are tracked.", "Column width…", "Columns", "Combo box", "Comments", "Condensed", "Confidential", "Connector: Curved", "Connector: Elbow", "Content control properties", "Content controls", "Continuous", "Control properties…", "Controls", "Convert endnotes to footnotes", "Convert footnotes to endnotes", "Copyright", "Count by", "Cover Page", "Cover page", "Crop", "Crop (%)", "Cross", "Cross-reference…", "Cube", "Currency Symbols", "Custom", "Custom margins…", "Custom watermark…", "Cylinder", "Cyrillic", "Dark blue", "Dark horizontal", "Dark red", "Dark vertical", "Dark yellow", "Darker {percent}%", "Dash", "Dash Dot", "Dashed", "Dashed, small gaps", "Dashes", "Data", "Date", "Date & Time", "Date and Time", "Date and time", "Date format", "Date picker", "Decimal", "Decorative (no alt text)", "Decrease font size", "Decrease indent", "Default cell margins", "Default cell spacing", "Delete", "Delete columns", "Delete rows", "Delete table", "Describe the picture, or mark it as decorative.", "Design", "Diagonal", "Diagonal Down Border", "Diagonal Up Border", "Diamond", "Different first page", "Different odd and even pages", "Dingbats", "Display (on its own line)", "Distance (pt)", "Distance from text", "Distribute Columns", "Distribute Rows", "Distribute columns", "Distribute rows", "Do not check spelling or grammar", "Do not copy", "Don't add space between paragraphs of the same style", "Dot dash", "Dot-dash", "Dot-dot-dash", "Dots", "Dotted", "Double", "Double Closing Quote", "Double Opening Quote", "Double line", "Double strikethrough", "Draft", "Drop-down list", "Dutch (Netherlands)", "Edge of page", "Edit Equation…", "Edit footer", "Edit header", "Edit link", "Edit picture", "Editing", "Effects", "Ellipsis", "Em Dash", "Em Space", "Emphasis", "En Dash", "En Space", "Enclosed Alphanumerics", "End of document", "End of section", "Endnote", "Endnote Text", "Endnotes", "English (United Kingdom)", "English (United States)", "Enter a number of columns from 1 to {max}.", "Enter a number of rows from 1 to {max}.", "Enter a rotation in degrees.", "Enter a web or email address, or a link starting with http, https, mailto or tel.", "Enter a width and height in pixels, from 1 to {max}.", "Enter a width from {min} to {max}.", "Enter what to crop in percent, leaving some of the picture.", "Equation", "Even page", "Exactly", "Exclude label from caption", "Executive", "Expanded", "Expansion of a Sum", "Field codes", "Fields", "Figure", "File", "Fill", "Find and go to", "Find…", "First Column", "First line", "Fix Position on Page", "Fixed Column Width", "Flowchart", "Flowchart: Alternate Process", "Flowchart: Connector", "Flowchart: Decision", "Flowchart: Process", "Flowchart: Terminator", "Focus", "Font", "Font color", "Font settings", "Font size", "Font style", "Footer", "Footnote", "Footnote Text", "Footnotes", "Footnotes and endnotes", "Format painter", "Formatting", "Formatting exceptions", "Fourier Series", "Frame", "French (France)", "From text", "Full Screen", "General", "General Punctuation", "Geometric Shapes", "German (Germany)", "Go to note or reference", "Go to…", "Gray 25%", "Gray 50%", "Greek and Coptic", "Green", "Grid Table 1 Light", "Grid Table 2", "Grid Table 3", "Grid Table 4", "Grid Table 5 Dark", "Grid Table 6 Colorful", "Grid Table 7 Colorful", "Grid Table Light", "H", "Hanging", "Header", "Header & Footer", "Header Row", "Header and footer", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Heading 5", "Heading 6", "Heading 7", "Heading 8", "Heading 9", "Heart", "Hebrew", "Height", "Height (px)", "Hexagon", "Hidden", "Highlight", "Home", "Horizontal", "Horizontal line", "Hyphenation", "I", "I, II, III", "I, II, III, …", "IPA Extensions", "Illustrations", "Image", "In Front of Text", "In Line with Text", "In front of text", "In line with text", "Inches", "Increase font size", "Increase indent", "Indent from left", "Indent left", "Indent right", "Indentation", "Indents and Spacing", "Insert", "Insert Caption", "Insert New Equation…", "Insert Shapes", "Insert Table", "Insert Table of Figures", "Insert a picture, or edit the selected one", "Insert above", "Insert below", "Insert caption", "Insert column left", "Insert column right", "Insert cross-reference", "Insert endnote", "Insert footnote", "Insert left", "Insert picture", "Insert right", "Insert row above", "Insert row below", "Insert table", "Insert table of figures", "Insert table…", "Insert text box", "Inserting the picture…", "Inside", "Inside Borders", "Inside Horizontal Border", "Inside Margin", "Inside Vertical Border", "Inside horizontal border", "Intense Emphasis", "Intense Quote", "Intense Reference", "Isosceles Triangle", "Italian (Italy)", "Italic", "Its page number", "Its paragraph number", "Its text", "Justified", "Justify", "Keep lines together", "Keep proportions", "Keep with next", "Label", "Landscape", "Language", "Largest only", "Last Column", "Latin Extended-A", "Latin Extended-B", "Latin-1 Supplement", "Layout", "Layout Options", "Layout in table cell", "Leader", "Leave Focus", "Left", "Left Border", "Left Margin", "Left border", "Left margin", "Left only", "Legal", "Letter", "Letterlike Symbols", "Level {n}", "Light blue", "Light green", "Lighter {percent}%", "Lightning Bolt", "Line", "Line Arrow", "Line Numbers", "Line Style", "Line Weight", "Line and Page Breaks", "Line between columns", "Line numbering options…", "Line numbers", "Line spacing", "Linear form", "Lines", "Link", "Link to it", "Link to previous", "Links", "List Paragraph", "List Table 1 Light", "List Table 2", "List Table 3", "List Table 4", "List Table 5 Dark", "List Table 6 Colorful", "List Table 7 Colorful", "List items, one per line (shown | value)", "Lock aspect ratio", "Long Dash", "Long Dash Dot", "Long Dash Dot Dot", "Margin", "Margins", "Mark selected text as:", "Mathematical Operators", "Measure from", "Measure in", "Merge", "Merge cells", "Middle center", "Middle left", "Middle right", "Miscellaneous Symbols", "Miscellaneous Technical", "Moderate", "More", "More Layout Options…", "More Symbols…", "More colors…", "More columns…", "More paper sizes…", "Move object with text", "Move with Text", "Multiple", "Multiple Pages", "Narrow", "Navigate", "Navigation pane", "New Label…", "New comment", "New comment on the selection", "New label", "Next change", "Next column", "Next page", "No Arrows", "No Border", "No Color", "No Fill", "No Outline", "No Spacing", "No border", "No markup", "No underline", "No watermark", "No-Width Non Break", "No-Width Optional Break", "Nonbreaking Hyphen", "Nonbreaking Space", "None", "Normal", "Note options", "Note options…", "Notes", "Number Forms", "Number format", "Numbered list", "Numbering", "OK", "Octagon", "Odd page", "One", "One Page", "Optional Hyphen", "Options", "Orange", "Orientation", "Other color {color}", "Outline", "Outline dashes", "Outline level", "Outline weight", "Outside", "Outside Borders", "Outside Margin", "Outside borders", "Oval", "Page", "Page Background", "Page Borders", "Page Color", "Page Setup", "Page Width", "Page borders", "Page break", "Page break before", "Page color", "Page height", "Page number", "Page setup", "Page setup…", "Page width", "Pages", "Pagination", "Paragraph", "Paragraph settings", "Paragraph style", "Parallelogram", "Pattern color", "Pattern style", "Pen", "Pen Color", "Percent", "Picture", "Picture (selected)", "Picture Format", "Picture watermark", "Picture…", "Pin the ribbon", "Pink", "Plain Table 1", "Plain Table 2", "Plain Table 3", "Plain Table 4", "Plain Table 5", "Plain text", "Plaque", "Portrait", "Portuguese (Brazil)", "Position", "Preferred width", "Preview", "Previous change", "Print Layout", "Proofing", "Properties", "Properties…", "Purple", "Pythagorean Theorem", "Quadratic Formula", "Quote", "Read Mode", "Recently used symbols", "Rectangle", "Rectangle: Folded Corner", "Rectangle: Rounded Corners", "Rectangle: Single Corner Rounded", "Rectangle: Single Corner Snipped", "Rectangle: Top Corners Rounded", "Rectangle: Top Corners Snipped", "Rectangles", "Red", "Redo", "Refer to", "References", "Registered", "Regular", "Regular Pentagon", "Reject", "Reject all", "Reject all changes", "Reject the change here, or the changes selected", "Relative to", "Remove Current Cover Page", "Remove link", "Remove section break", "Remove watermark", "Repeat Header Rows", "Repeat as header row", "Repeat as header row at the top of each page", "Repeating section", "Replace…", "Restart each page", "Restart each section", "Review", "Rich text", "Right", "Right Border", "Right Margin", "Right Triangle", "Right border", "Right margin", "Right only", "Rotate left 90°", "Rotate right 90°", "Rotation", "Rotation (degrees)", "Round Dot", "Row", "Row height is", "Rows", "Rows & Columns", "Ruler", "S", "Same as the whole table", "Sample", "Sample text", "Scale", "Scale height (%)", "Scale width (%)", "Section", "Section break: continuous", "Section break: even page", "Section break: next page", "Section break: odd page", "Section starts", "Select picture…", "Semitransparent", "Send Backward", "Send Behind Text", "Send to Back", "Sentence case.", "Set", "Set column widths (separated by ;)", "Set proofing language", "Setting", "Shading", "Shape Fill", "Shape Format", "Shape Outline", "Shape Styles", "Shape fill", "Shape height", "Shape outline", "Shape styles", "Shape width", "Shapes", "Show", "Show changes as", "Show field codes", "Show formatting marks", "Show notes", "Sidebar", "Sides", "Simple", "Simple markup", "Single", "Single Closing Quote", "Single Opening Quote", "Single line", "Size", "Size…", "Small caps", "Smiley Face", "Solid", "Solid (100%)", "Space between columns", "Spacing", "Spacing Modifier Letters", "Spacing after", "Spacing before", "Spacing between cells", "Spanish (Spain)", "Special", "Special Characters", "Special characters", "Specify height", "Speech Bubble: Oval", "Speech Bubble: Rectangle", "Speech Bubble: Rectangle with Corners Rounded", "Spelling", "Split cell", "Square", "Square Dot", "Star: 4 Points", "Star: 5 Points", "Star: 6 Points", "Stars and Banners", "Start at", "Stops", "Strikethrough", "Strong", "Style", "Styles", "Subscript", "Subset", "Subtitle", "Subtle Emphasis", "Subtle Reference", "Superscript", "Superscripts and Subscripts", "Suppress for current paragraph", "Suppress line numbers", "Symbol", "Symbols", "TOC Heading", "Tab stop position", "Tab stops", "Tab stops to be cleared: all", "Tab stops to be cleared: {stops}", "Table", "Table Design", "Table Grid", "Table Layout", "Table Options", "Table Properties", "Table Style Options", "Table Styles", "Table of Contents", "Table of Figures", "Table of contents", "Table properties…", "Table style", "Tables", "Tabs", "Tabs…", "Tag", "Taylor Expansion", "Teal", "Text", "Text 1", "Text 2", "Text Box", "Text Direction", "Text Wrapping", "Text color", "Text direction", "Text watermark", "Text wrapping", "The contents cannot be edited", "The control cannot be deleted", "The equation cannot be written here.", "The number of columns differs from the set widths: list one width per column, or clear them for equal columns.", "The picture could not be inserted: the file could not be read or uploaded here.", "The size, rotation and crop do not change while changes are tracked.", "The start must be a whole number from 1.", "Thick", "Thick line", "This column cannot be made wider or narrower.", "This picture's crop or rotation is the file's: import it again to change it.", "This section", "This section - All except first page", "This section - First page only", "This setup leaves no room for text, or its columns do not fit the page.", "Three", "Through", "Tight", "Title", "To the right of", "Top", "Top Border", "Top Margin", "Top and Bottom", "Top and bottom", "Top border", "Top center", "Top left", "Top margin", "Top right", "Total Row", "Track changes", "Tracking", "Trademark", "Trapezoid", "Trig Identity 1", "Trig Identity 2", "Triple line", "Turquoise", "Two", "U", "UPPERCASE", "URL", "Underline", "Underline color", "Underline style", "Undo", "Update all fields", "Update automatically", "Update fields", "Update selected fields", "Urgent", "Use hyperlinks instead of page numbers", "Vertical", "Vertical alignment", "View", "Views", "Violet", "Washout", "Watermark", "Wave", "Web Layout", "Weight", "Whole document", "Wide", "Widow/Orphan control", "Width", "Width (px)", "Words only", "Wrap Text", "Wrap text", "Wrapping style", "Yellow", "Zoom", "a, b, c", "a, b, c, …", "i, ii, iii", "i, ii, iii, …", "lowercase", "tOGGLE cASE", "{columns}x{rows} Table", "{style} - Accent {accent}"];
 /** One of `toolbarMessages`. */
 export type ToolbarMessage = (typeof toolbarMessages)[number];
 /** Translations of the toolbar's strings, each by its English text (`toolbarMessages`). */
 export type ToolbarMessages = Partial<Readonly<Record<ToolbarMessage, string>>>;
+/**
+ * A language for every component at once (39.1): its BCP 47 tag, which names languages and
+ * dates, and the messages of every component in one object, each by its English text. Foli
+ * ships `@folijs/react/locales/<lang>` (es, ca, fr, de, it, pt); an app can make its own.
+ */
+export interface FoliLocale {
+    readonly lang: string;
+    readonly messages: Readonly<Record<string, string>>;
+}
+/**
+ * Gives `locale` to every Foli component inside it: for an app that composes them itself
+ * (`FoliEditor` takes a `locale` prop). A component's own `messages` win over it.
+ */
+export declare function FoliLocaleProvider({ locale, children, }: {
+    locale: FoliLocale | undefined;
+    children?: ReactNode;
+}): import("react").FunctionComponentElement<import("react").ProviderProps<FoliLocale | undefined>>;
 
 // palette.d.ts
 /** Word's color grid: the shades under each theme color. */

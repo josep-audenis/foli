@@ -2,6 +2,10 @@ import { type Editor, pagesSideBySide, type ViewLayout, viewLayout } from "@foli
 import { EditorView, type EditorViewOptions } from "@folijs/view";
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
+import { translate, useMessages } from "./messages.js";
+
+/** The canvas's one string, its default `label`, in English (39.1). */
+export const canvasMessages = ["Document"] as const;
 
 export interface FoliCanvasProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
@@ -58,7 +62,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     editor: given,
     readOnly = false,
     placeholder = "",
-    label = "Document",
+    label: givenLabel,
     className,
     upload = null,
     resource = null,
@@ -68,6 +72,8 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
   },
   ref,
 ) {
+  const messages = useMessages(undefined);
+  const label = givenLabel ?? translate(messages, "Document");
   const editor = useEditorOrContext(given, "FoliCanvas");
   const editorLayout = useEditorState(viewLayout, { editor });
   const layout = givenLayout ?? editorLayout;

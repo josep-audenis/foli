@@ -57,7 +57,7 @@ import {
 import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
 import { LANGUAGES, languageName, shownLanguage } from "./languages.js";
-import { type ToolbarMessage, useT } from "./messages.js";
+import { type ToolbarMessage, useLang, useT } from "./messages.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
 
 /** The toolbar's unit (`FoliToolbarProps.units`), for its custom items. @internal */
@@ -2134,6 +2134,7 @@ export function LanguageDialog({
   onClose: (applied: boolean) => void;
 }) {
   const t = useT();
+  const lang = useLang();
   const id = useId();
   const [current] = useState(() => shownLanguage(languageAt(editor.state)));
   const [checked] = useState(() => noProofAt(editor.state));
@@ -2143,8 +2144,8 @@ export function LanguageDialog({
   useEffect(() => list.current?.focus(), []);
   // By name, as Word lists them; the selection's own language among them.
   const tags = [...new Set([...LANGUAGES, ...(current ? [current] : [])])]
-    .map((tag) => [tag, languageName(tag)] as const)
-    .sort((a, b) => a[1].localeCompare(b[1], "en"));
+    .map((tag) => [tag, languageName(tag, lang)] as const)
+    .sort((a, b) => a[1].localeCompare(b[1], lang));
   const apply = (event?: FormEvent) => {
     event?.preventDefault();
     const commands: Command[] = [];

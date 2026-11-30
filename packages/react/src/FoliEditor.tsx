@@ -19,6 +19,7 @@ import { documentJSON, wordContext } from "@folijs/core/internal";
 import {
   forwardRef,
   type ReactNode,
+  useContext,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -47,7 +48,7 @@ import {
   type ToolbarGroups,
   type ToolbarTab,
 } from "./FoliToolbar.js";
-import { translator } from "./messages.js";
+import { type FoliLocale, LocaleContext, translate } from "./messages.js";
 import { LEAVE_FOCUS } from "./ViewTab.js";
 
 /**
@@ -161,6 +162,14 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
   mentions?: MentionSource | undefined;
   /** A comment saved in the pane newly tags people: tell them (`FoliComments`' `onMention`). */
   onMention?: ((event: MentionEvent) => void) | undefined;
+  /**
+   * The language of every component it shows, and of the ones inside it (`children`): one of
+   * `@folijs/react/locales/<lang>` (`import { es } from "@folijs/react/locales/es"`) or an app's
+   * own (39.1). A component's own `messages` (`toolbarProps.messages`…) win over it. A new
+   * locale changes every component at once. Default: the `FoliLocaleProvider` around, else
+   * English.
+   */
+  locale?: FoliLocale | undefined;
   /** Rendered between the toolbar and the pages, inside the editor's context. */
   children?: ReactNode | undefined;
 }
@@ -202,10 +211,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     contextMenu = false,
     miniToolbar = false,
     layoutOptions = true,
+    locale: givenLocale,
     ...canvas
   },
   ref,
 ) {
+  const outerLocale = useContext(LocaleContext);
+  const locale = givenLocale ?? outerLocale;
   // One filter per author (read once, as the editor's): the client refuses what a server checking
   // `onlyCommentSteps(doc, steps, { author })` would.
   const [filter] = useState(() => commentOnlyPlugin(author !== undefined ? { author } : {}));
@@ -331,164 +343,166 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   const first = typeof toolbar === "object" ? toolbar[0] : undefined;
   const tabbed = first !== undefined && !Array.isArray(first) && "key" in first;
   return (
-    <FoliEditorProvider editor={editor}>
-      {toolbar && (
-        <FoliToolbar
-          // In Focus not shown, but there: its dialogs and the requests it answers go on.
-          hidden={focusing}
-          {...(onZoomChange
-            ? {
-                zoom: {
-                  value: zoom,
-                  onChange: onZoomChange,
-                  fit: (kind: "width" | "page") => canvasRef.current?.fitZoom(kind) ?? zoom,
-                },
-              }
-            : {})}
-          {...toolbarProps}
-          editor={editor}
-          disabled={readOnly}
-          commentOnly={commentOnly}
-          comments={comments !== false}
-          upload={canvas.upload}
-          // Groups are arrays of items, tabs are objects; an empty array is no items (as in 1.0).
-          items={toolbar === true || tabbed ? undefined : (toolbar as ToolbarGroups)}
-          tabs={tabbed ? (toolbar as readonly ToolbarTab[]) : undefined}
-          onClickCommand={() => canvasRef.current?.focus()}
-        />
-      )}
-      {children}
-      {rulersShown && layout !== "outline" && !focusing && (
-        <FoliRuler {...rulerProps} className="foli-editor-ruler" />
-      )}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the document's own menu event, from the keyboard too (the menu key, Shift+F10). */}
-      <div
-        ref={bodyRef}
-        className={focusing ? "foli-editor-body foli-editor-focus" : "foli-editor-body"}
-        onMouseUp={(event) => {
-          if (!miniToolbar || readOnly || event.button !== 0) return;
-          const body = event.currentTarget;
-          // After the selection the press made has reached the editor (`selectionchange`); from
-          // the browser's selection, which a header, footer or note opened by the press has too.
-          setTimeout(() => {
-            const selection = body.ownerDocument.getSelection();
-            const anchor = selection?.anchorNode;
-            const element = anchor instanceof Element ? anchor : anchor?.parentElement;
-            if (!selection || selection.isCollapsed || !selection.rangeCount) return;
-            // A selected picture or text box has its Layout Options instead.
-            if ("node" in activeEditor.state.selection) return;
-            if (!element?.closest(".foli-content") || !body.contains(element)) return;
-            const rect = selection.getRangeAt(0).getClientRects?.()[0];
-            if (rect) setMiniAt({ x: rect.left, y: rect.top });
-          });
-        }}
-        onContextMenu={(event) => {
-          const target = event.target as Element;
-          // Shift+right-click keeps the browser's menu; Shift+F10 (a key, no button) opens ours.
-          const pointer = event.button === 2 && (event.clientX !== 0 || event.clientY !== 0);
-          if (!contextMenu || (event.shiftKey && pointer) || !target.closest?.(".foli-content"))
-            return;
-          event.preventDefault();
-          // From the keyboard (the menu key, Shift+F10): at the caret.
-          let { clientX: x, clientY: y } = event;
-          if (!x && !y) {
-            const selection = target.ownerDocument.getSelection();
-            const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-            // A caret's box is often empty (an empty paragraph): its first rect, else the
-            // focused element's box.
-            const rect = range?.getBoundingClientRect?.();
-            const box =
-              rect && (rect.width || rect.height)
-                ? rect
-                : (range?.getClientRects?.()[0] ?? target.getBoundingClientRect());
-            x = box.left;
-            y = box.bottom;
-          }
-          // After the selection a quick press made has reached the editor (`selectionchange`).
-          setTimeout(() => setMenuAt({ x, y }));
-        }}
-      >
-        <FoliNavigation editor={editor} readOnly={readOnly || commentOnly} />
-        {rulersShown && layout !== "outline" && !focusing && (
-          <FoliRuler {...rulerProps} orientation="vertical" />
-        )}
-        {layout === "outline" ? (
-          // Word's Outline view (37.5) in place of the pages.
-          <FoliOutline editor={editor} readOnly={readOnly || commentOnly} />
-        ) : (
-          <FoliCanvas
-            ref={canvasRef}
+    <LocaleContext.Provider value={locale}>
+      <FoliEditorProvider editor={editor}>
+        {toolbar && (
+          <FoliToolbar
+            // In Focus not shown, but there: its dialogs and the requests it answers go on.
+            hidden={focusing}
+            {...(onZoomChange
+              ? {
+                  zoom: {
+                    value: zoom,
+                    onChange: onZoomChange,
+                    fit: (kind: "width" | "page") => canvasRef.current?.fitZoom(kind) ?? zoom,
+                  },
+                }
+              : {})}
+            {...toolbarProps}
             editor={editor}
-            {...canvas}
+            disabled={readOnly}
+            commentOnly={commentOnly}
+            comments={comments !== false}
+            upload={canvas.upload}
+            // Groups are arrays of items, tabs are objects; an empty array is no items (as in 1.0).
+            items={toolbar === true || tabbed ? undefined : (toolbar as ToolbarGroups)}
+            tabs={tabbed ? (toolbar as readonly ToolbarTab[]) : undefined}
+            onClickCommand={() => canvasRef.current?.focus()}
+          />
+        )}
+        {children}
+        {rulersShown && layout !== "outline" && !focusing && (
+          <FoliRuler {...rulerProps} className="foli-editor-ruler" />
+        )}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the document's own menu event, from the keyboard too (the menu key, Shift+F10). */}
+        <div
+          ref={bodyRef}
+          className={focusing ? "foli-editor-body foli-editor-focus" : "foli-editor-body"}
+          onMouseUp={(event) => {
+            if (!miniToolbar || readOnly || event.button !== 0) return;
+            const body = event.currentTarget;
+            // After the selection the press made has reached the editor (`selectionchange`); from
+            // the browser's selection, which a header, footer or note opened by the press has too.
+            setTimeout(() => {
+              const selection = body.ownerDocument.getSelection();
+              const anchor = selection?.anchorNode;
+              const element = anchor instanceof Element ? anchor : anchor?.parentElement;
+              if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+              // A selected picture or text box has its Layout Options instead.
+              if ("node" in activeEditor.state.selection) return;
+              if (!element?.closest(".foli-content") || !body.contains(element)) return;
+              const rect = selection.getRangeAt(0).getClientRects?.()[0];
+              if (rect) setMiniAt({ x: rect.left, y: rect.top });
+            });
+          }}
+          onContextMenu={(event) => {
+            const target = event.target as Element;
+            // Shift+right-click keeps the browser's menu; Shift+F10 (a key, no button) opens ours.
+            const pointer = event.button === 2 && (event.clientX !== 0 || event.clientY !== 0);
+            if (!contextMenu || (event.shiftKey && pointer) || !target.closest?.(".foli-content"))
+              return;
+            event.preventDefault();
+            // From the keyboard (the menu key, Shift+F10): at the caret.
+            let { clientX: x, clientY: y } = event;
+            if (!x && !y) {
+              const selection = target.ownerDocument.getSelection();
+              const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+              // A caret's box is often empty (an empty paragraph): its first rect, else the
+              // focused element's box.
+              const rect = range?.getBoundingClientRect?.();
+              const box =
+                rect && (rect.width || rect.height)
+                  ? rect
+                  : (range?.getClientRects?.()[0] ?? target.getBoundingClientRect());
+              x = box.left;
+              y = box.bottom;
+            }
+            // After the selection a quick press made has reached the editor (`selectionchange`).
+            setTimeout(() => setMenuAt({ x, y }));
+          }}
+        >
+          <FoliNavigation editor={editor} readOnly={readOnly || commentOnly} />
+          {rulersShown && layout !== "outline" && !focusing && (
+            <FoliRuler {...rulerProps} orientation="vertical" />
+          )}
+          {layout === "outline" ? (
+            // Word's Outline view (37.5) in place of the pages.
+            <FoliOutline editor={editor} readOnly={readOnly || commentOnly} />
+          ) : (
+            <FoliCanvas
+              ref={canvasRef}
+              editor={editor}
+              {...canvas}
+              zoom={zoom}
+              onZoomChange={onZoomChange}
+              readOnly={readOnly || commentOnly}
+            />
+          )}
+          {/* "auto": mounted while hidden, so a comment made from the toolbar opens for writing. */}
+          {focusing && (
+            <button
+              type="button"
+              className="foli-editor-leave-focus"
+              onClick={() => {
+                editor.run(setFocusMode(false));
+                canvasRef.current?.focus();
+              }}
+            >
+              {translate({ ...locale?.messages, ...toolbarProps?.messages }, LEAVE_FOCUS)}
+            </button>
+          )}
+          {comments !== false && !focusing && (
+            <FoliComments
+              editor={editor}
+              readOnly={readOnly}
+              hidden={comments === "auto" && !hasComments}
+              onlyOwnComments={onlyOwnComments ?? commentOnly}
+              mentions={mentions}
+              onMention={onMention}
+            />
+          )}
+        </div>
+        {layoutOptions !== false && (
+          <FoliLayoutOptions
+            editor={editor}
+            units={toolbarProps?.units}
+            messages={toolbarProps?.messages}
+            disabled={readOnly || commentOnly}
+            onClickCommand={() => canvasRef.current?.focus()}
+          />
+        )}
+        {miniAt && (
+          <FoliMiniToolbar
+            {...(miniToolbar === true || miniToolbar === false ? {} : miniToolbar)}
+            units={toolbarProps?.units}
+            editor={editor}
+            at={miniAt}
+            commentOnly={commentOnly}
+            onClose={() => setMiniAt(null)}
+            onClickCommand={() => canvasRef.current?.focus()}
+          />
+        )}
+        {menuAt && (
+          <FoliContextMenu
+            {...(contextMenu === true || contextMenu === false ? {} : contextMenu)}
+            editor={activeEditor}
+            readOnly={readOnly}
+            commentOnly={commentOnly}
+            at={menuAt}
+            onClose={() => setMenuAt(null)}
+            onFocusDocument={() => canvasRef.current?.focus()}
+          />
+        )}
+        {statusBar !== false && !focusing && (
+          <FoliStatusBar
+            {...(statusBar === true ? {} : statusBar)}
+            editor={editor}
             zoom={zoom}
             onZoomChange={onZoomChange}
-            readOnly={readOnly || commentOnly}
+            fitZoom={(kind) => canvasRef.current?.fitZoom(kind) ?? zoom}
           />
         )}
-        {/* "auto": mounted while hidden, so a comment made from the toolbar opens for writing. */}
-        {focusing && (
-          <button
-            type="button"
-            className="foli-editor-leave-focus"
-            onClick={() => {
-              editor.run(setFocusMode(false));
-              canvasRef.current?.focus();
-            }}
-          >
-            {translator(toolbarProps?.messages)(LEAVE_FOCUS)}
-          </button>
-        )}
-        {comments !== false && !focusing && (
-          <FoliComments
-            editor={editor}
-            readOnly={readOnly}
-            hidden={comments === "auto" && !hasComments}
-            onlyOwnComments={onlyOwnComments ?? commentOnly}
-            mentions={mentions}
-            onMention={onMention}
-          />
-        )}
-      </div>
-      {layoutOptions !== false && (
-        <FoliLayoutOptions
-          editor={editor}
-          units={toolbarProps?.units}
-          messages={toolbarProps?.messages}
-          disabled={readOnly || commentOnly}
-          onClickCommand={() => canvasRef.current?.focus()}
-        />
-      )}
-      {miniAt && (
-        <FoliMiniToolbar
-          {...(miniToolbar === true || miniToolbar === false ? {} : miniToolbar)}
-          units={toolbarProps?.units}
-          editor={editor}
-          at={miniAt}
-          commentOnly={commentOnly}
-          onClose={() => setMiniAt(null)}
-          onClickCommand={() => canvasRef.current?.focus()}
-        />
-      )}
-      {menuAt && (
-        <FoliContextMenu
-          {...(contextMenu === true || contextMenu === false ? {} : contextMenu)}
-          editor={activeEditor}
-          readOnly={readOnly}
-          commentOnly={commentOnly}
-          at={menuAt}
-          onClose={() => setMenuAt(null)}
-          onFocusDocument={() => canvasRef.current?.focus()}
-        />
-      )}
-      {statusBar !== false && !focusing && (
-        <FoliStatusBar
-          {...(statusBar === true ? {} : statusBar)}
-          editor={editor}
-          zoom={zoom}
-          onZoomChange={onZoomChange}
-          fitZoom={(kind) => canvasRef.current?.fitZoom(kind) ?? zoom}
-        />
-      )}
-    </FoliEditorProvider>
+      </FoliEditorProvider>
+    </LocaleContext.Provider>
   );
 });

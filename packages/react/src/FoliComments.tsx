@@ -14,8 +14,57 @@ import {
   trackState,
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
-import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  createContext,
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
+import { translate, useMessages } from "./messages.js";
+
+/** Every string the comments pane shows or announces, in English (39.1). */
+export const commentsMessages = [
+  "Comments",
+  "Comment by {name}",
+  "Comment by {name}, resolved",
+  "an unknown author",
+  "Unknown author",
+  "Open ({count})",
+  "Resolved ({count})",
+  "No resolved comments",
+  "No open comments",
+  "No comments",
+  "Comment",
+  "Reply",
+  "Reply to {name}",
+  "Edit",
+  "Edit comment by {name}",
+  "Edit reply by {name}",
+  "Resolve",
+  "Reopen",
+  "Delete",
+  "Delete comment by {name}",
+  "Delete reply by {name}",
+  "People",
+  "Could not be saved here.",
+  "Save",
+  "Cancel",
+] as const;
+
+type CommentsMessage = (typeof commentsMessages)[number];
+
+/** Translations of the comments pane's strings, by their English text (`commentsMessages`). */
+export type CommentsMessages = Partial<Readonly<Record<CommentsMessage, string>>>;
+
+type T = (message: CommentsMessage, values?: Record<string, string | number>) => string;
+
+const CommentsT = createContext<T>((message, values) => translate(undefined, message, values));
 
 export interface FoliCommentsProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
@@ -45,6 +94,8 @@ export interface FoliCommentsProps {
    * collab peer) do not call it: a server finds their tags with `commentMentions`.
    */
   onMention?: ((event: MentionEvent) => void) | undefined;
+  /** Its strings in another language, by their English text (`commentsMessages`). */
+  messages?: CommentsMessages | undefined;
 }
 
 /** Who can be tagged: a list, or a function that finds them for a query. */
@@ -204,7 +255,7 @@ function pagesAround(pane: HTMLElement): HTMLElement | null {
 }
 
 const dateOf = (date: string | undefined) => (date ? date.slice(0, 10) : "");
-const nameOf = (c: CommentJSON) => c.author || "an unknown author";
+const nameOf = (t: T, c: CommentJSON) => c.author || t("an unknown author");
 
 /**
  * The comments pane: the document's comment threads beside the pages, each next to its text,
@@ -217,13 +268,16 @@ const nameOf = (c: CommentJSON) => c.author || "an unknown author";
 export function FoliComments({
   editor: editorProp,
   readOnly = false,
-  label = "Comments",
+  label,
   className,
   hidden = false,
   onlyOwnComments = false,
   mentions,
   onMention,
+  messages: ownMessages,
 }: FoliCommentsProps) {
+  const messages = useMessages(ownMessages);
+  const t = useCallback<T>((message, values) => translate(messages, message, values), [messages]);
   const editor = useEditorOrContext(editorProp, "FoliComments");
   const comments = useEditorState((state) => wordContext(state)?.envelope.comments ?? EMPTY, {
     editor,
@@ -427,7 +481,9 @@ export function FoliComments({
         data-active={active || undefined}
         data-done={comment.done || undefined}
         style={beside ? { top: tops[i] ?? 0 } : undefined}
-        aria-label={`Comment by ${nameOf(comment)}${comment.done ? ", resolved" : ""}`}
+        aria-label={t(comment.done ? "Comment by {name}, resolved" : "Comment by {name}", {
+          name: nameOf(t, comment),
+        })}
         onFocus={() => setFocused(comment.id)}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(null);
@@ -480,7 +536,7 @@ export function FoliComments({
         ))}
         {writing?.reply && writing.id === comment.id && (
           <CommentForm
-            label="Reply"
+            label={t("Reply")}
             initial=""
             mentions={mentions}
             onSave={(text, picked) => {
@@ -509,40 +565,48 @@ export function FoliComments({
   };
 
   return (
-    <aside
-      ref={pane}
-      tabIndex={-1}
-      className={`foli-comments${className ? ` ${className}` : ""}`}
-      aria-label={label}
-      hidden={hidden}
-      style={height && !showResolved ? { minHeight: height } : undefined}
-    >
-      {(resolved.length > 0 || showResolved) && (
-        <div className="foli-comments-header">
-          <button type="button" aria-pressed={!showResolved} onClick={() => setShowResolved(false)}>
-            Open ({threads.length})
-          </button>
-          <button type="button" aria-pressed={showResolved} onClick={() => setShowResolved(true)}>
-            Resolved ({resolved.length})
-          </button>
-        </div>
-      )}
-      {showResolved ? (
-        <div className="foli-comments-resolved">
-          {resolved.length === 0 && <p className="foli-comments-empty">No resolved comments</p>}
-          {resolved.map((thread, i) => threadView(thread, i, resolved, false))}
-        </div>
-      ) : (
-        <>
-          {threads.length === 0 && (
-            <p className="foli-comments-empty">
-              {resolved.length ? "No open comments" : "No comments"}
-            </p>
-          )}
-          {threads.map((thread, i) => threadView(thread, i, threads, true))}
-        </>
-      )}
-    </aside>
+    <CommentsT.Provider value={t}>
+      <aside
+        ref={pane}
+        tabIndex={-1}
+        className={`foli-comments${className ? ` ${className}` : ""}`}
+        aria-label={label ?? t("Comments")}
+        hidden={hidden}
+        style={height && !showResolved ? { minHeight: height } : undefined}
+      >
+        {(resolved.length > 0 || showResolved) && (
+          <div className="foli-comments-header">
+            <button
+              type="button"
+              aria-pressed={!showResolved}
+              onClick={() => setShowResolved(false)}
+            >
+              {t("Open ({count})", { count: threads.length })}
+            </button>
+            <button type="button" aria-pressed={showResolved} onClick={() => setShowResolved(true)}>
+              {t("Resolved ({count})", { count: resolved.length })}
+            </button>
+          </div>
+        )}
+        {showResolved ? (
+          <div className="foli-comments-resolved">
+            {resolved.length === 0 && (
+              <p className="foli-comments-empty">{t("No resolved comments")}</p>
+            )}
+            {resolved.map((thread, i) => threadView(thread, i, resolved, false))}
+          </div>
+        ) : (
+          <>
+            {threads.length === 0 && (
+              <p className="foli-comments-empty">
+                {t(resolved.length ? "No open comments" : "No comments")}
+              </p>
+            )}
+            {threads.map((thread, i) => threadView(thread, i, threads, true))}
+          </>
+        )}
+      </aside>
+    </CommentsT.Provider>
   );
 }
 
@@ -577,8 +641,9 @@ function CommentView({
   onCancel(): void;
   mentions: MentionSource | undefined;
 }) {
-  const author = comment.author || "Unknown author";
-  const what = root ? "comment" : "reply";
+  const t = useContext(CommentsT);
+  const author = comment.author || t("Unknown author");
+  const name = nameOf(t, comment);
   return (
     <div className="foli-comment" data-comment={comment.id}>
       <p className="foli-comment-meta">
@@ -586,7 +651,7 @@ function CommentView({
       </p>
       {editing ? (
         <CommentForm
-          label="Comment"
+          label={t("Comment")}
           initial={textOf(comment)}
           onSave={onSave}
           onCancel={onCancel}
@@ -618,32 +683,32 @@ function CommentView({
             <button
               type="button"
               onClick={onReply}
-              aria-label={root ? undefined : `Reply to ${nameOf(comment)}`}
+              aria-label={root ? undefined : t("Reply to {name}", { name })}
             >
-              Reply
+              {t("Reply")}
             </button>
           )}
           {canEdit && (
             <button
               type="button"
               onClick={onEdit}
-              aria-label={`Edit ${what} by ${nameOf(comment)}`}
+              aria-label={t(root ? "Edit comment by {name}" : "Edit reply by {name}", { name })}
             >
-              Edit
+              {t("Edit")}
             </button>
           )}
           {root && (
             <button type="button" onClick={onResolve}>
-              {comment.done ? "Reopen" : "Resolve"}
+              {t(comment.done ? "Reopen" : "Resolve")}
             </button>
           )}
           {canDelete && (
             <button
               type="button"
               onClick={onDelete}
-              aria-label={`Delete ${what} by ${nameOf(comment)}`}
+              aria-label={t(root ? "Delete comment by {name}" : "Delete reply by {name}", { name })}
             >
-              Delete
+              {t("Delete")}
             </button>
           )}
         </div>
@@ -682,6 +747,7 @@ function CommentForm({
   onCancel(): void;
   mentions?: MentionSource | undefined;
 }) {
+  const t = useContext(CommentsT);
   const id = useId();
   const [text, setText] = useState(initial);
   const [failed, setFailed] = useState(false);
@@ -790,7 +856,7 @@ function CommentForm({
         aria-describedby={failed ? `${id}-error` : undefined}
       />
       {open && (
-        <div id={listId} className="foli-comment-people" role="listbox" aria-label="People">
+        <div id={listId} className="foli-comment-people" role="listbox" aria-label={t("People")}>
           {found.map((person, i) => (
             <div
               key={person.email}
@@ -811,13 +877,13 @@ function CommentForm({
       )}
       {failed && (
         <p id={`${id}-error`} className="foli-comment-error" role="alert">
-          Could not be saved here.
+          {t("Could not be saved here.")}
         </p>
       )}
       <div className="foli-comment-actions">
-        <button type="submit">Save</button>
+        <button type="submit">{t("Save")}</button>
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </form>

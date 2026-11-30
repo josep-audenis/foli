@@ -119,12 +119,27 @@ function dtsFiles(dir, base = dir) {
   });
 }
 
-/** The `.d.ts` files of a package's `exports` entries, relative to `dist`. */
-function entryFiles(manifest) {
+/**
+ * The `.d.ts` files of a package's `exports` entries, relative to `dist`; a pattern entry
+ * (`./locales/*`) is each of `files` it matches.
+ */
+function entryFiles(manifest, files = []) {
   return Object.values(manifest.exports)
     .map((target) => (typeof target === "object" ? target.types : undefined))
     .filter((types) => types?.startsWith("./dist/"))
-    .map((types) => types.slice("./dist/".length));
+    .map((types) => types.slice("./dist/".length))
+    .flatMap((types) => {
+      if (!types.includes("*")) return [types];
+      const [before, after] = types.split("*");
+      return files
+        .map((f) => f.path)
+        .filter(
+          (path) =>
+            path.startsWith(before) &&
+            path.endsWith(after) &&
+            !path.slice(before.length).includes("/"),
+        );
+    });
 }
 
 function main() {
@@ -142,7 +157,7 @@ function main() {
     const dir = join(root, "packages", pkg);
     const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     const files = dtsFiles(join(dir, "dist"));
-    const entries = entryFiles(manifest);
+    const entries = entryFiles(manifest, files);
     entryPaths.push(...entries.map((e) => join(dir, "dist", e)));
     failures.push(...problems(files, entries).map((p) => `${manifest.name} ${p}`));
     for (const path of internalImports(

@@ -1,8 +1,10 @@
-// Collects every string of the toolbar (packages/react/src/FoliToolbar.tsx and its Word dialogs,
-// WordDialogs.tsx, DesignDialogs.tsx and InsertDialogs.tsx) into `toolbarMessages` (packages/react/src/messages.ts): the `t("…")` and
-// `tr("…")` calls, and the built-in items', menus', palettes', tabs' and dialogs' labels. With
-// `--check` (in `pnpm check`) it fails when the list is not up to date; without it, it writes
-// the list.
+// Collects every string of the toolbar (packages/react/src/FoliToolbar.tsx, its Word dialogs and
+// galleries) into `toolbarMessages` (packages/react/src/messages.ts): the `t("…")` and `tr("…")`
+// calls, the built-in items', menus', palettes', tabs' and dialogs' labels, and the names Word
+// shows in its own language (39.1): the built-in paragraph styles, the table style gallery's
+// styles (@folijs/core's TABLE_GALLERY) and the shapes gallery's (@folijs/view's SHAPE_GALLERY).
+// With `--check` (in `pnpm check`) it fails when the list is not up to date; without it, it
+// writes the list.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const sources = [
@@ -13,6 +15,9 @@ const sources = [
   "packages/react/src/TableDialogs.tsx",
   "packages/react/src/TableBorders.tsx",
   "packages/react/src/ViewTab.tsx",
+  "packages/react/src/StyleGallery.tsx",
+  "packages/react/src/TableStyleGallery.tsx",
+  "packages/react/src/ShapeGallery.tsx",
 ];
 const source = sources.join(" and ");
 const target = "packages/react/src/messages.ts";
@@ -49,6 +54,23 @@ for (const pattern of patterns)
 // The page setup fields' labels (`width: "Page width (cm)",` in SETUP_LABELS).
 const from = code.indexOf("const SETUP_LABELS");
 for (const match of code.slice(from, code.indexOf("};", from)).matchAll(new RegExp(string, "g")))
+  found.add(JSON.parse(`"${match[1]}"`));
+// Word's built-in paragraph styles' names (`BUILT_IN_STYLES` in StyleGallery.tsx).
+const styles = code.indexOf("const BUILT_IN_STYLES");
+for (const match of code
+  .slice(styles, code.indexOf("]);", styles))
+  .matchAll(new RegExp(string, "g")))
+  found.add(JSON.parse(`"${match[1]}"`));
+// The table style gallery's names, without their accent (" - Accent 1" is a message of its own).
+const tables = readFileSync("packages/core/src/state/tablegallery.ts", "utf8");
+for (const match of tables.matchAll(/\["([^"]+)","[^"]+",\d+,\d+\]/g))
+  found.add(match[1].replace(/ Accent \d$/, ""));
+// The shapes gallery's groups and shapes.
+const shapes = readFileSync("packages/view/src/word/shapes.ts", "utf8");
+const gallery = shapes.slice(shapes.indexOf("export const SHAPE_GALLERY"));
+for (const match of gallery
+  .slice(0, gallery.indexOf("\n];"))
+  .matchAll(new RegExp(`\\bname:\\s*${string}`, "g")))
   found.add(JSON.parse(`"${match[1]}"`));
 
 // Shown text starts with a capital, a digit, a symbol (`1, 2, 3`, `*, †, ‡`), a parenthesis

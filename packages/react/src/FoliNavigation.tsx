@@ -28,9 +28,11 @@ import {
 import { StoryStep, wordContext } from "@folijs/core/internal";
 import { keyName } from "@folijs/view";
 import {
+  createContext,
   type FormEvent,
   type KeyboardEvent,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -43,18 +45,98 @@ import {
   useEditorState,
   useIsomorphicLayoutEffect,
 } from "./editor.js";
+import { translate, useMessages } from "./messages.js";
+
+/** Every string the find panel, Go to, the bookmarks and the outline show, in English (39.1). */
+export const navigationMessages = [
+  "Find and replace",
+  "What to do",
+  "Find",
+  "Replace",
+  "Go to",
+  "Close",
+  "Find what",
+  "Replace with",
+  "Match case",
+  "Whole words",
+  "Previous",
+  "Next",
+  "Replace all",
+  "No results",
+  "{count} found",
+  "{position} of {count}",
+  "{position} of {count}, in a header",
+  "{position} of {count}, in a footer",
+  "{position} of {count}, in a footnote",
+  "{position} of {count}, in an endnote",
+  "{position} of {count}, in a text box",
+  "{status}, {count} in comments",
+  "This match is in a header no page shows.",
+  "This match is in a footer no page shows.",
+  "This match is in a footnote no page shows.",
+  "This match is in an endnote no page shows.",
+  "This match is in a text box no page shows.",
+  "This comment is on no text the pages show.",
+  "Replaced {count}.",
+  "{count} left as they are: {reasons}.",
+  "Replaced {count} in comments.",
+  "Replaced {count} in comments. {refused} left as they are.",
+  "locked content",
+  "a content control",
+  "across a field's edge",
+  "a field code",
+  "deleted text",
+  "changed text",
+  "could not be changed",
+  "Found in comments",
+  "{count} in comments",
+  "Replace in comments",
+  "Go to what",
+  "Page",
+  "Bookmark",
+  "Heading",
+  "Page number",
+  "There is no such place.",
+  "Bookmarks",
+  "Bookmark name",
+  "Hidden bookmarks",
+  "Add",
+  "Rename",
+  "Delete",
+  "No page shows that bookmark.",
+  "A bookmark's name starts with a letter and has only letters, digits and underscores (40 at most).",
+  "A bookmark cannot go here.",
+  "That bookmark is gone.",
+  "Another bookmark has that name.",
+  "The content here cannot change.",
+  "Document outline",
+  "Outline",
+  "No headings.",
+] as const;
+
+type NavigationMessage = (typeof navigationMessages)[number];
+
+/** Translations of the navigation's strings, by their English text (`navigationMessages`). */
+export type NavigationMessages = Partial<Readonly<Record<NavigationMessage, string>>>;
+
+type T = (message: NavigationMessage, values?: Record<string, string | number>) => string;
+
+/** The panels' translator, from `FoliNavigation`. */
+const NavigationT = createContext<T>((message, values) => translate(undefined, message, values));
 
 export interface FoliNavigationProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
   editor?: Editor | undefined;
   /** No replacing, and no changing bookmarks. */
   readOnly?: boolean | undefined;
+  /** Its strings in another language, by their English text (`navigationMessages`). */
+  messages?: NavigationMessages | undefined;
 }
 
 type PanelMode = "find" | "replace" | "goTo";
 
 /** What each refusal is called in the panel's report. */
-const REFUSALS: Record<ReplaceRefusal, string> = {
+const REFUSALS: Record<ReplaceRefusal, NavigationMessage> = {
   locked: "locked content",
   control: "a content control",
   field: "across a field's edge",
@@ -64,11 +146,29 @@ const REFUSALS: Record<ReplaceRefusal, string> = {
   refused: "could not be changed",
 };
 
-const WHERE: Record<string, string> = {
+type Where = "header" | "footer" | "footnote" | "endnote" | "textBox";
+const WHERE: Record<string, Where> = {
   header: "header",
   footer: "footer",
   footnote: "footnote",
   endnote: "endnote",
+  textBox: "textBox",
+};
+
+const POSITION_IN: Record<Where, NavigationMessage> = {
+  header: "{position} of {count}, in a header",
+  footer: "{position} of {count}, in a footer",
+  footnote: "{position} of {count}, in a footnote",
+  endnote: "{position} of {count}, in an endnote",
+  textBox: "{position} of {count}, in a text box",
+};
+
+const NOT_SHOWN: Record<Where, NavigationMessage> = {
+  header: "This match is in a header no page shows.",
+  footer: "This match is in a footer no page shows.",
+  footnote: "This match is in a footnote no page shows.",
+  endnote: "This match is in an endnote no page shows.",
+  textBox: "This match is in a text box no page shows.",
 };
 
 /** The text selected now, in the story open or the body. */
@@ -121,11 +221,11 @@ function searchKey(state: EditorState): readonly unknown[] {
   ];
 }
 
-function reportText({ replaced, refused }: ReplaceReport): string {
-  const done = `Replaced ${replaced}.`;
+function reportText(t: T, { replaced, refused }: ReplaceReport): string {
+  const done = t("Replaced {count}.", { count: replaced });
   if (!refused.length) return done;
-  const reasons = [...new Set(refused.map((r) => REFUSALS[r.reason]))].join(", ");
-  return `${done} ${refused.length} left as they are: ${reasons}.`;
+  const reasons = [...new Set(refused.map((r) => t(REFUSALS[r.reason])))].join(", ");
+  return `${done} ${t("{count} left as they are: {reasons}.", { count: refused.length, reasons })}`;
 }
 
 /**
@@ -134,7 +234,13 @@ function reportText({ replaced, refused }: ReplaceReport): string {
  * and the outline. The keys are taken only while the focus is in the document or in these panels:
  * elsewhere on the page Ctrl+F stays the browser's. The toolbar's Navigate menu opens them too.
  */
-export function FoliNavigation({ editor: given, readOnly = false }: FoliNavigationProps) {
+export function FoliNavigation({
+  editor: given,
+  readOnly = false,
+  messages: ownMessages,
+}: FoliNavigationProps) {
+  const messages = useMessages(ownMessages);
+  const t = useCallback<T>((message, values) => translate(messages, message, values), [messages]);
   const body = useEditorOrContext(given, "FoliNavigation");
   const active = useActiveEditor(body);
   const [panel, setPanel] = useState<PanelMode | null>(null);
@@ -206,53 +312,55 @@ export function FoliNavigation({ editor: given, readOnly = false }: FoliNavigati
   }, [body, readOnly, remember]);
 
   return (
-    <div className="foli-navigation" data-foli-navigation="">
-      {panel && (
-        <FindPanel
-          body={body}
-          mode={panel}
-          request={request}
-          readOnly={readOnly}
-          query={query}
-          matchCase={matchCase}
-          wholeWord={wholeWord}
-          onQuery={setQuery}
-          onMatchCase={setMatchCase}
-          onWholeWord={setWholeWord}
-          onMode={setPanel}
-          onBookmarks={() => {
-            setBookmarks(true);
-            setRequest((n) => n + 1);
-          }}
-          onClose={() => {
-            setPanel(null);
-            giveBack();
-          }}
-        />
-      )}
-      {bookmarks && (
-        <BookmarksDialog
-          body={body}
-          active={active}
-          readOnly={readOnly}
-          request={request}
-          onClose={(moved) => {
-            setBookmarks(false);
-            if (!moved) giveBack();
-            else restore.current = null;
-          }}
-        />
-      )}
-      {outline && (
-        <OutlinePanel
-          body={body}
-          onClose={() => {
-            setOutline(false);
-            giveBack();
-          }}
-        />
-      )}
-    </div>
+    <NavigationT.Provider value={t}>
+      <div className="foli-navigation" data-foli-navigation="">
+        {panel && (
+          <FindPanel
+            body={body}
+            mode={panel}
+            request={request}
+            readOnly={readOnly}
+            query={query}
+            matchCase={matchCase}
+            wholeWord={wholeWord}
+            onQuery={setQuery}
+            onMatchCase={setMatchCase}
+            onWholeWord={setWholeWord}
+            onMode={setPanel}
+            onBookmarks={() => {
+              setBookmarks(true);
+              setRequest((n) => n + 1);
+            }}
+            onClose={() => {
+              setPanel(null);
+              giveBack();
+            }}
+          />
+        )}
+        {bookmarks && (
+          <BookmarksDialog
+            body={body}
+            active={active}
+            readOnly={readOnly}
+            request={request}
+            onClose={(moved) => {
+              setBookmarks(false);
+              if (!moved) giveBack();
+              else restore.current = null;
+            }}
+          />
+        )}
+        {outline && (
+          <OutlinePanel
+            body={body}
+            onClose={() => {
+              setOutline(false);
+              giveBack();
+            }}
+          />
+        )}
+      </div>
+    </NavigationT.Provider>
   );
 }
 
@@ -300,6 +408,7 @@ function FindPanel({
   onBookmarks,
   onClose,
 }: FindPanelProps) {
+  const t = useContext(NavigationT);
   // Replace is not offered once the editor turns read-only under an open panel.
   const mode = readOnly && asked === "replace" ? "find" : asked;
   const id = useId();
@@ -394,8 +503,7 @@ function FindPanel({
 
   const show = (matches: readonly FindMatch[], current: FindMatch | null) => {
     setFound({ matches, current, scroll: true });
-    if (current && !goTo(body, current))
-      setMessage(`This match is in a ${storyName(body, current)} no page shows.`);
+    if (current && !goTo(body, current)) setMessage(t(NOT_SHOWN[storyName(body, current)]));
     else setMessage("");
   };
   /** The matches as the document is now, and the current one among them. */
@@ -424,14 +532,14 @@ function FindPanel({
     const report = replace(body, current, replacement, options);
     const fresh = findAll(body, query, options);
     show(fresh, nextMatch(body, fresh));
-    setMessage(reportText(report));
+    setMessage(reportText(t, report));
   };
   const all = () => {
     const report = replaceAll(body, query, replacement, options);
     // What is left at once, as after Replace: not the replaced text for a moment.
     const fresh = findAll(body, query, options);
     setFound({ matches: fresh, current: nextMatch(body, fresh), scroll: false });
-    setMessage(reportText(report));
+    setMessage(reportText(t, report));
   };
 
   /** Selects the text comment `id` (or the comment it replies to) is on. */
@@ -447,13 +555,18 @@ function FindPanel({
     const from = a?.start ?? a?.reference;
     const to = a?.end ?? a?.reference;
     if (from === undefined || to === undefined || !goTo(body, { story: null, from, to }))
-      setMessage("This comment is on no text the pages show.");
+      setMessage(t("This comment is on no text the pages show."));
     else setMessage("");
   };
   const allInComments = () => {
     const { replaced, refused } = replaceInComments(body, query, replacement, options);
     setMessage(
-      `Replaced ${replaced} in comments.${refused ? ` ${refused} left as they are.` : ""}`,
+      refused
+        ? t("Replaced {count} in comments. {refused} left as they are.", {
+            count: replaced,
+            refused,
+          })
+        : t("Replaced {count} in comments.", { count: replaced }),
     );
     // The list goes once nothing is left to find: the focus stays in the panel.
     replaceInput.current?.focus();
@@ -491,31 +604,39 @@ function FindPanel({
     (!query
       ? ""
       : found.matches.length && !position
-        ? `${found.matches.length} found`
+        ? t("{count} found", { count: found.matches.length })
         : found.matches.length
-          ? `${position} of ${found.matches.length}${
-              found.current?.story ? `, in a ${storyName(body, found.current)}` : ""
-            }`
-          : "No results");
+          ? t(
+              found.current?.story
+                ? POSITION_IN[storyName(body, found.current)]
+                : "{position} of {count}",
+              {
+                position,
+                count: found.matches.length,
+              },
+            )
+          : t("No results"));
   // Comments are counted in the status too: it is what a screen reader hears.
   const statusText =
-    query && !message && inComments.length ? `${status}, ${inComments.length} in comments` : status;
+    query && !message && inComments.length
+      ? t("{status}, {count} in comments", { status, count: inComments.length })
+      : status;
   const tabs: [PanelMode, string][] = [
-    ["find", "Find"],
-    ...(readOnly ? [] : ([["replace", "Replace"]] as [PanelMode, string][])),
-    ["goTo", "Go to"],
+    ["find", t("Find")],
+    ...(readOnly ? [] : ([["replace", t("Replace")]] as [PanelMode, string][])),
+    ["goTo", t("Go to")],
   ];
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the dialog's own keys, as the toolbar's
     <div
       role="dialog"
-      aria-label="Find and replace"
+      aria-label={t("Find and replace")}
       className="foli-link-dialog foli-find-panel"
       onKeyDown={onKeyDown}
     >
       <div className="foli-find-modes">
-        <div role="tablist" aria-label="What to do" onKeyDown={onTabKey}>
+        <div role="tablist" aria-label={t("What to do")} onKeyDown={onTabKey}>
           {tabs.map(([value, label]) => (
             <button
               key={value}
@@ -532,7 +653,7 @@ function FindPanel({
           ))}
         </div>
         <button type="button" onClick={onClose}>
-          Close
+          {t("Close")}
         </button>
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${mode}`}>
@@ -546,7 +667,7 @@ function FindPanel({
               step(false);
             }}
           >
-            <label htmlFor={`${id}-find`}>Find what</label>
+            <label htmlFor={`${id}-find`}>{t("Find what")}</label>
             <input
               ref={input}
               id={`${id}-find`}
@@ -556,7 +677,7 @@ function FindPanel({
             />
             {mode === "replace" && (
               <>
-                <label htmlFor={`${id}-with`}>Replace with</label>
+                <label htmlFor={`${id}-with`}>{t("Replace with")}</label>
                 <input
                   ref={replaceInput}
                   id={`${id}-with`}
@@ -572,7 +693,7 @@ function FindPanel({
                 checked={matchCase}
                 onChange={(event) => onMatchCase(event.target.checked)}
               />
-              Match case
+              {t("Match case")}
             </label>
             <label className="foli-find-option">
               <input
@@ -580,21 +701,21 @@ function FindPanel({
                 checked={wholeWord}
                 onChange={(event) => onWholeWord(event.target.checked)}
               />
-              Whole words
+              {t("Whole words")}
             </label>
             <button type="button" disabled={!found.matches.length} onClick={() => step(true)}>
-              Previous
+              {t("Previous")}
             </button>
             <button type="submit" disabled={!found.matches.length}>
-              Next
+              {t("Next")}
             </button>
             {mode === "replace" && (
               <>
                 <button type="button" disabled={!found.current} onClick={replaceCurrent}>
-                  Replace
+                  {t("Replace")}
                 </button>
                 <button type="button" disabled={!found.matches.length} onClick={all}>
-                  Replace all
+                  {t("Replace all")}
                 </button>
               </>
             )}
@@ -628,11 +749,12 @@ function CommentMatches({
   onGo(id: number): void;
   onReplace: (() => void) | null;
 }) {
+  const t = useContext(NavigationT);
   const comments = wordContext(body.state)?.envelope.comments ?? [];
   const ids = [...new Set(matches.map((m) => m.comment))];
   return (
-    <section className="foli-find-comments" aria-label="Found in comments">
-      <p aria-hidden="true">{`${matches.length} in comments`}</p>
+    <section className="foli-find-comments" aria-label={t("Found in comments")}>
+      <p aria-hidden="true">{t("{count} in comments", { count: matches.length })}</p>
       <ul>
         {ids.map((id) => {
           const comment = comments.find((c) => c.id === id);
@@ -650,15 +772,15 @@ function CommentMatches({
       </ul>
       {onReplace && (
         <button type="button" onClick={onReplace}>
-          Replace in comments
+          {t("Replace in comments")}
         </button>
       )}
     </section>
   );
 }
 
-const storyName = (body: Editor, match: FindMatch) =>
-  WHERE[wordContext(body.state)?.stories.get(match.story ?? "")?.kind ?? ""] ?? "story";
+const storyName = (body: Editor, match: FindMatch): Where =>
+  WHERE[wordContext(body.state)?.stories.get(match.story ?? "")?.kind ?? ""] ?? "textBox";
 
 /** Go to a page, a bookmark or a heading. */
 function GoToForm({
@@ -670,6 +792,7 @@ function GoToForm({
   first: React.RefObject<HTMLInputElement | null>;
   onDone(): void;
 }) {
+  const t = useContext(NavigationT);
   const id = useId();
   const [kind, setKind] = useState<"page" | "bookmark" | "heading">("page");
   const [page, setPage] = useState("1");
@@ -701,7 +824,7 @@ function GoToForm({
     kind === "bookmark" ? marks.map((m) => m.name) : headings.map((entry) => entry.text);
   return (
     <form noValidate onSubmit={go}>
-      <label htmlFor={`${id}-kind`}>Go to what</label>
+      <label htmlFor={`${id}-kind`}>{t("Go to what")}</label>
       <select
         id={`${id}-kind`}
         value={kind}
@@ -711,13 +834,13 @@ function GoToForm({
           setFailed(false);
         }}
       >
-        <option value="page">Page</option>
-        <option value="bookmark">Bookmark</option>
-        <option value="heading">Heading</option>
+        <option value="page">{t("Page")}</option>
+        <option value="bookmark">{t("Bookmark")}</option>
+        <option value="heading">{t("Heading")}</option>
       </select>
       {kind === "page" ? (
         <>
-          <label htmlFor={`${id}-page`}>Page number</label>
+          <label htmlFor={`${id}-page`}>{t("Page number")}</label>
           <input
             ref={first}
             id={`${id}-page`}
@@ -732,7 +855,7 @@ function GoToForm({
         </>
       ) : (
         <>
-          <label htmlFor={`${id}-target`}>{kind === "bookmark" ? "Bookmark" : "Heading"}</label>
+          <label htmlFor={`${id}-target`}>{t(kind === "bookmark" ? "Bookmark" : "Heading")}</label>
           <select
             id={`${id}-target`}
             value={picked}
@@ -747,17 +870,17 @@ function GoToForm({
           </select>
         </>
       )}
-      <button type="submit">Go to</button>
+      <button type="submit">{t("Go to")}</button>
       {failed && (
         <p className="foli-link-error" role="alert">
-          There is no such place.
+          {t("There is no such place.")}
         </p>
       )}
     </form>
   );
 }
 
-const BOOKMARK_ERRORS: Record<string, string> = {
+const BOOKMARK_ERRORS: Record<string, NavigationMessage> = {
   "invalid-name":
     "A bookmark's name starts with a letter and has only letters, digits and underscores (40 at most).",
   "no-place": "A bookmark cannot go here.",
@@ -780,6 +903,7 @@ function BookmarksDialog({
   request: number;
   onClose(moved: boolean): void;
 }) {
+  const t = useContext(NavigationT);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
@@ -805,7 +929,8 @@ function BookmarksDialog({
   }, [body, hidden]);
   const refresh = () => setList(listBookmarks(body, { hidden }));
   const outcome = (result: { ok: boolean; reason?: string }) => {
-    setError(result.ok ? "" : (BOOKMARK_ERRORS[result.reason ?? ""] ?? ""));
+    const error = BOOKMARK_ERRORS[result.reason ?? ""];
+    setError(result.ok || !error ? "" : t(error));
     refresh();
     return result.ok;
   };
@@ -814,7 +939,7 @@ function BookmarksDialog({
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape, as in the toolbar's dialogs
     <div
       role="dialog"
-      aria-label="Bookmarks"
+      aria-label={t("Bookmarks")}
       className="foli-link-dialog foli-find-panel foli-bookmarks"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -832,7 +957,7 @@ function BookmarksDialog({
           }
         }}
       >
-        <label htmlFor={`${id}-name`}>Bookmark name</label>
+        <label htmlFor={`${id}-name`}>{t("Bookmark name")}</label>
         <input
           ref={input}
           id={`${id}-name`}
@@ -844,7 +969,7 @@ function BookmarksDialog({
             setError("");
           }}
         />
-        <label htmlFor={`${id}-list`}>Bookmarks</label>
+        <label htmlFor={`${id}-list`}>{t("Bookmarks")}</label>
         <select
           id={`${id}-list`}
           size={6}
@@ -868,18 +993,18 @@ function BookmarksDialog({
             checked={hidden}
             onChange={(event) => setHidden(event.target.checked)}
           />
-          Hidden bookmarks
+          {t("Hidden bookmarks")}
         </label>
-        {!readOnly && <button type="submit">Add</button>}
+        {!readOnly && <button type="submit">{t("Add")}</button>}
         <button
           type="button"
           disabled={!chosen}
           onClick={() => {
             if (chosen && goTo(body, chosen, { focus: true })) onClose(true);
-            else setError("No page shows that bookmark.");
+            else setError(t("No page shows that bookmark."));
           }}
         >
-          Go to
+          {t("Go to")}
         </button>
         {!readOnly && (
           <>
@@ -891,7 +1016,7 @@ function BookmarksDialog({
                   setPicked(name.trim());
               }}
             >
-              Rename
+              {t("Rename")}
             </button>
             <button
               type="button"
@@ -905,12 +1030,12 @@ function BookmarksDialog({
                 }
               }}
             >
-              Delete
+              {t("Delete")}
             </button>
           </>
         )}
         <button type="button" onClick={() => onClose(false)}>
-          Close
+          {t("Close")}
         </button>
         {error && (
           <p className="foli-link-error" role="alert">
@@ -924,6 +1049,7 @@ function BookmarksDialog({
 
 /** The headings of the document; a press goes there. Up and Down move between them. */
 function OutlinePanel({ body, onClose }: { body: Editor; onClose(): void }) {
+  const t = useContext(NavigationT);
   const [entries, setEntries] = useState<OutlineEntry[]>([]);
   const list = useRef<HTMLOListElement>(null);
   const caret = useEditorState((state) => state.selection.from, { editor: body });
@@ -963,11 +1089,11 @@ function OutlinePanel({ body, onClose }: { body: Editor; onClose(): void }) {
   };
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the panel's keys
-    <nav aria-label="Document outline" className="foli-outline" onKeyDown={onKeyDown}>
+    <nav aria-label={t("Document outline")} className="foli-outline" onKeyDown={onKeyDown}>
       <div className="foli-outline-head">
-        <h2>Outline</h2>
+        <h2>{t("Outline")}</h2>
         <button type="button" onClick={onClose}>
-          Close
+          {t("Close")}
         </button>
       </div>
       {entries.length ? (
@@ -995,7 +1121,7 @@ function OutlinePanel({ body, onClose }: { body: Editor; onClose(): void }) {
           ))}
         </ol>
       ) : (
-        <p>No headings.</p>
+        <p>{t("No headings.")}</p>
       )}
     </nav>
   );

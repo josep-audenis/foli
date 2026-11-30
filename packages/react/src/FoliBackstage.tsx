@@ -16,6 +16,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState } from "./editor.js";
 import { FoliPrintPreview, type PrintPreviewMessages } from "./FoliPrintPreview.js";
+import { useLang, useMessages } from "./messages.js";
 import type { LengthUnit } from "./units.js";
 
 /** Every string the File tab shows, in English; each is its own key in `messages`. */
@@ -177,9 +178,10 @@ export function FoliBackstage({
   onPrint,
   resource,
   units,
-  messages,
+  messages: ownMessages,
   className,
 }: FoliBackstageProps) {
+  const messages = useMessages(ownMessages);
   const editor = useEditorOrContext(given, "FoliBackstage");
   const t = (message: Message, values?: Record<string, string | number>) => {
     const text = messages?.[message] ?? message;
@@ -311,8 +313,9 @@ function Info({
   const properties = useEditorState(propertiesOf, { editor });
   const count = useEditorState(countOf, { editor });
   const pages = editor.storyView?.fieldLayout?.pages;
+  const lang = useLang();
   const date = (value: string | undefined) =>
-    value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleString() : "";
+    value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleString(lang) : "";
   return (
     <section className="foli-backstage-info" aria-labelledby={`${id}-info`}>
       <h2 id={`${id}-info`}>{t("Info")}</h2>
@@ -359,17 +362,17 @@ function Info({
             {pages !== undefined && (
               <>
                 <dt>{t("Pages")}</dt>
-                <dd>{pages.toLocaleString()}</dd>
+                <dd>{pages.toLocaleString(lang)}</dd>
               </>
             )}
             <dt>{t("Words")}</dt>
-            <dd>{count.words.toLocaleString()}</dd>
+            <dd>{count.words.toLocaleString(lang)}</dd>
             <dt>{t("Characters (no spaces)")}</dt>
-            <dd>{count.characters.toLocaleString()}</dd>
+            <dd>{count.characters.toLocaleString(lang)}</dd>
             <dt>{t("Characters (with spaces)")}</dt>
-            <dd>{count.charactersWithSpaces.toLocaleString()}</dd>
+            <dd>{count.charactersWithSpaces.toLocaleString(lang)}</dd>
             <dt>{t("Paragraphs")}</dt>
-            <dd>{count.paragraphs.toLocaleString()}</dd>
+            <dd>{count.paragraphs.toLocaleString(lang)}</dd>
           </dl>
         </section>
       </div>
