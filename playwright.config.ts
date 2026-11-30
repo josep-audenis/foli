@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+/** Added to every port: worktrees running e2e at once each set their own (e.g. 100, 200). */
+const OFFSET = Number(process.env.FOLI_E2E_PORT_OFFSET ?? 0);
+
 /** Each app's e2e/ folder runs against its own dev server, in every engine. */
 const APPS: {
   name: string;
@@ -9,18 +12,17 @@ const APPS: {
   tests?: string;
   command?: string;
 }[] = [
-  { name: "spike", dir: "spikes/two-page", filter: "@folijs/spike-two-page", port: 5174 },
-  { name: "playground", dir: "apps/playground", filter: "@folijs/playground", port: 5175 },
-  { name: "site", dir: "apps/site", filter: "@folijs/site", port: 5178 },
+  { name: "spike", dir: "spikes/two-page", filter: "@folijs/spike-two-page", port: 5174 + OFFSET },
+  { name: "playground", dir: "apps/playground", filter: "@folijs/playground", port: 5175 + OFFSET },
+  { name: "site", dir: "apps/site", filter: "@folijs/site", port: 5178 + OFFSET },
   // The site as deployed: built, then served by `vite preview`.
   {
     name: "site-build",
     dir: "apps/site",
     tests: "apps/site/e2e-build",
     filter: "@folijs/site",
-    port: 5179,
-    command:
-      "pnpm --filter @folijs/site build && pnpm --filter @folijs/site preview --port 5179 --strictPort",
+    port: 5179 + OFFSET,
+    command: `pnpm --filter @folijs/site build && pnpm --filter @folijs/site preview --port ${5179 + OFFSET} --strictPort`,
   },
 ];
 const BROWSERS = [
