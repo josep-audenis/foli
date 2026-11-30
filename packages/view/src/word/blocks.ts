@@ -25,7 +25,7 @@ import {
   SYMBOL_BULLETS,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
-import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
+import { effectMargins, GRAPHIC_ATTR, graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { shapeSvg, shapeTextRect } from "./shapes.js";
 
@@ -177,8 +177,9 @@ export function pictureElement(
   style.maxHeight = "none";
   style.width = width;
   style.height = height;
-  // shortcut: rotated in place: its line keeps the unrotated size (Word's effectExtent is not
-  // read); a float's wrapping too.
+  effectMargins(style, attrs);
+  // shortcut: rotated in place: its line keeps the unrotated width (only the effect extent's top
+  // and bottom are read), a float's wrapping the unrotated size.
   const rotation = Number(attrs.rotation);
   if (rotation) style.transform = `rotate(${rotation / 60_000}deg)`;
   return element;
@@ -1202,17 +1203,20 @@ function renderBlocksNow(
       notes: options.notes,
     });
     if (display.gone) element.style.display = "none";
-    if (
-      onlyPictures(
-        inline,
-        (node) => node.type,
-        (node) => !!node.attrs?.float,
-      )
-    )
-      for (const picture of element.querySelectorAll<HTMLElement>(
-        `[${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
-      ))
-        picture.style.verticalAlign = "bottom";
+    const pictures = onlyPictures(
+      inline,
+      (node) => node.type,
+      (node) => node.text ?? "",
+      (node) => !!node.attrs?.float,
+    );
+    if (pictures)
+      setInLine(
+        element,
+        pictures === "alone" && !shownMarker,
+        paragraph,
+        mark,
+        ratio(fontStack(latin(mark))),
+      );
     // An empty paragraph, or one ending in a line break, shows its last (empty) line; after a
     // page break the paragraph mark stays on the break's line, as in Word.
     const last = element.lastChild as Element | null;
@@ -1263,23 +1267,81 @@ function joinDisplays(before: FieldDisplay, length: number, after: FieldDisplay)
 }
 
 /**
- * Whether a paragraph's line holds nothing but inline pictures: Word's line then ends at the
- * picture's foot (its PDFs of the corpus: no room below it for the text it does not have).
+ * Whether a paragraph holds inline pictures, and if so whether with text: "alone" when nothing
+ * else on its lines draws a glyph (spaces, tabs and marks do not), "text" otherwise; null
+ * without an inline picture.
  * @internal
  */
 export function onlyPictures<T>(
   inline: Iterable<T>,
   type: (node: T) => string,
+  text: (node: T) => string,
   floats: (node: T) => boolean,
-): boolean {
+): "alone" | "text" | null {
   let found = false;
+  let glyphs = false;
   for (const node of inline) {
     const name = type(node);
     // A chart or SmartArt (Phase 40) is laid out as a picture.
     if (name === "picture" || name === "graphic") found ||= !floats(node);
-    else if (!INVISIBLE.has(name)) return false;
+    else if (name === "text") glyphs ||= /\S/.test(text(node));
+    else if (name !== "tab" && !INVISIBLE.has(name)) glyphs = true;
   }
-  return found;
+  return found ? (glyphs ? "text" : "alone") : null;
+}
+
+/**
+ * A paragraph's inline pictures (charts, SmartArt) set in their lines as Word sets them (42.14,
+ * measured with Word 16): the picture's foot on the baseline, the line as tall as the picture
+ * plus the text's descent, and with Multiple spacing plus the font's line times (multiple - 1); a
+ * line without text (`alone`: spaces are none) has no descent; At least keeps its least; Exactly
+ * clips the picture to the line. `run` is the paragraph mark's, whose line is the strut.
+ *
+ * shortcut: decided per paragraph: in a paragraph with text a picture keeps the strut below it
+ * (the text's descent and half Multiple's extra: Word's line has the whole extra, and no descent
+ * where the picture is wrapped to a line of its own); per line needs the layout.
+ * @internal
+ */
+export function setInLine(
+  element: HTMLElement,
+  alone: boolean,
+  paragraph: ParagraphFormat,
+  run: RunFormat,
+  ratio: number,
+): void {
+  const normal = ratio * (run.size / 2) * (96 / 72);
+  const { line, lineRule } = paragraph.spacing;
+  const multiple = line !== null && lineRule !== "exact" && lineRule !== "atLeast";
+  // What Multiple adds to the line.
+  const extra = multiple ? ((line ?? 240) / 240 - 1) * normal : 0;
+  const css = line === null || multiple ? 0 : line * PX_PER_TWIP;
+  // At least: the half of the CSS line's leading its strut puts below the picture's foot, which
+  // Word's line does not have once the picture is taller than the least.
+  const below = lineRule === "atLeast" ? (Math.max(css, normal) - normal) / 2 : 0;
+  for (const picture of element.querySelectorAll<HTMLElement>(
+    `[${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
+  )) {
+    // Not a floating one, nor one in a text box or shape of the line.
+    const owner = picture.parentElement?.closest(
+      `[${FLOAT_ATTR}], [${TEXT_BOX_ATTR}], [${SHAPE_ATTR}]`,
+    );
+    if (owner && element.contains(owner)) continue;
+    const { style } = picture;
+    // Its effect extent's (`effectMargins`), Word's room above and below it.
+    const top = Number.parseFloat(style.marginTop) || 0;
+    let add = -below;
+    if (lineRule === "exact" && line !== null) {
+      // The line keeps its height; what of the picture is above it is cut off.
+      const height = Number.parseFloat(style.height) || 0;
+      add = -(height + top + (Number.parseFloat(style.marginBottom) || 0));
+      style.clipPath = `inset(${Math.max(0, height - css)}px 0 0 0)`;
+    } else if (alone) {
+      // The foot at the line's: no strut below it (Word's line has no text to descend).
+      style.verticalAlign = "bottom";
+      add = extra;
+    }
+    if (add) style.marginTop = `${top + add}px`;
+  }
 }
 
 const INVISIBLE = new Set([

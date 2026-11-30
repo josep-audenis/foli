@@ -449,3 +449,65 @@ describe("floating pictures on pages (10.9)", () => {
     expect(element.textContent).toBe("Text ");
   });
 });
+
+describe("a picture in its line, as Word sets it (42.14)", () => {
+  const paragraph = (content: NodeJSON[], spacing: Record<string, unknown>) => {
+    const [block] = renderBlocks(
+      createDocument({
+        type: "doc",
+        content: [{ type: "paragraph", attrs: { spacing }, content }],
+      } as NodeJSON as never),
+      document,
+      { lineRatio: () => 1.25 },
+    );
+    const element = block?.element as HTMLElement;
+    const size = (Number.parseFloat(element.style.fontSize) * 96) / 72;
+    return { shown: element.querySelector(`[${PICTURE_ATTR}]`) as HTMLElement, size };
+  };
+  const space = { type: "text", text: " " };
+  const single = { line: 240, lineRule: "auto" };
+
+  it("with only spaces beside it: its foot the line's, Multiple's extra above it", () => {
+    const { shown, size } = paragraph([picture({}), space, picture({})], {
+      line: 360,
+      lineRule: "auto",
+    });
+    expect(shown.style.verticalAlign).toBe("bottom");
+    expect(Number.parseFloat(shown.style.marginTop)).toBeCloseTo(0.5 * 1.25 * size, 3);
+  });
+
+  it("with text: on the baseline, the strut below it", () => {
+    const { shown } = paragraph([{ type: "text", text: "Fig. " }, picture({})], {
+      line: 360,
+      lineRule: "auto",
+    });
+    expect([shown.style.verticalAlign, shown.style.marginTop]).toEqual(["baseline", ""]);
+  });
+
+  it("At least: no more than its least; Exactly: the line's height, the picture cut off", () => {
+    const least = paragraph([{ type: "text", text: "a" }, picture({})], {
+      line: 600,
+      lineRule: "atLeast",
+    });
+    expect(Number.parseFloat(least.shown.style.marginTop)).toBeCloseTo(
+      -(40 - 1.25 * least.size) / 2,
+      3,
+    );
+    const { shown } = paragraph([space, picture({})], { line: 300, lineRule: "exact" });
+    expect(shown.style.marginTop).toBe("-48px");
+    expect(shown.style.clipPath).toMatch(/^inset\(28px 0(px)? 0(px)? 0(px)?\)$/);
+  });
+
+  it("takes its effect extent above and below it", () => {
+    const ext =
+      '<w:drawing><wp:inline><wp:extent cx="1" cy="1"/><wp:effectExtent l="0" t="0" r="6350" b="12700"/></wp:inline></w:drawing>';
+    const { shown } = paragraph([picture({ ext })], single);
+    expect(Number.parseFloat(shown.style.marginBottom)).toBeCloseTo(4 / 3, 3);
+    expect(shown.style.marginTop).toBe("");
+    // A float's is its wrapping's, not its line's.
+    const float = { wrap: "square" };
+    expect(pictureElement(picture({ ext, float }).attrs ?? {}, document).style.marginBottom).toBe(
+      "",
+    );
+  });
+});

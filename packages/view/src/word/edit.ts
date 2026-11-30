@@ -54,11 +54,11 @@ import {
   onlyPictures,
   opaqueBlock,
   opaqueText,
-  PICTURE_ATTR,
   PX_PER_TWIP,
   parseOpaque,
   pictureElement,
   type ReviewView,
+  setInLine,
   shapeElement,
   styleLanguage,
   styleParagraph,
@@ -68,7 +68,7 @@ import {
   WORD_COLUMN_BREAK_ATTR,
   WORD_PAGE_BREAK_ATTR,
 } from "./blocks.js";
-import { GRAPHIC_ATTR, graphicElement } from "./graphics.js";
+import { graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 
 /** A number per story tree, new for each tree: what a block's key holds of its text boxes. */
@@ -617,18 +617,21 @@ export class WordRenderer {
     node.forEach((child) => {
       inline.push(child);
     });
-    if (
-      onlyPictures(
-        inline,
-        (child) => child.type.name,
-        (child) => !!child.attrs.float,
-      )
-    )
+    const pictures = onlyPictures(
+      inline,
+      (child) => child.type.name,
+      (child) => child.text ?? "",
+      (child) => !!child.attrs.float,
+    );
+    if (pictures)
       for (const fragment of fragments)
-        for (const picture of fragment.querySelectorAll<HTMLElement>(
-          `[${PICTURE_ATTR}], [${GRAPHIC_ATTR}]`,
-        ))
-          picture.style.verticalAlign = "bottom";
+        setInLine(
+          fragment,
+          pictures === "alone" && !marker,
+          paragraph,
+          mark,
+          this.#ratio(fontStack(latin(mark))),
+        );
     // An empty paragraph, or one ending in a line break, shows its last line; after a page
     // break the paragraph mark stays on the break's line, as in Word.
     let last: ModelNode | null = null;

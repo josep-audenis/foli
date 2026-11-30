@@ -6,8 +6,7 @@
  * (`src/ink.ts`); a placeholder (a kind Foli does not draw) is not compared. Word's box is where
  * Word's reference (`corpus/reference/word/14-charts-smartart.json`) says it is, looked for 12 px
  * around: the drawing is compared in its box, and where Foli places the box is recorded
- * (`place`, px), as a line holding an inline graphic is taller in Foli than in Word
- * (limitations.md). Part of `pnpm corpus:pages`; the scores go to
+ * (`place`, px). Part of `pnpm corpus:pages`; the scores go to
  * `test-results/word-graphics.json`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

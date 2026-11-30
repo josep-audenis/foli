@@ -901,9 +901,16 @@ section's text, where the paste or drop was, mapped through every change made me
 after any composition then running; the type a returned `data:` URL says; no alt text unless
 the hook gave it, marked.
 shortcut: in the editing view a picture's line is measured from its span's box, not the
-image's, so a line holding only a picture can end a page a little early; `renderDocument`
-measures text lines only (a picture-only paragraph moves whole; a break may fall inside a
-picture between text lines); measure the image when it matters.
+image's, so a line holding only a picture can end a page a little early; `renderDocument`'s
+`lineBottoms` counts a picture or chart in line as an item of its line (42.14); measure the
+image when it matters.
+A paragraph's inline pictures, charts and SmartArt are set in their lines by `setInLine`
+(42.14, both renderers) as Word sets them, measured in Word 16: the foot on the baseline, the
+line the object plus the text's descent plus Multiple's extra; a paragraph of objects and spaces
+only has them at the line's foot (`vertical-align: bottom`) with the extra as a top margin; At
+least takes back the strut's leading; Exactly gives the object a negative top margin of its
+height and clips it. A drawing's `wp:effectExtent` top and bottom are margins
+(`effectMargins`). Per paragraph: a paragraph with text keeps the strut below its pictures.
 
 Floating pictures (10.9, ADR-0006; `floatElements` in `word/blocks.ts`): a picture with `float`
 is drawn first in its paragraph (the fragment its place in the text is in, on a split
