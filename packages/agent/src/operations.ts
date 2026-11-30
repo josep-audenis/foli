@@ -192,7 +192,7 @@ export function replaceText(
   if (!matches.length) {
     const now = changed(context, [handle]).blocks[0]?.text ?? "";
     const brackets = /\[[^\]]+\]/.test(query)
-      ? " What read shows in brackets ([picture], [empty: …]) is not text: leave it out of find."
+      ? " What read shows in brackets ([picture o1], [empty: …]) is not text: leave it out of find."
       : "";
     return refuse(
       "no-match",

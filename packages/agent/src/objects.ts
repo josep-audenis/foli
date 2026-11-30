@@ -32,10 +32,11 @@ import {
   setPictureCrop,
   setShapeAdjust,
   setShapeLook,
+  shapeAdjustNames,
   untracked as untrackedMeta,
 } from "@folijs/core";
 import { base64, imageInfo } from "./inserts.js";
-import { type Changed, type Context, changed, inline, MAX_WRITTEN } from "./operations.js";
+import { type Changed, type Context, changed, inline, MAX_WRITTEN, quote } from "./operations.js";
 import { type Refusal, type Result, refuse } from "./result.js";
 import { runUntracked, untrackedRefusal, withUntracked } from "./untracked.js";
 
@@ -90,6 +91,8 @@ const DEGREE = 60_000;
 /** Word's largest object and distance, in points (22 inches). */
 const MOST = 1584;
 const COLOR = /^[0-9A-Fa-f]{6}$/;
+/** DrawingML's largest coordinate, which an adjust value is. */
+const MOST_ADJUST = 27_273_042_316_900;
 const DASHES = ["solid", "dot", "dash", "lgDash", "dashDot", "lgDashDot", "lgDashDotDot"];
 const DASH_NAMES = [...DASHES, "sysDash", "sysDot", "sysDashDot", "sysDashDotDot"];
 const ORDERS = ["forward", "front", "backward", "back"];
@@ -174,7 +177,7 @@ function described(context: Context, handle: string, pos: number): string {
     if (a.shadow) out.push("shadow");
   }
   if (a.decorative) out.push("decorative");
-  else if (typeof a.alt === "string" && a.alt) out.push(`alt ${JSON.stringify(a.alt)}`);
+  else if (typeof a.alt === "string" && a.alt) out.push(`alt ${quote(a.alt)}`);
   return `${handle}: ${out.join(", ")}`;
 }
 
@@ -218,6 +221,10 @@ function checked(change: ObjectChange): string | null {
       )
     )
       return "crop's sides are left, top, right, bottom, each a percentage from 0 to below 100.";
+    const cut = (a: "left" | "top", b: "right" | "bottom") =>
+      (c.crop?.[a] ?? 0) + (c.crop?.[b] ?? 0) >= 100;
+    if (cut("left", "right") || cut("top", "bottom"))
+      return "crop would leave nothing: left and right, and top and bottom, add up to below 100.";
   }
   if (c.rotation !== undefined && !(typeof c.rotation === "number" && Number.isFinite(c.rotation)))
     return "rotation is in degrees.";
@@ -302,9 +309,9 @@ function checked(change: ObjectChange): string | null {
     if (
       !a ||
       typeof a !== "object" ||
-      !Object.values(a).every((v) => typeof v === "number" && Number.isFinite(v))
+      !Object.values(a).every((v) => typeof v === "number" && Math.abs(v) <= MOST_ADJUST)
     )
-      return "adjust is { name: value }, its handles' values as numbers.";
+      return `adjust is { name: value }, its handles' values numbers of at most ${MOST_ADJUST} either way.`;
   }
   if (c.addText !== undefined && (typeof c.addText !== "string" || c.addText.length > MAX_WRITTEN))
     return "addText is text.";
@@ -328,7 +335,7 @@ export function changeObject(
   const kind = node.type.name;
   if (!change || typeof change !== "object") return refuse("invalid", "change is an object.");
   const keys = Object.keys(change).filter((k) => change[k as keyof ObjectChange] !== undefined);
-  const unknown = keys.find((k) => k !== "delete" && k !== "picture" && !OPTIONS[k]);
+  const unknown = keys.find((k) => k !== "delete" && k !== "picture" && !Object.hasOwn(OPTIONS, k));
   if (unknown) return refuse("invalid", `object has no ${unknown}.`);
   const answer = (text: string, made: string[] = []): Result<Changed> => {
     const block = changed(context, [holder(context, pos)]);
@@ -372,6 +379,31 @@ export function changeObject(
     return refuse("invalid", "decorative: false needs alt: what it shows.");
   if (change.gradient && (change.fill === null || !(change.fill ?? node.attrs.fill)))
     return refuse("invalid", "A gradient varies the shape's fill color: give fill too.");
+  if (change.adjust) {
+    // Word cannot open a file whose shape names an adjust value its geometry has not.
+    const names = shapeAdjustNames(node);
+    const wrong = Object.keys(change.adjust).find((name) => !names.includes(name));
+    if (wrong !== undefined)
+      return refuse(
+        "invalid",
+        `${handle} (${node.attrs.geometry as string}) has no adjust value ${quote(wrong)}: ${
+          names.length ? `it takes ${names.join(", ")}` : "it takes none"
+        }.`,
+      );
+  }
+  // The size as asked, the side left out keeping the proportions: within Word's 22 inches.
+  let size: { width: number; height: number } | null = null;
+  if (change.width !== undefined || change.height !== undefined) {
+    const ratio = Number(node.attrs.height) / Number(node.attrs.width);
+    const width = change.width ?? (change.height as number) / ratio;
+    const height = change.height ?? (change.width as number) * ratio;
+    if (!points(width, 0.1) || !points(height, 0.1))
+      return refuse(
+        "invalid",
+        `Keeping its proportions, ${handle} would be ${pt(width * EMU)} × ${pt(height * EMU)} pt: each side from 0.1 to ${MOST} pt. Give both width and height.`,
+      );
+    size = { width: Math.round(width * EMU), height: Math.round(height * EMU) };
+  }
 
   const attrs = () => (editor.state.doc.nodeAt(pos) as Node).attrs;
   /** Each change, in the order Word's dialogs make them, with what it is. */
@@ -388,17 +420,10 @@ export function changeObject(
           : setAlt(pos, alt.trim() || null, decorative),
     ]);
   }
-  if (change.width !== undefined || change.height !== undefined)
-    steps.push([
-      "size",
-      () => {
-        const a = attrs();
-        const ratio = Number(a.height) / Number(a.width);
-        const width = Math.round((change.width ?? (change.height as number) / ratio) * EMU);
-        const height = Math.round((change.height ?? (change.width as number) * ratio) * EMU);
-        return setObjectSize(pos, Math.max(1, width), Math.max(1, height));
-      },
-    ]);
+  if (size) {
+    const { width, height } = size;
+    steps.push(["size", () => setObjectSize(pos, width, height)]);
+  }
   if (change.crop !== undefined) {
     const crop = Object.fromEntries(
       Object.entries(change.crop).map(([k, v]) => [k, Math.round(v * 1000)]),
@@ -562,11 +587,19 @@ function replacePicture(
     );
   const { editor } = context;
   const a = node.attrs;
-  const width = Number(a.width);
-  const height =
+  // The old width, the height from the new image; fitted within Word's 22 inches.
+  let width = Number(a.width);
+  let height =
     info && info.width > 0 && info.height > 0
-      ? Math.max(1, Math.round((width * info.height) / info.width))
+      ? (width * info.height) / info.width
       : Number(a.height);
+  const most = MOST * EMU;
+  if (height > most) {
+    width = (width * most) / height;
+    height = most;
+  }
+  width = Math.max(1, Math.round(width));
+  height = Math.max(1, Math.round(height));
   const at = holder(context, pos);
   editor.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
   const done = editor.run(
@@ -588,13 +621,20 @@ function replacePicture(
       "refused",
       "The picture could not be changed: its bytes are not an image the document holds. Nothing was changed.",
     );
-  // The new one is before the caret; its layout as the old one's, part of its tracked insertion.
+  // The new one is before the caret; its layout and the drawing it was read from (a border,
+  // effects) as the old one's, uncropped, part of its tracked insertion.
   const made = editor.state.selection.from - 1;
   const fresh = editor.state.doc.nodeAt(made);
-  if (fresh?.type.name === "picture" && (a.float || a.rotation))
+  if (fresh?.type.name === "picture")
     editor.dispatch(
       editor.state.tr
-        .setNodeMarkup(made, fresh.type, { ...fresh.attrs, float: a.float, rotation: a.rotation })
+        .setNodeMarkup(made, fresh.type, {
+          ...fresh.attrs,
+          float: a.float,
+          rotation: a.rotation,
+          ext: a.ext,
+          ...(a.ext ? { crop: {} } : {}),
+        })
         .setMeta(untrackedMeta, true),
     );
   const block = changed(context, [at]);

@@ -1397,7 +1397,8 @@ square, for an icon); `toolbarItems.shapes` is Insert ▸ Shapes.
 A selected shape (34.4): `moveObject(pos, dx, dy, placement?)` moves any floating object by EMU
 (an aligned axis takes the offset `placement` says it is drawn at), `NUDGE` is what an arrow key
 moves it by (`step`, Word's 0.08"; `fine`, a pixel with Ctrl); `setShapeAdjust(pos, { adj: n })`
-sets adjust values; `addShapeText(pos)` gives a shape a story (centered, in white), as typing on
+sets adjust values, only those `shapeAdjustNames(node)` gives (its preset's, `PRESET_ADJUSTS`
+with their defaults, the others written at them; else the file's own); `addShapeText(pos)` gives a shape a story (centered, in white), as typing on
 a selected shape does; `setObjectSize(pos, width, height, rotation)` turns it. One undo step
 each; moving and adjusting are refused while tracking.
 Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor?, gradient?, shadow? })` sets a shape's or text
@@ -2173,7 +2174,7 @@ version. Details, the read format and examples: the
   `properties`, which Word cannot track: refused (`refused`) unless the session was opened with
   `untracked: true` (`session.untracked`), then made with tracking off for their one
   transaction and named in `Changed.untracked` and its text. `toolsFor(session)` takes
-  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`, `object`) ends
+  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`, `edit_table`, `object`) ends
   its description with what the session does with them.
 - Objects (43.7): `read` names each picture, text box, shape, chart, SmartArt graphic and
   equation of the body with a handle (`[picture o1: Logo]`, `[text box o2]`); a text box's or
@@ -2184,6 +2185,22 @@ version. Details, the read format and examples: the
   proportions), `crop` (percentages), `rotation` (degrees), `wrap`, `position` (a preset or
   `{ x, y }`), `movesWithText`, `distance`, `order`, `align`, `fill`, `outline`, `gradient`,
   `shadow`, `adjust`, `addText` untracked (`untracked: true` only), all or nothing.
+- Table Design and Layout (43.5): `setTableProperties(handle, TableFormat, { row?, column? })`
+  (lengths in points: the table's `width` or a percent `"50%"`, `alignment`, `indent`,
+  `cellSpacing`, `margins`, `autoResize` and Table Style Options `headerRow`, `totalRow`,
+  `bandedRows`, `firstColumn`, `lastColumn`, `bandedColumns`; rows' `rowHeight` (at least, or
+  `{ exactly }`) and `allowBreak`; cells' `cellWidth`, `verticalAlign`, `cellMargins`,
+  `wrapText`, `textDirection` horizontal, down or up) and `setCellBorders(handle, CellBorders,
+  { row?, column? })` (`sides` as Word's Borders menu, `style`, `width` in points, `color`),
+  tracked as `w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`; untracked (refused unless the
+  session is `untracked`): `insertColumns(handle, column, count?, where?)`,
+  `deleteColumns(handle, column, count?)`, `mergeCells(handle, [CellPlace, CellPlace])`,
+  `splitCell(handle, row, column)`, `setColumnWidth(handle, column, width)`,
+  `autoFitTable(handle, "contents" | "window" | "fixed" | "distribute")`, each one undo step;
+  a merge or split over rows inserted or deleted as tracked changes is refused. The
+  `edit_table` tool's actions `borders`, `properties`, `insert_columns`, `delete_columns`,
+  `merge_cells`, `split_cell`, `column_width`, `autofit` (Distribute Columns its mode). Core's
+  `setCellBorders(preset, pen?, toggle?)`: `toggle` false always draws the edges.
 - Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments
   checked first); `AGENT_TOOLS`: `ToolDefinition[]`, the same over any session

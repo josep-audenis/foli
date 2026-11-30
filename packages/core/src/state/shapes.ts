@@ -4,6 +4,7 @@
  * draws one (the theme's first accent), selected.
  */
 
+import type { Node } from "../model/index.js";
 import { parseContent } from "../v3/document.js";
 import { attempt } from "./attempt.js";
 import { closeHistory } from "./history.js";
@@ -193,15 +194,76 @@ const shapeAt = (state: EditorState, pos: number) => {
 };
 
 /**
+ * The adjust values (`a:avLst`) of the presets Foli draws and their defaults, as ECMA-376's
+ * `presetShapeDefinitions.xml` defines them (the view draws with the same: a test keeps the two
+ * the same). Word cannot open a file whose shape names another, or gives some of a preset's
+ * values and not all.
+ */
+export const PRESET_ADJUSTS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  roundRect: { adj: 16667 },
+  snip1Rect: { adj: 16667 },
+  snip2SameRect: { adj1: 16667, adj2: 0 },
+  round1Rect: { adj: 16667 },
+  round2SameRect: { adj1: 16667, adj2: 0 },
+  triangle: { adj: 50000 },
+  parallelogram: { adj: 25000 },
+  trapezoid: { adj: 25000 },
+  pentagon: { hf: 105146, vf: 110557 },
+  hexagon: { adj: 25000, vf: 115470 },
+  octagon: { adj: 29289 },
+  plus: { adj: 25000 },
+  can: { adj: 25000 },
+  cube: { adj: 25000 },
+  donut: { adj: 25000 },
+  frame: { adj1: 12500 },
+  plaque: { adj: 16667 },
+  foldedCorner: { adj: 16667 },
+  smileyFace: { adj: 4653 },
+  rightArrow: { adj1: 50000, adj2: 50000 },
+  leftArrow: { adj1: 50000, adj2: 50000 },
+  upArrow: { adj1: 50000, adj2: 50000 },
+  downArrow: { adj1: 50000, adj2: 50000 },
+  leftRightArrow: { adj1: 50000, adj2: 50000 },
+  upDownArrow: { adj1: 50000, adj2: 50000 },
+  quadArrow: { adj1: 22500, adj2: 22500, adj3: 22500 },
+  stripedRightArrow: { adj1: 50000, adj2: 50000 },
+  notchedRightArrow: { adj1: 50000, adj2: 50000 },
+  homePlate: { adj: 50000 },
+  chevron: { adj: 50000 },
+  star4: { adj: 12500 },
+  star5: { adj: 19098, hf: 105146, vf: 110557 },
+  star6: { adj: 28868, hf: 115470 },
+  wedgeRectCallout: { adj1: -20833, adj2: 62500 },
+  wedgeRoundRectCallout: { adj1: -20833, adj2: 62500, adj3: 16667 },
+  wedgeEllipseCallout: { adj1: -20833, adj2: 62500 },
+  bentConnector3: { adj1: 50000 },
+  curvedConnector3: { adj1: 50000 },
+};
+
+/**
+ * The adjust values `node` (a shape) takes: its preset's when Foli draws it (none: `rect`,
+ * `ellipse`…), else those its file gave it.
+ */
+export function shapeAdjustNames(node: Node): string[] {
+  const own = Object.keys((node.attrs.adjust ?? {}) as object);
+  const preset = PRESET_ADJUSTS[String(node.attrs.geometry)];
+  return preset ? [...new Set([...Object.keys(preset), ...own])] : own;
+}
+
+/**
  * Sets adjust values of the shape at `pos` (34.4: its yellow handles; `{ adj: 25000 }`, merged
- * with those it has), one undo step, kept selected. Not while tracking.
+ * with those it has, a preset's others at their defaults: Word wants all or none), one undo
+ * step, kept selected. Not while tracking, nor with a name its geometry does not take
+ * (`shapeAdjustNames`).
  */
 export function setShapeAdjust(pos: number, adjust: Readonly<Record<string, number>>): Command {
   return (state, dispatch) => {
     const node = shapeAt(state, pos);
     if (!node || trackState(state)?.on === true) return false;
+    const names = shapeAdjustNames(node);
+    if (Object.keys(adjust).some((name) => !names.includes(name))) return false;
     const now = (node.attrs.adjust ?? {}) as Record<string, number>;
-    const next = { ...now };
+    const next = { ...PRESET_ADJUSTS[String(node.attrs.geometry)], ...now };
     for (const [name, value] of Object.entries(adjust))
       if (Number.isFinite(value)) next[name] = Math.round(value);
     if (Object.entries(next).every(([name, value]) => now[name] === value)) return false;

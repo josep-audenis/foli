@@ -1,0 +1,296 @@
+import { createDocument, type NodeJSON } from "@folijs/core";
+import { exportDocx, importDocx, readPackage } from "@folijs/docx";
+import { describe, expect, it } from "vitest";
+import { agentTools, openSession, type Session, toolsFor } from "./index.js";
+
+const p = (text: string): NodeJSON => ({ type: "paragraph", content: [{ type: "text", text }] });
+const open = (untracked = false) => {
+  const session = openSession(createDocument({ type: "doc", content: [p("Prices")] }), {
+    author: "Agent",
+    untracked,
+  });
+  const prices = ok(session.read()).blocks[0]?.handle as string;
+  const table = ok(
+    session.insertTable(prices, [
+      ["Item", "Price", "Note"],
+      ["Tea", "3.50", ""],
+    ]),
+  ).blocks[0]?.handle as string;
+  // The table's insertion accepted: what follows is a change of a table already there.
+  session.editor.commands.acceptAllChanges();
+  return { session, table };
+};
+const ok = <T>(result: ({ ok: true } & T) | { ok: false; message: string }): T => {
+  if (!result.ok) throw new Error(result.message);
+  return result;
+};
+const tableNode = (session: Session) =>
+  session.document().content.content?.find((b) => b.type === "table") as NodeJSON;
+const xml = async (session: Session) =>
+  (await readPackage(await exportDocx(session.document()))).text("/word/document.xml") ?? "";
+
+describe("edit_table's Table Design and Layout (43.5)", () => {
+  it("sets properties and style options as tracked table, row and cell changes Word reads", async () => {
+    const { session, table } = open();
+    const before = JSON.stringify(tableNode(session));
+    const done = ok(
+      session.setTableProperties(table, {
+        width: "80%",
+        alignment: "center",
+        indent: 0,
+        cellSpacing: 1,
+        margins: { left: 6 },
+        bandedRows: false,
+        firstColumn: false,
+        rowHeight: { exactly: 20 },
+        allowBreak: false,
+        verticalAlign: "center",
+        cellMargins: { top: 2 },
+        wrapText: false,
+        textDirection: "up",
+      }),
+    );
+    expect(done.untracked).toBeUndefined();
+    expect(done.text).toMatch(/table, 2 rows, 3 columns/);
+    const t = tableNode(session);
+    expect(t.attrs).toMatchObject({
+      width: { value: 4000, type: "pct" },
+      justification: "center",
+      cellSpacing: { value: 20, type: "dxa" },
+      look: { noHBand: true, firstColumn: false },
+    });
+    expect(t.attrs?.formatChange).toMatchObject({ author: "Agent" });
+    const row = t.content?.[0];
+    expect(row?.attrs).toMatchObject({ height: { value: 400, rule: "exact" }, cantSplit: true });
+    expect(row?.attrs?.formatChange).toMatchObject({ author: "Agent" });
+    const cell = row?.content?.[0];
+    expect(cell?.attrs).toMatchObject({
+      verticalAlign: "center",
+      noWrap: true,
+      textDirection: "btLr",
+      margins: { top: { value: 40, type: "dxa" } },
+    });
+    expect(cell?.attrs?.formatChange).toMatchObject({ author: "Agent" });
+    const out = await xml(session);
+    for (const record of ["w:tblPrChange", "w:trPrChange", "w:tcPrChange"])
+      expect(out).toContain(`<${record}`);
+    // Rejecting gives the table back as it was.
+    session.editor.commands.rejectAllChanges();
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+  });
+
+  it("sets a row's height, and a column's cells' properties only", () => {
+    const { session, table } = open();
+    ok(session.setTableProperties(table, { rowHeight: 30 }, { row: 2 }));
+    ok(session.setTableProperties(table, { cellWidth: 72 }, { column: 2 }));
+    const t = tableNode(session);
+    expect(t.content?.[0]?.attrs?.height).toBeFalsy();
+    expect(t.content?.[1]?.attrs?.height).toEqual({ value: 600, rule: "atLeast" });
+    expect(t.content?.map((r) => r.content?.[1]?.attrs?.width)).toEqual([
+      { value: 1440, type: "dxa" },
+      { value: 1440, type: "dxa" },
+    ]);
+    expect(t.content?.[0]?.content?.[0]?.attrs?.width).not.toEqual({ value: 1440, type: "dxa" });
+  });
+
+  it("draws borders without toggling them off, tracked, on the cells named", async () => {
+    const { session, table } = open();
+    // Table Grid draws a ½ point single line already: Word's menu would take it off; this draws it.
+    ok(session.setCellBorders(table, { sides: "all" }));
+    type Borders = Record<string, unknown> | undefined;
+    const borders = (i: number) =>
+      (tableNode(session).content?.flatMap((r) => r.content ?? []) ?? [])[i]?.attrs
+        ?.borders as Borders;
+    const cells = () => tableNode(session).content?.flatMap((r) => r.content ?? []) ?? [];
+    expect(borders(0)?.top).toMatchObject({ style: "single", size: 4 });
+    ok(
+      session.setCellBorders(
+        table,
+        { sides: "bottom", style: "double", width: 1.5, color: "ff0000" },
+        { row: 1 },
+      ),
+    );
+    expect(borders(0)?.bottom).toEqual({
+      style: "double",
+      size: 12,
+      space: 0,
+      color: "FF0000",
+    });
+    expect(cells()[0]?.attrs?.formatChange).toMatchObject({ author: "Agent" });
+    expect(await xml(session)).toMatch(/<w:tcPrChange[\s\S]*?<\/w:tcPrChange>/);
+    const wrong = session.setCellBorders(table, { sides: "every" as never });
+    expect(!wrong.ok && wrong.message).toMatch(/sides is one of all, outside/);
+  });
+
+  it("refuses properties it does not know, and values out of range, changing nothing", () => {
+    const { session, table } = open();
+    const before = JSON.stringify(tableNode(session));
+    for (const format of [
+      { colour: "red" },
+      { width: "120%" },
+      { rowHeight: -1 },
+      { alignment: "middle" },
+      { textDirection: "sideways" },
+      {},
+    ]) {
+      const refused = session.setTableProperties(table, format as never);
+      expect(refused.ok).toBe(false);
+    }
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+  });
+
+  it("refuses what Word cannot track by default, saying what can be done tracked", () => {
+    const { session, table } = open();
+    const before = JSON.stringify(tableNode(session));
+    const refused = [
+      session.insertColumns(table, 1),
+      session.deleteColumns(table, 2),
+      session.mergeCells(table, [
+        { row: 1, column: 1 },
+        { row: 1, column: 2 },
+      ]),
+      session.splitCell(table, 1, 1),
+      session.setColumnWidth(table, 1, 100),
+      session.autoFitTable(table, "distribute"),
+      session.autoFitTable(table, "window"),
+    ];
+    for (const r of refused) {
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.message).toMatch(/Word cannot track the .* --untracked.*Or, tracked:/);
+    }
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+    const tool = agentTools(session).find((t) => t.name === "edit_table");
+    expect(tool?.description).toMatch(/refuses what Word cannot track/);
+    const answer = tool?.run({ handle: table, action: "merge_cells", values: [] });
+    expect(answer?.isError).toBe(true);
+  });
+
+  it("with untracked, inserts, deletes, merges and splits, lists it, and keeps the table's handle", async () => {
+    const { session, table } = open(true);
+    const inserted = ok(session.insertColumns(table, 1, 2));
+    expect(inserted.untracked).toEqual([`the columns inserted in table ${table}`]);
+    expect(inserted.text).toMatch(/Untracked, as Word cannot track it/);
+    expect(inserted.text).toMatch(/table, 2 rows, 5 columns/);
+    expect(inserted.blocks[0]?.handle).toBe(table);
+    const deleted = ok(session.deleteColumns(table, 2, 2));
+    expect(deleted.text).toMatch(/table, 2 rows, 3 columns/);
+    const merged = ok(
+      session.mergeCells(table, [
+        { row: 1, column: 1 },
+        { row: 2, column: 2 },
+      ]),
+    );
+    expect(merged.text).toMatch(/r1 c1-2, merged down/);
+    const split = ok(session.splitCell(table, 1, 1));
+    expect(split.text).not.toMatch(/merged/);
+    // Untracked: no tracked change of the table's.
+    expect(await xml(session)).not.toMatch(/w:(?:tblPr|trPr|tcPr)Change|w:cellIns/);
+    // Every column deleted is the table: refused, delete_rows says so.
+    const all = session.deleteColumns(table, 1, 3);
+    expect(!all.ok && all.message).toMatch(/delete_rows/);
+  });
+
+  it("with untracked, sets column widths, distributes them and autofits", async () => {
+    const { session, table } = open(true);
+    const grid = () => tableNode(session).attrs?.grid as number[];
+    ok(session.setColumnWidth(table, 1, 100));
+    expect(grid()[0]).toBe(2000);
+    const even = ok(session.autoFitTable(table, "distribute"));
+    expect(even.untracked).toEqual([`the column widths of table ${table}`]);
+    expect(new Set(grid().slice(0, 2)).size).toBe(1);
+    ok(session.autoFitTable(table, "window"));
+    expect(tableNode(session).attrs?.width).toEqual({ value: 5000, type: "pct" });
+    // Contents: no width; the grid stays until Word or a view lays the table out.
+    const kept = grid();
+    ok(session.autoFitTable(table, "contents"));
+    expect(tableNode(session).attrs?.width).toEqual({ value: 0, type: "auto" });
+    expect(grid()).toEqual(kept);
+    const again = await importDocx(await exportDocx(session.document()));
+    expect(JSON.stringify(again.document.content)).toContain('"type":"auto"');
+  });
+
+  it("is reached through the tool, and code mode's methods", () => {
+    const { session, table } = open(true);
+    const [tool] = toolsFor({ reviewing: false, untracked: true }).filter(
+      (t) => t.name === "edit_table",
+    );
+    expect(tool?.description).toMatch(/makes what Word cannot track untracked/);
+    const run = (args: Record<string, unknown>) => tool?.run(session, args) ?? { text: "" };
+    expect(
+      run({ handle: table, action: "properties", properties: { headerRow: false } }).isError,
+    ).toBeUndefined();
+    expect(
+      run({ handle: table, action: "borders", borders: { sides: "outside" }, row: 1 }).isError,
+    ).toBeUndefined();
+    const width = run({ handle: table, action: "column_width", column: 2, width: 90 });
+    expect(width.text).toMatch(/Untracked.*column widths/);
+    expect(run({ handle: table, action: "autofit" }).text).toBe("autofit needs mode.");
+    const method = tool?.methods.find((m) => m.name === "insertColumns");
+    expect(method?.call(session, [table, 1] as never)).toMatchObject({
+      untracked: [`the columns inserted in table ${table}`],
+    });
+  });
+
+  it("bounds counts before building anything, and says what is wrong in a refusal", () => {
+    const { session, table } = open(true);
+    const huge = session.deleteColumns(table, 1, 4e9);
+    expect(!huge.ok && huge.message).toMatch(/count is how many columns, 1 to 3/);
+    const many = session.insertColumns(table, 1, 61);
+    expect(!many.ok && many.message).toMatch(/count is 1 to 60: a table has at most 63 columns/);
+    const one = session.mergeCells(table, [
+      { row: 1, column: 1 },
+      { row: 1, column: 1 },
+    ]);
+    expect(!one.ok && one.message).toMatch(/is one cell/);
+    const inside = session.setCellBorders(table, { sides: "insideH" }, { row: 1 });
+    expect(!inside.ok && inside.message).toMatch(/insideH draws between the cells named.*one row/);
+    const nan = session.setCellBorders(table, { sides: "all", width: Number.NaN });
+    expect(!nan.ok && nan.message).toMatch(/width is in points/);
+    for (const width of [0, "0%"]) {
+      const zero = session.setTableProperties(table, { width });
+      expect(!zero.ok && zero.message).toMatch(/more than 0/);
+    }
+  });
+
+  it("refuses merging or splitting over rows inserted or deleted as tracked changes", () => {
+    const { session, table } = open(true);
+    ok(session.insertRows(table, 2, [["Cake", "2.00", ""]]));
+    session.editor.commands.acceptAllChanges();
+    // Tracked: a row inserted after r1, and r4 (Cake) deleted, which read then leaves out.
+    ok(session.insertRows(table, 1, [["New", "", ""]]));
+    ok(session.deleteRows(table, [4]));
+    const before = JSON.stringify(tableNode(session));
+    const over = (rows: [number, number]) =>
+      session.mergeCells(table, [
+        { row: rows[0], column: 1 },
+        { row: rows[1], column: 2 },
+      ]);
+    // r2 is the inserted row; r3 (Tea) is the last read shows, the deleted row after it.
+    for (const rows of [
+      [1, 2],
+      [2, 3],
+    ] as [number, number][]) {
+      const refused = over(rows);
+      expect(!refused.ok && refused.message).toMatch(/accept or reject the row changes first/);
+    }
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+    // The deleted row between kept rows counts too.
+    session.editor.commands.rejectAllChanges();
+    ok(session.deleteRows(table, [2]));
+    const hidden = over([1, 2]);
+    expect(!hidden.ok && hidden.message).toMatch(/a deleted row read leaves out/);
+  });
+
+  it("makes each call one undo step", () => {
+    const { session, table } = open(true);
+    const before = JSON.stringify(tableNode(session));
+    ok(session.insertColumns(table, 1, 3));
+    session.editor.commands.undo();
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+    // Undo gives the table back rebuilt: read names it again.
+    const again = ok(session.read()).blocks.find((b) => b.kind === "table")?.handle as string;
+    ok(session.setTableProperties(again, { width: 300, bandedRows: false, textDirection: "up" }));
+    session.editor.commands.undo();
+    expect(JSON.stringify(tableNode(session))).toBe(before);
+  });
+});

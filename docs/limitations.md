@@ -232,7 +232,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   `tbLrV` (East Asian text turned, which Word's dialog does not set) are drawn horizontal. The
   row grows to the text's length, wrapped into more lines at the page's text height (the
   document's last section's; Word also wraps it at an exact row height, Foli does not); a row
-  with vertical text breaks across pages only between rows, in both renderers; a paragraph's
+  with vertical text breaks across pages only between rows, in both renderers, so a vertical
+  cell's text longer than a page of the cell overflows the page (42.10); a paragraph's
   own alignment does not move it along a row taller than it. In vertical text the arrows and
   Shift+arrows are the browser's (no cell selection grows from there by Shift+arrows): in
   Chromium they follow the text; Firefox moves backwards for the arrow along bottom-to-top
@@ -263,8 +264,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   Right uses `right`, not the bidirectional `end`.
 - Word's table style gallery (36.2): a style's colors are computed from the theme when it is
   added, within one level per channel of Word's own (its rounding is not public); changing the
-  theme afterwards (not a Foli command) leaves them. An added style has no `w:uiPriority` or
-  revision id, and conditional formats Word writes with an empty `w:tblPr` are written without
+  theme afterwards (not a Foli command) leaves them. A built-in style Foli adds (Table Grid,
+  Normal Table since 42.17, a gallery style) has no `w:uiPriority` or revision id, so Word's
+  Styles pane orders it differently from Word's own copy; conditional formats Word writes with an empty `w:tblPr` are written without
   it; a new style's conditional formats are written from the model (what a condition copied from
   another style kept only in its `ext` is not). The gallery shows the document's own table styles and Word's 105 (not Word's older styles
   it hides, nor Modify, Clear or New Table Style). Its previews are drawn from the styles'
@@ -648,9 +650,18 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   updates the fields in every story, as tracked changes it does not report there.
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
-  table styles, shading and header rows set. Columns, merging and splitting cells and column
-  widths are refused: Word cannot track them, and a session allowing untracked edits does not
-  make them yet (43.5). A table put after an empty paragraph goes before it.
+  table styles, shading and header rows set. A table put after an empty paragraph goes before
+  it.
+- Table Design and Layout (43.5): properties, style options, borders and text direction are
+  tracked; columns inserted or deleted, cells merged or split, column widths, Distribute
+  Columns and AutoFit are made only by a session allowing untracked edits. Word 16 does not
+  mark inserted or deleted cells (`w:cellIns`, `w:cellDel`) for them either; it records a
+  column's width, Distribute Columns and AutoFit as the grid's change (`w:tblGridChange`) with
+  the cells', which Foli does not model yet: those stay untracked here. AutoFit `contents` in a
+  session measures no text: the columns keep their widths until Word or Foli's view lays the
+  table out. Borders are one pen for the edges named; Border Painter's edge by edge is a cell
+  at a time (`row` and `column`). A column is named by a cell of its own: one every row's
+  merged cells span is refused.
 - Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
   named paper or a size), equal columns, start, line numbers and page borders, tracked as one
   `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
@@ -661,7 +672,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   as the first section's text, in every header the pages show; no custom size or scale. Removing
   a break is a tracked deletion of the paragraph mark that holds it.
 - Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
-  settings (mirrored margins, hyphenation, the default tab stops) are refused unless the session
+  settings (mirrored margins, hyphenation, the default tab stops), and a table's columns and
+  merged cells (43.5) are refused unless the session
   is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
   one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
   show it: a reviewer undoes it by hand.
@@ -1194,6 +1206,12 @@ Details in the [package README](../packages/docx/README.md).
   recolor it. Its fields name no glossary placeholder: emptied in Word, one shows Word's generic
   placeholder text.
 
+## Export and views (Phase 37)
+
+- HTML, Markdown and Text exports write an equation as its characters, not its linear form
+  (that needs the view's OMML reader in core).
+- Word's Draft view is not built: Web Layout is the one view without pages.
+
 ## The app shell (Phase 39)
 
 - Languages: six shipped (es, ca, fr, de, it, pt-PT), written in Word's terms from Microsoft's
@@ -1238,7 +1256,9 @@ Details in the [package README](../packages/docx/README.md).
   the revised is kept, unmarked. A formatting change is recorded where the run's properties
   differ, even when the text looks the same (Word compares the formatting shown). Accepting all
   where a content control showing its placeholder was inserted whole shows the placeholder again
-  with its own formatting. A content control only in the revised document has its content
-  marked inserted, but Word keeps the control itself when rejecting (it records no control's
-  insertion): Word's Reject All leaves it empty, showing its placeholder. Beyond the bounds,
+  with its own formatting: the controls reconcile their placeholder text, which loses its
+  language (`lang`) and kept run properties (`runExt`). A content control only in the revised
+  document has its content marked inserted, but Word keeps the control itself when rejecting
+  (Word does not track controls): Word's Reject All on the comparison keeps an inserted control as
+  an empty placeholder. Beyond the bounds,
   large changed regions show as deleted and inserted whole rather than word by word.

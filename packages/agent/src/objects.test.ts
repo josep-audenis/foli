@@ -1,4 +1,4 @@
-import { type Node, trackedChanges } from "@folijs/core";
+import { type Node, shapeAdjustNames, trackedChanges } from "@folijs/core";
 import { type DocxPackage, exportDocx, importDocx, readPackage } from "@folijs/docx";
 import { describe, expect, it } from "vitest";
 import { agentTools, openSession, type Session } from "./index.js";
@@ -192,8 +192,18 @@ describe("object (43.7)", () => {
       ok: false,
       message: /give fill too/,
     });
-    expect(session.object(handle, { adjust: { adj: 20000 } })).toMatchObject({ ok: true });
-    expect(objectAt(session, handle).attrs.adjust).toMatchObject({ adj: 20_000 });
+    // A shape whose preset has the handle `adj` (a rectangle has none).
+    let rounded = "";
+    n = 0;
+    session.editor.state.doc.descendants((child) => {
+      if (["picture", "shape", "textBox", "graphic", "equation"].includes(child.type.name)) {
+        n++;
+        if (!rounded && shapeAdjustNames(child).includes("adj")) rounded = `o${n}`;
+      }
+      return true;
+    });
+    expect(session.object(rounded, { adjust: { adj: 20000 } })).toMatchObject({ ok: true });
+    expect(objectAt(session, rounded).attrs.adjust).toMatchObject({ adj: 20_000 });
   });
 
   it("deletes an object as a tracked deletion, which rejecting takes back", async () => {
@@ -235,6 +245,67 @@ describe("object (43.7)", () => {
       trackedChanges(openSession(again, { author: "B" }).editor.state.doc).map((c) => c.kind),
     );
     expect(kinds).toEqual(new Set(["deletion", "insertion"]));
+  });
+
+  it("reads no note as a text box, and refuses what Word could not open (review)", async () => {
+    const report = await open("04-board-report");
+    const read = report.read();
+    if (!read.ok) throw new Error(read.message);
+    expect(read.text).not.toMatch(/\n(text box|shape) o\d+:/);
+
+    const session = await open("12-shapes-poster", true);
+    session.read();
+    let folded = "";
+    let n = 0;
+    session.editor.state.doc.descendants((child) => {
+      if (["picture", "shape", "textBox", "graphic", "equation"].includes(child.type.name)) {
+        n++;
+        if (!folded && child.attrs.geometry === "rect") folded = `o${n}`;
+      }
+      return true;
+    });
+    expect(session.object(folded, { adjust: { adj1: 5 } })).toMatchObject({
+      ok: false,
+      message: `${folded} (rect) has no adjust value "adj1": it takes none.`,
+    });
+    // Keys of the prototype are not options.
+    expect(session.object(folded, { toString: 1 } as never)).toMatchObject({
+      ok: false,
+      message: "object has no toString.",
+    });
+    expect(session.object(folded, JSON.parse('{"__proto__": 1}'))).toMatchObject({ ok: false });
+    expect(session.object(folded, { height: 1584 })).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/each side from 0.1 to 1584 pt/),
+    });
+    expect(session.object(folded, { adjust: { adj: 1e15 } })).toMatchObject({ ok: false });
+
+    const pictures = await open("07-picture-report", true);
+    pictures.read();
+    expect(pictures.object("o2", { crop: { left: 60, right: 60 } })).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/^crop would leave nothing/),
+    });
+    expect(pictures.object("o1", { alt: "x".repeat(5000) })).toMatchObject({ ok: true });
+    const said = pictures.object("o1");
+    expect(said.ok && said.text.split("\n")[0]?.length).toBeLessThan(200);
+  });
+
+  it("changes a picture to a very tall image, fitted, keeping the drawing read", async () => {
+    const session = await open("07-picture-report");
+    session.read();
+    const old = objectAt(session, "o1");
+    expect(session.object("o1", { picture: { data: png(1, 100_000) } })).toMatchObject({
+      ok: true,
+    });
+    let made = old;
+    session.editor.state.doc.descendants((child) => {
+      if (child.marks.some((m) => m.type.name === "insertion")) made = child;
+    });
+    expect(made.attrs.height).toBe(1584 * 12_700);
+    expect(made.attrs.ext).toBe(old.attrs.ext);
+    const saved = await readPackage(await docx(session));
+    expect(saved.text("/word/_rels/document.xml.rels")).toContain("foli-image");
   });
 
   it("sets a chart's alt text, through the tool", async () => {
