@@ -102,7 +102,7 @@ when a `ts` or `tsx` block of `docs/guides/*.md` is not found in one of them.
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `pnpm dev`                         | Playground with HMR, packages consumed from source                                                                   |
 | `pnpm test` / `pnpm test:watch`    | Vitest (all packages)                                                                                                |
-| `pnpm test:e2e`                    | Playwright, every project (`--project=<app>-<engine>` for one)                                                       |
+| `pnpm test:e2e`                    | Playwright, every project (`--project=<app>-<engine>` for one); `FOLI_E2E_PORT_OFFSET=100` moves its servers' ports  |
 | `pnpm typecheck`                   | `tsc --noEmit` in every workspace project                                                                            |
 | `pnpm lint` / `pnpm format`        | Biome check / auto-fix                                                                                               |
 | `pnpm build`                       | Build the packages to `dist/`, the playground and the site                                                           |
