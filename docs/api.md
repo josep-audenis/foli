@@ -1087,6 +1087,25 @@ keeping the first one's properties, or removes it whole when nothing of it is le
 inserted paragraph mark joins it with the next, which keeps its own properties: the original
 mark's), drops deletion records and restores recorded formatting. Both ends of a move go together.
 
+Compare (42.13), Word's Review ▸ Compare: `compareDocuments(original, revised, { author,
+date? })` returns a `FoliDocument`: the revised one (its envelope: styles, settings, sections,
+headers, footers, notes, comments) whose body shows, as tracked changes in `author`'s name
+(`date` default now), how it differs from the original's. Accepting them all gives the revised
+body; rejecting them all gives the original's text, paragraphs and tables, without what
+compare does not record (its section breaks, its paragraph marks' formatting, the bookmarks,
+comment anchors and controls' ends in its deleted text: limitations.md). Both are compared as
+if their own changes were accepted. The original's notes, text boxes and pictures its deleted
+text refers to are kept, under keys of their own where the revised document uses theirs for
+something else; such a picture is not in the revised document's package, so `exportDocx` with
+that package asks for its bytes (`ExportOptions.resource`). Paragraphs are matched by their text and style, a changed one compared word by word
+(insertions, deletions; a run's or the paragraph's formatting as a formatting change); a
+paragraph only in one is a whole paragraph inserted or deleted; a table of the same columns row
+by row and cell by cell, else deleted and inserted. Pictures, equations, fields and other
+objects are equal or deleted and inserted. The work is bounded (a diff's table of at most 4
+million cells, 50 million in all; beyond, the paragraphs or words found once in both anchor
+it, and what is left is deleted and inserted whole). Not a command: an app opens the result
+(`editor.setDocument`).
+
 Word formatting (these do not apply to a state without a v3 envelope). Run properties,
 alignment and line spacing are written directly only where the styles do not already give the
 value; space before and after and indents are always written. Built-in styles the document has
@@ -1230,8 +1249,9 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   takes `cm`, `mm`, `pt` or `"` after the number. `openDialog("font")` (Ctrl+D in `wordKeymap()`) opens the Font dialog the same way:
   Font (font, font style, size, font color, underline style and color, the effects
   strikethrough, double strikethrough, superscript, subscript, small caps, all caps, hidden) and
-  Advanced (character spacing: Normal, Expanded or Condensed by points), with a preview of the
-  selected text. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
+  Advanced (character spacing: Normal, Expanded or Condensed by points; Position, 42.6:
+  Normal, Raised or Lowered by points, 3 pt when picked, through `setRunPosition`), with a
+  preview of the selected text. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
   `setUnderline(style, color?)` (`color` `#rrggbb` or null for automatic; left out, the text's
   own stays), `setRunEffects` (also `bold` and `italic`, their complex-script half kept),
   `setVerticalAlign("superscript" | "subscript" | "baseline")` (not a toggle) and
@@ -1372,14 +1392,22 @@ moves it by (`step`, Word's 0.08"; `fine`, a pixel with Ctrl); `setShapeAdjust(p
 sets adjust values; `addShapeText(pos)` gives a shape a story (centered, in white), as typing on
 a selected shape does; `setObjectSize(pos, width, height, rotation)` turns it. One undo step
 each; moving and adjusting are refused while tracking.
-Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor? })` sets a shape's or text
+Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor?, gradient?, shadow? })` sets a shape's or text
 box's fill (RRGGBB or null; a gradient goes), line (null for none, else what changes of it:
 `color`, `width`, `dash`, `head`, `tail`, each null to remove; a text box's has a color and a width
 only) and a shape's text color (null: as the file has it), one undo step, refused while
-tracking. `toolbarItems` has
+tracking. A shape also takes `gradient` (a `ShapeGradient`: `stops`, each `position` 0 to 100 000
+and `color`, with `angle` (and `scaled`, its angle in the box made square) or `path`; null for its
+color alone) and `shadow` (a `ShapeShadow`:
+`color`, `alpha`, `blur`, `distance`, `direction`, `align`, `scaleX`, `scaleY`; null for none)
+(42.12). `gradientVariation(color, "light" | "dark", angle)` is Word's Shape Fill ▸ Gradient
+variation of a color, linear at `angle` (60 000ths of a degree) or, null, From Center.
+`toolbarItems` has
 `shapeStyles` (Colored Outline and Colored Fill for the theme's dark and six accents),
-`shapeFill`, `shapeOutline`, `outlineWeight`, `outlineDashes` and `outlineArrows`, in the Shape
-Format tab with Insert Shapes, Arrange and Size.
+`shapeFill`, `shapeGradient` (No Gradient, Light and Dark Variations), `shapeOutline`,
+`outlineWeight`, `outlineDashes`, `outlineArrows` and `shapeEffects` (No Shadow and the nine
+Outer shadows), in the Shape Format tab with Insert Shapes, Arrange and Size. A built-in action
+menu's entries may carry a `heading` (Light Variations), shown over the first of its part.
 
 Layout Options (33.4) for a picture or text box: `selectedObject(state)` gives the selected one
 and its position; `objectWrap(node)` (`inline`, `square`, `tight`, `through`, `topAndBottom`,
@@ -1487,9 +1515,11 @@ with its rule, `header`, `allowBreak`; the selected columns' `columnWidth` in th
 row's cells and a table width in twips following, not while tracking; the selected cells'
 `cellWidth`, `verticalAlign`, `cellMargins`, `wrapText`; one undo step, tracked as formatting
 changes; a value the selected rows or cells differ in reads `undefined`; `wrapping` says whether
-the table floats), `autoFitTable("contents" | "window" | "fixed")` (Word's AutoFit, 36.4: no
-preferred widths and an autofit layout; 100 % of the text width, each cell its share in percent; or
-the columns' widths kept in twips, the layout fixed), `distributeColumns` and
+the table floats), `autoFitTable("contents" | "window" | "fixed", widths?)` (Word's AutoFit, 36.4: no
+preferred widths and an autofit layout, with `widths` the grid set to them, twips per column,
+which the view's `storyView.fitColumns(tablePos)` measures from the content, 42.11; 100 % of the
+text width, each cell its share in percent; or the columns' widths kept in twips, the layout
+fixed), `distributeColumns` and
 `distributeRows(heights)` (the selected columns or rows, all for a caret, evened out; rows at
 least their average drawn height, which the view's `storyView.rowHeights(tablePos)` measures),
 `setRowHeight(tablePos, row, twips)` and `resizeTable(tablePos, width, heights?)` (what dragging a

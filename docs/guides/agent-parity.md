@@ -1,0 +1,247 @@
+# Agent parity with the UI
+
+What a person changes in a document through Foli's UI, and the tool an agent uses to make the
+same change through `@folijs/agent` or `@folijs/mcp`. The MCP server serves the agent's tools
+as they are, with a `document` argument added, and adds its own for files (`open`, `save`,
+`close`, `list_documents`, `run`); code mode (`run`, `--code`) has a `doc` method for each
+tool's actions ([ADR-0013](../decisions/ADR-0013-agent-tools.md)).
+
+How to read the last column:
+
+- **`tool` `option`**: the tool, and the option or action that does it.
+- **(43.x)**: planned in that task of the [roadmap](../roadmap.md)'s Phase 43, under the name
+  given; the row becomes true when the task lands.
+- **`--untracked`**: Word cannot track this change, so it is refused unless the host allows
+  untracked edits (`SessionOptions.untracked` in `@folijs/agent`, `--untracked` in
+  `@folijs/mcp`), and the tool's answer lists it as untracked
+  ([ADR-0024](../decisions/ADR-0024-untracked-agent-edits.md)). Every other edit is a tracked
+  change a person accepts or rejects.
+- **Not applicable: why**: a view setting, a gesture or an output, not a change to the
+  document.
+
+The mini toolbar, the context menus, the ruler and the status bar reach the commands of the rows
+below; they have no rows of their own. Phase 42's capabilities are marked (42.x).
+
+## Home
+
+| Area             | What a person does                                                                                                          | Core command                                 | Agent tool / MCP tool (option)                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Undo             | Undo, Redo                                                                                                                  | `undo`, `redo`                               | Not applicable: each call is one change a person rejects; `run` is all or nothing                             |
+| Clipboard        | Format Painter (once, sticky), Ctrl+Shift+C / V                                                                             | `copyFormat`, `pasteFormat`                  | Not applicable: a gesture; the agent sets the format with `format_text`, `format_paragraph`                   |
+| Font             | Font name                                                                                                                   | `setFontFamily`                              | `format_text` `font`                                                                                          |
+| Font             | Font size                                                                                                                   | `setFontSize`                                | `format_text` `size`                                                                                          |
+| Font             | Grow font, Shrink font                                                                                                      | `stepFontSize`                               | `format_text` `size` (the size it steps to)                                                                   |
+| Font             | Change case: sentence, lower, upper, capitalize each word, toggle (Shift+F3)                                                | `changeCase`                                 | `format_text` `case` (43.2)                                                                                   |
+| Font             | Clear formatting (Ctrl+Space)                                                                                               | `clearFormatting`                            | `format_text` `clear` (43.2)                                                                                  |
+| Font             | Bold, Italic                                                                                                                | `toggleMark`                                 | `format_text` `bold`, `italic`                                                                                |
+| Font             | Underline                                                                                                                   | `toggleMark("underline")`                    | `format_text` `underline: true`                                                                               |
+| Font             | Underline style: double, thick, dotted, dashed, wave…                                                                       | `setUnderline`                               | `format_text` `underline: "double"`… (43.2)                                                                   |
+| Font             | Strikethrough                                                                                                               | `toggleMark("strike")`                       | `format_text` `strike`                                                                                        |
+| Font             | Superscript, Subscript                                                                                                      | `setVerticalAlign`                           | `format_text` `script` (43.2)                                                                                 |
+| Font             | Text color                                                                                                                  | `setTextColor`                               | `format_text` `color`                                                                                         |
+| Font             | Highlight                                                                                                                   | `setHighlight`                               | `format_text` `highlight`                                                                                     |
+| Font dialog      | Double strikethrough, All caps, Small caps, Hidden                                                                          | `setRunEffects`                              | `format_text` `doubleStrike`, `caps`, `smallCaps`, `hidden` (43.2)                                            |
+| Font dialog      | Character spacing: expanded, condensed                                                                                      | `setCharacterSpacing`                        | `format_text` `spacing` (43.2)                                                                                |
+| Font dialog      | Position: raised, lowered (42.6)                                                                                            | `setRunPosition`                             | `format_text` `position` (43.2)                                                                               |
+| Paragraph        | Bulleted list                                                                                                               | `toggleList("bulletList")`                   | `format_paragraph` `list: "bullet"`                                                                           |
+| Paragraph        | Numbered list                                                                                                               | `toggleList("orderedList")`                  | `format_paragraph` `list: "numbered"`                                                                         |
+| Paragraph        | Decrease, Increase indent                                                                                                   | `changeIndent`                               | `format_paragraph` `indent`                                                                                   |
+| Paragraph        | Align left, center, right, justify                                                                                          | `setAlign`                                   | `format_paragraph` `align`                                                                                    |
+| Paragraph        | Line spacing (multiple)                                                                                                     | `setLineSpacing`                             | `format_paragraph` `lineSpacing`                                                                              |
+| Paragraph dialog | Line spacing exactly, at least                                                                                              | `setLineSpacing`                             | `format_paragraph` `lineSpacing: { exactly }`, `{ atLeast }` (43.2)                                           |
+| Paragraph dialog | Spacing before, after                                                                                                       | `setParagraphSpacing`                        | `format_paragraph` `spaceBefore`, `spaceAfter`                                                                |
+| Paragraph dialog | Indentation left, right, first line, hanging (also the ruler's markers)                                                     | `setIndent`                                  | `format_paragraph` `indentLeft`, `indentRight`, `firstLine` (43.2)                                            |
+| Paragraph dialog | Outline level                                                                                                               | `setOutlineLevel`                            | `format_paragraph` `outlineLevel` (43.2)                                                                      |
+| Paragraph dialog | Keep with next, keep lines together, widow/orphan control, page break before, no space between paragraphs of the same style | `setParagraphFlags`                          | `format_paragraph` `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`, `contextualSpacing` (43.2) |
+| Paragraph dialog | Don't hyphenate (42.3)                                                                                                      | `setParagraphFlags({ suppressAutoHyphens })` | `format_paragraph` `noHyphenation` (43.2)                                                                     |
+| Paragraph dialog | Tabs: set and clear stops, alignment, leader (also the ruler's stops)                                                       | `setTabStops`                                | `format_paragraph` `tabs` (43.2)                                                                              |
+| Paragraph        | Shading                                                                                                                     | `setParagraphShading`                        | `format_paragraph` `shading` (43.2)                                                                           |
+| Paragraph        | Borders, Borders and Shading dialog                                                                                         | `setParagraphBorders`                        | `format_paragraph` `borders` (43.2)                                                                           |
+| Paragraph        | Show/Hide ¶                                                                                                                 | `toggleFormattingMarks`                      | Not applicable: view only                                                                                     |
+| Styles           | Style gallery, style box                                                                                                    | `setParagraphStyle`                          | `set_style`, `list_styles`; `insert_paragraphs` `style`                                                       |
+| Editing          | Find                                                                                                                        | `findAll`                                    | Not applicable: `read` (and a `run` script) find text                                                         |
+| Editing          | Replace in a paragraph                                                                                                      | `replace`                                    | `replace_text` (`all` within the block)                                                                       |
+| Editing          | Replace All in the document, match case, whole words                                                                        | `replaceAll`                                 | `replace_text` `everywhere`, `matchCase`, `wholeWord` (43.8)                                                  |
+| Editing          | Replace in comments                                                                                                         | `replaceInComments`                          | `comment` `edit` on each (43.6)                                                                               |
+| Editing          | Go To                                                                                                                       | navigation                                   | Not applicable: navigation; handles name every block                                                          |
+
+## Insert
+
+| Area            | What a person does                                                                                        | Core command                       | Agent tool / MCP tool (option)                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| Pages           | Cover page from the gallery                                                                               | `insertCoverPage`                  | `insert` `cover_page` (`design`) (43.4)                                                     |
+| Pages           | Remove current cover page                                                                                 | `removeCoverPage`                  | `insert` `cover_page` `design: null` (43.4)                                                 |
+| Pages           | Blank page                                                                                                | `insertBlankPage`                  | `insert` `blank_page` (43.4)                                                                |
+| Pages           | Page break (Ctrl+Enter)                                                                                   | `insertPageBreak`                  | `insert` `page_break`                                                                       |
+| Pages           | Horizontal line                                                                                           | `insertHorizontalRule`             | `insert` `horizontal_rule`                                                                  |
+| Tables          | Insert table (grid, dialog)                                                                               | `insertTable`                      | `edit_table` `insert_table`                                                                 |
+| Illustrations   | Picture                                                                                                   | `insertPicture`                    | `insert` `picture` (`path`, `alt`, `width`, `height`)                                       |
+| Illustrations   | Shapes                                                                                                    | `insertShape`                      | `insert` `shape` (`geometry`, `width`, `height`) (43.4)                                     |
+| Links           | Link (Ctrl+K), remove link                                                                                | `setLink`, `removeLink`            | `format_text` `link` (null removes)                                                         |
+| Links           | Cross-reference (also References ▸ Captions)                                                              | `insertCrossReference`             | `insert` `cross_reference` (`to`, `show`) (43.4)                                            |
+| Links           | Bookmark: add, delete                                                                                     | `insertBookmark`, `deleteBookmark` | `insert` `bookmark` (`name`, `remove`) (43.4, `--untracked`)                                |
+| Header & Footer | Edit a header's or footer's text                                                                          | `editTrees`                        | `read` `headers`, then the text tools on `h1`, `f1`…                                        |
+| Header & Footer | Add a header or footer where there is none                                                                | `ensureStory`                      | `page_setup` `header`, `footer` (`variant`) (43.6)                                          |
+| Header & Footer | Different first page                                                                                      | `setDifferentFirstPage`            | `page_setup` `differentFirstPage` (43.6)                                                    |
+| Header & Footer | Different odd and even pages                                                                              | `setDifferentEvenPages`            | `page_setup` `differentOddEven` (43.6, `--untracked`)                                       |
+| Header & Footer | Link to previous                                                                                          | `setStoryLinked`                   | `page_setup` `header`, `footer` (`linked`) (43.6)                                           |
+| Header & Footer | Page number                                                                                               | `insertPageNumber`                 | `insert` `page_number` (43.4)                                                               |
+| Text            | Date & Time: as text, or as a field that updates                                                          | `insertDate`, `insertText`         | As text: `replace_text`, `insert_paragraphs`; as a field: `insert` `date` (`format`) (43.4) |
+| Text            | Text box                                                                                                  | `insertTextBox`                    | `insert` `text_box` (`text`, `width`, `height`, `inline`) (43.4)                            |
+| Text            | Content control: rich text, plain text, drop-down, combo box, date, check box, picture, repeating section | `insertControl`                    | `insert` `content_control` (`control`, `title`, `tag`, `items`) (43.4)                      |
+| Text            | Add a repeating section's item                                                                            | `addRepeatingItem`                 | `fill_control` `addItem` (43.4)                                                             |
+| Text            | Content control properties: title, tag, items, locks, date format                                         | `setControlProperties`             | `fill_control` `properties` (43.4, `--untracked`)                                           |
+| Text            | Fill a content control: type, tick, pick                                                                  | `setControlValue`                  | `fill_control`                                                                              |
+| Text            | Update fields (F9)                                                                                        | `updateFields`                     | `update_fields` (and merge fields' `data`)                                                  |
+| Text            | Toggle field codes (Alt+F9)                                                                               | `toggleFieldCodes`                 | Not applicable: view only                                                                   |
+| Symbols         | Equation: gallery, linear input                                                                           | `insertEquation`                   | `insert` `equation` (`math`, linear form) (43.4)                                            |
+| Symbols         | Edit an equation                                                                                          | `setEquation`                      | `object` `math` (43.7)                                                                      |
+| Symbols         | Symbol, special characters                                                                                | `insertSymbol`                     | `replace_text`, `insert_paragraphs` (Unicode text)                                          |
+| Keyboard        | Line break (Shift+Enter), text wrapping break                                                             | `insertHardBreak`                  | `↵` in the text                                                                             |
+| Keyboard        | Tab character                                                                                             | `insertTab`                        | A tab in the text                                                                           |
+| Keyboard        | New paragraph (Enter)                                                                                     | `splitBlock`                       | `insert_paragraphs`                                                                         |
+
+## Design
+
+| Area            | What a person does                       | Core command     | Agent tool / MCP tool (option)                 |
+| --------------- | ---------------------------------------- | ---------------- | ---------------------------------------------- |
+| Page Background | Watermark: text, custom, picture; remove | `setWatermark`   | `page_setup` `watermark` (43.3, `--untracked`) |
+| Page Background | Page color                               | `setPageColor`   | `page_setup` `pageColor` (43.3, `--untracked`) |
+| Page Background | Page borders                             | `setPageBorders` | `page_setup` `pageBorders` (43.3)              |
+
+## Layout
+
+| Area       | What a person does                                              | Core command                       | Agent tool / MCP tool (option)                                                       |
+| ---------- | --------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------ |
+| Page Setup | Margins: presets, custom (also the ruler)                       | `setSectionSetup({ margins })`     | `page_setup` `margins` (43.3)                                                        |
+| Page Setup | Mirrored margins (42.5)                                         | `setMirrorMargins`                 | `page_setup` `mirrorMargins` (43.3, `--untracked`)                                   |
+| Page Setup | Orientation                                                     | `setSectionSetup({ pageSize })`    | `page_setup` `orientation` (43.3)                                                    |
+| Page Setup | Size: Letter, A4…, custom                                       | `setSectionSetup({ pageSize })`    | `page_setup` `size` (43.3)                                                           |
+| Page Setup | Columns: presets, widths, line between (also the ruler)         | `setSectionSetup({ columns })`     | `page_setup` `columns` (43.3)                                                        |
+| Page Setup | A section's start: next page, continuous, even, odd             | `setSectionSetup({ type })`        | At a new break: `insert` `section_break` `start`; later: `page_setup` `start` (43.3) |
+| Breaks     | Column break                                                    | `insertColumnBreak`                | `insert` `column_break` (43.4)                                                       |
+| Breaks     | Section break: next page, continuous, even page, odd page       | `insertSectionBreak`               | `insert` `section_break` (`start`)                                                   |
+| Breaks     | Remove a section break                                          | `removeSectionBreak`               | `page_setup` `removeBreak` (43.3)                                                    |
+| Page Setup | Line numbers: continuous, restart each page or section, options | `setSectionSetup({ lineNumbers })` | `page_setup` `lineNumbers` (43.3)                                                    |
+| Page Setup | Suppress line numbers for the paragraph                         | `setParagraphFlags`                | `format_paragraph` `suppressLineNumbers` (43.2)                                      |
+| Page Setup | Hyphenation: none, automatic                                    | `setAutoHyphenation`               | `page_setup` `hyphenation` (43.3, `--untracked`)                                     |
+| Paragraph  | Tabs dialog: default tab stops (42.3, 42.4)                     | `setDefaultTabStop`                | `page_setup` `defaultTabStop` (43.3, `--untracked`)                                  |
+
+The Layout tab's Breaks ▸ Page, its Indent and Spacing, and its Arrange group are the rows of
+Insert, Home and the objects' table.
+
+## References
+
+| Area      | What a person does                                    | Core command            | Agent tool / MCP tool (option)                                   |
+| --------- | ----------------------------------------------------- | ----------------------- | ---------------------------------------------------------------- |
+| Contents  | Insert a table of contents                            | `insertTableOfContents` | `insert` `table_of_contents` (`from`, `to`, `hyperlinks`) (43.4) |
+| Contents  | Update the table                                      | `updateFields`          | `update_fields` `contents`                                       |
+| Footnotes | Insert footnote, endnote (Ctrl+Alt+F, D)              | `insertNote`            | `insert` `footnote`, `endnote` (`text`, `on`)                    |
+| Footnotes | Edit a note's text                                    | the note's story        | `read` `notes`, then the text tools on `n1`… (43.6)              |
+| Footnotes | Next footnote, go to a note                           | navigation              | Not applicable: navigation                                       |
+| Footnotes | Convert all to endnotes or footnotes                  | `convertNotes`          | `page_setup` `convertNotes` (43.6, `--untracked`)                |
+| Footnotes | Note options: position, number format, start, restart | `setNoteProperties`     | `page_setup` `notes` (43.6, `--untracked`)                       |
+| Captions  | Insert caption: label, numbering, above or below      | `insertCaption`         | `insert` `caption` (`label`, `text`, `position`) (43.4)          |
+| Captions  | Insert table of figures                               | `insertTableOfFigures`  | `insert` `table_of_figures` (`label`) (43.4)                     |
+
+## Review
+
+| Area     | What a person does                                        | Core command                           | Agent tool / MCP tool (option)                                                                                     |
+| -------- | --------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Proofing | Show spelling marks                                       | `setSpellingShown`                     | Not applicable: a display setting                                                                                  |
+| Language | Set the proofing language (also the status bar)           | `setLanguage`                          | `format_text` `language` (43.2)                                                                                    |
+| Language | Do not check spelling or grammar                          | `setNoProof`                           | `format_text` `noProof` (43.2)                                                                                     |
+| Comments | New comment                                               | `addComment`                           | `comment` (on a paragraph, or `on` text in it)                                                                     |
+| Comments | Read the comments: threads, authors, resolved             | `commentAnchors`                       | `comment` `list` (43.6); `read` shows each block's comments today                                                  |
+| Comments | Reply to a comment                                        | `replyToComment`                       | `comment` `reply` (43.6)                                                                                           |
+| Comments | Edit a comment                                            | `editComment`                          | `comment` `edit` (43.6; another's only with `--review`)                                                            |
+| Comments | Resolve, reopen                                           | `resolveComment`                       | `comment` `resolve`, `reopen` (43.6)                                                                               |
+| Comments | Delete a comment, delete all                              | `deleteComment`, `deleteAllComments`   | `comment` `delete` (43.6; another's only with `--review`)                                                          |
+| Tracking | Track changes on or off (also the status bar)             | `setTrackChanges`                      | Not applicable: the agent's edits are always tracked (ADR-0024 names the exceptions)                               |
+| Tracking | Markup: simple, all, none, original                       | `setReviewView`                        | Not applicable: view only                                                                                          |
+| Changes  | Accept, reject a change (and next; also the context menu) | `acceptChange`, `rejectChange`         | `review` `accept`, `reject` by id (with `--review`)                                                                |
+| Changes  | Accept all, reject all                                    | `acceptAllChanges`, `rejectAllChanges` | `review` `ids: "all"`, `author` (with `--review`)                                                                  |
+| Changes  | Previous, next change                                     | `nextChangeWrapping`                   | Not applicable: navigation; `review` `list` gives them all                                                         |
+| Compare  | Compare two versions as tracked changes (42.13)           | `compareDocuments`                     | MCP `compare` (`path`, `with`): a new document (43.8); agent: `compareDocuments`, then `openSession` on its result |
+
+## View
+
+| Area    | What a person does                                                   | Core command                             | Agent tool / MCP tool (option)                |
+| ------- | -------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
+| Views   | Read Mode, Print Layout, Web Layout, Outline                         | `setViewLayout`                          | Not applicable: view only                     |
+| Outline | Promote, demote a heading, demote to body text                       | `changeOutlineLevel`, `demoteToBodyText` | `set_style` (Heading N, Normal)               |
+| Outline | Move a heading with its content up or down, as a tracked move (42.9) | `moveOutlineItem`                        | `move_block` (`handle`, `to`, `where`) (43.8) |
+| Views   | Focus, Full Screen                                                   | `setFocusMode`                           | Not applicable: view only                     |
+| Show    | Ruler, Navigation pane, field codes, formatting marks                | `toggleRuler`, `toggleFieldCodes`…       | Not applicable: view only                     |
+| Zoom    | 100%, One Page, Multiple Pages, Page Width, the status bar's slider  | (view)                                   | Not applicable: view only                     |
+| Ribbon  | KeyTips, collapse or pin the ribbon                                  | (view)                                   | Not applicable: view only                     |
+| Help    | Keyboard shortcuts                                                   | `openDialog("shortcuts")`                | Not applicable: help                          |
+
+## Table Design and Table Layout
+
+| Area           | What a person does                                                        | Core command                     | Agent tool / MCP tool (option)                                  |
+| -------------- | ------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------- |
+| Style Options  | Header row, total row, banded rows, first and last column, banded columns | `setTableStyleOptions`           | `edit_table` `style_options` (43.5)                             |
+| Table Styles   | Table style gallery                                                       | `setTableStyle`                  | `edit_table` `set_style`                                        |
+| Table Styles   | Cell shading                                                              | `setCellShading`                 | `edit_table` `shade` (table, row, column or cell)               |
+| Borders        | Border presets, pen style, weight, color, Border Painter                  | `setCellBorders`                 | `edit_table` `borders` (43.5)                                   |
+| Table          | Table properties: width, alignment, indent                                | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
+| Table          | Row height, allow row to break across pages                               | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
+| Table          | Cell vertical alignment, wrap text                                        | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
+| Table          | Cell margins, spacing between cells                                       | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
+| Delete         | Delete rows                                                               | `deleteRows`                     | `edit_table` `delete_rows`                                      |
+| Delete         | Delete columns                                                            | `deleteColumns`                  | `edit_table` `delete_columns` (43.5, `--untracked`)             |
+| Delete         | Delete table                                                              | `deleteTable`                    | `delete_block` on the table                                     |
+| Rows & Columns | Insert row above, below                                                   | `insertRow`                      | `edit_table` `insert_rows` (`where`)                            |
+| Rows & Columns | Insert column left, right                                                 | `insertColumn`                   | `edit_table` `insert_columns` (43.5, `--untracked`)             |
+| Merge          | Merge cells                                                               | `mergeCells`                     | `edit_table` `merge_cells` (43.5, `--untracked`)                |
+| Merge          | Split cell                                                                | `splitCell`                      | `edit_table` `split_cell` (43.5, `--untracked`)                 |
+| Cell Size      | AutoFit Contents (42.11), AutoFit Window, Fixed Column Width              | `autoFitTable`                   | `edit_table` `autofit` (`mode`) (43.5, `--untracked`)           |
+| Cell Size      | Column width, cell width (dialog, ruler, drag)                            | `setColumnWidth`                 | `edit_table` `column_width` (43.5, `--untracked`)               |
+| Cell Size      | Distribute rows                                                           | `distributeRows`                 | `edit_table` `properties` `rowHeight` on the rows (43.5)        |
+| Cell Size      | Distribute columns                                                        | `distributeColumns`              | `edit_table` `distribute_columns` (43.5, `--untracked`)         |
+| Alignment      | Text direction (42.10)                                                    | `setTextDirection`               | `edit_table` `text_direction` (43.5)                            |
+| Data           | Repeat header rows                                                        | `setTableProperties({ header })` | `edit_table` `header_rows`; `insert_table` `header`             |
+| Cells          | Type in a cell                                                            | (text)                           | `edit_table` `set_cells`; the text tools on a cell's paragraphs |
+
+## Pictures, shapes, text boxes and charts
+
+Picture Format, Shape Format, the Format tab of charts and SmartArt, the Layout Options button and
+the Layout dialog. `object` names an object as `read` will show it (43.7).
+
+| Area         | What a person does                                                           | Core command                         | Agent tool / MCP tool (option)                                                      |
+| ------------ | ---------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| Picture      | Change picture                                                               | `insertPicture`                      | `object` `picture` (`path`) (43.7)                                                  |
+| Objects      | Delete a picture, shape or text box                                          | (delete)                             | `object` `delete` (43.7)                                                            |
+| Picture      | Alt text, decorative                                                         | `setPictureAlt`                      | At insertion: `insert` `picture` `alt`; later: `object` `alt` (43.7, `--untracked`) |
+| Objects      | Size: height, width, scale (dialog, handles)                                 | `setObjectSize`, `setPictureSize`    | `object` `width`, `height` (43.7, `--untracked`)                                    |
+| Picture      | Crop                                                                         | `setPictureCrop`                     | `object` `crop` (43.7, `--untracked`)                                               |
+| Objects      | Rotate                                                                       | `setPictureRotation`                 | `object` `rotation` (43.7, `--untracked`)                                           |
+| Arrange      | Position: presets, More Layout Options, drag, arrow keys                     | `setObjectPosition`, `moveObject`    | `object` `position` (43.7, `--untracked`)                                           |
+| Arrange      | Wrap text: in line, square, tight, through, top and bottom, behind, in front | `setObjectWrap`                      | `object` `wrap` (43.7, `--untracked`)                                               |
+| Arrange      | Move with text, fix position on page                                         | `setObjectMovesWithText`             | `object` `movesWithText` (43.7, `--untracked`)                                      |
+| Arrange      | Distance from text (Layout dialog)                                           | `setObjectFloat`                     | `object` `distance` (43.7, `--untracked`)                                           |
+| Arrange      | Bring forward, to front; send backward, to back                              | `setObjectOrder`                     | `object` `order` (43.7, `--untracked`)                                              |
+| Arrange      | Align left, center, right, top, middle, bottom                               | `alignObject`                        | `object` `align` (43.7, `--untracked`)                                              |
+| Shape Styles | Shape styles, fill, outline color, weight, dashes, arrows                    | `setShapeLook`                       | `object` `fill`, `outline` (43.7, `--untracked`)                                    |
+| Shape Styles | Gradient fill, shadow (42.12)                                                | `setShapeLook({ gradient, shadow })` | `object` `gradient`, `shadow` (43.7, `--untracked`)                                 |
+| Shape        | Adjust handles                                                               | `setShapeAdjust`                     | `object` `adjust` (43.7, `--untracked`)                                             |
+| Shape        | Add text to a shape                                                          | `addShapeText`                       | `object` `addText` (43.7, `--untracked`)                                            |
+| Text box     | Type in a text box or a shape                                                | the box's story                      | `read` shows the box's blocks, then the text tools on them (43.7)                   |
+
+## File
+
+| Area   | What a person does                                               | Core command                                 | Agent tool / MCP tool (option)                                                                |
+| ------ | ---------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Info   | Properties: title, subject, author, keywords, comments, category | `setDocumentProperties`                      | `page_setup` `properties` (43.3, `--untracked`)                                               |
+| Save   | Save, Save As a .docx                                            | (app)                                        | MCP `save` (`path`); agent: `exportDocx(session.document())`                                  |
+| Export | HTML, Markdown, plain text                                       | `exportHtml`, `exportMarkdown`, `exportText` | MCP `save` `format` (43.8); agent: core's exports on `session.document()`                     |
+| Export | PDF                                                              | `exportPdf` (`@folijs/pdf`)                  | Not applicable: needs a headless browser the host brings; `@folijs/pdf` prints the saved file |
+| Print  | Print, Print Preview                                             | (view)                                       | Not applicable: an output of the view                                                         |
+| Typing | AutoFormat as you type, paste                                    | `autoFormat`, `fitPaste`                     | Not applicable: typing aids; the agent writes the result                                      |
+
+## Counts
+
+On 2026-11-30 (43.1): 162 rows; 43 covered by a tool today, 99 planned in Phase 43 (32 of them
+behind `--untracked`), 20 not applicable. Partly covered rows (a part done today, a part planned)
+count as planned.

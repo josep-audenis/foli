@@ -55,6 +55,7 @@ export {
   replyToComment,
   resolveComment,
 } from "./comments.js";
+export { type CompareOptions, compareDocuments } from "./compare.js";
 export {
   addRepeatingItem,
   type ControlInsertOptions,
@@ -335,9 +336,12 @@ export {
 } from "./selection.js";
 export {
   addShapeText,
+  gradientVariation,
   type InsertShapeOptions,
   insertShape,
+  type ShapeGradient,
   type ShapeLook,
+  type ShapeShadow,
   setShapeAdjust,
   setShapeLook,
 } from "./shapes.js";

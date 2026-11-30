@@ -42,6 +42,7 @@ import {
   fontSizeAt,
   formatPainterState,
   formattingMarksShown,
+  gradientVariation,
   insertBlankPage,
   insertCaption,
   insertColumn,
@@ -106,6 +107,7 @@ import {
   type SectionJSON,
   type SectionSetup,
   type ShapeLook,
+  type ShapeShadow,
   type StorySide,
   sectionAt,
   selectedEquation,
@@ -758,6 +760,8 @@ interface Action extends ToolbarAction {
   font?: string | undefined;
   /** A square of the table grid picker: the table its press inserts (`label` takes these). */
   grid?: { rows: number; columns: number } | undefined;
+  /** The heading of the part of the menu it is in (Light Variations), over its first entry. */
+  heading?: string | undefined;
 }
 
 /** Office's default theme (2023) for a document without one: its colors as `RRGGBB`. */
@@ -1392,6 +1396,115 @@ const STYLE_ACTIONS: readonly Action[] = (
   }),
 );
 
+/** Shape Fill ▸ Gradient's directions, in Word's gallery order: linear at an angle, or From Center. */
+const GRADIENT_DIRECTIONS = [
+  { label: "Linear Diagonal - Top Left to Bottom Right", angle: 2_700_000 },
+  { label: "Linear Down", angle: 5_400_000 },
+  { label: "Linear Diagonal - Top Right to Bottom Left", angle: 8_100_000 },
+  { label: "Linear Right", angle: 0 },
+  { label: "From Center", angle: null },
+  { label: "Linear Left", angle: 10_800_000 },
+  { label: "Linear Diagonal - Bottom Left to Top Right", angle: 18_900_000 },
+  { label: "Linear Up", angle: 16_200_000 },
+  { label: "Linear Diagonal - Bottom Right to Top Left", angle: 13_500_000 },
+] as const;
+/** Shape Fill ▸ Gradient (42.12): none, or Word's light and dark variations of the shape's color. */
+const GRADIENT_ACTIONS: readonly Action[] = [
+  {
+    key: "gradient-none",
+    label: "No Gradient",
+    command: (state, dispatch) =>
+      shapeSelected(state) && looks({ gradient: null })(state, dispatch),
+  },
+  ...(
+    [
+      { variation: "light", heading: "Light Variations" },
+      { variation: "dark", heading: "Dark Variations" },
+    ] as const
+  ).flatMap(({ variation, heading }) =>
+    GRADIENT_DIRECTIONS.map(
+      ({ label, angle }): Action => ({
+        key: `gradient-${variation}-${angle ?? "center"}`,
+        label,
+        heading,
+        command: (state, dispatch) => {
+          // Of the shape's color: none to vary, no gradient.
+          const fill = selectedDrawing(state)?.node.attrs.fill;
+          return (
+            shapeSelected(state) &&
+            typeof fill === "string" &&
+            looks({ gradient: gradientVariation(fill, variation, angle) })(state, dispatch)
+          );
+        },
+      }),
+    ),
+  ),
+];
+
+/** A shape's shadow (its kept effects aside). */
+const shadowOf = (state: EditorState) =>
+  selectedDrawing(state)?.node.attrs.shadow as ShapeShadow | null | undefined;
+/** Word's Outer shadows (`msoShadow21`–`29` as Word saves them): black at 40%, 4 pt blur. */
+const OUTER = { color: "000000", alpha: 40_000, blur: 50_800 } as const;
+/** An Outer shadow `distance` EMU toward `direction`, aligned at `align` (missing: the bottom). */
+const offset = (direction: number, align?: string): ShapeShadow => ({
+  ...OUTER,
+  distance: 38_100,
+  direction,
+  ...(align ? { align } : {}),
+});
+/** The same shadow, whatever the order of its keys. */
+const sameShadow = (a: ShapeShadow | null | undefined, b: ShapeShadow | null) =>
+  JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+/** Shape Effects ▸ Shadow (42.12): none, or Word's Outer presets in its gallery's order. */
+const SHADOW_ACTIONS: readonly Action[] = (
+  [
+    { key: "none", label: "No Shadow", heading: "Shadow", shadow: null },
+    {
+      key: "bottomRight",
+      label: "Offset: Bottom Right",
+      heading: "Outer",
+      shadow: offset(2_700_000, "tl"),
+    },
+    { key: "bottom", label: "Offset: Bottom", heading: "Outer", shadow: offset(5_400_000, "t") },
+    {
+      key: "bottomLeft",
+      label: "Offset: Bottom Left",
+      heading: "Outer",
+      shadow: offset(8_100_000, "tr"),
+    },
+    { key: "right", label: "Offset: Right", heading: "Outer", shadow: offset(0, "l") },
+    {
+      key: "center",
+      label: "Offset: Center",
+      heading: "Outer",
+      shadow: { ...OUTER, blur: 63_500, align: "ctr", scaleX: 102_000, scaleY: 102_000 },
+    },
+    { key: "left", label: "Offset: Left", heading: "Outer", shadow: offset(10_800_000, "r") },
+    {
+      key: "topRight",
+      label: "Offset: Top Right",
+      heading: "Outer",
+      shadow: offset(18_900_000, "bl"),
+    },
+    { key: "top", label: "Offset: Top", heading: "Outer", shadow: offset(16_200_000) },
+    {
+      key: "topLeft",
+      label: "Offset: Top Left",
+      heading: "Outer",
+      shadow: offset(13_500_000, "br"),
+    },
+  ] as { key: string; label: string; heading: string; shadow: ShapeShadow | null }[]
+).map(
+  ({ key, label, heading, shadow }): Action => ({
+    key: `shadow-${key}`,
+    label,
+    heading,
+    checked: (state) => sameShadow(shadowOf(state), shadow),
+    command: (state, dispatch) => shapeSelected(state) && looks({ shadow })(state, dispatch),
+  }),
+);
+
 /** Whether a floating picture or text box is selected and can change. */
 const floatingObjectSelected = (state: EditorState) =>
   objectLayoutEnabled(state) && !!selectedObject(state)?.node.attrs.float;
@@ -1820,6 +1933,34 @@ function distributeRowsActions(body: Editor): readonly Action[] {
         return distributeRows(heights)(state, dispatch);
       },
     },
+  ];
+}
+
+/**
+ * Table Layout ▸ AutoFit (36.4). Contents fits the columns to their text as the body's view
+ * measures it (42.11); without one (a nested table, headless) the grid stays as it is.
+ */
+function autoFitActions(body: Editor): readonly Action[] {
+  return [
+    {
+      key: "autoFitContents",
+      label: "AutoFit Contents",
+      command: (state, dispatch) => {
+        const $at =
+          state.selection instanceof CellSelection
+            ? state.selection.$anchor
+            : state.selection.$from;
+        let depth = $at.depth;
+        while (depth > 0 && $at.node(depth).type.name !== "table") depth--;
+        const widths =
+          dispatch && depth === 1 && state.doc === body.state.doc
+            ? body.storyView?.fitColumns?.($at.before(depth))
+            : null;
+        return autoFitTable("contents", widths)(state, dispatch);
+      },
+    },
+    { key: "autoFitWindow", label: "AutoFit Window", command: autoFitTable("window") },
+    { key: "autoFitFixed", label: "Fixed Column Width", command: autoFitTable("fixed") },
   ];
 }
 
@@ -2633,11 +2774,7 @@ const RIBBON_ITEMS: readonly Item[] = [
     label: "AutoFit",
     text: "AutoFit",
     enabled: canFormatTable,
-    actions: [
-      { key: "autoFitContents", label: "AutoFit Contents", command: autoFitTable("contents") },
-      { key: "autoFitWindow", label: "AutoFit Window", command: autoFitTable("window") },
-      { key: "autoFitFixed", label: "Fixed Column Width", command: autoFitTable("fixed") },
-    ],
+    actions: autoFitActions,
   },
   bodyEntry(textBoxActions, "textBox", {
     key: "textBox",
@@ -2729,6 +2866,14 @@ const RIBBON_ITEMS: readonly Item[] = [
     },
   },
   {
+    key: "shapeGradient",
+    label: "Gradient",
+    text: "Gradient",
+    // A shape's (a text box's fill is a color).
+    enabled: (state) => shapeSelected(state) && !lineSelected(state),
+    actions: GRADIENT_ACTIONS,
+  },
+  {
     key: "shapeOutline",
     label: "Shape outline",
     text: "Shape Outline",
@@ -2764,6 +2909,13 @@ const RIBBON_ITEMS: readonly Item[] = [
     text: "Arrows",
     enabled: (state) => lineSelected(state) && !!outlineOf(state),
     actions: ARROW_ACTIONS,
+  },
+  {
+    key: "shapeEffects",
+    label: "Shape effects",
+    text: "Shape Effects",
+    enabled: shapeSelected,
+    actions: SHADOW_ACTIONS,
   },
   {
     key: "wrapText",
@@ -3337,10 +3489,12 @@ export type ToolbarItemName =
   | "shapes"
   | "shapeStyles"
   | "shapeFill"
+  | "shapeGradient"
   | "shapeOutline"
   | "outlineWeight"
   | "outlineDashes"
   | "outlineArrows"
+  | "shapeEffects"
   | "footnote"
   | "endnote"
   | "goToNote"
@@ -3848,10 +4002,12 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
           "Shape Styles",
           large(t.shapeStyles),
           t.shapeFill,
+          t.shapeGradient,
           t.shapeOutline,
           t.outlineWeight,
           t.outlineDashes,
           t.outlineArrows,
+          t.shapeEffects,
         ),
         group(
           "Arrange",
@@ -6886,19 +7042,35 @@ function ActionMenu({
               />
             );
           }
-          return action.checked ? (
+          // A part's heading (Light Variations) over its first entry; each entry's name says it.
+          const heading = action.heading && t(action.heading as ToolbarMessage);
+          const named = heading
+            ? { "aria-label": `${t(action.label as ToolbarMessage)}, ${heading}` }
+            : {};
+          const button = action.checked ? (
             <button
               key={action.key}
               {...props}
+              {...named}
               role="menuitemcheckbox"
               aria-checked={action.checked(state, editor)}
             >
               {t(action.label as ToolbarMessage)}
             </button>
           ) : (
-            <button key={action.key} {...props} role="menuitem">
+            <button key={action.key} {...props} {...named} role="menuitem">
               {t(action.label as ToolbarMessage)}
             </button>
+          );
+          return heading && part[j - 1]?.heading !== action.heading ? (
+            <Fragment key={action.key}>
+              <div className="foli-menu-heading" aria-hidden="true">
+                {heading}
+              </div>
+              {button}
+            </Fragment>
+          ) : (
+            button
           );
         });
         return cells && !p ? (

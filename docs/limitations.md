@@ -244,9 +244,13 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   the application's). The Border Painter paints with a mouse press near a cell's edge (not by
   touch, not by dragging along edges), in the body's tables, not in a header's, footer's, note's
   or text box's. Cell spacing is drawn as none.
-- AutoFit Contents (36.4) writes what Word writes for it (no preferred widths, an autofit
-  layout), but Foli's pages keep the columns' widths: Word fits them to their text when it opens
-  the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
+- AutoFit Contents (36.4, 42.11) fits the columns to their text as the browsers' automatic
+  table layout measures it (close to Word's; a column that wraps or a table at the text width may
+  differ by a few points), once: they do not follow
+  later typing until it is run again (Word refits an autofit table as its text changes). A word
+  wider than the page breaks anywhere, where Word breaks it at the cell's edge. The columns of a
+  nested table, of a table in a header, footer, note or text box, and of any table without a
+  view (`autoFitTable("contents")` alone) are not fitted: Word fits them when it opens the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
   corner handle scales the rows drawn on its page only. Row borders and the corner are dragged
   with a mouse, not by touch or from the keyboard (Table Properties sets the same), on top-level
   tables of the body; Distribute Rows measures those, and a table in a header, footer, note or
@@ -349,8 +353,17 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   The agent reads a box's paragraph without the box's text.
 - Shapes (Phase 34, ADR-0017) are read from Word's DrawingML (`wps:wsp`) with their geometry,
   turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as plain colors and
-  widths. Effects (shadows, glow, soft edges, reflections, 3-D) are kept in the file, not drawn;
-  a custom dash is drawn solid (and kept in the file while the line's dash is not changed).
+  widths. A shape's outer shadow (42.12: `a:outerShdw` in its own `a:effectLst`, or without one
+  its style's, `a:effectRef` into the theme's effect styles; its color an RGB, black, white,
+  system or plain theme color at any opacity) is drawn, sized and offset as Word's, not turned
+  with the shape whatever its `rotWithShape` says; a skewed (perspective) shadow, a shadow color
+  with a tint or shade, and the other effects (inner and preset shadows, glow, soft edges,
+  reflections, 3-D) are kept in the file, not drawn. A shadow written by Foli is an RGB color
+  with its opacity, not the file's theme or preset color; the effects around it stay. No Shadow
+  over a style's writes an empty `a:effectLst` (Word also keeps the shadow hidden in an
+  extension; Foli does not). A document saved before 42.12 has its shapes' own shadows read
+  from what it kept, not its styles' (core has no theme effect styles): those stay in the file
+  and are not drawn until the `.docx` is imported again. A custom dash is drawn solid (and kept in the file while the line's dash is not changed).
   Colors are read without their transparency, saturation or hue changes (`alpha`, `satMod`,
   `hueMod`): a semi-transparent fill is drawn opaque, the Office theme's gradients slightly off.
   A line that came from the theme's style, once changed, is written without the theme's corner
@@ -374,9 +387,16 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   (Word records none of them). Adjustment handles have no keyboard way; turning has the Layout
   dialog's Size tab. Shape Format (34.5) offers Word's first two rows of shape styles (Colored
   Outline, Colored Fill) for the theme's dark color and six accents, plain fill and outline colors,
-  Word's line weights and dashes, and arrows for lines; gradients, pictures, textures, patterns,
-  effects (shadow, glow, 3-D), WordArt styles and the Format Shape pane are not offered (a
-  file's gradient is kept until another fill is chosen). A style's text color is written into
+  Word's line weights and dashes, arrows for lines, and (42.12) Shape Fill ▸ Gradient's No
+  Gradient and its light and dark variations of the shape's color (the eight linear directions
+  and From Center, Word's stops written as RGB, not as tints of a theme color, a linear one
+  scaled with the shape as Word's) and Shape Effects ▸
+  Shadow's No Shadow and nine Outer presets. A gradient's other presets, More Gradients, pictures,
+  textures, patterns, the Inner and Perspective shadows, Shadow Options, the other effects (glow,
+  soft edges, reflection, bevel, 3-D rotation), WordArt styles and the Format Shape pane are not
+  offered (a file's gradient is kept until another fill is chosen). The gradient's light and dark
+  variations are taken from the shape's fill, which for a gradient read from a file is its first
+  stop. A text box takes no gradient or shadow from the ribbon. A style's text color is written into
   the shape's style (`a:fontRef`) as a plain color, the theme link lost; a shape without text
   reads none, so a style chosen for it writes its color at each save.
   Insert ▸ Shapes (34.3) offers the shapes Foli draws (Word's
@@ -938,9 +958,9 @@ Details in the [package README](../packages/docx/README.md).
   show), nor on a comment-only toolbar.
 - Paragraphs with different special indents (first line on one, hanging on another, or the same
   kind by different amounts) show Special blank: pick First line or Hanging to set By for all.
-- The Font dialog has no Scale box (the model has no `w:w`), no Position yet (raised or lowered
-  by points: `w:position` is modeled, read, written and drawn since 42.3, set by
-  `setRunPosition`; the box is task 42.6), no kerning and no OpenType features; Font color and Underline color
+- The Font dialog has no Scale box (the model has no `w:w`), no kerning and no OpenType
+  features; its preview shows a raised or lowered position by moving the sample, not against a
+  baseline as Word's does. Font color and Underline color
   list Automatic, the theme's colors and Word's standard ones (no shades, no custom picker:
   the toolbar's color menu has those). With no text selected (empty paragraphs only), the
   dialog shows the paragraph's formatting but OK changes nothing: Word would format the
@@ -1142,5 +1162,30 @@ Details in the [package README](../packages/docx/README.md).
   never saved shows Saved in the status bar (nothing to save). A collab peer's change makes it
   dirty.
 - The try page keeps documents in the browser only (IndexedDB), ten files and twenty versions
-  each; comparing a version with the document as tracked changes is not there (no document
-  compare in Foli yet).
+  each. Its Compare with current makes the comparison the document (the document as it was kept
+  as a version), as Word opens a new one; there is no ribbon Compare (Word's asks for two
+  files) and no side-by-side panes of the original and revised.
+- Compare (`compareDocuments`, 42.13) compares the body only: the result's headers, footers,
+  notes, comments, styles, numbering and section setups are the revised document's, unmarked.
+  Word's options are fixed at its defaults (word level, formatting on); moves are a deletion
+  and an insertion; a table's, row's or cell's properties, a section break and the paragraph
+  mark's own formatting are not compared, so Reject All does not bring back the original's
+  section breaks, paragraph mark formatting or table, row and cell properties. A table whose
+  number of columns changed is deleted and inserted whole, with a paragraph between them (Word's
+  tables cannot touch) that accepting and rejecting remove. Deleted content keeps the original's
+  style ids, read in the revised document's definitions, and its list numbering where the
+  revised document has that list (else it is shown unnumbered); its bookmarks, comment anchors
+  and content controls (inline and around blocks) are dropped (not restored by Reject All;
+  Word keeps a control whose content it accepts away). The original's notes,
+  text boxes and pictures it refers to are kept under keys of their own when the revised
+  document uses the same key; such a picture's bytes are asked for on export
+  (`ExportOptions.resource`), the revised package not holding them. A picture is compared by its
+  key and properties, not its bytes. Blocks Foli keeps verbatim (an opaque or foreign block)
+  cannot be recorded as changed: one only in the original is left out, unmarked, one only in
+  the revised is kept, unmarked. A formatting change is recorded where the run's properties
+  differ, even when the text looks the same (Word compares the formatting shown). Accepting all
+  where a content control showing its placeholder was inserted whole shows the placeholder again
+  with its own formatting. A content control only in the revised document has its content
+  marked inserted, but Word keeps the control itself when rejecting (it records no control's
+  insertion): Word's Reject All leaves it empty, showing its placeholder. Beyond the bounds,
+  large changed regions show as deleted and inserted whole rather than word by word.

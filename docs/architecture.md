@@ -588,6 +588,11 @@ Accepting and rejecting (9.4, `state/review.ts`) work on the list `trackedChange
 changes first, then removals and joins from the end of the document, so earlier positions stay.
 They carry the `untracked` meta, so tracking leaves them as they are.
 
+Compare (42.13, `state/compare.ts`) is no transaction: it accepts both documents' changes in
+editors of their own, diffs the bodies (blocks, then a changed paragraph's words, a table's rows
+and cells) and builds the revised body with the differences as the marks and paragraph and row
+revisions tracking records, then validates the result (`parseDocument`).
+
 Comments (9.6, `state/comments.ts`) are anchors in the text (`commentStart`, `commentEnd`, then
 `commentReference`, as Word writes them) and `CommentStep`s for their content, in untracked
 transactions that are undo steps of their own (`closeHistory` now keeps what follows from

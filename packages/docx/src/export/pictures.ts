@@ -149,6 +149,11 @@ export class Media {
   #nextId: number;
   /** Whether story `id` is as the original package has it (set by the export). */
   unchangedStory: (id: string) => boolean = () => false;
+  /**
+   * Saved before schema 17 (42.12): a shape's style's shadow (`a:effectRef`), which core cannot
+   * read without the theme's effect styles, is not in the model, and is not taken off.
+   */
+  styleShadowsUnread = false;
   /** The next VML shape number (`_x0000_s<n>`) above every one the output holds. */
   #nextShape = 2049;
 

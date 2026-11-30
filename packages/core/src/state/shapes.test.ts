@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { NodeJSON } from "../model/index.js";
-import { createDocument, type FoliDocument, parseDocument } from "../v3/document.js";
+import { createDocument, type FoliDocument, outerShadowOf, parseDocument } from "../v3/document.js";
 import { createEditor } from "./editor.js";
 import { undo } from "./history.js";
 import { moveObject, selectedObject, setObjectSize } from "./layout.js";
 import { NodeSelection, Selection, TextSelection } from "./selection.js";
-import { addShapeText, insertShape, setShapeAdjust, setShapeLook } from "./shapes.js";
+import {
+  addShapeText,
+  gradientVariation,
+  insertShape,
+  setShapeAdjust,
+  setShapeLook,
+} from "./shapes.js";
 import { StoryStep, wordContext } from "./word.js";
 import { copiedDefinitions, fitPaste } from "./wordclip.js";
 
@@ -325,5 +331,119 @@ describe("shapes (schema 11)", () => {
     });
     expect(boxed.run(setShapeLook(1, { outline: { color: "0000FF", dash: "dash" } }))).toBe(true);
     expect(boxed.state.doc.nodeAt(1)?.attrs.outline).toEqual({ color: "0000FF", width: 9525 });
+  });
+
+  it("sets a shape's gradient and shadow, one undo step each (42.12)", () => {
+    const editor = createEditor({ document: shaped() });
+    const pos = 1 + "Before ".length;
+    const attrs = () => editor.state.doc.nodeAt(pos)?.attrs as Record<string, unknown>;
+    const gradient = gradientVariation("4472C4", "light", 5_400_000);
+    expect(editor.run(setShapeLook(pos, { gradient }))).toBe(true);
+    expect(attrs()).toMatchObject({ fill: "4472C4", gradient });
+    const shadow = {
+      color: "000000",
+      alpha: 40_000,
+      blur: 50_800,
+      distance: 38_100,
+      direction: 2_700_000,
+      align: "tl",
+    };
+    expect(editor.run(setShapeLook(pos, { shadow }))).toBe(true);
+    expect(attrs().shadow).toEqual(shadow);
+    // A shadow is of schema 17.
+    expect(editor.getDocument().schemaVersion).toBe(17);
+    editor.run(undo);
+    expect(attrs()).toMatchObject({ gradient, shadow: null });
+    editor.run(undo);
+    expect(attrs()).toMatchObject({ fill: "4472C4", gradient: null });
+    // No Gradient: the color alone; a bad shadow is refused.
+    editor.run(setShapeLook(pos, { gradient }));
+    expect(editor.run(setShapeLook(pos, { gradient: null }))).toBe(true);
+    expect(attrs().gradient).toBe(null);
+    expect(setShapeLook(pos, { shadow: { color: "black" } })(editor.state)).toBe(false);
+  });
+
+  it("makes Word's light and dark gradient variations of a color", () => {
+    // Tints in linear light: black's 66% is 9E9E9E; a gray's full shade is itself.
+    expect(gradientVariation("000000", "light", 0).stops[0]).toEqual({
+      position: 0,
+      color: "9E9E9E",
+    });
+    expect(gradientVariation("808080", "dark", 0).stops[2]).toEqual({
+      position: 100_000,
+      color: "808080",
+    });
+    const light = gradientVariation("156082", "light", null);
+    expect(light.path).toBe("circle");
+    expect(light.angle).toBeUndefined();
+    // A linear one is scaled with the shape, as Word's gallery writes it (`a:lin scaled="1"`).
+    expect(gradientVariation("156082", "dark", 2_700_000)).toMatchObject({
+      angle: 2_700_000,
+      scaled: true,
+    });
+    const brightness = (hex: string) =>
+      [0, 2, 4].reduce((sum, i) => sum + Number.parseInt(hex.slice(i, i + 2), 16), 0);
+    const [a, b, c] = light.stops.map((s) => brightness(s.color)) as [number, number, number];
+    expect(a < b && b < c).toBe(true);
+    const [d, e, f] = gradientVariation("156082", "dark", 0).stops.map((s) =>
+      brightness(s.color),
+    ) as [number, number, number];
+    expect(d < e && e < f).toBe(true);
+  });
+
+  it("checks a shape's shadow and needs schema 17 for it, adopting a kept one (42.12)", () => {
+    const outer =
+      '<a:effectLst><a:outerShdw blurRad="50800" dist="38100" dir="2700000" algn="tl">' +
+      '<a:prstClr val="black"><a:alpha val="40000"/></a:prstClr></a:outerShdw></a:effectLst>';
+    const ext = `<w:drawing><wps:wsp><wps:spPr><a:prstGeom prst="rect"/>${outer}</wps:spPr></wps:wsp></w:drawing>`;
+    const doc = (attrs: Record<string, unknown>, schemaVersion: number) => ({
+      ...createDocument({
+        type: "doc",
+        content: [{ type: "paragraph", content: [shape(attrs)] }],
+      }),
+      schemaVersion,
+    });
+    const shadow = {
+      color: "000000",
+      alpha: 40_000,
+      blur: 50_800,
+      distance: 38_100,
+      direction: 2_700_000,
+      align: "tl",
+    };
+    expect(parseDocument(doc({ shadow }, 17)).schemaVersion).toBe(17);
+    expect(() => parseDocument(doc({ shadow }, 16))).toThrow(/a shape's shadow or a scaled/);
+    // So is a gradient scaled with its shape.
+    const scaled = gradientVariation("156082", "light", 0);
+    expect(parseDocument(doc({ gradient: scaled }, 17)).schemaVersion).toBe(17);
+    expect(() => parseDocument(doc({ gradient: scaled }, 16))).toThrow(/scaled gradient is of/);
+    expect(() => parseDocument(doc({ shadow: { ...shadow, align: "middle" } }, 17))).toThrow(
+      /align/,
+    );
+    // A schema 16 document's kept shadow is read: written back as it was, drawn.
+    const adopted = parseDocument(doc({ ext }, 16));
+    expect(adopted.schemaVersion).toBe(17);
+    const node = adopted.content.content?.[0]?.content?.[0];
+    expect(node?.attrs?.shadow).toEqual(shadow);
+    // Taken off, it stays off: saved as schema 17, not read from the kept XML again.
+    const editor = createEditor({ document: adopted });
+    expect(editor.run(setShapeLook(1, { shadow: null }))).toBe(true);
+    const saved = editor.getDocument();
+    expect(saved.schemaVersion).toBe(17);
+    expect(parseDocument(saved).content.content?.[0]?.content?.[0]?.attrs?.shadow).toBeUndefined();
+    // One Foli does not draw (skewed, a tint) stays kept, not read.
+    for (const kept of [
+      outer.replace('algn="tl"', 'algn="tl" kx="-800400"'),
+      outer.replace("<a:alpha", '<a:lumMod val="50000"/><a:alpha'),
+    ])
+      expect(outerShadowOf(`<wps:spPr>${kept}</wps:spPr>`)).toBeUndefined();
+    // Word's Offset: Center (scaled, centered, no distance); a theme color.
+    expect(
+      outerShadowOf(
+        '<wps:spPr><a:effectLst><a:outerShdw blurRad="63500" sx="102000" sy="102000" algn="ctr">' +
+          '<a:schemeClr val="tx1"/></a:outerShdw></a:effectLst></wps:spPr>',
+        { dk1: "112233" },
+      ),
+    ).toEqual({ color: "112233", blur: 63_500, align: "ctr", scaleX: 102_000, scaleY: 102_000 });
   });
 });

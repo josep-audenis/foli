@@ -600,9 +600,13 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  // Word's files say 17 by their settings: the kept XML is not scanned for them.
   if (hasV17(doc) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 17;
+  const kept = keptVersion(doc);
+  if (kept === 17) return 17;
   if (trees.some((tree) => laterNode(tree, 15))) return 16;
-  if (hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 15;
+  if (kept === 15 || hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined))
+    return 15;
   if (doc.properties !== undefined) return 14;
   if (hasThemeTints(doc)) return 13;
   if (trees.some((tree) => laterNode(tree, 11))) return 12;
@@ -613,6 +617,7 @@ export function schemaVersionOf(
   )
     return 10;
   if (
+    kept === 9 ||
     doc.settings?.background !== undefined ||
     V9_SECTION_KEYS.some((key) => inSection(doc.section, key)) ||
     suppressesLineNumbers(doc) ||
@@ -717,7 +722,7 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     if (version < 17 && hasV17(input))
       fail(
         "content or envelope",
-        `Don't hyphenate, a run's position or a paragraph mark's move is of schema 17 (the document says schema ${version})`,
+        `Don't hyphenate, a run's position, a paragraph mark's move, a shape's shadow or a scaled gradient is of schema 17 (the document says schema ${version})`,
       );
     const v17 =
       version < 17 ? V17_SETTINGS.find((k) => doc.settings?.[k] !== undefined) : undefined;
@@ -1062,6 +1067,55 @@ const V15_SETTINGS = ["hideSpellingErrors", "autoHyphenation"] as const;
 /** The settings schema 17 added (ADR-0023). */
 const V17_SETTINGS = ["defaultTabStop", "mirrorMargins"] as const;
 
+/** What schema 17 (ADR-0023), 15 (ADR-0021) and 9 (Phase 32) adopt from kept XML. */
+const KEPT_17 = /<(?:[\w.-]+:)?(?:position|suppressAutoHyphens|outerShdw)\b/;
+const KEPT_15 = /<(?:[\w.-]+:)?(?:lang|noProof)\b/;
+const KEPT_9 = /<(?:[\w.-]+:)?(?:pgBorders|lnNumType|suppressLineNumbers)\b/;
+
+const SHADOW = /<(?:[\w.-]+:)?outerShdw\b/;
+
+/**
+ * The schema whose adoption reads what `json`'s kept XML holds: 17, 15, 9, or 0. Only the XML
+ * the adoptions read: a paragraph's and a run's (`runExt`), a section's, and the `ext` of what
+ * is not a node (styles, the defaults, list levels, a table style's conditions); a shape's for
+ * its shadow. A document is saved with it at least, so a value adopted and then taken off is not
+ * adopted again from the XML it was read from (42.12).
+ */
+function keptVersion(json: unknown): 0 | 9 | 15 | 17 {
+  let found: 0 | 9 | 15 = 0;
+  const stack: unknown[] = [json];
+  while (stack.length) {
+    const value = stack.pop();
+    if (Array.isArray(value)) {
+      for (const v of value) stack.push(v);
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    const node = typeof value.type === "string" && isRecord(value.attrs) ? value.attrs : undefined;
+    let xml: unknown;
+    if (!node) xml = value.ext;
+    else if (value.type === "paragraph") xml = node.ext;
+    else if (value.type === "runExt") xml = node.xml;
+    else if (value.type === "shape" && typeof node.ext === "string" && SHADOW.test(node.ext))
+      return 17;
+    if (typeof xml === "string") {
+      if (KEPT_17.test(xml)) return 17;
+      if (KEPT_15.test(xml)) found = 15;
+      else if (!found && KEPT_9.test(xml)) found = 9;
+    }
+    // A node's attributes (a paragraph's section, a change's previous properties), not its `ext`.
+    const children = node
+      ? [
+          ...Object.entries(node).flatMap(([k, v]) => (k === "ext" ? [] : [v])),
+          value.content,
+          value.marks,
+        ]
+      : Object.values(value);
+    for (const v of children) if (v && typeof v === "object") stack.push(v);
+  }
+  return found;
+}
+
 /** Whether `json` (a document, or part of one) holds what schema 17 added to content (ADR-0023, 42.9). */
 function hasV17(json: unknown): boolean {
   const stack: unknown[] = [json];
@@ -1074,6 +1128,10 @@ function hasV17(json: unknown): boolean {
     if (!isRecord(value)) continue;
     if (value.suppressAutoHyphens != null || (value.type === "position" && isRecord(value.attrs)))
       return true;
+    // A shape's shadow (42.12).
+    if (value.type === "shape" && isRecord(value.attrs) && value.attrs.shadow != null) return true;
+    // A gradient scaled with its shape (42.12), a shape's or a SmartArt drawing's.
+    if (isRecord(value.gradient) && value.gradient.scaled != null) return true;
     // A paragraph mark's tracked move (42.9).
     const revision = value.type === "paragraph" && isRecord(value.attrs) && value.attrs.revision;
     if (
@@ -1111,12 +1169,92 @@ const firstParagraphProperties = (xml: string) =>
     withoutChange(withoutChange(xml, "pPrChange"), "rPrChange"),
   )?.[0];
 
+/** Scheme names a shape uses for the theme's slots (Word's default color mapping). */
+const MAPPED_SLOTS: Record<string, string> = { bg1: "lt1", tx1: "dk1", bg2: "lt2", tx2: "dk2" };
+const ALIGNS = new Set(["tl", "t", "tr", "l", "ctr", "r", "bl", "b", "br"]);
+
 /**
- * A document of schema 16 or earlier with the Don't hyphenate and run positions its kept XML says
- * (ADR-0023): an earlier release kept `w:suppressAutoHyphens` and `w:position` verbatim in a
- * paragraph's, a run's, a style's, a level's or the defaults' properties (and their tracked
- * changes') without modeling them. Adopted, export writes them as they were instead of reading
- * their absence as removed. (The settings never were in a document: left out, the file's stay.)
+ * The outer shadow (`a:effectLst/a:outerShdw`) shape properties `spPr` (a `wps:spPr`'s XML) give
+ * the shape (42.12), as the `shape` node's `shadow`: its color an RGB, preset (black, white),
+ * system or theme color (`colors`, the theme's) with only an `a:alpha`. Undefined for none, or for
+ * one Foli does not draw (skewed, another color, in an `a:effectDag`): it stays in the kept XML.
+ */
+export function outerShadowOf(
+  spPr: string,
+  colors: Readonly<Record<string, string>> = {},
+): Record<string, unknown> | undefined {
+  // Not an extension's (Word keeps a hidden shadow in `a14:hiddenEffects`).
+  const own = spPr.replace(
+    /<(?:[\w.-]+:)?extLst\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:[\w.-]+:)?extLst>)/g,
+    "",
+  );
+  const list = /<(?:[\w.-]+:)?effectLst\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?effectLst>)/.exec(
+    own,
+  )?.[1];
+  const found = list
+    ? /<(?:[\w.-]+:)?outerShdw\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?outerShdw>)/.exec(list)
+    : null;
+  if (!found) return undefined;
+  const a = xmlAttributes(found[1] ?? "");
+  const colorEl =
+    /^\s*<(?:[\w.-]+:)?(srgbClr|prstClr|sysClr|schemeClr)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?\1>)\s*$/.exec(
+      found[2] ?? "",
+    );
+  if (!colorEl) return undefined;
+  const c = xmlAttributes(colorEl[2] ?? "");
+  const hex =
+    colorEl[1] === "srgbClr"
+      ? c.val
+      : colorEl[1] === "prstClr"
+        ? ({ black: "000000", white: "FFFFFF" } as Record<string, string>)[c.val ?? ""]
+        : colorEl[1] === "sysClr"
+          ? c.lastClr
+          : colors[MAPPED_SLOTS[c.val ?? ""] ?? c.val ?? ""];
+  if (!hex || !/^[0-9A-Fa-f]{6}$/.test(hex)) return undefined;
+  // Its modifiers: an opacity only (a tint or a shade is not drawn).
+  let alpha: number | undefined;
+  for (const m of (colorEl[3] ?? "").matchAll(/<(?:[\w.-]+:)?([\w.-]+)\b([^>]*?)\/?>/g)) {
+    if (m[1] !== "alpha") return undefined;
+    alpha = Number(xmlAttributes(m[2] ?? "").val);
+  }
+  const number = (value: string | undefined, min: number, max: number) => {
+    if (value === undefined) return undefined;
+    const n = Number(value);
+    return /^-?\d+$/.test(value) && n >= min && n <= max ? n : Number.NaN;
+  };
+  // A skewed shadow (a perspective's) is drawn as it is not.
+  if ((a.kx && a.kx !== "0") || (a.ky && a.ky !== "0")) return undefined;
+  const shadow: Record<string, unknown> = {
+    color: hex.toUpperCase(),
+    alpha,
+    blur: number(a.blurRad, 0, 2_147_483_647),
+    distance: number(a.dist, 0, 2_147_483_647),
+    direction: number(a.dir, 0, 21_599_999),
+    align: a.algn,
+    scaleX: number(a.sx, -10_000_000, 10_000_000),
+    scaleY: number(a.sy, -10_000_000, 10_000_000),
+  };
+  if (shadow.scaleX === 100_000) shadow.scaleX = undefined;
+  if (shadow.scaleY === 100_000) shadow.scaleY = undefined;
+  if (shadow.align === "b") shadow.align = undefined;
+  if (shadow.alpha === 100_000) shadow.alpha = undefined;
+  for (const [key, value] of Object.entries(shadow)) {
+    if (value === undefined) delete shadow[key];
+    else if (typeof value === "number" && !Number.isInteger(value)) return undefined;
+  }
+  if (shadow.align !== undefined && !ALIGNS.has(String(shadow.align))) return undefined;
+  if (typeof shadow.alpha === "number" && (shadow.alpha < 0 || shadow.alpha > 100_000))
+    return undefined;
+  return shadow;
+}
+
+/**
+ * A document of schema 16 or earlier with the Don't hyphenate, run positions and shape shadows its
+ * kept XML says (ADR-0023): an earlier release kept `w:suppressAutoHyphens` and `w:position`
+ * verbatim in a paragraph's, a run's, a style's, a level's or the defaults' properties (and their
+ * tracked changes'), and a shape's `a:outerShdw` in its `ext`, without modeling them. Adopted,
+ * export writes them as they were instead of reading their absence as removed. (The settings
+ * never were in a document: left out, the file's stay.)
  */
 function adoptKept17(doc: FoliDocument): void {
   const paragraph = (properties: Record<string, unknown>, pPr: string | undefined) => {
@@ -1148,6 +1286,14 @@ function adoptKept17(doc: FoliDocument): void {
       )?.[0];
       const previous = isRecord(attrs.formatChange) ? attrs.formatChange.previous : undefined;
       if (change && isRecord(previous)) paragraph(previous, change.replace(/^<[^>]*>/, ""));
+    }
+    // A shape's own outer shadow (42.12), as `@folijs/docx` reads it now.
+    if (attrs && node.type === "shape" && typeof attrs.ext === "string" && attrs.shadow == null) {
+      const spPr = /<(?:[\w.-]+:)?spPr\b[^>]*?(?:\/>|>[\s\S]*?<\/(?:[\w.-]+:)?spPr>)/.exec(
+        attrs.ext,
+      )?.[0];
+      const shadow = spPr ? outerShadowOf(spPr, doc.theme?.colors) : undefined;
+      if (shadow) attrs.shadow = shadow;
     }
     if (Array.isArray(node.content)) for (const child of node.content) visit(child);
   };

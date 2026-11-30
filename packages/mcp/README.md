@@ -80,6 +80,8 @@ with a handle (`[b7]`), and edits by handle:
 What the tools return, the read format and what each operation refuses are `@folijs/agent`'s:
 see [its README](../agent/README.md). The server tells the model the format in its
 instructions and in each tool's description; no system prompt is needed.
+Which change a person makes in Foli's UI each tool makes, and which are still to come:
+[agent parity](https://github.com/josep-audenis/foli/blob/main/docs/guides/agent-parity.md).
 
 ## What it does to your files
 

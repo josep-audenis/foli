@@ -833,6 +833,15 @@ export declare class EditorView {
      * Distribute Rows measures them); a row on no page drawn now is left out.
      */
     private rowHeights;
+    /**
+     * The columns of the top-level table at `pos` fitted to their content (42.11, Word's AutoFit
+     * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
+     * table layout with no widths (each column between its widest word and its text unwrapped,
+     * cell margins included, within the text width: Word's algorithm, near enough), then read as
+     * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
+     * breaks them and the table takes the text width. Null when it is not drawn.
+     */
+    private fitColumns;
     /** The pointer over a table border or its corner shows that it can be dragged. */
     private onMouseMove;
     /**
@@ -1314,7 +1323,8 @@ export {};
 // word/shapes.d.ts
 /**
  * Shapes drawn (Phase 34, ADR-0017): a `shape` node's geometry as SVG paths in its box, filled
- * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says.
+ * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says, with
+ * its outer shadow (42.12).
  * The box itself (size, turn, text) is `shapeElement`'s (`blocks.ts`).
  */
 /** A group of Word's Shapes gallery: its name and its shapes (DrawingML preset, Word's name). */

@@ -267,6 +267,13 @@
   font-size: 0.85em;
 }
 
+/* A part of a menu (Shape Fill ▸ Gradient's Light Variations, 42.12): Word's gray heading. */
+.foli-menu-heading {
+  padding: 4px 6px 2px;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
 .foli-menu-cell.foli-table-square {
   width: 18px;
   height: 18px;
