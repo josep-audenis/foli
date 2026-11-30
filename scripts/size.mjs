@@ -246,12 +246,13 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * border, watermark, settings and document property commands, with room for Phase 43's other
  * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.
  * View raised in 42.4 (179.8 kB; 182.0 allowed): tab stops laid out on the pages
- * (`word/tabs.ts`).
+ * (`word/tabs.ts`). View, React and pdf's renderer raised again with main merged into 42.4
+ * (181.9, 328.6 and 133.2 kB; 184.0, 330.0 and 134.0 allowed): both together.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
-  { name: "@folijs/view", entry: dist("view"), budget: 186_368 },
-  { name: "@folijs/react", entry: dist("react"), budget: 333_824 },
+  { name: "@folijs/view", entry: dist("view"), budget: 188_416 },
+  { name: "@folijs/react", entry: dist("react"), budget: 337_920 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
@@ -270,7 +271,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 135_168,
+    budget: 137_216,
   },
 ];
 
