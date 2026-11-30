@@ -83,11 +83,13 @@ const KEPT_MOVE = /move(From|To)RangeStart\b[^>]*?\bname="([^"]*)"/g;
 /**
  * A tracked move Foli recorded (the outline's Move Up and Down: marks and paragraph marks named,
  * no range read from a file) given Word's ranges: `w:moveFromRangeStart` (its name, author and
- * date) before the first moved paragraph's content, `w:moveFromRangeEnd` after the last's; the
- * same for `w:moveTo`. A move read from a file keeps the ranges it was read with.
+ * date) inside the first moved paragraph, before its content; `w:moveFromRangeEnd` after the
+ * last one, between blocks, as Word writes them (inside the paragraph, Word reads its mark as
+ * deleted rather than moved); the same for `w:moveTo`. A move read from a file keeps the ranges
+ * it was read with.
  */
 function balanceMoves(
-  tree: readonly NodeJSON[],
+  tree: NodeJSON[],
   paragraphs: readonly NodeJSON[],
   nextId: () => number,
 ): void {
@@ -125,18 +127,34 @@ function balanceMoves(
     });
     first.content = [{ type: "opaqueInline", attrs: { xml: start } }, ...(first.content ?? [])];
     const end = el(`w:move${side}RangeEnd`, { "w:id": id });
-    last.content = [...(last.content ?? []), { type: "opaqueInline", attrs: { xml: end } }];
+    const at = tree.indexOf(last);
+    // shortcut: a paragraph in a table cell (no outline move ends there) ends its range inside.
+    if (at < 0)
+      last.content = [...(last.content ?? []), { type: "opaqueInline", attrs: { xml: end } }];
+    else {
+      const controls = last.attrs?.controls;
+      tree.splice(at + 1, 0, {
+        type: "opaqueBlock",
+        attrs: { xml: end, ...(controls ? { controls } : {}) },
+      });
+    }
   }
 }
 
-/** Above every id the document holds (its changes', comments', markers', kept XML's). */
-function idsAfter(doc: FoliDocument): () => number {
+/** The largest annotation id Word takes (`w:id`, a signed 32-bit number). */
+const MAX_ID = 2_147_483_647;
+
+/** Above every id the trees hold (their changes', comments', markers', kept XML's). */
+function idsAfter(trees: readonly (readonly NodeJSON[])[]): () => number {
   let max: number | undefined;
   return () => {
     if (max === undefined) {
       max = 0;
-      for (const [, a, b] of JSON.stringify(doc).matchAll(/"id":(\d+)|:id=\\"(\d+)\\"/g))
-        max = Math.max(max, Number(a ?? b));
+      for (const [, a, b] of JSON.stringify(trees).matchAll(/"id":(\d+)|:id=\\"(\d+)\\"/g)) {
+        const id = Number(a ?? b);
+        // Ids so large that none would follow (a random one) are not counted.
+        if (id < MAX_ID - 0xffff) max = Math.max(max, id);
+      }
     }
     return ++max;
   };
@@ -181,12 +199,12 @@ export function balanced(doc: FoliDocument, original?: DocxPackage): FoliDocumen
     ...doc.comments.map((c) => c.content),
     ...Object.values(doc.stories ?? {}).map((s) => s.content.content ?? []),
   ];
-  const nextId = idsAfter(doc);
+  const nextId = idsAfter(trees);
   for (const tree of trees) {
     const paragraphs = paragraphsOf(tree);
     if (packageWhole && !holdsVerbatimField(tree)) balanceFields(paragraphs);
     balanceControls(paragraphs);
-    balanceMoves(tree, paragraphs, nextId);
+    balanceMoves(tree as NodeJSON[], paragraphs, nextId);
   }
   return doc;
 }

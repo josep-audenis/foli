@@ -442,15 +442,13 @@ function markRunProperties(attrs: Json, original: Original, ns: Namespaces): str
       ? (paragraphProperties(original.element, reading(original), true).revision ?? {})
       : {};
   const generated = new Map<string, string>();
-  // A move's name is read from the content, not the mark: compared as moved or not.
-  const moved = (r: unknown) =>
+  // A move's name is read from the content, not the mark, and a document stored before marks
+  // held it has none: compared without it (an id is one change, moved or not).
+  const withoutMove = (r: unknown) =>
     Object.fromEntries(
-      Object.entries((r ?? {}) as Record<string, Json>).map(([k, v]) => [
-        k,
-        { ...v, move: v.move !== undefined },
-      ]),
+      Object.entries((r ?? {}) as Record<string, Json>).map(([k, { move: _, ...v }]) => [k, v]),
     );
-  const unchanged = same(moved(attrs.revision), moved(rereadRevision));
+  const unchanged = same(withoutMove(attrs.revision), withoutMove(rereadRevision));
   if (unchanged && rPr && original) {
     // As written, moves included.
     const sub = { element: rPr, source: original.source };

@@ -161,7 +161,17 @@ export function blocks(
       if (table) tables.set(table, node);
       out.push(table ?? opaqueOf(node, context));
     } else if (node.ns === W && DROPPED.has(node.local)) context.report.dropped(node.name);
-    else out.push(opaqueOf(node, context));
+    else {
+      // A move's range between blocks (Word ends one after the moved paragraphs) names it too.
+      const range = node.ns === W && /^move(From|To)Range(Start|End)$/.exec(node.local);
+      if (range) {
+        const side = range[1] === "From" ? "from" : "to";
+        if (range[2] === "Start")
+          context.moves.open(side, attr(node, "id") ?? "", attr(node, "name") ?? "move");
+        else context.moves.close(side, attr(node, "id") ?? "");
+      }
+      out.push(opaqueOf(node, context));
+    }
   }
   // Content does not end with a table (Word always puts a paragraph after one).
   const last = out.at(-1);

@@ -79,37 +79,49 @@ describe("the outline's tracked moves (42.9)", () => {
   const p = (text: string): NodeJSON => ({ type: "paragraph", content: [{ type: "text", text }] });
   /** Blocks without what is kept as read (the move ranges, the properties' XML). */
   const withoutVerbatim = (nodes: readonly NodeJSON[]): NodeJSON[] =>
-    nodes.map(({ content, attrs, ...rest }) => {
-      const { ext: _, ...own } = attrs ?? {};
-      const kept = withoutVerbatim((content ?? []).filter((c) => c.type !== "opaqueInline"));
-      return {
-        ...rest,
-        ...(Object.keys(own).length ? { attrs: own } : {}),
-        ...(kept.length ? { content: kept } : {}),
-      };
-    });
+    nodes
+      .filter((n) => !n.type.startsWith("opaque"))
+      .map(({ content, attrs, ...rest }) => {
+        const { ext: _, ...own } = attrs ?? {};
+        const kept = withoutVerbatim(content ?? []);
+        return {
+          ...rest,
+          ...(Object.keys(own).length ? { attrs: own } : {}),
+          ...(kept.length ? { content: kept } : {}),
+        };
+      });
   const summary = (doc: Parameters<typeof trackedChanges>[0]) =>
     trackedChanges(doc).map(({ kind, id, author, move }) => ({ kind, id, author, move }));
 
-  it("writes Word's moveFrom and moveTo with their ranges, and reads them back as they were", async () => {
-    const editor = createEditor({
-      document: createDocument({ type: "doc", content: [h("A"), p("a"), h("B"), p("b"), h("C")] }),
+  /** `text`'s heading (not one moved there) moved up while tracking. */
+  const moveUp = (editor: ReturnType<typeof createEditor>, text: string) => {
+    let at = 0;
+    editor.state.doc.forEach((node, offset) => {
+      if (!at && node.textContent === text && !node.attrs.revision) at = offset + 1;
+    });
+    editor.select(at);
+    return editor.run(moveOutlineItem(-1));
+  };
+  const tracking = (content: NodeJSON[]) =>
+    createEditor({
+      document: createDocument({ type: "doc", content }),
       author: "Me",
       trackChanges: true,
     });
-    let at = 0;
-    editor.state.doc.forEach((node, offset) => {
-      if (node.textContent === "B") at = offset + 1;
-    });
-    editor.select(at);
-    expect(editor.run(moveOutlineItem(-1))).toBe(true);
+  const xmlOf = async (bytes: Uint8Array) => (await readPackage(bytes)).text("/word/document.xml");
+
+  it("writes Word's moveFrom and moveTo with their ranges, and reads them back as they were", async () => {
+    const editor = tracking([h("A"), p("a"), h("B"), p("b"), h("C")]);
+    expect(moveUp(editor, "B")).toBe(true);
     const document = editor.getDocument();
     const bytes = await exportDocx(document);
     const xml = (await readPackage(bytes)).text("/word/document.xml");
     const name = /w:moveFromRangeStart [^>]*w:name="(move\d+)"/.exec(xml)?.[1];
     expect(name).toBeDefined();
-    // One range a side, under the move's name, around the moved paragraphs.
+    // One range a side, under the move's name: its start in the first paragraph, its end after
+    // the last one (Word reads a paragraph mark before the end as deleted, not moved).
     for (const side of ["From", "To"]) {
+      expect(xml).toMatch(new RegExp(`</w:p><w:move${side}RangeEnd w:id="\\d+"/><w:p>`));
       expect(xml.match(new RegExp(`<w:move${side}RangeStart `, "g"))).toHaveLength(1);
       expect(xml.match(new RegExp(`<w:move${side}RangeEnd `, "g"))).toHaveLength(1);
       expect(xml).toMatch(
@@ -136,5 +148,41 @@ describe("the outline's tracked moves (42.9)", () => {
     expect(reread.commands.acceptChange()).toBe(true);
     expect(trackedChanges(reread.state.doc)).toEqual([]);
     expect(paragraphs(reread.getDocument().content).map(textOf)).toEqual(["B", "b", "A", "a", "C"]);
+    // Its ranges went with it: a later move is written with ranges of its own, under a new name.
+    expect(JSON.stringify(reread.getDocument().content)).not.toMatch(/RangeStart|RangeEnd/);
+    reread.commands.setTrackChanges(true, "Me");
+    expect(moveUp(reread, "A")).toBe(true);
+    const later = await xmlOf(await exportDocx(reread.getDocument(), again.package));
+    expect(later.match(/<w:moveFromRangeStart /g)).toHaveLength(1);
+    expect(later).not.toContain(`w:name="${name}"`);
+  });
+
+  it("keeps a moved paragraph mark read from a file stored before marks named their move", async () => {
+    const editor = tracking([h("A"), p("a"), h("B"), p("b"), h("C")]);
+    moveUp(editor, "B");
+    const { document, package: pkg } = await importDocx(await exportDocx(editor.getDocument()));
+    // As schema 16 stored it: the paragraph marks' revisions without `move`.
+    const stored = JSON.parse(JSON.stringify(document), (key, value) =>
+      (key === "insertion" || key === "deletion") && value && typeof value === "object"
+        ? (({ move: _, ...rest }) => rest)(value)
+        : value,
+    );
+    const xml = await xmlOf(await exportDocx(stored, pkg));
+    expect(xml.match(/<w:rPr><w:moveFrom /g)).toHaveLength(2);
+    expect(xml.match(/<w:rPr><w:moveTo /g)).toHaveLength(2);
+    expect(xml).not.toMatch(/<w:(ins|del) /);
+  });
+
+  it("records a heading moved with a table under it as a deletion and an insertion", () => {
+    const cell = (text: string): NodeJSON => ({ type: "tableCell", content: [p(text)] });
+    const table: NodeJSON = {
+      type: "table",
+      content: [{ type: "tableRow", content: [cell("c")] }],
+    };
+    const editor = tracking([h("A"), p("a"), h("B"), table, p("b"), h("C")]);
+    expect(moveUp(editor, "B")).toBe(true);
+    const changes = trackedChanges(editor.state.doc);
+    expect(changes.some((c) => c.kind === "rowInsertion")).toBe(true);
+    expect(changes.every((c) => c.move === null)).toBe(true);
   });
 });

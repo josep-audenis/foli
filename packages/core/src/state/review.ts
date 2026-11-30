@@ -260,9 +260,10 @@ function changesIn(
 function resolve(
   state: EditorState,
   tr: Transaction,
-  changes: readonly Change[],
+  resolving: readonly Change[],
   accept: boolean,
 ): void {
+  const changes = dropMoveRanges(tr, resolving);
   const schema = tr.doc.type.schema;
   const removed: [number, number][] = [];
   const joins: { pos: number; keepFirst: boolean }[] = [];
@@ -473,6 +474,49 @@ function resolve(
   ].sort((a, b) => b.at - a.at);
   for (const op of ops) op.run();
   keepTablesApart(tr);
+}
+
+/** An attribute of a kept element's start tag, whatever its prefix. */
+const xmlAttr = (xml: string, name: string) =>
+  new RegExp(`^<[^>]*?\\s(?:\\w+:)?${name}="([^"]*)"`).exec(xml)?.[1];
+
+/**
+ * A move resolved whole: its ranges kept as read (`w:moveFromRangeStart`, `…End`, the same for
+ * `w:moveTo`) go first, so they do not wrap other content nor name a later move, and a moved
+ * paragraph accepted away joins the paragraph after it, not the range's end. `changes` as they
+ * are then.
+ */
+function dropMoveRanges(tr: Transaction, changes: readonly Change[]): readonly Change[] {
+  const names = new Set(changes.flatMap((c) => (c.move === null ? [] : [c.move])));
+  // A change of the move not resolved (in part) keeps its ranges.
+  for (const c of trackedChanges(tr.doc))
+    if (
+      c.move !== null &&
+      !changes.some((p) => p.kind === c.kind && p.id === c.id && p.from <= c.from && c.to <= p.to)
+    )
+      names.delete(c.move);
+  if (!names.size) return changes;
+  const escaped = new Set(
+    [...names].map((n) => n.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")),
+  );
+  const ranges = new Set<string>();
+  const markers: { pos: number; size: number; xml: string; side: string }[] = [];
+  tr.doc.descendants((node, pos) => {
+    const xml = node.attrs.xml;
+    const side = typeof xml === "string" && /^<(?:\w+:)?move(From|To)Range(Start|End)\b/.exec(xml);
+    if (!side) return true;
+    markers.push({ pos, size: node.nodeSize, xml: xml as string, side: side[1] as string });
+    const name = xmlAttr(xml as string, "name");
+    if (side[2] === "Start" && name !== undefined && escaped.has(name))
+      ranges.add(`${side[1]}:${xmlAttr(xml as string, "id")}`);
+    return false;
+  });
+  for (const { pos, size, xml, side } of markers.reverse())
+    if (ranges.has(`${side}:${xmlAttr(xml, "id")}`)) tr.delete(pos, pos + size);
+  return changes.map((c) => {
+    const from = tr.mapping.map(c.from, 1);
+    return { ...c, from, to: Math.max(from, tr.mapping.map(c.to, -1)) };
+  });
 }
 
 /** Whether `before`, the block ending at `end`, is a paragraph that is not itself removed. */

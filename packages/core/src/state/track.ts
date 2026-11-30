@@ -93,19 +93,28 @@ export const trackedDeletes = "trackedDeletes";
  */
 export const trackedMove = "trackedMove";
 
-/** A move name no change of `doc` has (Word's are "move" and a number). */
-function freshMoveName(doc: Node, seed: number): string {
+/**
+ * A move name neither a change of `doc` nor a range kept as read has: "move" and a random number,
+ * as Word names them (two editors moving at once do not pick the same).
+ */
+function freshMoveName(doc: Node): string {
   const used = new Set<unknown>();
   doc.descendants((node) => {
     for (const mark of node.marks) used.add(mark.attrs.move);
     const revision = node.attrs.revision as ParagraphRevision | null | undefined;
     used.add(revision?.insertion?.move);
     used.add(revision?.deletion?.move);
+    if (typeof node.attrs.xml === "string")
+      for (const [, name] of node.attrs.xml.matchAll(
+        /RangeStart\b[^>]*?\s(?:\w+:)?name="([^"]*)"/g,
+      ))
+        used.add(name);
     return true;
   });
-  let n = seed;
-  while (used.has(`move${n}`)) n++;
-  return `move${n}`;
+  for (;;) {
+    const name = `move${100_000_000 + Math.floor(Math.random() * 900_000_000)}`;
+    if (!used.has(name)) return name;
+  }
 }
 
 /** Inline nodes a tracked change does not mark: they stand between runs in Word. */
@@ -392,9 +401,7 @@ function rebuild(
     );
     return lastId;
   };
-  const move = tr.getMeta(trackedMove)
-    ? freshMoveName(state.doc, Math.max(maxRevisionId(state), 0) + 1)
-    : null;
+  const move = tr.getMeta(trackedMove) ? freshMoveName(state.doc) : null;
   const at = (x: At, assoc: number) => out.mapping.slice(x.step).map(x.pos, assoc);
   const here = (pos: number): At => ({ pos, step: out.steps.length });
   const pending: { at: At; kind: "insertion" | "deletion"; revision: Revision }[] = [];

@@ -903,7 +903,7 @@ block after a heading among them up to the next heading of its level or above, p
 neighbour: a heading of the first one's level with what that holds, else one block; Word moves
 an expanded heading alone, here it always takes what it holds; not across a section's end, not
 parting a comment's, bookmark's or field's range, nothing into or out of a field's result or a
-block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion). `outlineItems`
+block content control, not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion or it holds a table). `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 

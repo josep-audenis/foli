@@ -5568,13 +5568,16 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [x] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
   deletion and an insertion. · S
   Built: `moveOutlineItem` while tracking sets the `trackedMove` meta and the rebuilt transaction
-  names both ends one move (`move` and a number, unused in the document) on the text's marks and
-  the paragraph marks (`revision.insertion.move`, `.deletion.move`: schema 17's); one's own
-  insertion moved records nothing; a move mark is not extended by other edits. Accepting or
-  rejecting either end resolves the whole move (its runs in every paragraph). @folijs/docx writes
-  a moved paragraph mark as `w:moveFrom`/`w:moveTo`, a move without ranges of its own gets
-  `w:moveFromRangeStart`/`End` and `w:moveToRangeStart`/`End` around its paragraphs, and reads a
-  moved paragraph mark back under its content's move. `outline.test.ts`, `review.test.ts`.
+  names both ends one move (`move` and a random number, as Word, unused in the document or its
+  kept ranges) on the text's marks and the paragraph marks (`revision.insertion.move`,
+  `.deletion.move`: schema 17's); one's own insertion moved records nothing, nor does a move
+  holding a table (rows have no move); a move mark is not extended by other edits. Accepting or
+  rejecting either end resolves the whole move (its runs in every paragraph) and removes its
+  ranges kept as read. @folijs/docx writes a moved paragraph mark as `w:moveFrom`/`w:moveTo`; a
+  move without ranges of its own gets `w:move…RangeStart` in its first paragraph and
+  `w:move…RangeEnd` after its last, between blocks, as Word writes them; ranges between blocks
+  name moves on import. Checked in Word 16: one Moved From and one Moved To, one Accept clears
+  both. `outline.test.ts`, `review.test.ts`.
 - [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
 - [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a
