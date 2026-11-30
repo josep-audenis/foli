@@ -77,6 +77,8 @@ interface Revision {
   id: number;
   author: string;
   date?: string | null;
+  /** A paragraph mark's tracked move: its name. */
+  move?: string;
 }
 
 /**
@@ -185,7 +187,7 @@ function paragraphChange(
     date: revision.date ?? null,
     from: kind === "paragraphFormatting" ? offset + 1 : end - 1,
     to: kind === "paragraphFormatting" ? end - 1 : end,
-    move: null,
+    move: revision.move ?? null,
   };
 }
 const INLINE: ReadonlySet<ChangeKind> = new Set(["insertion", "deletion", "formatting"]);
@@ -248,7 +250,8 @@ function changesIn(
     (c) =>
       c.move !== null &&
       moves.has(c.move) &&
-      !picked.some((p) => p.id === c.id && p.kind === c.kind),
+      // Not one picked (or its part): runs of one change in other paragraphs are partners too.
+      !picked.some((p) => p.id === c.id && p.kind === c.kind && c.from <= p.from && p.to <= c.to),
   );
   return [...picked, ...partners];
 }

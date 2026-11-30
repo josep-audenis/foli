@@ -374,6 +374,20 @@ export function paragraph(p: XmlElement, context: ContentContext): NodeJSON {
   if (bag) setParagraph(attrs, "attributes", bag, p.name, context);
   const content: NodeJSON[] = [];
   inlines(p.children, [], context, content);
+  // A moved paragraph mark: the move its content's last moved text is in, else the one open.
+  const revision = attrs.revision as Record<string, { move?: string } | undefined> | undefined;
+  for (const [kind, side] of [
+    ["deletion", "from"],
+    ["insertion", "to"],
+  ] as const) {
+    const moved = revision?.[kind];
+    if (!moved?.move) continue;
+    const named = content
+      .flatMap((n) => n.marks ?? [])
+      .filter((m) => m.type === kind && m.attrs?.move)
+      .at(-1)?.attrs?.move as string | undefined;
+    moved.move = named ?? context.moves.current(side) ?? "move";
+  }
   return {
     type: "paragraph",
     ...(Object.keys(attrs).length ? { attrs } : {}),

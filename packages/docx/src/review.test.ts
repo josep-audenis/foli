@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
-import { createEditor, type NodeJSON } from "@folijs/core";
+import {
+  createDocument,
+  createEditor,
+  moveOutlineItem,
+  type NodeJSON,
+  trackedChanges,
+} from "@folijs/core";
 import { describe, expect, it } from "vitest";
-import { exportDocx, importDocx } from "./index.js";
+import { exportDocx, importDocx, readPackage } from "./index.js";
 
 const CORPUS = new URL("../../../corpus/word/", import.meta.url);
 const REFERENCE = new URL("../../../corpus/reference/word/", import.meta.url);
@@ -61,5 +67,74 @@ describe("the redlined agreement", () => {
     const rejected = editor.getDocument();
     expect(JSON.stringify(rejected.content)).not.toMatch(REVIEW);
     expect(paragraphs(rejected.content).map((p) => textOf(p))).toEqual(original);
+  });
+});
+
+describe("the outline's tracked moves (42.9)", () => {
+  const h = (text: string): NodeJSON => ({
+    type: "paragraph",
+    attrs: { style: "Heading1" },
+    content: [{ type: "text", text }],
+  });
+  const p = (text: string): NodeJSON => ({ type: "paragraph", content: [{ type: "text", text }] });
+  /** Blocks without what is kept as read (the move ranges, the properties' XML). */
+  const withoutVerbatim = (nodes: readonly NodeJSON[]): NodeJSON[] =>
+    nodes.map(({ content, attrs, ...rest }) => {
+      const { ext: _, ...own } = attrs ?? {};
+      const kept = withoutVerbatim((content ?? []).filter((c) => c.type !== "opaqueInline"));
+      return {
+        ...rest,
+        ...(Object.keys(own).length ? { attrs: own } : {}),
+        ...(kept.length ? { content: kept } : {}),
+      };
+    });
+  const summary = (doc: Parameters<typeof trackedChanges>[0]) =>
+    trackedChanges(doc).map(({ kind, id, author, move }) => ({ kind, id, author, move }));
+
+  it("writes Word's moveFrom and moveTo with their ranges, and reads them back as they were", async () => {
+    const editor = createEditor({
+      document: createDocument({ type: "doc", content: [h("A"), p("a"), h("B"), p("b"), h("C")] }),
+      author: "Me",
+      trackChanges: true,
+    });
+    let at = 0;
+    editor.state.doc.forEach((node, offset) => {
+      if (node.textContent === "B") at = offset + 1;
+    });
+    editor.select(at);
+    expect(editor.run(moveOutlineItem(-1))).toBe(true);
+    const document = editor.getDocument();
+    const bytes = await exportDocx(document);
+    const xml = (await readPackage(bytes)).text("/word/document.xml");
+    const name = /w:moveFromRangeStart [^>]*w:name="(move\d+)"/.exec(xml)?.[1];
+    expect(name).toBeDefined();
+    // One range a side, under the move's name, around the moved paragraphs.
+    for (const side of ["From", "To"]) {
+      expect(xml.match(new RegExp(`<w:move${side}RangeStart `, "g"))).toHaveLength(1);
+      expect(xml.match(new RegExp(`<w:move${side}RangeEnd `, "g"))).toHaveLength(1);
+      expect(xml).toMatch(
+        new RegExp(`<w:move${side}RangeStart [^>]*w:author="Me"[^>]*w:name="${name}"`),
+      );
+    }
+    // The text and the paragraph marks moved, nothing deleted or inserted.
+    expect(xml.match(/<w:moveFrom /g)).toHaveLength(4);
+    expect(xml.match(/<w:moveTo /g)).toHaveLength(4);
+    expect(xml).toMatch(/<w:rPr><w:moveFrom [^>]*\/><\/w:rPr>/);
+    expect(xml).not.toMatch(/<w:(ins|del) |w:delText/);
+    // Read back: the same changes, the same move.
+    const again = await importDocx(bytes);
+    const reread = createEditor({ document: again.document });
+    expect(summary(reread.state.doc)).toEqual(summary(editor.state.doc));
+    expect(withoutVerbatim(again.document.content.content ?? [])).toEqual(document.content.content);
+    // Written again: the ranges as read, not doubled.
+    const twice = (await readPackage(await exportDocx(again.document, again.package))).text(
+      "/word/document.xml",
+    );
+    expect(twice.match(/<w:moveFromRangeStart /g)).toHaveLength(1);
+    // Accepting one end accepts both: the text at the new place only.
+    reread.select(2);
+    expect(reread.commands.acceptChange()).toBe(true);
+    expect(trackedChanges(reread.state.doc)).toEqual([]);
+    expect(paragraphs(reread.getDocument().content).map(textOf)).toEqual(["B", "b", "A", "a", "C"]);
   });
 });

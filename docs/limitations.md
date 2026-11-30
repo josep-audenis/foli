@@ -498,8 +498,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 ## Tracked changes and comments
 
 - While tracking, an edit that would delete or insert content Foli keeps verbatim (an opaque
-  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files but not
-  recorded: moving text records a deletion and an insertion.
+  block) is not made; tables are tracked row by row, and so are their style, header rows and cells' shading (23.2). Moves are kept and shown from imported files; the
+  Outline view's Move Up and Move Down record a move as Word does (`w:moveFrom`/`w:moveTo` and
+  their ranges, both ends accepted or rejected together), other ways of moving text (drag and
+  drop, cut and paste) a deletion and an insertion. A move read from a file whose ranges stand
+  between paragraphs (not inside one) is named "move" rather than by its range's name.
 - Your own inserted paragraph, deleted whole while tracking, goes without a trace, at the end of
   the document or of a cell too, except as the last after a table (a table cannot end the
   document or a cell) or when it holds someone else's text: it stays then, and accepting keeps

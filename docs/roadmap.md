@@ -5235,7 +5235,7 @@ run again alone: load). `pnpm bench --engines chromium` (2026-11-28, after #378,
 ranges (layout 91.9 and 181.5 ms against 118.4 and 228.1); find 16.2–16.5 ms; the new 50 sections
 with 3 remote 50.5 ms layout, 72.4 ms reflow (no baseline). Baseline not changed; a quiet
 machine's run is still owed. Not done: Word's Draft view (Web Layout is the one flow), the
-outline's tracked moves as Word's moveFrom/moveTo (delete and insert), equations' linear form in
+outline's tracked moves as Word's moveFrom/moveTo (delete and insert; done in 42.9), equations' linear form in
 exports.
 ## Phase 38 — Proofing, language and AutoFormat · M → next minor
 
@@ -5565,8 +5565,16 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
 - [ ] 42.8 The language at the caret by script: the status bar and the Language dialog show the
   East Asian or complex-script language for such text; language names in the components'
   locale. · S
-- [ ] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
+- [x] 42.9 The outline's tracked moves written as Word's moves (`w:moveFrom`/`w:moveTo`), not a
   deletion and an insertion. · S
+  Built: `moveOutlineItem` while tracking sets the `trackedMove` meta and the rebuilt transaction
+  names both ends one move (`move` and a number, unused in the document) on the text's marks and
+  the paragraph marks (`revision.insertion.move`, `.deletion.move`: schema 17's); one's own
+  insertion moved records nothing; a move mark is not extended by other edits. Accepting or
+  rejecting either end resolves the whole move (its runs in every paragraph). @folijs/docx writes
+  a moved paragraph mark as `w:moveFrom`/`w:moveTo`, a move without ranges of its own gets
+  `w:moveFromRangeStart`/`End` and `w:moveToRangeStart`/`End` around its paragraphs, and reads a
+  moved paragraph mark back under its content's move. `outline.test.ts`, `review.test.ts`.
 - [ ] 42.10 A cell's text direction drawn (top to bottom, bottom to top) in both renderers. · S
 - [ ] 42.11 AutoFit Contents fits the columns in Foli too (measured by the view). · M
 - [ ] 42.12 Shape Format: gradient fills and shadows (Word's presets) set from the ribbon; a

@@ -352,7 +352,9 @@ function paragraphRevision(rPr: XmlElement | undefined): Record<string, unknown>
     const el = elements(rPr).find((e) => locals.some((local) => isW(e, local)));
     if (!el) return undefined;
     const { id, author, date } = revisionOf(el);
-    return id === undefined ? undefined : compact({ id, author, date: date ?? undefined });
+    // A move's name is the content's (`paragraph` sets it): "move" until then.
+    const move = el.local.startsWith("move") ? "move" : undefined;
+    return id === undefined ? undefined : compact({ id, author, date: date ?? undefined, move });
   };
   return compact({ insertion: pick("ins", "moveTo"), deletion: pick("del", "moveFrom") });
 }
