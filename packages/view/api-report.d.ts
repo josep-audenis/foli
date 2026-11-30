@@ -833,6 +833,14 @@ export declare class EditorView {
      * Distribute Rows measures them); a row on no page drawn now is left out.
      */
     private rowHeights;
+    /**
+     * The columns of the top-level table at `pos` fitted to their content (42.11, Word's AutoFit
+     * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
+     * table layout with no widths (each column between its widest word and its text unwrapped,
+     * cell margins included, within the text width: Word's algorithm, near enough), then read as
+     * `drawnColumns` reads a table. Null when it is not drawn.
+     */
+    private fitColumns;
     /** The pointer over a table border or its corner shows that it can be dragged. */
     private onMouseMove;
     /**

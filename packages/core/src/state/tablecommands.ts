@@ -1213,8 +1213,15 @@ const twips = (value: number) => ({ value: Math.min(Math.round(value), MAX_TWIPS
  * lays them out), `"window"` (the table 100 % of the text width, each cell its share of it in
  * percent) or `"fixed"` (Fixed Column Width: the columns keep the widths they have, in twips, the
  * layout fixed). One undo step; not while tracking (the grid changes).
+ *
+ * With `widths` (twips per grid column, as the view measures the content: 42.11), Contents also
+ * sets the grid to them, so the columns fit at once; as Word, the cells keep no width of their
+ * own. Without them (no view) the grid stays until Word lays the table out again.
  */
-export function autoFitTable(mode: "contents" | "window" | "fixed"): Command {
+export function autoFitTable(
+  mode: "contents" | "window" | "fixed",
+  widths?: readonly number[] | null,
+): Command {
   return (state, dispatch) => {
     if (tracking(state)) return false;
     const found = around(state);
@@ -1252,12 +1259,19 @@ export function autoFitTable(mode: "contents" | "window" | "fixed"): Command {
         }),
       );
     }
+    const fitted =
+      widths?.length === grid.length && widths.every((w) => Number.isFinite(w) && w > 0)
+        ? {
+            grid: widths.map((w) => Math.min(Math.max(Math.round(w), MIN_COLUMN), MAX_TWIPS)),
+            gridExt: null,
+          }
+        : {};
     return rebuilt(
       state,
       dispatch,
       pos,
       table,
-      { layout: null, width: { value: 0, type: "auto" } },
+      { layout: null, width: { value: 0, type: "auto" }, ...fitted },
       (a) => ({ ...a, width: { value: 0, type: "auto" } }),
     );
   };

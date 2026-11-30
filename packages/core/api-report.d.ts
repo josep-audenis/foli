@@ -1493,6 +1493,13 @@ export interface StoryView {
      */
     rowHeights?(pos: number): Record<number, number>;
     /**
+     * The grid columns of the top-level table at `pos` fitted to their content as Word's AutoFit
+     * Contents does (42.11), in twips: each as wide as its content unwrapped, narrowed toward its
+     * widest word when the table would not fit the text width. Null when it is not drawn. What
+     * `autoFitTable("contents", widths)` takes. Optional: a view made before Phase 42 has none.
+     */
+    fitColumns?(pos: number): number[] | null;
+    /**
      * Word's Border Painter (36.5): while `pen` is given, a press near a table cell's edge draws
      * it with the pen (null: stops). `ended` is called when it stops (Escape, or a later call).
      * Optional: a view made before Phase 36 has none.
@@ -3401,8 +3408,12 @@ export declare function setTableProperties(change: TablePropertiesChange): Comma
  * lays them out), `"window"` (the table 100 % of the text width, each cell its share of it in
  * percent) or `"fixed"` (Fixed Column Width: the columns keep the widths they have, in twips, the
  * layout fixed). One undo step; not while tracking (the grid changes).
+ *
+ * With `widths` (twips per grid column, as the view measures the content: 42.11), Contents also
+ * sets the grid to them, so the columns fit at once; as Word, the cells keep no width of their
+ * own. Without them (no view) the grid stays until Word lays the table out again.
  */
-export declare function autoFitTable(mode: "contents" | "window" | "fixed"): Command;
+export declare function autoFitTable(mode: "contents" | "window" | "fixed", widths?: readonly number[] | null): Command;
 /**
  * Word's Distribute Columns (36.4): the selected columns (all of the table's for a caret) share
  * their width equally, the cells over them following. One undo step; not while tracking.

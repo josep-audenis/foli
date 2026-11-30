@@ -1124,6 +1124,23 @@ describe("AutoFit, Distribute, row heights and the table's size (36.4)", () => {
     expect(tableOf(editor)?.attrs?.width).toEqual({ value: 0, type: "auto" });
   });
 
+  it("AutoFit Contents with the view's widths sets the grid to them; one undo step (42.11)", () => {
+    const editor = editorOf([sized([1000, 3000]), p("after")]);
+    select(editor, inside(editor, "r0c0"));
+    expect(editor.run(autoFitTable("contents", [2500.4, 50]))).toBe(true);
+    const t = tableOf(editor);
+    // Each column 0.1 inch at least, as everywhere; the cells keep no width, as Word writes.
+    expect(t?.attrs?.grid).toEqual([2500, 144]);
+    expect(t?.attrs?.width).toEqual({ value: 0, type: "auto" });
+    expect(t?.content?.[0]?.content?.[0]?.attrs?.width).toEqual({ value: 0, type: "auto" });
+    expect(() => valid(editor)).not.toThrow();
+    editor.commands.undo();
+    expect(tableOf(editor)?.attrs?.grid).toEqual([1000, 3000]);
+    // Widths that do not fit the grid (or none: no view) leave it as it is.
+    expect(editor.run(autoFitTable("contents", [2000]))).toBe(true);
+    expect(tableOf(editor)?.attrs?.grid).toEqual([1000, 3000]);
+  });
+
   it("Distribute Columns shares the selected columns' width; all of them for a caret", () => {
     const editor = editorOf([sized([1000, 3000, 2000]), p("after")]);
     select(editor, inside(editor, "r0c0"));

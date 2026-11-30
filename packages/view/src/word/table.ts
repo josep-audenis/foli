@@ -301,8 +301,8 @@ function covered(frame: Frame, r: number, column: number, shown: readonly number
 
 /**
  * The columns of `wrapper`, a table of `frame` drawn whole, as the browser laid them out, in
- * twips: from the edges of its cells (each cell is the grid columns it spans). Undefined for a
- * fixed table, where they are its grid, or when an edge has no cell to read it from.
+ * twips: from the edges of its cells (each cell is the grid columns it spans). Undefined when an
+ * edge has no cell to read it from (a fixed table's are its grid: the caller does not ask).
  * @internal
  */
 export function drawnColumns(
@@ -311,7 +311,7 @@ export function drawnColumns(
   /** CSS px on screen per layout px (the view's zoom). */
   scale = 1,
 ): number[] | undefined {
-  if (tableLayout(frame.node.attrs.layout) === "fixed" || !frame.grid.length) return undefined;
+  if (!frame.grid.length) return undefined;
   const table = wrapper.querySelector(`:scope > table[${FRAME_ATTR}]`);
   const trs = table?.querySelectorAll(`:scope > tbody > tr:not([${REPEATED_ATTR}])`) ?? [];
   if (trs.length !== frame.rows.length) return undefined;
