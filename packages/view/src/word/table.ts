@@ -7,7 +7,17 @@
  */
 import type { Node as ModelNode } from "@folijs/core";
 import type { CellFormat, Resolver } from "@folijs/core/internal";
-import { borderJsonCss, diagonalCss, diagonalStyle, PX_PER_TWIP, tableLayout } from "./blocks.js";
+import {
+  borderJsonCss,
+  cellBox,
+  diagonalCss,
+  diagonalStyle,
+  floatGeometry,
+  PX_PER_TWIP,
+  spaceVertically,
+  tableLayout,
+  VERTICAL_ATTR,
+} from "./blocks.js";
 
 /**
  * A block the view renders: its node, the position before it, and the cell format it is in.
@@ -62,6 +72,8 @@ export interface Frame {
   /** The units inside it, nested tables' included: `[first, end)`. */
   readonly first: number;
   readonly end: number;
+  /** The page's text height (px): how long a vertical cell's text may be (`cellBox`). */
+  readonly textHeight: number;
 }
 
 /**
@@ -74,11 +86,17 @@ export type FlowItem = { unit: number; frame?: undefined } | { frame: Frame; uni
  * The units and flow items of `doc`, in document order.
  * @internal
  */
-export function collect(doc: ModelNode, resolver: Resolver): { units: Unit[]; items: FlowItem[] } {
+export function collect(
+  doc: ModelNode,
+  resolver: Resolver,
+  /** The page's text height (px); Letter's with Word's margins by default. */
+  textHeight = floatGeometry(undefined).textHeight,
+): { units: Unit[]; items: FlowItem[] } {
   const units: Unit[] = [];
   const items: FlowItem[] = [];
   doc.forEach((node, offset) => {
-    if (node.type.name === "table") items.push({ frame: frameOf(node, offset, resolver, units) });
+    if (node.type.name === "table")
+      items.push({ frame: frameOf(node, offset, resolver, units, textHeight) });
     else {
       items.push({ unit: units.length });
       units.push({ node, pos: offset, cell: null });
@@ -87,7 +105,13 @@ export function collect(doc: ModelNode, resolver: Resolver): { units: Unit[]; it
   return { units, items };
 }
 
-function frameOf(table: ModelNode, pos: number, resolver: Resolver, units: Unit[]): Frame {
+function frameOf(
+  table: ModelNode,
+  pos: number,
+  resolver: Resolver,
+  units: Unit[],
+  textHeight: number,
+): Frame {
   const first = units.length;
   const attrs = table.attrs as Record<string, unknown>;
   const format = resolver.table(attrs);
@@ -109,7 +133,8 @@ function frameOf(table: ModelNode, pos: number, resolver: Resolver, units: Unit[
       const items: CellItem[] = [];
       cell.forEach((block, offset) => {
         const at = cellPos + 1 + offset;
-        if (block.type.name === "table") items.push({ frame: frameOf(block, at, resolver, units) });
+        if (block.type.name === "table")
+          items.push({ frame: frameOf(block, at, resolver, units, textHeight) });
         else {
           items.push({ unit: units.length });
           units.push({ node: block, pos: at, cell: cellFormat });
@@ -157,6 +182,7 @@ function frameOf(table: ModelNode, pos: number, resolver: Resolver, units: Unit[
     },
     first,
     end: units.length,
+    textHeight,
   };
 }
 
@@ -220,7 +246,9 @@ export function frameElement(
     // The header's text, drawn again: copied from the model's cells, not leaves.
     const source = frame.rows[r] as FrameRow;
     [...repeated.children].forEach((td, c) => {
-      td.textContent = source.cells[c]?.node.textContent ?? "";
+      // In a vertical cell's box (`cellBox`), if it has one.
+      const box = td.querySelector(`[${VERTICAL_ATTR}]`) ?? td;
+      box.textContent = source.cells[c]?.node.textContent ?? "";
     });
     body.append(repeated);
   }
@@ -271,7 +299,17 @@ function rowElement(
     }
     const diagonals = diagonalCss(cell.node.attrs.borders);
     if (diagonals) diagonalStyle(s, diagonals);
-    td.append(...content(r, c));
+    const box = cellBox(
+      td,
+      cell.node.attrs.textDirection,
+      format.verticalAlign,
+      frame.textHeight,
+      doc,
+    );
+    // A vertical cell's box holds its blocks too.
+    if (box !== td) box.setAttribute(FRAME_ATTR, "");
+    box.append(...content(r, c));
+    spaceVertically(box);
     tr.append(td);
   });
   return tr;
