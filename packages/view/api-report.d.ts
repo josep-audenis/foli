@@ -1014,6 +1014,13 @@ export declare class EditorView {
      */
     private crossFragmentEdge;
     /**
+     * A tab is an inline block (42.4): Firefox stops the caret at its end inside it and again
+     * after it, one model position, so Right there, or Left after it, would seem to do nothing.
+     * The caret steps to the tab's far side first (out of it going right, into its end going
+     * left), then the browser makes the move. Word moves are left to the browser.
+     */
+    private crossTab;
+    /**
      * A v3 list number is not text, but browsers stop the caret before it as well as after: Right
      * at the end of the paragraph before, or Left at a numbered paragraph's start, would seem to do
      * nothing. Moves over the paragraph boundary in one step (word moves are left to the browser).
@@ -1352,6 +1359,18 @@ export declare function shapePreview(geometry: string, size?: number): {
 }[];
 
 // word/table.d.ts
+export {};
+
+// word/tabs.d.ts
+/**
+ * Word's tab stops on the pages (42.4). A tab is a span (`TAB_ATTR`) holding its "\t"; once its
+ * paragraph is laid out, `layoutTabs` makes it an inline block as wide as the gap to the stop it
+ * goes to: the paragraph's own stops (`STOPS_ATTR`, resolved through its styles), the hanging
+ * indent's implicit stop on the first line, else the document's default stops, measured from the
+ * paragraph's left edge (the text margin) as Word measures them. Left, centre, right and decimal
+ * stops; a leader is drawn in the gap. The "\t" stays the tab's one text node, so positions,
+ * the caret, selection, copying and finding meet the text as it is.
+ */
 export {};
 
 // word/unicodemath.d.ts

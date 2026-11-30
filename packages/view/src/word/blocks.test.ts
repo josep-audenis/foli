@@ -451,15 +451,16 @@ describe("renderBlocks: lists", () => {
     ]);
     const marker = (b: typeof first) =>
       b?.element.querySelector("[data-foli-marker]") as HTMLElement;
-    expect(marker(first).textContent).toBe("1.");
-    expect(marker(first).style.minWidth).toBe("24px");
-    expect(marker(first).style.display).toBe("inline-block");
+    // A tab to the hanging indent (its width set once laid out: `layoutTabs`).
+    expect(marker(first).textContent).toBe("1.	");
+    expect(marker(first).querySelector("[data-foli-tab]")?.textContent).toBe("	");
+    expect(first?.element.getAttribute("data-foli-tabs")).toBe("|720");
     expect(marker(first).getAttribute("aria-hidden")).toBe("true");
-    expect(marker(second).textContent).toBe("2.");
+    expect(marker(second).textContent).toBe("2.	");
     expect(marker(letter).textContent).toBe("(a) ");
     expect(marker(bullet).textContent).toBe("•\t");
     expect(first?.element.style.paddingLeft).toBe("48px");
-    expect(first?.element.textContent).toBe("1.one");
+    expect(first?.element.textContent).toBe("1.	one");
   });
 });
 
@@ -502,7 +503,7 @@ describe("renderBlocks: review", () => {
     expect(blocks).toHaveLength(2);
     expect(blocks[0]?.nodes).toEqual([0, 1]);
     // The merged paragraph's marker is the first one's.
-    expect(blocks[0]?.element.textContent).toBe("1.first second");
+    expect(blocks[0]?.element.textContent).toBe("1.	first second");
     expect(blocks[0]?.element.querySelector("ins, del")).toBeNull();
     // The document's last paragraph mark cannot be deleted: it stays.
     expect(blocks[1]?.nodes).toEqual([2]);
@@ -529,7 +530,7 @@ describe("renderBlocks: review", () => {
       [p({ ...item, ...deleted }, text("one")), p(item, text("two")), p(item, text("three"))],
       { review: "final" },
     );
-    expect(list.map((b) => b.element.textContent)).toEqual(["1.onetwo", "2.three"]);
+    expect(list.map((b) => b.element.textContent)).toEqual(["1.	onetwo", "2.	three"]);
   });
 
   it("marks commented text and comment references", () => {

@@ -99,8 +99,8 @@ test("pasting Word HTML maps it to the schema", async ({ page }) => {
       "Quarterly report",
       "Revenue grew twelve percent and margins held.",
       "",
-      // A list paragraph: its bullet is shown before the text.
-      "\u2022First point",
+      // A list paragraph: its bullet is shown before the text, a tab after it.
+      "\u2022\tFirst point",
       "Line oneline two  end",
     ]);
   await expect(editor(page).locator("h1")).toHaveText("Quarterly report");

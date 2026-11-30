@@ -8,6 +8,7 @@ import {
   type Alignment,
   type Command,
   chainCommands,
+  defaultTabStop,
   type Editor,
   fontFamilyAt,
   fontSizeAt,
@@ -24,6 +25,7 @@ import {
   selectedObject,
   setAlign,
   setCharacterSpacing,
+  setDefaultTabStop,
   setFontFamily,
   setFontSize,
   setIndent,
@@ -1203,6 +1205,11 @@ export function TabsDialog({
   const [alignment, setAlignment] = useState<Stop["alignment"]>("left");
   const [leader, setLeader] = useState<Stop["leader"]>("none");
   const [error, setError] = useState(false);
+  // Default tab stops: the document's, applied by OK when edited.
+  const [shownDefault] = useState(() => formatLength(defaultTabStop(editor.state), unit));
+  const [defaultText, setDefaultText] = useState(shownDefault);
+  const [defaultError, setDefaultError] = useState(false);
+  const defaultInput = useRef<HTMLInputElement>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
 
@@ -1264,17 +1271,33 @@ export function TabsDialog({
       if (!listed || listed.alignment !== stop.alignment || listed.leader !== stop.leader)
         toSet = [...set.filter((s) => s.position !== stop.position), stop];
     }
-    if (!toSet.length && !cleared.length && !clearAll) return onClose(false);
+    let every: number | null = null;
+    if (defaultText.trim() !== shownDefault.trim()) {
+      every = parseLength(defaultText, unit);
+      if (every === null || every < 1 || every > 31_680) {
+        setDefaultError(true);
+        defaultInput.current?.focus();
+        return;
+      }
+    }
+    const stopsChanged = toSet.length > 0 || cleared.length > 0 || clearAll;
+    if (!stopsChanged && every === null) return onClose(false);
     const pt = (twips: number) => twips / 20;
-    const command = setTabStops({
-      set: toSet.map((s) => ({
-        position: pt(s.position),
-        alignment: s.alignment,
-        leader: s.leader,
-      })),
-      clear: clearAll ? "all" : cleared.map(pt),
-    });
-    onClose(editor.run(command));
+    const commands = [];
+    if (stopsChanged)
+      commands.push(
+        setTabStops({
+          set: toSet.map((s) => ({
+            position: pt(s.position),
+            alignment: s.alignment,
+            leader: s.leader,
+          })),
+          clear: clearAll ? "all" : cleared.map(pt),
+        }),
+      );
+    if (every !== null) commands.push(setDefaultTabStop(every));
+    // One undo step, as Word's OK.
+    onClose(editor.run(chainCommands(commands)));
   };
 
   const picked = at;
@@ -1359,6 +1382,21 @@ export function TabsDialog({
                   : ""}
             </p>
           </fieldset>
+          <Field id={`${id}-default`} label={t("Default tab stops")}>
+            <input
+              ref={defaultInput}
+              id={`${id}-default`}
+              type="text"
+              inputMode="decimal"
+              value={defaultText}
+              aria-invalid={defaultError || undefined}
+              aria-describedby={defaultError ? `${id}-default-error` : undefined}
+              onChange={(event) => {
+                setDefaultText(event.target.value);
+                setDefaultError(false);
+              }}
+            />
+          </Field>
           {radios("alignment", t("Alignment"), TAB_ALIGNMENT_NAMES, alignment, setAlignment)}
           {radios("leader", t("Leader"), TAB_LEADER_NAMES, leader, setLeader)}
         </div>
@@ -1384,6 +1422,11 @@ export function TabsDialog({
         {error && (
           <p id={`${id}-error`} className="foli-link-error" role="alert">
             {t("Check this value: {field}.", { field: t("Tab stop position") })}
+          </p>
+        )}
+        {defaultError && (
+          <p id={`${id}-default-error`} className="foli-link-error" role="alert">
+            {t("Check this value: {field}.", { field: t("Default tab stops") })}
           </p>
         )}
       </form>
