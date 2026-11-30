@@ -26,6 +26,7 @@ import {
   type WordBlock,
 } from "./blocks.js";
 import { watermarksIn } from "./decoration.js";
+import { layoutTabs, TAB_ATTR } from "./tabs.js";
 
 /** Each story's watermarks, read once per story object. */
 const watermarkCache = new WeakMap<object, WatermarkJSON[]>();
@@ -398,7 +399,14 @@ export class PageRegions {
     if (!found) {
       let content: HTMLElement | null = null;
       const made = () => {
-        content ??= filledCopy(entry.template, texts);
+        if (!content) {
+          content = filledCopy(entry.template, texts);
+          // Tabs to their stops (42.4): a page number at a right tab is right-aligned.
+          if (content.querySelector(`[${TAB_ATTR}]`))
+            this.layout(content, edges.width, () => {
+              layoutTabs([content as HTMLElement], this.document?.settings?.defaultTabStop ?? 720);
+            });
+        }
         return content;
       };
       // shortcut: numbers of as many digits are taken to wrap alike (digits are about as wide);
@@ -424,20 +432,28 @@ export class PageRegions {
 
   /** A story's height: down to its last block (floating pictures add none) and its space after. */
   private measure(content: HTMLElement, width: number, after: number): number {
+    return this.layout(content, width, () => {
+      const last = content.lastElementChild;
+      const scale = this.options.scale?.() ?? 1;
+      const top = content.getBoundingClientRect().top;
+      const bottom = last ? last.getBoundingClientRect().bottom : top;
+      return (bottom - top) / scale + after;
+    });
+  }
+
+  /** What `read` reads of `content` laid out hidden in `width`. */
+  private layout<T>(content: HTMLElement, width: number, read: () => T): T {
     const { style } = content;
     style.position = "absolute";
     style.visibility = "hidden";
     style.width = `${width}px`;
     this.options.measureIn().append(content);
-    const last = content.lastElementChild;
-    const scale = this.options.scale?.() ?? 1;
-    const top = content.getBoundingClientRect().top;
-    const bottom = last ? last.getBoundingClientRect().bottom : top;
+    const value = read();
     content.remove();
     style.position = "";
     style.visibility = "";
     style.width = "";
-    return (bottom - top) / scale + after;
+    return value;
   }
 
   /** How tall the header or footer of a page is (0: none). */

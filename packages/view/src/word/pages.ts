@@ -52,6 +52,7 @@ import {
 import { lineBottoms, type NoteGroup, PageNotes } from "./notes.js";
 import { PageRegions } from "./regions.js";
 import { withOwnIds } from "./shapes.js";
+import { layoutTabs } from "./tabs.js";
 
 export type { ReviewView } from "./blocks.js";
 
@@ -343,6 +344,11 @@ export function renderDocument(
     if (block.section) close(block.section);
   }
   if (current.length || !sections.length) close(document.section);
+  // Tabs to their stops before anything is measured (42.4).
+  layoutTabs(
+    sections.map((section) => section.column),
+    document.settings?.defaultTabStop ?? 720,
+  );
   notes.setDocument(document, setups, resolver, references);
   sections.forEach((section, i) => {
     const next = sections[i + 1];

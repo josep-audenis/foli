@@ -250,11 +250,15 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent raised in 43.6 (133.8 kB; 135.0 allowed): core's note, story and comment commands it
  * now runs (`convertNotes`, `setNoteProperties`, `ensureStory`, `setStoryLinked`, the thread
  * commands) and its comment list.
+ * View raised in 42.4 (179.8 kB; 182.0 allowed): tab stops laid out on the pages
+ * (`word/tabs.ts`). View, React and pdf's renderer raised again with main merged into 42.4
+ * (181.9, 328.6 and 133.2 kB; 184.0, 330.0 and 134.0 allowed): both together; React and the
+ * renderer again with #415 (inline objects' lines) merged (329.5 and 134.0 kB; 332.0 and 136.0).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
-  { name: "@folijs/view", entry: dist("view"), budget: 186_368 },
-  { name: "@folijs/react", entry: dist("react"), budget: 335_872 },
+  { name: "@folijs/view", entry: dist("view"), budget: 188_416 },
+  { name: "@folijs/react", entry: dist("react"), budget: 339_968 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
@@ -273,7 +277,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 137_216,
+    budget: 139_264,
   },
 ];
 
