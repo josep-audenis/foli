@@ -232,11 +232,13 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * and SmartArt that React carries, with the graphic's Format tab; room for Phase 41's examples.
  * `@folijs/pdf` raised in 42.3 (24.2 kB; 25.0 allowed): core's schema it carries has schema 17's
  * `position` mark, settings and their adoption from what an earlier release kept.
+ * View and React raised in 42.4 (179.8 and 324.6 kB; 182.0 and 326.0 allowed): tab stops laid
+ * out on the pages (`word/tabs.ts`) and the Tabs dialog's Default tab stops.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
-  { name: "@folijs/view", entry: dist("view"), budget: 184_320 },
-  { name: "@folijs/react", entry: dist("react"), budget: 331_776 },
+  { name: "@folijs/view", entry: dist("view"), budget: 186_368 },
+  { name: "@folijs/react", entry: dist("react"), budget: 333_824 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 25_600 },
