@@ -169,7 +169,7 @@ export class Media {
       // A text box's ids are its own (claimed as it is written), above the new ones.
       const box = value as { type?: unknown; attrs?: { ext?: unknown } } | null;
       if (
-        (box?.type === "textBox" || box?.type === "shape") &&
+        (box?.type === "textBox" || box?.type === "shape" || box?.type === "graphic") &&
         typeof box.attrs?.ext === "string"
       ) {
         for (const id of docPrIds(box.attrs.ext)) max = Math.max(max, id);

@@ -44,6 +44,9 @@ export {};
  */
 export {};
 
+// export/graphics.d.ts
+export {};
+
 // export/index.d.ts
 /**
  * Schema v3 to `.docx` (ADR-0005): the parts the editor owns are written from the document
@@ -182,6 +185,9 @@ export declare function packageImages(pkg: DocxPackage): PackageImages;
 export {};
 
 // import/controls.d.ts
+export {};
+
+// import/graphics.d.ts
 export {};
 
 // import/index.d.ts

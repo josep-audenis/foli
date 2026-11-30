@@ -34,6 +34,7 @@ import { parseXml, type XmlElement } from "../xml.js";
 import { deflateEntry, writeZip } from "../zip.js";
 import { balanced } from "./balance.js";
 import { blocksXml, type WriteContext } from "./content.js";
+import { graphicXml } from "./graphics.js";
 import {
   commentsExtendedXml,
   commentsXml,
@@ -197,6 +198,7 @@ function contextFor(
         namespaces,
         media,
       ),
+    graphic: (attrs) => graphicXml(attrs, namespaces, media),
     textBox: (attrs, context, shape) => {
       // A shape without text: nothing to write into it.
       if (shape && !attrs.story)
@@ -994,6 +996,10 @@ function packageReference(doc: FoliDocument): string | undefined {
   JSON.stringify([doc.content, doc.comments, doc.stories], (key, value) => {
     if (!found && key === "xml" && typeof value === "string" && /\sr:[A-Za-z]+="/.test(value))
       found = "content kept verbatim";
+    // A chart's or SmartArt's parts (Phase 40) are the package's.
+    const graphic = value as { type?: string; attrs?: { kind?: unknown } } | null;
+    if (!found && graphic?.type === "graphic")
+      found = graphic.attrs?.kind === "chart" ? "a chart" : "a SmartArt graphic";
     const link = value as {
       type?: string;
       attrs?: { href?: unknown; attributes?: Record<string, string> };

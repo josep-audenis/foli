@@ -1133,6 +1133,15 @@ export {};
  */
 export {};
 
+// word/graphics.d.ts
+/**
+ * Charts and SmartArt drawn (Phase 40, ADR-0022): a `graphic` node's box, `role="img"` named by
+ * its alt text (else a chart's title), holding the SVG drawn from what it was read with. Until
+ * Foli draws a kind (40.2 charts, 40.3 SmartArt), and for the kinds it never draws, a
+ * placeholder: the box, a light border, the chart's title.
+ */
+export {};
+
 // word/handles.d.ts
 /**
  * A selected shape's adjustment handles (34.4, ADR-0017): where its geometry's handles (`a:ahXY`)

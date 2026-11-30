@@ -66,7 +66,8 @@ describe("readPackage on the Word corpus", () => {
 
     it(`${name}: every XML part parses with nothing missed`, async () => {
       const pkg = await readPackage(bytes);
-      const xmlParts = pkg.parts.filter((p) => /xml/.test(p.contentType));
+      // XML content types end in xml (`application/xml`, `…+xml`); a workbook's is `…openxml…sheet`.
+      const xmlParts = pkg.parts.filter((p) => /xml$/.test(p.contentType));
       expect(xmlParts.length).toBeGreaterThan(5);
       for (const part of xmlParts) {
         const doc = pkg.xml(part.name);

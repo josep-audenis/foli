@@ -1,0 +1,348 @@
+{
+    "document":  "14-charts-smartart.docx",
+    "word":  "16.0.20625",
+    "opened":  true,
+    "error":  null,
+    "comments":  0,
+    "revisionsAccepted":  0,
+    "pages":  3,
+    "paragraphs":  [
+                       {
+                           "text":  "Charts and SmartArt",
+                           "page":  1,
+                           "line":  1,
+                           "endPage":  1,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "Charts",
+                           "page":  1,
+                           "line":  2,
+                           "endPage":  1,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/ /",
+                           "page":  1,
+                           "line":  3,
+                           "endPage":  1,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/ /",
+                           "page":  1,
+                           "line":  4,
+                           "endPage":  1,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/ /",
+                           "page":  1,
+                           "line":  5,
+                           "endPage":  1,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/ /",
+                           "page":  1,
+                           "line":  6,
+                           "endPage":  1,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "",
+                           "page":  1,
+                           "line":  7,
+                           "endPage":  1,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "",
+                           "page":  2,
+                           "line":  1,
+                           "endPage":  2,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "SmartArt",
+                           "page":  2,
+                           "line":  2,
+                           "endPage":  2,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "A stacked column chart floats on the right of this paragraph, wrapped square, and the text runs beside it as Word lays it out. The SmartArt graphics below are Word\u0027s own: their shapes are drawn from the drawing Word cached in the file.",
+                           "page":  2,
+                           "line":  3,
+                           "endPage":  2,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/",
+                           "page":  2,
+                           "line":  6,
+                           "endPage":  2,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/",
+                           "page":  2,
+                           "line":  7,
+                           "endPage":  2,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/",
+                           "page":  2,
+                           "line":  8,
+                           "endPage":  2,
+                           "listString":  "",
+                           "inTable":  false
+                       },
+                       {
+                           "text":  "/",
+                           "page":  3,
+                           "line":  1,
+                           "endPage":  3,
+                           "listString":  "",
+                           "inTable":  false
+                       }
+                   ],
+    "pictures":  [
+
+                 ],
+    "textBoxes":  [
+
+                  ],
+    "shapes":  [
+
+               ],
+    "graphics":  [
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  72,
+                         "top":  154.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "Column chart of three series over four categories",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  279.6,
+                         "top":  154.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  72,
+                         "top":  304.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  279.6,
+                         "top":  304.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "Pie chart of sales",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  72,
+                         "top":  454.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  279.6,
+                         "top":  454.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  72,
+                         "top":  604.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  false,
+                         "page":  1,
+                         "left":  279.6,
+                         "top":  604.8,
+                         "width":  205,
+                         "height":  140,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "smartArt",
+                         "float":  false,
+                         "page":  2,
+                         "left":  72,
+                         "top":  265.2,
+                         "width":  440,
+                         "height":  70,
+                         "alt":  "Basic process: plan, build, ship",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "smartArt",
+                         "float":  false,
+                         "page":  2,
+                         "left":  72,
+                         "top":  349.2,
+                         "width":  440,
+                         "height":  140,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "smartArt",
+                         "float":  false,
+                         "page":  2,
+                         "left":  72,
+                         "top":  499.2,
+                         "width":  440,
+                         "height":  150,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "smartArt",
+                         "float":  false,
+                         "page":  3,
+                         "left":  72,
+                         "top":  72,
+                         "width":  440,
+                         "height":  110,
+                         "alt":  "",
+                         "wrap":  null
+                     },
+                     {
+                         "kind":  "chart",
+                         "float":  true,
+                         "page":  2,
+                         "paragraph":  10,
+                         "left":  280,
+                         "top":  0,
+                         "horizontalAlign":  null,
+                         "verticalAlign":  null,
+                         "width":  180,
+                         "height":  130,
+                         "alt":  "Stacked column chart, floating",
+                         "wrap":  0,
+                         "horizontalTo":  0,
+                         "verticalTo":  2
+                     }
+                 ],
+    "evenAndOddHeaders":  false,
+    "pageSections":  [
+                         1,
+                         1,
+                         1
+                     ],
+    "sections":  [
+                     {
+                         "page":  1,
+                         "start":  2,
+                         "columns":  1,
+                         "differentFirstPage":  false,
+                         "headers":  {
+                                         "default":  {
+                                                         "exists":  true,
+                                                         "linked":  false,
+                                                         "text":  "",
+                                                         "tables":  0
+                                                     },
+                                         "first":  {
+                                                       "exists":  false,
+                                                       "linked":  false,
+                                                       "text":  "",
+                                                       "tables":  0
+                                                   },
+                                         "even":  {
+                                                      "exists":  false,
+                                                      "linked":  false,
+                                                      "text":  "",
+                                                      "tables":  0
+                                                  }
+                                     },
+                         "footers":  {
+                                         "default":  {
+                                                         "exists":  true,
+                                                         "linked":  false,
+                                                         "text":  "",
+                                                         "tables":  0
+                                                     },
+                                         "first":  {
+                                                       "exists":  false,
+                                                       "linked":  false,
+                                                       "text":  "",
+                                                       "tables":  0
+                                                   },
+                                         "even":  {
+                                                      "exists":  false,
+                                                      "linked":  false,
+                                                      "text":  "",
+                                                      "tables":  0
+                                                  }
+                                     }
+                     }
+                 ],
+    "notes":  [
+
+              ],
+    "fields":  [
+
+               ],
+    "bookmarks":  [
+
+                  ],
+    "controls":  [
+
+                 ]
+}

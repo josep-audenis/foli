@@ -610,6 +610,10 @@ export function walk(input: FoliDocument, options: HtmlExportOptions): Walked {
           });
           break;
         }
+        case "graphic":
+          // A chart or SmartArt (Phase 40): a drawing these formats do not hold.
+          lost.add("drawings");
+          break;
         case "textBox":
         case "shape":
           // The text goes after the paragraph the box is anchored in, as it reads.

@@ -131,7 +131,12 @@ const fillChild = (parent: XmlElement | undefined) =>
   );
 
 /** The shape's fill: its own, else its style's (`a:fillRef` into the theme). */
-function shapeFill(spPr: XmlElement, style: XmlElement | undefined, context: TextBoxContext) {
+/** @internal */
+export function shapeFill(
+  spPr: XmlElement,
+  style: XmlElement | undefined,
+  context: TextBoxContext,
+) {
   const own = fillElement(fillChild(spPr), context);
   if (own !== undefined) return own;
   const ref = kid(style, A, "fillRef");
@@ -175,7 +180,8 @@ function lineEnd(el: XmlElement | undefined): Json | undefined {
 }
 
 /** The shape's line: its own `a:ln` over its style's (`a:lnRef` into the theme); null for none. */
-function shapeLine(
+/** @internal */
+export function shapeLine(
   spPr: XmlElement,
   style: XmlElement | undefined,
   context: TextBoxContext,
@@ -212,7 +218,8 @@ function shapeLine(
 const arg = (value: string | undefined) => (value && value.length <= 64 ? value : undefined);
 
 /** A custom geometry (`a:custGeom`) as the node's `custom`; undefined when not drawable. */
-function customOf(geom: XmlElement): Json | undefined {
+/** @internal */
+export function customOf(geom: XmlElement): Json | undefined {
   const guides: Json[] = [];
   for (const list of ["avLst", "gdLst"])
     for (const gd of elements(kid(geom, A, list) ?? geom).filter((e) => e.local === "gd")) {
@@ -268,7 +275,8 @@ function customOf(geom: XmlElement): Json | undefined {
 }
 
 /** `a:prstGeom`'s adjust values (`a:gd name="adj" fmla="val 25000"`); undefined if not numbers. */
-function adjustOf(geom: XmlElement): Json | null | undefined {
+/** @internal */
+export function adjustOf(geom: XmlElement): Json | null | undefined {
   const out: Json = {};
   const gds = elements(kid(geom, A, "avLst") ?? geom).filter((e) => e.local === "gd");
   if (gds.length > 32) return undefined;

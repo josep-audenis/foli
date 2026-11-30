@@ -38,8 +38,9 @@ checklist in [testing/ime.md](testing/ime.md)):
   content controls and notes, 11.3): paragraphs in styles (headings are Word's heading styles),
   lists as Word's numbering, run formatting, line and page breaks, links, tables, inline and
   floating pictures, sections with columns, headers, footers, footnotes and endnotes, fields,
-  content controls and bookmarks (see below); everything else Word has (charts, SmartArt, groups of shapes...) is
-  kept as opaque content, selected and deleted whole. Documents saved by 0.1.0 to 0.5.0 are
+  content controls and bookmarks (see below), charts and SmartArt shown read-only (Phase 40);
+  everything else Word has (groups of shapes, canvases...) is kept as opaque content, selected
+  and deleted whole. Documents saved by 0.1.0 to 0.5.0 are
   migrated when loaded (a v4 document's opaque headers, notes and fields stay so until its
   `.docx` is imported again); 0.5.0 cannot read documents saved by 0.6.0, and 0.6.0 cannot read
   one holding custom node or mark types. Sections are laid out with their own page
@@ -284,9 +285,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 
 - Pictures are inline or floating (wrapped square and top-and-bottom, behind and in front of
   text); tight and through wrapping are shown as square, and text goes on one side of a square
-  picture only (the side with more room). Charts, SmartArt and linked images stay
-  opaque, and so do floating pictures positioned by `simplePos`, hidden, or sized relative to
-  the page.
+  picture only (the side with more room). Linked images stay opaque, and so do floating
+  pictures positioned by `simplePos`, hidden, or sized relative to the page.
+- Charts and SmartArt (Phase 40, ADR-0022) are read-only: their data and text are not edited,
+  and they are drawn from what Word cached in their parts. Until 40.2 and 40.3 draw them, each
+  is drawn as a placeholder (its box, border and a chart's title); radar, bubble, stock,
+  surface, 3-D and combination charts always are. Word 2016's newer charts (waterfall, treemap…,
+  `cx:chart` in `mc:AlternateContent`) and a chart or diagram whose part cannot be read stay
+  opaque. A graphic refers to its parts: it is exported with its original package only.
 - Text boxes (Phase 33) are modeled: their text a story, the box a floating anchor (ADR-0016).
   Drawn (33.2) as Word places them, on the editing view's pages, `renderDocument`'s, in print
   and `exportPdf`: their fill, a solid line (its width and color; dashes and effects not
@@ -711,7 +717,7 @@ Details in the [package README](../packages/docx/README.md).
   cannot be exported without it (`DocxError`).
 - The theme is read-only: export keeps the original part; a new package has none, so Word's
   default theme applies.
-- Elements Foli does not model (charts, groups of shapes, equations...) are
+- Elements Foli does not model (groups of shapes, canvases, Word 2016's newer charts...) are
   kept verbatim and exported, but are not editable. A value the model cannot hold (out of
   range, a unit such as `1.5cm`) stays in its element and is exported, but is not editable
   (`report.unmodeled`).

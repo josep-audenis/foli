@@ -15,7 +15,7 @@ param([string]$PdfDir = "", [string]$Only = "")
 # Only the documents whose numbers are in -Only ("06", "07"…), when given: the others are left as
 # they are, so their reference data stays valid.
 $wanted = @($Only -split "[,\s]+" | Where-Object { $_ })
-$known = @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13")
+$known = @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14")
 foreach ($number in $wanted) {
   if ($known -notcontains $number) { throw "-Only: no document $number (the documents are $($known -join ', '))" }
 }
@@ -1119,6 +1119,87 @@ try {
     $math.OMaths.Item(1).BuildUp()
   }
   Save-Doc $doc "13-equations.docx"
+  }
+
+  # ---------------------------------------------------------------- 14: charts and SmartArt (Phase 40)
+  if (Want "14") {
+  Set-Author "Analyst" "AN"
+  $doc = New-Doc
+  # The text first: a title, a heading, four paragraphs for the charts (3-6), a page break.
+  Add-Para $doc "Charts and SmartArt" $S_TITLE | Out-Null                      # 1
+  Add-Para $doc "Charts" $S_H1 | Out-Null                                      # 2
+  for ($i = 0; $i -lt 4; $i++) { Add-Para $doc "-" | Out-Null }                # 3-6
+  # Each chart Word's own, from its sample data (Excel's embedded workbook), 205 by 140 points,
+  # two to a paragraph (its "-" replaced). XlChartType: 51 clustered column, 57 clustered bar,
+  # 65 line with markers, 5 pie, 76 stacked area, -4169 scatter, -4120 doughnut, -4151 radar
+  # (drawn by Foli as a placeholder).
+  function Add-Chart([int]$paragraph, $type, [string]$title, [string]$alt) {
+    $r = $doc.Paragraphs.Item($paragraph).Range
+    $r.MoveEnd(1, -1) | Out-Null
+    $r.Collapse(0)
+    Log "chart $type"
+    $s = $doc.InlineShapes.AddChart2(-1, $type, $r)
+    $s.Width = 205; $s.Height = 140
+    $chart = $s.Chart
+    if ($title) { $chart.HasTitle = $true; $chart.ChartTitle.Text = $title }
+    if ($alt) { $s.AlternativeText = $alt }
+    try { $chart.ChartData.Workbook.Close() } catch {}
+    return $chart
+  }
+  $charts = @(
+    @(3, 51, "Sales by quarter", "Column chart of three series over four categories"),
+    @(3, 57, "", ""),
+    @(4, 65, "Visitors", ""),
+    @(4, 5, "", "Pie chart of sales"),
+    @(5, 76, "Stacked area", ""),
+    @(5, -4169, "", ""),
+    @(6, -4120, "Doughnut", ""),
+    @(6, -4151, "Radar", "")
+  )
+  foreach ($c in $charts) {
+    $chart = Add-Chart $c[0] $c[1] $c[2] $c[3]
+    if ($c[1] -eq 5) { $chart.ApplyDataLabels() }
+    # A space between the paragraph's two charts.
+    $r = $doc.Paragraphs.Item($c[0]).Range
+    if ($r.InlineShapes.Count -eq 1) { $r.MoveEnd(1, -1) | Out-Null; $r.Collapse(0); $r.InsertAfter(" ") }
+  }
+  for ($i = 3; $i -le 6; $i++) {
+    $dash = $doc.Paragraphs.Item($i).Range
+    $dash.SetRange($dash.Start, $dash.Start + 1)
+    if ($dash.Text -eq "-") { $dash.Delete() | Out-Null }
+  }
+  $doc.Paragraphs.Item(6).Range.InsertParagraphAfter()
+  $doc.Paragraphs.Last.Range.InsertBreak($PAGE_BREAK)
+  Add-Para $doc "SmartArt" $S_H1 | Out-Null
+  Add-Para $doc "A stacked column chart floats on the right of this paragraph, wrapped square, and the text runs beside it as Word lays it out. The SmartArt graphics below are Word's own: their shapes are drawn from the drawing Word cached in the file." | Out-Null
+  $at = $doc.Paragraphs.Last.Range; $at.Collapse(1)
+  $float = $doc.Shapes.AddChart2(-1, 52, 300, 0, 180, 130, $at)
+  $float.WrapFormat.Type = 0
+  $float.RelativeHorizontalPosition = 0; $float.RelativeVerticalPosition = 2
+  $float.Left = 280; $float.Top = 0
+  $float.AlternativeText = "Stacked column chart, floating"
+  try { $float.Chart.ChartData.Workbook.Close() } catch {}
+  # SmartArt: Basic Process, Hierarchy, Basic Cycle, Vertical Bullet List, each with its text.
+  function Add-SmartArt([string]$id, [string[]]$texts, [single]$height, [string]$alt) {
+    $doc.Content.InsertParagraphAfter()
+    $r = $doc.Paragraphs.Last.Range
+    $layout = $null
+    foreach ($l in $word.SmartArtLayouts) { if ($l.Id -like "*/layout/$id") { $layout = $l; break } }
+    if (-not $layout) { throw "No SmartArt layout $id" }
+    Log "smartart $id"
+    $s = $doc.InlineShapes.AddSmartArt($layout, $r)
+    $s.Width = 440; $s.Height = $height
+    $nodes = $s.SmartArt.AllNodes
+    for ($i = 1; $i -le [Math]::Min($nodes.Count, $texts.Count); $i++) {
+      $nodes.Item($i).TextFrame2.TextRange.Text = $texts[$i - 1]
+    }
+    if ($alt) { $s.AlternativeText = $alt }
+  }
+  Add-SmartArt "process1" @("Plan", "Build", "Ship") 70 "Basic process: plan, build, ship"
+  Add-SmartArt "hierarchy1" @("Board", "Sales", "North", "South", "Operations", "Plant") 140 ""
+  Add-SmartArt "cycle2" @("Read", "Write", "Review", "Publish", "Learn") 150 ""
+  Add-SmartArt "vList2" @("Charts", "Drawn from their cached values", "SmartArt", "Drawn from its cached shapes") 110 ""
+  Save-Doc $doc "14-charts-smartart.docx"
   }
 }
 finally {

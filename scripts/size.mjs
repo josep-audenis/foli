@@ -220,13 +220,18 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * (Word's built-in style, table style and shape names), with room for 39.2's keyboard help, 39.3's
  * saved state and 39.6's collapsed groups. The translations themselves are not in it: each is its
  * own entry (`@folijs/react/locales/<lang>`, 13.5 kB for German, the longest; 16.0 allowed).
+ * View, docx and pdf's renderer raised in 40.1 (168.1, 91.6 and 120.2 kB; 180.0, 96.0 and 132.0
+ * allowed): schema 16's `graphic` node and its checks (charts' and SmartArt's descriptions), a
+ * chart part's cached values and SmartArt's cached drawing read, and the graphic drawn, with room
+ * for 40.2's charts and 40.3's SmartArt drawn as SVG by Foli's own code (ADR-0022: no charting
+ * dependency; a separate entry would need every renderer told to load it).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 137_216 },
-  { name: "@folijs/view", entry: dist("view"), budget: 172_032 },
+  { name: "@folijs/view", entry: dist("view"), budget: 184_320 },
   { name: "@folijs/react", entry: dist("react"), budget: 327_680 },
   { name: "FoliEditor only", entry: appEntry, budget: 327_680 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 90_112 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 98_304 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 24_576 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 118_784 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 82_000 },
@@ -243,7 +248,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 122_880,
+    budget: 135_168,
   },
 ];
 

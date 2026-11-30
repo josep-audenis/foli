@@ -68,6 +68,7 @@ import {
   WORD_COLUMN_BREAK_ATTR,
   WORD_PAGE_BREAK_ATTR,
 } from "./blocks.js";
+import { graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 
 /** A number per story tree, new for each tree: what a block's key holds of its text boxes. */
@@ -468,6 +469,22 @@ export class WordRenderer {
             const fragment = fragmentAt(offset);
             floats.set(fragment, [...(floats.get(fragment) ?? []), ...nodes]);
           } else span.append(pictureElement(child.attrs, doc, this.#image));
+          leafElement(span);
+          return;
+        }
+        case "graphic": {
+          // A chart or SmartArt (Phase 40): drawn, read-only, one position, placed as a picture.
+          const span = doc.createElement("span");
+          span.setAttribute("contenteditable", "false");
+          const box = graphicElement(child.attrs, doc);
+          if (child.attrs.float && !this.#clipboard && !hidden) {
+            geometry ??= floatGeometry(this.#context.envelope.section);
+            const { nodes, holder } = floatElements(child.attrs, doc, this.#image, geometry, box);
+            for (const node of nodes) node.setAttribute("contenteditable", "false");
+            FLOAT_ANCHORS.set(holder, span);
+            const fragment = fragmentAt(offset);
+            floats.set(fragment, [...(floats.get(fragment) ?? []), ...nodes]);
+          } else span.append(box);
           leafElement(span);
           return;
         }

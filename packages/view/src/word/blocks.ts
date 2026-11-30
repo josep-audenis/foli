@@ -24,6 +24,7 @@ import {
   SYMBOL_BULLETS,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
+import { graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { shapeSvg, shapeTextRect } from "./shapes.js";
 
@@ -1424,6 +1425,13 @@ function renderInline(
         if (attrs.float) floats.push(...floatElements(attrs, doc, image, context.geometry).nodes);
         else parent.append(pictureElement(attrs, doc, image));
         continue;
+      case "graphic": {
+        const box = graphicElement(attrs, doc);
+        if (attrs.float)
+          floats.push(...floatElements(attrs, doc, image, context.geometry, box).nodes);
+        else parent.append(box);
+        continue;
+      }
       case "textBox":
       case "shape": {
         const now = rendering;

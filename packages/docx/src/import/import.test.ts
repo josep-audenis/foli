@@ -24,7 +24,7 @@ function text(paragraph: NodeJSON): string {
       if ((n.marks ?? []).some((m) => m.type === "deletion")) return "";
       if (n.type === "text") return n.text;
       // Word's Range.Text shows an inline picture as "/" (a floating one as nothing).
-      if (n.type === "picture") return n.attrs?.float ? "" : "/";
+      if (n.type === "picture" || n.type === "graphic") return n.attrs?.float ? "" : "/";
       if (n.type === "opaqueInline" && String(n.attrs?.xml).includes("<wp:inline")) return "/";
       // An equation's characters, as Word's Range.Text gives them (its structure left out).
       if (n.type === "equation")

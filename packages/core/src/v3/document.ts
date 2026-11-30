@@ -46,9 +46,10 @@ import {
  * crop; v7 the tracking switch in the settings, ADR-0012; v8 a table's, row's or cell's recorded
  * formatting, Phase 23 task 23.2; v9 page decoration: the page color, a section's page borders
  * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018;
- * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021).
+ * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
+ * v16 charts and SmartArt, ADR-0022).
  */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -511,9 +512,9 @@ export interface FoliDocument {
   /**
    * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
    * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
-   * theme tints; 14: document properties; 15: languages and proofing).
+   * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt).
    */
-  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof SCHEMA_VERSION;
+  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
   /** Document defaults (`w:docDefaults`). */
@@ -585,6 +586,7 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  if (trees.some((tree) => laterNode(tree, 15))) return 16;
   if (hasProofing(doc) || V15_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 15;
   if (doc.properties !== undefined) return 14;
   if (hasThemeTints(doc)) return 13;
@@ -674,7 +676,8 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 11 ||
     version === 12 ||
     version === 13 ||
-    version === 14
+    version === 14 ||
+    version === 15
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
@@ -685,15 +688,16 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
       fail("properties", `is of schema 14 (the document says schema ${String(version)})`);
     const doc = parseDocument({ ...input, schemaVersion: SCHEMA_VERSION }, options);
     // Read once parsed: what parsing refuses (cyclic content) is not walked.
-    if (hasProofing(input))
+    if (version < 15 && hasProofing(input))
       fail(
         "content or envelope",
         `a language or a do-not-check-spelling mark is of schema 15 (the document says schema ${version})`,
       );
-    const proofing = V15_SETTINGS.find((k) => doc.settings?.[k] !== undefined);
+    const proofing =
+      version < 15 ? V15_SETTINGS.find((k) => doc.settings?.[k] !== undefined) : undefined;
     if (proofing)
       fail(`settings.${proofing}`, `is of schema 15 (the document says schema ${version})`);
-    adoptKeptLanguages(doc);
+    if (version < 15) adoptKeptLanguages(doc);
     // What a later schema added is not in a document that says it is of an earlier one.
     const later = version < 5 ? laterSection(doc.section) : undefined;
     if (later) fail("section", `${later} is of schema 5 (the document says schema ${version})`);
@@ -1222,6 +1226,7 @@ function laterNode(
     const decorated =
       version < 9 ? V9_SECTION_KEYS.find((key) => inSection(attrs.section, key)) : undefined;
     if (decorated) return { name: `a section's ${decorated}`, schema: 9 };
+    if (version < 16 && name === "graphic") return { name, schema: 16 };
     if (version < 12 && name === "equation") return { name, schema: 12 };
     if (version < 11 && name === "shape") return { name, schema: 11 };
     if (version < 10 && name === "textBox") return { name, schema: 10 };
