@@ -52,17 +52,22 @@ function diagramText(attrs: Attrs): string | undefined {
     | null
     | undefined;
   let out = "";
-  for (const shape of drawing?.shapes ?? []) {
+  // Looked at: 4000 characters of runs at most (an untrusted drawing may hold millions of spaces).
+  let looked = 0;
+  for (const shape of drawing?.shapes ?? [])
     for (const paragraph of shape.text ?? []) {
-      const text = paragraph.runs
-        .map((r) => r.text)
-        .join("")
-        .replace(/\s+/g, " ")
-        .trim();
+      let text = "";
+      for (const run of paragraph.runs) {
+        const part = run.text.slice(0, 200);
+        text += part;
+        looked += part.length + 1;
+        if (text.length >= 200 || looked > 4000) break;
+      }
+      text = text.replace(/\s+/g, " ").trim();
       if (text) out += `${out ? ", " : ""}${text}`;
       if (out.length >= 200) return `${out.slice(0, 199)}…`;
+      if (looked > 4000) return out || undefined;
     }
-  }
   return out || undefined;
 }
 

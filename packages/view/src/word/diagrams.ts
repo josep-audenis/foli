@@ -145,7 +145,8 @@ function textOf(shape: Shape, doc: Document, budget: { characters: number }): SV
     for (const run of paragraph.runs) {
       if (budget.characters <= 0) break;
       const text = run.text.slice(0, budget.characters);
-      budget.characters -= text.length;
+      // A run costs one at least (an empty one is still copied and split).
+      budget.characters -= Math.max(text.length, 1);
       runs.push({ ...run, text });
     }
     paragraphs.push({ ...paragraph, runs });
