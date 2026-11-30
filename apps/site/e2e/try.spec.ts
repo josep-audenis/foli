@@ -231,6 +231,27 @@ test("Ctrl+S saves, keeps a version; a version shows read-only and comes back (3
   await expect(versions.getByRole("listitem")).toHaveCount(2);
 });
 
+test("a version compared with the document shows what changed since as tracked changes (42.13)", async ({
+  page,
+}) => {
+  await open(page);
+  await typeAtStart(page, "First ");
+  const download = page.waitForEvent("download");
+  await page.keyboard.press("ControlOrMeta+s");
+  await download;
+  await expect(savedState(page)).toHaveText("Saved");
+  await page.keyboard.type("Second ");
+  await page.getByRole("button", { name: "Versions" }).click();
+  const versions = page.getByRole("dialog", { name: "Versions" });
+  await versions.getByRole("button", { name: "Compare with current" }).click();
+  await expect(page1(page).locator("ins", { hasText: "Second" })).toBeVisible();
+  await expect(page1(page).locator("ins", { hasText: "First" })).toHaveCount(0);
+  await expect(page.locator(".try-message")).toContainText("are tracked");
+  // The document as it was is kept as a version.
+  await page.getByRole("button", { name: "Versions" }).click();
+  await expect(versions.getByRole("listitem")).toHaveCount(2);
+});
+
 test("the files opened here are listed, the latest first, and open again (39.4)", async ({
   page,
 }) => {
