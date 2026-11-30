@@ -18,6 +18,7 @@ export {
   documentJSON,
   EnvelopeStep,
   editorCommand,
+  editsStory,
   type FittedPaste,
   fitPaste,
   fitPastedV2,
@@ -42,6 +43,7 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
+
 // Numbers as a chart shows them (Phase 40): chart categories read, axis and data labels drawn.
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";

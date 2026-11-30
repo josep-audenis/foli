@@ -1,8 +1,8 @@
 /**
  * Charts and SmartArt as one object (40.4, ADR-0022): the corpus's 14 opened in the editor; a
  * chart selected by a click, its Format tab (Arrange, Size), wrapped square through Wrap Text,
- * moved by the arrow keys, sized through the tab's Height, deleted and brought back by Undo;
- * its data never edited (typing over a selected chart replaces it, as Word does with a picture).
+ * moved by the arrow keys, sized through the tab's Height, deleted and brought back by Undo,
+ * copied and pasted as a second chart.
  */
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";

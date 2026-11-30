@@ -290,6 +290,39 @@ describe("charts and SmartArt from odd or hostile files (Phase 40)", () => {
     expect((smart[1]?.drawing as { shapes: Attrs[] } | undefined)?.shapes.length).toBe(5);
   });
 
+  it("writes a chart whose frame links somewhere, and its copy, the link kept", async () => {
+    const file = await patched14({
+      "/word/document.xml": (x) =>
+        x.replace(
+          /(<wp:docPr id="\d+" name="Chart 1"[^>]*?)\/>/,
+          '$1><a:hlinkClick xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rIdFoliLink"/></wp:docPr>',
+        ),
+      "/word/_rels/document.xml.rels": (x) =>
+        x.replace(
+          "</Relationships>",
+          '<Relationship Id="rIdFoliLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/" TargetMode="External"/></Relationships>',
+        ),
+    });
+    const pkg = await readPackage(file);
+    expect(pkg.text("/word/document.xml")).toContain("rIdFoliLink");
+    const { document } = await importDocx(file);
+    const linked = graphics(document).find((g) => String(g.ext).includes("rIdFoliLink"));
+    expect(linked).toBeDefined();
+    const copy = structuredClone(document);
+    const paragraph = (copy.content.content as NodeJSON[]).find((b) =>
+      (b.content ?? []).some((n) => String(n.attrs?.ext ?? "").includes("rIdFoliLink")),
+    );
+    paragraph?.content?.push(
+      structuredClone(
+        paragraph.content.find((n) => String(n.attrs?.ext ?? "").includes("rIdFoliLink")),
+      ) as NodeJSON,
+    );
+    const out = await readPackage(await exportDocx(parseDocument(copy), pkg));
+    const xml = out.text("/word/document.xml");
+    expect(xml.match(/r:id="rIdFoliLink"/g)).toHaveLength(2);
+    expect(out.parts.some((p) => /charts\/foli-chart/.test(p.name))).toBe(true);
+  });
+
   it("refuses a graphic whose parts are another document's", async () => {
     const { document } = await importDocx(corpus("14-charts-smartart.docx"));
     const other = await readPackage(corpus("12-shapes-poster.docx"));

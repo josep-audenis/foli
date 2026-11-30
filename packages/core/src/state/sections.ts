@@ -526,12 +526,20 @@ function freshStoryId(state: EditorState, tr: Transaction): string {
   }
 }
 
-/** A copy of a story for another section: a bookmark's name is the document's only once. */
+/**
+ * A copy of a story for another section: a bookmark's name is the document's only once, and a
+ * chart or SmartArt graphic (Phase 40) names the first story's parts: left out of the copy.
+ */
 function copyOfStory(state: EditorState, story: Story): Story {
   const tr = storyState(state, story.doc).tr;
   const marks: number[] = [];
   story.doc.descendants((node, pos) => {
-    if (node.type.name === "bookmarkStart" || node.type.name === "bookmarkEnd") marks.push(pos);
+    if (
+      node.type.name === "bookmarkStart" ||
+      node.type.name === "bookmarkEnd" ||
+      node.type.name === "graphic"
+    )
+      marks.push(pos);
     return true;
   });
   for (const pos of marks.reverse()) tr.delete(pos, pos + 1);

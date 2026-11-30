@@ -105,6 +105,7 @@ import {
   cellDepth,
   controlSpot,
   deleteSelectionKeepingTables,
+  editsStory,
   fitPaste,
   fitPastedV2,
   isCommentOnly,
@@ -4178,7 +4179,7 @@ export class EditorView {
     const node = doc.nodeAt(from);
     if (
       node &&
-      (node.isBlock || node.type.name === "picture") &&
+      (node.isBlock || DRAWN.has(node.type.name)) &&
       node.isAtom &&
       Math.max(anchor, head) === from + node.nodeSize &&
       NodeSelection.isSelectable(node)
@@ -5218,14 +5219,20 @@ export class EditorView {
           : "mouse",
       pos,
       img,
-      free: img.hasAttribute(TEXT_BOX_ATTR) || img.hasAttribute(SHAPE_ATTR),
+      // A text box, a shape, a chart or SmartArt (Word's own) resize freely; Shift keeps the ratio.
+      free:
+        img.hasAttribute(TEXT_BOX_ATTR) ||
+        img.hasAttribute(SHAPE_ATTR) ||
+        img.hasAttribute(GRAPHIC_ATTR),
       crop: cropSide ?? undefined,
       width: rect.width,
       height: rect.height,
       scale,
       // A picture no wider than the page's text (layout px); a text box up to Word's 22 inches.
       max:
-        img.hasAttribute(TEXT_BOX_ATTR) || img.hasAttribute(SHAPE_ATTR)
+        img.hasAttribute(TEXT_BOX_ATTR) ||
+        img.hasAttribute(SHAPE_ATTR) ||
+        img.hasAttribute(GRAPHIC_ATTR)
           ? 2112
           : Math.max(this.textWidthEmu() / EMU_PER_PX, MIN_PICTURE),
       x: event.clientX,
@@ -6723,7 +6730,12 @@ export class EditorView {
       table ? 0 : selection.from,
       table ? source.content.size : selection.to,
       this.host.ownerDocument,
-      { context, ratio: this.lineRatio, portable: this.portableResource(context) },
+      {
+        context,
+        ratio: this.lineRatio,
+        portable: this.portableResource(context),
+        story: editsStory(this.state),
+      },
     );
     data.setData("text/plain", table ? cellsText(table) : text);
     data.setData("text/html", html);

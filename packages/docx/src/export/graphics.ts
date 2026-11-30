@@ -18,13 +18,20 @@ type Json = Record<string, unknown>;
 
 const WP14 = "http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing";
 
-/** The relationship attributes of an element and its descendants (`r:id`, `r:dm`, `r:lo`…). */
-function relationshipAttributes(
+const CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+const DIAGRAM = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
+
+/**
+ * The relationship attributes naming the graphic's parts: a chart's `c:chart r:id`, a diagram's
+ * `dgm:relIds` `r:dm`, `r:lo`, `r:qs`, `r:cs` (not a click's hyperlink on its frame).
+ */
+function partAttributes(
   el: XmlElement,
   out: { element: XmlElement; attr: XmlElement["attributes"][number] }[] = [],
 ) {
-  for (const attr of el.attributes) if (attr.ns === R) out.push({ element: el, attr });
-  for (const c of el.children) if (c.kind === "element") relationshipAttributes(c, out);
+  if ((el.ns === CHART && el.local === "chart") || (el.ns === DIAGRAM && el.local === "relIds"))
+    for (const attr of el.attributes) if (attr.ns === R) out.push({ element: el, attr });
+  for (const c of el.children) if (c.kind === "element") partAttributes(c, out);
   return out;
 }
 
@@ -69,32 +76,45 @@ function freeName(name: string, media: Media): string {
   return `${name.slice(0, slash)}/foli-${stem}-${i}${ext}`;
 }
 
-/** `to` as a target from part `from`: its name in `from`'s folder, else the absolute part name. */
+/** `to` as a relative target from part `from`, as Word writes one (`../embeddings/x.xlsx`). */
 function targetFrom(from: string, to: string): string {
-  const folder = from.slice(0, from.lastIndexOf("/") + 1);
-  return to.startsWith(folder) ? to.slice(folder.length) : to;
+  const a = from.split("/").slice(1, -1);
+  const b = to.split("/").slice(1);
+  let same = 0;
+  while (same < a.length && same < b.length - 1 && a[same] === b[same]) same++;
+  return [...a.slice(same).map(() => ".."), ...b.slice(same)].join("/");
 }
 
 /**
- * A copy of package part `name` added to the export under a new name, and of the parts its
- * relationships point to (once each, `copies`); its new name.
+ * What a chart's or a diagram's part owns, and is copied with it: its workbook, style, colors,
+ * theme override, drawn shapes and pictures, and a diagram's drawing (never the document).
  */
-function copyPart(name: string, media: Media, copies: Map<string, string>): string {
-  const known = copies.get(name);
-  if (known) return known;
+const OWNED =
+  /\/(package|oleObject|chartStyle|chartColorStyle|themeOverride|chartUserShapes|image|diagramDrawing)$/;
+
+/**
+ * A copy of package part `name` added to the export under a new name, and of the parts it owns
+ * (`OWNED`, two levels down at most; once each, `copies` by the package's spelling of the name);
+ * its new name.
+ */
+function copyPart(name: string, media: Media, copies: Map<string, string>, depth = 0): string {
   const pkg = media.pkg;
   const part = pkg?.part(name);
   if (!pkg || !part) throw new DocxError(`${name}: a graphic's part is not in its package`);
-  const fresh = freeName(name, media);
-  copies.set(name, fresh);
+  const known = copies.get(part.name);
+  if (known) return known;
+  const fresh = freeName(part.name, media);
+  copies.set(part.name, fresh);
   media.added.push({ name: fresh, data: part.data, contentType: part.contentType });
-  const rels = pkg.relationships(name);
+  const rels = pkg.relationships(part.name);
   if (rels.length) {
     const entries = rels.map((r) => {
       const target =
-        r.external || !r.partName || !pkg.part(r.partName)
-          ? r.target
-          : targetFrom(fresh, copyPart(r.partName, media, copies));
+        r.external || !r.partName || !pkg.part(r.partName) || depth >= 2 || !OWNED.test(r.type)
+          ? r.external || !r.partName || !pkg.part(r.partName)
+            ? r.target
+            : targetFrom(fresh, (pkg.part(r.partName) as { name: string }).name)
+          : targetFrom(fresh, copyPart(r.partName, media, copies, depth + 1));
       return `<Relationship Id="${escapeAttribute(r.id)}" Type="${escapeAttribute(r.type)}" Target="${escapeAttribute(target)}"${r.external ? ' TargetMode="External"' : ""}/>`;
     });
     media.added.push({
@@ -130,16 +150,18 @@ export function graphicXml(
   const frame = kid(element, WP, "inline") ?? kid(element, WP, "anchor");
   if (!frame) return String(attrs.ext);
   const edits: Edit[] = [];
-  // Its relationships: each to a part of the kind it names (else it was read in another package).
-  const named = relationshipAttributes(element);
-  for (const { attr } of named) {
+  // Its parts: a chart's, or a diagram's data, of the kind they are named (else it was read in
+  // another package); a diagram's layout, style and colors as they are (import needs none).
+  const named = partAttributes(element).filter(({ attr }) => {
     const rel = relations.relationship(attr.value);
     const wanted = TYPES[attr.local];
-    if (!rel?.partName || (wanted && !wanted.test(rel.type)))
+    const found = !!rel?.partName && !!media.pkg?.part(rel.partName) && !!wanted?.test(rel.type);
+    if (!found && (attr.local === "id" || attr.local === "dm"))
       throw new DocxError(
         `A chart or SmartArt graphic refers to a part this document does not have (${attr.value}): it was read from another document`,
       );
-  }
+    return found;
+  });
   const copy = named.some(({ attr }) => media.graphicParts.has(`${part}|${attr.value}`));
   if (copy) {
     // A copy: its parts copied, related to this part anew.
@@ -167,7 +189,11 @@ export function graphicXml(
           added.data = new TextEncoder().encode(
             new TextDecoder()
               .decode(added.data)
-              .replace(`relId="${drawing.from}"`, `relId="${drawing.to}"`),
+              .replace(
+                /(\bdataModelExt\b[^>]*\brelId=")([^"]+)"/,
+                (all, start: string, id: string) =>
+                  id === drawing?.from ? `${start}${drawing.to}"` : all,
+              ),
           );
       }
       setAttr(source, el, attr.local, relations.add(rel.type, fresh), edits, R);
