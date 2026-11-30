@@ -50,7 +50,12 @@ const BUILT_IN_STYLES = new Set<string>([
 
 /** A paragraph style's name as shown: a built-in's in the reader's language (39.1). @internal */
 export const styleName = (t: Translate, name: string): string =>
-  BUILT_IN_STYLES.has(name) ? t(name as ToolbarMessage) : name;
+  BUILT_IN.get(name.toLowerCase()) === undefined
+    ? name
+    : t(BUILT_IN.get(name.toLowerCase()) as ToolbarMessage);
+
+/** The built-in names by their lowercase form: Word's files name some so ("footnote text"). */
+const BUILT_IN = new Map([...BUILT_IN_STYLES].map((name) => [name.toLowerCase(), name]));
 
 /** One style as the gallery draws it: its name, in its own look. */
 interface Look {

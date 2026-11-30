@@ -7,6 +7,7 @@ import type { CompleteLocale } from "../locale.js";
 export const ca: CompleteLocale = {
   lang: "ca",
   messages: {
+    "Mini toolbar": "Minibarra d'eines",
     "(normal text)": "(text normal)",
     "*, †, ‡": "*, †, ‡",
     "0.25 pt": "0,25 pt",
@@ -1083,15 +1084,15 @@ export const ca: CompleteLocale = {
     "{position} of {count}, in a text box": "{position} de {count}, en un quadre de text",
     "{status}, {count} in comments": "{status}, {count} als comentaris",
     "This match is in a header no page shows.":
-      "Aquesta coincidència és en una capçalera que no mostra cap pàgina.",
+      "Aquesta coincidència és en una capçalera que no es mostra a cap pàgina.",
     "This match is in a footer no page shows.":
-      "Aquesta coincidència és en un peu de pàgina que no mostra cap pàgina.",
+      "Aquesta coincidència és en un peu de pàgina que no es mostra a cap pàgina.",
     "This match is in a footnote no page shows.":
-      "Aquesta coincidència és en una nota al peu que no mostra cap pàgina.",
+      "Aquesta coincidència és en una nota al peu que no es mostra a cap pàgina.",
     "This match is in an endnote no page shows.":
-      "Aquesta coincidència és en una nota final que no mostra cap pàgina.",
+      "Aquesta coincidència és en una nota final que no es mostra a cap pàgina.",
     "This match is in a text box no page shows.":
-      "Aquesta coincidència és en un quadre de text que no mostra cap pàgina.",
+      "Aquesta coincidència és en un quadre de text que no es mostra a cap pàgina.",
     "This comment is on no text the pages show.":
       "Aquest comentari no és a cap text que mostrin les pàgines.",
     "Replaced {count}.": "S'han substituït {count}.",

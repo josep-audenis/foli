@@ -17,6 +17,7 @@ import { es } from "./locales/es.js";
 import { fr } from "./locales/fr.js";
 import { it as italian } from "./locales/it.js";
 import { pt } from "./locales/pt.js";
+import { styleName } from "./StyleGallery.js";
 
 afterEach(cleanup);
 
@@ -130,12 +131,26 @@ describe("FoliEditor's locale (39.1)", () => {
 
     rerender(view(es));
     expect(screen.getByRole("tab", { name: "Inicio" })).toBeTruthy();
+    // Its own language for screen readers, whatever the page's.
+    expect(screen.getByRole("toolbar", { name: es.messages.Formatting }).getAttribute("lang")).toBe(
+      "es",
+    );
+    expect(
+      screen.getByRole("complementary", { name: es.messages.Comments }).getAttribute("lang"),
+    ).toBe("es");
     expect(screen.getByRole("dialog", { name: es.messages["Find and replace"] })).toBeTruthy();
     expect(screen.getByRole("complementary", { name: es.messages.Comments })).toBeTruthy();
     // The language of the selection, named in the locale's language.
     expect(screen.getByRole("button", { name: "Inglés (Reino Unido)" })).toBeTruthy();
     rerender(view(de));
     expect(screen.getByRole("tab", { name: de.messages.Home })).toBeTruthy();
+  });
+
+  it("names Word's built-in styles in the locale's language, whatever their case", () => {
+    const t = (message: string) => es.messages[message as keyof typeof es.messages] ?? message;
+    expect(styleName(t, "Heading 1")).toBe("Título 1");
+    expect(styleName(t, "Footnote text")).toBe(es.messages["Footnote Text"]);
+    expect(styleName(t, "My style")).toBe("My style");
   });
 
   it("names languages in the locale's language", () => {

@@ -20,7 +20,7 @@ import {
   useState,
 } from "react";
 import { useActiveEditor, useEditorOrContext } from "./editor.js";
-import { useMessages } from "./messages.js";
+import { useLang, useMessages } from "./messages.js";
 import { defaultUnit, formatLength, type LengthUnit } from "./units.js";
 
 /** Every string the ruler shows or announces, in English; each is its own key in `messages`. */
@@ -438,6 +438,7 @@ export function FoliRuler({
   className,
 }: FoliRulerProps) {
   const messages = useMessages(ownMessages);
+  const lang = useLang();
   const body = useEditorOrContext(given, "FoliRuler");
   const editor = useActiveEditor(body);
   const unit = units ?? defaultUnit();
@@ -668,6 +669,7 @@ export function FoliRuler({
     <div
       ref={root}
       role="group"
+      lang={lang}
       aria-label={t(vertical ? "Vertical ruler" : "Horizontal ruler")}
       className={`foli-ruler${vertical ? " foli-ruler-vertical" : ""}${className ? ` ${className}` : ""}`}
       data-foli-dragging={drag ? "" : undefined}

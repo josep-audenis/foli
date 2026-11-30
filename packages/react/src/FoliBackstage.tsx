@@ -182,6 +182,7 @@ export function FoliBackstage({
   className,
 }: FoliBackstageProps) {
   const messages = useMessages(ownMessages);
+  const lang = useLang();
   const editor = useEditorOrContext(given, "FoliBackstage");
   const t = (message: Message, values?: Record<string, string | number>) => {
     const text = messages?.[message] ?? message;
@@ -265,6 +266,7 @@ export function FoliBackstage({
       aria-label={t("File")}
       // A click on its text keeps the focus in it (Tab goes on from there).
       tabIndex={-1}
+      lang={lang}
       className={className ? `foli-backstage ${className}` : "foli-backstage"}
       onKeyDown={onKeyDown}
     >

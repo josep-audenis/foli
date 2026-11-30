@@ -45,7 +45,7 @@ import {
   useEditorState,
   useIsomorphicLayoutEffect,
 } from "./editor.js";
-import { translate, useMessages } from "./messages.js";
+import { translate, useLang, useMessages } from "./messages.js";
 
 /** Every string the find panel, Go to, the bookmarks and the outline show, in English (39.1). */
 export const navigationMessages = [
@@ -240,6 +240,7 @@ export function FoliNavigation({
   messages: ownMessages,
 }: FoliNavigationProps) {
   const messages = useMessages(ownMessages);
+  const lang = useLang();
   const t = useCallback<T>((message, values) => translate(messages, message, values), [messages]);
   const body = useEditorOrContext(given, "FoliNavigation");
   const active = useActiveEditor(body);
@@ -313,7 +314,7 @@ export function FoliNavigation({
 
   return (
     <NavigationT.Provider value={t}>
-      <div className="foli-navigation" data-foli-navigation="">
+      <div className="foli-navigation" data-foli-navigation="" lang={lang}>
         {panel && (
           <FindPanel
             body={body}

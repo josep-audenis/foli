@@ -239,6 +239,7 @@ import {
   type ToolbarMessage,
   type ToolbarMessages,
   translator,
+  useLang,
   useMessages,
   useT,
 } from "./messages.js";
@@ -4092,7 +4093,9 @@ export function FoliToolbar({
   const tr = translator(messages);
   /** A label that may be one of the toolbar's messages (a built-in item's, a tab's…). */
   const trLabel = (text: string) => tr(text as ToolbarMessage);
-  const label = givenLabel ?? tr("Formatting");
+  // An app's own label is shown as it is; a built-in one (the mini toolbar's) is a message.
+  const label = givenLabel === undefined ? tr("Formatting") : trLabel(givenLabel);
+  const lang = useLang();
   const id = useId();
   const body = useEditorOrContext(given, "FoliToolbar");
   // Word's File tab (37.3): the backstage over the page while open, the focus back on File after.
@@ -5117,6 +5120,7 @@ export function FoliToolbar({
       // biome-ignore lint/a11y/noStaticElementInteractions: it only notes whether the focus is inside.
       <div
         ref={ribbon}
+        lang={lang}
         hidden={hidden || undefined}
         className={[
           "foli-ribbon",
@@ -5324,6 +5328,7 @@ export function FoliToolbar({
             <div
               role="toolbar"
               aria-label={label}
+              lang={lang}
               ref={bar}
               hidden={(hidden && !tabs) || undefined}
               // With tabs, `className` is the ribbon's.

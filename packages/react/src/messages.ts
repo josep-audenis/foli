@@ -549,6 +549,7 @@ export const toolbarMessages = [
   "Middle center",
   "Middle left",
   "Middle right",
+  "Mini toolbar",
   "Miscellaneous Symbols",
   "Miscellaneous Technical",
   "Moderate",
@@ -990,8 +991,12 @@ export function FoliLocaleProvider({
   return createElement(LocaleContext.Provider, { value: locale }, children);
 }
 
-/** The language the components around speak ("en" outside a locale). @internal */
-export const useLang = (): string => useContext(LocaleContext)?.lang ?? "en";
+/**
+ * The language the components around speak: the locale's tag, undefined outside one (their
+ * text is then English, numbers and dates the browser's). Also their `lang` attribute, so a
+ * screen reader reads a Spanish toolbar on an English page as Spanish. @internal
+ */
+export const useLang = (): string | undefined => useContext(LocaleContext)?.lang;
 
 /** A component's `messages` over the locale's around it (the same object while neither changes). @internal */
 export function useMessages<M extends Partial<Readonly<Record<string, string>>>>(

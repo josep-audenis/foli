@@ -149,6 +149,7 @@ export function FoliStatusBar({
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls, not a status bar.
     <div
       role="group"
+      lang={lang}
       aria-label={t("Status bar")}
       className={className ? `foli-status-bar ${className}` : "foli-status-bar"}
     >
@@ -177,7 +178,7 @@ export function FoliStatusBar({
           aria-haspopup="dialog"
           onClick={() => editor.run(openDialog("language"))}
         >
-          {languageName(shownLanguage, lang)}
+          {languageName(shownLanguage, lang ?? "en")}
         </button>
       )}
       {trackChanges && tracking !== null && (

@@ -18,6 +18,8 @@ const sources = [
   "packages/react/src/StyleGallery.tsx",
   "packages/react/src/TableStyleGallery.tsx",
   "packages/react/src/ShapeGallery.tsx",
+  "packages/react/src/FoliMiniToolbar.tsx",
+  "packages/react/src/FoliLayoutOptions.tsx",
 ];
 const source = sources.join(" and ");
 const target = "packages/react/src/messages.ts";
@@ -41,6 +43,8 @@ const patterns = [
   // mark("bold", "Bold", "B") and align("start", "Align left", …)
   new RegExp(`\\b(?:mark|align)\\(\\s*"[^"]*",\\s*${string}`, "g"),
   new RegExp(`\\bmark\\(\\s*"[^"]*",\\s*"[^"]*",\\s*${string}`, "g"),
+  // a label given to a built-in component: <FoliToolbar label="Mini toolbar" />
+  new RegExp(`\\blabel=${string}`, "g"),
   // the ribbon's group captions: group("Font", …)
   new RegExp(`\\bgroup\\(\\s*${string}`, "g"),
   // a letter for an icon (A for text color); symbols (•, №) are not words

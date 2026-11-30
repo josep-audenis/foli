@@ -26,7 +26,7 @@ import {
   useState,
 } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
-import { translate, useMessages } from "./messages.js";
+import { translate, useLang, useMessages } from "./messages.js";
 
 /** Every string the comments pane shows or announces, in English (39.1). */
 export const commentsMessages = [
@@ -277,6 +277,7 @@ export function FoliComments({
   messages: ownMessages,
 }: FoliCommentsProps) {
   const messages = useMessages(ownMessages);
+  const lang = useLang();
   const t = useCallback<T>((message, values) => translate(messages, message, values), [messages]);
   const editor = useEditorOrContext(editorProp, "FoliComments");
   const comments = useEditorState((state) => wordContext(state)?.envelope.comments ?? EMPTY, {
@@ -569,6 +570,7 @@ export function FoliComments({
       <aside
         ref={pane}
         tabIndex={-1}
+        lang={lang}
         className={`foli-comments${className ? ` ${className}` : ""}`}
         aria-label={label ?? t("Comments")}
         hidden={hidden}

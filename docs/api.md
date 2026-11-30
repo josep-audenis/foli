@@ -756,7 +756,11 @@ import { es } from "@folijs/react/locales/es"; // or ca, fr, de, it, pt
 - An app's own language: `const gl: FoliLocale = { lang: "gl", messages: { … } }` (typed
   `CompleteLocale` to be told what is missing). Not translated: the view's own few strings (the
   date picker's OK, a list control's "No items", the header and footer areas' names for screen
-  readers).
+  readers), and what goes into the document (a watermark's text stays "DRAFT", the names of the
+  styles a command adds).
+- Each component's root has the locale's `lang`, so a screen reader reads it in that language
+  on a page in another. Without a locale the text is English and numbers and dates follow the
+  browser, as before.
 
 #### Toolbar overflow
 

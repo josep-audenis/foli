@@ -2120,6 +2120,15 @@ export function ObjectSizeBox({
   );
 }
 
+/** `a` before `b` in `lang`'s order; English's for a tag the platform refuses (an app's own). */
+function collate(a: string, b: string, lang: string | undefined): number {
+  try {
+    return a.localeCompare(b, lang);
+  } catch {
+    return a.localeCompare(b, "en");
+  }
+}
+
 /**
  * Word's Language dialog (Review ▸ Language ▸ Set Proofing Language, 38.2): the language the
  * selected text is marked as, and Do not check spelling or grammar. OK sets what changed in one
@@ -2144,8 +2153,8 @@ export function LanguageDialog({
   useEffect(() => list.current?.focus(), []);
   // By name, as Word lists them; the selection's own language among them.
   const tags = [...new Set([...LANGUAGES, ...(current ? [current] : [])])]
-    .map((tag) => [tag, languageName(tag, lang)] as const)
-    .sort((a, b) => a[1].localeCompare(b[1], lang));
+    .map((tag) => [tag, languageName(tag, lang ?? "en")] as const)
+    .sort((a, b) => collate(a[1], b[1], lang));
   const apply = (event?: FormEvent) => {
     event?.preventDefault();
     const commands: Command[] = [];

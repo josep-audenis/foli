@@ -11,7 +11,7 @@ import {
 } from "@folijs/core";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
-import { useMessages } from "./messages.js";
+import { useLang, useMessages } from "./messages.js";
 
 /** Every string the outline shows, in English; each is its own key in `messages`. */
 export const outlineMessages = [
@@ -70,6 +70,7 @@ export function FoliOutline({
   className,
 }: FoliOutlineProps) {
   const messages = useMessages(ownMessages);
+  const lang = useLang();
   const editor = useEditorOrContext(given, "FoliOutline");
   const t = (message: (typeof outlineMessages)[number], values?: Record<string, number>) => {
     const text = messages?.[message] ?? message;
@@ -235,6 +236,7 @@ export function FoliOutline({
   return (
     <section
       aria-labelledby={`${id}-label`}
+      lang={lang}
       className={className ? `foli-outline-view ${className}` : "foli-outline-view"}
     >
       <div role="toolbar" aria-label={t("Outlining")} className="foli-outline-view-toolbar">

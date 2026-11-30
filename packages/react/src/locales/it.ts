@@ -7,6 +7,7 @@ import type { CompleteLocale } from "../locale.js";
 export const it: CompleteLocale = {
   lang: "it",
   messages: {
+    "Mini toolbar": "Mini barra degli strumenti",
     "(normal text)": "(testo normale)",
     "*, †, ‡": "*, †, ‡",
     "0.25 pt": "0,25 pt",

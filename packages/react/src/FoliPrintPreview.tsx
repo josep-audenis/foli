@@ -13,7 +13,7 @@ import { wordContext } from "@folijs/core/internal";
 import { type DocumentPages, renderDocument } from "@folijs/view";
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
-import { useMessages } from "./messages.js";
+import { useLang, useMessages } from "./messages.js";
 import { defaultUnit, formatLength, type LengthUnit } from "./units.js";
 
 /** Every string the print preview shows, in English; each is its own key in `messages`. */
@@ -112,6 +112,7 @@ export function FoliPrintPreview({
   className,
 }: FoliPrintPreviewProps) {
   const messages = useMessages(ownMessages);
+  const lang = useLang();
   const editor = useEditorOrContext(given, "FoliPrintPreview");
   const t = (
     message: (typeof printPreviewMessages)[number],
@@ -226,6 +227,7 @@ export function FoliPrintPreview({
   return (
     <section
       aria-labelledby={heading}
+      lang={lang}
       className={className ? `foli-print-preview ${className}` : "foli-print-preview"}
     >
       <div className="foli-print-settings">
