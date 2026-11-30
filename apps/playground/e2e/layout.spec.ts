@@ -62,3 +62,52 @@ test("the Indent and Spacing boxes set the paragraph", async ({ page }) => {
   expect(attrs.indent).toMatchObject({ left: 1440 });
   expect(attrs.spacing).toMatchObject({ after: expect.any(Number) });
 });
+
+test("Margins ▸ Mirrored swaps an even page's margins; Page setup says Inside and Outside", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Breaks" }).click();
+  await page.getByRole("menuitem", { name: "Page", exact: true }).click();
+  await expect(page.locator("section.foli-page")).toHaveCount(2);
+  /** Where each page's first paragraph is across its page, and how wide it is (client px). */
+  const texts = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("section.foli-page")].map((sheet) => {
+        const block = sheet.querySelector("h1, p") as HTMLElement;
+        const at = block.getBoundingClientRect();
+        return { left: at.left - sheet.getBoundingClientRect().left, width: at.width };
+      }),
+    );
+  const before = await texts();
+  await page.getByRole("button", { name: "Margins" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Mirrored" }).click();
+  expect((await section(page)).margins).toMatchObject({ left: 1800, right: 1440 });
+  // Before: an inch on both pages (96 px at the zoom shown).
+  const inch = before[0]?.left ?? 0;
+  const [odd, even] = await texts();
+  // Inside 1.25", outside 1": the odd page's text a quarter inch right, the even page's not.
+  expect(odd?.left).toBeCloseTo(inch * 1.25, 0);
+  expect(even?.left).toBeCloseTo(before[1]?.left ?? 0, 0);
+  expect(odd?.width).toBeCloseTo(even?.width ?? 0, 0);
+  // One undo step: the margins and the mirroring.
+  const mirrored = async () =>
+    (await page.evaluate(() => window.foliEdit.editor.getDocument().settings))?.mirrorMargins;
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await mirrored()).toBeFalsy();
+  expect(await texts()).toEqual(before);
+  // Page setup's Multiple pages: Inside and Outside for Left and Right.
+  await page.getByRole("button", { name: "Margins" }).click();
+  await page.getByRole("menuitem", { name: "Custom margins…" }).click();
+  const setup = page.getByRole("dialog", { name: "Page setup" });
+  await expect(setup.getByLabel("Left margin")).toBeVisible();
+  await setup.getByLabel("Multiple pages").selectOption("mirror");
+  await expect(setup.getByLabel("Inside margin")).toBeVisible();
+  await expect(setup.getByLabel("Outside margin")).toBeVisible();
+  const results = await new AxeBuilder({ page }).include(".foli-setup-dialog").analyze();
+  expect(results.violations).toEqual([]);
+  await setup.getByRole("button", { name: "Apply" }).click();
+  expect(await mirrored()).toBe(true);
+  const [, apart] = await texts();
+  expect(apart?.left).toBeCloseTo(before[1]?.left ?? 0, 0);
+});

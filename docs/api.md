@@ -361,7 +361,8 @@ Section is a menu button of the same kind: Page setup…, section breaks (next p
 even page, odd page), Remove section break, Column break. Page setup… opens a dialog under the
 toolbar (`.foli-setup-dialog`, `role="dialog"`, "Page setup") for the caret's section: how it
 starts, orientation (swapping width and height), page size and margins in the toolbar's unit
-(`units`, below), columns,
+(`units`, below), Multiple pages (Normal or Mirror margins, 42.5: the left and right margins
+then read Inside and Outside; applied with the rest in one undo step), columns,
 the space between them, a line between them and set widths. Only what changed is applied; a wrong
 value marks its field with an announced message; Apply (Enter), Cancel (Escape).
 
@@ -424,7 +425,9 @@ dialog), `headerRow` (a toggle); `pageSetup`, `controlProperties`, `noteOptions`
 `crossReference` (their dialogs); `paragraphSettings` (Word's Paragraph dialog, the
 launcher of `wordRibbonTabs`' Paragraph groups on Home and Layout, 1.11) and `fontSettings` (the
 Font dialog, the Font group's launcher on Home); Word's Layout tab (1.11): the menus `margins`
-(Normal, Narrow, Moderate, Wide, Custom margins… to Page setup), `orientation` (Portrait,
+(Normal, Narrow, Moderate, Wide, Mirrored, Custom margins… to Page setup; Mirrored sets
+Word's inside 1.25" and outside 1" and mirrors the margins, the others turn that off, each one
+undo step), `orientation` (Portrait,
 Landscape: the page's sides swap), `pageSize` (Letter, Legal, A3, A4, A5, Executive, More paper
 sizes…), `columns` (One, Two, Three, Left, Right, More columns…) and `breaks` (Page, Column,
 Text wrapping, the four section breaks, Remove section break), the page menus' entries checked
@@ -932,7 +935,9 @@ the document held that the format cannot, empty when nothing was left out.
   start and a letter or roman type; numbers no list can show, "1.2" or "(a)", as the paragraph's
   text), tables (header rows, `colspan`, `rowspan`), links (not unsafe ones) and bookmarks,
   bold, italic, underline, strikethrough, superscript, subscript, highlight, line breaks
-  (a page break is one, and reported), pictures, footnotes and endnotes after the text. `title` sets the `<title>` (default:
+  (a page break is one, and reported), pictures, footnotes and endnotes after the text,
+  languages (42.7: `lang` on `html` the document's, on a paragraph or run its own where it
+  differs, a run wholly East Asian or complex script its script's). `title` sets the `<title>` (default:
   the first heading); `changes: "shown"` writes tracked changes as `ins` and `del`.
 - `exportMarkdown(document, options?: ExportOptions): ExportResult`: CommonMark with GitHub's
   tables, strikethrough and footnotes, no raw HTML. Headings, paragraphs, bullet and decimal
@@ -1085,6 +1090,25 @@ keeping the first one's properties, or removes it whole when nothing of it is le
 inserted paragraph mark joins it with the next, which keeps its own properties: the original
 mark's), drops deletion records and restores recorded formatting. Both ends of a move go together.
 
+Compare (42.13), Word's Review ▸ Compare: `compareDocuments(original, revised, { author,
+date? })` returns a `FoliDocument`: the revised one (its envelope: styles, settings, sections,
+headers, footers, notes, comments) whose body shows, as tracked changes in `author`'s name
+(`date` default now), how it differs from the original's. Accepting them all gives the revised
+body; rejecting them all gives the original's text, paragraphs and tables, without what
+compare does not record (its section breaks, its paragraph marks' formatting, the bookmarks,
+comment anchors and controls' ends in its deleted text: limitations.md). Both are compared as
+if their own changes were accepted. The original's notes, text boxes and pictures its deleted
+text refers to are kept, under keys of their own where the revised document uses theirs for
+something else; such a picture is not in the revised document's package, so `exportDocx` with
+that package asks for its bytes (`ExportOptions.resource`). Paragraphs are matched by their text and style, a changed one compared word by word
+(insertions, deletions; a run's or the paragraph's formatting as a formatting change); a
+paragraph only in one is a whole paragraph inserted or deleted; a table of the same columns row
+by row and cell by cell, else deleted and inserted. Pictures, equations, fields and other
+objects are equal or deleted and inserted. The work is bounded (a diff's table of at most 4
+million cells, 50 million in all; beyond, the paragraphs or words found once in both anchor
+it, and what is left is deleted and inserted whole). Not a command: an app opens the result
+(`editor.setDocument`).
+
 Word formatting (these do not apply to a state without a v3 envelope). Run properties,
 alignment and line spacing are written directly only where the styles do not already give the
 value; space before and after and indents are always written. Built-in styles the document has
@@ -1188,9 +1212,10 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   Foli's.
   Hyphenation (38.4): `autoHyphenation(state)` and `setAutoHyphenation(on)` (Layout ▸
   Hyphenation ▸ None or Automatic, `settings.autoHyphenation`, Word's `w:autoHyphenation`; one
-  undo step, as in Word 16, since 42.3): the view's host and `renderDocument`'s blocks get CSS `hyphens: auto`, so words
+  undo step, as in Word 16, since 42.3): the view's host and `renderDocument`'s blocks, headers,
+  footers and notes (42.7) get CSS `hyphens: auto`, so words
   break in each paragraph's language where the browser has its dictionary, and the pages are
-  laid out with it (`exportPdf` too, for text whose language the document names).
+  laid out with it (`exportPdf` too; text with no language in its `lang` option's).
   Schema 17 (42.3, ADR-0023): `setParagraphFlags({ suppressAutoHyphens })` (Don't hyphenate:
   the paragraph is not hyphenated when the document is; the Paragraph dialog's Line and Page
   Breaks tab has it); `setRunPosition(points | null)` and `runPositionAt(state)` (the Font
@@ -1199,7 +1224,11 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `setDefaultTabStop(twips)` (`settings.defaultTabStop`, 720 when the document says none);
   `mirrorMargins(state)` and `setMirrorMargins(on)` (`settings.mirrorMargins`). Each is one undo step, as
   Word 16's Tabs dialog and Page Setup are; the pages do not yet follow the default tab stop
-  or mirrored margins (tasks 42.4, 42.5).
+  (task 42.4). With mirrored margins (42.5) an even page (by its number, as Word decides it)
+  has its left and right margins swapped, the gutter with them, in the editing view,
+  `renderDocument`, print and `exportPdf`; its text is as wide. The pages keep their sides as
+  Word's do: a section restarting its numbers at one of the other kind than the pages reached
+  gets a blank page first (with even and odd headers too).
   `openDialog("language")` asks the toolbar for Word's Language dialog (Review ▸ Language: the
   list, Do not check spelling or grammar; OK in one undo step). A `DATE` or `TIME` field names
   months and days in its own language when updated (its result's `lang`, unless
@@ -1227,8 +1256,9 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   takes `cm`, `mm`, `pt` or `"` after the number. `openDialog("font")` (Ctrl+D in `wordKeymap()`) opens the Font dialog the same way:
   Font (font, font style, size, font color, underline style and color, the effects
   strikethrough, double strikethrough, superscript, subscript, small caps, all caps, hidden) and
-  Advanced (character spacing: Normal, Expanded or Condensed by points), with a preview of the
-  selected text. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
+  Advanced (character spacing: Normal, Expanded or Condensed by points; Position, 42.6:
+  Normal, Raised or Lowered by points, 3 pt when picked, through `setRunPosition`), with a
+  preview of the selected text. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
   `setUnderline(style, color?)` (`color` `#rrggbb` or null for automatic; left out, the text's
   own stays), `setRunEffects` (also `bold` and `italic`, their complex-script half kept),
   `setVerticalAlign("superscript" | "subscript" | "baseline")` (not a toggle) and
@@ -1369,14 +1399,22 @@ moves it by (`step`, Word's 0.08"; `fine`, a pixel with Ctrl); `setShapeAdjust(p
 sets adjust values; `addShapeText(pos)` gives a shape a story (centered, in white), as typing on
 a selected shape does; `setObjectSize(pos, width, height, rotation)` turns it. One undo step
 each; moving and adjusting are refused while tracking.
-Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor? })` sets a shape's or text
+Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor?, gradient?, shadow? })` sets a shape's or text
 box's fill (RRGGBB or null; a gradient goes), line (null for none, else what changes of it:
 `color`, `width`, `dash`, `head`, `tail`, each null to remove; a text box's has a color and a width
 only) and a shape's text color (null: as the file has it), one undo step, refused while
-tracking. `toolbarItems` has
+tracking. A shape also takes `gradient` (a `ShapeGradient`: `stops`, each `position` 0 to 100 000
+and `color`, with `angle` (and `scaled`, its angle in the box made square) or `path`; null for its
+color alone) and `shadow` (a `ShapeShadow`:
+`color`, `alpha`, `blur`, `distance`, `direction`, `align`, `scaleX`, `scaleY`; null for none)
+(42.12). `gradientVariation(color, "light" | "dark", angle)` is Word's Shape Fill ▸ Gradient
+variation of a color, linear at `angle` (60 000ths of a degree) or, null, From Center.
+`toolbarItems` has
 `shapeStyles` (Colored Outline and Colored Fill for the theme's dark and six accents),
-`shapeFill`, `shapeOutline`, `outlineWeight`, `outlineDashes` and `outlineArrows`, in the Shape
-Format tab with Insert Shapes, Arrange and Size.
+`shapeFill`, `shapeGradient` (No Gradient, Light and Dark Variations), `shapeOutline`,
+`outlineWeight`, `outlineDashes`, `outlineArrows` and `shapeEffects` (No Shadow and the nine
+Outer shadows), in the Shape Format tab with Insert Shapes, Arrange and Size. A built-in action
+menu's entries may carry a `heading` (Light Variations), shown over the first of its part.
 
 Layout Options (33.4) for a picture or text box: `selectedObject(state)` gives the selected one
 and its position; `objectWrap(node)` (`inline`, `square`, `tight`, `through`, `topAndBottom`,
@@ -1484,9 +1522,11 @@ with its rule, `header`, `allowBreak`; the selected columns' `columnWidth` in th
 row's cells and a table width in twips following, not while tracking; the selected cells'
 `cellWidth`, `verticalAlign`, `cellMargins`, `wrapText`; one undo step, tracked as formatting
 changes; a value the selected rows or cells differ in reads `undefined`; `wrapping` says whether
-the table floats), `autoFitTable("contents" | "window" | "fixed")` (Word's AutoFit, 36.4: no
-preferred widths and an autofit layout; 100 % of the text width, each cell its share in percent; or
-the columns' widths kept in twips, the layout fixed), `distributeColumns` and
+the table floats), `autoFitTable("contents" | "window" | "fixed", widths?)` (Word's AutoFit, 36.4: no
+preferred widths and an autofit layout, with `widths` the grid set to them, twips per column,
+which the view's `storyView.fitColumns(tablePos)` measures from the content, 42.11; 100 % of the
+text width, each cell its share in percent; or the columns' widths kept in twips, the layout
+fixed), `distributeColumns` and
 `distributeRows(heights)` (the selected columns or rows, all for a caret, evened out; rows at
 least their average drawn height, which the view's `storyView.rowHeights(tablePos)` measures),
 `setRowHeight(tablePos, row, twips)` and `resizeTable(tablePos, width, heights?)` (what dragging a
@@ -1795,7 +1835,8 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
 - `view.rulerGeometry()` (31.1; also `editor.storyView.rulerGeometry`, optional there): where a
   ruler's parts are on the screen for the caret, in client px, read when called (it follows
   scrolling and the zoom; `RulerGeometry`): `pxPerTwip`; `gutter` (its width, inside the left
-  margin); `page` (`index` from 0, `left`, `top`, `right`, `bottom`); `margins` (the text area's
+  margin, or the right one when `mirrored`); `mirrored` (42.5: an even page of a document
+  with mirrored margins, whose left margin is the section's right one); `page` (`index` from 0, `left`, `top`, `right`, `bottom`); `margins` (the text area's
   edges as the page's section sets them: the left one after the gutter, the top and bottom ones
   as set even where a taller header or footer pushes the text); `text` (what the caret's
   paragraph lines up in: its column, or its table cell's content); `paragraph` (`left`, the
@@ -1910,7 +1951,10 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   (null when the browser cannot show it); `textWidthEmu(state)`: the widest a picture is
   inserted, in EMU (the last section's text width: shortcut, not the caret's section);
   `EMU_PER_PX` (9525). For an app's own picture insert, as the toolbar's dialog does it.
-- `renderDocument(document, container, { review?, resource?, fieldCodes?, extensions? }): DocumentPages` (`extensions`: custom nodes and marks drawn with their views, 19.3; a read-only view, no
+- `renderDocument(document, container, { review?, resource?, fieldCodes?, extensions?, lang? }): DocumentPages` (`extensions`: custom nodes and marks drawn with their views, 19.3; `lang`, 42.7:
+  the language of text the document gives none, written as `container`'s `lang` while the pages
+  are shown unless it has one, the document's default language first; left out, the web page's;
+  a read-only view, no
   editor; `RenderDocumentOptions`): lays a schema v3 document out on
   pages (`.foli-word-page`, `WORD_PAGE_CLASS`) appended to `container`, formatted as Word
   formats it. `review`: `"markup"` (default: insertions underlined, deletions struck through,
@@ -2197,7 +2241,9 @@ version (since 1.0.0). Details: the
 - `ExportPdfOptions`: `page` (a `PdfPage`), `resources(key, resource)` (a picture's image:
   `{ data, contentType }`, as a `.docx` package part is, an image `data:` URL, `null` for its
   box, `undefined` for the resource's own `data:` URL; a web URL prints the box), `review`
-  (`"markup"`, the default; `"simple"`; `"final"`), `styles` (CSS added first, such as
+  (`"markup"`, the default; `"simple"`; `"final"`), `lang` (42.7: the language, `en-US`, of
+  text the document gives none, which Chromium hyphenates in; default the page's
+  `navigator.language`; the document's default language comes first), `styles` (CSS added first, such as
   `@font-face` rules with `data:` URLs; every face declared is loaded before the layout),
   `extensions` (a script of the app's run in the page first, setting
   `globalThis.foliPdfExtensions` to its extensions: custom nodes and marks print with their views;

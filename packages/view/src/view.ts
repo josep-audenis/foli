@@ -45,6 +45,7 @@ import {
   listBookmarks,
   type Node as ModelNode,
   marksAt,
+  mirrorMargins,
   moveObject,
   type NavigationRequest,
   NodeSelection,
@@ -448,6 +449,25 @@ function sheetOf(settings: DocumentSettings, index: number): Sheet {
     `box-sizing: border-box; width: ${pageSize.width}mm; min-height: ${pageSize.height}mm; ` +
     `padding: ${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;`;
   return { settings, css, index };
+}
+
+const mirroredSheets = new WeakMap<Sheet, Sheet>();
+/**
+ * A page setup with its left and right margins swapped: an even page's where the document mirrors
+ * its margins (42.5; the gutter, inside the left one, goes to the right with it).
+ */
+function mirroredSheet(sheet: Sheet): Sheet {
+  let mirrored = mirroredSheets.get(sheet);
+  if (!mirrored) {
+    const { margins } = sheet.settings;
+    const settings = {
+      ...sheet.settings,
+      margins: { ...margins, left: margins.right, right: margins.left },
+    };
+    mirrored = sheetOf(settings, sheet.index);
+    mirroredSheets.set(sheet, mirrored);
+  }
+  return mirrored;
 }
 
 /** The style each page element was last given (its `cssText` reads back normalized). */
@@ -1738,7 +1758,9 @@ export class EditorView {
       const rules = {
         ...WORD_RULES,
         addSpacing: context.resolver.addsParagraphSpacing,
-        evenAndOddHeaders: context.envelope.settings?.evenAndOddHeaders === true,
+        keepSides:
+          context.envelope.settings?.evenAndOddHeaders === true ||
+          context.envelope.settings?.mirrorMargins === true,
         notes: notes?.flowRules(),
       };
       const flowHeight = contentHeight(this.editor.settings);
@@ -2026,12 +2048,14 @@ export class EditorView {
       return false;
     this.regionsFor = { stories, settings, sections };
     const key = `${regions.key()}|${this.notes?.key() ?? ""}`;
-    // Even and odd headers also decide the blank pages: the flow depends on them.
+    // Even and odd headers and mirrored margins also decide the blank pages: the flow depends
+    // on them.
+    const was = known?.settings as WordSettingsJSON | undefined;
     const changed =
       key !== this.regionsKey ||
       (known?.settings !== settings &&
-        (known?.settings as WordSettingsJSON | undefined)?.evenAndOddHeaders !==
-          settings?.evenAndOddHeaders);
+        (was?.evenAndOddHeaders !== settings?.evenAndOddHeaders ||
+          was?.mirrorMargins !== settings?.mirrorMargins));
     this.regionsKey = key;
     return changed;
   }
@@ -2094,6 +2118,9 @@ export class EditorView {
         element.append(withOwnIds(drawing.content.content.cloneNode(true)));
         own[side] = { element, drawing: drawing.content, section: page.section, id: drawing.id };
       }
+      // Kept ones too: the page's margins may have turned (mirrored, 42.5).
+      for (const region of Object.values(own))
+        regions.between(region.element, page.section, this.mirrored(p));
       return own;
     });
     this.pageMargins = facts.map((page, p) => {
@@ -2116,7 +2143,17 @@ export class EditorView {
 
   /** The page setup page `p` has, or will have once placed. */
   private sheetOfPage(p: number): Sheet {
-    return this.sheets[p] ?? this.sheets[this.sheets.length - 1] ?? this.lastSheet();
+    const sheet = this.sheets[p] ?? this.sheets[this.sheets.length - 1] ?? this.lastSheet();
+    return this.mirrored(p) ? mirroredSheet(sheet) : sheet;
+  }
+
+  /**
+   * Whether page `p` has its margins swapped: an even page, by its number as Word decides it, of
+   * a document that mirrors its margins (42.5).
+   */
+  private mirrored(p: number): boolean {
+    const number = this.facts[p]?.number;
+    return this.paged && number !== undefined && number % 2 === 0 && mirrorMargins(this.state);
   }
 
   /**
@@ -2180,6 +2217,7 @@ export class EditorView {
     objectRect: (pos) => view.objectRect(pos),
     drawShape: (geometry) => view.drawShape(geometry),
     rowHeights: (pos) => view.rowHeights(pos),
+    fitColumns: (pos) => view.fitColumns(pos),
     paintBorders: (pen, ended) => view.paintBorders(pen, ended),
     toReference: () => view.toReference(),
     close: () => view.closeStory(),
@@ -3670,7 +3708,8 @@ export class EditorView {
     const setups = context ? this.sections() : [];
     // Line numbers (32.5): a holder on each page, filled once the pages are laid out.
     const numbered = setups.some((setup) => setup.lineNumbers);
-    this.sheets.forEach((sheet, p) => {
+    this.sheets.forEach((_sheet, p) => {
+      const sheet = this.sheetOfPage(p);
       const page = this.pages[p] as HTMLElement;
       const key = `${sheet.index} ${sheet.css}`;
       if (pageSheets.get(page) !== key) {
@@ -3782,9 +3821,9 @@ export class EditorView {
       const doc = this.host.ownerDocument;
       const shown = lineNumberElements(
         doc,
-        this.sheets.map((sheet, p) => ({
+        this.sheets.map((_sheet, p) => ({
           page: this.pages[p] as HTMLElement,
-          box: pageBox(sheet),
+          box: pageBox(this.sheetOfPage(p)),
           blocks: (byPage.get(p) ?? []).map((item) => {
             const node = this.state.doc.child(item.index);
             return {
@@ -4972,6 +5011,63 @@ export class EditorView {
     return out;
   }
 
+  /**
+   * The columns of the top-level table at `pos` fitted to their content (42.11, Word's AutoFit
+   * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
+   * table layout with no widths (each column between its widest word and its text unwrapped,
+   * cell margins included, within the text width: Word's algorithm, near enough), then read as
+   * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
+   * breaks them and the table takes the text width. Null when it is not drawn.
+   */
+  private fitColumns(pos: number): number[] | null {
+    const table = this.state.doc.nodeAt(pos);
+    const wrappers = (table && this.frames.get(table)?.wrappers) ?? [];
+    const first = wrappers[0];
+    const frame = first && this.frameOf.get(first);
+    if (!first || !frame) return null;
+    const copy = first.cloneNode(true) as HTMLElement;
+    const element = copy.querySelector<HTMLElement>(`:scope > table[${FRAME_ATTR}]`);
+    const body = element?.querySelector(":scope > tbody");
+    if (!element || !body) return null;
+    for (const part of wrappers.slice(1))
+      for (const tr of part.querySelectorAll(
+        `:scope > table > tbody > tr:not([${REPEATED_ATTR}])`,
+      )) {
+        // A row split across pages: its cells' lines on this page join the row's cells.
+        const row = body.querySelector(
+          `:scope > tr[data-foli-row="${tr.getAttribute("data-foli-row")}"]`,
+        );
+        if (!row) body.append(tr.cloneNode(true));
+        else
+          [...tr.children].forEach((td, i) => {
+            row.children[i]?.append(...[...td.childNodes].map((n) => n.cloneNode(true)));
+          });
+      }
+    element.querySelector(":scope > colgroup")?.remove();
+    element.style.width = "";
+    element.style.tableLayout = "auto";
+    // Beside the table, at its width, drawn nowhere; the view's own change, not input.
+    Object.assign(copy.style, { height: "0", overflow: "hidden", visibility: "hidden" });
+    const pending = this.observer.takeRecords();
+    first.after(copy);
+    try {
+      const box = copy.getBoundingClientRect();
+      const drawn = element.getBoundingClientRect();
+      if (drawn.right > box.right + 1) {
+        // Wider than the text: Word breaks the long words; the table is the text's width.
+        // (Paragraphs set their own `break-word`, which keeps a word whole in the layout.)
+        for (const own of copy.querySelectorAll<HTMLElement>('[style*="overflow-wrap"]'))
+          own.style.overflowWrap = "anywhere";
+        element.style.width = `${(box.right - drawn.left) / this.scale()}px`;
+      }
+      return drawnColumns(frame, copy, this.scale()) ?? null;
+    } finally {
+      copy.remove();
+      this.observer.takeRecords();
+      if (pending.length) this.onMutations(pending);
+    }
+  }
+
   /** The pointer over a table border or its corner shows that it can be dragged. */
   private onMouseMove = (event: MouseEvent): void => {
     if (this.drag) return;
@@ -5866,16 +5962,16 @@ export class EditorView {
     const pageElement = (placed as Element | null)?.closest?.(".foli-page") as HTMLElement | null;
     const index = pageElement ? this.pages.indexOf(pageElement) : -1;
     const page = this.pages[index];
-    const sheet = this.sheets[index];
-    if (!page || !sheet) return null;
+    if (!page || !this.sheets[index]) return null;
     const pxPerTwip = PX_PER_TWIP * this.scale();
     const pxPerMm = PX_PER_MM * this.scale();
     const box = page.getBoundingClientRect();
-    const { margins } = sheet.settings;
+    const { margins } = this.sheetOfPage(index).settings;
     const gutter = this.sections()[this.facts[index]?.section ?? -1]?.margins?.gutter ?? 0;
     const geometry: RulerGeometry = {
       pxPerTwip,
       gutter: gutter * pxPerTwip,
+      ...(this.mirrored(index) ? { mirrored: true } : {}),
       page: { index, left: box.left, top: box.top, right: box.right, bottom: box.bottom },
       margins: {
         left: box.left + margins.left * pxPerMm,
@@ -7124,7 +7220,12 @@ function measureTable(
     marginTop: 0,
     marginBottom: 0,
     box: 0,
-    table: { rows, tops, columns: drawnColumns(frame, wrapper, scale) },
+    table: {
+      rows,
+      tops,
+      columns:
+        frame.node.attrs.layout === "fixed" ? undefined : drawnColumns(frame, wrapper, scale),
+    },
   };
 }
 

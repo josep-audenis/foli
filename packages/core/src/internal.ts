@@ -24,6 +24,7 @@ export {
   fitPastedV2,
   keepTablesApart,
   noteKindOf,
+  onBody,
   referencesIn,
   StoryEditStep,
   StoryStep,
@@ -43,14 +44,15 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
-// The script a run's text is in, for the view's `lang` (42.8).
-export { textScript } from "./state/wordformat.js";
+// The `lang` a run's text is in, for the view's DOM (42.8).
+export { htmlLang } from "./state/wordformat.js";
 
 // Numbers as a chart shows them (Phase 40): chart categories read, axis and data labels drawn.
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
 // The document's properties as `parseDocument` checks them (37.3): what `.docx` import keeps.
-export { checkProperties } from "./v3/document.js";
+// A shape's outer shadow as its kept XML says (42.12): what `.docx` import and export read.
+export { checkProperties, outerShadowOf } from "./v3/document.js";
 export {
   type CellFormat,
   type CellPlace,

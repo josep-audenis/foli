@@ -69,7 +69,13 @@ export async function imagesLoaded(doc: Document): Promise<void> {
   for (const image of pending) if (!image.complete) image.removeAttribute("src");
 }
 
-async function render({ document: json, images, review, styles }: RenderInput): Promise<Rendered> {
+async function render({
+  document: json,
+  images,
+  review,
+  styles,
+  lang = navigator.language || "en",
+}: RenderInput): Promise<Rendered> {
   const doc = window.document;
   const style = doc.createElement("style");
   style.textContent = `html,body{margin:0;background:#fff}${styles}`;
@@ -86,7 +92,7 @@ async function render({ document: json, images, review, styles }: RenderInput): 
   delete global.foliPdfExtensions;
   const extensions = Array.isArray(given) ? (given as Extension[]) : [];
   const show = (document: RenderInput["document"]): DocumentPages =>
-    renderDocument(document, container, { review, resource, extensions });
+    renderDocument(document, container, { review, resource, extensions, lang });
   const document = parseDocument(json, { extensions });
   let pages = show(document);
   const editor = createEditor({ document, extensions });

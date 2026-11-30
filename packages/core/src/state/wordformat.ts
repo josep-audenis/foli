@@ -1517,7 +1517,8 @@ export function scriptOf(letter: string): "value" | "eastAsia" | "bidi" {
 
 /**
  * The script of `text` whose letters are all of one (`scriptOf`); Latin's for mixed text or
- * none. The view's `lang` for a run (42.8), through `@folijs/core/internal`.
+ * none: the language `htmlLang` takes for a run (42.8).
+ * @internal
  */
 export function textScript(text: string): "value" | "eastAsia" | "bidi" {
   let script: "value" | "eastAsia" | "bidi" | null = null;
@@ -1528,6 +1529,20 @@ export function textScript(text: string): "value" | "eastAsia" | "bidi" {
   }
   return script ?? "value";
 }
+
+/**
+ * The `lang` (HTML's) a run's `text` is in: its `w:lang` for the text's script (`textScript`),
+ * else Latin text's, when a BCP 47 tag (not `x-none` or an older file's hexadecimal LCID); the
+ * view's (42.8) and the HTML export's (42.7), through `@folijs/core/internal`.
+ * shortcut: mixed-script text takes the Latin language (no span per character); split runs by
+ * script if a screen reader or spell-checker needs it.
+ */
+export function htmlLang(lang: RunFormat["lang"], text = ""): string | null {
+  const own = text ? lang[textScript(text)] : null;
+  return [own, lang.value].find((tag) => tag && BCP47.test(tag)) ?? null;
+}
+
+const BCP47 = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
 
 /**
  * The script the selection's language is read in, as Word's status bar: of the selection's first

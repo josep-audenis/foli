@@ -17,7 +17,14 @@ import {
 } from "@folijs/core";
 import { formatNumber, type Resolver } from "@folijs/core/internal";
 import type { FlowPage, PageFacts } from "../layout/flow.js";
-import { type BlockOptions, PX_PER_TWIP, renderBlocks, stack, type WordBlock } from "./blocks.js";
+import {
+  type BlockOptions,
+  hyphenate,
+  PX_PER_TWIP,
+  renderBlocks,
+  stack,
+  type WordBlock,
+} from "./blocks.js";
 import { watermarksIn } from "./decoration.js";
 
 /** Each story's watermarks, read once per story object. */
@@ -266,6 +273,11 @@ export interface RegionOptions extends Omit<BlockOptions, "resolver"> {
   measureIn(): HTMLElement;
   /** Layout px per measured px's inverse: what a scaled ancestor multiplies sizes by. */
   scale?(): number;
+  /**
+   * Stories hyphenated (38.4) where nothing around them is: `renderDocument`'s (the editor's
+   * host is, and with it its pages).
+   */
+  hyphenate?: boolean;
 }
 
 /**
@@ -353,6 +365,7 @@ export class PageRegions {
       const template = this.doc.createElement("div");
       template.className = REGION_CONTENT_CLASS;
       template.style.paddingTop = "0.01px";
+      if (this.options.hyphenate) hyphenate(template, true);
       const blocks = renderBlocks({ ...this.document, content } as FoliDocument, this.doc, {
         ...this.options,
         ...(this.resolver ? { resolver: this.resolver } : {}),
@@ -505,8 +518,18 @@ export class PageRegions {
     };
   }
 
-  /** A new header or footer element for a page of section `index`. */
-  element(index: number, side: StorySide): HTMLElement {
+  /**
+   * Puts a header or footer element of section `index` between its page's margins: swapped on an
+   * even page of a document that mirrors its margins (`mirrored`, 42.5).
+   */
+  between(region: HTMLElement, index: number, mirrored: boolean): void {
+    const { left, right } = this.edgesAt(index);
+    region.style.paddingLeft = `${mirrored ? right : left}px`;
+    region.style.paddingRight = `${mirrored ? left : right}px`;
+  }
+
+  /** A new header or footer element for a page of section `index` (`mirrored`: see `between`). */
+  element(index: number, side: StorySide, mirrored = false): HTMLElement {
     const edges = this.edgesAt(index);
     const region = this.doc.createElement("div");
     region.className = `${REGION_CLASS} foli-${side}`;
@@ -520,8 +543,7 @@ export class PageRegions {
     // Not part of what the body's selection shows.
     style.userSelect = "none";
     style.setProperty("-webkit-user-select", "none");
-    style.paddingLeft = `${edges.left}px`;
-    style.paddingRight = `${edges.right}px`;
+    this.between(region, index, mirrored);
     if (side === "header") style.paddingTop = `${edges.header}px`;
     else {
       style.display = "flex";

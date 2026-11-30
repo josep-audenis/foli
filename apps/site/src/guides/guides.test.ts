@@ -62,7 +62,8 @@ describe("guides", () => {
       // Another language (`typescript`, `js`, `ts title=…`) would escape the check.
       for (const [lang] of blocks) expect(["ts", "tsx", "css", "bash"], name).toContain(lang);
       const code = blocks.filter(([lang]) => lang === "ts" || lang === "tsx");
-      expect(code.length).toBeGreaterThan(0);
+      // The agent parity guide is a table of tools, with no code of its own.
+      if (name !== "agent-parity.md") expect(code.length).toBeGreaterThan(0);
       for (const [, sample] of code) expect(inSample(sample), sample).toBe(true);
     });
 

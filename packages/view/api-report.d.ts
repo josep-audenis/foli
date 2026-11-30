@@ -455,6 +455,11 @@ export declare class EditorView {
     /** The page setup page `p` has, or will have once placed. */
     private sheetOfPage;
     /**
+     * Whether page `p` has its margins swapped: an even page, by its number as Word decides it, of
+     * a document that mirrors its margins (42.5).
+     */
+    private mirrored;
+    /**
      * After a story changed: its occurrences redrawn. False when a height changed, which takes a
      * new flow (`render`), or during a composition.
      */
@@ -833,6 +838,15 @@ export declare class EditorView {
      * Distribute Rows measures them); a row on no page drawn now is left out.
      */
     private rowHeights;
+    /**
+     * The columns of the top-level table at `pos` fitted to their content (42.11, Word's AutoFit
+     * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
+     * table layout with no widths (each column between its widest word and its text unwrapped,
+     * cell margins included, within the text width: Word's algorithm, near enough), then read as
+     * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
+     * breaks them and the table takes the text width. Null when it is not drawn.
+     */
+    private fitColumns;
     /** The pointer over a table border or its corner shows that it can be dragged. */
     private onMouseMove;
     /**
@@ -1257,6 +1271,14 @@ export interface RenderDocumentOptions {
      * else as their `.docx` text. Give the same array the document was read with.
      */
     extensions?: readonly Extension[];
+    /**
+     * The language (`en-US`) of text the document gives none (no `w:lang` in its defaults, styles
+     * or runs, as `createDocument`'s), for the browser's hyphenation and spelling and a screen
+     * reader: written as `container`'s `lang` while the pages are shown, unless `container` has
+     * one. The document's default language (its defaults' `w:lang`) comes first. Left out, such
+     * text is in the web page's language (its `<html lang>`), as in the editor.
+     */
+    lang?: string;
 }
 /**
  * Lays a v3 document out on pages inside `container`: every section's page setup, its columns
@@ -1306,7 +1328,8 @@ export {};
 // word/shapes.d.ts
 /**
  * Shapes drawn (Phase 34, ADR-0017): a `shape` node's geometry as SVG paths in its box, filled
- * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says.
+ * with its color or gradient, stroked with its line (width, dash, ends), flipped as it says, with
+ * its outer shadow (42.12).
  * The box itself (size, turn, text) is `shapeElement`'s (`blocks.ts`).
  */
 /** A group of Word's Shapes gallery: its name and its shapes (DrawingML preset, Word's name). */

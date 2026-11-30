@@ -175,6 +175,12 @@ export interface RulerGeometry {
   pxPerTwip: number;
   /** The width of the section's gutter (px), inside `margins.left`; 0 without one. */
   gutter: number;
+  /**
+   * The page is an even one of a document that mirrors its margins (42.5): its left margin is
+   * the section's right (outside) one and its right margin the left (inside) one, the gutter
+   * inside `margins.right`.
+   */
+  mirrored?: boolean;
   /** The caret's page (its index from 0) and its box. */
   page: { index: number; left: number; top: number; right: number; bottom: number };
   /**
@@ -239,6 +245,13 @@ export interface StoryView {
    * what Distribute Rows evens out). Optional: a view made before Phase 36 has none.
    */
   rowHeights?(pos: number): Record<number, number>;
+  /**
+   * The grid columns of the top-level table at `pos` fitted to their content as Word's AutoFit
+   * Contents does (42.11), in twips: each as wide as its content unwrapped, narrowed toward its
+   * widest word when the table would not fit the text width. Null when it is not drawn. What
+   * `autoFitTable("contents", widths)` takes. Optional: a view made before Phase 42 has none.
+   */
+  fitColumns?(pos: number): number[] | null;
   /**
    * Word's Border Painter (36.5): while `pen` is given, a press near a table cell's edge draws
    * it with the pen (null: stops). `ended` is called when it stops (Escape, or a later call).
