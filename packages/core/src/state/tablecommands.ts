@@ -1029,16 +1029,19 @@ export function tablePropertiesAt(state: EditorState): TableProperties | null {
     ),
     wrapText: shared(cells.map(({ node }) => node.attrs.noWrap !== true)),
     tableMargins: (() => {
-      const m = (a.cellMargins ?? {}) as Record<string, MeasureJSON | undefined>;
-      const side = (s: string, alt: string, fallback: number) => {
+      // As drawn: the table's own over its style's (Normal Table's), none counting as 0 (42.17).
+      const m = (wordContext(state)?.resolver.table(a).cellMargins ??
+        a.cellMargins ??
+        {}) as Record<string, MeasureJSON | undefined>;
+      const side = (s: string, alt: string) => {
         const v = m[s] ?? m[alt];
-        return v?.type === "dxa" ? v.value : fallback;
+        return v?.type === "dxa" ? v.value : 0;
       };
       return {
-        top: side("top", "top", 0),
-        left: side("left", "start", 108),
-        bottom: side("bottom", "bottom", 0),
-        right: side("right", "end", 108),
+        top: side("top", "top"),
+        left: side("left", "start"),
+        bottom: side("bottom", "bottom"),
+        right: side("right", "end"),
       };
     })(),
     gridWidth: grid.reduce((x, y) => x + y, 0),

@@ -5633,6 +5633,15 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   pressing it opens the group with its items' letters only, one of them runs it; Escape steps
   back (group's letters, its button's, the tabs'). `ribbon.test.tsx`; `ribbon-fit.spec.ts`
   (Table Design at 1280 px, three engines, axe).
+- [x] 42.17 A table inserted in a document without Word's Normal Table (the playground's,
+  `createDocument`'s) has Word's cell margins: 0.19 cm left and right, not none. · S
+  Built: `ensureStyle` adds Word's Normal Table (`TableNormal`: default unless another table
+  style is, indent 0, cell margins 0 / 108 / 0 / 108 twips) before a gallery style that would
+  sit on none, and bases that style on it, in the same envelope (one undo step). The resolver's
+  none-is-0 stays: a Word file without Normal Table draws as Word draws it. Table Properties'
+  Cell Margins show the resolved margins (the table's over its style chain), 0 where none, as
+  drawn. Word 16 opens an inserted table with LeftPadding 5.4 pt (was 0). `tablecommands.test.ts`,
+  `tablestyles.test.ts` (round trip, the style as Word's own).
 - [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
 

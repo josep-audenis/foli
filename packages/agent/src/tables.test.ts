@@ -139,7 +139,8 @@ describe("tables (23.3)", () => {
     expect(session.document().content.content?.[1]?.attrs?.style).toBeUndefined();
     const unknown = session.setTableStyle(handle, "Fancy");
     expect(unknown.ok || unknown.message).toMatch(
-      /There is no table style "Fancy"\. The table styles are: "Table Grid"/,
+      // Word's Normal Table came in under Table Grid (42.17), as in a document Word made.
+      /There is no table style "Fancy"\. The table styles are: "Normal Table", "Table Grid"/,
     );
     session.editor.commands.rejectAllChanges();
     expect(lines(session)).toMatch(/r2 c2, Normal: 3\.50/);
