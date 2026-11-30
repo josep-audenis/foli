@@ -1032,6 +1032,8 @@ export const it: CompleteLocale = {
     "Zoom in": "Zoom avanti",
     "Fit page width": "Adatta alla larghezza della pagina",
     "Whole page": "Pagina intera",
+    Saved: "Salvato",
+    "Unsaved changes": "Modifiche non salvate",
     "Document menu": "Menu documento",
     Cut: "Taglia",
     Copy: "Copia",

@@ -1030,6 +1030,8 @@ export const es: CompleteLocale = {
     "Zoom in": "Acercar",
     "Fit page width": "Ajustar al ancho de página",
     "Whole page": "Página completa",
+    Saved: "Guardado",
+    "Unsaved changes": "Cambios sin guardar",
     "Document menu": "Menú del documento",
     Cut: "Cortar",
     Copy: "Copiar",

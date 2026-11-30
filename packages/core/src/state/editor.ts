@@ -395,7 +395,24 @@ export interface Editor {
   isMarkActive(type: string): boolean;
   /** The current document (schema v3). */
   getDocument(): FoliDocument;
-  /** Replaces the whole document (an older one migrated) and resets history. */
+  /**
+   * Whether the document changed since it was made, set or last marked saved (39.3), as Word's
+   * unsaved state: any change to its content, stories, comments, styles or settings (tracking's
+   * switch, hyphenation and spelling too, though undo leaves them out), by the user, a command,
+   * an agent or a collab peer. Undoing back to what was saved still counts (as in Word). The
+   * view's settings (layout, Focus, the ruler, the zoom) are not the document's: they never do.
+   * The same in the body's editor and its stories'.
+   */
+  readonly dirty: boolean;
+  /**
+   * The document as it is now is saved: `dirty` is false until the next change. Call it once the
+   * app has written it (`FoliEditor`'s `onSaveRequest` and `FoliBackstage`'s `onSave` call it
+   * for the app). With `state`, the document as it was in that state is the saved one: the state
+   * the app read when it began saving, so what was typed while it saved still counts. Tells the
+   * listeners.
+   */
+  markSaved(state?: EditorState): void;
+  /** Replaces the whole document (an older one migrated) and resets history; not `dirty`. */
   setDocument(document: EditorDocument): void;
   /**
    * Replaces the plugins the editor was made with (`EditorOptions.plugins`) and keeps the
@@ -489,6 +506,8 @@ interface EditorParts {
   withExtensions(plugins: readonly Plugin[]): readonly Plugin[];
   /** Makes `plugins` (with the extensions') the editor's own, in the body and its stories. */
   reconfigure(plugins: readonly Plugin[]): void;
+  /** Whether the document changed since it was last saved, and marking it saved (39.3). */
+  saved: { dirty(): boolean; mark(state?: EditorState): void };
 }
 
 function makeEditor(parts: EditorParts): Editor {
@@ -608,6 +627,10 @@ function makeEditor(parts: EditorParts): Editor {
     },
     isMarkActive: (type) => isMarkActive(parts.state(), type),
     getDocument: parts.getDocument,
+    get dirty() {
+      return parts.saved.dirty();
+    },
+    markSaved: parts.saved.mark,
     setDocument: parts.setDocument,
     reconfigure({ plugins }) {
       const next = parts.withExtensions(plugins);
@@ -768,6 +791,21 @@ export function createEditor({
   };
   const getDocument = (): FoliDocument =>
     documentJSON(wordContext(state)?.envelope ?? loaded.envelope, state.doc);
+  // What was saved last: the body and the envelope (stories, comments, styles, settings) are
+  // immutable, a change makes new ones; the view's settings are plugin state, outside them.
+  const shown = (at = state) => ({ doc: at.doc, envelope: wordContext(at)?.envelope });
+  let savedAs = shown();
+  const saved: EditorParts["saved"] = {
+    dirty: () => {
+      const now = shown();
+      return now.doc !== savedAs.doc || now.envelope !== savedAs.envelope;
+    },
+    mark(at) {
+      // A story editor's state is not the document's: the body's as it is now.
+      savedAs = shown(at && !storyBody(at) ? at : state);
+      notify([]);
+    },
+  };
 
   const storyEditor = (id: string): Editor => {
     const editing = new StoryEditing(id, {
@@ -822,6 +860,7 @@ export function createEditor({
       plugins: () => own,
       withExtensions,
       reconfigure: (next) => reconfigure(next),
+      saved,
     });
     stories.set(id, { editing, editor });
     return editor;
@@ -853,6 +892,7 @@ export function createEditor({
       state = EditorState.create({ doc: loaded.doc, plugins: pluginsFor(loaded) });
       for (const { editing } of stories.values()) editing.retire();
       stories.clear();
+      savedAs = shown();
       notify([]);
     },
     subscribe(listener) {
@@ -866,5 +906,6 @@ export function createEditor({
     plugins: () => own,
     withExtensions,
     reconfigure,
+    saved,
   });
 }

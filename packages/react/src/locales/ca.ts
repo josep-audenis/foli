@@ -1029,6 +1029,8 @@ export const ca: CompleteLocale = {
     "Zoom in": "Amplia",
     "Fit page width": "Ajusta a l'amplada de la pàgina",
     "Whole page": "Pàgina sencera",
+    Saved: "Desat",
+    "Unsaved changes": "Canvis no desats",
     "Document menu": "Menú del document",
     Cut: "Retalla",
     Copy: "Copia",

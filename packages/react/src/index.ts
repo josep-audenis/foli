@@ -1,6 +1,7 @@
 export {
   type CommandState,
   FoliEditorProvider,
+  type SaveResult,
   type UseCommandOptions,
   type UseEditorStateOptions,
   type UseFoliEditorOptions,

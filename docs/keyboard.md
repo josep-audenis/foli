@@ -61,37 +61,37 @@ below are not keymap keys: a binding of them may run but cannot stop what the vi
 In order: content controls, tables, lists, then the base keymap (`baseKeymap()`), the first
 command that applies wins.
 
-| Windows and Linux          | macOS                    | Name                         | Command                                                                                            |
-| -------------------------- | ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------- |
-| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | in a control: its edge selects its content (controls plugin)                                       |
-| Enter                      | Return                   | `Enter`                      | in a control: a line break (multi-line text) or nothing (controls plugin)                          |
-| Space                      | Space                    | `" "`                        | on a check box control: checks or unchecks it (`setControlValue`)                                  |
-| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a table: the next or previous cell (`goToCell(1)`, `goToCell(-1)`)                              |
-| Enter                      | Return                   | `Enter`                      | in a list: `splitListItem` (an empty item ends the list)                                           |
-| Backspace                  | Delete                   | `Backspace`                  | at a numbered paragraph's start: `liftListItemAtStart`                                             |
-| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a list: `sinkListItem`, `liftListItem`                                                          |
-| Ctrl+Shift+7, Ctrl+Shift+8 | Cmd+Shift+7, Cmd+Shift+8 | `Mod-Shift-7`, `Mod-Shift-8` | `toggleList("orderedList")`, `toggleList("bulletList")`                                            |
-| Enter                      | Return                   | `Enter`                      | `splitBlock`                                                                                       |
-| Shift+Enter                | Shift+Return             | `Shift-Enter`                | `insertHardBreak`                                                                                  |
-| Ctrl+Enter                 | Cmd+Return               | `Mod-Enter`                  | `insertPageBreak`                                                                                  |
-| Tab                        | Tab                      | `Tab`                        | `insertTab` (Escape, then Tab, leaves the editor: reserved, below)                                 |
-| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | `deleteBackward()`, `deleteForward()`                                                              |
-| Ctrl+B, Ctrl+I, Ctrl+U     | Cmd+B, Cmd+I, Cmd+U      | `Mod-b`, `Mod-i`, `Mod-u`    | `toggleMark("bold")`, `toggleMark("italic")`, `toggleMark("underline")`                            |
-| Ctrl+Shift+=, Ctrl+=       | Cmd+Shift+=, Cmd+=       | `Mod-Shift-+`, `Mod-=`       | `toggleVerticalAlign("superscript")`, `toggleVerticalAlign("subscript")`                           |
-| Ctrl+Space                 | Ctrl+Space               | `Mod- `, `Ctrl- `            | `clearFormatting()`: direct character formatting off                                               |
-| Ctrl+Shift+>, Ctrl+Shift+< | Cmd+Shift+>, Cmd+Shift+< | `Mod-Shift->`, `Mod-Shift-<` | `stepFontSize(1)`, `stepFontSize(-1)`                                                              |
-| Ctrl+Alt+Num -             | Cmd+Option+Num -         | `Mod-Alt--`                  | `insertText("—")`: an em dash (Word's special characters, 35.1)                                    |
-| Ctrl+Shift+\_              | Cmd+Shift+\_             | `Mod-Shift-_`                | `insertText("‑")`: a nonbreaking hyphen                                                            |
-| Ctrl+Shift+Space           | Cmd+Shift+Space          | `Mod-Shift- `                | `insertText(" ")`: a nonbreaking space                                                             |
-| Ctrl+Alt+C, R, T           | Cmd+Option+C, R, T       | `Mod-Alt-c`, `-r`, `-t`      | `insertText("©")`, `"®"`, `"™"`                                                                    |
-| Ctrl+Alt+.                 | Cmd+Option+.             | `Mod-Alt-.`                  | `insertText("…")`: an ellipsis                                                                     |
-| Ctrl+K                     | Cmd+K                    | `Mod-k`                      | `openLinkEditor` (the app's link dialog: `FoliToolbar` answers it)                                 |
-| Ctrl+/, Ctrl+Num /         | Cmd+/                    | `Mod-/`                      | `openDialog("shortcuts")`: the keyboard shortcuts' help (39.2), where / is unshifted on the layout |
-| Ctrl+A                     | Cmd+A                    | `Mod-a`                      | `selectAll`                                                                                        |
-| Left, Right                | the same                 | `ArrowLeft`, `ArrowRight`    | `arrowAcrossLeaf(±1, "char")`: over a picture or an opaque leaf                                    |
-| Up, Down                   | the same                 | `ArrowUp`, `ArrowDown`       | `arrowAcrossLeaf(±1, "none")`                                                                      |
-| Ctrl+Z                     | Cmd+Z                    | `Mod-z`                      | `undo`                                                                                             |
-| Ctrl+Y, Ctrl+Shift+Z       | Cmd+Y, Cmd+Shift+Z       | `Mod-y`, `Mod-Shift-z`       | `redo`                                                                                             |
+| Windows and Linux          | macOS                    | Name                         | Command                                                                                                          |
+| -------------------------- | ------------------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | in a control: its edge selects its content (controls plugin)                                                     |
+| Enter                      | Return                   | `Enter`                      | in a control: a line break (multi-line text) or nothing (controls plugin)                                        |
+| Space                      | Space                    | `" "`                        | on a check box control: checks or unchecks it (`setControlValue`)                                                |
+| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a table: the next or previous cell (`goToCell(1)`, `goToCell(-1)`)                                            |
+| Enter                      | Return                   | `Enter`                      | in a list: `splitListItem` (an empty item ends the list)                                                         |
+| Backspace                  | Delete                   | `Backspace`                  | at a numbered paragraph's start: `liftListItemAtStart`                                                           |
+| Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a list: `sinkListItem`, `liftListItem`                                                                        |
+| Ctrl+Shift+7, Ctrl+Shift+8 | Cmd+Shift+7, Cmd+Shift+8 | `Mod-Shift-7`, `Mod-Shift-8` | `toggleList("orderedList")`, `toggleList("bulletList")`                                                          |
+| Enter                      | Return                   | `Enter`                      | `splitBlock`                                                                                                     |
+| Shift+Enter                | Shift+Return             | `Shift-Enter`                | `insertHardBreak`                                                                                                |
+| Ctrl+Enter                 | Cmd+Return               | `Mod-Enter`                  | `insertPageBreak`                                                                                                |
+| Tab                        | Tab                      | `Tab`                        | `insertTab` (Escape, then Tab, leaves the editor: reserved, below)                                               |
+| Backspace, Delete          | Delete, Fn+Delete        | `Backspace`, `Delete`        | `deleteBackward()`, `deleteForward()`                                                                            |
+| Ctrl+B, Ctrl+I, Ctrl+U     | Cmd+B, Cmd+I, Cmd+U      | `Mod-b`, `Mod-i`, `Mod-u`    | `toggleMark("bold")`, `toggleMark("italic")`, `toggleMark("underline")`                                          |
+| Ctrl+Shift+=, Ctrl+=       | Cmd+Shift+=, Cmd+=       | `Mod-Shift-+`, `Mod-=`       | `toggleVerticalAlign("superscript")`, `toggleVerticalAlign("subscript")`                                         |
+| Ctrl+Space                 | Ctrl+Space               | `Mod- `, `Ctrl- `            | `clearFormatting()`: direct character formatting off                                                             |
+| Ctrl+Shift+>, Ctrl+Shift+< | Cmd+Shift+>, Cmd+Shift+< | `Mod-Shift->`, `Mod-Shift-<` | `stepFontSize(1)`, `stepFontSize(-1)`                                                                            |
+| Ctrl+Alt+Num -             | Cmd+Option+Num -         | `Mod-Alt--`                  | `insertText("—")`: an em dash (Word's special characters, 35.1)                                                  |
+| Ctrl+Shift+\_              | Cmd+Shift+\_             | `Mod-Shift-_`                | `insertText("‑")`: a nonbreaking hyphen                                                                          |
+| Ctrl+Shift+Space           | Cmd+Shift+Space          | `Mod-Shift- `                | `insertText(" ")`: a nonbreaking space                                                                           |
+| Ctrl+Alt+C, R, T           | Cmd+Option+C, R, T       | `Mod-Alt-c`, `-r`, `-t`      | `insertText("©")`, `"®"`, `"™"`                                                                                  |
+| Ctrl+Alt+.                 | Cmd+Option+.             | `Mod-Alt-.`                  | `insertText("…")`: an ellipsis                                                                                   |
+| Ctrl+K                     | Cmd+K                    | `Mod-k`                      | `openLinkEditor` (the app's link dialog: `FoliToolbar` answers it)                                               |
+| Ctrl+/, Ctrl+Num /         | Cmd+/                    | `Mod-/`                      | `openDialog("shortcuts")`: the keyboard shortcuts' help (39.2): Ctrl+/ where / is unshifted, Ctrl+Num / anywhere |
+| Ctrl+A                     | Cmd+A                    | `Mod-a`                      | `selectAll`                                                                                                      |
+| Left, Right                | the same                 | `ArrowLeft`, `ArrowRight`    | `arrowAcrossLeaf(±1, "char")`: over a picture or an opaque leaf                                                  |
+| Up, Down                   | the same                 | `ArrowUp`, `ArrowDown`       | `arrowAcrossLeaf(±1, "none")`                                                                                    |
+| Ctrl+Z                     | Cmd+Z                    | `Mod-z`                      | `undo`                                                                                                           |
+| Ctrl+Y, Ctrl+Shift+Z       | Cmd+Y, Cmd+Shift+Z       | `Mod-y`, `Mod-Shift-z`       | `redo`                                                                                                           |
 
 Word and line deletion (Ctrl+Backspace, Option+Backspace, Cmd+Backspace…) differ per platform and
 are not keymap keys: the view takes them from the browser's `beforeinput` (`deleteWordBackward`

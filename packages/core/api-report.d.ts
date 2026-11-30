@@ -1650,7 +1650,24 @@ export interface Editor {
     isMarkActive(type: string): boolean;
     /** The current document (schema v3). */
     getDocument(): FoliDocument;
-    /** Replaces the whole document (an older one migrated) and resets history. */
+    /**
+     * Whether the document changed since it was made, set or last marked saved (39.3), as Word's
+     * unsaved state: any change to its content, stories, comments, styles or settings (tracking's
+     * switch, hyphenation and spelling too, though undo leaves them out), by the user, a command,
+     * an agent or a collab peer. Undoing back to what was saved still counts (as in Word). The
+     * view's settings (layout, Focus, the ruler, the zoom) are not the document's: they never do.
+     * The same in the body's editor and its stories'.
+     */
+    readonly dirty: boolean;
+    /**
+     * The document as it is now is saved: `dirty` is false until the next change. Call it once the
+     * app has written it (`FoliEditor`'s `onSaveRequest` and `FoliBackstage`'s `onSave` call it
+     * for the app). With `state`, the document as it was in that state is the saved one: the state
+     * the app read when it began saving, so what was typed while it saved still counts. Tells the
+     * listeners.
+     */
+    markSaved(state?: EditorState): void;
+    /** Replaces the whole document (an older one migrated) and resets history; not `dirty`. */
     setDocument(document: EditorDocument): void;
     /**
      * Replaces the plugins the editor was made with (`EditorOptions.plugins`) and keeps the

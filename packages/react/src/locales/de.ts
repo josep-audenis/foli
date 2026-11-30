@@ -1027,6 +1027,8 @@ export const de: CompleteLocale = {
     "Zoom in": "Vergrößern",
     "Fit page width": "An Seitenbreite anpassen",
     "Whole page": "Ganze Seite",
+    Saved: "Gespeichert",
+    "Unsaved changes": "Nicht gespeicherte Änderungen",
     "Document menu": "Dokumentmenü",
     Cut: "Ausschneiden",
     Copy: "Kopieren",
