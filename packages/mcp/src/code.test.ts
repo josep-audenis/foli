@@ -132,7 +132,11 @@ return doc.tableStyles().length > 0;`);
     expect(ran.text).toMatch(
       /^Returned: true\nChanged 1 block, as tracked changes:\n\[b\d+\] table, /,
     );
-    const refused = await call("edit_table", { handle: table, action: "insert_columns" });
+    const refused = await call("edit_table", {
+      handle: table,
+      action: "insert_columns",
+      column: 1,
+    });
     expect(refused.refused).toBe(true);
     expect(refused.text).toMatch(/Word cannot track .*--untracked/);
     const kinds = trackedChanges(createEditor({ document: await saved() }).state.doc).map(

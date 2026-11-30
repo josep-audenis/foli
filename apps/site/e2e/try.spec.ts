@@ -65,6 +65,9 @@ test("the File tab saves as Markdown, saying what Markdown leaves out", async ({
 test("the View tab's Views and Zoom: layouts, Focus, pages side by side, page width", async ({
   page,
 }) => {
+  // Some 45 steps and axe on the whole editor: 20 s alone in Firefox, 27 s in WebKit with six
+  // at once, so a full run's load timed it out at whichever step it was on (Read Mode's click).
+  test.slow();
   await page.setViewportSize({ width: 1600, height: 900 });
   await open(page);
   const content = page.locator(".foli-content");

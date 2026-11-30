@@ -247,12 +247,15 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent raised in 43.3 (122.4 kB; 128.0 allowed): `page_setup` carries core's section, page
  * border, watermark, settings and document property commands, with room for Phase 43's other
  * tools. Agent raised again with 43.2 merged after 43.3 (129.2 kB; 130.0 allowed): both together.
+ * Agent raised in 43.5 (136.7 kB; 137.0 allowed): `edit_table`'s properties, borders and the
+ * untracked column, merge and width edits carry core's table commands (insert and delete
+ * columns, merge and split, AutoFit, Distribute, borders, Table Properties).
  * View raised in 42.4 (179.8 kB; 182.0 allowed): tab stops laid out on the pages
  * (`word/tabs.ts`). View, React and pdf's renderer raised again with main merged into 42.4
  * (181.9, 328.6 and 133.2 kB; 184.0, 330.0 and 134.0 allowed): both together; React and the
  * renderer again with #415 (inline objects' lines) merged (329.5 and 134.0 kB; 332.0 and 136.0).
- * Agent raised in 43.8 (131.4 kB; 134.0 allowed): `moveBlocks` brings core's outline moves and
- * `replaceAll` its Replace All.
+ * Agent raised in 43.8 (138.9 kB with 43.5 merged; 140.0 allowed): `moveBlocks` brings core's
+ * outline moves and `replaceAll` its Replace All.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
@@ -261,7 +264,7 @@ const BUNDLES = [
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 137_216 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 143_360 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.

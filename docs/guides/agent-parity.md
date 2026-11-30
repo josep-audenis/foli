@@ -166,41 +166,41 @@ Insert, Home and the objects' table.
 
 ## View
 
-| Area    | What a person does                                                   | Core command                             | Agent tool / MCP tool (option)                |
-| ------- | -------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
-| Views   | Read Mode, Print Layout, Web Layout, Outline                         | `setViewLayout`                          | Not applicable: view only                     |
-| Outline | Promote, demote a heading, demote to body text                       | `changeOutlineLevel`, `demoteToBodyText` | `set_style` (Heading N, Normal)               |
-| Outline | Move a heading with its content up or down, as a tracked move (42.9) | `moveOutlineItem`                        | `move_block` (`handle`, `to`, `where`)        |
-| Views   | Focus, Full Screen                                                   | `setFocusMode`                           | Not applicable: view only                     |
-| Show    | Ruler, Navigation pane, field codes, formatting marks                | `toggleRuler`, `toggleFieldCodes`…       | Not applicable: view only                     |
-| Zoom    | 100%, One Page, Multiple Pages, Page Width, the status bar's slider  | (view)                                   | Not applicable: view only                     |
-| Ribbon  | KeyTips, collapse or pin the ribbon                                  | (view)                                   | Not applicable: view only                     |
-| Help    | Keyboard shortcuts                                                   | `openDialog("shortcuts")`                | Not applicable: help                          |
+| Area    | What a person does                                                   | Core command                             | Agent tool / MCP tool (option)         |
+| ------- | -------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------- |
+| Views   | Read Mode, Print Layout, Web Layout, Outline                         | `setViewLayout`                          | Not applicable: view only              |
+| Outline | Promote, demote a heading, demote to body text                       | `changeOutlineLevel`, `demoteToBodyText` | `set_style` (Heading N, Normal)        |
+| Outline | Move a heading with its content up or down, as a tracked move (42.9) | `moveOutlineItem`                        | `move_block` (`handle`, `to`, `where`) |
+| Views   | Focus, Full Screen                                                   | `setFocusMode`                           | Not applicable: view only              |
+| Show    | Ruler, Navigation pane, field codes, formatting marks                | `toggleRuler`, `toggleFieldCodes`…       | Not applicable: view only              |
+| Zoom    | 100%, One Page, Multiple Pages, Page Width, the status bar's slider  | (view)                                   | Not applicable: view only              |
+| Ribbon  | KeyTips, collapse or pin the ribbon                                  | (view)                                   | Not applicable: view only              |
+| Help    | Keyboard shortcuts                                                   | `openDialog("shortcuts")`                | Not applicable: help                   |
 
 ## Table Design and Table Layout
 
 | Area           | What a person does                                                        | Core command                     | Agent tool / MCP tool (option)                                  |
 | -------------- | ------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------- |
-| Style Options  | Header row, total row, banded rows, first and last column, banded columns | `setTableStyleOptions`           | `edit_table` `style_options` (43.5)                             |
+| Style Options  | Header row, total row, banded rows, first and last column, banded columns | `setTableStyleOptions`           | `edit_table` `properties` (`headerRow`, `bandedRows`…)          |
 | Table Styles   | Table style gallery                                                       | `setTableStyle`                  | `edit_table` `set_style`                                        |
 | Table Styles   | Cell shading                                                              | `setCellShading`                 | `edit_table` `shade` (table, row, column or cell)               |
-| Borders        | Border presets, pen style, weight, color, Border Painter                  | `setCellBorders`                 | `edit_table` `borders` (43.5)                                   |
-| Table          | Table properties: width, alignment, indent                                | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
-| Table          | Row height, allow row to break across pages                               | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
-| Table          | Cell vertical alignment, wrap text                                        | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
-| Table          | Cell margins, spacing between cells                                       | `setTableProperties`             | `edit_table` `properties` (43.5)                                |
+| Borders        | Border presets, pen style, weight, color, Border Painter                  | `setCellBorders`                 | `edit_table` `borders` (table, row, column or cell)             |
+| Table          | Table properties: width, alignment, indent                                | `setTableProperties`             | `edit_table` `properties`                                       |
+| Table          | Row height, allow row to break across pages                               | `setTableProperties`             | `edit_table` `properties`                                       |
+| Table          | Cell vertical alignment, wrap text                                        | `setTableProperties`             | `edit_table` `properties`                                       |
+| Table          | Cell margins, spacing between cells                                       | `setTableProperties`             | `edit_table` `properties`                                       |
 | Delete         | Delete rows                                                               | `deleteRows`                     | `edit_table` `delete_rows`                                      |
-| Delete         | Delete columns                                                            | `deleteColumns`                  | `edit_table` `delete_columns` (43.5, `--untracked`)             |
+| Delete         | Delete columns                                                            | `deleteColumns`                  | `edit_table` `delete_columns` (`--untracked`)                   |
 | Delete         | Delete table                                                              | `deleteTable`                    | `delete_block` on the table                                     |
 | Rows & Columns | Insert row above, below                                                   | `insertRow`                      | `edit_table` `insert_rows` (`where`)                            |
-| Rows & Columns | Insert column left, right                                                 | `insertColumn`                   | `edit_table` `insert_columns` (43.5, `--untracked`)             |
-| Merge          | Merge cells                                                               | `mergeCells`                     | `edit_table` `merge_cells` (43.5, `--untracked`)                |
-| Merge          | Split cell                                                                | `splitCell`                      | `edit_table` `split_cell` (43.5, `--untracked`)                 |
-| Cell Size      | AutoFit Contents (42.11), AutoFit Window, Fixed Column Width              | `autoFitTable`                   | `edit_table` `autofit` (`mode`) (43.5, `--untracked`)           |
-| Cell Size      | Column width, cell width (dialog, ruler, drag)                            | `setColumnWidth`                 | `edit_table` `column_width` (43.5, `--untracked`)               |
-| Cell Size      | Distribute rows                                                           | `distributeRows`                 | `edit_table` `properties` `rowHeight` on the rows (43.5)        |
-| Cell Size      | Distribute columns                                                        | `distributeColumns`              | `edit_table` `distribute_columns` (43.5, `--untracked`)         |
-| Alignment      | Text direction (42.10)                                                    | `setTextDirection`               | `edit_table` `text_direction` (43.5)                            |
+| Rows & Columns | Insert column left, right                                                 | `insertColumn`                   | `edit_table` `insert_columns` (`--untracked`)                   |
+| Merge          | Merge cells                                                               | `mergeCells`                     | `edit_table` `merge_cells` (`--untracked`)                      |
+| Merge          | Split cell                                                                | `splitCell`                      | `edit_table` `split_cell` (`--untracked`)                       |
+| Cell Size      | AutoFit Contents (42.11), AutoFit Window, Fixed Column Width              | `autoFitTable`                   | `edit_table` `autofit` (`mode`) (`--untracked`)                 |
+| Cell Size      | Column width, cell width (dialog, ruler, drag)                            | `setColumnWidth`                 | `column_width` (`--untracked`); `properties` `cellWidth`        |
+| Cell Size      | Distribute rows                                                           | `distributeRows`                 | `edit_table` `properties` `rowHeight` on the rows               |
+| Cell Size      | Distribute columns                                                        | `distributeColumns`              | `edit_table` `autofit` `distribute` (`--untracked`)             |
+| Alignment      | Text direction (42.10)                                                    | `setTextDirection`               | `edit_table` `properties` `textDirection`                       |
 | Data           | Repeat header rows                                                        | `setTableProperties({ header })` | `edit_table` `header_rows`; `insert_table` `header`             |
 | Cells          | Type in a cell                                                            | (text)                           | `edit_table` `set_cells`; the text tools on a cell's paragraphs |
 
@@ -245,5 +245,6 @@ the Layout dialog. `object` names an object as `read` will show it (43.7).
 On 2026-11-30 (43.1): 162 rows; 43 covered by a tool today, 99 planned in Phase 43 (32 of them
 behind `--untracked`), 20 not applicable. Partly covered rows (a part done today, a part planned)
 count as planned. After 43.3 (`page_setup`): 57 covered, 85 planned (26 behind `--untracked`).
+After 43.5 (`edit_table`): 15 more covered, 7 of them behind `--untracked`.
 After 43.8 (`move_block`, `replace_text` `everywhere`, `compare`, `save` `format`): four more rows
 covered.

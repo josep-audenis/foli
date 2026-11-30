@@ -1616,14 +1616,19 @@ const asPen = (pen: BorderJSON) => (border: BorderJSON | undefined) =>
  * (Word's ½ pt single line by default), or taken off when they are all drawn as the pen draws
  * already, the table style's too (Word's toggle; "none" always takes every edge and diagonal off, `nil` over the table style's). The
  * neighbour across an edge gets the same. One undo step; tracked as the cells' formatting.
+ * `toggle` false always draws them (an agent's "these borders", 43.5).
  */
-export function setCellBorders(preset: CellBorderPreset, pen: BorderJSON = DEFAULT_PEN): Command {
+export function setCellBorders(
+  preset: CellBorderPreset,
+  pen: BorderJSON = DEFAULT_PEN,
+  toggle = true,
+): Command {
   return (state, dispatch) => {
     const found = around(state);
     if (!found) return false;
     const sides = presetSides(found, preset);
     // Word's toggle: edges already drawn as the pen draws come off; another pen draws over them.
-    const off = preset === "none" || edgesAsDrawn(state, found, preset, asPen(pen));
+    const off = preset === "none" || (toggle && edgesAsDrawn(state, found, preset, asPen(pen)));
     return paint(state, dispatch, found.table, found.pos, found.grid, sides, off ? null : pen);
   };
 }

@@ -2183,8 +2183,24 @@ version. Details, the read format and examples: the
   `properties`, which Word cannot track: refused (`refused`) unless the session was opened with
   `untracked: true` (`session.untracked`), then made with tracking off for their one
   transaction and named in `Changed.untracked` and its text. `toolsFor(session)` takes
-  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`) ends its
-  description with what the session does with them.
+  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`, `edit_table`)
+  ends its description with what the session does with them.
+- Table Design and Layout (43.5): `setTableProperties(handle, TableFormat, { row?, column? })`
+  (lengths in points: the table's `width` or a percent `"50%"`, `alignment`, `indent`,
+  `cellSpacing`, `margins`, `autoResize` and Table Style Options `headerRow`, `totalRow`,
+  `bandedRows`, `firstColumn`, `lastColumn`, `bandedColumns`; rows' `rowHeight` (at least, or
+  `{ exactly }`) and `allowBreak`; cells' `cellWidth`, `verticalAlign`, `cellMargins`,
+  `wrapText`, `textDirection` horizontal, down or up) and `setCellBorders(handle, CellBorders,
+  { row?, column? })` (`sides` as Word's Borders menu, `style`, `width` in points, `color`),
+  tracked as `w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`; untracked (refused unless the
+  session is `untracked`): `insertColumns(handle, column, count?, where?)`,
+  `deleteColumns(handle, column, count?)`, `mergeCells(handle, [CellPlace, CellPlace])`,
+  `splitCell(handle, row, column)`, `setColumnWidth(handle, column, width)`,
+  `autoFitTable(handle, "contents" | "window" | "fixed" | "distribute")`, each one undo step;
+  a merge or split over rows inserted or deleted as tracked changes is refused. The
+  `edit_table` tool's actions `borders`, `properties`, `insert_columns`, `delete_columns`,
+  `merge_cells`, `split_cell`, `column_width`, `autofit` (Distribute Columns its mode). Core's
+  `setCellBorders(preset, pen?, toggle?)`: `toggle` false always draws the edges.
 - Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments
   checked first); `AGENT_TOOLS`: `ToolDefinition[]`, the same over any session
