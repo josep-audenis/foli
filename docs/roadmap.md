@@ -50,7 +50,7 @@ place that says what is in progress; check it before starting work.
 | 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 37 File tab & views           | In review                | `phase-37/file-tab`       | 37.1–37.6 merged (#373–#378, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
 | 38 Proofing & AutoFormat      | In review                | `phase-38/proofing`       | 38.1–38.6 merged (#380–#385, close); bench as before the phase (A/B with 37, busy machine)                                                                                                    |
-| 39 App shell                  | Blocked by 29            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
+| 39 App shell                  | In progress              | `phase-39/app-shell`      | Claimed 2026-11-30; a PR per task (39.1–39.6)                                                                                                                                                 |
 | 40 Charts & SmartArt          | Blocked by 34            | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 
@@ -5357,6 +5357,10 @@ try page saves by download only.
 - [ ] 39.4 The try page: autosave to IndexedDB, recent files, versions kept on each save (view,
   restore, compare as tracked changes against the current one).
 - [ ] 39.5 docs (a localisation guide), changesets.
+- [ ] 39.6 Ribbon groups shrink as Word's (added 2026-11-30: Insert and Table Layout no longer fit
+  at 1280–1600 px, and translated labels are longer): large buttons → small → a group collapsed
+  into one button that opens it, before groups go to More. Every tab fits at 1280, 1440 and
+  1920 px in English and in the longest translation.
 
 ### Acceptance
 
