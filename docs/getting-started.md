@@ -414,6 +414,7 @@ buttons and JSON save and load: [examples/vanilla](../examples/vanilla).
 
 ## Next
 
+- [Components](components/overview.md): how to use each React component, with examples
 - [API reference](api.md)
 - [Keyboard](keyboard.md): every key per platform, and which a plugin can take
 - [Styling](styling.md): CSS variables, classes, print; [theming](guides/theming.md): a complete
