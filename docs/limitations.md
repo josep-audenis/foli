@@ -808,7 +808,7 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   (undo takes it back since 1.6; rejecting a tracked change does not).
 - A handle lost (its block removed, or joined into the next) does not come back with undo.
 - Every operation reads the whole body again; not measured on long documents.
-- The tools' words (names, descriptions, schemas) cost a model about 24,200 characters, 28,200
+- The tools' words (names, descriptions, schemas) cost a model about 24,300 characters, 28,300
   with code mode's `run`, and the instructions 2,700 (43.9, ADR-0013): a large part of a small
   model's context. Not yet tried with a fresh model over every tool of Phase 43.
 

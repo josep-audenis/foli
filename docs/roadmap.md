@@ -6077,12 +6077,12 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
 - [x] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
   READMEs, `limitations.md` (Agent editing), the parity table's last "(43.x)" gone, an `mcp`
   e2e scenario per new tool (`scripts/corpus/mcp-roundtrip.mjs`), changesets. · S
-  Built: the reviewers' trims: 27,540 characters with schemas to 24,176, 32,613 to 28,207 with
+  Built: the reviewers' trims: 27,540 characters with schemas to 24,260, 32,613 to 28,291 with
   `--code` (ADR-0013's last row): the server's `document` described once in the instructions,
   code mode's lines folded per tool (the 16 table methods on one), `format_paragraph`'s tabs,
   borders and line spacing and `edit_table`'s properties said in words and checked by the
   session (its refusal now lists the properties), the dialogs' fields no longer repeated in the
-  descriptions, a shorter block handle; every tool under 3,000. The instructions (1,982 to
+  descriptions, a shorter block handle; every tool but `run` under 3,000. The instructions (1,982 to
   2,657) now say how to move, replace everywhere, compare, save as HTML, Markdown or text, that
   others' comments need `--review`, and what an "Untracked: …" answer means (`--untracked`);
   objects' and stories' handles were said already. The parity table checked against `main`: no
@@ -6117,10 +6117,11 @@ another's reply deleted without `--review`, a note losing its number, section ch
 as Word does not record them; 43.7's adjust names and values Word could not open, a note's
 reference read as a text box; 43.8's a comment in moved text whose two ends held one id (Word
 called the file damaged; the old end's is now a copy, its replies too, and Reject All or Accept
-All keeps one comment), a note's reference in a move). The close (43.9) trimmed the tools' words by 4,406
+All keeps one comment), a note's reference in a move). The close (43.9) trimmed the tools' words by 4,322
 characters with `--code` and made the instructions true for Phase 43.
 Acceptance, checked against ADR-0024: every row of the parity table that changes the document
-names a tool tested through the agent and the server (`mcp:e2e`), but editing an equation's
+names a tool tested through the agent, and `mcp:e2e` runs each group of rows through the server
+(a scenario per tool or option group, not one per row), but editing an equation's
 text in place (`object` `math`, left out of 43.7: delete it and insert a new one); every edit
 is tracked as Word reads it back, but what ADR-0024 names, refused by default and listed as
 untracked with `--untracked`; equations, boxes, shapes, captions, fields and tables of contents

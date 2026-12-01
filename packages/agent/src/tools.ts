@@ -738,7 +738,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         properties: {
           ...OBJECT,
           description:
-            'Word\'s Table Properties: width (or "50%"), alignment, rowHeight (at least, or { exactly }), verticalAlign, bandedRows…; null: none.',
+            "Word's Table Properties: width (or \"50%\"), alignment, rowHeight (at least, or { exactly }), verticalAlign, bandedRows…; null widths, spacing, margins, rowHeight: Word's default.",
         },
         width: { type: "number", description: "column_width." },
         mode: {
@@ -799,10 +799,8 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         case "borders":
           return need("borders") ?? told(session.setCellBorders(handle, a.borders as never, where));
         case "properties":
-          return (
-            need("properties") ??
-            told(session.setTableProperties(handle, a.properties as never, where))
-          );
+          // Without properties, the session's refusal lists them.
+          return told(session.setTableProperties(handle, (a.properties ?? {}) as never, where));
         case "insert_columns":
           return (
             need("column") ??
@@ -1065,7 +1063,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           description: "What to insert.",
         },
         where: WHERE,
-        on: { type: "string", description: "Text of the paragraph to go after (bookmark: over)." },
+        on: { type: "string", description: "Text of the paragraph to go after." },
         path: { type: "string", description: "picture: the image file." },
         alt: { type: "string", description: "picture: what it shows." },
         width: { type: "number", description: "In points." },
@@ -1242,7 +1240,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "object",
     untracked: true,
     description:
-      "Changes a picture, shape, text box, chart or equation by its handle ([picture o3: …]); the handle alone says what it is. delete and picture are tracked, each alone; Word cannot track the rest. Points, degrees, RRGGBB; null removes. read shows a text box's text after the body (t1…).",
+      "Changes a picture, shape, text box, chart or equation by its handle ([picture o3: …]); the handle alone says what it is. delete and picture are tracked, each alone; Word cannot track the rest. Points, degrees, RRGGBB; null removes. read shows a text box's text after the body (t1…). New equation text: delete it, then insert an equation.",
     // The objects' fields are said in words and checked by the session, as page_setup's.
     inputSchema: args(
       {

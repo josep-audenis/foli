@@ -137,6 +137,12 @@ describe("edit_table's Table Design and Layout (43.5)", () => {
       expect(refused.ok).toBe(false);
     }
     expect(JSON.stringify(tableNode(session))).toBe(before);
+    // The tool's description leaves the list to the refusal, with properties or without.
+    const tool = agentTools(session).find((t) => t.name === "edit_table");
+    for (const given of [{ properties: { colour: "red" } }, {}])
+      expect(tool?.run({ handle: table, action: "properties", ...given }).text).toMatch(
+        /: they are .*headerRow.*width.*textDirection/,
+      );
   });
 
   it("refuses what Word cannot track by default, saying what can be done tracked", () => {
