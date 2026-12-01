@@ -92,7 +92,8 @@ with a handle (`[b7]`), and edits by handle:
 
 What the tools return, the read format and what each operation refuses are `@folijs/agent`'s:
 see [its README](../agent/README.md). The server tells the model the format in its
-instructions and in each tool's description; no system prompt is needed.
+instructions and in each tool's description; no system prompt is needed. The tools' words cost
+about 24,200 characters with their schemas (28,200 with `--code`; ADR-0013).
 Which change a person makes in Foli's UI each tool makes, and which are still to come:
 [agent parity](https://github.com/josep-audenis/foli/blob/main/docs/guides/agent-parity.md).
 
@@ -150,14 +151,13 @@ documents, as tracked changes.
 - No pages: `update_fields` leaves page numbers as they are, and a table of contents too
   unless asked (`contents`), when its page numbers come back empty until Word updates it.
 - One client, over stdin and stdout. No network transport.
-- What the library does not do, the server does not: no columns added or deleted, no cells
-  merged or split, no column widths (none can be a tracked change), no floating pictures, no
-  superscript or subscript.
+- What the library does not do, the server does not; what Word cannot track (a table's
+  columns, merged cells, an object's size and layout, the page color…) only with `--untracked`.
   [Limitations](https://github.com/josep-audenis/foli/blob/main/docs/limitations.md#the-mcp-server-folijsmcp).
 
 ## As a library
 
 `serve(input, output, options)` is the protocol loop with any tools (`Tool`: a name, a
 description, a JSON Schema for the arguments, a function); `foliServer({ root, author,
-overwrite, version })` gives the options of this server. How it is built and why:
+overwrite, version, code, review, untracked })` gives the options of this server. How it is built and why:
 [ADR-0009](https://github.com/josep-audenis/foli/blob/main/docs/decisions/ADR-0009-mcp-server.md).

@@ -858,8 +858,9 @@ function propertiesChange(
   ]);
   const keys = Object.keys(format ?? {});
   const unknown = keys.find((k) => !known.has(k));
+  // The tool's description leaves the list to this answer.
   if (unknown || !keys.length)
-    return unknown ? `properties have no ${unknown}.` : "Say which properties to set.";
+    return `${unknown ? `properties have no ${unknown}` : "Say which properties to set"}: they are ${[...known].join(", ")}.`;
   const f = format;
   const change: TablePropertiesChange = {};
   const look: Partial<TableStyleOptions> = {};

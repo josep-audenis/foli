@@ -7,7 +7,6 @@
 import { OBJECT_WRAPS, UNDERLINE_STYLES } from "@folijs/core";
 import { CASES, SCRIPTS } from "./formatting.js";
 import type { Changed } from "./operations.js";
-import { BORDER_STYLES, SIDES, TAB_ALIGNMENTS, TAB_LEADERS } from "./paragraphs.js";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 import type { Session } from "./session.js";
@@ -26,8 +25,10 @@ Work on what read shows. read gives the document a line per block:
   [b7] Clause, 1.1, changed: text
 [b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; "merged down" or "merged up" a vertical merge, its text in the top cell), its style, its list number, "changed" if it has tracked changes, its comments; after the colon, its text. ↵ is a line break. A line "table, 3 rows, 2 columns" is a table: its cells' blocks follow, indented. A line "not editable: …" is content you cannot change.
 Words in brackets ([picture o1: Logo], [note], [empty: Offer date]) are not text: never put them in find. o1 is a picture's, shape's, text box's, chart's or equation's handle for the object tool; [empty: …] is a content control to fill with fill_control; «Name» is a merge field to fill with update_fields.
-A handle stays its block's while you edit; a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.
-read shows the body, then its text boxes' and shapes' text (handles t1…); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. read with notes shows the notes' text last, each under its number and the block of its [note], their handles n1…, which the same tools edit.`;
+A handle stays its block's while you edit (move_block gives new ones); a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.
+read shows the body, then its text boxes' and shapes' text (handles t1…); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. read with notes shows the notes' text last, each under its number and the block of its [note], their handles n1…, which the same tools edit.
+Move text with move_block, not by deleting and inserting it: Word shows it as a move. replace_text with everywhere replaces in the whole document. Comments others wrote are edited or deleted only in a session that reviews changes.
+What Word cannot track (a page color, a watermark, merged cells…) is refused unless the session makes untracked edits; then an answer's "Untracked: …" is a change a review will not show: tell the person.`;
 
 /** What a tool answers the model: text, and whether it is a refusal. */
 export interface ToolAnswer {
@@ -142,10 +143,15 @@ const watermarkPicture = (
   };
 };
 
-const HANDLE: JsonSchema = {
+const HANDLE: JsonSchema = { type: "string", description: "A block's handle: b7." };
+const WHERE: JsonSchema = {
   type: "string",
-  description: "The block's handle, from a read line: b7.",
+  enum: ["after", "before"],
+  description: "Default: after.",
 };
+const NUMBER_OR_NULL: { anyOf: readonly JsonSchema[] } = { anyOf: [{ type: "number" }, NULL] };
+const STRING_OR_NULL: { anyOf: readonly JsonSchema[] } = { anyOf: [{ type: "string" }, NULL] };
+const STARTS = ["nextPage", "continuous", "evenPage", "oddPage"];
 const args = (
   properties: Record<string, JsonSchemaOrAny>,
   required: readonly string[] = [],
@@ -183,25 +189,22 @@ type Args = readonly [never, never, never, never];
 
 /**
  * Code mode's methods for edit_table's actions of 43.5: each the session's method of its name,
- * answering its blocks and the untracked changes it made.
+ * answering its blocks and the untracked changes it made. insertTable's line says them all.
  */
 const TABLE_METHODS: readonly ScriptMethod[] = (
   [
-    ["setCellBorders", "(table, borders, { row?, column? }): { blocks }"],
-    ["setTableProperties", "(table, properties, { row?, column? }): { blocks }"],
-    [
-      "insertColumns",
-      "(table, column, count?, where?)   // and the five below: { blocks, untracked? }, untracked: what Word cannot track it made",
-    ],
-    ["deleteColumns", "(table, column, count?)"],
-    ["mergeCells", "(table, [{ row, column }, { row, column }])"],
-    ["splitCell", "(table, row, column)"],
-    ["setColumnWidth", "(table, column, width)"],
-    ["autoFitTable", "(table, mode)"],
+    "setCellBorders",
+    "setTableProperties",
+    "insertColumns",
+    "deleteColumns",
+    "mergeCells",
+    "splitCell",
+    "setColumnWidth",
+    "autoFitTable",
   ] as const
-).map(([name, params]) => ({
+).map((name) => ({
   name,
-  signature: `doc.${name}${params}`,
+  signature: "",
   effect: "edit",
   call(session, a: Args) {
     const method = session[name] as (...args: readonly unknown[]) => Result<Changed>;
@@ -225,13 +228,11 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       formatting: {
         type: "boolean",
-        description:
-          "Also each paragraph's own formatting (bold, font, size…), on a line under it.",
+        description: "Also each paragraph's own formatting, on a line under it.",
       },
       headers: {
         type: "boolean",
-        description:
-          "Also read the headers and footers after the body (in parts: after the last part), each under a line saying where it is used. Their handles are h1, f1…; the other tools edit them as the body's, but for comments, breaks, notes and content controls.",
+        description: "Also the headers and footers, after the body (handles h1, f1…).",
       },
       notes: {
         type: "boolean",
@@ -252,7 +253,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "blocks",
         signature:
-          "doc.blocks({ formatting?, headers?, notes? }): Block[]   // the body's blocks, then headers' and footers', then notes' (each with story), as they read now (a copy: call again after edits)",
+          "doc.blocks({ formatting?, headers?, notes? }): Block[]; block(handle): Block   // as read gives them, now (a copy: call again after edits)",
         call: (session, [a]: Args) => {
           const options = (a ?? {}) as { formatting?: unknown; headers?: unknown; notes?: unknown };
           return given(
@@ -266,7 +267,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       {
         name: "block",
-        signature: "doc.block(handle): Block",
+        signature: "",
         call: (session, [a]: Args) => given(session.block(a)).block,
       },
     ],
@@ -286,8 +287,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         all: { type: "boolean", description: "Replace every place find is in the block." },
         everywhere: {
           type: "boolean",
-          description:
-            "Instead of handle: every place in the document, headers, footers and notes too.",
+          description: "Instead of handle: everywhere, headers, footers and notes too.",
         },
         matchCase: {
           type: "boolean",
@@ -317,7 +317,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "replaceText",
         signature:
-          "doc.replaceText(handle | null, find, replacement, { all?, matchCase?, wholeWord? }): { blocks, replaced, refused }   // null: everywhere; places changed, and not (locked)",
+          "doc.replaceText(handle | null, find, replacement, { all?, matchCase?, wholeWord? }): { blocks, replaced, refused }   // null: everywhere; counts",
         effect: "edit",
         call(session, [a, b, c, d]: Args) {
           const { blocks, replaced, refused } = given(session.replaceText(a, b, c, d));
@@ -333,7 +333,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     inputSchema: args(
       {
         handle: HANDLE,
-        where: { type: "string", enum: ["after", "before"], description: "Default: after." },
+        where: WHERE,
         paragraphs: {
           type: "array",
           description: "The paragraphs, in order: each its text, or its text and a style.",
@@ -346,7 +346,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
                   text: { type: "string" },
                   style: {
                     type: "string",
-                    description: "A paragraph style's name, as read or list_styles shows it.",
+                    description: "As list_styles names it.",
                   },
                 },
                 required: ["text"],
@@ -368,13 +368,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "insertAfter",
         signature:
-          'doc.insertAfter(handle, paragraphs): { blocks }    // paragraphs: "text" | { text, style? } | a list of them; blocks: the new ones',
+          'doc.insertAfter(handle, paragraphs), insertBefore(handle, paragraphs): { blocks }   // paragraphs: "text" | { text, style? } | a list; blocks: the new ones',
         effect: "insert",
         call: (session, [a, b]: Args) => ({ blocks: given(session.insertAfter(a, b)).blocks }),
       },
       {
         name: "insertBefore",
-        signature: "doc.insertBefore(handle, paragraphs): { blocks }",
+        signature: "",
         effect: "insert",
         call: (session, [a, b]: Args) => ({ blocks: given(session.insertBefore(a, b)).blocks }),
       },
@@ -389,7 +389,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     methods: [
       {
         name: "deleteBlock",
-        signature: "doc.deleteBlock(handle): { text }                  // what was done",
+        signature: "doc.deleteBlock(handle): { text }   // what was done",
         effect: "delete",
         call: (session, [a]: Args) => ({ text: given(session.deleteBlock(a)).text }),
       },
@@ -403,7 +403,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         handle: HANDLE,
         to: { ...HANDLE, description: "The block to move it next to." },
-        where: { type: "string", enum: ["after", "before"], description: "Default: after." },
+        where: WHERE,
       },
       ["handle", "to"],
     ),
@@ -436,10 +436,14 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     ),
     run: (session, { handle, style }) => told(session.setStyle(handle as string, style as string)),
     methods: [
-      { name: "styles", signature: "doc.styles(): string[]", call: (session) => session.styles() },
+      {
+        name: "styles",
+        signature: "doc.styles(): string[]; setStyle(handle, style): { blocks }",
+        call: (session) => session.styles(),
+      },
       {
         name: "setStyle",
-        signature: "doc.setStyle(handle, style): { blocks }",
+        signature: "",
         effect: "edit",
         call: (session, [a, b]: Args) => ({ blocks: given(session.setStyle(a, b)).blocks }),
       },
@@ -456,7 +460,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "comment",
     description:
-      "Comments, in the margin as in Word; not tracked changes. add (the default): a comment on a paragraph, or on text in it, to explain a change or ask the reader; a deleted block takes none. list: every comment and reply. reply, edit, resolve, reopen, delete: comment id (delete takes its replies).",
+      "Comments, in the margin as in Word; not tracked changes. add (the default): on a paragraph, or on text in it, to explain a change or ask the reader. list: every comment and reply. reply, edit, resolve, reopen, delete (with its replies): by id.",
     inputSchema: args({
       action: {
         type: "string",
@@ -466,13 +470,9 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       handle: HANDLE,
       text: {
         type: "string",
-        description: "add, reply, edit: the comment. A line break starts a new paragraph.",
+        description: "add, reply, edit: the comment; a line break starts a paragraph.",
       },
-      on: {
-        type: "string",
-        description:
-          "add: text of the block to anchor the comment to, exactly as read shows it, there once.",
-      },
+      on: { type: "string", description: "add: text of the block, as read shows it, there once." },
       id: { type: "integer", description: "[3] in list is 3." },
     }),
     run(session, { action = "add", handle, text, on, id }) {
@@ -506,7 +506,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "comment",
         signature:
-          "doc.comment(handle, text, { on? }): { blocks, comment }   // comment: the new comment's id",
+          "doc.comment(handle, text, { on? }), replyToComment(id, text): { blocks, comment }   // comment: its id; editComment(id, text), resolveComment(id, resolved = true), deleteComment(id): { blocks }; comments(): { id, author, date?, parent?, resolved, block, on, text }[]",
         effect: "edit",
         call(session, [a, b, c]: Args) {
           const { blocks, comment } = given(session.comment(a, b, c));
@@ -515,8 +515,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       {
         name: "comments",
-        signature:
-          "doc.comments(): { id, author, date?, parent?, resolved, block, on, text }[]; doc.replyToComment(id, text), editComment(id, text), resolveComment(id, resolved = true), deleteComment(id): { blocks, comment? }",
+        signature: "",
         call: (session) => given(session.comments()).comments,
       },
       {
@@ -563,7 +562,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "controls",
         signature:
-          "doc.controls(): Control[]                          // { id, name, kind, value, empty, items?, readOnly, block }",
+          "doc.controls(): Control[]   // { id, name, kind, value, empty, items?, readOnly, block }",
         call: (session) => session.controls(),
       },
     ],
@@ -584,7 +583,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         name: { type: "string", description: "The control's name, title or id." },
         value: {
           anyOf: [{ type: "string" }, { type: "boolean" }, { type: "null" }],
-          description: "The value: text, true or false, or null to empty the control.",
+          description: "null empties it.",
         },
         addItem: { type: "boolean", description: "A repeating section: add an item." },
         properties: {
@@ -650,7 +649,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       contents: {
         type: "boolean",
         description:
-          "Build the tables of contents again from the headings as they are now. Their entries become new blocks with new handles, and their page numbers stay empty until Word updates the field: say so to the reader. Default: false.",
+          "Rebuild the tables of contents from the headings: new blocks, their page numbers empty until Word updates them (say so).",
       },
     }),
     run: (session, { data, contents }) =>
@@ -663,8 +662,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     methods: [
       {
         name: "updateFields",
-        signature:
-          "doc.updateFields({ data?, contents? }): { updated, unchanged, rebuilt, text }   // counts, and a sentence",
+        signature: "doc.updateFields({ data?, contents? }): { updated, unchanged, rebuilt, text }",
         effect: "fields",
         call(session, [a]: Args) {
           const { updated, unchanged, rebuilt, text } = given(session.updateFields(a));
@@ -677,7 +675,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "edit_table",
     untracked: true,
     description:
-      "handle: a table's, or a cell paragraph's; row, column as read numbers them (r2 c1). Tracked: insert_table (cells, next to handle's block); insert_rows (cells, next to row); delete_rows; set_cells; set_style; shade, borders, properties (the table, or row, column, or the cell at both); header_rows. Word cannot track: insert_columns, delete_columns (count from column); merge_cells (values: first and last cell); split_cell (row, column); column_width; autofit (contents: fitted at the next layout; distribute). Lengths in points. Returns the table as it reads.",
+      "handle: a table's, or a cell paragraph's; row, column as read numbers them (r2 c1). Tracked: insert_table (next to handle's block), insert_rows (next to row), delete_rows, set_cells, set_style, header_rows; shade, borders, properties (the table, or row, column, or the cell at both). Word cannot track: insert_columns, delete_columns (count from column), merge_cells (values: first and last cell), split_cell, column_width, autofit. Lengths in points. Returns the table as it reads.",
     // The objects' fields are said in words, and checked by the session (as page_setup's).
     inputSchema: args(
       {
@@ -703,7 +701,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           ],
           description: "What to do.",
         },
-        where: { type: "string", enum: ["after", "before"], description: "Default: after." },
+        where: WHERE,
         cells: {
           type: "array",
           description: 'Rows of texts: [["Item", "Price"], ["Tea", "3.5"]].',
@@ -722,10 +720,10 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           description: "insert_table: a repeated header row.",
         },
         style: {
-          anyOf: [{ type: "string" }, NULL],
+          ...STRING_OR_NULL,
           description: "Table style; null: none.",
         },
-        fill: { anyOf: [{ type: "string" }, NULL], description: "shade: RRGGBB; null: none." },
+        fill: { ...STRING_OR_NULL, description: "shade: RRGGBB; null: none." },
         count: {
           type: "integer",
           minimum: 0,
@@ -740,13 +738,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         properties: {
           ...OBJECT,
           description:
-            'width (or "50%"), alignment, indent, cellSpacing, margins {top, left…}, autoResize, headerRow, totalRow, bandedRows, firstColumn, lastColumn, bandedColumns, rowHeight (at least, or { exactly }), allowBreak, cellWidth, verticalAlign, cellMargins, wrapText, textDirection (horizontal, down, up). null: none.',
+            'Word\'s Table Properties: width (or "50%"), alignment, rowHeight (at least, or { exactly }), verticalAlign, bandedRows…; null: none.',
         },
         width: { type: "number", description: "column_width." },
         mode: {
           type: "string",
           enum: ["contents", "window", "fixed", "distribute"],
-          description: "autofit.",
+          description: "autofit; contents fits at the next layout.",
         },
       },
       ["handle", "action"],
@@ -848,7 +846,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "insertTable",
         signature:
-          'doc.insertTable(handle, cells, { where?, header?, style? }): { blocks }   // cells: [["Item", "Price"], ["Tea", "3.50"]]; blocks: the table and its cells',
+          "doc.insertTable(handle, cells, { where?, header?, style? }), insertRows(table, row, cells, where?), setCells(table, [{ row, column, text }]), setTableStyle(table, style | null), setHeaderRows(table, count), shadeCells(table, fill | null, at?), setCellBorders(table, borders, at?), setTableProperties(table, properties, at?), insertColumns(table, column, count?, where?), deleteColumns(table, column, count?), mergeCells(table, [first, last]), splitCell(table, row, column), setColumnWidth(table, column, width), autoFitTable(table, mode): { blocks, untracked? }; deleteRows(table, rows): { text, rows }; tableStyles(): string[]   // edit_table's actions; table: its handle; at: { row?, column? }; first, last: { row, column }",
         effect: "insert",
         call: (session, [a, b, c]: Args) => ({
           blocks: given(session.insertTable(a, b, c)).blocks,
@@ -856,8 +854,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       {
         name: "insertRows",
-        signature:
-          'doc.insertRows(table, row, cells, where?): { blocks }   // where: "after" | "before"',
+        signature: "",
         effect: "insert",
         call: (session, [a, b, c, d]: Args) => ({
           blocks: given(session.insertRows(a, b, c, d)).blocks,
@@ -865,7 +862,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       {
         name: "deleteRows",
-        signature: "doc.deleteRows(table, rows): { text, rows }",
+        signature: "",
         effect: "delete",
         call(session, [a, b]: Args) {
           const { text, rows } = given(session.deleteRows(a, b));
@@ -874,30 +871,30 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       {
         name: "setCells",
-        signature: "doc.setCells(table, [{ row, column, text }]): { blocks }",
+        signature: "",
         effect: "edit",
         call: (session, [a, b]: Args) => ({ blocks: given(session.setCells(a, b)).blocks }),
       },
       {
         name: "tableStyles",
-        signature: "doc.tableStyles(): string[]",
+        signature: "",
         call: (session) => session.tableStyles(),
       },
       {
         name: "setTableStyle",
-        signature: "doc.setTableStyle(table, style | null): { blocks }",
+        signature: "",
         effect: "edit",
         call: (session, [a, b]: Args) => ({ blocks: given(session.setTableStyle(a, b)).blocks }),
       },
       {
         name: "shadeCells",
-        signature: "doc.shadeCells(table, fill | null, { row?, column? }): { blocks }",
+        signature: "",
         effect: "edit",
         call: (session, [a, b, c]: Args) => ({ blocks: given(session.shadeCells(a, b, c)).blocks }),
       },
       {
         name: "setHeaderRows",
-        signature: "doc.setHeaderRows(table, count): { blocks }",
+        signature: "",
         effect: "edit",
         call: (session, [a, b]: Args) => ({ blocks: given(session.setHeaderRows(a, b)).blocks }),
       },
@@ -907,7 +904,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_text",
     description:
-      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: true or false for bold, italic, strike, doubleStrike, caps, smallCaps, hidden, noProof; underline true, false or a style; font (a name), size (points), color (RRGGBB), highlight (a Word highlight color: yellow…), spacing (points between characters, negative condenses), position (points raised, negative lowers), language (a tag: en-GB), link (an address; null takes it off), script, case (the text deleted and inserted again), clear (own formatting off, first); null gives font, size, color, spacing, position or language back to the style. read with formatting shows what text has now. Returns the block as it reads now.",
+      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: size in points; spacing between characters and position raised, in points, negative condenses or lowers; color RRGGBB; highlight a Word highlight color (yellow…); language a tag (en-GB); link an address; case deletes and inserts the text again; clear takes own formatting off, first; null gives a value back to the style (link: off). read with formatting shows what text has now. Returns the block as it reads now.",
     inputSchema: args(
       {
         handle: HANDLE,
@@ -927,16 +924,16 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             hidden: { type: "boolean" },
             noProof: { type: "boolean" },
             script: { type: "string", enum: SCRIPTS },
-            spacing: { anyOf: [{ type: "number" }, { type: "null" }] },
-            position: { anyOf: [{ type: "number" }, { type: "null" }] },
-            language: { anyOf: [{ type: "string" }, { type: "null" }] },
+            spacing: NUMBER_OR_NULL,
+            position: NUMBER_OR_NULL,
+            language: STRING_OR_NULL,
             case: { type: "string", enum: CASES },
             clear: { type: "boolean", enum: [true] },
-            font: { anyOf: [{ type: "string" }, { type: "null" }] },
-            size: { anyOf: [{ type: "number" }, { type: "null" }] },
-            color: { anyOf: [{ type: "string" }, { type: "null" }] },
-            highlight: { anyOf: [{ type: "string" }, { type: "null" }] },
-            link: { anyOf: [{ type: "string" }, { type: "null" }] },
+            font: STRING_OR_NULL,
+            size: NUMBER_OR_NULL,
+            color: STRING_OR_NULL,
+            highlight: STRING_OR_NULL,
+            link: STRING_OR_NULL,
           },
           additionalProperties: false,
         },
@@ -967,7 +964,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_paragraph",
     description:
-      "Formats paragraphs, as tracked formatting changes: handles, one or several (paragraphs next to each other become one list). format says what to change, the rest stays: align, lineSpacing (a multiple: 1, 1.15, 2; or { exactly } or { atLeast } points), spaceBefore, spaceAfter, indentLeft, indentRight, firstLine (points; negative hangs), indent (more or less: half an inch, or a list level), list (null: no numbering), true or false for keepWithNext, keepLines, widowControl, pageBreakBefore, contextualSpacing, suppressLineNumbers, noHyphenation; outlineLevel (1 to 9; null: body text), tabs (stops to set, positions to clear or all; points), borders (the sides drawn, the others none; width in points; null: none), shading (a fill, RRGGBB; null: none); null gives spacing or an indent back to the style. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
+      "Formats paragraphs, as tracked formatting changes: handles, one or several (next to each other, they become one list). format says what to change, the rest stays: lengths in points (firstLine negative hangs); lineSpacing a multiple (1.15) or { exactly } or { atLeast }; indent more or less: half an inch, or a list level; outlineLevel 1 to 9; tabs: stops to set, positions to clear or all; borders: the sides drawn, the others none; shading RRGGBB; null gives spacing or an indent back to the style, and takes list, outlineLevel, borders, shading off. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
     inputSchema: args(
       {
         handles: {
@@ -980,26 +977,17 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           description: 'What to change: { "align": "center", "spaceAfter": 6 }.',
           properties: {
             align: { type: "string", enum: ["left", "center", "right", "justify"] },
-            lineSpacing: {
-              anyOf: [
-                { type: "number" },
-                {
-                  type: "object",
-                  properties: { exactly: { type: "number" }, atLeast: { type: "number" } },
-                  additionalProperties: false,
-                },
-                { type: "null" },
-              ],
-            },
-            spaceBefore: { anyOf: [{ type: "number" }, { type: "null" }] },
-            spaceAfter: { anyOf: [{ type: "number" }, { type: "null" }] },
+            // The objects' fields are said in words, and checked by the session.
+            lineSpacing: { anyOf: [{ type: "number" }, OBJECT, NULL] },
+            spaceBefore: NUMBER_OR_NULL,
+            spaceAfter: NUMBER_OR_NULL,
             indent: { type: "string", enum: ["more", "less"] },
             list: {
               anyOf: [{ type: "string", enum: ["bullet", "numbered"] }, { type: "null" }],
             },
-            indentLeft: { anyOf: [{ type: "number" }, { type: "null" }] },
-            indentRight: { anyOf: [{ type: "number" }, { type: "null" }] },
-            firstLine: { anyOf: [{ type: "number" }, { type: "null" }] },
+            indentLeft: NUMBER_OR_NULL,
+            indentRight: NUMBER_OR_NULL,
+            firstLine: NUMBER_OR_NULL,
             keepWithNext: { type: "boolean" },
             keepLines: { type: "boolean" },
             widowControl: { type: "boolean" },
@@ -1009,47 +997,15 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             noHyphenation: { type: "boolean" },
             outlineLevel: { anyOf: [{ type: "integer" }, { type: "null" }] },
             tabs: {
-              type: "object",
-              properties: {
-                set: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      position: { type: "number" },
-                      alignment: { type: "string", enum: TAB_ALIGNMENTS },
-                      leader: { type: "string", enum: TAB_LEADERS },
-                    },
-                    required: ["position"],
-                    additionalProperties: false,
-                  },
-                },
-                clear: {
-                  anyOf: [
-                    { type: "array", items: { type: "number" } },
-                    { type: "string", enum: ["all"] },
-                  ],
-                },
-              },
-              additionalProperties: false,
+              ...OBJECT,
+              description: '{ set: [{ position, alignment, leader }], clear: [points] or "all" }',
             },
             borders: {
-              anyOf: [
-                {
-                  type: "object",
-                  properties: {
-                    sides: { type: "array", items: { type: "string", enum: SIDES } },
-                    style: { type: "string", enum: BORDER_STYLES },
-                    width: { type: "number" },
-                    color: { type: "string" },
-                  },
-                  required: ["sides"],
-                  additionalProperties: false,
-                },
-                { type: "null" },
-              ],
+              anyOf: [OBJECT, NULL],
+              description:
+                "{ sides: [top, bottom, left, right, between], style (single…), width, color }",
             },
-            shading: { anyOf: [{ type: "string" }, { type: "null" }] },
+            shading: STRING_OR_NULL,
           },
           additionalProperties: false,
         },
@@ -1108,13 +1064,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           ],
           description: "What to insert.",
         },
-        where: { type: "string", enum: ["after", "before"], description: "Default: after." },
+        where: WHERE,
         on: { type: "string", description: "Text of the paragraph to go after (bookmark: over)." },
         path: { type: "string", description: "picture: the image file." },
         alt: { type: "string", description: "picture: what it shows." },
         width: { type: "number", description: "In points." },
         height: { type: "number", description: "In points." },
-        start: { type: "string", enum: ["nextPage", "continuous", "evenPage", "oddPage"] },
+        start: { type: "string", enum: STARTS },
         text: { type: "string", description: "footnote, endnote, caption, text_box." },
         format: { type: "string", description: "date: d MMMM yyyy (default)…" },
         levels: { type: "integer", description: "table_of_contents: 3 (default)." },
@@ -1208,7 +1164,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       handle: { ...HANDLE, description: "A body block in the section. Default: every section." },
       margins: {
         ...OBJECT,
-        description: "{ top?, bottom?, left?, right?, gutter?, header?, footer? }",
+        description: "{ top, bottom, left, right, gutter, header, footer }",
       },
       orientation: { type: "string", enum: ["portrait", "landscape"], description: "The page's." },
       size: {
@@ -1218,16 +1174,16 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       columns: { ...OBJECT, description: "Equal: { count, space?, separator? (a line) }" },
       start: {
         type: "string",
-        enum: ["nextPage", "continuous", "evenPage", "oddPage"],
+        enum: STARTS,
         description: "Where it starts.",
       },
       lineNumbers: {
         anyOf: [OBJECT, NULL],
-        description: "{ restart?, start?, countBy?, distance? }",
+        description: "{ restart, start, countBy, distance }",
       },
       pageBorders: {
         anyOf: [OBJECT, NULL],
-        description: "{ style? (single…), width?, color?, space?, sides? }",
+        description: "{ style (single…), width, color, space, sides }",
       },
       removeBreak: { type: "boolean", description: "Remove the break ending the section." },
       differentFirstPage: { type: "boolean", description: "A first page header, footer." },
@@ -1240,7 +1196,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       mirrorMargins: { type: "boolean", description: "Mirrored margins." },
       hyphenation: { type: "boolean", description: "Automatic hyphenation." },
       defaultTabStop: { type: "number", description: "Tab stops' interval." },
-      pageColor: { anyOf: [{ type: "string" }, NULL], description: "Background." },
+      pageColor: { ...STRING_OR_NULL, description: "Background." },
       watermark: {
         anyOf: [OBJECT, NULL],
         description: "{ text, font?, color?, layout? } or { picture: a file's path, washout? }",
@@ -1252,7 +1208,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       differentOddEven: { type: "boolean", description: "Even pages' header, footer." },
       notes: {
         ...OBJECT,
-        description: "{ kind?, position?, format?, start?, restart? }",
+        description: "{ kind, position, format, start, restart }",
       },
       convertNotes: {
         type: "string",
@@ -1271,7 +1227,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "pageSetup",
         signature:
-          "doc.pageSetup(handle | null, setup): { blocks, untracked? }   // setup: page_setup's arguments but handle; untracked: the changes Word cannot track it made",
+          "doc.pageSetup(handle | null, setup): { blocks, untracked? }   // setup: page_setup's arguments but handle",
         effect: "edit",
         call(session, [a, b]: Args, host) {
           const { blocks, untracked } = given(
@@ -1317,7 +1273,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           enum: ["left", "center", "right", "top", "middle", "bottom"],
           description: "In the margins.",
         },
-        fill: { anyOf: [{ type: "string" }, NULL], description: "Shape, text box." },
+        fill: { ...STRING_OR_NULL, description: "Shape, text box." },
         outline: {
           anyOf: [OBJECT, NULL],
           description: "Shape, text box: { color, width, dash (solid, dash, sysDot…) }.",
@@ -1404,12 +1360,12 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       },
       {
         name: "acceptChanges",
-        signature: 'doc.acceptChanges(ids | "all", { author? }): { text }',
+        signature: 'doc.acceptChanges(ids | "all", { author? }), rejectChanges(…): { text }',
         call: (session, [a, b]: Args) => ({ text: given(session.acceptChanges(a, b)).text }),
       },
       {
         name: "rejectChanges",
-        signature: 'doc.rejectChanges(ids | "all", { author? }): { text }',
+        signature: "",
         call: (session, [a, b]: Args) => ({ text: given(session.rejectChanges(a, b)).text }),
       },
     ],

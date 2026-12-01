@@ -75,6 +75,27 @@ tools and about 15,000 characters with schemas, `run` included.
 | 43.4 with 43.5, 43.7      |    20 |                  5,979 |       24,431 |                          21, 29,158 |
 | 43.6 (after 43.4, 43.7)   |    20 |                  5,850 |       25,844 |                          21, 30,786 |
 | 43.8 (after 43.4–43.7)    |    22 |                  6,260 |       27,540 |                          23, 32,613 |
+| 43.9 (the phase's end)    |    22 |                  5,670 |       24,176 |                          23, 28,207 |
+
+43.9 trims what the reviewers of 43.3 to 43.8 listed, measured as each row above (each tool's
+name, description and schema as JSON, as the server lists them): 3,364 characters with schemas,
+4,406 with `--code`. The server's `document` argument is described once in the instructions
+(`Its id (d1).` on each of the 20 tools over an open document); `run`'s summary of `doc` folds a tool's methods onto
+one line (the 16 table methods onto one, comments', insertions', styles', review's) and its
+`Block` line and example are shorter (5,073 to 4,031); `format_paragraph`'s `tabs`, `borders` and
+`lineSpacing` are objects said in words and checked by the session, whose refusals give their
+fields (3,359 to 2,406), as `edit_table`'s `properties`, whose refusal now lists the properties
+(2,886 to 2,576); `format_text` and `format_paragraph` no longer repeat in words the fields their
+schemas name (2,526 to 2,226); `read`'s `headers`, `update_fields`' `contents` and the shared
+block handle (`A block's handle: b7.`) say less, what the instructions say once. Kept: what a
+refusal means, tracked and untracked, handles. The server's instructions grow from 1,982 to 2,657
+characters, said once: how to move, replace everywhere, compare and save as HTML, Markdown or text,
+others' comments with `--review`, and what an untracked answer means with `--untracked`. With
+`--untracked` the tools are 25,412 (29,629 with `--code`), with `--review` 25,120 (29,326). Every
+tool is under 3,000 (`page_setup` the largest, 2,774). Phase 43's aim was about 32,000 with
+`--code` (raised from phase 23's 22,000 in 43.3): it ends at 28,207, 207 past the 26,000–28,000 the
+reviewers suggested; the aim for later phases is about 28,000 with `--code` (a new tool pays its way in trims),
+a tool kept to 3,000.
 
 43.8 (`move_block`, `compare`, `replace_text`'s and `save`'s options) added 412 description
 characters and 1,698 with schemas to 43.5's, counted as each tool's name, description and schema

@@ -417,6 +417,29 @@ const answer = tools.find((t) => t.name === call.name)?.run(call.arguments);
 // answer.text goes back to the model; answer.isError marks a refusal it can act on.
 ```
 
+| Tool                            | The session's operations                                                                                                                                                                        |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`                          | `read` (`formatting`, `headers`, `notes`), `block`                                                                                                                                              |
+| `replace_text`                  | `replaceText` (a block, or `everywhere`)                                                                                                                                                        |
+| `insert_paragraphs`             | `insertAfter`, `insertBefore`                                                                                                                                                                   |
+| `delete_block`, `move_block`    | `deleteBlock`, `moveBlock`                                                                                                                                                                      |
+| `set_style`, `list_styles`      | `setStyle`, `styles`                                                                                                                                                                            |
+| `comment`                       | `comment`, `comments`, `replyToComment`, `editComment`, `resolveComment`, `deleteComment`                                                                                                       |
+| `list_controls`, `fill_control` | `controls`, `fillControl`; untracked: `addControlItem`, `setControlProperties`                                                                                                                  |
+| `update_fields`                 | `updateFields`                                                                                                                                                                                  |
+| `edit_table`                    | `insertTable`, `insertRows`, `deleteRows`, `setCells`, `setTableStyle`, `shadeCells`, `setHeaderRows`, `setTableProperties`, `setCellBorders`; untracked: the columns, merging, widths, AutoFit |
+| `format_text`                   | `formatText`                                                                                                                                                                                    |
+| `format_paragraph`              | `formatParagraphs`                                                                                                                                                                              |
+| `insert`                        | `insertItem`                                                                                                                                                                                    |
+| `page_setup`                    | `pageSetup`                                                                                                                                                                                     |
+| `object`                        | `object`                                                                                                                                                                                        |
+| `review` (`review: true` only)  | `changes`, `acceptChanges`, `rejectChanges`                                                                                                                                                     |
+
+A session's options shape its tools (`toolsFor`): `review` only with `review: true`, which also
+lets `comment` edit and delete others' comments; without `untracked: true`, what only it makes
+(a bookmark, a content control, a cover page, a control's properties) is left out of the
+schemas, and each tool that makes changes Word cannot track says the session refuses them.
+
 `run` checks the arguments against the schema and answers in words when they do not fit.
 `AGENT_TOOLS` are the same tools over any session (`run(session, args, host?)`), for an app that holds
 several: check a call's arguments with `invalid(args, tool.inputSchema)` first, as `agentTools`

@@ -9,8 +9,7 @@ for each tool's actions ([ADR-0013](../decisions/ADR-0013-agent-tools.md)).
 How to read the last column:
 
 - **`tool` `option`**: the tool, and the option or action that does it.
-- **(43.x)**: planned in that task of the [roadmap](../roadmap.md)'s Phase 43, under the name
-  given; the row becomes true when the task lands.
+- **Not yet**: no tool makes it; what an agent does instead.
 - **`--untracked`**: Word cannot track this change, so it is refused unless the host allows
   untracked edits (`SessionOptions.untracked` in `@folijs/agent`, `--untracked` in
   `@folijs/mcp`), and the tool's answer lists it as untracked
@@ -95,7 +94,7 @@ below; they have no rows of their own. Phase 42's capabilities are marked (42.x)
 | Text            | Update fields (F9)                                                                                        | `updateFields`                     | `update_fields` (and merge fields' `data`)                                                                                          |
 | Text            | Toggle field codes (Alt+F9)                                                                               | `toggleFieldCodes`                 | Not applicable: view only                                                                                                           |
 | Symbols         | Equation: gallery, linear input                                                                           | `insertEquation`                   | `insert` `equation` (`math`, linear form)                                                                                           |
-| Symbols         | Edit an equation                                                                                          | `setEquation`                      | `object` `math` (after 43.4)                                                                                                        |
+| Symbols         | Edit an equation                                                                                          | `setEquation`                      | Not yet: `object` `math`; `object` `delete`, then `insert` `equation`                                                               |
 | Symbols         | Symbol, special characters                                                                                | `insertSymbol`                     | `replace_text`, `insert_paragraphs` (Unicode text)                                                                                  |
 | Keyboard        | Line break (Shift+Enter), text wrapping break                                                             | `insertHardBreak`                  | `↵` in the text                                                                                                                     |
 | Keyboard        | Tab character                                                                                             | `insertTab`                        | A tab in the text                                                                                                                   |
@@ -248,4 +247,6 @@ count as planned. After 43.3 (`page_setup`): 57 covered, 85 planned (26 behind `
 After 43.5 (`edit_table`): 15 more covered, 7 of them behind `--untracked`.
 After 43.6 (headers, footers, notes, comments): 13 more covered, 3 of them behind `--untracked`.
 After 43.8 (`move_block`, `replace_text` `everywhere`, `compare`, `save` `format`): four more rows
-covered.
+covered. At Phase 43's close (43.9, checked against `main` on 2026-12-01): 162 rows; 141 covered
+by a tool (37 of them behind `--untracked`), 1 not yet (an equation's text edited in place:
+`object` `math`, which 43.7 left out), 20 not applicable.
