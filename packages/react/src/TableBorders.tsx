@@ -103,6 +103,7 @@ export function TablePen({ editor, disabled, tabIndex, ref, onFocus }: ToolbarCu
     <select
       key={key}
       id={`${id}-${key}`}
+      className={`foli-toolbar-select foli-table-pen-${key}`}
       ref={first ? ref : undefined}
       tabIndex={first ? tabIndex : -1}
       onFocus={first ? onFocus : undefined}

@@ -841,15 +841,24 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
+  /* As tall as the row, so every group's caption sits on the same line. */
+  align-self: stretch;
   gap: 2px;
 }
 .foli-toolbar-group-items {
+  flex: 1 0 auto;
+  /* A large button's height, so a tab without one is as tall as the others. */
+  min-height: 64px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
 }
 .foli-toolbar-group-label {
+  /* A launcher's height (its foot): captions with and without one sit on one line. */
+  display: flex;
+  align-items: center;
+  min-height: 18px;
   font-size: 11px;
   opacity: 0.75;
 }
@@ -868,12 +877,16 @@
 .foli-toolbar-launcher {
   grid-column: 3;
   justify-self: end;
+}
+/* The size variants name the button class too, so a page that restyles `.foli-toolbar-button`
+   under its own scope class (`.app .foli-toolbar-button { height }`) does not squash them. */
+.foli-toolbar .foli-toolbar-button.foli-toolbar-launcher {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
 }
 /* A large button (`size: "large"`): the group's height, its icon over its text. */
-.foli-toolbar-large {
+.foli-toolbar .foli-toolbar-button.foli-toolbar-large {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -1735,6 +1748,13 @@
   gap: 2px;
 }
 
+/* Table Design's pen (Line Style, Line Weight, Pen Color): three boxes in a row. */
+.foli-table-pen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* Layout's Indent and Spacing boxes (1.11): a short label before a short box. */
 .foli-toolbar-box {
   display: inline-flex;
@@ -1769,12 +1789,6 @@
 .foli-shape-gallery {
   position: relative;
   display: inline-flex;
-}
-.foli-shape-gallery > .foli-toolbar-button {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
 }
 .foli-shape-gallery-menu {
   position: absolute;

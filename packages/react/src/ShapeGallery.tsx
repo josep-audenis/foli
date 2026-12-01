@@ -97,7 +97,7 @@ export function ShapeGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
           button.current = element;
         }}
         type="button"
-        className="foli-toolbar-button"
+        className="foli-toolbar-button foli-toolbar-large"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -116,7 +116,7 @@ export function ShapeGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
         }}
       >
         <span className="foli-toolbar-large-icon">{toolbarIcons.shapes}</span>
-        <span>{t("Shapes" as ToolbarMessage)}</span>
+        <span className="foli-toolbar-large-text">{t("Shapes" as ToolbarMessage)}</span>
       </button>
       {open && (
         <div
