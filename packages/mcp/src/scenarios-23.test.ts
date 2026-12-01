@@ -86,7 +86,7 @@ describe("Phase 23's areas through the MCP server (23.9)", () => {
         path: "chart.png",
         alt: "Revenue by month",
       }),
-    ).toMatch(/\[picture: Revenue by month\]/);
+    ).toMatch(/\[picture o\d+: Revenue by month\]/);
     await call("replace_text", {
       handle: await handle("Quarterly Board Report - Q1 2026"),
       find: "Q1 2026",

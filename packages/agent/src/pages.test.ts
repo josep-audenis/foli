@@ -298,7 +298,7 @@ describe("page_setup headers, footers and notes (43.6)", () => {
       '<w:sectPr><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>';
     const document = {
       ...open().document(),
-      schemaVersion: 9,
+      schemaVersion: 9 as const,
       section: {
         margins: { top: 720, right: 1440, bottom: 1440, left: 1440 },
         titlePage: true,

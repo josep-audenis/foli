@@ -69,13 +69,20 @@ tools and about 15,000 characters with schemas, `run` included.
 | 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
 | 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
 | 43.5 (`edit_table`)       |    19 |                  6,322 |       22,904 |                          20, 27,876 |
-| 43.6 (stories, comments)  |    19 |                  6,193 |       23,259 |                          20, 28,323 |
+| 43.7 (`object`)           |    20 |                  5,917 |       23,832 |                          21, 28,604 |
+| 43.6 (after 43.7)         |    20 |                  5,788 |       25,245 |                          21, 30,244 |
 
 Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
 every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000
 with `--code` for the phase, each task's objects described in words rather than in schemas to
-hold it; 43.9 weighs what a fresh model uses. 43.5's row counts 43.2's options too (merged before it,
-unrecorded); `edit_table` itself went from 2,640 to 2,922 characters with its schema.
+hold it; 43.9 weighs what a fresh model uses. 43.5's row counts 43.2's options too (merged before
+it, unrecorded); `edit_table` itself went from 2,640 to 2,922 characters with its schema. 43.3's
+review set a trim point of about 28,000 with `--code`: `object` (2,699 with its schema) would
+have passed it, so 43.7 cut about 1,050 characters from the other tools' words (`replace_text`,
+`insert_paragraphs`, `delete_block`, `set_style`, `list_controls`, `fill_control`,
+`update_fields`, `open`, `save`, `run` and its method lines): mostly what they return, which
+the answers say themselves. Without 43.5 that held it at 27,999; with 43.5 merged it is 28,604,
+about 600 past the trim point, which 43.9 weighs with the rest.
 
 `run`'s summary of `doc` grows with each method (23.3's eight added about 800 characters): the
 later tasks keep their method lines short. With `--code` the 15,000 aim was passed in 23.4, and without it in 23.6: it

@@ -7,6 +7,7 @@ export {
   imageInfo,
   type PictureItem,
 } from "./inserts.js";
+export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
 export type { PageSetup, StorySetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";

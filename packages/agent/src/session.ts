@@ -20,6 +20,7 @@ import { type CommentInfo, commentList, edit, remove, reply, resolveThread } fro
 import { type FormatOptions, formatText, type TextFormat } from "./formatting.js";
 import { Handles } from "./handles.js";
 import { type InsertItem, type InsertItemOptions, insertItem } from "./inserts.js";
+import { changeObject, type ObjectChange } from "./objects.js";
 import {
   type Changed,
   type CommentOptions,
@@ -339,6 +340,13 @@ export interface Session {
    */
   pageSetup(handle: string | null, setup: PageSetup): Result<Changed>;
   /**
+   * Changes a picture, shape, text box, chart or equation of the body, named by its handle
+   * (`o3`, read gives it in brackets: `[picture o3: Logo]`), as `change` says; with no change,
+   * says what it is. Deleting it and changing a picture are tracked; the rest Word cannot track
+   * (ADR-0024), refused unless the session is `untracked`. All or nothing.
+   */
+  object(handle: string, change?: ObjectChange): Result<Changed>;
+  /**
    * Marks the document as it is now, to come back to: `rollback` takes back every edit made
    * since, the session's own and those made through `editor`, as if none had been (no tracked
    * change is left of them, and every handle names the block it named). `release` ends the
@@ -380,13 +388,13 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
 
   const context: Context = { editor, handles, author, untracked: allowed };
 
-  /** Headers', footers' and notes' handles: `h1`…, `f1`…, `n1`…, each counted across its stories. */
-  const counters = { header: { n: 0 }, footer: { n: 0 }, note: { n: 0 } };
+  /** Headers', footers', text boxes' and notes' handles: `h1`…, `f1`…, `t1`…, `n1`…, each counted across its stories. */
+  const counters = { header: { n: 0 }, footer: { n: 0 }, textBox: { n: 0 }, note: { n: 0 } };
   /** Each header's and footer's editor and handles, made when it is first read. */
   const stories = new Map<string, Context & { id: string }>();
   const storyContext = (
     id: string,
-    kind: StoryKind | "note",
+    kind: StoryKind | "textBox" | "note",
   ): (Context & { id: string }) | null => {
     let found = stories.get(id);
     // The body's document replaced (`setDocument`): core made the story's editor anew.
@@ -397,7 +405,8 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     if (!found) {
       const story = editor.story(id);
       if (!story) return null;
-      const prefix = kind === "header" ? "h" : kind === "footer" ? "f" : "n";
+      const prefix =
+        kind === "header" ? "h" : kind === "footer" ? "f" : kind === "textBox" ? "t" : "n";
       found = {
         id,
         story: id,
@@ -419,7 +428,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
   /** The context a handle's block is in: a header's or a footer's, else the body's. */
   const contextOf = (handle: unknown): Context & { id?: string } => {
     const first = Array.isArray(handle) ? handle[0] : handle;
-    if (typeof first === "string" && /^[hfn][1-9]\d*$/.test(first))
+    if (typeof first === "string" && /^[hftn][1-9]\d*$/.test(first))
       for (const story of stories.values()) if (story.handles.issued(first)) return story;
     return context;
   };
@@ -470,6 +479,24 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     formatted(blocks, context);
     const next = all[start + blocks.length]?.handle ?? null;
     let text = formatBlocks(blocks);
+    // Text boxes' and shapes' text (43.7), after the body, each under the object's handle.
+    if (next === null)
+      editor.state.doc.descendants((node, pos) => {
+        const id = node.attrs.story;
+        // A note's reference names its story too: only boxes' and shapes' are read here.
+        if (node.type.name !== "textBox" && node.type.name !== "shape") return;
+        if (typeof id !== "string" || node.marks.some((m) => m.type.name === "deletion")) return;
+        const story = storyContext(id, "textBox");
+        if (!story) return;
+        const own = readBlocks(story.editor.state, story.handles).map((b) => ({
+          ...b,
+          story: { id, kind: "textBox" as const },
+        }));
+        formatted(own, story);
+        blocks.push(...own);
+        const what = node.type.name === "shape" ? "shape" : "text box";
+        text += `\n${what} ${handles.object(pos, node)}:\n${formatBlocks(own)}`;
+      });
     if (headers === true && next === null)
       for (const use of storyUses(editor.state)) {
         const story = storyContext(use.id, use.kind);
@@ -667,5 +694,10 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     formatText: (handle, format, options) =>
       whole(() => formatText(contextOf(handle), handle, format, options)),
     pageSetup: (handle, setup) => whole(() => pageSetup(contextOf(handle), handle, setup)),
+    object: (handle, change) => {
+      // Every object named before the checkpoint: a refusal's rollback keeps their handles.
+      readBlocks(editor.state, handles);
+      return whole(() => changeObject(context, handle, change));
+    },
   };
 }

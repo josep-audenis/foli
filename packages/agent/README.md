@@ -43,7 +43,7 @@ every tracked change accepted:
   paragraph style, its list number, `changed`
   when it holds tracked changes, how many comments are anchored in it.
 - After the colon, the text. A line break inside a paragraph shows as `↵`. What is not text
-  stands in brackets: `[picture]`, `[note]`, `[page break]`, `[empty: Offer date]` (a content
+  stands in brackets: `[picture o1: Logo]` (an object, by its handle), `[note]`, `[page break]`, `[empty: Offer date]` (a content
   control not filled in yet). Deleted text, hidden text and field codes are left out.
 - `read({ from: "b40", limit: 50 })` reads a long document in parts; `next` is the handle to go
   on from. `session.block("b7")` gives one block. `blocks` has the same as data.
@@ -230,6 +230,26 @@ session.insertItem("b9", { kind: "footnote", text: "Source: 2025 accounts.", on:
 
 The tools take a picture by path: `agentTools(session, { picture(path) { … } })` gives them its
 bytes (the MCP server reads it under its root); without it, pictures are refused.
+
+## Pictures, shapes, text boxes, charts and equations
+
+`read` names each object of the body with a handle, in its paragraph's text:
+`[picture o1: Logo]`, `[text box o2]`, `[shape o3]`, `[chart o4: Sales]`, `[equation o5: x=2]`.
+A text box's or shape's text follows the body, under its object, its blocks' handles `t1`…,
+which the text tools edit as tracked changes. `object` takes an object's handle: alone, it says
+what the object is (`o1: picture, 144 × 72 pt, wrap square, alt "Logo"`); `delete` and
+`picture` (Change Picture: the new image keeps the width and layout) are tracked; the rest
+Word cannot track, so they need `untracked: true` (ADR-0024): alt text, size, crop, rotation,
+wrapping, position, moving with text, distance from text, order, alignment, a shape's or text
+box's fill and outline, a shape's gradient, shadow, adjust values and new text.
+
+```ts
+session.object("o1"); // what it is
+session.object("o3", { delete: true }); // tracked
+const allowed = openSession(document, { author: "Agent", untracked: true });
+allowed.object("o1", { width: 120, wrap: "square", align: "center", alt: "Revenue by month" });
+allowed.object("o4", { fill: "4472C4", shadow: { direction: 45 }, addText: "Open" });
+```
 
 ## Tables
 
