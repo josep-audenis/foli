@@ -43,7 +43,7 @@ every tracked change accepted:
   paragraph style, its list number, `changed`
   when it holds tracked changes, how many comments are anchored in it.
 - After the colon, the text. A line break inside a paragraph shows as `↵`. What is not text
-  stands in brackets: `[picture]`, `[note]`, `[page break]`, `[empty: Offer date]` (a content
+  stands in brackets: `[picture o1: Logo]` (an object, by its handle), `[note]`, `[page break]`, `[empty: Offer date]` (a content
   control not filled in yet). Deleted text, hidden text and field codes are left out.
 - `read({ from: "b40", limit: 50 })` reads a long document in parts; `next` is the handle to go
   on from. `session.block("b7")` gives one block. `blocks` has the same as data.
@@ -203,24 +203,68 @@ review in Word will not show it.
 ```ts
 const session = openSession(document, { author: "Agent", untracked: true });
 session.pageSetup(null, { pageColor: "FFF2CC", watermark: { text: "DRAFT" } });
-// { ok: true, untracked: ["the page color", "the watermark"], text: "…Untracked, as Word cannot track it…" }
+// { ok: true, untracked: ["the page color", "the watermark"], text: "…Untracked (tell the person: a review will not show it)…" }
 ```
 
-## Pictures, breaks and notes
+## Pictures, breaks, fields and objects
 
-`insertItem` inserts what is not text next to or in a paragraph, as tracked insertions: a
-picture or a horizontal line as a paragraph of its own, a page or section break at the
-paragraph's end (or start), a footnote or endnote at its end or after `on` text.
+`insertItem` inserts what is not text next to or in a paragraph, as tracked insertions Word
+reads (rejecting one in Word or Foli takes it out): a picture, a horizontal line, a table of
+contents or of figures as a paragraph of its own; a caption below (`where: "before"`: above)
+the paragraph's picture, shape or text box, or a cell's table; a page, section or column break
+or a blank page at the paragraph's end (or start); a footnote, endnote, page number, date
+field, cross-reference, equation (its linear form, Word's UnicodeMath), text box or shape at
+its end or after `on` text. A header or footer takes pictures, lines, page numbers, dates and
+equations.
 
 ```ts
 session.insertItem("b4", { kind: "picture", data: bytes, alt: "Sales by region" }); // fitted to the page
-session.insertItem("b4", { kind: "pageBreak" });
+session.insertItem("b4", { kind: "caption", label: "Figure", text: "Sales by region" });
+session.insertItem("b1", { kind: "tableOfContents", levels: 2 }, { where: "before" });
 session.insertItem("b9", { kind: "sectionBreak", start: "continuous" });
 session.insertItem("b9", { kind: "footnote", text: "Source: 2025 accounts.", on: "revenue" });
+session.insertItem("b9", { kind: "crossReference", to: "b3", show: "page" }); // a heading's handle, or a bookmark
+session.insertItem("b9", { kind: "equation", math: "a^2+b^2=c^2" });
+session.insertItem("f1", { kind: "pageNumber" });
+```
+
+A bookmark (Word cannot track it), a content control and a cover page (Word records a
+control's own insertion in a way Foli does not write yet) are refused unless the session is
+`untracked`, and then listed in `untracked`:
+
+```ts
+session.insertItem("b9", { kind: "bookmark", name: "Totals", on: "revenue" });
+session.insertItem("b9", {
+  kind: "contentControl",
+  control: "dropDown",
+  title: "Region",
+  items: ["North", "South"],
+});
+session.insertItem("b1", { kind: "coverPage", design: "Banded" }); // null removes it
 ```
 
 The tools take a picture by path: `agentTools(session, { picture(path) { … } })` gives them its
 bytes (the MCP server reads it under its root); without it, pictures are refused.
+
+## Pictures, shapes, text boxes, charts and equations
+
+`read` names each object of the body with a handle, in its paragraph's text:
+`[picture o1: Logo]`, `[text box o2]`, `[shape o3]`, `[chart o4: Sales]`, `[equation o5: x=2]`.
+A text box's or shape's text follows the body, under its object, its blocks' handles `t1`…,
+which the text tools edit as tracked changes. `object` takes an object's handle: alone, it says
+what the object is (`o1: picture, 144 × 72 pt, wrap square, alt "Logo"`); `delete` and
+`picture` (Change Picture: the new image keeps the width and layout) are tracked; the rest
+Word cannot track, so they need `untracked: true` (ADR-0024): alt text, size, crop, rotation,
+wrapping, position, moving with text, distance from text, order, alignment, a shape's or text
+box's fill and outline, a shape's gradient, shadow, adjust values and new text.
+
+```ts
+session.object("o1"); // what it is
+session.object("o3", { delete: true }); // tracked
+const allowed = openSession(document, { author: "Agent", untracked: true });
+allowed.object("o1", { width: 120, wrap: "square", align: "center", alt: "Revenue by month" });
+allowed.object("o4", { fill: "4472C4", shadow: { direction: 45 }, addText: "Open" });
+```
 
 ## Tables
 
@@ -311,6 +355,9 @@ session.updateFields({ data: { CandidateFirstName: "Ada" } });
   a check box; `null` empties it (not a check box). Refused with what would work: the controls there are, a
   list's items, `read-only` for a locked control. When controls share the name and only some
   take the value, the result is ok and `unfilled` says which did not and why.
+- **`addControlItem(name)`**, **`setControlProperties(name, properties)`**: a repeating
+  section's new item (a copy of its last), and a control's title, tag, lock, list items, date
+  format or line breaks. Untracked, so refused unless the session is `untracked`.
 - **`updateFields({ data, contents })`**: updates the document's fields (dates,
   cross-references) and fills its merge fields from `data`, by name, capitals not counting.
   `text` says what was left as it was: merge fields without data, and page numbers, which need

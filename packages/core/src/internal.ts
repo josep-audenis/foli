@@ -43,6 +43,8 @@ export { cellDepth } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { withTrackState } from "./state/track.js";
+// …and their linear form's brackets, which the view's writer of it reads.
+export { CLOSE, OPEN } from "./state/unicodemath.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
 // The `lang` a run's text is in, for the view's DOM (42.8).
 export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";

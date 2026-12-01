@@ -120,6 +120,46 @@ describe("the tools a client lists", () => {
     await allowed.client.close();
   });
 
+  it("change an object: deleted tracked, sized only with --untracked (43.7)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "foli-mcp-"));
+    made.push(root);
+    copyFileSync(new URL("07-picture-report.docx", CORPUS), join(root, "07.docx"));
+    for (const untracked of [false, true]) {
+      const client = await connect(
+        foliServer({ root, version: "0.0.0", author: "Agent", untracked }),
+      );
+      const call = async (tool: string, args: Record<string, unknown> = {}) => {
+        const result = await client.callTool({ name: tool, arguments: args });
+        return {
+          text: (result.content as { text: string }[])[0]?.text ?? "",
+          refused: result.isError === true,
+        };
+      };
+      await call("open", { path: "07.docx" });
+      expect((await call("read")).text).toContain("[picture o1: Bar chart");
+      const sized = await call("object", { handle: "o1", width: 120 });
+      if (!untracked) {
+        expect(sized).toMatchObject({ refused: true });
+        expect(sized.text).toMatch(/^Word cannot track the size of o1/);
+        await call("close", { discard: true });
+        await client.close();
+        continue;
+      }
+      expect(sized.text).toMatch(/^o1: picture, 120 × [\d.]+ pt.*\nUntracked.*the size of o1/s);
+      expect((await call("object", { handle: "o2", delete: true })).refused).toBe(false);
+      expect((await call("save")).refused).toBe(false);
+      const back = (await importDocx(readFileSync(join(root, "07.agent.docx")))).document;
+      const editor = createEditor({ document: back });
+      expect(trackedChanges(editor.state.doc).map((c) => c.kind)).toEqual(["deletion"]);
+      let width = 0;
+      editor.state.doc.descendants((node) => {
+        if (node.type.name === "picture" && !width) width = Number(node.attrs.width);
+      });
+      expect(width).toBe(120 * 12_700);
+      await client.close();
+    }
+  });
+
   it("are these, each described, with a schema the SDK's client takes", async () => {
     const { client } = await opened("01-mutual-nda");
     expect(client.getInstructions()).toBe(INSTRUCTIONS);
@@ -144,6 +184,7 @@ describe("the tools a client lists", () => {
       "format_paragraph",
       "insert",
       "page_setup",
+      "object",
       "save",
       "close",
       "list_documents",
@@ -152,10 +193,12 @@ describe("the tools a client lists", () => {
       expect(tool.description?.length).toBeGreaterThan(40);
       expect(tool.inputSchema.type).toBe("object");
       expect(tool.inputSchema.additionalProperties).toBe(false);
-      // Every argument says what it is.
+      // Every argument says what it is: a description, or the values it takes when only the
+      // kinds of `what` it is for (in the tool's description) would be said.
       for (const [name, property] of Object.entries(tool.inputSchema.properties ?? {}))
         expect(
-          (property as { description?: string }).description,
+          (property as { description?: string; enum?: unknown[] }).description ??
+            (property as { enum?: unknown[] }).enum,
           `${tool.name}.${name}`,
         ).toBeTruthy();
     }

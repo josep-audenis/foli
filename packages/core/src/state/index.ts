@@ -340,11 +340,13 @@ export {
   gradientVariation,
   type InsertShapeOptions,
   insertShape,
+  PRESET_ADJUSTS,
   type ShapeGradient,
   type ShapeLook,
   type ShapeShadow,
   setShapeAdjust,
   setShapeLook,
+  shapeAdjustNames,
 } from "./shapes.js";
 export {
   type Command,
@@ -420,6 +422,7 @@ export {
   trackTransaction,
   untracked,
 } from "./track.js";
+export { LinearFormError, unicodeMathToOmml } from "./unicodemath.js";
 export {
   focusModeOn,
   pagesSideBySide,

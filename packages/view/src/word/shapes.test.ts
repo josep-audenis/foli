@@ -4,7 +4,9 @@ import {
   createEditor,
   type FoliDocument,
   type NodeJSON,
+  PRESET_ADJUSTS,
   parseDocument,
+  shapeAdjustNames,
 } from "@folijs/core";
 import { describe, expect, it } from "vitest";
 import { EditorView, renderDocument } from "../index.js";
@@ -81,6 +83,21 @@ describe("DrawingML geometry (34.2)", () => {
     expect(values.get("hc")).toBe(100);
     expect(values.get("x1")).toBe(50);
     expect(guides(def, 200, 100).get("x1")).toBeCloseTo(16.667, 2);
+  });
+
+  it("takes the adjust values core lets a shape be given (setShapeAdjust)", () => {
+    const schema = createEditor({
+      document: createDocument({ type: "doc", content: [{ type: "paragraph" }] }),
+    }).state.schema;
+    for (const [geometry, def] of Object.entries(PRESETS)) {
+      const node = schema.nodes.shape?.create({ geometry, width: 1, height: 1 });
+      expect(shapeAdjustNames(node as never).sort(), geometry).toEqual(
+        Object.keys(def.adjust ?? {}).sort(),
+      );
+      expect(PRESET_ADJUSTS[geometry] ?? {}, geometry).toEqual(def.adjust ?? {});
+    }
+    // Every one core knows is drawn here.
+    for (const geometry of Object.keys(PRESET_ADJUSTS)) expect(PRESETS[geometry]).toBeDefined();
   });
 
   it("draws every preset Foli knows as finite SVG path data", () => {

@@ -352,7 +352,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   note, a comment or another box (Word allows none of these three). Theme colors of a box's fill
   and line are read as plain colors (the file's theme link stays while unchanged). A changed box
   loses its VML copy for Word 2007, and a VML-only box that changed is written as DrawingML.
-  The agent reads a box's paragraph without the box's text.
+  The agent reads a body's box's text after the body (43.7); a header's box's text it does not
+  read.
 - Shapes (Phase 34, ADR-0017) are read from Word's DrawingML (`wps:wsp`) with their geometry,
   turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as plain colors and
   widths. A shape's outer shadow (42.12: `a:outerShdw` in its own `a:effectLst`, or without one
@@ -404,8 +405,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   Insert ▸ Shapes (34.3) offers the shapes Foli draws (Word's
   gallery has more), named in English whatever the toolbar's language, and puts a shape in the
   body only (shortcut, as text boxes), anchored at the start of the paragraph pressed; drawn from
-  a paragraph's second page, its offset counts from the paragraph's first. The agent reads a shape's
-  paragraph without its text.
+  a paragraph's second page, its offset counts from the paragraph's first. The agent reads a body's
+  shape's text after the body (43.7), not a header's.
 - A picture whose resource is a web `url` is fetched by the view as soon as it is shown (with
   no referrer) unless the app's `resource` resolver returns `null` for it: for JSON documents
   from untrusted sources, resolve or block such URLs.
@@ -646,8 +647,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   listed or filled. The text of footnotes and endnotes is not
   read; `insertItem` writes a new note's. A header's or footer's label counts its first-page
   part only for sections with a title page, and its even-page part only with the document's
-  even-and-odd setting; the others are "not shown". No breaks or notes go in a header or
-  footer. `updateFields`
+  even-and-odd setting; the others are "not shown". A header or footer takes pictures,
+  lines, page numbers, dates and equations of what `insertItem` inserts. `updateFields`
   updates the fields in every story, as tracked changes it does not report there.
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
@@ -678,6 +679,15 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
   one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
   show it: a reviewer undoes it by hand.
+- Objects (43.7): only the body's pictures, text boxes, shapes, charts, SmartArt and equations
+  have handles (`o1`…); a header's or footer's show without one and `object` does not reach
+  them, nor text boxes inside a text box. `object` does not edit an equation (`math` waits for
+  the linear form's converter in core, 43.4), set a title, a line's arrows, a Shape Styles
+  preset (fill and outline set the same) or a custom gradient (Word's light and dark variations
+  of the fill only); a shadow is Word's Offset kind (black at 40%), its blur, distance,
+  direction and color given. Change Picture keeps the old width and layout, its height from the
+  new image's proportions. Placing an object in line with text as floating puts it at its
+  paragraph's top left (the UI keeps it where it is drawn; a session draws nothing).
 - Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
   strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
   highlight, character spacing, position, language, do-not-check and links, on a paragraph or
@@ -706,7 +716,18 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   the section, gets a new handle, and the old handle names the empty paragraph after the break.
   The MCP server reads a picture from a .png, .jpg or .gif under its root, at most 16 MB, and
   counts its bytes in the session's weight; an app gives bytes. EXIF rotation is not applied to
-  the size. No floating pictures, captions or picture from a URL.
+  the size. No floating pictures or picture from a URL.
+- Inserting fields and objects (43.4): column breaks, blank pages, page numbers, date fields,
+  tables of contents (levels 1 to n only, not Word's other switches), captions (Word's label
+  and Arabic numbers; the captions after one keep their numbers until fields are updated),
+  tables of figures, cross-references (to a heading or a bookmark: not to a caption, note or
+  numbered item), text boxes and shapes (floating at the paragraph's top left, Word's default
+  look; a header's are not inserted) and equations (inline; their linear form as the equation
+  box reads it) are tracked insertions, rejected in Word and Foli. A content control, a
+  repeating section's new item and a cover page are made untracked, only with `untracked`
+  (`--untracked`): Word records a control's own insertion with `w:customXmlInsRangeStart`
+  markers Foli does not model, so a rejection would leave the control, empty; bookmarks and
+  a control's properties Word cannot track. A picture content control is not inserted.
 - Review (23.8) only in a session opened with `review: true` (the MCP server's `--review`): the
   body's changes are listed (300 at a time) and accepted or rejected by id; "all" reaches every
   story. A header's, footer's or note's changes are counted, not listed one by one. An answer
@@ -726,7 +747,7 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - A paragraph whose mark is deleted as a tracked change but that keeps text is read as its own
   block; Word's final view shows it joined with the next paragraph.
 - Text is matched with its capitals and spaces as read (unless `matchCase: false`); what stands in brackets in a read
-  (`[picture]`, `[note]`, `[page break]`, `[empty: …]`) cannot be part of a match, and text is
+  (`[picture o1]`, `[note]`, `[page break]`, `[empty: …]`) cannot be part of a match, and text is
   not matched across it.
 - A new paragraph has no formatting of its own beyond what the paragraph next to it has or the
   style named gives: no bold or links from its text.
@@ -1199,8 +1220,11 @@ Details in the [package README](../packages/docx/README.md).
   quotes are not read from it, and an equation holding them is written back as its linear form
   shows it. An edited equation loses its runs' own formatting and Word's run properties
   (written anew in Cambria Math), the spaces in its runs, and a delimiter's own separator
-  character (written as Word's default). Equations are not inserted or edited while tracking
-  changes; deleting or pasting one while tracking marks it whole (Word tracks its runs). In the
+  character (written as Word's default). Editing an equation while tracking changes records
+  the old one deleted and the new one inserted (one's own insertion is changed in place);
+  inserting, deleting or pasting one while tracking marks it whole, written as Word writes it
+  (each run and structure marked); an equation Word marked part by part keeps its marks as
+  read, not shown as changes in Foli. In the
   linear form, a binomial under a root (`√(n¦k)`) is read as text, a postfix mark before `/`
   (`a!/b!`) is not taken into the numerator, a script after a prime (`x'^2`) goes on the prime,
   an ASCII `|` inside brackets starts an absolute value (Word's separator is `│`), and an

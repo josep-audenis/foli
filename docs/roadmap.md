@@ -5906,13 +5906,44 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   Word does: before, Word's Reject All left them (checked with Word 16, the UI's change too);
   values Word cannot hold (control characters in a watermark or a property, an art border) are
   refused.
-- [ ] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
+- [x] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
   `table_of_figures`, `cross_reference`, `bookmark` (`--untracked`), `content_control`,
   `column_break`, `blank_page`, `text_box`, `shape`, `equation` (UnicodeMath's linear form;
   its converter moved to core if the view's needs no DOM), `cover_page` (and its removal);
   `fill_control` `addItem` and `properties` (`--untracked`). Each a tracked insertion: core
   made to track an equation and a cover page (an insertion mark), or, if too large, those
   behind `--untracked` with the reason. · L
+  Built: `insertItem`'s new kinds (the `insert` tool's `what`, in snake case), each through the
+  core command the UI uses (`insertColumnBreak`, `insertBlankPage`, `insertPageNumber`,
+  `insertDate`, `insertTableOfContents` with `levels`, `insertCaption` beside the paragraph's
+  object or a cell's table, `insertTableOfFigures`, `insertCrossReference` to a heading's handle
+  or a bookmark, `insertTextBox` with its text, `insertShape`, `insertEquation`), the inline
+  ones after `on`; page numbers, dates and equations in headers and footers too. Each comes out
+  as Word's tracked insertion and Word 16's Reject All removes it (checked: fields, table of
+  contents and of figures, caption, column break, blank page, text box, shape, equation).
+  The view's UnicodeMath reader needs no DOM: moved to core (`unicodeMathToOmml`,
+  `LinearFormError`; the view re-exports them). Core's `insertEquation` now tracks the whole
+  equation, and `@folijs/docx` writes a tracked equation as Word does (each math run's content
+  in `w:ins`, each structure's in `m:ctrlPr`; a `w:ins` around `m:oMath` is read by Word for
+  the runs alone, leaving empty structures, and one nested in another breaks Word's Reject All)
+  and reads Word's back as the node's mark; a tracked deletion too. Behind `--untracked`:
+  `bookmark` (Word cannot track it), `fill_control` `properties`, and `content_control`,
+  `fill_control` `addItem` and `cover_page`: Word records a content control's own insertion
+  with `w:customXmlInsRangeStart`/`End` around its start and end, which Foli does not model;
+  tracked without them, a rejection leaves Word the control, empty (checked with Word 16), so
+  core's cover page stays refused while tracking and the session makes them untracked
+  (`untrackedRefusal(what, yet)` says Foli cannot track them yet). `read` shows `[text box]`
+  and `[shape]` (an equation cut at 200 characters; a linear form is at most 10,000). Without
+  `--untracked` the untracked kinds, options and methods are left out of the tools
+  (`untrackedParts`), one line naming the option: `insert` is 2,192 characters with its schema,
+  `fill_control` 853 (2,875 and 1,256 with it; ADR-0013's table); code mode's `doc.insert` line
+  refers to the tool's options. Review: a tracked equation shows as a change in the view (the
+  author's color, a line drawn under or through it as its background, MathML taking no text
+  decoration), in headers, footers, print and `exportPdf` too; `setEquation` while tracking
+  edits one's own insertion in place and records another as deleted and inserted; a
+  cross-reference to a heading whose text is all deleted is refused. Checked through the agent,
+  the server and `mcp:e2e` (`04-board-report`: a table of contents, a footer's page number, a
+  cross-reference, an equation and a shape read back and rejected).
 - [x] 43.5 `edit_table`: `style_options`, `borders`, `properties` (table width, alignment,
   indent, row height and breaking, cell alignment, wrapping, margins, spacing), `text_direction`
   (42.10), tracked; rows distributed through `properties` `rowHeight` (Distribute Rows needs
@@ -5945,11 +5976,45 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   notes' text with handles `n1`… the text tools edit; `comment` `list` (threads, authors,
   resolved), `reply`, `edit`, `resolve`, `reopen`, `delete` (another's comment edited or
   deleted only with `--review`). · M
-- [ ] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
+- [x] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
   `object` takes that name: `picture` (replace), `delete`, `math`, tracked; `alt`, `width`,
   `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,
   `align`, `fill`, `outline`, `gradient`, `shadow` (42.12), `adjust`, `addText`, behind
   `--untracked`. A text box's or shape's text read and edited by the text tools, tracked. · L
+  Built: the body's objects get handles `o1`… beside the blocks' (`Handles.object`: the
+  position after the object, kept through edits as a block's; read in brackets, `[picture o1:
+  Logo]`, `[text box o2]`, `[chart o4: Sales]`, `[equation o5: x=2]`), named before a call's
+  checkpoint so a refusal keeps them. A text box's or shape's story is read after the body under
+  its object (`text box o2:`), its blocks `t1`… in a story context as headers' are, edited
+  tracked by the text tools. `session.object(handle, change)` (`objects.ts`, the `object` tool,
+  code mode's `doc.object`): alone, the object in words (kind, size, wrapping, position preset,
+  fixed on the page, rotation, crop, look, alt); `delete` a tracked deletion (rejected, it is
+  back); `picture` Change Picture as a tracked deletion and insertion (`insertPicture` over the
+  selected one, width, float and rotation kept, the height from the new image); the rest through
+  the UI's commands, each run untracked (`runUntracked`) and named in `Changed.untracked`:
+  `setPictureAlt` (others' alt set as Word, untracked), `setObjectSize` (one side keeps the
+  proportions; rotation through it), `setPictureCrop`, `setObjectWrap`,
+  `setObjectMovesWithText`, `setObjectPosition` or `setObjectLayout` (`{ x, y }` from the
+  margins, or the paragraph), `setObjectLayout` (distance), `alignObject`, `setObjectOrder`,
+  `setShapeLook` (fill, outline, `gradientVariation`, an Offset shadow), `setShapeAdjust`,
+  `addShapeText` (the text then a tracked insertion in the new story). A floating option on an
+  object in line asks for a wrap first; an option an object's kind does not take is refused
+  before any change. Checked with Word 16 (read-only): size, rotation 90°, square wrap, fixed
+  on the page, brought to front, alt text and crop of a picture; a shape's fill, 2 pt dashed
+  line, shadow and its new text as a revision; a chart's alt text and width; an equation's
+  deletion and a changed picture as revisions; a text box's text changed as revisions, its
+  width and fill. Cost: `object` 2,699 characters with its schema; the tools' total with
+  `--code` would have passed 43.3's review's trim point (about 28,000), so the other tools'
+  descriptions were cut by about 1,050: 27,999, 28,604 with 43.5 merged (ADR-0013). Agent size
+  budget 138.0 kB. Review: a note's reference (which names a story too) is no longer read as a
+  text box; core's `setShapeAdjust` takes only its preset's adjust values (`PRESET_ADJUSTS`, the
+  view's defaults, a test keeps them the same) and writes the others at their defaults: Word
+  could not open a shape with an unknown name or with one of several values (checked on the
+  poster's 29 adjustable shapes); a size, crop or adjust Word cannot hold is refused saying why;
+  Change Picture fits a very tall image and keeps the drawing read (border, effects).
+  Not built: `math` (an equation's linear form needs 43.4's converter in core; Word reads a
+  tracked equation deletion already), objects in headers and footers, a title, arrows, Shape
+  Styles presets.
 - [x] 43.8 The rest: `move_block` (a block or a heading with its content, `to` a handle, a
   tracked move as 42.9's); `replace_text` `everywhere`, `matchCase`, `wholeWord`; the server's
   `compare` (`path`, `with`: 42.13's `compareDocuments`, opened as a new document); `save`
@@ -5968,7 +6033,7 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   a footnote's reference (both ends held it: such a move is now refused while tracking, the
   Outline view's too) and a comparison whose deleted text referred to a note the revised
   document has (its reference now gets a copy of the note). Cost in ADR-0013's table: 21 tools,
-  24,602 characters with schemas, 29,705 with `--code`. `mcp:e2e`'s `rest` task runs them.
+  24,602 characters with schemas, 29,705 with `--code` (with 43.4 and 43.7: 22, 27,185, 32,166). `mcp:e2e`'s `rest` task runs them.
 - [ ] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
   READMEs, `limitations.md` (Agent editing), the parity table's last "(43.x)" gone, an `mcp`
   e2e scenario per new tool (`scripts/corpus/mcp-roundtrip.mjs`), changesets. · S

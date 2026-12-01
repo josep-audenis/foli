@@ -1365,10 +1365,15 @@ exclude label, numbering) and Table of Figures dialog (`"tableOfFigures"`: the l
 Equations (35.4–35.5, schema 12, ADR-0018): an `equation` node holds Word's OMML (`xml`, an
 `m:oMath` or a display `m:oMathPara`), drawn as MathML, found by its characters, written back as
 it is. `insertEquation(xml)` puts one at the selection (selected after) and `setEquation(pos,
-xml)` changes one, one undo step each, refused while tracking; `selectedEquation(state)` and
-`isDisplayEquation(xml)`. `@folijs/view` reads and writes an equation's linear form, Word's
-UnicodeMath: `unicodeMathToOmml(text, display = true)`, `ommlToUnicodeMath(xml, doc?)`, and
-`equationElement(xml, doc?)` (its MathML); `unicodeMathToOmml` throws `LinearFormError` for input nested deeper than an equation is. `toolbarItems.equation` is Insert ▸ Equation: Word's
+xml)` changes one, one undo step each; while tracking, `setEquation` changes one's own
+tracked insertion in place and records another as deleted and inserted (a deleted one is
+refused), and `insertEquation` makes a tracked insertion of the whole equation (43.4: `@folijs/docx` writes it
+as Word does, each math run's content in `w:ins` and each structure's in its `m:ctrlPr`, and
+reads Word's back as the node's mark); `selectedEquation(state)` and `isDisplayEquation(xml)`.
+Core reads an equation's linear form, Word's UnicodeMath, with no DOM (43.4):
+`unicodeMathToOmml(text, display = true)`, throwing `LinearFormError` for input nested deeper
+than an equation is; `@folijs/view` re-exports both and writes it back:
+`ommlToUnicodeMath(xml, doc?)`, and `equationElement(xml, doc?)` (its MathML). `toolbarItems.equation` is Insert ▸ Equation: Word's
 gallery, Insert New Equation… and Edit Equation… (the `"equation"` dialog: the linear form, the
 equation as it will show, Display).
 
@@ -1402,7 +1407,8 @@ square, for an icon); `toolbarItems.shapes` is Insert ▸ Shapes.
 A selected shape (34.4): `moveObject(pos, dx, dy, placement?)` moves any floating object by EMU
 (an aligned axis takes the offset `placement` says it is drawn at), `NUDGE` is what an arrow key
 moves it by (`step`, Word's 0.08"; `fine`, a pixel with Ctrl); `setShapeAdjust(pos, { adj: n })`
-sets adjust values; `addShapeText(pos)` gives a shape a story (centered, in white), as typing on
+sets adjust values, only those `shapeAdjustNames(node)` gives (its preset's, `PRESET_ADJUSTS`
+with their defaults, the others written at them; else the file's own); `addShapeText(pos)` gives a shape a story (centered, in white), as typing on
 a selected shape does; `setObjectSize(pos, width, height, rotation)` turns it. One undo step
 each; moving and adjusting are refused while tracking.
 Shape Format (34.5): `setShapeLook(pos, { fill?, outline?, textColor?, gradient?, shadow? })` sets a shape's or text
@@ -2158,7 +2164,23 @@ version. Details, the read format and examples: the
   `alt`, `contentType?`, `width?`, `height?` in points; `pageBreak`; `sectionBreak` with
   `start?`; `horizontalRule`; `footnote` and `endnote` with `text`, `on?`); `imageInfo(bytes)`,
   a PNG's, JPEG's or GIF's size and type. `agentTools(session, ToolHost?)`: `picture(path)`
-  gives the `insert` tool an image's bytes.
+  gives the `insert` tool an image's bytes. 43.4 adds, each tracked: `columnBreak`,
+  `blankPage`, `pageNumber`, `date` (`format?`, a Word date picture), `tableOfContents`
+  (`levels?`, `hyperlinks?`), `caption` (`label?`, `text?`; `where: "before"` above),
+  `tableOfFigures` (`label?`), `crossReference` (`to`: a heading's handle or a bookmark's
+  name, `show?` "text", "page" or "number"), `textBox` (`text?`, `width?`, `height?` in
+  points, `inline?`), `shape` (`geometry`, a DrawingML preset, `width?`, `height?`),
+  `equation` (`math`, its linear form); the inline ones after `on?` text. Untracked, so only
+  in an `untracked` session (`Changed.untracked`): `bookmark` (`name`, `on?`, `remove?`),
+  `contentControl` (`control`: `ContentControlKind`, `title?`, `tag?`, `items?`) and
+  `coverPage` (`design`, one of core's `COVER_PAGES`, or null to remove it); and the
+  session's `addControlItem(name)` (a repeating section's item) and
+  `setControlProperties(name, ControlPropertiesChange)` (`title`, `tag`, `lock`, `items`,
+  `dateFormat`, `multiLine`). A header's or footer's handle takes pictures, lines, page
+  numbers, dates and equations. A tool's `untrackedParts` (`kinds` of `what`, `options`,
+  `methods`, `on`, `off`) is what `toolsFor` leaves out of a session that refuses untracked
+  edits, ending its description with `off` (`insert`'s bookmark, content control and cover
+  page; `fill_control`'s `addItem` and `properties`).
 - Headers and footers (0.4, 23.7): `read({ headers: true })` appends them (`Block.story`:
   `{ id, kind }`); their handles (`h…`, `f…`) work with the operations but `comment`, breaks and notes (a
   header's content controls are not listed or filled), and `target` gives their story's id.
@@ -2166,7 +2188,8 @@ version. Details, the read format and examples: the
   `changes()` → `{ changes: ChangeInfo[], text }` (`id`, `kind`, `author`, `date`, `block`,
   `text`); `acceptChanges(ids | "all", { author? })`, `rejectChanges(…)`; the `review` tool,
   only in `toolsFor(session)` of a reviewing session.
-- The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]`; a table's
+- The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]` (43.7:
+  `[picture o1: its alt text]`, with its handle); a table's
   line gives its style and header rows (`Block.tableStyle`, `Block.headerRows`); `deleteBlock`
   says whether it was a tracked deletion or one's own insertion removed.
 - Moving and replacing everywhere (43.8): `moveBlock(handle, to, where?)` → `Changed`, a body
@@ -2183,8 +2206,17 @@ version. Details, the read format and examples: the
   `properties`, which Word cannot track: refused (`refused`) unless the session was opened with
   `untracked: true` (`session.untracked`), then made with tracking off for their one
   transaction and named in `Changed.untracked` and its text. `toolsFor(session)` takes
-  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`, `edit_table`)
-  ends its description with what the session does with them.
+  `untracked` beside `reviewing`; a tool that makes such changes (`page_setup`, `edit_table`, `object`) ends
+  its description with what the session does with them.
+- Objects (43.7): `read` names each picture, text box, shape, chart, SmartArt graphic and
+  equation of the body with a handle (`[picture o1: Logo]`, `[text box o2]`); a text box's or
+  shape's text follows the body, its blocks `t1`… (`Block.story.kind` `"textBox"`), edited by
+  the text operations. `object(handle, ObjectChange?)` → `Changed`: with no change, the object
+  in words; `delete` and `picture` (`{ data, contentType? }`: Change Picture, width and layout
+  kept) tracked, each alone; `alt`, `decorative`, `width`, `height` (points; one keeps the
+  proportions), `crop` (percentages), `rotation` (degrees), `wrap`, `position` (a preset or
+  `{ x, y }`), `movesWithText`, `distance`, `order`, `align`, `fill`, `outline`, `gradient`,
+  `shadow`, `adjust`, `addText` untracked (`untracked: true` only), all or nothing.
 - Table Design and Layout (43.5): `setTableProperties(handle, TableFormat, { row?, column? })`
   (lengths in points: the table's `width` or a percent `"50%"`, `alignment`, `indent`,
   `cellSpacing`, `margins`, `autoResize` and Table Style Options `headerRow`, `totalRow`,

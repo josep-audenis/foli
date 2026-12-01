@@ -14,11 +14,12 @@ export interface Block {
   number?: string;
   /**
    * A paragraph's text: tabs as tabs, line breaks as "\n". What is not text stands in brackets:
-   * "[picture]" (with its alt text: "[picture: …]"), "[chart: …]" and "[SmartArt: …]" (by
-   * their alt text or title), "[note]" (a note's reference), "[page break]", "[column break]", "[empty: Offer
-   * date]" (a content control showing its placeholder, by its title), "[object]". Text deleted
-   * as a tracked change, hidden text and field codes are left out. A table: "". Other: what it
-   * is.
+   * a picture, text box, shape, chart, SmartArt graphic or equation with its handle in the body
+   * (43.7) and its alt text, title or characters ("[picture o1: Logo]", "[text box o2]",
+   * "[equation o3: x=2]"), "[note]" (a note's reference), "[page break]", "[column break]",
+   * "[empty: Offer date]" (a content control showing its placeholder, by its title), "[object]".
+   * Text deleted as a tracked change, hidden text and field codes are left out. A table: "".
+   * Other: what it is.
    */
   text: string;
   /** A table's size: its rows, and its grid's columns (a merged cell spans several). */
@@ -45,8 +46,11 @@ export interface Block {
    * with what it has (`bold, 14 pt: "Total"`). The style's is not shown.
    */
   formatting?: string;
-  /** A header's or footer's block (`read` with `headers`): which story it is in. */
-  story?: { id: string; kind: "header" | "footer" };
+  /**
+   * A header's or footer's block (`read` with `headers`), or a text box's or shape's (43.7):
+   * which story it is in.
+   */
+  story?: { id: string; kind: "header" | "footer" | "textBox" };
 }
 
 type Attrs = Record<string, unknown>;
@@ -75,7 +79,6 @@ const UNSEEN = new Set([
   "controlEnd",
 ]);
 const STANDS_AS: Record<string, string> = {
-  picture: "[picture]",
   noteReference: "[note]",
   pageBreak: "[page break]",
   columnBreak: "[column break]",
@@ -108,11 +111,22 @@ function hiddenRanges(state: EditorState): Hidden[] {
   return ranges.sort((a, b) => a.from - b.from);
 }
 
+/** What an object stands as: its kind, its handle, what it shows ("[picture o1: Logo]"). */
+const tag = (kind: string, handle: string | null, label: unknown) =>
+  `[${kind}${handle ? ` ${handle}` : ""}${typeof label === "string" && label.trim() ? `: ${label}` : ""}]`;
+const KINDS: Record<string, string> = { picture: "picture", textBox: "text box", shape: "shape" };
+
 /** A paragraph's text as `Block.text` has it, and what else a read says of it. */
-function paragraphText(node: Node, pos: number, hiddenAt: (at: number) => Hidden | null) {
+function paragraphText(
+  node: Node,
+  pos: number,
+  hiddenAt: (at: number) => Hidden | null,
+  handles: Handles,
+) {
   let text = "";
   let changed = !!revisionOf(node) || !!node.attrs.formatChange;
   let comments = 0;
+  const object = (child: Node, offset: number) => handles.object(pos + 1 + offset, child);
   node.forEach((child, offset) => {
     const name = child.type.name;
     if (name === "commentReference") comments++;
@@ -131,29 +145,35 @@ function paragraphText(node: Node, pos: number, hiddenAt: (at: number) => Hidden
     else if (name === "tab") text += "\t";
     else if (name === "hardBreak") text += "\n";
     else if (child.type.spec.text) text += child.type.spec.text(child.attrs);
-    // An equation (35.5) as its characters: the agent reads it, it does not edit it.
-    else if (name === "equation") text += `[equation: ${equationText(String(child.attrs.xml))}]`;
-    else if (name === "picture" && typeof child.attrs.alt === "string" && child.attrs.alt.trim())
+    // An equation (35.5) as its characters.
+    else if (name === "equation")
+      text += tag(
+        "equation",
+        object(child, offset),
+        shortened(equationText(String(child.attrs.xml)), 200),
+      );
+    else if (KINDS[name])
       // Its alt text: what tells a model which picture it is (23.9's trial asked for it).
-      text += `[picture: ${shortened(child.attrs.alt)}]`;
+      text += tag(KINDS[name] as string, object(child, offset), shortened(child.attrs.alt));
     else if (name === "graphic") {
-      // A chart or SmartArt (Phase 40): read-only; its alt text, else a chart's title.
+      // A chart or SmartArt (Phase 40): its alt text, else a chart's title.
       const kind = child.attrs.kind === "chart" ? "chart" : "SmartArt";
       const chart = child.attrs.chart as { title?: { text?: string; auto?: boolean } } | null;
       // The file's title, not Word's own ("Chart Title", a series' name).
       const title = chart?.title?.auto ? undefined : chart?.title?.text;
       const label = [child.attrs.alt, title].find((t) => typeof t === "string" && t.trim());
-      text += label ? `[${kind}: ${shortened(String(label))}]` : `[${kind}]`;
+      text += tag(kind, object(child, offset), shortened(label));
     } else if (!UNSEEN.has(name)) text += STANDS_AS[name] ?? "[object]";
   });
   return { text, changed, comments };
 }
 
-/** A label in brackets: on one line, without brackets, at most 60 characters. */
-function shortened(label: string): string {
+/** A label in brackets: on one line, without brackets, at most `most` characters. */
+function shortened(label: unknown, most = 60): string {
+  if (typeof label !== "string") return "";
   const one = label.replace(/[\s[\]]+/g, " ").trim();
   const cut = [...one];
-  return cut.length > 60 ? `${cut.slice(0, 57).join("")}…` : one;
+  return cut.length > most ? `${cut.slice(0, most - 3).join("")}…` : one;
 }
 
 /**
@@ -198,7 +218,7 @@ export function readBlocks(state: EditorState, handles: Handles): Block[] {
       const joined = joins;
       joins = false;
       if (name === "paragraph") {
-        const read = paragraphText(node, pos, hiddenAt);
+        const read = paragraphText(node, pos, hiddenAt, handles);
         // A deleted mark joins its paragraph with the next one, when that is a paragraph.
         const next = index + 1 < parent.childCount ? parent.child(index + 1) : null;
         const deleted = !!revisionOf(node)?.deletion && next?.type.name === "paragraph";

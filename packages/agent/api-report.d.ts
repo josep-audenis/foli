@@ -83,7 +83,8 @@ export {};
 // index.d.ts
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
-export { type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
+export { type ContentControlKind, type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
+export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
 export type { PageSetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";
@@ -92,7 +93,7 @@ export type { Ok, Refusal, Result } from "./result.js";
 export { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 export { type Checkpoint, openSession, type ReadOptions, type ReadResult, type Session, type SessionOptions, } from "./session.js";
 export type { CellBorders, CellPlace, CellText, InsertTableOptions, ShadeOptions, TableFormat, } from "./tables.js";
-export type { Control, Unfilled, UpdateFieldsOptions } from "./templates.js";
+export type { Control, ControlPropertiesChange, Unfilled, UpdateFieldsOptions, } from "./templates.js";
 export { AGENT_TOOLS, type AgentTool, agentTools, INSTRUCTIONS, READ_LIMIT, type ScriptMethod, type ToolAnswer, type ToolDefinition, type ToolHost, toolsFor, } from "./tools.js";
 
 // inserts.d.ts
@@ -101,7 +102,7 @@ export { AGENT_TOOLS, type AgentTool, agentTools, INSTRUCTIONS, READ_LIMIT, type
  * footnotes and endnotes, next to or in a paragraph, each through core's command for it so
  * every insertion is tracked as the editor tracks it.
  */
-import { type SectionBreakKind } from "@folijs/core";
+import { type CoverPageDesign, type SectionBreakKind } from "@folijs/core";
 /** A picture's image: its bytes, its type, and what it shows for a reader who cannot see it. */
 export interface PictureItem {
     kind: "picture";
@@ -114,7 +115,9 @@ export interface PictureItem {
     width?: number;
     height?: number;
 }
-/** What `insertItem` inserts. */
+/** The content controls `insertItem` inserts (Word's Developer tab). */
+export type ContentControlKind = "richText" | "text" | "dropDown" | "comboBox" | "date" | "checkbox" | "repeating";
+/** What `insertItem` inserts. `on`: text of the paragraph it goes after (a bookmark: marks). */
 export type InsertItem = PictureItem | {
     kind: "pageBreak";
 } | {
@@ -126,6 +129,85 @@ export type InsertItem = PictureItem | {
     kind: "footnote" | "endnote";
     text: string;
     on?: string;
+} | {
+    kind: "columnBreak" | "blankPage" | "pageNumber";
+    on?: string;
+}
+/** A `DATE` field; `format` a Word date picture (default `d MMMM yyyy`). */
+ | {
+    kind: "date";
+    format?: string;
+    on?: string;
+}
+/** Heading levels 1 to `levels` (default 3), linked (default), in a paragraph of its own. */
+ | {
+    kind: "tableOfContents";
+    levels?: number;
+    hyperlinks?: boolean;
+}
+/**
+ * Label (default Figure) and number, then `text`: below (`where` before: above) the
+ * paragraph's picture, shape or text box, or a cell's table; else after the paragraph.
+ */
+ | {
+    kind: "caption";
+    label?: string;
+    text?: string;
+} | {
+    kind: "tableOfFigures";
+    label?: string;
+}
+/** `to`: a heading's handle or a bookmark's name; shows its text (default), page or number. */
+ | {
+    kind: "crossReference";
+    to: string;
+    show?: "text" | "page" | "number";
+    on?: string;
+}
+/** Untracked, as Word: over `on` (else a point at the end), or `remove` the one of `name`. */
+ | {
+    kind: "bookmark";
+    name: string;
+    on?: string;
+    remove?: boolean;
+}
+/** Untracked: Foli does not track a control's own insertion yet (Word's `customXmlInsRange`). */
+ | {
+    kind: "contentControl";
+    control: ContentControlKind;
+    title?: string;
+    tag?: string;
+    /** A drop-down's or combo box's entries. */
+    items?: string[];
+    on?: string;
+}
+/** In points (default 144 by 72), floating unless `inline`; `text` in it. */
+ | {
+    kind: "textBox";
+    text?: string;
+    width?: number;
+    height?: number;
+    inline?: boolean;
+    on?: string;
+}
+/** A DrawingML preset (`rect`, `ellipse`, `rightArrow`…), in points (default 72 by 72). */
+ | {
+    kind: "shape";
+    geometry: string;
+    width?: number;
+    height?: number;
+    on?: string;
+}
+/** `math`: the equation's linear form, Word's UnicodeMath (`a^2+b^2=c^2`). */
+ | {
+    kind: "equation";
+    math: string;
+    on?: string;
+}
+/** Untracked (its fields are content controls): at the start, replacing the current one; null removes it. */
+ | {
+    kind: "coverPage";
+    design: CoverPageDesign | null;
 };
 export interface InsertItemOptions {
     /** A picture or a rule as a paragraph of its own after (default) or before the block; a break at the paragraph's end or start. */
@@ -137,6 +219,87 @@ export declare function imageInfo(bytes: Uint8Array): {
     height: number;
     contentType: string;
 } | null;
+
+// objects.d.ts
+/**
+ * Pictures, shapes, text boxes, charts and equations (43.7): `read` names each in the body
+ * (`[picture o1: Logo]`), and `object` changes it as Picture Format, Shape Format and Layout
+ * Options do, with the commands the UI runs. Deleting it and changing a picture are tracked; the
+ * rest Word cannot track (ADR-0024): refused unless the session allows it, then made untracked.
+ */
+import { type ObjectAlign, type ObjectOrder, type ObjectPosition, type ObjectWrap } from "@folijs/core";
+/** What `object` changes; what is left out stays. Lengths in points, angles in degrees. */
+export interface ObjectChange {
+    /** Delete it, as a tracked deletion. Alone. */
+    delete?: boolean;
+    /** A picture's new image (Change Picture), its size and layout kept: tracked. Alone. */
+    picture?: {
+        data: Uint8Array;
+        contentType?: string;
+    };
+    /** What it shows, for a reader who cannot see it (not decorative then). */
+    alt?: string;
+    /** Marked decorative: no alt text. */
+    decorative?: boolean;
+    /** One alone keeps its proportions. */
+    width?: number;
+    height?: number;
+    /** A picture's: each side a percentage of its image cut off; `{}` none. */
+    crop?: {
+        left?: number;
+        top?: number;
+        right?: number;
+        bottom?: number;
+    };
+    /** A picture's or a shape's, clockwise. */
+    rotation?: number;
+    wrap?: ObjectWrap;
+    /**
+     * One of Word's presets in the margins (wraps it square), or where it is: `x` from the left
+     * margin, `y` from the top margin or, when it moves with text, its paragraph's top.
+     */
+    position?: ObjectPosition | {
+        x?: number;
+        y?: number;
+    };
+    /** Moves with its paragraph; false: fixed on the page. */
+    movesWithText?: boolean;
+    /** Its distance from the text around it. */
+    distance?: {
+        top?: number;
+        bottom?: number;
+        left?: number;
+        right?: number;
+    };
+    /** Among the floating objects, front to back. */
+    order?: ObjectOrder;
+    /** In the margins. */
+    align?: ObjectAlign;
+    /** A shape's or a text box's: RRGGBB, null for none. */
+    fill?: string | null;
+    /** A shape's or a text box's line: null for none (a text box's: color and width only). */
+    outline?: {
+        color?: string;
+        width?: number;
+        dash?: string;
+    } | null;
+    /** A shape's: Word's gradient of its fill color, linear at `angle` or (none) from the center. */
+    gradient?: {
+        variation: "light" | "dark";
+        angle?: number;
+    } | null;
+    /** A shape's outer shadow (Word's Offset: black at 40%; default 4 pt blur, 3 pt at 45°). */
+    shadow?: {
+        color?: string;
+        blur?: number;
+        distance?: number;
+        direction?: number;
+    } | null;
+    /** A shape's adjust values (its yellow handles): `{ adj: 25000 }`. */
+    adjust?: Record<string, number>;
+    /** A shape without text given this text (its box untracked, the text a tracked insertion). */
+    addText?: string;
+}
 
 // operations.d.ts
 import { type Block } from "./read.js";
@@ -327,11 +490,12 @@ export interface Block {
     number?: string;
     /**
      * A paragraph's text: tabs as tabs, line breaks as "\n". What is not text stands in brackets:
-     * "[picture]" (with its alt text: "[picture: …]"), "[chart: …]" and "[SmartArt: …]" (by
-     * their alt text or title), "[note]" (a note's reference), "[page break]", "[column break]", "[empty: Offer
-     * date]" (a content control showing its placeholder, by its title), "[object]". Text deleted
-     * as a tracked change, hidden text and field codes are left out. A table: "". Other: what it
-     * is.
+     * a picture, text box, shape, chart, SmartArt graphic or equation with its handle in the body
+     * (43.7) and its alt text, title or characters ("[picture o1: Logo]", "[text box o2]",
+     * "[equation o3: x=2]"), "[note]" (a note's reference), "[page break]", "[column break]",
+     * "[empty: Offer date]" (a content control showing its placeholder, by its title), "[object]".
+     * Text deleted as a tracked change, hidden text and field codes are left out. A table: "".
+     * Other: what it is.
      */
     text: string;
     /** A table's size: its rows, and its grid's columns (a merged cell spans several). */
@@ -364,10 +528,13 @@ export interface Block {
      * with what it has (`bold, 14 pt: "Total"`). The style's is not shown.
      */
     formatting?: string;
-    /** A header's or footer's block (`read` with `headers`): which story it is in. */
+    /**
+     * A header's or footer's block (`read` with `headers`), or a text box's or shape's (43.7):
+     * which story it is in.
+     */
     story?: {
         id: string;
-        kind: "header" | "footer";
+        kind: "header" | "footer" | "textBox";
     };
 }
 /**
@@ -429,13 +596,14 @@ import { type DocumentTarget, type Editor, type EditorDocument, type Extension, 
 import { type ChangeInfo, type ResolveOptions } from "./changes.js";
 import { type FormatOptions, type TextFormat } from "./formatting.js";
 import { type InsertItem, type InsertItemOptions } from "./inserts.js";
+import { type ObjectChange } from "./objects.js";
 import { type Changed, type CommentOptions, type NewParagraph, type ReplaceOptions } from "./operations.js";
 import { type PageSetup } from "./pages.js";
 import { type ParagraphFormat } from "./paragraphs.js";
 import { type Block } from "./read.js";
 import { type Result } from "./result.js";
 import { type CellBorders, type CellPlace, type CellText, type InsertTableOptions, type ShadeOptions, type TableFormat } from "./tables.js";
-import { type Control, type Unfilled, type UpdateFieldsOptions } from "./templates.js";
+import { type Control, type ControlPropertiesChange, type Unfilled, type UpdateFieldsOptions } from "./templates.js";
 export interface SessionOptions {
     /** Whose tracked changes and comments the session's edits are. */
     author: string;
@@ -573,6 +741,18 @@ export interface Session {
         unfilled: Unfilled[];
     }>;
     /**
+     * Adds an item to the repeating section `name` names (its id, tag or title), a copy of its
+     * last as Word's + adds one. Untracked (Foli does not track a content control's own insertion
+     * yet): refused unless the session is `untracked`. Returns the blocks made.
+     */
+    addControlItem(name: string): Result<Changed>;
+    /**
+     * Changes the properties of the controls `name` names: title, tag, lock, a list's items, a
+     * date's format, a text control's line breaks. Word cannot track them (ADR-0024): refused
+     * unless the session is `untracked`.
+     */
+    setControlProperties(name: string, properties: ControlPropertiesChange): Result<Changed>;
+    /**
      * Updates the document's fields (dates, cross-references, tables of contents; page numbers
      * need a layout and are left), and fills its merge fields from `data`. A tracked change.
      */
@@ -670,6 +850,13 @@ export interface Session {
      * `setup` leaves out stays. All or nothing.
      */
     pageSetup(handle: string | null, setup: PageSetup): Result<Changed>;
+    /**
+     * Changes a picture, shape, text box, chart or equation of the body, named by its handle
+     * (`o3`, read gives it in brackets: `[picture o3: Logo]`), as `change` says; with no change,
+     * says what it is. Deleting it and changing a picture are tracked; the rest Word cannot track
+     * (ADR-0024), refused unless the session is `untracked`. All or nothing.
+     */
+    object(handle: string, change?: ObjectChange): Result<Changed>;
     /**
      * Marks the document as it is now, to come back to: `rollback` takes back every edit made
      * since, the session's own and those made through `editor`, as if none had been (no tracked
@@ -803,6 +990,20 @@ export interface Unfilled {
     code: Refusal["code"];
     message: string;
 }
+/** A control's properties `fill_control` changes (Word's Properties dialog). */
+export interface ControlPropertiesChange {
+    /** "" removes it. */
+    title?: string;
+    tag?: string;
+    /** Whether the control can be deleted (`sdtLocked`) and its content edited (`contentLocked`). */
+    lock?: "unlocked" | "sdtLocked" | "contentLocked" | "sdtContentLocked";
+    /** A drop-down's or combo box's entries. */
+    items?: string[];
+    /** A date control's Word date picture. */
+    dateFormat?: string;
+    /** A plain text control takes line breaks. */
+    multiLine?: boolean;
+}
 export interface UpdateFieldsOptions {
     /**
      * Values for the document's merge fields (`«Name»` in a read), by field name, capitals not
@@ -828,7 +1029,7 @@ export declare const READ_LIMIT = 200;
  * What to say to the model once, before the tools (a system prompt's part). Each tool's
  * description stands without it.
  */
-export declare const INSTRUCTIONS = "These tools read and edit Word documents (.docx). Every edit is a tracked change a person will accept or reject in Word: change only what the task asks, and use comment to explain a change that is not obvious.\n\nWork on what read shows. read gives the document a line per block:\n  [b7] Clause, 1.1, changed: text\n[b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; \"merged down\" or \"merged up\" a vertical merge, its text in the top cell), its style, its list number, \"changed\" if it has tracked changes, its comments; after the colon, its text. \u21B5 is a line break. A line \"table, 3 rows, 2 columns\" is a table: its cells' blocks follow, indented. A line \"not editable: \u2026\" is content you cannot change.\nWords in brackets ([picture], [note], [equation: \u2026], [empty: Offer date]) are not text: never put them in find. [empty: \u2026] is a content control to fill with fill_control; \u00ABName\u00BB is a merge field to fill with update_fields.\nA handle stays its block's while you edit; a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.\nread shows the body; read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1\u2026, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. The text of notes ([note]) is not shown.";
+export declare const INSTRUCTIONS = "These tools read and edit Word documents (.docx). Every edit is a tracked change a person will accept or reject in Word: change only what the task asks, and use comment to explain a change that is not obvious.\n\nWork on what read shows. read gives the document a line per block:\n  [b7] Clause, 1.1, changed: text\n[b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; \"merged down\" or \"merged up\" a vertical merge, its text in the top cell), its style, its list number, \"changed\" if it has tracked changes, its comments; after the colon, its text. \u21B5 is a line break. A line \"table, 3 rows, 2 columns\" is a table: its cells' blocks follow, indented. A line \"not editable: \u2026\" is content you cannot change.\nWords in brackets ([picture o1: Logo], [note], [empty: Offer date]) are not text: never put them in find. o1 is a picture's, shape's, text box's, chart's or equation's handle for the object tool; [empty: \u2026] is a content control to fill with fill_control; \u00ABName\u00BB is a merge field to fill with update_fields.\nA handle stays its block's while you edit; a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.\nread shows the body, then its text boxes' and shapes' text (handles t1\u2026); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1\u2026, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. The text of notes ([note]) is not shown.";
 /** What a tool answers the model: text, and whether it is a refusal. */
 export interface ToolAnswer {
     text: string;
@@ -892,6 +1093,18 @@ export interface ToolDefinition {
      * the session does with them.
      */
     untracked?: true;
+    /**
+     * What only a session making untracked edits is given: `toolsFor` leaves these kinds of
+     * `what`, these options and methods out of one that refuses them, and ends the description
+     * with `off`; else with `on`.
+     */
+    untrackedParts?: {
+        kinds?: readonly string[];
+        options: readonly string[];
+        methods?: readonly string[];
+        on: string;
+        off: string;
+    };
 }
 /** The tools, in the order a model is given them. */
 export declare const AGENT_TOOLS: readonly ToolDefinition[];

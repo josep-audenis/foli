@@ -293,6 +293,17 @@ export { DocxError, DocxPackage, type DocxPart, type NewPart, type ReadPackageOp
 export { type ParseXmlOptions, parseXml, type XmlAttribute, type XmlDocument, type XmlElement, XmlError, type XmlName, type XmlNode, type XmlOther, type XmlText, } from "./xml.js";
 export { ZipError, type ZipLimits } from "./zip.js";
 
+// mathrevisions.d.ts
+/**
+ * A tracked equation (43.4). Foli tracks an inserted or deleted equation as a whole (an
+ * `insertion` or `deletion` mark on its node); Word records it inside the equation: each math
+ * run's content in a `w:ins` (or `w:del`), each structure's (a fraction, a script…) in its
+ * control properties (`m:ctrlPr`). Word reads a `w:ins` around an `m:oMath` as its runs' alone
+ * (rejecting it leaves the structures' empty boxes), and one inside a change around it not at
+ * all, so the export writes Word's form and the import reads it back as the node's mark.
+ */
+export {};
+
 // package.d.ts
 /**
  * A `.docx` as an Open Packaging Conventions package (ECMA-376 Part 2): its parts, their

@@ -1,11 +1,13 @@
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
 export {
+  type ContentControlKind,
   type InsertItem,
   type InsertItemOptions,
   imageInfo,
   type PictureItem,
 } from "./inserts.js";
+export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
 export type { PageSetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";
@@ -28,7 +30,12 @@ export type {
   ShadeOptions,
   TableFormat,
 } from "./tables.js";
-export type { Control, Unfilled, UpdateFieldsOptions } from "./templates.js";
+export type {
+  Control,
+  ControlPropertiesChange,
+  Unfilled,
+  UpdateFieldsOptions,
+} from "./templates.js";
 export {
   AGENT_TOOLS,
   type AgentTool,

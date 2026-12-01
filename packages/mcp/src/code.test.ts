@@ -66,7 +66,7 @@ describe("the run tool", { timeout: 30_000 }, () => {
     expect(await names(false)).not.toContain("run");
     const withCode = await names(true);
     expect(withCode.at(-1)).toBe("run");
-    expect(withCode).toHaveLength(22);
+    expect(withCode).toHaveLength(23);
   });
 
   it("lists what a script made untracked, for the whole run (43.3)", async () => {
@@ -162,7 +162,7 @@ return doc.tableStyles().length > 0;`);
       alt: "Logo",
     });
     expect(done.refused).toBe(false);
-    expect(done.text).toMatch(/changed: \[picture: Logo\]/);
+    expect(done.text).toMatch(/changed: \[picture o1: Logo\]/);
     for (const path of ["../logo.png", "contract.docx", "logo.txt"])
       expect(
         (await call("insert", { handle: first, what: "picture", path, alt: "x" })).refused,

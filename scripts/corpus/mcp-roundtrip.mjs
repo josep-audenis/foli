@@ -25,7 +25,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createEditor } from "../../packages/core/dist/index.js";
+import { createEditor, rejectAllChanges } from "../../packages/core/dist/index.js";
 import { importDocx } from "../../packages/docx/dist/index.js";
 import { AUTHOR, COMMENT, EXPECT, expected } from "./agent-tasks.mjs";
 
@@ -62,6 +62,7 @@ const TOOLS = [
   "format_paragraph",
   "insert",
   "page_setup",
+  "object",
   "save",
   "close",
   "list_documents",
@@ -277,12 +278,12 @@ async function pageSetup() {
 }
 
 /**
- * The rest (43.8): a heading moved with its content as a tracked move, a Replace All, the
- * exports beside the original, and a comparison of the original with the saved file, opened as
- * a new document and saved; each read back.
+ * Insert's kinds (43.4): a table of contents, a page number in a footer, a cross-reference, an
+ * equation from its linear form and a shape, each a tracked insertion read back from the saved
+ * file, which rejecting every change takes out; a bookmark refused without `--untracked`.
  */
-async function rest() {
-  const name = "06-rest";
+async function insertKinds() {
+  const name = "04-insert-kinds";
   copyFileSync(join(corpus, "04-board-report.docx"), join(work, `${name}.docx`));
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -297,65 +298,63 @@ async function rest() {
       return { text: result.content[0]?.text ?? "", refused: result.isError === true };
     };
     await call("open", { path: `${name}.docx` });
-    const lines = (await call("read", { limit: 1000 })).text.split("\n");
-    const handle = (end) => /^\[(b\d+)\]/.exec(lines.find((l) => l.endsWith(end)) ?? "")?.[1];
-    const moved = await call("move_block", {
-      handle: handle(": Costs"),
-      to: handle(": Sales by region"),
-      where: "before",
-    });
+    const read = (await call("read", { headers: true })).text.split("\n");
+    const handle = (pattern) =>
+      /^\s*\[([bhf]\d+)\]/.exec(read.find((l) => pattern.test(l)) ?? "")?.[1];
+    const first = handle(/^\[b\d+\]/);
+    const heading = handle(/^\[b\d+\] heading 1:/);
+    const footer = handle(/^\[f\d+\]/);
+    const body = handle(/^\[b\d+\] Normal: \S/);
     check(
-      !moved.refused && moved.text.startsWith("Moved, as a tracked move:"),
-      `06 move_block: ${moved.text}`,
+      first && heading && footer && body,
+      `04: handles in the read:\n${read.slice(0, 12).join("\n")}`,
     );
-    const replaced = await call("replace_text", {
-      find: "quarter",
-      replacement: "period",
-      everywhere: true,
-      matchCase: false,
-      wholeWord: true,
-    });
-    check(/^Replaced [1-9]\d* of/.test(replaced.text), `06 replace everywhere: ${replaced.text}`);
-    for (const [format, extension] of [
-      ["html", "html"],
-      ["markdown", "md"],
-      ["text", "txt"],
+    for (const [args, what] of [
+      [{ handle: first, what: "table_of_contents", where: "before" }, "a table of contents"],
+      [{ handle: footer, what: "page_number" }, "a page number"],
+      [{ handle: body, what: "cross_reference", to: heading }, "a cross-reference"],
+      [{ handle: body, what: "equation", math: "E=mc^2" }, "an equation"],
+      [{ handle: body, what: "shape", geometry: "rightArrow", width: 72, height: 36 }, "a shape"],
     ]) {
-      const saved = await call("save", { format });
-      check(
-        saved.text.startsWith(`Saved d1 as ${name}.agent.${extension}.`) &&
-          readFileSync(join(work, `${name}.agent.${extension}`), "utf8").includes("period"),
-        `06 save ${format}: ${saved.text}`,
-      );
+      const done = await call("insert", args);
+      check(!done.refused && done.text.includes("changed"), `04: insert ${what}: ${done.text}`);
     }
+    // Without --untracked a bookmark is not offered: the tool's description names the option.
+    const no = await call("insert", { handle: body, what: "bookmark", name: "Here" });
+    const listed = (await client.listTools()).tools.find((t) => t.name === "insert");
     check(
-      (await call("save", {})).text === `Saved d1 as ${name}.agent.docx.`,
-      "06: the .docx save",
+      no.refused &&
+        /must be one of/.test(no.text) &&
+        /Bookmarks.*need --untracked/.test(listed?.description ?? ""),
+      `04: a bookmark: ${no.text}`,
     );
-    const { document: made } = await importDocx(
-      new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))),
-    );
-    const moves = new Set();
-    const walk = (node) => {
-      for (const mark of node.marks ?? []) if (mark.attrs?.move) moves.add(mark.attrs.move);
-      for (const child of node.content ?? []) walk(child);
-    };
-    walk(made.content);
-    check(moves.size === 1, `06: the move read back as ${moves.size} moves`);
-    const compared = await call("compare", { path: `${name}.docx`, with: `${name}.agent.docx` });
-    check(compared.text.startsWith("Compared as d2."), `06 compare: ${compared.text.slice(0, 80)}`);
+    const saved = await call("save", {});
+    check(saved.text === `Saved d1 as ${name}.agent.docx.`, `save said: ${saved.text}`);
+    const bytes = new Uint8Array(readFileSync(join(work, `${name}.agent.docx`)));
+    const { document: made } = await importDocx(bytes);
+    const json = JSON.stringify(made);
+    for (const code of ["TOC \\\\o", "REF _Ref", "PAGE"])
+      check(json.includes(code), `04: the field ${code} read back`);
     check(
-      (await call("save", { document: "d2" })).text === `Saved d2 as ${name}.agent-2.docx.`,
-      "06: the comparison's save",
+      /"type":"equation"[^}]*}[^\]]*"insertion"/.test(json),
+      "04: the equation read back tracked",
     );
-    const { document: comparison } = await importDocx(
-      new Uint8Array(readFileSync(join(work, `${name}.agent-2.docx`))),
+    check(/"geometry":"rightArrow"/.test(json), "04: the shape read back");
+    const editor = createEditor({ document: made });
+    editor.run(rejectAllChanges());
+    const { document: original } = await importDocx(
+      new Uint8Array(readFileSync(join(corpus, "04-board-report.docx"))),
     );
+    const blocks = (document) => document.content.content.length;
+    const after = editor.getDocument();
+    check(blocks(after) === blocks(original), "04: rejecting every change left inserted blocks");
     check(
-      JSON.stringify(comparison.content).includes('"deletion"'),
-      "06: the comparison read back with its changes",
+      !/"equation"|rightArrow/.test(JSON.stringify(after.content)),
+      "04: a rejected equation or shape stayed",
     );
-    console.log(`${name}: moved, replaced everywhere, exported, compared, saved`);
+    console.log(
+      `${name}: table of contents, page number, cross-reference, equation, shape tracked; bookmark refused`,
+    );
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   } finally {
@@ -445,6 +444,93 @@ async function tableLayout() {
     } finally {
       await client.close();
     }
+  }
+}
+
+/**
+ * The rest (43.8): a heading moved with its content as a tracked move, a Replace All, the
+ * exports beside the original, and a comparison of the original with the saved file, opened as
+ * a new document and saved; each read back.
+ */
+async function rest() {
+  const name = "06-rest";
+  copyFileSync(join(corpus, "04-board-report.docx"), join(work, `${name}.docx`));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, "--root", work, "--author", AUTHOR],
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+  await client.connect(transport);
+  try {
+    const call = async (tool, args = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+    };
+    await call("open", { path: `${name}.docx` });
+    const lines = (await call("read", { limit: 1000 })).text.split("\n");
+    const handle = (end) => /^\[(b\d+)\]/.exec(lines.find((l) => l.endsWith(end)) ?? "")?.[1];
+    const moved = await call("move_block", {
+      handle: handle(": Costs"),
+      to: handle(": Sales by region"),
+      where: "before",
+    });
+    check(
+      !moved.refused && moved.text.startsWith("Moved, as a tracked move:"),
+      `06 move_block: ${moved.text}`,
+    );
+    const replaced = await call("replace_text", {
+      find: "quarter",
+      replacement: "period",
+      everywhere: true,
+      matchCase: false,
+      wholeWord: true,
+    });
+    check(/^Replaced [1-9]\d* of/.test(replaced.text), `06 replace everywhere: ${replaced.text}`);
+    for (const [format, extension] of [
+      ["html", "html"],
+      ["markdown", "md"],
+      ["text", "txt"],
+    ]) {
+      const saved = await call("save", { format });
+      check(
+        saved.text.startsWith(`Saved d1 as ${name}.agent.${extension}.`) &&
+          readFileSync(join(work, `${name}.agent.${extension}`), "utf8").includes("period"),
+        `06 save ${format}: ${saved.text}`,
+      );
+    }
+    check(
+      (await call("save", {})).text === `Saved d1 as ${name}.agent.docx.`,
+      "06: the .docx save",
+    );
+    const { document: made } = await importDocx(
+      new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))),
+    );
+    const moves = new Set();
+    const walk = (node) => {
+      for (const mark of node.marks ?? []) if (mark.attrs?.move) moves.add(mark.attrs.move);
+      for (const child of node.content ?? []) walk(child);
+    };
+    walk(made.content);
+    check(moves.size === 1, `06: the move read back as ${moves.size} moves`);
+    const compared = await call("compare", { path: `${name}.docx`, with: `${name}.agent.docx` });
+    check(compared.text.startsWith("Compared as d2."), `06 compare: ${compared.text.slice(0, 80)}`);
+    check(
+      (await call("save", { document: "d2" })).text === `Saved d2 as ${name}.agent-2.docx.`,
+      "06: the comparison's save",
+    );
+    const { document: comparison } = await importDocx(
+      new Uint8Array(readFileSync(join(work, `${name}.agent-2.docx`))),
+    );
+    check(
+      JSON.stringify(comparison.content).includes('"deletion"'),
+      "06: the comparison read back with its changes",
+    );
+    console.log(`${name}: moved, replaced everywhere, exported, compared, saved`);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close();
   }
 }
 
@@ -679,8 +765,99 @@ async function main() {
   check(!stderr.trim(), `the server wrote to stderr:\n${stderr}`);
   await codeMode();
   await pageSetup();
-  await rest();
+  await insertKinds();
+  await objects();
   await tableLayout();
+  await rest();
+}
+
+/**
+ * Objects (43.7): read names them; a text box's text is edited tracked, an equation deleted
+ * tracked, a picture sized and wrapped only with `--untracked`; all read back from the saved
+ * files.
+ */
+async function objects() {
+  for (const [file, name] of [
+    ["07-picture-report", "07-objects"],
+    ["11-text-box-flyer", "11-objects"],
+    ["13-equations", "13-objects"],
+  ])
+    copyFileSync(join(corpus, `${file}.docx`), join(work, `${name}.docx`));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, "--root", work, "--author", AUTHOR, "--untracked"],
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+  await client.connect(transport);
+  const call = async (tool, args = {}) => {
+    const result = await client.callTool({ name: tool, arguments: args });
+    return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+  };
+  const back = async (name) => {
+    check(!(await call("save", {})).refused, `${name}: saved`);
+    await call("close", {});
+    const { document } = await importDocx(
+      new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))),
+    );
+    return { doc: createEditor({ document }).state.doc, document };
+  };
+  const changes = (doc) => {
+    const kinds = [];
+    doc.descendants((node) => {
+      for (const mark of node.marks)
+        if (mark.type.name === "insertion" || mark.type.name === "deletion")
+          kinds.push(`${mark.type.name} ${node.type.name}`);
+    });
+    return kinds;
+  };
+  try {
+    await call("open", { path: "07-objects.docx" });
+    check((await call("read")).text.includes("[picture o1: Bar chart"), "07: read names o1");
+    const sized = await call("object", { handle: "o1", width: 120, wrap: "square" });
+    check(
+      !sized.refused && /Untracked.*the size of o1, the wrapping of o1/.test(sized.text),
+      `07: object said ${sized.text}`,
+    );
+    let picture = null;
+    (await back("07-objects")).doc.descendants((node) => {
+      if (node.type.name === "picture" && !picture) picture = node;
+    });
+    check(
+      picture?.attrs.width === 120 * 12_700 && picture?.attrs.float?.wrap === "square",
+      `07: the picture's size and wrapping read back: ${picture?.attrs.width}`,
+    );
+
+    await call("open", { path: "11-objects.docx" });
+    check(/\ntext box o1:\n\[t1\] /.test((await call("read")).text), "11: a text box's text read");
+    check(
+      !(await call("replace_text", { handle: "t1", find: "Programme", replacement: "Plan" }))
+        .refused,
+      "11: a text box's text replaced",
+    );
+    // The change is in the text box's story, not the body.
+    const eleven = await back("11-objects");
+    const story = JSON.stringify(eleven.document.stories);
+    check(
+      changes(eleven.doc).length === 0 &&
+        story.includes('"text":"Plan"') &&
+        story.includes('"insertion"'),
+      "11: the text box's tracked change read back",
+    );
+
+    await call("open", { path: "13-objects.docx" });
+    check(!(await call("object", { handle: "o11", delete: true })).refused, "13: deleted");
+    const thirteen = changes((await back("13-objects")).doc);
+    check(
+      thirteen.join() === "deletion equation",
+      `13: the equation's deletion read back: ${thirteen}`,
+    );
+    console.log("objects: read named, sized untracked, text box and equation tracked, saved");
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close();
+  }
 }
 
 try {

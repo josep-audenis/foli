@@ -13,6 +13,7 @@ import {
   type ExportResult,
   type FoliDocument,
   insertControl,
+  insertEquation,
   insertPicture,
   insertTable,
   Plugin,
@@ -461,6 +462,7 @@ declare global {
         insertPicture: typeof insertPicture;
         insertTable: typeof insertTable;
         insertControl: typeof insertControl;
+        insertEquation: typeof insertEquation;
         setSectionSetup: typeof setSectionSetup;
         setViewLayout: typeof setViewLayout;
       };
@@ -492,7 +494,14 @@ window.foliEdit = {
     parseDocument(editor.getDocument());
     return true;
   },
-  commands: { insertPicture, insertTable, insertControl, setSectionSetup, setViewLayout },
+  commands: {
+    insertPicture,
+    insertTable,
+    insertControl,
+    insertEquation,
+    setSectionSetup,
+    setViewLayout,
+  },
   overridden,
   zoom: (next) => onZoom(next),
 };
