@@ -280,7 +280,7 @@ import {
 /**
  * A dialog as a card over the document, under the group of the button that opened it (`anchor`),
  * kept inside the toolbar's width. A press outside it (but on its button, which closes it itself)
- * dismisses it.
+ * dismisses it: what a live dialog applied stays, an OK one's changes are dropped.
  */
 function DialogCard({
   anchor,
@@ -5166,9 +5166,18 @@ export function FoliToolbar({
   // to `restore` when it closes.
   function openBuiltIn(name: ToolbarDialogName, restore: HTMLElement | null) {
     const { selection } = editor.state;
-    // Font and Paragraph are cards under their launcher: pressed again, it closes them.
-    if ((name === "font" || name === "paragraph") && wordDialog?.name === name) {
-      setWordDialog(null);
+    // The launchers' dialogs are cards under their launcher: pressed again, it closes them.
+    const shownCard =
+      wordDialog?.name ?? (setupDialog ? "pageSetup" : noteDialog ? "noteOptions" : null);
+    if (
+      shownCard === name &&
+      (name === "font" ||
+        name === "paragraph" ||
+        name === "pageSetup" ||
+        name === "noteOptions" ||
+        name === "layoutSize")
+    ) {
+      closeDialogs();
       return;
     }
     if (name === "link") {
@@ -6322,15 +6331,17 @@ export function FoliToolbar({
             />
           )}
           {setupDialog && !disabled && (
-            <PageSetupDialog
-              editor={editor}
-              unit={unit}
-              onClose={(applied) => {
-                const { restore } = setupDialog;
-                setSetupDialog(null);
-                closed(applied, restore);
-              }}
-            />
+            <DialogCard anchor={setupDialog.restore} onDismiss={() => setSetupDialog(null)}>
+              <PageSetupDialog
+                editor={editor}
+                unit={unit}
+                onClose={(applied) => {
+                  const { restore } = setupDialog;
+                  setSetupDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            </DialogCard>
           )}
           {wordDialog?.name === "paragraph" && !disabled && (
             <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
@@ -6378,22 +6389,24 @@ export function FoliToolbar({
             wordDialog?.name === "layoutWrapping" ||
             wordDialog?.name === "layoutSize") &&
             !disabled && (
-              <LayoutDialog
-                editor={editor}
-                unit={unit}
-                initialTab={
-                  wordDialog.name === "layout"
-                    ? "position"
-                    : wordDialog.name === "layoutSize"
-                      ? "size"
-                      : "wrapping"
-                }
-                onClose={(applied) => {
-                  const { restore } = wordDialog;
-                  setWordDialog(null);
-                  closed(applied, restore);
-                }}
-              />
+              <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
+                <LayoutDialog
+                  editor={editor}
+                  unit={unit}
+                  initialTab={
+                    wordDialog.name === "layout"
+                      ? "position"
+                      : wordDialog.name === "layoutSize"
+                        ? "size"
+                        : "wrapping"
+                  }
+                  onClose={(applied) => {
+                    const { restore } = wordDialog;
+                    setWordDialog(null);
+                    closed(applied, restore);
+                  }}
+                />
+              </DialogCard>
             )}
           {wordDialog?.name === "symbol" && !disabled && (
             <SymbolDialog
@@ -6584,14 +6597,16 @@ export function FoliToolbar({
             />
           )}
           {noteDialog && !disabled && (
-            <NoteOptionsDialog
-              editor={body}
-              onClose={(applied) => {
-                const { restore } = noteDialog;
-                setNoteDialog(null);
-                closed(applied, restore);
-              }}
-            />
+            <DialogCard anchor={noteDialog.restore} onDismiss={() => setNoteDialog(null)}>
+              <NoteOptionsDialog
+                editor={body}
+                onClose={(applied) => {
+                  const { restore } = noteDialog;
+                  setNoteDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            </DialogCard>
           )}
           {controlDialog && !disabled && (
             <ControlDialog

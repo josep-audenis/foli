@@ -448,8 +448,9 @@
   flex: 0 1 14em;
 }
 
-/* Font and Paragraph: a card over the document under their launcher's group (FoliToolbar's
-   DialogCard places it), no wider than the toolbar. */
+/* The launchers' dialogs (Font, Paragraph, Page Setup, Note options, Layout): a card over the
+   document under their launcher's group (FoliToolbar's DialogCard places it), no wider than the
+   toolbar. */
 .foli-dialog-card {
   position: absolute;
   z-index: 25;
@@ -461,7 +462,7 @@
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.16);
   overflow: hidden;
 }
-.foli-dialog-card > .foli-live-dialog {
+.foli-dialog-card > .foli-link-dialog {
   padding: 10px 12px;
   border-bottom: 0;
 }
@@ -469,10 +470,10 @@
 .foli-dialog-card .foli-dialog-section {
   flex: 1 1 100%;
 }
-.foli-dialog-card .foli-dialog-section .foli-setup-field {
+.foli-dialog-card .foli-setup-field {
   flex: 1 1 7.5em;
 }
-.foli-dialog-card .foli-dialog-section .foli-setup-check {
+.foli-dialog-card .foli-setup-check {
   flex: 1 1 100%;
 }
 .foli-dialog-card .foli-font-dialog .foli-dialog-section .foli-setup-check {
