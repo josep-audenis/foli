@@ -269,12 +269,60 @@ import {
   FontDialog,
   LanguageDialog,
   LayoutDialog,
+  LIVE_DIALOG,
   ObjectSizeBox,
   ParagraphBox,
   ParagraphDialog,
   TabsDialog,
   UnitContext,
 } from "./WordDialogs.js";
+
+/**
+ * A dialog as a card over the document, under the group of the button that opened it (`anchor`),
+ * kept inside the toolbar's width. A press outside it (but on its button, which closes it itself)
+ * dismisses it.
+ */
+function DialogCard({
+  anchor,
+  onDismiss,
+  children,
+}: {
+  anchor: HTMLElement | null;
+  onDismiss: () => void;
+  children: ReactNode;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    const element = card.current;
+    const parent = element?.offsetParent;
+    if (!element || !parent) return;
+    const box = parent.getBoundingClientRect();
+    const bar =
+      anchor?.closest(".foli-toolbar") ?? element.parentElement?.querySelector(".foli-toolbar");
+    const group = anchor?.closest(".foli-toolbar-group") ?? anchor;
+    const top = (bar ?? element.parentElement ?? element).getBoundingClientRect().bottom - box.top;
+    const want = group ? group.getBoundingClientRect().left - box.left : 8;
+    const left = Math.max(8, Math.min(want, box.width - element.offsetWidth - 8));
+    setPlace({ top, left });
+  }, [anchor]);
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  useEffect(() => {
+    const away = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target || card.current?.contains(target) || anchor?.contains(target)) return;
+      dismiss.current();
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [anchor]);
+  return (
+    <div ref={card} className="foli-dialog-card" style={place ?? undefined}>
+      {children}
+    </div>
+  );
+}
 
 export interface FoliToolbarProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
@@ -4901,8 +4949,11 @@ export function FoliToolbar({
           // So is the paragraph dialog: its paragraphs may have changed. The Symbol dialog stays
           // open over its own inserts, as Word's, for the selection they leave.
           const symbolInsert = insertingSymbol();
+          // Font and Paragraph apply as they change: they stay open over their own changes.
+          const live = transactions.some((tr) => tr.getMeta(LIVE_DIALOG));
           setWordDialog((current) =>
-            current?.name === "symbol" && symbolInsert
+            (current?.name === "symbol" && symbolInsert) ||
+            (live && (current?.name === "font" || current?.name === "paragraph"))
               ? { ...current, selection: state.selection }
               : current &&
                   (replaced ||
@@ -5115,6 +5166,11 @@ export function FoliToolbar({
   // to `restore` when it closes.
   function openBuiltIn(name: ToolbarDialogName, restore: HTMLElement | null) {
     const { selection } = editor.state;
+    // Font and Paragraph are cards under their launcher: pressed again, it closes them.
+    if ((name === "font" || name === "paragraph") && wordDialog?.name === name) {
+      setWordDialog(null);
+      return;
+    }
     if (name === "link") {
       // As Mod-K: the toolbar hears the request (and keeps the focus to give back).
       runHere(openLinkEditor);
@@ -6277,19 +6333,21 @@ export function FoliToolbar({
             />
           )}
           {wordDialog?.name === "paragraph" && !disabled && (
-            <ParagraphDialog
-              editor={editor}
-              unit={unit}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-              onTabs={() =>
-                // After this dialog's changes (which close it): the Tabs dialog, for the same focus.
-                setWordDialog({ ...wordDialog, name: "tabs", selection: editor.state.selection })
-              }
-            />
+            <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
+              <ParagraphDialog
+                editor={editor}
+                unit={unit}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+                onTabs={() =>
+                  // After this dialog's changes: the Tabs dialog, for the same focus.
+                  setWordDialog({ ...wordDialog, name: "tabs", selection: editor.state.selection })
+                }
+              />
+            </DialogCard>
           )}
           {wordDialog?.name === "tabs" && !disabled && (
             <TabsDialog
@@ -6486,20 +6544,22 @@ export function FoliToolbar({
             />
           )}
           {wordDialog?.name === "font" && !disabled && (
-            <FontDialog
-              editor={editor}
-              fonts={fontOptions(editor.state).map((option) => option.value)}
-              sizes={SIZES}
-              colors={themeColors(editor.state).filter(
-                (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                  c.shade === undefined && c.color !== null,
-              )}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
+            <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
+              <FontDialog
+                editor={editor}
+                fonts={fontOptions(editor.state).map((option) => option.value)}
+                sizes={SIZES}
+                colors={themeColors(editor.state).filter(
+                  (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
+                    c.shade === undefined && c.color !== null,
+                )}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            </DialogCard>
           )}
           {referenceDialog && !disabled && (
             <CrossReferenceDialog

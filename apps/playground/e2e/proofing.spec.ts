@@ -247,7 +247,7 @@ test("the Paragraph dialog's Don't hyphenate keeps a paragraph unhyphenated in a
   const dialog = page.getByRole("dialog", { name: "Paragraph" });
   await dialog.getByRole("tab", { name: "Line and Page Breaks" }).click();
   await dialog.getByLabel("Don't hyphenate").check();
-  await dialog.getByRole("button", { name: "OK" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   const hyphens = () =>
     editor(page).evaluate((host) =>

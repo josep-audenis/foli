@@ -1,17 +1,20 @@
 /**
  * Word's formatting dialogs (Phase 30), opened by the toolbar as its other built-in dialogs: what
  * the selection shows fills them, a value the selection differs in is blank (a checkbox mixed),
- * and OK applies only what was changed, in one transaction (one undo step).
+ * and OK applies only what was changed, in one transaction (one undo step). Font and Paragraph
+ * apply each change as it is made (`useLiveApply`): all of them one undo step, Revert undoes it.
  */
 
 import {
   type Alignment,
   type Command,
   chainCommands,
+  closeHistory,
   defaultTabStop,
   type Editor,
   fontFamilyAt,
   fontSizeAt,
+  joinHistory,
   type LineRule,
   languageAt,
   noProofAt,
@@ -44,6 +47,7 @@ import {
   setUnderline,
   setVerticalAlign,
   type TabStop,
+  undo,
 } from "@folijs/core";
 import {
   type CSSProperties,
@@ -62,6 +66,54 @@ import type { ToolbarCustomProps } from "./FoliToolbar.js";
 import { LANGUAGES, languageName, shownLanguage } from "./languages.js";
 import { type ToolbarMessage, useLang, useT } from "./messages.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
+
+/** The meta on a live dialog's transactions: the toolbar keeps the dialog open over them. @internal */
+export const LIVE_DIALOG = "foliLiveDialog";
+
+/**
+ * A dialog that applies its changes as they are made: `schedule` (from an effect on the dialog's
+ * values) applies them a moment after the last one, `run` at once. Every run joins the first's
+ * undo step; `revert` undoes it.
+ */
+function useLiveApply(editor: Editor) {
+  const ran = useRef(false);
+  const [applied, setApplied] = useState(false);
+  const mounted = useRef(false);
+  const run = (commands: readonly Command[]) => {
+    if (!commands.length) return false;
+    const join = ran.current;
+    const chained = chainCommands(commands);
+    const done = editor.run((state, dispatch) =>
+      chained(
+        state,
+        dispatch &&
+          ((tr) =>
+            dispatch(
+              tr.setMeta(LIVE_DIALOG, true).setMeta(join ? joinHistory : closeHistory, true),
+            )),
+      ),
+    );
+    if (done && !join) {
+      ran.current = true;
+      setApplied(true);
+    }
+    return done;
+  };
+  /** From an effect on the values: its first run (the values as opened) applies nothing. */
+  const schedule = (apply: () => void) => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    const timer = setTimeout(apply, 200);
+    return () => clearTimeout(timer);
+  };
+  const revert = () => {
+    if (ran.current) editor.run(undo);
+    ran.current = false;
+  };
+  return { ran, applied, run, schedule, revert };
+}
 
 /** The toolbar's unit (`FoliToolbarProps.units`), for its custom items. @internal */
 export const UnitContext = createContext<LengthUnit>("in");
@@ -232,7 +284,7 @@ export function ParagraphDialog({
   unit: LengthUnit;
   /** `applied`: the paragraphs changed (the focus may go to the document). */
   onClose: (applied: boolean) => void;
-  /** Tabs…: what was changed is applied (as OK), then the Tabs dialog takes this one's place. */
+  /** Tabs…: what was changed is applied, then the Tabs dialog takes this one's place. */
   onTabs: () => void;
 }) {
   const t = useT();
@@ -296,6 +348,14 @@ export function ParagraphDialog({
   const [error, setError] = useState<ParagraphField | null>(null);
   const first = useRef<HTMLSelectElement>(null);
   useEffect(() => first.current?.focus(), []);
+  const live = useLiveApply(editor);
+  // The values last applied: a change is what differs from them.
+  const base = useRef(initial);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: applied when a value changes.
+  useEffect(
+    () => live.schedule(() => apply("live")),
+    [alignment, outline, special, line, fields, flags],
+  );
 
   const labels: Record<ParagraphField, string> = {
     left: t("Left"),
@@ -305,18 +365,24 @@ export function ParagraphDialog({
     after: t("After"),
     at: t("At"),
   };
-  const changed = (field: ParagraphField) => fields[field] !== initial.fields[field];
+  const changed = (field: ParagraphField) => fields[field] !== base.current.fields[field];
   /** The field's value as twips in its range, `undefined` unchanged; null when it is wrong. */
   const lengthOf = (field: ParagraphField, min: number, max: number, to: LengthUnit | "pt") => {
     const twips = parseLength(fields[field], to);
     return twips !== null && twips >= min && twips <= max ? twips : null;
   };
 
-  const apply = (event: { preventDefault(): void }, toTabs = false) => {
-    event.preventDefault();
-    const done = (applied: boolean) => (toTabs ? onTabs() : onClose(applied));
+  /** `live`: while it is open (a wrong value is only marked); `close` and `tabs` then close it. */
+  const apply = (mode: "live" | "close" | "tabs") => {
+    const initial = base.current;
+    const done = (applied: boolean) => {
+      if (applied) base.current = { ...initial, alignment, outline, special, line, fields, flags };
+      if (mode === "tabs") onTabs();
+      else if (mode === "close") onClose(applied || live.ran.current);
+    };
     const wrong = (field: ParagraphField) => {
       setError(field);
+      if (mode === "live") return;
       setTab("indents");
       // The field is in the shown panel once React has rendered it.
       requestAnimationFrame(() => document.getElementById(`${id}-${field}`)?.focus());
@@ -371,9 +437,8 @@ export function ParagraphDialog({
     for (const key of PARAGRAPH_FLAGS)
       if (flags[key] !== initial.flags[key] && flags[key] !== null) set[key] = flags[key];
     if (Object.keys(set).length) commands.push(setParagraphFlags(set));
-    if (!commands.length) return done(false);
     // False: nothing the commands did changed anything (the values were already there).
-    done(editor.run(chainCommands(commands)));
+    done(live.run(commands));
   };
 
   const input = (name: ParagraphField, disabled = false) => (
@@ -497,30 +562,6 @@ export function ParagraphDialog({
         {input("at", line !== "multiple" && line !== "exact" && line !== "atLeast")}
         {flag("contextualSpacing", t("Don't add space between paragraphs of the same style"))}
       </fieldset>
-      <ParagraphPreview
-        alignment={alignment || "start"}
-        indent={{
-          left: parseLength(fields.left, unit) ?? 0,
-          right: parseLength(fields.right, unit) ?? 0,
-          first:
-            special === "firstLine" || special === "hanging"
-              ? (parseLength(fields.by, unit) ?? 0) * (special === "hanging" ? -1 : 1)
-              : 0,
-        }}
-        before={parseLength(fields.before, "pt") ?? 0}
-        after={parseLength(fields.after, "pt") ?? 0}
-        line={
-          line === "onePointFive"
-            ? 1.5
-            : line === "double"
-              ? 2
-              : line === "multiple"
-                ? Number(fields.at) || 1
-                : 1
-        }
-        label={t("Preview")}
-        text={t("Sample text")}
-      />
     </>
   );
   const breaks = (
@@ -544,14 +585,20 @@ export function ParagraphDialog({
     <div
       role="dialog"
       aria-label={t("Paragraph")}
-      className="foli-link-dialog foli-word-dialog foli-paragraph-dialog"
+      className="foli-link-dialog foli-word-dialog foli-live-dialog foli-paragraph-dialog"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
-        onClose(false);
+        onClose(live.ran.current);
       }}
     >
-      <form onSubmit={apply} noValidate>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          apply("close");
+        }}
+        noValidate
+      >
         <Tabs
           id={id}
           selected={tab}
@@ -571,17 +618,20 @@ export function ParagraphDialog({
           ]}
         />
         <div className="foli-dialog-buttons">
-          <button
-            type="button"
-            className="foli-dialog-start"
-            onClick={(event) => apply(event, true)}
-          >
+          <button type="button" className="foli-dialog-start" onClick={() => apply("tabs")}>
             {t("Tabs…")}
           </button>
-          <button type="submit">{t("OK")}</button>
-          <button type="button" onClick={() => onClose(false)}>
-            {t("Cancel")}
+          <button
+            type="button"
+            disabled={!live.applied}
+            onClick={() => {
+              live.revert();
+              onClose(false);
+            }}
+          >
+            {t("Revert")}
           </button>
+          <button type="submit">{t("Close")}</button>
         </div>
         {error && (
           <p id={`${id}-error`} className="foli-link-error" role="alert">
@@ -589,55 +639,6 @@ export function ParagraphDialog({
           </p>
         )}
       </form>
-    </div>
-  );
-}
-
-/** Twips to the preview's px: its page is about 6.5 inches of text in 260 px. */
-const PREVIEW_SCALE = 260 / 9360;
-
-/** Word's preview: grey paragraphs around one drawn with the dialog's values. Not read out. */
-function ParagraphPreview({
-  alignment,
-  indent,
-  before,
-  after,
-  line,
-  label,
-  text,
-}: {
-  alignment: string;
-  indent: { left: number; right: number; first: number };
-  before: number;
-  after: number;
-  line: number;
-  label: string;
-  text: string;
-}) {
-  const px = (twips: number) => `${Math.max(-60, Math.min(200, twips * PREVIEW_SCALE))}px`;
-  const align: Record<string, CSSProperties["textAlign"]> = {
-    start: "left",
-    center: "center",
-    end: "right",
-    justify: "justify",
-  };
-  const sample: CSSProperties = {
-    textAlign: align[alignment] ?? "left",
-    marginLeft: px(indent.left),
-    marginRight: px(indent.right),
-    textIndent: px(indent.first),
-    marginTop: px(Math.min(before, 1440) * 0.25),
-    marginBottom: px(Math.min(after, 1440) * 0.25),
-    lineHeight: Math.max(0.6, Math.min(line, 4)) * 1.2,
-  };
-  const words = `${text} `.repeat(6);
-  return (
-    <div className="foli-dialog-preview" role="img" aria-label={label}>
-      <p className="foli-dialog-preview-other">{words.repeat(2)}</p>
-      <p className="foli-dialog-preview-sample" style={sample}>
-        {words.repeat(4)}
-      </p>
-      <p className="foli-dialog-preview-other">{words.repeat(2)}</p>
     </div>
   );
 }
@@ -756,10 +757,6 @@ export function FontDialog({
       position:
         position === undefined ? "" : position > 0 ? "raised" : position < 0 ? "lowered" : "normal",
       positionBy: position ? formatLength(Math.abs(position) * 10, "pt") : "",
-      sample: state.doc
-        .textBetween(from, Math.min(to, from + 200), " ")
-        .trim()
-        .slice(0, 40),
     };
   });
   const [tab, setTab] = useState("font");
@@ -777,6 +774,26 @@ export function FontDialog({
   const [error, setError] = useState<FontField | null>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
+  const live = useLiveApply(editor);
+  // The values last applied: a change is what differs from them.
+  const base = useRef(initial);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: applied when a value changes.
+  useEffect(
+    () => live.schedule(() => apply("live")),
+    [
+      font,
+      style,
+      size,
+      color,
+      underline,
+      underlineColor,
+      effects,
+      spacing,
+      by,
+      position,
+      positionBy,
+    ],
+  );
   const labels: Record<FontField, string> = {
     font: t("Font"),
     size: t("Size"),
@@ -785,10 +802,12 @@ export function FontDialog({
     positionBy: t("Position"),
   };
 
-  const apply = (event: FormEvent) => {
-    event.preventDefault();
+  /** `live`: while it is open (a wrong value is only marked); `close` then closes it. */
+  const apply = (mode: "live" | "close") => {
+    const initial = base.current;
     const wrong = (field: FontField) => {
       setError(field);
+      if (mode === "live") return;
       setTab(field === "by" || field === "positionBy" ? "advanced" : "font");
       requestAnimationFrame(() => document.getElementById(`${id}-${field}`)?.focus());
     };
@@ -852,8 +871,23 @@ export function FontDialog({
         commands.push(setRunPosition(((position === "lowered" ? -1 : 1) * twips) / 20));
       }
     }
-    if (!commands.length) return onClose(false);
-    onClose(editor.run(chainCommands(commands)));
+    const applied = live.run(commands);
+    if (applied)
+      base.current = {
+        ...initial,
+        font,
+        style,
+        size,
+        color,
+        underline,
+        underlineColor,
+        effects,
+        spacing,
+        by,
+        position,
+        positionBy,
+      };
+    if (mode === "close") onClose(applied || live.ran.current);
   };
 
   const colorOptions = (current: string, initialValue: string) => {
@@ -1063,56 +1097,24 @@ export function FontDialog({
       </div>
     </fieldset>
   );
-  const spaced = spacing === "expanded" || spacing === "condensed";
-  const decorations = [
-    underline && underline !== "none" ? "underline" : "",
-    effects.strike || effects.doubleStrike ? "line-through" : "",
-  ].filter(Boolean);
-  const preview: CSSProperties = {
-    fontFamily: font || undefined,
-    fontSize: `${Math.max(6, Math.min(Number(size) || 11, 36))}pt`,
-    fontWeight: style === "bold" || style === "boldItalic" ? "bold" : undefined,
-    fontStyle: style === "italic" || style === "boldItalic" ? "italic" : undefined,
-    color: color.startsWith("#") ? color : undefined,
-    textDecorationLine: decorations.join(" ") || undefined,
-    textDecorationStyle:
-      underline === "double" || effects.doubleStrike
-        ? "double"
-        : underline === "wave"
-          ? "wavy"
-          : underline === "dotted"
-            ? "dotted"
-            : underline.startsWith("dash") || underline.startsWith("dot")
-              ? "dashed"
-              : undefined,
-    textDecorationColor: underlineColor.startsWith("#") ? underlineColor : undefined,
-    textTransform: effects.caps ? "uppercase" : undefined,
-    fontVariant: effects.smallCaps ? "small-caps" : undefined,
-    letterSpacing: spaced
-      ? `${((spacing === "condensed" ? -1 : 1) * (parseLength(by, "pt") ?? 0)) / 20}pt`
-      : undefined,
-    verticalAlign: effects.superscript
-      ? "super"
-      : effects.subscript
-        ? "sub"
-        : position === "raised" || position === "lowered"
-          ? `${((position === "lowered" ? -1 : 1) * (parseLength(positionBy, "pt") ?? 0)) / 20}pt`
-          : undefined,
-    opacity: effects.hidden ? 0.5 : undefined,
-  };
-
   return (
     <div
       role="dialog"
       aria-label={t("Font")}
-      className="foli-link-dialog foli-word-dialog foli-font-dialog"
+      className="foli-link-dialog foli-word-dialog foli-live-dialog foli-font-dialog"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
-        onClose(false);
+        onClose(live.ran.current);
       }}
     >
-      <form onSubmit={apply} noValidate>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          apply("close");
+        }}
+        noValidate
+      >
         <Tabs
           id={id}
           selected={tab}
@@ -1122,14 +1124,18 @@ export function FontDialog({
             { key: "advanced", label: t("Advanced"), content: advanced },
           ]}
         />
-        <div className="foli-dialog-preview foli-font-preview" role="img" aria-label={t("Preview")}>
-          <span style={preview}>{initial.sample || font || t("Sample text")}</span>
-        </div>
         <div className="foli-dialog-buttons">
-          <button type="submit">{t("OK")}</button>
-          <button type="button" onClick={() => onClose(false)}>
-            {t("Cancel")}
+          <button
+            type="button"
+            disabled={!live.applied}
+            onClick={() => {
+              live.revert();
+              onClose(false);
+            }}
+          >
+            {t("Revert")}
           </button>
+          <button type="submit">{t("Close")}</button>
         </div>
         {error && (
           <p id={`${id}-error`} className="foli-link-error" role="alert">

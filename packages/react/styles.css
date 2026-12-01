@@ -424,17 +424,6 @@
   flex: 1 1 100%;
 }
 
-.foli-dialog-preview {
-  flex: 1 1 100%;
-  max-width: 300px;
-  padding: 8px;
-  border: 1px solid var(--foli-border-color);
-  background: #fff;
-  color: #000;
-  font: 5px / 1.2 serif;
-  overflow: hidden;
-}
-
 /* Tabs…, at the buttons' start (Word's). */
 .foli-dialog-start {
   margin-right: auto;
@@ -459,22 +448,36 @@
   flex: 0 1 14em;
 }
 
-.foli-font-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 4em;
-  max-width: none;
-  font: 11pt / 1.2 serif;
+/* Font and Paragraph: a card over the document under their launcher's group (FoliToolbar's
+   DialogCard places it), no wider than the toolbar. */
+.foli-dialog-card {
+  position: absolute;
+  z-index: 25;
+  width: min(560px, calc(100% - 16px));
+  margin-top: 4px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 8px;
+  background: var(--foli-toolbar-background);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.16);
+  overflow: hidden;
+}
+.foli-dialog-card > .foli-live-dialog {
+  padding: 10px 12px;
+  border-bottom: 0;
+}
+/* Each section a full row, its boxes four to a row. */
+.foli-dialog-card .foli-dialog-section {
+  flex: 1 1 100%;
+}
+.foli-dialog-card .foli-dialog-section .foli-setup-field {
+  flex: 1 1 7.5em;
+}
+.foli-dialog-card .foli-dialog-section .foli-setup-check {
+  flex: 1 1 100%;
+}
+.foli-dialog-card .foli-font-dialog .foli-dialog-section .foli-setup-check {
+  flex: 1 1 30%;
   white-space: nowrap;
-}
-
-.foli-dialog-preview p {
-  margin: 0 0 3px;
-}
-
-.foli-dialog-preview-other {
-  color: #767676;
 }
 
 .foli-dialog-buttons {
