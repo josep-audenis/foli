@@ -3,8 +3,8 @@
 What a person changes in a document through Foli's UI, and the tool an agent uses to make the
 same change through `@folijs/agent` or `@folijs/mcp`. The MCP server serves the agent's tools
 as they are, with a `document` argument added, and adds its own for files (`open`, `save`,
-`close`, `list_documents`, `run`); code mode (`run`, `--code`) has a `doc` method for each
-tool's actions ([ADR-0013](../decisions/ADR-0013-agent-tools.md)).
+`close`, `list_documents`, `compare`, `run`); code mode (`run`, `--code`) has a `doc` method
+for each tool's actions ([ADR-0013](../decisions/ADR-0013-agent-tools.md)).
 
 How to read the last column:
 
@@ -61,7 +61,7 @@ below; they have no rows of their own. Phase 42's capabilities are marked (42.x)
 | Styles           | Style gallery, style box                                                                                                    | `setParagraphStyle`                          | `set_style`, `list_styles`; `insert_paragraphs` `style`                                                |
 | Editing          | Find                                                                                                                        | `findAll`                                    | Not applicable: `read` (and a `run` script) find text                                                  |
 | Editing          | Replace in a paragraph                                                                                                      | `replace`                                    | `replace_text` (`all` within the block)                                                                |
-| Editing          | Replace All in the document, match case, whole words                                                                        | `replaceAll`                                 | `replace_text` `everywhere`, `matchCase`, `wholeWord` (43.8)                                           |
+| Editing          | Replace All in the document, match case, whole words                                                                        | `replaceAll`                                 | `replace_text` `everywhere`, `matchCase`, `wholeWord`                                                  |
 | Editing          | Replace in comments                                                                                                         | `replaceInComments`                          | `comment` `list`, then `edit` on each                                                                  |
 | Editing          | Go To                                                                                                                       | navigation                                   | Not applicable: navigation; handles name every block                                                   |
 
@@ -162,20 +162,20 @@ Insert, Home and the objects' table.
 | Changes  | Accept, reject a change (and next; also the context menu) | `acceptChange`, `rejectChange`         | `review` `accept`, `reject` by id (with `--review`)                                                                |
 | Changes  | Accept all, reject all                                    | `acceptAllChanges`, `rejectAllChanges` | `review` `ids: "all"`, `author` (with `--review`)                                                                  |
 | Changes  | Previous, next change                                     | `nextChangeWrapping`                   | Not applicable: navigation; `review` `list` gives them all                                                         |
-| Compare  | Compare two versions as tracked changes (42.13)           | `compareDocuments`                     | MCP `compare` (`path`, `with`): a new document (43.8); agent: `compareDocuments`, then `openSession` on its result |
+| Compare  | Compare two versions as tracked changes (42.13)           | `compareDocuments`                     | MCP `compare` (`path`, `with`): a new document opened; agent: `compareDocuments`, then `openSession` on its result |
 
 ## View
 
-| Area    | What a person does                                                   | Core command                             | Agent tool / MCP tool (option)                |
-| ------- | -------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
-| Views   | Read Mode, Print Layout, Web Layout, Outline                         | `setViewLayout`                          | Not applicable: view only                     |
-| Outline | Promote, demote a heading, demote to body text                       | `changeOutlineLevel`, `demoteToBodyText` | `set_style` (Heading N, Normal)               |
-| Outline | Move a heading with its content up or down, as a tracked move (42.9) | `moveOutlineItem`                        | `move_block` (`handle`, `to`, `where`) (43.8) |
-| Views   | Focus, Full Screen                                                   | `setFocusMode`                           | Not applicable: view only                     |
-| Show    | Ruler, Navigation pane, field codes, formatting marks                | `toggleRuler`, `toggleFieldCodes`…       | Not applicable: view only                     |
-| Zoom    | 100%, One Page, Multiple Pages, Page Width, the status bar's slider  | (view)                                   | Not applicable: view only                     |
-| Ribbon  | KeyTips, collapse or pin the ribbon                                  | (view)                                   | Not applicable: view only                     |
-| Help    | Keyboard shortcuts                                                   | `openDialog("shortcuts")`                | Not applicable: help                          |
+| Area    | What a person does                                                   | Core command                             | Agent tool / MCP tool (option)         |
+| ------- | -------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------- |
+| Views   | Read Mode, Print Layout, Web Layout, Outline                         | `setViewLayout`                          | Not applicable: view only              |
+| Outline | Promote, demote a heading, demote to body text                       | `changeOutlineLevel`, `demoteToBodyText` | `set_style` (Heading N, Normal)        |
+| Outline | Move a heading with its content up or down, as a tracked move (42.9) | `moveOutlineItem`                        | `move_block` (`handle`, `to`, `where`) |
+| Views   | Focus, Full Screen                                                   | `setFocusMode`                           | Not applicable: view only              |
+| Show    | Ruler, Navigation pane, field codes, formatting marks                | `toggleRuler`, `toggleFieldCodes`…       | Not applicable: view only              |
+| Zoom    | 100%, One Page, Multiple Pages, Page Width, the status bar's slider  | (view)                                   | Not applicable: view only              |
+| Ribbon  | KeyTips, collapse or pin the ribbon                                  | (view)                                   | Not applicable: view only              |
+| Help    | Keyboard shortcuts                                                   | `openDialog("shortcuts")`                | Not applicable: help                   |
 
 ## Table Design and Table Layout
 
@@ -235,7 +235,7 @@ the Layout dialog. `object` names an object as `read` shows it: `[picture o3: Lo
 | ------ | ---------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Info   | Properties: title, subject, author, keywords, comments, category | `setDocumentProperties`                      | `page_setup` `properties` (`--untracked`)                                                     |
 | Save   | Save, Save As a .docx                                            | (app)                                        | MCP `save` (`path`); agent: `exportDocx(session.document())`                                  |
-| Export | HTML, Markdown, plain text                                       | `exportHtml`, `exportMarkdown`, `exportText` | MCP `save` `format` (43.8); agent: core's exports on `session.document()`                     |
+| Export | HTML, Markdown, plain text                                       | `exportHtml`, `exportMarkdown`, `exportText` | MCP `save` `format`; agent: core's exports on `session.document()`                            |
 | Export | PDF                                                              | `exportPdf` (`@folijs/pdf`)                  | Not applicable: needs a headless browser the host brings; `@folijs/pdf` prints the saved file |
 | Print  | Print, Print Preview                                             | (view)                                       | Not applicable: an output of the view                                                         |
 | Typing | AutoFormat as you type, paste                                    | `autoFormat`, `fitPaste`                     | Not applicable: typing aids; the agent writes the result                                      |
@@ -247,3 +247,5 @@ behind `--untracked`), 20 not applicable. Partly covered rows (a part done today
 count as planned. After 43.3 (`page_setup`): 57 covered, 85 planned (26 behind `--untracked`).
 After 43.5 (`edit_table`): 15 more covered, 7 of them behind `--untracked`.
 After 43.6 (headers, footers, notes, comments): 13 more covered, 3 of them behind `--untracked`.
+After 43.8 (`move_block`, `replace_text` `everywhere`, `compare`, `save` `format`): four more rows
+covered.

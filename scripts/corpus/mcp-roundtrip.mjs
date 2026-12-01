@@ -45,10 +45,12 @@ const out = join(dir, "foli");
 const NAMES = Object.keys(EXPECT);
 const TOOLS = [
   "open",
+  "compare",
   "read",
   "replace_text",
   "insert_paragraphs",
   "delete_block",
+  "move_block",
   "set_style",
   "list_styles",
   "comment",
@@ -538,6 +540,93 @@ async function storiesAndComments() {
   }
 }
 
+/**
+ * The rest (43.8): a heading moved with its content as a tracked move, a Replace All, the
+ * exports beside the original, and a comparison of the original with the saved file, opened as
+ * a new document and saved; each read back.
+ */
+async function rest() {
+  const name = "06-rest";
+  copyFileSync(join(corpus, "04-board-report.docx"), join(work, `${name}.docx`));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, "--root", work, "--author", AUTHOR],
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+  await client.connect(transport);
+  try {
+    const call = async (tool, args = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+    };
+    await call("open", { path: `${name}.docx` });
+    const lines = (await call("read", { limit: 1000 })).text.split("\n");
+    const handle = (end) => /^\[(b\d+)\]/.exec(lines.find((l) => l.endsWith(end)) ?? "")?.[1];
+    const moved = await call("move_block", {
+      handle: handle(": Costs"),
+      to: handle(": Sales by region"),
+      where: "before",
+    });
+    check(
+      !moved.refused && moved.text.startsWith("Moved, as a tracked move:"),
+      `06 move_block: ${moved.text}`,
+    );
+    const replaced = await call("replace_text", {
+      find: "quarter",
+      replacement: "period",
+      everywhere: true,
+      matchCase: false,
+      wholeWord: true,
+    });
+    check(/^Replaced [1-9]\d* of/.test(replaced.text), `06 replace everywhere: ${replaced.text}`);
+    for (const [format, extension] of [
+      ["html", "html"],
+      ["markdown", "md"],
+      ["text", "txt"],
+    ]) {
+      const saved = await call("save", { format });
+      check(
+        saved.text.startsWith(`Saved d1 as ${name}.agent.${extension}.`) &&
+          readFileSync(join(work, `${name}.agent.${extension}`), "utf8").includes("period"),
+        `06 save ${format}: ${saved.text}`,
+      );
+    }
+    check(
+      (await call("save", {})).text === `Saved d1 as ${name}.agent.docx.`,
+      "06: the .docx save",
+    );
+    const { document: made } = await importDocx(
+      new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))),
+    );
+    const moves = new Set();
+    const walk = (node) => {
+      for (const mark of node.marks ?? []) if (mark.attrs?.move) moves.add(mark.attrs.move);
+      for (const child of node.content ?? []) walk(child);
+    };
+    walk(made.content);
+    check(moves.size === 1, `06: the move read back as ${moves.size} moves`);
+    const compared = await call("compare", { path: `${name}.docx`, with: `${name}.agent.docx` });
+    check(compared.text.startsWith("Compared as d2."), `06 compare: ${compared.text.slice(0, 80)}`);
+    check(
+      (await call("save", { document: "d2" })).text === `Saved d2 as ${name}.agent-2.docx.`,
+      "06: the comparison's save",
+    );
+    const { document: comparison } = await importDocx(
+      new Uint8Array(readFileSync(join(work, `${name}.agent-2.docx`))),
+    );
+    check(
+      JSON.stringify(comparison.content).includes('"deletion"'),
+      "06: the comparison read back with its changes",
+    );
+    console.log(`${name}: moved, replaced everywhere, exported, compared, saved`);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close();
+  }
+}
+
 async function main() {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
@@ -773,6 +862,7 @@ async function main() {
   await objects();
   await tableLayout();
   await storiesAndComments();
+  await rest();
 }
 
 /**

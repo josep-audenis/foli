@@ -10,7 +10,7 @@ import {
   toolsFor,
 } from "@folijs/agent";
 import { docTypes, HEAVY, runCode } from "./code.js";
-import type { Documents, OpenDocument } from "./documents.js";
+import { type Documents, FORMATS, type OpenDocument } from "./documents.js";
 import type { Tool, ToolResult } from "./protocol.js";
 import type { SandboxLimits } from "./sandbox.js";
 import type { JsonSchema, JsonSchemaOrAny } from "./schema.js";
@@ -147,6 +147,27 @@ export function tools(
         };
       },
     },
+    {
+      name: "compare",
+      description:
+        "Compares two .docx files as Word's Compare does: opens a new document, the revised one with what changed since the original as tracked changes. Returns its id and first blocks, as open does; save writes it beside the revised file.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "The original .docx, as open takes it." },
+          with: { type: "string", description: "The revised .docx." },
+        },
+        required: ["path", "with"],
+        additionalProperties: false,
+      },
+      async run({ path, with: revised }) {
+        const document = await documents.compare(path, revised);
+        if (!("session" in document)) return document;
+        return {
+          text: `Compared as ${document.id}.\n${firstRead(document, READ_LIMIT)}`,
+        };
+      },
+    },
     ...toolsFor({ reviewing: review, untracked }).map((tool) =>
       on(
         tool.name,
@@ -165,10 +186,16 @@ export function tools(
           description:
             "Where to write, relative to the server's folder. Default: beside the original.",
         },
+        format: {
+          type: "string",
+          enum: Object.keys(FORMATS),
+          description:
+            "Default: docx. html (.html), markdown (.md), text (.txt): a copy with the changes accepted; the document stays to save.",
+        },
       }),
-      async run({ document: id, path }) {
+      async run({ document: id, path, format }) {
         const document = documents.get(id);
-        return "session" in document ? documents.save(document, path) : document;
+        return "session" in document ? documents.save(document, path, format ?? "docx") : document;
       },
     },
     on(

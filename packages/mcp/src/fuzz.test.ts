@@ -122,6 +122,7 @@ const RIGHT: Record<string, fc.Arbitrary<unknown>> = {
   ),
   data: fc.constantFrom<unknown>({ CandidateFirstName: "Ada" }, { StartDate: "1 May" }, {}),
   discard: fc.boolean(),
+  format: fc.constantFrom("docx", "docx", "docx", "html", "markdown", "text"),
 };
 /** A value that is wrong, or hostile, for it. */
 const wrong = (name: string) =>
@@ -345,12 +346,14 @@ describe("whatever is sent", () => {
             expect(existsSync(join(process.cwd(), name)), `${name} in the working directory`).toBe(
               false,
             );
-          // Under the root: only .docx files, each a document Foli reads, its changes the author's.
+          // Under the root: .docx files, each a document Foli reads, its changes the author's;
+          // and save's exports (43.8).
           const made = [
             ...readdirSync(root),
             ...readdirSync(join(root, "sub")).map((n) => `sub/${n}`),
           ].filter((name) => !["sub", "doc.docx", "form.docx"].includes(name));
           for (const name of made) {
+            if (/^[^:]+\.agent(-\d+)?\.(html|md|txt)$/.test(name)) continue;
             expect(name, "a file that is not a .docx").toMatch(/^[^:]+\.docx$/);
             const { document } = await importDocx(new Uint8Array(readFileSync(join(root, name))));
             const authors = trackedChanges(createEditor({ document }).state.doc).map(

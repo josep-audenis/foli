@@ -68,6 +68,8 @@ session.replaceText("b5", "Party", "Side", { all: true });
 session.insertAfter("b11", ["A new clause.", { text: "Schedule", style: "Heading 1" }]);
 session.insertBefore("b6", ["Recitals"]);
 session.deleteBlock("b17");
+session.replaceText(null, "acme", "Globex", { matchCase: false, wholeWord: true }); // everywhere
+session.moveBlock("b30", "b12", "before"); // b30, a heading, with what is under it
 session.setStyle("b21", "Heading 2");
 session.comment("b25", "Why three years?", { on: "three (3) years" });
 ```
@@ -77,7 +79,20 @@ session.comment("b25", "Why three years?", { on: "three (3) years" });
   place. The replacement takes the formatting of what it replaces; `""` deletes. `↵` or `\n`
   is a line break. What `read` shows in brackets is not text and cannot be in `find`. Find
   looks through soft hyphens and zero-width spaces and takes a non-breaking hyphen as `-`; a
-  refusal quotes invisible and look-alike characters escaped (`\u2011`).
+  refusal quotes invisible and look-alike characters escaped (`\u2011`). `matchCase: false`
+  finds any capitals, the replacement taking the found text's (Word's Replace); `wholeWord`,
+  whole words only. A `null` handle is Word's Replace All: every place in the body, headers,
+  footers and notes (500 at most), the body's blocks returned and the others counted.
+- **`moveBlock(handle, to, where)`**: a block of the body, or a heading with what is under it
+  (to the next heading of its level or above), moved after the block `to` (or `"before"`), as
+  Word's Outline view moves it: a tracked move (`w:moveFrom`, `w:moveTo`), or a deletion and an
+  insertion when it holds a table. The moved blocks come back under new handles. Refused where
+  Word's rules or a sound file forbid it: a block ending a section (an empty one is left behind
+  by a heading), half a comment's, bookmark's or field's range, a content control's blocks
+  parted, a table after a table; the refusal names which. A footnote's or endnote's reference
+  (both ends would hold it) is refused, or moved untracked in a session opened with
+  `untracked: true`, and listed. A comment in it is anchored at both ends, the old end's a
+  copy, as Word writes a move.
 - **`insertAfter` / `insertBefore(handle, paragraphs)`**: one paragraph or a list, next to a
   paragraph, a table or anything else read. A new paragraph is formatted as Enter there gives
   in Word: as the paragraph next to it (style, numbering, indentation), or after a heading as

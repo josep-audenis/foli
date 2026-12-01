@@ -472,7 +472,7 @@ export {};
 // FoliOutline.d.ts
 import { type Editor } from "@folijs/core";
 /** Every string the outline shows, in English; each is its own key in `messages`. */
-export declare const outlineMessages: readonly ["Outline", "Outlining", "Promote", "Demote", "Demote to Body Text", "Move Up", "Move Down", "Expand", "Collapse", "Show Level", "All Levels", "Level {level}", "Table"];
+export declare const outlineMessages: readonly ["Outline", "Outlining", "Promote", "Demote", "Demote to Body Text", "Move Up", "Move Down", "Expand", "Collapse", "Show Level", "All Levels", "Level {level}", "Table", "Footnotes and endnotes do not move while changes are tracked."];
 /** Translations of the outline's strings, by their English text (`outlineMessages`). */
 export type OutlineMessages = Partial<Readonly<Record<(typeof outlineMessages)[number], string>>>;
 export interface FoliOutlineProps {

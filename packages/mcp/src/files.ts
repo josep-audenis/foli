@@ -98,7 +98,9 @@ function named(path: unknown, kinds: readonly string[] = [".docx"]): string | Ch
     return no(
       kinds.includes(".docx")
         ? "Only .docx files are read and written."
-        : `Only pictures are read here: ${kinds.join(", ")}.`,
+        : kinds === PICTURE_KINDS
+          ? `Only pictures are read here: ${kinds.join(", ")}.`
+          : `That format is written as a ${kinds.join(" or ")} file.`,
     );
   return path;
 }
@@ -145,11 +147,16 @@ export function read(
 
 /**
  * @internal
- * Where a file may be written: a `.docx` name in a folder that is there and under the root once
- * links are followed. Whether something is there already is `write`'s to judge.
+ * Where a file may be written: a `.docx` name (or one of `kinds`) in a folder that is there and
+ * under the root once links are followed. Whether something is there already is `write`'s to
+ * judge.
  */
-export function target(rules: FileRules, path: unknown): Checked {
-  const name = named(path);
+export function target(
+  rules: FileRules,
+  path: unknown,
+  kinds: readonly string[] = [".docx"],
+): Checked {
+  const name = named(path, kinds);
   if (typeof name !== "string") return name;
   const wanted = resolve(rules.root, name);
   let directory: string;

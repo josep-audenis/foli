@@ -8,6 +8,7 @@ import {
   type OutlineItem,
   outlineItems,
   TextSelection,
+  trackState,
 } from "@folijs/core";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
@@ -28,6 +29,7 @@ export const outlineMessages = [
   "All Levels",
   "Level {level}",
   "Table",
+  "Footnotes and endnotes do not move while changes are tracked.",
 ] as const;
 
 /** Translations of the outline's strings, by their English text (`outlineMessages`). */
@@ -221,11 +223,33 @@ export function FoliOutline({
     event.preventDefault();
     act();
   };
-  const button = (label: (typeof outlineMessages)[number], onClick: () => void, can = true) => (
+  // Why Move Up and Down are off for a heading holding a note's reference, while tracking (core's
+  // `moveOutlineItem` refuses it: both ends would hold the reference).
+  const noteHeld = (() => {
+    if (!trackState(editor.state)?.on) return false;
+    const depth = level[active] ?? 0;
+    for (let j = active; j < items.length && (j === active || (level[j] ?? 0) > depth); j++) {
+      let found = false;
+      items[j]?.node.descendants((node) => {
+        found ||= node.type.name === "noteReference";
+        return !found;
+      });
+      if (found) return true;
+    }
+    return false;
+  })();
+  const NOTE_HELD = "Footnotes and endnotes do not move while changes are tracked." as const;
+  const button = (
+    label: (typeof outlineMessages)[number],
+    onClick: () => void,
+    can = true,
+    why?: (typeof outlineMessages)[number],
+  ) => (
     <button
       type="button"
       className="foli-outline-view-button"
       aria-disabled={!can}
+      title={!can && why ? t(why) : undefined}
       onClick={() => {
         if (can) onClick();
       }}
@@ -246,8 +270,18 @@ export function FoliOutline({
         {button("Promote", () => run(changeOutlineLevel(-1)), can(changeOutlineLevel(-1)))}
         {button("Demote", () => run(changeOutlineLevel(1)), can(changeOutlineLevel(1)))}
         {button("Demote to Body Text", () => run(demoteToBodyText), can(demoteToBodyText))}
-        {button("Move Up", () => run(moveOutlineItem(-1)), can(moveOutlineItem(-1)))}
-        {button("Move Down", () => run(moveOutlineItem(1)), can(moveOutlineItem(1)))}
+        {button(
+          "Move Up",
+          () => run(moveOutlineItem(-1)),
+          can(moveOutlineItem(-1)),
+          noteHeld ? NOTE_HELD : undefined,
+        )}
+        {button(
+          "Move Down",
+          () => run(moveOutlineItem(1)),
+          can(moveOutlineItem(1)),
+          noteHeld ? NOTE_HELD : undefined,
+        )}
         {button("Expand", () => toggle(active, true), holds(active) && !expanded(active))}
         {button("Collapse", () => toggle(active, false), expanded(active))}
         <label className="foli-outline-view-level">

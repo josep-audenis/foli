@@ -545,7 +545,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   Outline view's Move Up and Move Down record a move as Word does (`w:moveFrom`/`w:moveTo` and
   their ranges, both ends accepted or rejected together; Word 16 shows one Moved From and one
   Moved To), except a heading moved with a table under it, recorded as a deletion and an insertion
-  (a table row's insertion or deletion cannot be part of a move). Other ways of moving text (drag
+  (a table row's insertion or deletion cannot be part of a move). Blocks holding a footnote's or
+  endnote's reference are not moved while tracking where the old end stays (both ends would hold
+  the reference, a file Word 16 calls damaged; 43.8 found it): the Outline view says so on the
+  disabled buttons. A comment in the moved text is anchored at both ends, as Word writes a move:
+  the old end's anchors are a copy of the comment and its replies under new ids (one id at both
+  ends is a damaged file too), so Word lists it twice until the move is accepted or rejected,
+  which keeps one.
+  Other ways of moving text (drag
   and drop, cut and paste) record a deletion and an insertion. A field inside moved text is
   written with its characters in one run: Word then lists one more, empty, deletion beside the
   move, and accepting or rejecting gives Word's text.
@@ -747,9 +754,22 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   names the changes that a locked content control kept, in whole or in part. Accepting or rejecting a change in a
   locked content control follows Word's rule (what leaves the text as it shows goes through). `session.editor` is the
   headless editor for those, by positions.
+- Moving (43.8): `moveBlock` moves a body block, or a heading with what is under it, next to
+  another body block (not into or out of a table's cell, not in a header or footer), as Word's
+  Outline view would; a block that ends a section does not move (a heading leaves an empty one
+  behind), nor a footnote's or endnote's reference (Word would need a second note: refused,
+  saying so, unless the session allows untracked edits, which then moves it untracked and lists
+  it), nor half a comment's, bookmark's or field's range; each refusal names its rule. A
+  comment is anchored at both ends, the old end's a copy, as Word writes a move. A
+  move holding a table is a deletion and an insertion, as in Word. Moving the document's last
+  paragraph leaves an empty one at the end, as Word keeps the last paragraph mark.
+- Replace everywhere (43.8): `replaceText(null, …)` reaches the body, headers, footers and
+  notes, not comments (as Word's Main document), 500 places at most; only the body's changed
+  blocks are returned, the others counted by where read places them. Whole words are not
+  checked in Chinese, Japanese or Thai text, as Word offers none there.
 - A paragraph whose mark is deleted as a tracked change but that keeps text is read as its own
   block; Word's final view shows it joined with the next paragraph.
-- Text is matched with its capitals and spaces as read; what stands in brackets in a read
+- Text is matched with its capitals and spaces as read (unless `matchCase: false`); what stands in brackets in a read
   (`[picture o1]`, `[note]`, `[page break]`, `[empty: …]`) cannot be part of a match, and text is
   not matched across it.
 - A new paragraph has no formatting of its own beyond what the paragraph next to it has or the
@@ -813,6 +833,14 @@ Unstable (0.x). Details in the [package README](../packages/mcp/README.md) and
   another. An answer over 200,000 characters is cut: read less at a time.
 - A save beside the original takes the first free name up to `.agent-100.docx`; when all are
   taken it refuses, and a path must be given.
+- `save` `format` (43.8): HTML, Markdown and text are copies made by core's exports, with the
+  tracked changes accepted and the comments and pictures left out (the answer lists what each
+  leaves out); the document stays unsaved until a .docx save. No PDF: `@folijs/pdf` needs a
+  browser the server does not bring.
+- `compare` (43.8) compares two files as they are on disk, not an open document's unsaved
+  edits, and is refused while the revised file is open; its result is a new document that saves
+  beside the revised file, which cannot then be opened on its own until the result is closed (one
+  session a file).
 - File links (symlinks) could not be made on the Windows machine it was built on: the tests
   of those rules ran once on Linux (`pnpm check` on `ubuntu-latest`, 2026-11-21) and run in
   every Release workflow. Not tested on macOS.
@@ -1278,7 +1306,8 @@ Details in the [package README](../packages/docx/README.md).
   and content controls (inline and around blocks) are dropped (not restored by Reject All;
   Word keeps a control whose content it accepts away). The original's notes,
   text boxes and pictures it refers to are kept under keys of their own when the revised
-  document uses the same key; such a picture's bytes are asked for on export
+  document uses the same key for something else (a note whenever it has that key: a deleted
+  reference gets a copy, so Reject All gives a note an equal copy, not itself, 43.8); such a picture's bytes are asked for on export
   (`ExportOptions.resource`), the revised package not holding them. A picture is compared by its
   key and properties, not its bytes. Blocks Foli keeps verbatim (an opaque or foreign block)
   cannot be recorded as changed: one only in the original is left out, unmarked, one only in

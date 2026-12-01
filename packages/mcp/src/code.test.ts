@@ -66,7 +66,7 @@ describe("the run tool", { timeout: 30_000 }, () => {
     expect(await names(false)).not.toContain("run");
     const withCode = await names(true);
     expect(withCode.at(-1)).toBe("run");
-    expect(withCode).toHaveLength(21);
+    expect(withCode).toHaveLength(23);
   });
 
   it("lists what a script made untracked, for the whole run (43.3)", async () => {

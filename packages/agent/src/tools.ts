@@ -274,7 +274,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "replace_text",
     description:
-      'Replaces text in one paragraph, as a tracked change. find is the text exactly as read shows it, in the block once (or pass all); in an empty paragraph, "". The replacement takes the formatting of what it replaces; "" deletes.',
+      'Replaces text in one paragraph, or everywhere, as a tracked change. find is the text exactly as read shows it, in the block once (or pass all); in an empty paragraph, "". The replacement takes the formatting of what it replaces; "" deletes.',
     inputSchema: args(
       {
         handle: HANDLE,
@@ -284,20 +284,40 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           description: 'The new text. ↵ is a line break. "" deletes.',
         },
         all: { type: "boolean", description: "Replace every place find is in the block." },
+        everywhere: {
+          type: "boolean",
+          description:
+            "Instead of handle: every place in the document, headers, footers and notes too.",
+        },
+        matchCase: {
+          type: "boolean",
+          description: "false: any capitals, the replacement following the found text's.",
+        },
+        wholeWord: { type: "boolean", description: "Whole words only." },
       },
-      ["handle", "find", "replacement"],
+      ["find", "replacement"],
     ),
-    run: (session, { handle, find, replacement, all }) =>
-      told(
-        session.replaceText(handle as string, find as string, replacement as string, {
-          all: all === true,
-        }),
-      ),
+    run(session, { handle, find, replacement, all, everywhere, matchCase, wholeWord }) {
+      if ((everywhere === true) === (handle !== undefined))
+        return { text: "replace_text takes handle, or everywhere: true, not both.", isError: true };
+      return told(
+        session.replaceText(
+          everywhere === true ? null : (handle as string),
+          find as string,
+          replacement as string,
+          {
+            all: all === true,
+            ...(matchCase === false ? { matchCase: false } : {}),
+            ...(wholeWord === true ? { wholeWord: true } : {}),
+          },
+        ),
+      );
+    },
     methods: [
       {
         name: "replaceText",
         signature:
-          "doc.replaceText(handle, find, replacement, { all? }): { blocks, replaced, refused }   // places changed, and not (locked)",
+          "doc.replaceText(handle | null, find, replacement, { all?, matchCase?, wholeWord? }): { blocks, replaced, refused }   // null: everywhere; places changed, and not (locked)",
         effect: "edit",
         call(session, [a, b, c, d]: Args) {
           const { blocks, replaced, refused } = given(session.replaceText(a, b, c, d));
@@ -372,6 +392,31 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         signature: "doc.deleteBlock(handle): { text }                  // what was done",
         effect: "delete",
         call: (session, [a]: Args) => ({ text: given(session.deleteBlock(a)).text }),
+      },
+    ],
+  },
+  {
+    name: "move_block",
+    description:
+      "Moves a block of the body, or a heading with the blocks under it, after (or before) the block to, as a tracked move. Returns the moved blocks with their new handles.",
+    inputSchema: args(
+      {
+        handle: HANDLE,
+        to: { ...HANDLE, description: "The block to move it next to." },
+        where: { type: "string", enum: ["after", "before"], description: "Default: after." },
+      },
+      ["handle", "to"],
+    ),
+    run: (session, { handle, to, where }) =>
+      told(
+        session.moveBlock(handle as string, to as string, where === "before" ? "before" : "after"),
+      ),
+    methods: [
+      {
+        name: "moveBlock",
+        signature: 'doc.moveBlock(handle, to, where?): { blocks }   // where: "after" | "before"',
+        effect: "edit",
+        call: (session, [a, b, c]: Args) => ({ blocks: given(session.moveBlock(a, b, c)).blocks }),
       },
     ],
   },

@@ -6,10 +6,15 @@ import {
   deleteTable,
   type Editor,
   findAll,
+  type MoveRefused,
+  moveBlocks,
+  moveBlocksPlan,
   type Node,
+  outlineItems,
   paragraphStyles,
   type ReplaceRefusal,
   replace,
+  replaceAll,
   setParagraphStyle,
   untracked,
 } from "@folijs/core";
@@ -17,6 +22,8 @@ import { wordContext } from "@folijs/core/internal";
 import type { Handles } from "./handles.js";
 import { type Block, formatBlocks, oneLine, readBlocks } from "./read.js";
 import { type Refusal, type Result, refuse } from "./result.js";
+import { storyUses } from "./stories.js";
+import { runUntracked, untrackedRefusal, withUntracked } from "./untracked.js";
 
 /** A paragraph to insert: its text ("\n" or ↵ a line break, a tab a tab), in `style` if given. */
 export type NewParagraph = string | { text: string; style?: string };
@@ -35,6 +42,13 @@ export interface Changed {
 export interface ReplaceOptions {
   /** Replace every place `find` is in the block. Default: refuse when there are several. */
   all?: boolean;
+  /**
+   * Capitals count (the default). False: found in any capitals, the replacement taking the
+   * found text's (Word's Replace without Match case).
+   */
+  matchCase?: boolean;
+  /** Whole words only (not when `find` has a space, as in Word). */
+  wholeWord?: boolean;
 }
 
 /** The most paragraphs one insert takes, and the most places one replace changes. */
@@ -169,12 +183,19 @@ export function lockedControls(context: Context, pos: number, node: Node): strin
 /** @internal */
 export function replaceText(
   context: Context,
-  handle: string,
+  handle: string | null,
   find: string,
   replacement: string,
   options: ReplaceOptions = {},
 ): Result<Changed & { replaced: number; refused: number }> {
   const { editor } = context;
+  const how = {
+    matchCase: options?.matchCase !== false,
+    // As Word, which offers no whole words for Chinese, Japanese or Thai text: words there
+    // have no spaces between them.
+    wholeWord: options?.wholeWord === true && !NO_WORDS.test(String(find)),
+  };
+  if (handle === null) return replaceEverywhere(context, find, replacement, how);
   const target = resolve(context, handle);
   if ("ok" in target) return target;
   if (target.node.type.name !== "paragraph")
@@ -209,17 +230,14 @@ export function replaceText(
     );
   const from = target.pos;
   const to = target.pos + target.node.nodeSize;
-  const matches = findAll(editor, query, { matchCase: true }).filter(
+  const matches = findAll(editor, query, how).filter(
     (m) => m.story === (context.story ?? null) && m.from >= from && m.to <= to,
   );
   if (!matches.length) {
     const now = changed(context, [handle]).blocks[0]?.text ?? "";
-    const brackets = /\[[^\]]+\]/.test(query)
-      ? " What read shows in brackets ([picture o1], [empty: …]) is not text: leave it out of find."
-      : "";
     return refuse(
       "no-match",
-      `${quote(query)} is not in block ${handle}. Capitals and spaces count.${brackets} Its text is: ${quote(now, 2000)}`,
+      `${quote(query)} is not in block ${handle}. ${notFound(query, how)} Its text is: ${quote(now, 2000)}`,
     );
   }
   if (matches.length > 1 && !options?.all)
@@ -245,7 +263,7 @@ export function replaceText(
   let why: ReplaceRefusal | undefined;
   // Last first: a replacement moves what comes after it.
   for (const match of matches.reverse()) {
-    const report = replace(editor, match, text, { matchCase: true });
+    const report = replace(editor, match, text, how);
     replaced += report.replaced;
     refused += report.refused.length;
     why ??= report.refused[0]?.reason;
@@ -259,6 +277,89 @@ export function replaceText(
   const result = changed(context, [handle]);
   if (refused) result.text += `\n${refused} of ${matches.length} not replaced: ${reason}.`;
   return { ok: true, replaced, refused, ...result };
+}
+
+const NO_WORDS = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]/u;
+
+/** What a find that found nothing is told: how it was matched. */
+function notFound(query: string, how: { matchCase: boolean; wholeWord: boolean }): string {
+  const brackets = /\[[^\]]+\]/.test(query)
+    ? " What read shows in brackets ([picture], [empty: …]) is not text: leave it out of find."
+    : "";
+  return `${how.matchCase ? "Capitals and spaces count" : "Spaces count"}${how.wholeWord ? ", whole words only" : ""}.${brackets}`;
+}
+
+/**
+ * Word's Replace All: every place in the body, the headers, footers and notes, as tracked
+ * changes. Returns the body's blocks changed; the stories' places are counted.
+ */
+function replaceEverywhere(
+  context: Context,
+  find: string,
+  replacement: string,
+  how: { matchCase: boolean; wholeWord: boolean },
+): Result<Changed & { replaced: number; refused: number }> {
+  const { editor, handles } = context;
+  if (context.story) return refuse("invalid", "Replace everywhere from the body's session.");
+  if (typeof find !== "string" || typeof replacement !== "string")
+    return refuse("invalid", 'find and replacement must be strings (replacement "" deletes).');
+  const query = typed(find);
+  const text = typed(replacement);
+  if (!query) return refuse("invalid", "find must be the text to replace, as read shows it.");
+  const matches = findAll(editor, query, how);
+  if (!matches.length)
+    return refuse("no-match", `${quote(query)} is not in the document. ${notFound(query, how)}`);
+  if (matches.length > MAX_PLACES)
+    return refuse(
+      "several-matches",
+      `${quote(query)} is in the document ${matches.length} times: at most ${MAX_PLACES} places are replaced at once. Replace block by block, or give a longer find.`,
+    );
+  if (matches.length * text.length > MAX_WRITTEN)
+    return refuse(
+      "invalid",
+      `That writes ${matches.length * text.length} characters: one replace writes ${MAX_WRITTEN} at most, its places together. Replace in parts.`,
+    );
+  // The body's blocks, named before the edit moves them.
+  const made = new Set<string>();
+  for (const match of matches)
+    if (match.story === null) {
+      const $pos = editor.state.doc.resolve(match.from);
+      made.add(handles.at($pos.before(), $pos.parent));
+    }
+  // The stories' places, by where read says each story is (a header no section shows says so).
+  const labels = new Map(storyUses(editor.state).map((use) => [use.id, use.label]));
+  const where = new Map<string, number>();
+  for (const m of matches)
+    if (m.story !== null) {
+      const label = labels.get(m.story) ?? "notes";
+      where.set(label, (where.get(label) ?? 0) + 1);
+    }
+  const report = replaceAll(editor, query, text, how);
+  // Each reason a place was left, with how many.
+  const why = new Map<ReplaceRefusal, number>();
+  for (const { reason } of report.refused) why.set(reason, (why.get(reason) ?? 0) + 1);
+  const reasons = [...why].map(([reason, n]) => `${n} not replaced: ${WHY[reason]}.`);
+  if (!report.replaced) {
+    const first = report.refused[0]?.reason;
+    return refuse(
+      first === "locked" || first === "control" ? "read-only" : "refused",
+      `${quote(query)} was not replaced. ${reasons.join(" ") || "The document refused the change."}`,
+    );
+  }
+  const result = changed(context, [...made]);
+  const elsewhere = [...where].map(([label, n]) => `${n} in ${label}`).join("; ");
+  const lines = [
+    `Replaced ${report.replaced} of ${matches.length} places${elsewhere ? ` (${elsewhere})` : ""}.`,
+    ...reasons,
+    result.text,
+  ];
+  return {
+    ok: true,
+    replaced: report.replaced,
+    refused: report.refused.length,
+    ...result,
+    text: lines.filter(Boolean).join("\n"),
+  };
 }
 
 /** @internal Text as a model writes it, as inline nodes: ↵ a line break, a tab a tab. */
@@ -491,6 +592,106 @@ export function deleteBlock(context: Context, handle: string): Result<{ text: st
     };
   return { ok: true, text: `Deleted block ${handle}${howDeleted(editor.state.doc, before, pos)}.` };
 }
+
+/** @internal A block of the body itself (not in a table's cell), or why not. */
+function bodyBlock(context: Context, handle: string): Refusal | { pos: number; node: Node } {
+  if (context.story)
+    return refuse("invalid", "Blocks are moved in the body only, not in headers and footers.");
+  const target = resolve(context, handle);
+  if ("ok" in target) return target;
+  return context.editor.state.doc.resolve(target.pos).depth
+    ? refuse(
+        "invalid",
+        `Block ${handle} is in a table's cell: move the table (its "table" line's handle).`,
+      )
+    : target;
+}
+
+/**
+ * @internal
+ * Moves the block `handle` (a heading with what it holds, to the next heading of its level or
+ * above) before or after the block `to`, as Word's Outline view moves it: a tracked move.
+ */
+export function moveBlock(
+  context: Context,
+  handle: string,
+  to: string,
+  where: "before" | "after" = "after",
+): Result<Changed> {
+  const { editor, handles } = context;
+  const target = bodyBlock(context, handle);
+  if ("ok" in target) return target;
+  const place = bodyBlock(context, to);
+  if ("ok" in place) return place;
+  const items = outlineItems(editor.state);
+  const first = items.findIndex((item) => item.pos === target.pos);
+  const level = items[first]?.level ?? null;
+  let end = first + 1;
+  // A heading holds what is under it, but for an empty paragraph that only ends a section.
+  const holds = (item: (typeof items)[number] | undefined) =>
+    !!item && (item.level ?? 10) > (level ?? 0) && !(item.node.attrs.section && !item.text);
+  if (level !== null) while (holds(items[end])) end++;
+  const from = target.pos;
+  const until = items[end]?.pos ?? editor.state.doc.content.size;
+  const at = where === "before" ? place.pos : place.pos + place.node.nodeSize;
+  if (at > from && at < until)
+    return refuse("invalid", `Block ${to} is among what moves: name a block outside it.`);
+  const count = end - first;
+  const before = editor.state.doc.childCount;
+  const index = editor.state.doc.resolve(at).index(0);
+  const still = at === from || at === until;
+  const plan = still
+    ? { recorded: "none" as const }
+    : moveBlocksPlan(editor.state, from, until, at);
+  const notes = "refused" in plan && plan.refused === "note";
+  const untracked = notes && context.untracked ? [NOTE_MOVE] : [];
+  if (notes && !untracked.length) return untrackedRefusal([NOTE_MOVE], true);
+  if ("refused" in plan && !untracked.length)
+    return refuse(
+      "refused",
+      `Block ${handle} cannot be moved there: ${MOVE_REFUSED[plan.refused]}.`,
+    );
+  const command = moveBlocks(from, until, at);
+  if (!still && !(untracked.length ? runUntracked(context, command) : editor.run(command)))
+    return refuse("refused", `Block ${handle} was not moved: the document refused the change.`);
+  // Where the moved blocks are now (by index): above, at `at`; below, the old ones stay as a
+  // tracked move's deletion, or went.
+  const start = still
+    ? first
+    : at < from
+      ? index
+      : index - count + (editor.state.doc.childCount - before);
+  const made: string[] = [];
+  editor.state.doc.forEach((node, pos, i) => {
+    if (i >= start && i < start + count) made.push(handles.at(pos, node));
+  });
+  const result = changed(context, made);
+  const how = still
+    ? "It is there already"
+    : untracked.length
+      ? "Moved"
+      : MOVE_RECORDED["recorded" in plan ? plan.recorded : "none"];
+  return withUntracked(
+    { ok: true as const, ...result, text: `${how}:\n${result.text}` },
+    untracked,
+  );
+}
+
+const NOTE_MOVE = "moving a footnote's or endnote's reference";
+const MOVE_REFUSED: Record<MoveRefused, string> = {
+  place: "name a block of the body outside what moves",
+  section: "it holds a paragraph that ends a section, which stays where it is",
+  range: "it holds only part of a comment's, bookmark's or field's range",
+  note: NOTE_MOVE,
+  field: "a field's result (a table of contents) is not moved into or out of",
+  table: "a table would follow a table, or end the document",
+  control: "it would part a content control's blocks",
+};
+const MOVE_RECORDED = {
+  move: "Moved, as a tracked move",
+  deletion: "Moved, as a tracked deletion and insertion (as Word records a table's move)",
+  none: "Moved, your own insertion as it is",
+};
 
 /**
  * Whether what was at `pos` stays as a tracked deletion or went for real (one's own insertion):
