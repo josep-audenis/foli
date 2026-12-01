@@ -1,5 +1,109 @@
 # @folijs/pdf
 
+## 1.11.0
+
+### Minor Changes
+
+- ad58775: Charts are drawn (40.2, ADR-0022): a chart's cached values as SVG in its box, on the editing
+  pages, `renderDocument`'s pages, print and `exportPdf`, laid out as Word's default chart style
+  lays it out (title, legend, plot area, Excel's automatic axis scale, gridlines, labels in the
+  chart's number format): column and bar charts (clustered, stacked, 100% stacked), line charts
+  with their markers, area charts, pies and doughnuts with data labels, scatter charts. Radar,
+  bubble, stock, surface, 3-D and combination charts stay a placeholder with their title. A chart is
+  named for screen readers by its alt text, else its title. In the corpus's Word-made charts, each
+  drawing agrees with Word's PDF by ink at 0.9 or more (0.8 asked). A file's axis bounds and unit
+  are taken only when they make an axis, and marks beyond them are clipped.
+- fbac863: Hyphenation and language everywhere (42.7). `renderDocument` hyphenates headers, footers and
+  notes as the body when the document's Automatic hyphenation is on (Don't hyphenate stays), and
+  takes `lang`: the language of text the document gives none, written on its container unless it
+  has one (the document's default language first). `exportPdf` takes `lang` too, else the page's
+  `navigator.language`, so text with no language is hyphenated there as in the editor. HTML export
+  writes `lang`: the document's on `<html>`, a paragraph's or run's own where it differs (a run
+  wholly East Asian or complex script its script's).
+- 6318dec: Shapes drawn: Word's preset geometries (about 50, from DrawingML's own definitions) and custom
+  geometries as SVG, with their fill, gradient, line, dashes, arrow ends, turn and flips, and their
+  text inside; on pages, read-only pages, print and `exportPdf`.
+- a4da47d: SmartArt is drawn (40.3, ADR-0022): Word's cached drawing of a SmartArt graphic (`dsp:drawing`,
+  read by `@folijs/docx` in 40.1) as SVG in its box, on the editing pages, `renderDocument`'s pages,
+  print and `exportPdf`: each shape through Phase 34's shapes (preset and custom geometry, fill,
+  gradient, line), turned and flipped, at its place, and its text wrapped in its text box with its
+  alignment, size, color, bullets and line spacing, in the theme's font. A graphic resized from
+  what Word cached is drawn stretched to its box. The corpus's four SmartArt graphics (Basic
+  Process, Hierarchy, Basic Cycle, Vertical Bullet List) agree with Word's PDF by ink at 0.99 or
+  more (0.85 asked). A graphic without a cached drawing stays a placeholder.
+
+### Patch Changes
+
+- Updated dependencies [2e119e5]
+- Updated dependencies [d6f6577]
+- Updated dependencies [1df4638]
+- Updated dependencies [1b13ebc]
+- Updated dependencies [4f6d814]
+- Updated dependencies [8ea1509]
+- Updated dependencies [471e4f1]
+- Updated dependencies [ff283c4]
+- Updated dependencies [fdc2c83]
+- Updated dependencies [08cb8d2]
+- Updated dependencies [18c157f]
+- Updated dependencies [74a6b51]
+- Updated dependencies [e9ce92d]
+- Updated dependencies [d05201d]
+- Updated dependencies [3ef225a]
+- Updated dependencies [78031d1]
+- Updated dependencies [5ba1a83]
+- Updated dependencies [6da5720]
+- Updated dependencies [1ee1aa3]
+- Updated dependencies [666b553]
+- Updated dependencies [5a26777]
+- Updated dependencies [b32c3ec]
+- Updated dependencies [fbac863]
+- Updated dependencies [641afd6]
+- Updated dependencies [4c3330a]
+- Updated dependencies [9e77e19]
+- Updated dependencies [42245fc]
+- Updated dependencies [0cd96bf]
+- Updated dependencies [357aa28]
+- Updated dependencies [d7ecc0c]
+- Updated dependencies [1c4d077]
+- Updated dependencies [296ce70]
+- Updated dependencies [ff57a9f]
+- Updated dependencies [01d1aac]
+- Updated dependencies [991270c]
+- Updated dependencies [82dde28]
+- Updated dependencies [efe548d]
+- Updated dependencies [e43ea23]
+- Updated dependencies [24384ca]
+- Updated dependencies [2e9a39d]
+- Updated dependencies [425ce04]
+- Updated dependencies [8c2c325]
+- Updated dependencies [ad79292]
+- Updated dependencies [a038f56]
+- Updated dependencies [11a20ae]
+- Updated dependencies [5c65ab7]
+- Updated dependencies [1302172]
+- Updated dependencies
+- Updated dependencies [27bd28e]
+- Updated dependencies [7ad9aaf]
+- Updated dependencies [6d244b4]
+- Updated dependencies [78a067b]
+- Updated dependencies [bc067cd]
+- Updated dependencies [6e42cbc]
+- Updated dependencies [45ddc97]
+- Updated dependencies [2d77c89]
+- Updated dependencies [d824bad]
+- Updated dependencies [82d4b97]
+- Updated dependencies [eb551a8]
+- Updated dependencies [68e5205]
+- Updated dependencies [d80857e]
+- Updated dependencies [fc760e0]
+- Updated dependencies [bf8ae2b]
+- Updated dependencies [121745b]
+- Updated dependencies [2701935]
+- Updated dependencies [a254f86]
+- Updated dependencies [2922452]
+- Updated dependencies [6945bc6]
+  - @folijs/core@1.11.0
+
 ## 1.10.0
 
 ### Patch Changes

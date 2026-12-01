@@ -1,5 +1,252 @@
 # @folijs/docx
 
+## 1.11.0
+
+### Minor Changes
+
+- d6f6577: `insert` takes page numbers, date fields, tables of contents, captions, tables of figures,
+  cross-references, column breaks, blank pages, text boxes, shapes and equations (their linear
+  form), each a tracked insertion Word rejects; bookmarks, content controls and cover pages, and
+  `fill_control`'s `addItem` and `properties`, untracked with `--untracked`. Core reads an
+  equation's linear form with no DOM (`unicodeMathToOmml`, `LinearFormError`, re-exported by the
+  view) and inserts an equation while tracking; `@folijs/docx` writes a tracked equation as Word
+  does (its runs and structures marked) and reads Word's back as one change; the view shows a tracked
+  equation as a change, and editing an equation while tracking is recorded.
+- ff283c4: Charts and SmartArt are read (40.1, ADR-0022, schema 16): a `graphic` node, placed as a picture
+  is (inline or floating, alt text, title), read-only. `@folijs/docx` reads a chart's cached values
+  from its chart part (type, grouping, title, legend, categories, series, axes, data labels, colors
+  and fonts from the theme) and SmartArt's cached drawing (`dsp:drawing`: its shapes and their
+  text), and writes the drawing back as it was read, with only its frame, alt text and title
+  changed; the chart and diagram parts are never touched, so a graphic is exported with its
+  original package only (a copy of one is refused until 40.4 gives it parts of its own: Word does
+  not open two drawings of one chart). Until 40.2 and 40.3 draw them, the view draws each as a placeholder of its
+  size (its box, border and a chart's title), `role="img"` named by its alt text or title. The agent
+  reads one as `[chart: …]` or `[SmartArt: …]`. A document holding one needs schema 16.
+- d05201d: Watermarks (Design ▸ Watermark): Word's text and picture watermarks read from headers (an
+  opaque run's `watermark`, schema 9), drawn behind the text of every page, written back as Word
+  writes them; `setWatermark` and `watermarkOf` in core; `toolbarItems.watermark` (Word's presets,
+  Custom watermark…, Remove) and its dialog in the Design tab. New strings: "Watermark", "Custom
+  watermark…", "Remove watermark", the presets' and the dialog's.
+- 3ef225a: Equations are edited (schema 12, ADR-0018): an `equation` node holds Word's OMML, read and written
+  back as it is by `@folijs/docx`; `insertEquation`, `setEquation`, `selectedEquation`,
+  `isDisplayEquation` in core; `unicodeMathToOmml`, `ommlToUnicodeMath` and `equationElement` in
+  the view (Word's linear format, own reader and writer); Insert ▸ Equation in React
+  (`toolbarItems.equation`: Word's gallery, Insert New Equation…, Edit Equation…; the `"equation"`
+  dialog). Documents with an equation need schema 12. New toolbar messages: the gallery's names
+  and the dialog's labels.
+- 6da5720: Word's File tab. Core: the document's properties (schema 14, `properties`: title, subject,
+  creator, keywords, description, category, lastModifiedBy, created, modified) with
+  `documentProperties` and `setDocumentProperties` (one undo step, never tracked); a document
+  that says schema 13 or less holding them is refused. `@folijs/docx` reads `docProps/core.xml`
+  into them and writes back the elements that changed (the rest of the part as it was), or adds
+  the part; Word's files now import as schema 14. React: `FoliBackstage` (Back, New, Open, Info
+  with the properties and statistics, Save, Save As with what each format leaves out, Print,
+  Close; Foli's hooks call the app's) and `FoliToolbar`'s `backstage` prop, which draws Word's
+  File button before the ribbon's tabs (KeyTip F). A ribbon menu entry that opens a dialog now
+  leaves the focus in the dialog, not on the tab. New messages: `backstageMessages`, and "File"
+  in `toolbarMessages`.
+- b32c3ec: Charts and SmartArt are one object (40.4, ADR-0022): selected by a click, resized freely by their
+  handle (Shift keeps the ratio, as for a shape) or by the new contextual Format tab (Arrange: Position, Wrap Text, Bring Forward, Send Backward,
+  Align; Size), moved with the arrow keys, wrapped, deleted and captioned as a picture; their data
+  and text are not edited. A chart or SmartArt graphic copied and pasted in its document is a second
+  one: export gives it copies of the parts it owns (Word opens no two drawings of one chart part),
+  checked with Word 16. Pasted from another document, from a header, footer, note or text box, or
+  into one, it is left out (its parts are not there), and so it is from the copy a header unlinked
+  from the previous section gets. The clipboard carries Foli's JSON for them (Firefox pastes
+  HTML only). New message: "Format" (the tab), in all six languages.
+- 641afd6: Layout ▸ Hyphenation (38.4): None or Automatic for the document. Core: `autoHyphenation(state)`
+  and `setAutoHyphenation(on)`, the document's `settings.autoHyphenation` (schema 15; kept out of
+  undo). `@folijs/docx` reads and writes `w:autoHyphenation`. View: the host and
+  `renderDocument`'s blocks get CSS `hyphens: auto` (in each paragraph's `lang`), and the pages
+  are measured again with it. React: the ribbon's Layout ▸ Page Setup ▸ Hyphenation menu
+  (`toolbarItems.hyphenation`). New message in `toolbarMessages`: "Hyphenation".
+- d7ecc0c: A document's languages (schema 15, ADR-0021). Core: run marks `lang` (`value`, `eastAsia`,
+  `bidi`: Word's `w:lang` for Latin, East Asian and complex-script text) and `noProof` (do not
+  check spelling or grammar) in runs, paragraph marks, styles, levels and the defaults;
+  `RunFormat.lang` and `RunFormat.noProof` resolved from the defaults, the styles and the run. A
+  document that says schema 14 or less holding them is refused; one saved before has the
+  `w:lang` and `w:noProof` its kept XML says adopted, so export writes them as they were and
+  never twice. Ctrl+Space (`clearFormatting()`) now takes `noProof` off and keeps the language;
+  Clear All Formatting takes both off, as Word 16. `@folijs/docx` reads and writes `w:lang` and
+  `w:noProof`; Word's files now import as schema 15. View: each run and paragraph carries `lang`
+  (its Latin language, a BCP 47 tag; a paragraph its style's), and text not to be checked
+  `spellcheck="false"`, so screen readers read each part in its language and browsers that pick a
+  dictionary by `lang` check it in that one.
+- ff57a9f: Line numbers: a section's `lineNumbers` drawn in the left margin of its pages (view, print,
+  `exportPdf`); a paragraph's `suppressLineNumbers` (schema 9) read and written, in
+  `setParagraphFlags` and the Paragraph dialog; `toolbarItems.lineNumbers` (Layout ▸ Line Numbers
+  and Word's Line Numbers dialog). New strings: "Line Numbers", "Line numbers", the menu's and the
+  dialog's, "Formatting exceptions", "Suppress line numbers".
+- 991270c: The Outline view's Move Up and Move Down while tracking record a move, as Word does (42.9):
+  the text and paragraph marks at both ends carry one move name (a paragraph mark's
+  `revision.insertion.move` / `revision.deletion.move`), accepting or rejecting either end
+  resolves the whole move, and @folijs/docx writes it as `w:moveFrom`/`w:moveTo` with their
+  `w:moveFromRangeStart`/`End` and `w:moveToRangeStart`/`End`, reading a moved paragraph mark back
+  under its move.
+- efe548d: Page decoration (schema 9): the page color (`settings.background`, Word's `w:background`) and a
+  section's page borders and line numbers (`pageBorders`, `lineNumbers`) in the model, read from
+  and written to `.docx` (unchanged parts byte for byte); the color and the borders drawn on the
+  pages, in print and in `exportPdf` (line numbers are not drawn yet).
+- 2e9a39d: Picture Format as Word's (33.6): Arrange (Position, Wrap Text, Bring Forward and Send Backward
+  with Word's entries, Align, rotate) and Size (Crop, Height and Width boxes, Size…), and a Shape
+  Format tab for a selected text box. Core's `setObjectOrder` (a float's `zOrder`, schema 10, written
+  as `relativeHeight`; floats drawn in that order) and `alignObject`.
+- 5c65ab7: Schema 17 (42.3, ADR-0023): a paragraph's Don't hyphenate (`suppressAutoHyphens`,
+  `w:suppressAutoHyphens`), a run's raised or lowered position (the `position` mark, half-points,
+  `w:position`), the document's default tab stop (`settings.defaultTabStop`, `w:defaultTabStop`)
+  and mirrored margins (`settings.mirrorMargins`, `w:mirrorMargins`), read and written by
+  `@folijs/docx`; a document saved before has the two XML values its kept XML says adopted when
+  parsed. Core: `setParagraphFlags({ suppressAutoHyphens })`, `setRunPosition`, `runPositionAt`
+  (Ctrl+Space takes a position off), `setDefaultTabStop`, `defaultTabStop`, `setMirrorMargins`,
+  `mirrorMargins` (one undo step each, as in Word; Layout ▸ Hyphenation is now one undo step
+  too, as Word undoes it). The view does not hyphenate a Don't hyphenate
+  paragraph and draws a position raised or lowered, in the editor and `renderDocument`. The
+  Paragraph dialog's Line and Page Breaks tab has Don't hyphenate (new message "Don't
+  hyphenate"). Word's files now import as schema 17, which earlier releases do not read.
+- 27bd28e: Shape Format's gradients and shadows (42.12): a shape's outer shadow (`shadow`, schema 17,
+  adopted from what an earlier release kept), `setShapeLook` with `gradient` and `shadow`, and
+  `gradientVariation` for Word's light and dark variations. `@folijs/docx` reads and writes a
+  shape's own `a:outerShdw` (its other effects kept); `@folijs/view` draws it under the shape;
+  `@folijs/react` adds `toolbarItems.shapeGradient` (Shape Fill ▸ Gradient) and `shapeEffects`
+  (Shape Effects ▸ Shadow), and action menu headings. A style's shadow (`a:effectRef`) is read
+  and drawn too; Word's gallery gradients are `scaled` with the shape. A document is saved with
+  the schema its kept XML's adoptions need (9, 15, 17), so a value adopted from it and then taken
+  off (a run's position, Don't hyphenate, a language, Suppress line numbers) stays off.
+- 6d244b4: Word's Shape Format tab: fill, outline color and weight for a selected shape or text box, and a
+  shape's styles, dashes and arrows (a line's) (`setShapeLook` in core; `toolbarItems.shapeStyles`, `shapeFill`,
+  `shapeOutline`, `outlineWeight`, `outlineDashes`, `outlineArrows`). `@folijs/docx` writes a
+  shape's text color into its style.
+- 6e42cbc: Shapes in the model (schema 11, ADR-0017): a `shape` node, a floating anchor like a picture,
+  with DrawingML's geometry (a preset with its adjust values, or a custom geometry's paths), turn,
+  flips, fill or gradient, line with dashes and arrow ends, and text as a story of kind `textBox`.
+  `@folijs/docx` reads Word's shapes (a theme's style as plain colors) and writes them back:
+  unchanged byte for byte, a changed one into its own drawing, a new one as DrawingML. Layout
+  Options, Size and Arrange work on shapes. Documents with shapes need this release to be read.
+- 2d77c89: Review ▸ Spelling (38.3): spelling marks on or off for the document. Core: `spellingShown(state)`
+  and `setSpellingShown(shown)`, the document's `settings.hideSpellingErrors` (schema 15; a step
+  other editors receive, kept out of undo). `@folijs/docx` reads and writes
+  `w:hideSpellingErrors`. View: the host's `spellcheck` is `false` while the document hides them,
+  its own otherwise. React: the ribbon's Review ▸ Proofing ▸ Spelling toggle
+  (`toolbarItems.spelling`). New message in `toolbarMessages`: "Check spelling as you type".
+- 51ceecc: Strict Open XML documents (Word's "Strict Open XML Document") are read and written back Strict:
+  each XML part is translated to Transitional names and values as it is read and back as it is
+  written, so the model and the XML kept verbatim stay Transitional (`DocxPackage.conformance`
+  says which a package is). A Strict document saved as JSON and exported without its package comes
+  out Transitional. A part whose root is `mc:AlternateContent` is read as Word reads it: the branch
+  it understands, the documents in that branch joined; what is left out is in `report.dropped`.
+  Headers, footers, notes, comments, styles, numbering and settings with such a root are read the
+  same way; a footnotes or endnotes part with one no longer makes export throw "A note reference
+  has no note". Other unknown roots are still refused, and the message now names the root.
+- bf8ae2b: Table Design as Word's (36.2, ADR-0019, schema 13): Word's 105 table styles built in
+  (`setTableStyle("Grid Table 4 Accent 1")` adds it made for the document's theme;
+  `tableStyleGallery()` lists them), Table Style Options (`setTableStyleOptions`,
+  `tableStyleOptions`; a new table gets Word's), borders' `themeTint`/`themeShade` and shading's
+  `themeFillTint`/`themeFillShade` in the model (read and written by `@folijs/docx`), a new table
+  style exported with its conditional formats. React: Table Design's Table Styles gallery
+  (`toolbarItems.tableStyleGallery`, each style drawn on a sample) and the six Table Style Options
+  (`styleHeaderRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`, `bandedColumns`);
+  Repeat Header Rows moved to Table Layout ▸ Data. New messages: `Table Style Options`, `Header
+  Row`, `Total Row`, `Banded Rows`, `First Column`, `Last Column`, `Banded Columns`, `Repeat Header
+  Rows`, `Data`.
+  Reworded: `Header row` (the ribbon's Repeat as header row button) is now `Repeat Header Rows`.
+  `@folijs/docx` takes a document saved before schema 13 with the theme tints its elements kept,
+  so it is written as it was read.
+- a254f86: Text boxes in the model (schema 10, ADR-0016): a `textBox` node, a floating anchor like a
+  picture (size, position, wrapping, fill, line, insets), its text a story of kind `textBox`
+  that goes with it. `@folijs/docx` reads Word's DrawingML and VML text boxes and writes them
+  back: unchanged byte for byte, edited text into both copies, a changed box into its drawing in
+  place. A picture whose position or wrapping changed is now written into its own drawing too,
+  keeping its effects and ids. Documents with text boxes need this release to be read.
+
+### Patch Changes
+
+- 1b13ebc: Headers, footers, notes and comments for an agent (43.6). `page_setup` (`pageSetup`) adds a
+  header or footer where a section shows none (`header`, `footer` with `variant`), makes a
+  section's its own (`linked: false`), and turns on a different first page as a tracked change
+  (`differentFirstPage`); linking to the previous section, different odd and even pages, note
+  options (`notes`) and `convertNotes` are untracked, behind `untracked` / `--untracked`. `read`
+  with `notes` reads the footnotes' and endnotes' text, with handles `n1`… the text tools edit as
+  tracked changes; `replace_text` with `find: ""` fills an empty paragraph. `comment` takes an
+  `action`: `list` (threads, authors, dates, resolved), `reply`, `edit`, `resolve`, `reopen`,
+  `delete`; another author's comment is edited or deleted only by a session that reviews changes
+  (`--review`). The session's `comments`, `replyToComment`, `editComment`, `resolveComment` and
+  `deleteComment`, also in code mode. `@folijs/docx` writes `w:titlePg w:val="0"` in a tracked
+  page setup that turned a different first page on, as Word does, so rejecting it turns it off. It also writes them off in a change
+  read from a file. `@folijs/core`: a later page setup change on a section already changed keeps
+  the setup first recorded under the latest author, as Word does.
+- 297bcd7: A tracked page setup change (`w:sectPrChange`) writes off what the change turned on, as Word does: `w:orient="portrait"`, `w:lnNumType w:countBy="0"`, page borders of `none`. Before, Reject All in Word left a landscape orientation, line numbers or page borders in place, and line numbers or borders alone showed no revision. Page borders of `none` in a recorded setup are read back as none.
+- 7ad9aaf: Theme colors with a shade (`a:shade`, and `a:tint` likewise) are read as Word draws them, in
+  linear light; new shapes' lines and the shape styles' are shaded so too.
+- Updated dependencies [2e119e5]
+- Updated dependencies [d6f6577]
+- Updated dependencies [1df4638]
+- Updated dependencies [1b13ebc]
+- Updated dependencies [4f6d814]
+- Updated dependencies [8ea1509]
+- Updated dependencies [471e4f1]
+- Updated dependencies [ff283c4]
+- Updated dependencies [fdc2c83]
+- Updated dependencies [08cb8d2]
+- Updated dependencies [18c157f]
+- Updated dependencies [74a6b51]
+- Updated dependencies [e9ce92d]
+- Updated dependencies [d05201d]
+- Updated dependencies [3ef225a]
+- Updated dependencies [78031d1]
+- Updated dependencies [5ba1a83]
+- Updated dependencies [6da5720]
+- Updated dependencies [1ee1aa3]
+- Updated dependencies [666b553]
+- Updated dependencies [5a26777]
+- Updated dependencies [b32c3ec]
+- Updated dependencies [fbac863]
+- Updated dependencies [641afd6]
+- Updated dependencies [4c3330a]
+- Updated dependencies [9e77e19]
+- Updated dependencies [42245fc]
+- Updated dependencies [0cd96bf]
+- Updated dependencies [357aa28]
+- Updated dependencies [d7ecc0c]
+- Updated dependencies [1c4d077]
+- Updated dependencies [296ce70]
+- Updated dependencies [ff57a9f]
+- Updated dependencies [01d1aac]
+- Updated dependencies [991270c]
+- Updated dependencies [82dde28]
+- Updated dependencies [efe548d]
+- Updated dependencies [e43ea23]
+- Updated dependencies [24384ca]
+- Updated dependencies [2e9a39d]
+- Updated dependencies [425ce04]
+- Updated dependencies [8c2c325]
+- Updated dependencies [ad79292]
+- Updated dependencies [a038f56]
+- Updated dependencies [11a20ae]
+- Updated dependencies [5c65ab7]
+- Updated dependencies [1302172]
+- Updated dependencies
+- Updated dependencies [27bd28e]
+- Updated dependencies [7ad9aaf]
+- Updated dependencies [6d244b4]
+- Updated dependencies [78a067b]
+- Updated dependencies [bc067cd]
+- Updated dependencies [6e42cbc]
+- Updated dependencies [45ddc97]
+- Updated dependencies [2d77c89]
+- Updated dependencies [d824bad]
+- Updated dependencies [82d4b97]
+- Updated dependencies [eb551a8]
+- Updated dependencies [68e5205]
+- Updated dependencies [d80857e]
+- Updated dependencies [fc760e0]
+- Updated dependencies [bf8ae2b]
+- Updated dependencies [121745b]
+- Updated dependencies [2701935]
+- Updated dependencies [a254f86]
+- Updated dependencies [2922452]
+- Updated dependencies [6945bc6]
+  - @folijs/core@1.11.0
+
 ## 1.10.0
 
 ### Patch Changes

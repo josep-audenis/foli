@@ -239,6 +239,10 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   Chromium they follow the text; Firefox moves backwards for the arrow along bottom-to-top
   text; WebKit leaves the cell for the arrow along the text. Typing and clicking to place the
   caret are as elsewhere.
+- In WebKit, an automatic-layout table whose cells have left and right margins (every table
+  Insert Table makes since 42.17, on Word's Normal Table) is drawn with columns up to about 13
+  twips off the grid at 200% zoom (WebKit's automatic table layout): the model's widths are
+  right and Word draws them as saved; a ruler handle sits on the border as drawn.
 - Cell borders (36.5): diagonal borders are drawn from the cell's own, not a table style's. The pen's
   colors are Word's standard ones and Automatic (no theme colors or More Colors…), and its line
   styles nine of Word's; the pen is the page's (every editor's toolbar shares it, as Word's is

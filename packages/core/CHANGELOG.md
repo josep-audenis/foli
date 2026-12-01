@@ -1,5 +1,425 @@
 # @folijs/core
 
+## 1.11.0
+
+### Minor Changes
+
+- d6f6577: `insert` takes page numbers, date fields, tables of contents, captions, tables of figures,
+  cross-references, column breaks, blank pages, text boxes, shapes and equations (their linear
+  form), each a tracked insertion Word rejects; bookmarks, content controls and cover pages, and
+  `fill_control`'s `addItem` and `properties`, untracked with `--untracked`. Core reads an
+  equation's linear form with no DOM (`unicodeMathToOmml`, `LinearFormError`, re-exported by the
+  view) and inserts an equation while tracking; `@folijs/docx` writes a tracked equation as Word
+  does (its runs and structures marked) and reads Word's back as one change; the view shows a tracked
+  equation as a change, and editing an equation while tracking is recorded.
+- 1df4638: `move_block` (`session.moveBlock`) moves a block, or a heading with what is under it, before or
+  after another block as a tracked move (Word's `w:moveFrom`, `w:moveTo`), through core's new
+  `moveBlocks(from, to, at)`. `replace_text` takes `everywhere` (`replaceText(null, …)`: Word's
+  Replace All over the body, headers, footers and notes), `matchCase` and `wholeWord`. The MCP
+  server's `compare` compares two .docx files as Word's Compare, opening the result as a new
+  document, and `save` takes `format` (`html`, `markdown`, `text`) for a copy beside the original.
+  Fixes two files Word called damaged: a tracked move of a paragraph holding a footnote's or
+  endnote's reference (now refused while tracking, the Outline view's Move Up and Down too), and a
+  comparison whose deleted text referred to a note the revised document also has (it gets a copy). While tracking, a comment in moved text is anchored at both ends, the old end's a copy, as Word writes a move; core's `moveBlocksPlan` says why a move is refused, and the Outline view's Move Up and Down say it for a note.
+- 4f6d814: Table Layout ▸ AutoFit ▸ AutoFit Contents fits the columns in Foli too (42.11), as Word does:
+  each column as wide as its text unwrapped, narrowed toward its widest word when the table would
+  not fit the text width, cell margins included. The view's new `storyView.fitColumns(tablePos)`
+  measures them (the browsers' automatic table layout on a copy of the drawn table), and
+  `autoFitTable("contents", widths)` sets the grid to them in one undo step; the cells keep no
+  width of their own, as Word writes them. Without a view, or for a nested table, the grid stays.
+- 8ea1509: Word's AutoFormat As You Type (38.5): `autoFormat()`, an opt-in plugin beside `wordKeymap()`.
+  "1. ", "3) ", "a) ", "iv. " start a numbered list in that format, "* " and "- " a bulleted one,
+  "---" (and `___` `===` `***` `~~~` `###`) then Enter a border under the paragraph, straight
+  quotes become curly ones, (c), (r), (tm) and (e) their symbols, and hyphens between words a
+  dash. Each is its own undo step after the typed character (an appended transaction setting
+  `closeHistory` is now an event of its own in history), tracked while tracking. It reacts to
+  `typedText`, which the view sets on what the keyboard types through `beforeinput`: IME
+  composition, paste and other editors' steps never fire it. In a
+  header, footer, note or text box being edited it is its own undo step too.
+- 471e4f1: `setCellBorders(preset, pen, toggle)`: `toggle` false draws the edges named even where they are drawn already as the pen draws (Word's menu takes them off), as an agent's "these borders" needs (43.5).
+- ff283c4: Charts and SmartArt are read (40.1, ADR-0022, schema 16): a `graphic` node, placed as a picture
+  is (inline or floating, alt text, title), read-only. `@folijs/docx` reads a chart's cached values
+  from its chart part (type, grouping, title, legend, categories, series, axes, data labels, colors
+  and fonts from the theme) and SmartArt's cached drawing (`dsp:drawing`: its shapes and their
+  text), and writes the drawing back as it was read, with only its frame, alt text and title
+  changed; the chart and diagram parts are never touched, so a graphic is exported with its
+  original package only (a copy of one is refused until 40.4 gives it parts of its own: Word does
+  not open two drawings of one chart). Until 40.2 and 40.3 draw them, the view draws each as a placeholder of its
+  size (its box, border and a chart's title), `role="img"` named by its alt text or title. The agent
+  reads one as `[chart: …]` or `[SmartArt: …]`. A document holding one needs schema 16.
+- fdc2c83: Compare (42.13), Word's Review ▸ Compare: `compareDocuments(original, revised, { author, date? })`
+  returns the revised document with how its body differs from the original's as tracked changes
+  (word-level insertions and deletions, paragraphs and table rows inserted or deleted, run and
+  paragraph formatting changes), compared as if both documents' own changes were accepted.
+  Accepting them all gives the revised body; rejecting them all gives the original's text,
+  paragraphs and tables (not its section breaks, paragraph mark formatting, or the bookmarks,
+  comment anchors and controls' ends of its deleted text). The work is bounded on huge or wholly
+  different documents.
+
+  Rejecting all changes no longer leaves an empty paragraph where two or more paragraphs were
+  inserted at the end of the document or a cell, and accepting them removes an empty paragraph
+  whose mark is deleted between tables that go whole.
+- 08cb8d2: Commands for Word's Paragraph and Font dialogs: `setIndent`, `setParagraphFlags`,
+  `setOutlineLevel`, `setCharacterSpacing` and `setRunEffects`; `setLineSpacing` takes Word's line
+  rule (`"exact"`, `"atLeast"`) as a second argument. `paragraphFormatAt` and `runFormatAt` give
+  what the whole selection shows, leaving out what it differs in.
+- 18c157f: Word's Font group: `toggleVerticalAlign`, `stepFontSize`, `clearFormatting`, `changeCase` and
+  `setUnderline`, with Word's keys (Ctrl+Shift+=, Ctrl+=, Ctrl+Space, Ctrl+Shift+> and <); `keyName`
+  names the =, period and comma keys by their place. The Word ribbon has them in Home's Font group.
+- 74a6b51: Crop handles and sizing (33.5): Picture Format ▸ Crop (core's `toggleCrop`, `croppingAt`) puts a
+  crop handle on each edge of the selected picture, a drag crops it; text boxes get the resize
+  handle too (their sides follow the pointer, Shift keeps the ratio); `setObjectSize` and the
+  Layout dialog's Size tab (height, width, scale, lock aspect ratio, rotation), with Size… in
+  Picture Format.
+- e9ce92d: Design ▸ Page Color and Page Borders: `setPageColor`, `pageColorOf` and `setPageBorders` in core
+  (`setSectionSetup` takes `pageBorders` and `lineNumbers`); `toolbarItems.pageColor`, Word's
+  Page Borders dialog (`toolbarItems.pageBorders`, the toolbar dialog `"pageBorders"`) and a Design tab in
+  `wordRibbonTabs`. New strings: "Page color", "Page Color", "No Color", "Page borders", "Page
+  Borders" and the dialog's.
+- d05201d: Watermarks (Design ▸ Watermark): Word's text and picture watermarks read from headers (an
+  opaque run's `watermark`, schema 9), drawn behind the text of every page, written back as Word
+  writes them; `setWatermark` and `watermarkOf` in core; `toolbarItems.watermark` (Word's presets,
+  Custom watermark…, Remove) and its dialog in the Design tab. New strings: "Watermark", "Custom
+  watermark…", "Remove watermark", the presets' and the dialog's.
+- 3ef225a: Equations are edited (schema 12, ADR-0018): an `equation` node holds Word's OMML, read and written
+  back as it is by `@folijs/docx`; `insertEquation`, `setEquation`, `selectedEquation`,
+  `isDisplayEquation` in core; `unicodeMathToOmml`, `ommlToUnicodeMath` and `equationElement` in
+  the view (Word's linear format, own reader and writer); Insert ▸ Equation in React
+  (`toolbarItems.equation`: Word's gallery, Insert New Equation…, Edit Equation…; the `"equation"`
+  dialog). Documents with an equation need schema 12. New toolbar messages: the gallery's names
+  and the dialog's labels.
+- 5ba1a83: `exportHtml`, `exportMarkdown` and `exportText`: a document as an HTML page, as Markdown
+  (CommonMark with GitHub's tables, strikethrough and footnotes, no raw HTML) or as plain text,
+  without a DOM. Each returns `{ content, dropped }`, `dropped` naming what the document held that
+  the format cannot (`ExportLoss`). Headings, lists (Word's numbers kept where a list cannot show
+  them), tables with merged cells, links, bookmarks, emphasis, pictures (from the resource's or the
+  app's URL, `picture`), footnotes and endnotes; tracked changes as accepted, rejected or (HTML)
+  shown; comments on request (`comments`). The view's Symbol and Wingdings bullets now come from
+  core.
+- 6da5720: Word's File tab. Core: the document's properties (schema 14, `properties`: title, subject,
+  creator, keywords, description, category, lastModifiedBy, created, modified) with
+  `documentProperties` and `setDocumentProperties` (one undo step, never tracked); a document
+  that says schema 13 or less holding them is refused. `@folijs/docx` reads `docProps/core.xml`
+  into them and writes back the elements that changed (the rest of the part as it was), or adds
+  the part; Word's files now import as schema 14. React: `FoliBackstage` (Back, New, Open, Info
+  with the properties and statistics, Save, Save As with what each format leaves out, Print,
+  Close; Foli's hooks call the app's) and `FoliToolbar`'s `backstage` prop, which draws Word's
+  File button before the ribbon's tabs (KeyTip F). A ribbon menu entry that opens a dialog now
+  leaves the focus in the dialog, not on the tab. New messages: `backstageMessages`, and "File"
+  in `toolbarMessages`.
+- 1ee1aa3: Word's Font dialog: `toolbarItems.fontSettings` (the Word ribbon's Font group launcher), Font… in
+  the right-click menu, and Ctrl+D in `wordKeymap()` (`openDialog("font")`). Core adds
+  `setVerticalAlign`, an underline color in `setUnderline(style, color?)`, and bold and italic in
+  `setRunEffects`. New toolbar strings for the dialog (`toolbarMessages`).
+- 666b553: Format painter: `copyFormat`, `pasteFormat`, `stopFormatPainter` and `formatPainterState`; the
+  view paints a pointer selection while it is on; the Word ribbon's Clipboard group has it.
+  `wordKeymap()` gives Word's Ctrl+Shift+C and V, Shift+F3 (change case) and Ctrl+Shift+L.
+- 5a26777: Show/Hide ¶: `toggleFormattingMarks` and `formattingMarksShown`; the view draws spaces, tabs,
+  breaks and paragraph marks over the text in a layer of its own; the Word ribbon has the button
+  and `wordKeymap()` Ctrl+Shift+8.
+- b32c3ec: Charts and SmartArt are one object (40.4, ADR-0022): selected by a click, resized freely by their
+  handle (Shift keeps the ratio, as for a shape) or by the new contextual Format tab (Arrange: Position, Wrap Text, Bring Forward, Send Backward,
+  Align; Size), moved with the arrow keys, wrapped, deleted and captioned as a picture; their data
+  and text are not edited. A chart or SmartArt graphic copied and pasted in its document is a second
+  one: export gives it copies of the parts it owns (Word opens no two drawings of one chart part),
+  checked with Word 16. Pasted from another document, from a header, footer, note or text box, or
+  into one, it is left out (its parts are not there), and so it is from the copy a header unlinked
+  from the previous section gets. The clipboard carries Foli's JSON for them (Firefox pastes
+  HTML only). New message: "Format" (the tab), in all six languages.
+- fbac863: Hyphenation and language everywhere (42.7). `renderDocument` hyphenates headers, footers and
+  notes as the body when the document's Automatic hyphenation is on (Don't hyphenate stays), and
+  takes `lang`: the language of text the document gives none, written on its container unless it
+  has one (the document's default language first). `exportPdf` takes `lang` too, else the page's
+  `navigator.language`, so text with no language is hyphenated there as in the editor. HTML export
+  writes `lang`: the document's on `<html>`, a paragraph's or run's own where it differs (a run
+  wholly East Asian or complex script its script's).
+- 641afd6: Layout ▸ Hyphenation (38.4): None or Automatic for the document. Core: `autoHyphenation(state)`
+  and `setAutoHyphenation(on)`, the document's `settings.autoHyphenation` (schema 15; kept out of
+  undo). `@folijs/docx` reads and writes `w:autoHyphenation`. View: the host and
+  `renderDocument`'s blocks get CSS `hyphens: auto` (in each paragraph's `lang`), and the pages
+  are measured again with it. React: the ribbon's Layout ▸ Page Setup ▸ Hyphenation menu
+  (`toolbarItems.hyphenation`). New message in `toolbarMessages`: "Hyphenation".
+- 4c3330a: References ▸ Captions: `insertCaption` (Word's Caption style, a `SEQ` field of the label, above
+  or below the selected object or table) and `insertTableOfFigures` (`TOC \c "Figure"`, which
+  updating fields now lists) in core; Word's Caption and Table of Figures dialogs in React
+  (`toolbarItems.caption`, `toolbarItems.tableOfFigures`). New toolbar messages: the dialogs'
+  labels.
+- 9e77e19: Insert ▸ Pages: `insertCoverPage(design)` (three designs, built as Word's Cover Pages building
+  block: shapes, the title, subtitle, author and date as content controls, a page break),
+  `removeCoverPage`, `coverPageId` and `insertBlankPage` (Word's page break, empty paragraph, page break) in core; Cover Page and Blank Page in
+  React (`toolbarItems.coverPage`, `toolbarItems.blankPage`). New toolbar messages: the designs'
+  names and the menu's entries.
+- 42245fc: Insert ▸ Date & Time: Word's Date and Time dialog (`toolbarItems.dateTime`, `"dateTime"`): a language's formats, as a `DATE` field or as text. `formatDatePicture` takes a `locale` for month and day names. New toolbar messages: the dialog's labels and languages.
+- 0cd96bf: Insert ▸ Symbol: `insertSymbol(text, font?)` in core (a symbol in the font chosen, as Word writes
+  it), Word's keys for its special characters (em dash, nonbreaking hyphen and space, ©, ®, ™,
+  ellipsis), and `toolbarItems.symbol` in React: Word's recent symbols and its Symbol dialog
+  (`"symbol"`; subsets by font, Special Characters). New toolbar messages: the dialog's labels,
+  subsets and special characters' names.
+- 357aa28: The language at the caret by script (42.8): `languageAt` reads the language of the script of the
+  character at the caret (or of the selection's first letter), `w:eastAsia` for East Asian text,
+  `w:bidi` for complex script, else `w:val`, as Word's status bar and Language dialog show it. The
+  view's `lang` on a run wholly East Asian or complex script is that script's language.
+- d7ecc0c: A document's languages (schema 15, ADR-0021). Core: run marks `lang` (`value`, `eastAsia`,
+  `bidi`: Word's `w:lang` for Latin, East Asian and complex-script text) and `noProof` (do not
+  check spelling or grammar) in runs, paragraph marks, styles, levels and the defaults;
+  `RunFormat.lang` and `RunFormat.noProof` resolved from the defaults, the styles and the run. A
+  document that says schema 14 or less holding them is refused; one saved before has the
+  `w:lang` and `w:noProof` its kept XML says adopted, so export writes them as they were and
+  never twice. Ctrl+Space (`clearFormatting()`) now takes `noProof` off and keeps the language;
+  Clear All Formatting takes both off, as Word 16. `@folijs/docx` reads and writes `w:lang` and
+  `w:noProof`; Word's files now import as schema 15. View: each run and paragraph carries `lang`
+  (its Latin language, a BCP 47 tag; a paragraph its style's), and text not to be checked
+  `spellcheck="false"`, so screen readers read each part in its language and browsers that pick a
+  dictionary by `lang` check it in that one.
+- 1c4d077: Word's Layout dialog for a selected picture or text box (More Layout Options…, 33.4): Position
+  (alignment or absolute position and what it is from, move with text, allow overlap, layout in
+  table cell) and Text Wrapping (style, sides, distance from text), applied in one undo step by
+  core's new `setObjectFloat`.
+- 296ce70: Layout Options (33.4): core's `setObjectWrap`, `setObjectMovesWithText`, `setObjectPosition`
+  (Word's nine presets), `setObjectLayout` (the Layout dialog's values), `selectedObject`,
+  `objectWrap`, `objectPosition`, `objectMovesWithText` for pictures and text boxes; the view's
+  `objectPlacement` (`storyView.objectPlacement`) keeps an object where it is drawn when its
+  layout changes, and a selected text box is outlined. React: the Wrap Text and Position menus
+  (Layout ▸ Arrange, Picture Format ▸ Arrange) and `FoliLayoutOptions`, Word's button beside a
+  selected picture or text box (on by default in `FoliEditor`, `layoutOptions={false}` hides it).
+- ff57a9f: Line numbers: a section's `lineNumbers` drawn in the left margin of its pages (view, print,
+  `exportPdf`); a paragraph's `suppressLineNumbers` (schema 9) read and written, in
+  `setParagraphFlags` and the Paragraph dialog; `toolbarItems.lineNumbers` (Layout ▸ Line Numbers
+  and Word's Line Numbers dialog). New strings: "Line Numbers", "Line numbers", the menu's and the
+  dialog's, "Formatting exceptions", "Suppress line numbers".
+- 01d1aac: Mirrored margins (42.5): with `settings.mirrorMargins` on, an even page (by its number, as Word
+  decides it) has its left and right margins swapped, the gutter with them, in the editing view,
+  `renderDocument`, print and `exportPdf`; its header, footer, footnotes, line numbers and page
+  borders follow and its text keeps its width. With mirrored margins or even and odd headers the
+  pages keep their sides as Word's do: a section (next page ones too) restarting its numbers at
+  a number of the other kind than the pages reached gets a blank page first. `RulerGeometry.mirrored` tells the ruler, whose
+  margin handles then set the section's outside and inside margins. The toolbar's Layout ▸ Margins
+  has Word's Mirrored preset (inside 1.25", outside 1"; the other presets turn mirroring off, each
+  one undo step) and Page setup has Multiple pages (Normal, Mirror margins), its Left and Right
+  margins reading Inside and Outside when mirrored. New strings: "Mirrored", "Multiple pages",
+  "Mirror margins", "Inside margin", "Outside margin".
+- 991270c: The Outline view's Move Up and Move Down while tracking record a move, as Word does (42.9):
+  the text and paragraph marks at both ends carry one move name (a paragraph mark's
+  `revision.insertion.move` / `revision.deletion.move`), accepting or rejecting either end
+  resolves the whole move, and @folijs/docx writes it as `w:moveFrom`/`w:moveTo` with their
+  `w:moveFromRangeStart`/`End` and `w:moveToRangeStart`/`End`, reading a moved paragraph mark back
+  under its move.
+- 82dde28: Word's Outline view. Core: `outlineItems`, `outlineLevelAt`, and the commands
+  `changeOutlineLevel` (Promote, Demote: Heading 1 to 9 or the outline level), `demoteToBodyText`
+  and `moveOutlineItem` (a heading with what it holds), one undo step each; `"outline"` is one of
+  `viewLayout`'s values (a view asked for it draws the pages). React: `FoliOutline`, the body as a
+  tree with collapse, expand, Show Level, Promote, Demote, Move Up and Down and Word's Alt+Shift
+  keys; `FoliEditor` shows it in place of the pages in the outline layout. New messages:
+  `outlineMessages`. Read Mode no longer turns back to the caret after a change or Select All.
+- efe548d: Page decoration (schema 9): the page color (`settings.background`, Word's `w:background`) and a
+  section's page borders and line numbers (`pageBorders`, `lineNumbers`) in the model, read from
+  and written to `.docx` (unchanged parts byte for byte); the color and the borders drawn on the
+  pages, in print and in `exportPdf` (line numbers are not drawn yet).
+- e43ea23: Home ▸ Borders and Shading for paragraphs: `setParagraphBorder` (Word's menu presets),
+  `setParagraphBorders`, `setParagraphShading` and `paragraphBordersAt` in core, tracked as
+  paragraph formatting; `toolbarItems.borders` (the menu and Word's Borders and Shading dialog)
+  and `toolbarItems.shading` in Home's Paragraph group. New strings: "Borders", "Shading", the
+  menu's entries and the dialog's.
+- 24384ca: Word's Paragraph dialog: `toolbarItems.paragraphSettings` (the launcher of the Word ribbon's
+  Paragraph groups), Paragraph… in the right-click menu, and `openDialog("paragraph")` in core to
+  open it from code. Mixed values show blank and OK applies only what was changed, in one undo
+  step (`chainCommands`). New toolbar strings for the dialog (`toolbarMessages`).
+- 2e9a39d: Picture Format as Word's (33.6): Arrange (Position, Wrap Text, Bring Forward and Send Backward
+  with Word's entries, Align, rotate) and Size (Crop, Height and Width boxes, Size…), and a Shape
+  Format tab for a selected text box. Core's `setObjectOrder` (a float's `zOrder`, schema 10, written
+  as `relativeHeight`; floats drawn in that order) and `alignObject`.
+- 425ce04: Print preview (Word's Print pane): `FoliPrintPreview` shows the pages as they print, one at a
+  time, scaled to the pane (fields updated on a copy, tracked changes as the editor shows them),
+  beside Print and the page setup they print with; the printer, pages and copies are the
+  browser's dialog's. `StoryView.print()` (the view's `print()`: fields updated in one undo step,
+  then the browser's dialog) is what Print calls by default. New messages:
+  `printPreviewMessages`.
+- 8c2c325: `nextChange` / `previousChange` no longer stop for good at an inserted or deleted paragraph mark:
+  they go on to the change after it. New commands for Word's Review buttons: `acceptChangeAndNext`,
+  `rejectChangeAndNext` (resolve, then select the next change, in one undo step),
+  `nextChangeWrapping`, `previousChangeWrapping` (on from the first or last change past the end),
+  and the `revealSelection` meta they set.
+- ad79292: `view.rulerGeometry()` (and `editor.storyView.rulerGeometry`): where a ruler's parts are on the
+  screen for the caret, in client px at any zoom: its page and margins, its paragraph's indents
+  and tab stops, and the columns of the table it is in (`RulerGeometry`, in core).
+- a038f56: Word's View tab's Ruler: `toggleRuler`, `setRulerShown` and `rulerShown` in core (a setting, no
+  undo step), `toolbarItems.ruler` in the ribbon's View tab (kept on a comment-only toolbar), and
+  `FoliEditor` drawing both rulers while it is on (`ruler` turns it on at first, `ruler={false}`
+  never draws them).
+- 11a20ae: Saved state (39.3): core's `editor.dirty` (the document changed since it was made, set or last
+  marked saved: content, stories, comments, styles, settings, tracking's switch, hyphenation and
+  spelling included; not the view's layout, Focus, ruler or zoom) and `editor.markSaved(state?)`.
+  `FoliEditor`'s `onSaveRequest` answers Ctrl+S (Cmd+S) and marks the document saved after the
+  app's save (unless it answers false or rejects); `FoliBackstage`'s `onSave` does the same; the
+  status bar's `saved` shows "Saved" or "Unsaved changes" (on with `onSaveRequest`). `SaveResult`
+  types what a save answers. New status bar messages: "Saved", "Unsaved changes".
+- 5c65ab7: Schema 17 (42.3, ADR-0023): a paragraph's Don't hyphenate (`suppressAutoHyphens`,
+  `w:suppressAutoHyphens`), a run's raised or lowered position (the `position` mark, half-points,
+  `w:position`), the document's default tab stop (`settings.defaultTabStop`, `w:defaultTabStop`)
+  and mirrored margins (`settings.mirrorMargins`, `w:mirrorMargins`), read and written by
+  `@folijs/docx`; a document saved before has the two XML values its kept XML says adopted when
+  parsed. Core: `setParagraphFlags({ suppressAutoHyphens })`, `setRunPosition`, `runPositionAt`
+  (Ctrl+Space takes a position off), `setDefaultTabStop`, `defaultTabStop`, `setMirrorMargins`,
+  `mirrorMargins` (one undo step each, as in Word; Layout ▸ Hyphenation is now one undo step
+  too, as Word undoes it). The view does not hyphenate a Don't hyphenate
+  paragraph and draws a position raised or lowered, in the editor and `renderDocument`. The
+  Paragraph dialog's Line and Page Breaks tab has Don't hyphenate (new message "Don't
+  hyphenate"). Word's files now import as schema 17, which earlier releases do not read.
+- 1302172: Set Proofing Language (38.2). Core: `setLanguage(tag | null)` (the tag where Word writes it for
+  its script, `languageScript(tag)`; none where the styles give it), `languageAt(state)`,
+  `setNoProof(on)`, `noProofAt(state)`, and `openDialog("language")`. A `DATE` or `TIME` field
+  now names months and days in its own language when updated (its result's `lang`, unless
+  `UpdateFieldsOptions.locale` says), and `insertDate(picture, { locale })` marks the field as
+  in `locale` where its text shows another. React: Word's Language dialog (Review ▸ Language:
+  the language list, Do not check spelling or grammar; one undo step), the ribbon's Review ▸
+  Language group (`toolbarItems.language`), and `FoliStatusBar`'s selection language (its
+  `language` prop; a click asks the toolbar for the dialog). Insert ▸ Date & Time's language
+  box starts at the selection's language. New messages in `toolbarMessages`: "Set proofing
+  language", "Mark selected text as:", "Do not check spelling or grammar".
+- 27bd28e: Shape Format's gradients and shadows (42.12): a shape's outer shadow (`shadow`, schema 17,
+  adopted from what an earlier release kept), `setShapeLook` with `gradient` and `shadow`, and
+  `gradientVariation` for Word's light and dark variations. `@folijs/docx` reads and writes a
+  shape's own `a:outerShdw` (its other effects kept); `@folijs/view` draws it under the shape;
+  `@folijs/react` adds `toolbarItems.shapeGradient` (Shape Fill ▸ Gradient) and `shapeEffects`
+  (Shape Effects ▸ Shadow), and action menu headings. A style's shadow (`a:effectRef`) is read
+  and drawn too; Word's gallery gradients are `scaled` with the shape. A document is saved with
+  the schema its kept XML's adoptions need (9, 15, 17), so a value adopted from it and then taken
+  off (a run's position, Don't hyphenate, a language, Suppress line numbers) stays off.
+- 6d244b4: Word's Shape Format tab: fill, outline color and weight for a selected shape or text box, and a
+  shape's styles, dashes and arrows (a line's) (`setShapeLook` in core; `toolbarItems.shapeStyles`, `shapeFill`,
+  `shapeOutline`, `outlineWeight`, `outlineDashes`, `outlineArrows`). `@folijs/docx` writes a
+  shape's text color into its style.
+- 78a067b: A selected shape is moved by dragging, turned by its handle, adjusted by its yellow handles and
+  written in by typing on it; the arrow keys move any selected floating object. `moveObject`,
+  `NUDGE`, `setShapeAdjust` and `addShapeText` (core).
+- bc067cd: Insert ▸ Shapes: `insertShape` (core), drawing a shape by dragging on the page with Shift for its
+  proportions (`EditorView.drawShape`, `storyView.drawShape`), shapes selected and resized as
+  pictures are, `SHAPE_GALLERY` and `shapePreview` (view), and the ribbon's Shapes gallery
+  (`toolbarItems.shapes`).
+- 6e42cbc: Shapes in the model (schema 11, ADR-0017): a `shape` node, a floating anchor like a picture,
+  with DrawingML's geometry (a preset with its adjust values, or a custom geometry's paths), turn,
+  flips, fill or gradient, line with dashes and arrow ends, and text as a story of kind `textBox`.
+  `@folijs/docx` reads Word's shapes (a theme's style as plain colors) and writes them back:
+  unchanged byte for byte, a changed one into its own drawing, a new one as DrawingML. Layout
+  Options, Size and Arrange work on shapes. Documents with shapes need this release to be read.
+- 45ddc97: The keyboard shortcuts' help (39.2): `openDialog("shortcuts")` (core; Ctrl+/ in the base
+  keymap, F1 in `wordKeymap()`) asks the toolbar for a dialog listing every key the editor handles
+  by what it does, searchable by name or keys, its key names in the locale's words. Word's Help
+  tab in `wordRibbonTabs` with `toolbarItems.keyboardShortcuts` (Help ▸ Keyboard Shortcuts); the
+  `ToolbarDialogName` "shortcuts". New toolbar messages: the help's sections, actions and key
+  names, "Help", "Keyboard Shortcuts", in every shipped locale.
+- 2d77c89: Review ▸ Spelling (38.3): spelling marks on or off for the document. Core: `spellingShown(state)`
+  and `setSpellingShown(shown)`, the document's `settings.hideSpellingErrors` (schema 15; a step
+  other editors receive, kept out of undo). `@folijs/docx` reads and writes
+  `w:hideSpellingErrors`. View: the host's `spellcheck` is `false` while the document hides them,
+  its own otherwise. React: the ribbon's Review ▸ Proofing ▸ Spelling toggle
+  (`toolbarItems.spelling`). New message in `toolbarMessages`: "Check spelling as you type".
+- d824bad: Word's status bar: `FoliStatusBar` (page, word count and Word's count dialog, tracking, zoom) and
+  `FoliEditor`'s `statusBar`; `countWords` in core; `FieldPage.index`, a page's place among all.
+- 82d4b97: AutoFit, Distribute and sizing by dragging (36.4): core's `autoFitTable(mode)`,
+  `distributeColumns`, `distributeRows(heights)`, `setRowHeight` and `resizeTable`; the view drags a
+  row's bottom border and the table's corner handle (Word's), and `storyView.rowHeights(tablePos)`
+  measures the rows drawn. React: Table Layout ▸ Cell Size's AutoFit menu (AutoFit Contents,
+  AutoFit Window, Fixed Column Width), Distribute Rows and Distribute Columns. New messages: those
+  names.
+- eb551a8: Cell borders as Word's (36.5): core's `setCellBorders(preset, pen?)`, `cellsHaveBorder`,
+  `setCellBorder` (the Border Painter's), `DEFAULT_PEN`, `setTextDirection`/`textDirectionAt`, and
+  `setTableProperties`' `tableMargins`, `cellSpacing`, `autoResize` (Word's Table Options). The view
+  draws a cell's diagonal borders and paints edges with the Border Painter
+  (`storyView.paintBorders`). React: Table Design ▸ Borders (Line Style, Line Weight, Pen Color,
+  the Borders menu, Border Painter) and Table Layout ▸ Alignment (Text Direction, Cell Margins: the
+  Table Options dialog). New messages: those names and the menu's entries.
+- fc760e0: Word's Table Properties (36.3): core's `setTableProperties(change)` and `tablePropertiesAt(state)`
+  (the table's preferred width, alignment and indent; the selected rows' height, header and break;
+  the selected columns' width; the selected cells' width, vertical alignment, margins and
+  wrapping; one undo step). React: Table Layout ▸ Table ▸ Properties (`toolbarItems.tableProperties`,
+  the `"tableProperties"` dialog: Table, Row, Column and Cell tabs), also in the Table menu. Insert
+  Caption on selected cells now offers Table, above the table. New messages: the dialog's labels.
+- bf8ae2b: Table Design as Word's (36.2, ADR-0019, schema 13): Word's 105 table styles built in
+  (`setTableStyle("Grid Table 4 Accent 1")` adds it made for the document's theme;
+  `tableStyleGallery()` lists them), Table Style Options (`setTableStyleOptions`,
+  `tableStyleOptions`; a new table gets Word's), borders' `themeTint`/`themeShade` and shading's
+  `themeFillTint`/`themeFillShade` in the model (read and written by `@folijs/docx`), a new table
+  style exported with its conditional formats. React: Table Design's Table Styles gallery
+  (`toolbarItems.tableStyleGallery`, each style drawn on a sample) and the six Table Style Options
+  (`styleHeaderRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`, `bandedColumns`);
+  Repeat Header Rows moved to Table Layout ▸ Data. New messages: `Table Style Options`, `Header
+  Row`, `Total Row`, `Banded Rows`, `First Column`, `Last Column`, `Banded Columns`, `Repeat Header
+  Rows`, `Data`.
+  Reworded: `Header row` (the ribbon's Repeat as header row button) is now `Repeat Header Rows`.
+  `@folijs/docx` takes a document saved before schema 13 with the theme tints its elements kept,
+  so it is written as it was read.
+- 121745b: Word's Tabs dialog, from the Paragraph dialog's Tabs… or `openDialog("tabs")`: set a stop's
+  position, alignment and leader, clear one or all. Core adds `setTabStops({ set?, clear? })`. New
+  toolbar strings for the dialog (`toolbarMessages`).
+- 2701935: Text boxes are edited where they are drawn (33.3): a click puts the caret in a box, Escape
+  leaves it selected; find goes into boxes. `insertTextBox` and `selectedTextBox` in core,
+  `storyView.editTextBox`, and the toolbar's Text Box item (Insert ▸ Text). Copies of boxes paste
+  as boxes of their own; the word count with notes counts boxes as Word's option does.
+- a254f86: Text boxes in the model (schema 10, ADR-0016): a `textBox` node, a floating anchor like a
+  picture (size, position, wrapping, fill, line, insets), its text a story of kind `textBox`
+  that goes with it. `@folijs/docx` reads Word's DrawingML and VML text boxes and writes them
+  back: unchanged byte for byte, edited text into both copies, a changed box into its drawing in
+  place. A picture whose position or wrapping changed is now written into its own drawing too,
+  keeping its effects and ids. Documents with text boxes need this release to be read.
+- 2922452: Word's View tab: Views (Read Mode, Print Layout, Web Layout, Outline, Focus, Full Screen) and
+  Zoom (100%, One Page, Multiple Pages, Page Width) in `wordRibbonTabs`. Core: `focusModeOn` and
+  `setFocusMode`, `pagesSideBySide` and `setPagesSideBySide`, the editor's settings as its layout
+  is. React: `FoliToolbarProps.zoom` (the pages' zoom for the Zoom group; `FoliEditor` gives its
+  own); `FoliEditor` in Focus shows the document alone (Leave Focus, Escape); `FoliCanvas` draws
+  the pages side by side for Multiple Pages. New messages for the tab's items and "Leave Focus".
+  New style token: `--foli-file-background` (the File button and backstage).
+- 6945bc6: Word's Web Layout and Read Mode. Core: `viewLayout` and `setViewLayout` (`"print"`, `"web"`,
+  `"read"`), the editor's setting as the ruler's switch is (nothing to undo). View: the `layout`
+  option, set when the view is made: Web Layout draws the body in one flow as wide as the view
+  (no pages, headers, footers or notes); Read Mode is read-only, in columns as high as
+  `--foli-read-height`, turned a screen at a time by the arrows, Page Up, Page Down and Space;
+  `view.layout`. React: `FoliCanvas` follows the editor's layout (or its `layout` prop), making
+  another view on the same editor: the document, undo, the caret and the focus go on.
+
+### Patch Changes
+
+- 2e119e5: `format_text` and `format_paragraph` take the Font and Paragraph dialogs' options, each a tracked
+  formatting change (Word's `w:rPrChange`, `w:pPrChange`): underline styles, `script`,
+  `doubleStrike`, `caps`, `smallCaps`, `hidden`, `spacing`, `position`, `language`, `noProof`,
+  `case` (a tracked deletion and insertion) and `clear`; `indentLeft`, `indentRight`, `firstLine`,
+  `lineSpacing` exactly and at least, `keepWithNext`, `keepLines`, `widowControl`,
+  `pageBreakBefore`, `contextualSpacing`, `suppressLineNumbers`, `noHyphenation`, `outlineLevel`,
+  `tabs`, `borders` and `shading`. `read` with `formatting` shows them.
+- 1b13ebc: Headers, footers, notes and comments for an agent (43.6). `page_setup` (`pageSetup`) adds a
+  header or footer where a section shows none (`header`, `footer` with `variant`), makes a
+  section's its own (`linked: false`), and turns on a different first page as a tracked change
+  (`differentFirstPage`); linking to the previous section, different odd and even pages, note
+  options (`notes`) and `convertNotes` are untracked, behind `untracked` / `--untracked`. `read`
+  with `notes` reads the footnotes' and endnotes' text, with handles `n1`… the text tools edit as
+  tracked changes; `replace_text` with `find: ""` fills an empty paragraph. `comment` takes an
+  `action`: `list` (threads, authors, dates, resolved), `reply`, `edit`, `resolve`, `reopen`,
+  `delete`; another author's comment is edited or deleted only by a session that reviews changes
+  (`--review`). The session's `comments`, `replyToComment`, `editComment`, `resolveComment` and
+  `deleteComment`, also in code mode. `@folijs/docx` writes `w:titlePg w:val="0"` in a tracked
+  page setup that turned a different first page on, as Word does, so rejecting it turns it off. It also writes them off in a change
+  read from a file. `@folijs/core`: a later page setup change on a section already changed keeps
+  the setup first recorded under the latest author, as Word does.
+- 78031d1: Word's equations (OMML) are drawn as MathML by the browser: on the editing pages, in
+  `renderDocument`'s pages, in print and in `exportPdf`, a display equation centered on its own
+  line; a press beside one puts the caret before or after it. Find sees an equation's characters.
+- `setShapeAdjust` refuses an adjust value the shape's preset does not have, and writes the
+  preset's other values at their defaults (`PRESET_ADJUSTS`, `shapeAdjustNames`): Word could not
+  open a shape that named an unknown value, or gave one of a preset's several and not the others.
+- 7ad9aaf: Theme colors with a shade (`a:shade`, and `a:tint` likewise) are read as Word draws them, in
+  linear light; new shapes' lines and the shape styles' are shaded so too.
+- 68e5205: Insert ▸ Table: Word's grid picker (ten columns by eight rows of squares, those up to the
+  pointer or the focus lit, the size shown above them) before Insert table… in the Table menu; a
+  press inserts that table, one undo step. New messages: `Insert Table`, `{columns}x{rows} Table`.
+  Core's `insertPageBreak` and `insertColumnBreak` no longer apply in a table's cell, where Foli's
+  model holds none (the document then failed `parseDocument`); the toolbar's Page break is disabled
+  there, and the agent's `insert` of a page break in a cell is refused with where one goes.
+- d80857e: A table inserted in a document without Word's Normal Table style (as `createDocument()`'s) has
+  Word's cell margins, 0.19 cm left and right, in Foli and in Word (42.17): adding a gallery table
+  style such as Table Grid also adds Word's Normal Table and bases the style on it, in the same
+  undo step. Table Properties' Cell Margins show the margins the table is drawn with (none is 0),
+  no longer 0.19 cm for a table drawn without any.
+
 ## 1.10.0
 
 ### Minor Changes
