@@ -9,52 +9,52 @@ leaves `main` green with a working playground.
 **Update this table in the same PR that starts, advances or finishes a phase.** It is the only
 place that says what is in progress; check it before starting work.
 
-| Phase                         | Status                   | Branch                    | Notes                                                                                                                                                                                         |
-| ----------------------------- | ------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 Foundation                  | ✅ Done                  | —                         |                                                                                                                                                                                               |
-| 1 Architecture spike          | ✅ Done (G1 provisional) | —                         | Merged in #1; ADR-0003 accepted provisionally; IME, dead-key and screen-reader checks open                                                                                                    |
-| 2 Document model              | ✅ Done                  | —                         | Merged in #2                                                                                                                                                                                  |
-| 3 Transactions & history      | ✅ Done                  | —                         | Merged in #4; gate G2 passed                                                                                                                                                                  |
-| 4 Editor view                 | ✅ Done (G3 provisional) | —                         | Merged in #8–#13; manual checks (4.6) deferred, open risks in ADR-0003                                                                                                                        |
-| 5 Native pagination           | ✅ Done (G4 provisional) | —                         | Merged in #15–#22; page-break manual checks open, risks in ADR-0003                                                                                                                           |
-| 6 React API & 0.1.0           | ✅ Done                  | —                         | Merged in #23–#31; 0.1.0 on npm; manual checks shipped as known risks (ADR-0003)                                                                                                              |
-| 7 Rich content                | ✅ Done                  | —                         | Merged in #33–#41; 0.2.0 on npm; list-document benchmark misses accepted (known limit)                                                                                                        |
-| 8 Word model & DOCX           | ✅ Done                  | —                         | Merged in #44–#61; 0.3.0 on npm (`@folijs/docx` first released); gate G5 passed                                                                                                               |
-| 9 Review                      | ✅ Done                  | —                         | Merged in #63–#72; 0.4.0 on npm                                                                                                                                                               |
-| 10 Tables & images            | ✅ Done                  | —                         | Merged in #73–#97 (#90, the landing page, went to main); 0.5.0 on npm; two misses accepted                                                                                                    |
-| 11 Sections & templates       | ✅ Done                  | —                         | Merged in #100–#118 (#106, #107, #110, #112 and #113, the site, went to main); 0.6.0 on npm; misses accepted                                                                                  |
-| 12 Ecosystem & 1.0            | ✅ Done                  | —                         | Merged in #120–#133; 1.0.0 on npm (2026-11-20); Phase 5 speed misses and manual checks accepted as 1.0 risks                                                                                  |
-| 13 Agent library              | ✅ Done                  | —                         | Merged in #138–#146; `@folijs/agent` 0.1.0 on npm (2026-11-21)                                                                                                                                |
-| 14 MCP server                 | ✅ Done                  | —                         | Merged in #148–#162; `@folijs/mcp` 0.1.0 on npm (2026-11-21); a model in a client of its own is not tried (see 14.8)                                                                          |
-| 15 Toolbar                    | ✅ Done                  | —                         | Merged in #149–#160; 1.1.0 on npm (2026-11-21); the release's bench ran on a busy machine (see #160)                                                                                          |
-| 16 Code mode                  | ✅ Done                  | —                         | Merged in #164–#176; `@folijs/mcp` 0.2.0 and `@folijs/agent` 0.2.0 on npm (2026-11-21), `run` behind `--code`; four security reviews; not tried in a client of its own                        |
-| 17 Toolbar for developers     | ✅ Done                  | —                         | Merged in #167–#173; 1.2.0 on npm (2026-11-21), released with Phase 16 (#176)                                                                                                                 |
-| 18 Hint                       | ✅ Done                  | —                         | Merged in #180–#184; 1.3.0 and `@folijs/agent` 0.3.0 on npm (2026-11-22)                                                                                                                      |
-| 19 Editing gaps               | ✅ Done                  | —                         | Merged in #187–#202; 1.4.0 (schema 6), `@folijs/agent` 0.3.1 and `@folijs/mcp` 0.2.2 on npm (2026-11-22); text boxes in find and crop handles left for later; Android and touch emulated only |
-| 20 Corpus run                 | ✅ Done                  | —                         | Merged in #206–#222; its five `@folijs/docx` fixes ship with Phase 21's release (owner, 2026-11-23)                                                                                           |
-| 21 Hardening                  | ✅ Done                  | —                         | Merged in #220–#237; 1.5.0, `@folijs/agent` 0.3.2 and `@folijs/mcp` 0.2.3 on npm (2026-11-23), with Phase 20's docx fixes; two limits await the owner's word (21.13)                          |
-| 22 Collaboration              | ✅ Done                  | —                         | Merged in #238–#251; released as 1.6.0 (#252; `@folijs/collab` 0.1.0, `@folijs/agent` 0.3.3, `@folijs/mcp` 0.2.4); a rare divergence a heavier property run found is a known limit            |
-| 23 Agent editing parity       | ✅ Done                  | —                         | Merged in #253–#268; 1.7.0 (schema 8), `@folijs/agent` 0.4.0 and `@folijs/mcp` 0.3.0 on npm (2026-11-24)                                                                                      |
-| 24 Collab integration         | ✅ Done                  | —                         | Merged in #270–#276; 1.8.0 and `@folijs/collab` 0.2.0 on npm (2026-11-25), then 1.8.1 and collab 0.2.1 with the mark fix (#278)                                                               |
-| 25 Word ribbon                | ✅ Done                  | —                         | Merged in #282–#289; 1.9.0, `@folijs/agent` 0.4.3, `@folijs/mcp` 0.3.3 and `@folijs/collab` 0.2.2 on npm (2026-11-25)                                                                         |
-| 26 Comment-only mode          | ✅ Done                  | —                         | Merged in #290; released in 1.10.0, `@folijs/collab` 0.3.0 (2026-11-25)                                                                                                                       |
-| 27 Comment history & mentions | ✅ Done                  | —                         | Merged in #293; released in 1.10.0 (2026-11-25)                                                                                                                                               |
-| 28 Strict & mc roots          | In review                | `phase-28/strict-mc-root` | 28.1–28.5 merged (#299, #303–#306); 28.6 docs and changeset in review; the release waits for the owner                                                                                        |
-| 29 Word look & commands       | In review                | `phase-29/word-look`      | 29.1–29.11 merged (#309–#319); 29.12 docs in review; the release waits for the owner                                                                                                          |
-| 30 Font & Paragraph dialogs   | In review                | `phase-30/dialogs`        | 30.1–30.7 merged (#322–#328); bench clean (Chromium); the release waits for the owner, with 29                                                                                                |
-| 31 Ruler                      | In review                | `phase-31/ruler`          | 31.1–31.6 merged (#330–#335); bench as before the phase (Chromium, busy machine); the release waits for the owner                                                                             |
-| 32 Page decoration            | In review                | `phase-32/design`         | 32.1–32.6 merged (#337–#342); bench as before the phase (Chromium, busy machine); the release waits for the owner                                                                             |
-| 33 Text boxes & layout        | In review                | `phase-33/textboxes`      | 33.1–33.6 merged (#343–#349); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
-| 34 Shapes                     | In review                | `phase-34/shapes`         | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine                                                                                  |
-| 35 Insert extras              | In review                | `phase-35/insert-extras`  | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine                                                                                       |
-| 36 Tables as Word's           | In review                | `phase-36/tables`         | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 37 File tab & views           | In review                | `phase-37/file-tab`       | 37.1–37.6 merged (#373–#378, close); bench as before the phase but `exportPdf` (busy machine)                                                                                                 |
-| 38 Proofing & AutoFormat      | In review                | `phase-38/proofing`       | 38.1–38.6 merged (#380–#385, close); bench as before the phase (A/B with 37, busy machine)                                                                                                    |
-| 39 App shell                  | In review                | `phase-39/app-shell`      | 39.1–39.6 merged (#387–#392, close); bench as before the phase (A/B with 38, busy machine)                                                                                                    |
-| 40 Charts & SmartArt          | In review                | `phase-40/charts`         | 40.1–40.4 merged (#394–#397, close); bench as before the phase but exportPdf +5–11% (A/B with 39, busy machine)                                                                               |
-| 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
-| 42 Gaps of 29–40              | In review                | `phase-42/close`          | 42.1–42.15, 42.17, 42.18 merged (#399–#413, #415, #418, close); full e2e and bench recorded at release (Stage 3)                                                                              |
-| 43 Agent and MCP parity       | In review                | `phase-43/close`          | 43.1–43.8 merged (#414, #416, #417, #419–#422, #424, close); full e2e and bench recorded at release (Stage 3)                                                                                 |
+| Phase                         | Status                   | Branch | Notes                                                                                                                                                                                                                |
+| ----------------------------- | ------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Foundation                  | ✅ Done                  | —      |                                                                                                                                                                                                                      |
+| 1 Architecture spike          | ✅ Done (G1 provisional) | —      | Merged in #1; ADR-0003 accepted provisionally; IME, dead-key and screen-reader checks open                                                                                                                           |
+| 2 Document model              | ✅ Done                  | —      | Merged in #2                                                                                                                                                                                                         |
+| 3 Transactions & history      | ✅ Done                  | —      | Merged in #4; gate G2 passed                                                                                                                                                                                         |
+| 4 Editor view                 | ✅ Done (G3 provisional) | —      | Merged in #8–#13; manual checks (4.6) deferred, open risks in ADR-0003                                                                                                                                               |
+| 5 Native pagination           | ✅ Done (G4 provisional) | —      | Merged in #15–#22; page-break manual checks open, risks in ADR-0003                                                                                                                                                  |
+| 6 React API & 0.1.0           | ✅ Done                  | —      | Merged in #23–#31; 0.1.0 on npm; manual checks shipped as known risks (ADR-0003)                                                                                                                                     |
+| 7 Rich content                | ✅ Done                  | —      | Merged in #33–#41; 0.2.0 on npm; list-document benchmark misses accepted (known limit)                                                                                                                               |
+| 8 Word model & DOCX           | ✅ Done                  | —      | Merged in #44–#61; 0.3.0 on npm (`@folijs/docx` first released); gate G5 passed                                                                                                                                      |
+| 9 Review                      | ✅ Done                  | —      | Merged in #63–#72; 0.4.0 on npm                                                                                                                                                                                      |
+| 10 Tables & images            | ✅ Done                  | —      | Merged in #73–#97 (#90, the landing page, went to main); 0.5.0 on npm; two misses accepted                                                                                                                           |
+| 11 Sections & templates       | ✅ Done                  | —      | Merged in #100–#118 (#106, #107, #110, #112 and #113, the site, went to main); 0.6.0 on npm; misses accepted                                                                                                         |
+| 12 Ecosystem & 1.0            | ✅ Done                  | —      | Merged in #120–#133; 1.0.0 on npm (2026-11-20); Phase 5 speed misses and manual checks accepted as 1.0 risks                                                                                                         |
+| 13 Agent library              | ✅ Done                  | —      | Merged in #138–#146; `@folijs/agent` 0.1.0 on npm (2026-11-21)                                                                                                                                                       |
+| 14 MCP server                 | ✅ Done                  | —      | Merged in #148–#162; `@folijs/mcp` 0.1.0 on npm (2026-11-21); a model in a client of its own is not tried (see 14.8)                                                                                                 |
+| 15 Toolbar                    | ✅ Done                  | —      | Merged in #149–#160; 1.1.0 on npm (2026-11-21); the release's bench ran on a busy machine (see #160)                                                                                                                 |
+| 16 Code mode                  | ✅ Done                  | —      | Merged in #164–#176; `@folijs/mcp` 0.2.0 and `@folijs/agent` 0.2.0 on npm (2026-11-21), `run` behind `--code`; four security reviews; not tried in a client of its own                                               |
+| 17 Toolbar for developers     | ✅ Done                  | —      | Merged in #167–#173; 1.2.0 on npm (2026-11-21), released with Phase 16 (#176)                                                                                                                                        |
+| 18 Hint                       | ✅ Done                  | —      | Merged in #180–#184; 1.3.0 and `@folijs/agent` 0.3.0 on npm (2026-11-22)                                                                                                                                             |
+| 19 Editing gaps               | ✅ Done                  | —      | Merged in #187–#202; 1.4.0 (schema 6), `@folijs/agent` 0.3.1 and `@folijs/mcp` 0.2.2 on npm (2026-11-22); text boxes in find and crop handles left for later; Android and touch emulated only                        |
+| 20 Corpus run                 | ✅ Done                  | —      | Merged in #206–#222; its five `@folijs/docx` fixes ship with Phase 21's release (owner, 2026-11-23)                                                                                                                  |
+| 21 Hardening                  | ✅ Done                  | —      | Merged in #220–#237; 1.5.0, `@folijs/agent` 0.3.2 and `@folijs/mcp` 0.2.3 on npm (2026-11-23), with Phase 20's docx fixes; two limits await the owner's word (21.13)                                                 |
+| 22 Collaboration              | ✅ Done                  | —      | Merged in #238–#251; released as 1.6.0 (#252; `@folijs/collab` 0.1.0, `@folijs/agent` 0.3.3, `@folijs/mcp` 0.2.4); a rare divergence a heavier property run found is a known limit                                   |
+| 23 Agent editing parity       | ✅ Done                  | —      | Merged in #253–#268; 1.7.0 (schema 8), `@folijs/agent` 0.4.0 and `@folijs/mcp` 0.3.0 on npm (2026-11-24)                                                                                                             |
+| 24 Collab integration         | ✅ Done                  | —      | Merged in #270–#276; 1.8.0 and `@folijs/collab` 0.2.0 on npm (2026-11-25), then 1.8.1 and collab 0.2.1 with the mark fix (#278)                                                                                      |
+| 25 Word ribbon                | ✅ Done                  | —      | Merged in #282–#289; 1.9.0, `@folijs/agent` 0.4.3, `@folijs/mcp` 0.3.3 and `@folijs/collab` 0.2.2 on npm (2026-11-25)                                                                                                |
+| 26 Comment-only mode          | ✅ Done                  | —      | Merged in #290; released in 1.10.0, `@folijs/collab` 0.3.0 (2026-11-25)                                                                                                                                              |
+| 27 Comment history & mentions | ✅ Done                  | —      | Merged in #293; released in 1.10.0 (2026-11-25)                                                                                                                                                                      |
+| 28 Strict & mc roots          | ✅ Done                  | —      | 28.1–28.5 merged (#299, #303–#306); 28.6 docs and changesets; released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                    |
+| 29 Word look & commands       | ✅ Done                  | —      | 29.1–29.11 merged (#309–#319); 29.12 docs; released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                                       |
+| 30 Font & Paragraph dialogs   | ✅ Done                  | —      | 30.1–30.7 merged (#322–#328); bench clean (Chromium); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                            |
+| 31 Ruler                      | ✅ Done                  | —      | 31.1–31.6 merged (#330–#335); bench as before the phase (Chromium, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                |
+| 32 Page decoration            | ✅ Done                  | —      | 32.1–32.6 merged (#337–#342); bench as before the phase (Chromium, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                |
+| 33 Text boxes & layout        | ✅ Done                  | —      | 33.1–33.6 merged (#343–#349); bench as before the phase but `exportPdf` (one more corpus file), busy machine; released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)    |
+| 34 Shapes                     | ✅ Done                  | —      | 34.1–34.6 merged (#351–#356); bench as before the phase but `exportPdf` (one more corpus file), busy machine; released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)    |
+| 35 Insert extras              | ✅ Done                  | —      | 35.1–35.6 merged (#360–#365); bench as before the phase but `exportPdf` (13 corpus files), busy machine; released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)         |
+| 36 Tables as Word's           | ✅ Done                  | —      | 36.1–36.6 merged (#367–#371, close); bench as before the phase but `exportPdf` (busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                   |
+| 37 File tab & views           | ✅ Done                  | —      | 37.1–37.6 merged (#373–#378, close); bench as before the phase but `exportPdf` (busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                   |
+| 38 Proofing & AutoFormat      | ✅ Done                  | —      | 38.1–38.6 merged (#380–#385, close); bench as before the phase (A/B with 37, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                      |
+| 39 App shell                  | ✅ Done                  | —      | 39.1–39.6 merged (#387–#392, close); bench as before the phase (A/B with 38, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                      |
+| 40 Charts & SmartArt          | ✅ Done                  | —      | 40.1–40.4 merged (#394–#397, close); bench as before the phase but exportPdf +5–11% (A/B with 39, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01) |
+| 41 Extension gallery          | Ready                    | —      | Planned 2026-11-26, nothing built                                                                                                                                                                                    |
+| 42 Gaps of 29–40              | ✅ Done                  | —      | 42.1–42.15, 42.17, 42.18 merged (#399–#413, #415, #418, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                  |
+| 43 Agent and MCP parity       | ✅ Done                  | —      | 43.1–43.8 merged (#414, #416, #417, #419–#422, #424, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                     |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
@@ -3996,7 +3996,7 @@ agent's review.
   1 with a picture's duplicate ids renumbered: nothing of this phase's to fix. Two files that do not
   go through Phase 28's code differ since Phase 20 (`tdf124670`, `Comment040`): to the backlog.
   The renderer: 3 352 files, 6 106 pages, no error, the same 10 overflowing pages.)
-- [ ] 28.6 Docs (limitations.md, the docx README, `docs/testing/corpus.md`), changesets; the
+- [x] 28.6 Docs (limitations.md, the docx README, `docs/testing/corpus.md`), changesets; the
   release published with the owner's approval (the Release workflow).
 
 ### Acceptance
@@ -4197,7 +4197,7 @@ and a floating picture toolbar (Picture Format has its commands). They are plann
   status bar) in three engines; the playground has the parts but not `wordKeymap()` (its specs
   drive Shift+F3 as find's), and no screenshots were added (axe and the e2e cover the themes).
   The gallery's tiles keep the page's colors in dark.
-- [ ] 29.12 Docs and release: api.md, keyboard.md, theming.md, styling.md, limitations.md,
+- [x] 29.12 Docs and release: api.md, keyboard.md, theming.md, styling.md, limitations.md,
   architecture.md, the React README; changesets; bench (zoom and ¶ marks must not slow typing
   past 1.10); published with the owner's approval.
   Done so far: api.md, keyboard.md, styling.md, theming.md, limitations.md ("Word's look and
@@ -5766,10 +5766,10 @@ phase adds, adopted from a ≤16 document's kept XML as Phases 32, 36 and 38 did
   Python script (`zipfile`'s `writestr` reusing the reader's `ZipInfo` objects, which rewrites
   the entries over each other), not from Foli's file: withdrawn. Foli's writer is valid; the
   guard test is kept.
-- [ ] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
+- [x] 42.16 Close: docs, full e2e in three engines, `pnpm bench --engines chromium` on as quiet
   a machine as can be had (the rerun owed since Phase 33), recorded as it comes. · S
-  Ticks at release: the docs are done (limitations.md, architecture.md's Phase 42, this
-  close); the full e2e and the bench are run and recorded at release (Stage 3).
+  Built: the docs (limitations.md, architecture.md's Phase 42, this close); the full e2e and
+  the bench at release, recorded below the close.
 
 ### Stays a limitation
 
@@ -5811,7 +5811,7 @@ Kept in `limitations.md`, each with why it is not done now:
   step, has its strings in all six locales, and passes axe where it shows.
 - `pdf.spec.ts` passes; `pnpm check` green; the full e2e run in three engines recorded.
 
-Closed 2026-11-30 (in review): 42.1–42.15, 42.17 and 42.18 merged (#399–#413, #415, #418),
+Closed 2026-11-30: 42.1–42.15, 42.17 and 42.18 merged (#399–#413, #415, #418),
 built in parallel worktrees (each its own e2e ports), each reviewed by a subagent and fixed
 before merging (42.2's review found the try page printing its bars, a clipped window and its
 canvas padding; 42.3's the settings commands not one undo step each as in Word 16, a raised
@@ -5835,7 +5835,25 @@ The close (42.16) found `try.spec.ts`'s Views and Zoom test (some 45 steps and a
 editor) at 20 s of its 30 s alone in Firefox and 27 s in WebKit six at once, so a full run's
 load timed it out on whichever step it reached (Read Mode's click: the button is stable in every
 frame, checked in three engines); marked slow, as its axe sibling, it passes 12 of 12 at eight
-workers. The full e2e run and `pnpm bench --engines chromium` are recorded at release (Stage 3).
+workers.
+
+Release (2026-12-01): full e2e on `main` after #424 (three engines, `pnpm test:e2e`): 1584
+passed, 112 skipped, 8 failed. Two were tests still expecting behaviour a Phase 42 PR had
+rightly changed, fixed in #426: `word-input.spec` T3 (a list number's tab is text since 42.4)
+and the WebKit ruler drag at 200% (since 42.17 an inserted table has Word's cell margins, and
+WebKit's automatic table layout then draws a column up to 13 twips off its grid; the handle is
+on the drawn border; recorded in limitations.md). The other six passed when run again alone
+(Read Mode in Chromium, a caret edge test in Firefox, equations and Picture Format in WebKit:
+load). `pnpm check` on `main` after #426 (d4ed323e): green, 240 files, 3139 tests, mcp e2e.
+`pnpm bench --engines chromium` (2026-12-01, quieter machine, no other work running): every
+metric within its range (layout 15 to 20% faster than the baseline, typing and Enter within a
+few percent) but `exportPdf` of the corpus, 1254 ms against a 675 ms baseline recorded when the
+corpus had 10 files (it has 14, with charts and SmartArt drawn since Phase 40). Against Phase 40's
+`main` (a3065f6, a temporary worktree, removed), alternating, five rounds on the same page:
+Phase 42 and 43's `exportPdf` is 8 to 11% slower (tab stops laid out, inline objects settled,
+shadows drawn); both trees also got slower each round on one reused page (1468 to 2338 ms), an
+older effect worth a look. Baseline not changed. Released as 1.11.0, `@folijs/agent` 0.5.0,
+`@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1.
 Not done: what "Stays a limitation" lists (all in limitations.md, with a vertical cell's text
 longer than a page, Word's Reject All keeping an inserted control, added built-in styles without
 `w:uiPriority`); the ruler's default stop marks.
@@ -6091,7 +6109,7 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   table), `api.md`, `limitations.md`. `mcp:e2e` has a scenario for each tool Phase 43 added or
   grew (`page_setup`, `insert`'s kinds, `object`, `edit_table`'s layout, comments and notes,
   `move_block`, `replace_text` `everywhere`, `save` `format`, `compare`). The full e2e run and
-  the bench are recorded at release.
+  the bench: Phase 42's release paragraph.
 
 ### Acceptance
 
@@ -6105,7 +6123,7 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
 - The tool lists (`tools.test.ts`, `code.test.ts`, `mcp-roundtrip.mjs`) and the descriptions'
   cost (ADR-0013) updated with each task; `pnpm check` green.
 
-Closed 2026-12-01 (in review): 43.1–43.8 merged (#414, #416, #417, #419–#422, #424), built in
+Closed 2026-12-01: 43.1–43.8 merged (#414, #416, #417, #419–#422, #424), built in
 parallel worktrees, each reviewed by a subagent and fixed before merging (43.2's review found
 more than 64 tab stops changing some paragraphs before the refusal; 43.3's a tracked page setup
 whose `w:sectPrChange` did not write off what it turned on, so Word's Reject All left a
@@ -6127,8 +6145,9 @@ is tracked as Word reads it back, but what ADR-0024 names, refused by default an
 untracked with `--untracked`; equations, boxes, shapes, captions, fields and tables of contents
 are tracked insertions, while cover pages and content controls stay behind `--untracked` (Word
 records a control's own insertion with markers Foli does not write yet, ADR-0024 point 4); the
-lists and costs are updated and `pnpm check` is green. The full e2e run and `pnpm bench` are
-recorded at release (Stage 3).
+lists and costs are updated and `pnpm check` is green. The full e2e run and `pnpm bench`: in
+Phase 42's release paragraph (one run for both). Released as `@folijs/agent` 0.5.0 and
+`@folijs/mcp` 0.4.0, with 1.11.0.
 Not done: `object` `math`, objects in headers and footers, arrows and Shape Styles presets,
 a picture content control, the tracked forms of what Word records as `w:tblGridChange` and
 `w:customXmlInsRange` (all in limitations.md); a fresh model has not yet run every tool.

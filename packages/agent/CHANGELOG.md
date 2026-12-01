@@ -1,5 +1,147 @@
 # @folijs/agent
 
+## 0.5.0
+
+### Minor Changes
+
+- 471e4f1: Table Design and Layout (43.5): `session.setTableProperties(handle, format, { row?, column? })` sets a table's width, alignment, indent, cell spacing, default cell margins, AutoFit's resize and Table Style Options, its rows' height and breaking and its cells' width, vertical alignment, margins, wrapping and text direction; `session.setCellBorders` draws cells' borders; both tracked as Word tracks them (`w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`). `insertColumns`, `deleteColumns`, `mergeCells`, `splitCell`, `setColumnWidth` and `autoFitTable` (Distribute Columns its `distribute` mode), which Word cannot track, are refused unless the session is `untracked`, then made and listed in `Changed.untracked`. The `edit_table` tool's `properties`, `borders`, `insert_columns`, `delete_columns`, `merge_cells`, `split_cell`, `column_width` and `autofit` actions, and code mode's methods.
+- 2e119e5: `format_text` and `format_paragraph` take the Font and Paragraph dialogs' options, each a tracked
+  formatting change (Word's `w:rPrChange`, `w:pPrChange`): underline styles, `script`,
+  `doubleStrike`, `caps`, `smallCaps`, `hidden`, `spacing`, `position`, `language`, `noProof`,
+  `case` (a tracked deletion and insertion) and `clear`; `indentLeft`, `indentRight`, `firstLine`,
+  `lineSpacing` exactly and at least, `keepWithNext`, `keepLines`, `widowControl`,
+  `pageBreakBefore`, `contextualSpacing`, `suppressLineNumbers`, `noHyphenation`, `outlineLevel`,
+  `tabs`, `borders` and `shading`. `read` with `formatting` shows them.
+- d6f6577: `insert` takes page numbers, date fields, tables of contents, captions, tables of figures,
+  cross-references, column breaks, blank pages, text boxes, shapes and equations (their linear
+  form), each a tracked insertion Word rejects; bookmarks, content controls and cover pages, and
+  `fill_control`'s `addItem` and `properties`, untracked with `--untracked`. Core reads an
+  equation's linear form with no DOM (`unicodeMathToOmml`, `LinearFormError`, re-exported by the
+  view) and inserts an equation while tracking; `@folijs/docx` writes a tracked equation as Word
+  does (its runs and structures marked) and reads Word's back as one change; the view shows a tracked
+  equation as a change, and editing an equation while tracking is recorded.
+- 1df4638: `move_block` (`session.moveBlock`) moves a block, or a heading with what is under it, before or
+  after another block as a tracked move (Word's `w:moveFrom`, `w:moveTo`), through core's new
+  `moveBlocks(from, to, at)`. `replace_text` takes `everywhere` (`replaceText(null, …)`: Word's
+  Replace All over the body, headers, footers and notes), `matchCase` and `wholeWord`. The MCP
+  server's `compare` compares two .docx files as Word's Compare, opening the result as a new
+  document, and `save` takes `format` (`html`, `markdown`, `text`) for a copy beside the original.
+  Fixes two files Word called damaged: a tracked move of a paragraph holding a footnote's or
+  endnote's reference (now refused while tracking, the Outline view's Move Up and Down too), and a
+  comparison whose deleted text referred to a note the revised document also has (it gets a copy). While tracking, a comment in moved text is anchored at both ends, the old end's a copy, as Word writes a move; core's `moveBlocksPlan` says why a move is refused, and the Outline view's Move Up and Down say it for a note.
+- 74b3432: `read` names each picture, text box, shape, chart, SmartArt graphic and equation of the body
+  with a handle (`[picture o1: Logo]`, `[text box o2]`), and reads a text box's or shape's text
+  after the body (its blocks `t1`…, edited by the text tools, tracked). The new `object` tool
+  (`session.object`, code mode's `doc.object`) says what an object is, deletes it or changes a
+  picture as tracked changes, and, only with `untracked` (`--untracked`), sets what Word cannot
+  track: alt text, size, crop, rotation, wrapping, position, moving with text, distance from text,
+  order, alignment, a shape's or text box's fill and outline, a shape's gradient, shadow, adjust
+  values and new text. Several tools' descriptions are shorter.
+- c35986e: Page setup and untracked edits (43.3, ADR-0024): `session.pageSetup(handle | null, setup)` and the `page_setup` tool set a section's margins, orientation, size, columns, start, line numbers and page borders, or every section's, as one tracked `w:sectPrChange`, and remove a section break as a tracked deletion. The document's settings Word cannot track (mirrored margins, hyphenation, default tab stops, page color, watermark, properties) are refused unless the session is opened with `untracked: true`; then each is made with tracking off for its one transaction and listed in `Changed.untracked` and the answer. `toolsFor` takes `untracked`, and `edit_table`'s refusal of column edits names the option.
+- 1b13ebc: Headers, footers, notes and comments for an agent (43.6). `page_setup` (`pageSetup`) adds a
+  header or footer where a section shows none (`header`, `footer` with `variant`), makes a
+  section's its own (`linked: false`), and turns on a different first page as a tracked change
+  (`differentFirstPage`); linking to the previous section, different odd and even pages, note
+  options (`notes`) and `convertNotes` are untracked, behind `untracked` / `--untracked`. `read`
+  with `notes` reads the footnotes' and endnotes' text, with handles `n1`… the text tools edit as
+  tracked changes; `replace_text` with `find: ""` fills an empty paragraph. `comment` takes an
+  `action`: `list` (threads, authors, dates, resolved), `reply`, `edit`, `resolve`, `reopen`,
+  `delete`; another author's comment is edited or deleted only by a session that reviews changes
+  (`--review`). The session's `comments`, `replyToComment`, `editComment`, `resolveComment` and
+  `deleteComment`, also in code mode. `@folijs/docx` writes `w:titlePg w:val="0"` in a tracked
+  page setup that turned a different first page on, as Word does, so rejecting it turns it off. It also writes them off in a change
+  read from a file. `@folijs/core`: a later page setup change on a section already changed keeps
+  the setup first recorded under the latest author, as Word does.
+- ff283c4: Charts and SmartArt are read (40.1, ADR-0022, schema 16): a `graphic` node, placed as a picture
+  is (inline or floating, alt text, title), read-only. `@folijs/docx` reads a chart's cached values
+  from its chart part (type, grouping, title, legend, categories, series, axes, data labels, colors
+  and fonts from the theme) and SmartArt's cached drawing (`dsp:drawing`: its shapes and their
+  text), and writes the drawing back as it was read, with only its frame, alt text and title
+  changed; the chart and diagram parts are never touched, so a graphic is exported with its
+  original package only (a copy of one is refused until 40.4 gives it parts of its own: Word does
+  not open two drawings of one chart). Until 40.2 and 40.3 draw them, the view draws each as a placeholder of its
+  size (its box, border and a chart's title), `role="img"` named by its alt text or title. The agent
+  reads one as `[chart: …]` or `[SmartArt: …]`. A document holding one needs schema 16.
+
+### Patch Changes
+
+- 3bf9f5d: The tools' words cost a model less (43.9): about 24,300 characters with their schemas instead of 27,500, 28,300 instead of 32,600 with `--code`. `format_paragraph`'s `tabs`, `borders` and `lineSpacing` and `edit_table`'s `properties` are described in words and checked by the session (a wrong or missing `properties` is now answered with the properties there are); `object` says how to change an equation's text; a refusal to edit another's comment names `--review`; code mode's `run` lists each tool's methods on one line. `INSTRUCTIONS` now also say how to move a block, replace everywhere, that editing others' comments needs a reviewing session, and what an "Untracked" answer means; the MCP server's say where `document` comes from, what `compare` and `save`'s formats do, and name `--review` and `--untracked`.
+- 68e5205: Insert ▸ Table: Word's grid picker (ten columns by eight rows of squares, those up to the
+  pointer or the focus lit, the size shown above them) before Insert table… in the Table menu; a
+  press inserts that table, one undo step. New messages: `Insert Table`, `{columns}x{rows} Table`.
+  Core's `insertPageBreak` and `insertColumnBreak` no longer apply in a table's cell, where Foli's
+  model holds none (the document then failed `parseDocument`); the toolbar's Page break is disabled
+  there, and the agent's `insert` of a page break in a cell is refused with where one goes.
+- Updated dependencies [2e119e5]
+- Updated dependencies [d6f6577]
+- Updated dependencies [1df4638]
+- Updated dependencies [1b13ebc]
+- Updated dependencies [4f6d814]
+- Updated dependencies [8ea1509]
+- Updated dependencies [471e4f1]
+- Updated dependencies [ff283c4]
+- Updated dependencies [fdc2c83]
+- Updated dependencies [08cb8d2]
+- Updated dependencies [18c157f]
+- Updated dependencies [74a6b51]
+- Updated dependencies [e9ce92d]
+- Updated dependencies [d05201d]
+- Updated dependencies [3ef225a]
+- Updated dependencies [78031d1]
+- Updated dependencies [5ba1a83]
+- Updated dependencies [6da5720]
+- Updated dependencies [1ee1aa3]
+- Updated dependencies [666b553]
+- Updated dependencies [5a26777]
+- Updated dependencies [b32c3ec]
+- Updated dependencies [fbac863]
+- Updated dependencies [641afd6]
+- Updated dependencies [4c3330a]
+- Updated dependencies [9e77e19]
+- Updated dependencies [42245fc]
+- Updated dependencies [0cd96bf]
+- Updated dependencies [357aa28]
+- Updated dependencies [d7ecc0c]
+- Updated dependencies [1c4d077]
+- Updated dependencies [296ce70]
+- Updated dependencies [ff57a9f]
+- Updated dependencies [01d1aac]
+- Updated dependencies [991270c]
+- Updated dependencies [82dde28]
+- Updated dependencies [efe548d]
+- Updated dependencies [e43ea23]
+- Updated dependencies [24384ca]
+- Updated dependencies [2e9a39d]
+- Updated dependencies [425ce04]
+- Updated dependencies [8c2c325]
+- Updated dependencies [ad79292]
+- Updated dependencies [a038f56]
+- Updated dependencies [11a20ae]
+- Updated dependencies [5c65ab7]
+- Updated dependencies [1302172]
+- Updated dependencies
+- Updated dependencies [27bd28e]
+- Updated dependencies [7ad9aaf]
+- Updated dependencies [6d244b4]
+- Updated dependencies [78a067b]
+- Updated dependencies [bc067cd]
+- Updated dependencies [6e42cbc]
+- Updated dependencies [45ddc97]
+- Updated dependencies [2d77c89]
+- Updated dependencies [d824bad]
+- Updated dependencies [82d4b97]
+- Updated dependencies [eb551a8]
+- Updated dependencies [68e5205]
+- Updated dependencies [d80857e]
+- Updated dependencies [fc760e0]
+- Updated dependencies [bf8ae2b]
+- Updated dependencies [121745b]
+- Updated dependencies [2701935]
+- Updated dependencies [a254f86]
+- Updated dependencies [2922452]
+- Updated dependencies [6945bc6]
+  - @folijs/core@1.11.0
+
 ## 0.4.4
 
 ### Patch Changes
