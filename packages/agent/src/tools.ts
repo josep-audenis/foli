@@ -4,7 +4,7 @@
  * loop gives it `agentTools(session)`; `@folijs/mcp` serves the same definitions, and its code
  * mode (`run`) gets its methods from them.
  */
-import { UNDERLINE_STYLES } from "@folijs/core";
+import { OBJECT_WRAPS, UNDERLINE_STYLES } from "@folijs/core";
 import { CASES, SCRIPTS } from "./formatting.js";
 import type { Changed } from "./operations.js";
 import { BORDER_STYLES, SIDES, TAB_ALIGNMENTS, TAB_LEADERS } from "./paragraphs.js";
@@ -25,9 +25,9 @@ export const INSTRUCTIONS = `These tools read and edit Word documents (.docx). E
 Work on what read shows. read gives the document a line per block:
   [b7] Clause, 1.1, changed: text
 [b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; "merged down" or "merged up" a vertical merge, its text in the top cell), its style, its list number, "changed" if it has tracked changes, its comments; after the colon, its text. ↵ is a line break. A line "table, 3 rows, 2 columns" is a table: its cells' blocks follow, indented. A line "not editable: …" is content you cannot change.
-Words in brackets ([picture], [note], [equation: …], [empty: Offer date]) are not text: never put them in find. [empty: …] is a content control to fill with fill_control; «Name» is a merge field to fill with update_fields.
+Words in brackets ([picture o1: Logo], [note], [empty: Offer date]) are not text: never put them in find. o1 is a picture's, shape's, text box's, chart's or equation's handle for the object tool; [empty: …] is a content control to fill with fill_control; «Name» is a merge field to fill with update_fields.
 A handle stays its block's while you edit; a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.
-read shows the body; read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. The text of notes ([note]) is not shown.`;
+read shows the body, then its text boxes' and shapes' text (handles t1…); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. The text of notes ([note]) is not shown.`;
 
 /** What a tool answers the model: text, and whether it is a refusal. */
 export interface ToolAnswer {
@@ -109,7 +109,7 @@ const NULL: JsonSchema = { type: "null" };
 
 /** What a tool's description says of changes Word cannot track, by the session's option. */
 const UNTRACKED_SAID = {
-  off: "This session refuses what Word cannot track; the answer says what to do instead.",
+  off: "This session refuses what Word cannot track.",
   on: "This session makes what Word cannot track untracked, and the answer lists it: tell the person.",
 };
 
@@ -226,7 +226,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       formatting: {
         type: "boolean",
         description:
-          "Also show each paragraph's text formatting of its own (bold, font, size, color, links), on a line under it.",
+          "Also each paragraph's own formatting (bold, font, size…), on a line under it.",
       },
       headers: {
         type: "boolean",
@@ -268,7 +268,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "replace_text",
     description:
-      'Replaces text in one paragraph, as a tracked change. find is the exact text as read shows it, capitals and spaces included, long enough to be in the block once (or pass all). The replacement takes the formatting of what it replaces; "" deletes. Returns the block as it reads now.',
+      'Replaces text in one paragraph, as a tracked change. find is the text exactly as read shows it, in the block once (or pass all). The replacement takes the formatting of what it replaces; "" deletes.',
     inputSchema: args(
       {
         handle: HANDLE,
@@ -291,7 +291,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "replaceText",
         signature:
-          "doc.replaceText(handle, find, replacement, { all? }): { blocks, replaced, refused }   // replaced: places changed; refused: places that could not be (locked)",
+          "doc.replaceText(handle, find, replacement, { all? }): { blocks, replaced, refused }   // places changed, and not (locked)",
         effect: "edit",
         call(session, [a, b, c, d]: Args) {
           const { blocks, replaced, refused } = given(session.replaceText(a, b, c, d));
@@ -303,7 +303,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "insert_paragraphs",
     description:
-      "Inserts new paragraphs before or after a block (a paragraph, a table, any block), as a tracked change. Each is formatted like the paragraph it goes next to, its style, indents and numbering included (after a heading: as body text), unless it names a style. Returns the new blocks with their handles.",
+      "Inserts new paragraphs before or after any block, as a tracked change, each formatted like the paragraph it goes next to, numbering included (after a heading: body text), unless it names a style. Returns the new blocks.",
     inputSchema: args(
       {
         handle: HANDLE,
@@ -357,14 +357,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "delete_block",
     description:
-      "Deletes a paragraph, or a table with all its cells, as a tracked change. A paragraph that must stay (the last of the document or of a cell, one before a table, one that ends a section) is emptied instead, and the answer says so.",
+      "Deletes a paragraph, or a table with its cells, as a tracked change. A paragraph that must stay (the last of the document or a cell, one before a table or ending a section) is emptied instead.",
     inputSchema: args({ handle: HANDLE }, ["handle"]),
     run: (session, { handle }) => told(session.deleteBlock(handle as string)),
     methods: [
       {
         name: "deleteBlock",
-        signature:
-          "doc.deleteBlock(handle): { text }                  // text: a sentence saying what was done",
+        signature: "doc.deleteBlock(handle): { text }                  // what was done",
         effect: "delete",
         call: (session, [a]: Args) => ({ text: given(session.deleteBlock(a)).text }),
       },
@@ -373,7 +372,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "set_style",
     description:
-      "Puts a paragraph in a paragraph style (Heading 2, Normal…), as a tracked formatting change. Returns the block as it reads now.",
+      "Puts a paragraph in a style (Heading 2, Normal…), as a tracked formatting change.",
     inputSchema: args(
       {
         handle: HANDLE,
@@ -446,7 +445,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "list_controls",
     description:
-      "Lists the content controls of an open document: the blanks a template leaves to fill (read shows an unfilled one as [empty: Title]). Each with its name for fill_control, its kind, its value, a list's items, and the block it is in.",
+      "Lists the content controls: the blanks a template leaves to fill ([empty: Title] in a read), each with its name for fill_control, kind, value, a list's items and its block.",
     inputSchema: args({}),
     run(session) {
       const all = session.controls();
@@ -467,7 +466,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "fill_control",
     untracked: true,
     description:
-      "Fills a content control, as a tracked change: text for a text control, one of its items for a list, a day as yyyy-mm-dd for a date, true or false for a check box; null empties it. name is the control's name from list_controls (controls that share a name are all filled; a control's id fills that one). Returns the blocks changed.",
+      "Fills a content control, as a tracked change: text, one of a list's items, a date as yyyy-mm-dd, true or false for a check box; null empties it. name is from list_controls (all controls of that name are filled; an id fills that one).",
     untrackedParts: {
       options: ["addItem", "properties"],
       methods: ["addControlItem", "setControlProperties"],
@@ -503,7 +502,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "fillControl",
         signature:
-          "doc.fillControl(name, value): { blocks, controls, unfilled }   // unfilled: controls of that name that did not take the value, each with why",
+          "doc.fillControl(name, value): { blocks, controls, unfilled }   // unfilled: those that did not take it, with why",
         effect: "edit",
         call(session, [a, b]: Args) {
           const { blocks, controls, unfilled } = given(session.fillControl(a, b));
@@ -535,7 +534,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "update_fields",
     description:
-      "Fills the document's merge fields («Name» in a read) from data, and updates its other fields (dates, cross-references), as tracked changes. A table of contents is left as it is unless contents is true. Returns what was updated and what was left, in words; read again to see the text.",
+      "Fills the merge fields («Name» in a read) from data and updates the other fields (dates, cross-references), as tracked changes; a table of contents only with contents. Says what was updated; read again to see the text.",
     inputSchema: args({
       data: {
         type: "object",
@@ -1171,6 +1170,87 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             session.pageSetup(a ?? null, given(watermarkPicture(b, host)).setup as never),
           );
           return { blocks, ...(untracked ? { untracked } : {}) };
+        },
+      },
+    ],
+  },
+  {
+    name: "object",
+    untracked: true,
+    description:
+      "Changes a picture, shape, text box, chart or equation by its handle ([picture o3: …]); the handle alone says what it is. delete and picture are tracked, each alone; Word cannot track the rest. Points, degrees, RRGGBB; null removes. read shows a text box's text after the body (t1…).",
+    // The objects' fields are said in words and checked by the session, as page_setup's.
+    inputSchema: args(
+      {
+        handle: { type: "string", description: "o3." },
+        delete: { type: "boolean", description: "Delete it." },
+        picture: { type: "string", description: "A new image file; size and layout kept." },
+        alt: { type: "string", description: "What it shows." },
+        decorative: { type: "boolean", description: "No alt text." },
+        width: { type: "number", description: "One alone keeps the proportions." },
+        height: { type: "number", description: "As width." },
+        crop: { ...OBJECT, description: "{ left, top, right, bottom }: % cut off; {} none." },
+        rotation: { type: "number", description: "Clockwise." },
+        wrap: { type: "string", enum: [...OBJECT_WRAPS], description: "Text around it." },
+        position: {
+          anyOf: [{ type: "string" }, OBJECT],
+          description:
+            "topLeft, topCenter… bottomRight in the margins (wraps square), or { x, y } from the margins (y from the paragraph if it moves with text).",
+        },
+        movesWithText: { type: "boolean", description: "false: fixed on the page." },
+        distance: { ...OBJECT, description: "From text: { top, bottom, left, right }." },
+        order: {
+          type: "string",
+          enum: ["forward", "front", "backward", "back"],
+          description: "Floating objects'.",
+        },
+        align: {
+          type: "string",
+          enum: ["left", "center", "right", "top", "middle", "bottom"],
+          description: "In the margins.",
+        },
+        fill: { anyOf: [{ type: "string" }, NULL], description: "Shape, text box." },
+        outline: {
+          anyOf: [OBJECT, NULL],
+          description: "Shape, text box: { color, width, dash (solid, dash, sysDot…) }.",
+        },
+        gradient: {
+          anyOf: [OBJECT, NULL],
+          description: "Shape, of its fill: { variation: light or dark, angle (none: center) }.",
+        },
+        shadow: {
+          anyOf: [OBJECT, NULL],
+          description: "Shape: { color, blur, distance, direction (45: bottom right) }.",
+        },
+        adjust: { ...OBJECT, description: "Shape's handles: { adj: 25000 }." },
+        addText: { type: "string", description: "Shape without text: this text." },
+      },
+      ["handle"],
+    ),
+    run(session, a, host) {
+      const { handle, document: _, picture, ...rest } = a;
+      if (typeof picture !== "string") return told(session.object(handle as string, rest));
+      if (!host?.picture)
+        return { text: "Pictures cannot be used here: the app gives no files.", isError: true };
+      const file = host.picture(picture);
+      if (!file.ok) return { text: file.message, isError: true };
+      return told(session.object(handle as string, { ...rest, picture: file } as never));
+    },
+    methods: [
+      {
+        name: "object",
+        signature:
+          "doc.object(handle, change?): { blocks, text, untracked? }   // change: object's arguments",
+        effect: "edit",
+        call(session, [a, b]: Args, host) {
+          const change = (b ?? {}) as Record<string, unknown>;
+          if (typeof change.picture === "string") {
+            if (!host?.picture)
+              throw new Error("Pictures cannot be used here: the app gives no files.");
+            change.picture = given(host.picture(change.picture));
+          }
+          const { blocks, text, untracked } = given(session.object(a, change as never));
+          return { blocks, text, ...(untracked ? { untracked } : {}) };
         },
       },
     ],

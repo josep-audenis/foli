@@ -32,7 +32,7 @@ describe("insert's kinds through the server (43.4)", () => {
       const read = (await call("read", { limit: 2000 })).text;
       const handle = /^\[(b\d+)\] Normal: \S/m.exec(read)?.[1] as string;
       const equation = await call("insert", { handle, what: "equation", math: "x^2" });
-      expect(equation.text).toMatch(/changed: .*\[equation: x2\]/);
+      expect(equation.text).toMatch(/changed: .*\[equation[^\]]*: x2\]/);
       expect((await call("insert", { handle, what: "date", format: "yyyy" })).error).toBe(false);
       const control = await call("insert", {
         handle,

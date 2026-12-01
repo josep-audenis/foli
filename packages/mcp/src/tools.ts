@@ -50,9 +50,9 @@ const runTool = (
   untracked: boolean,
 ): Tool => ({
   name: "run",
-  description: `Runs a JavaScript script over an open document: use it when a task is the same step on many blocks (every heading, every table cell), where the other tools would take a call each. The script is a function's body: it uses doc, and what it returns is the answer. Every edit is a tracked change, as with the other tools. All or nothing: if the script throws or is stopped, none of its edits is kept, and the answer says the line.
+  description: `Runs a JavaScript script over an open document: use it for the same step on many blocks (every heading, every cell). The script is a function's body: it uses doc, and what it returns is the answer. Every edit is a tracked change, as with the other tools. All or nothing: if the script throws or is stopped, none of its edits is kept, and the answer says the line.
 ${docTypes(review, untracked)}
-A method that cannot do what it is asked throws an Error whose message says why (replaceText when find is not in the block, or is there twice without all): use try and catch, or test first (block.text.includes(find)): text shows what is not text in brackets ([picture: its alt text], [empty: Title]), which find never matches. Handles are the ones read shows. Plain JavaScript, no await, no imports, no timers; ${limits.ms / 1000} seconds and ${limits.calls} calls to doc at most. Nothing is saved: save is a tool.
+A method that cannot do what it is asked throws an Error whose message says why (replaceText when find is not in the block, or is there twice without all): use try and catch, or test first (block.text.includes(find)): text shows what is not text in brackets ([picture o1: Logo], [empty: Title]), which find never matches. Handles are the ones read shows. Plain JavaScript, no await, no imports, no timers; ${limits.ms / 1000} seconds and ${limits.calls} calls to doc at most. Nothing is saved: save is a tool.
 Example: let n = 0; for (const b of doc.blocks()) if (b.kind === "paragraph" && b.text.includes("Acme Ltd")) n += doc.replaceText(b.handle, "Acme Ltd", "Acme Limited", { all: true }).replaced; return n;`,
   inputSchema: args({ code: { type: "string", description: "The script: a function's body." } }, [
     "code",
@@ -127,7 +127,7 @@ export function tools(
   return [
     {
       name: "open",
-      description: `Opens a Word document (.docx) from the server's folder to read and edit. Returns the document's id and its first ${READ_LIMIT} blocks, a line each, starting with the block's handle in brackets: [b7] Clause, 1.1: text. Pass handles to the other tools.`,
+      description: `Opens a Word document (.docx) from the server's folder. Returns its id and its first ${READ_LIMIT} blocks, as read gives them.`,
       inputSchema: {
         type: "object",
         properties: {
@@ -158,7 +158,7 @@ export function tools(
     {
       name: "save",
       description:
-        "Writes an open document to disk as a .docx, with every edit a tracked change. Without a path: a new file beside the original, named <name>.agent.docx. The original is never written over unless the server was started to allow it.",
+        "Writes an open document as a .docx. Without a path: beside the original, as <name>.agent.docx; the original is written over only if the server allows it.",
       inputSchema: args({
         path: {
           type: "string",

@@ -5976,11 +5976,45 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   notes' text with handles `n1`… the text tools edit; `comment` `list` (threads, authors,
   resolved), `reply`, `edit`, `resolve`, `reopen`, `delete` (another's comment edited or
   deleted only with `--review`). · M
-- [ ] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
+- [x] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
   `object` takes that name: `picture` (replace), `delete`, `math`, tracked; `alt`, `width`,
   `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,
   `align`, `fill`, `outline`, `gradient`, `shadow` (42.12), `adjust`, `addText`, behind
   `--untracked`. A text box's or shape's text read and edited by the text tools, tracked. · L
+  Built: the body's objects get handles `o1`… beside the blocks' (`Handles.object`: the
+  position after the object, kept through edits as a block's; read in brackets, `[picture o1:
+  Logo]`, `[text box o2]`, `[chart o4: Sales]`, `[equation o5: x=2]`), named before a call's
+  checkpoint so a refusal keeps them. A text box's or shape's story is read after the body under
+  its object (`text box o2:`), its blocks `t1`… in a story context as headers' are, edited
+  tracked by the text tools. `session.object(handle, change)` (`objects.ts`, the `object` tool,
+  code mode's `doc.object`): alone, the object in words (kind, size, wrapping, position preset,
+  fixed on the page, rotation, crop, look, alt); `delete` a tracked deletion (rejected, it is
+  back); `picture` Change Picture as a tracked deletion and insertion (`insertPicture` over the
+  selected one, width, float and rotation kept, the height from the new image); the rest through
+  the UI's commands, each run untracked (`runUntracked`) and named in `Changed.untracked`:
+  `setPictureAlt` (others' alt set as Word, untracked), `setObjectSize` (one side keeps the
+  proportions; rotation through it), `setPictureCrop`, `setObjectWrap`,
+  `setObjectMovesWithText`, `setObjectPosition` or `setObjectLayout` (`{ x, y }` from the
+  margins, or the paragraph), `setObjectLayout` (distance), `alignObject`, `setObjectOrder`,
+  `setShapeLook` (fill, outline, `gradientVariation`, an Offset shadow), `setShapeAdjust`,
+  `addShapeText` (the text then a tracked insertion in the new story). A floating option on an
+  object in line asks for a wrap first; an option an object's kind does not take is refused
+  before any change. Checked with Word 16 (read-only): size, rotation 90°, square wrap, fixed
+  on the page, brought to front, alt text and crop of a picture; a shape's fill, 2 pt dashed
+  line, shadow and its new text as a revision; a chart's alt text and width; an equation's
+  deletion and a changed picture as revisions; a text box's text changed as revisions, its
+  width and fill. Cost: `object` 2,699 characters with its schema; the tools' total with
+  `--code` would have passed 43.3's review's trim point (about 28,000), so the other tools'
+  descriptions were cut by about 1,050: 27,999, 28,604 with 43.5 merged (ADR-0013). Agent size
+  budget 138.0 kB. Review: a note's reference (which names a story too) is no longer read as a
+  text box; core's `setShapeAdjust` takes only its preset's adjust values (`PRESET_ADJUSTS`, the
+  view's defaults, a test keeps them the same) and writes the others at their defaults: Word
+  could not open a shape with an unknown name or with one of several values (checked on the
+  poster's 29 adjustable shapes); a size, crop or adjust Word cannot hold is refused saying why;
+  Change Picture fits a very tall image and keeps the drawing read (border, effects).
+  Not built: `math` (an equation's linear form needs 43.4's converter in core; Word reads a
+  tracked equation deletion already), objects in headers and footers, a title, arrows, Shape
+  Styles presets.
 - [ ] 43.8 The rest: `move_block` (a block or a heading with its content, `to` a handle, a
   tracked move as 42.9's); `replace_text` `everywhere`, `matchCase`, `wholeWord`; the server's
   `compare` (`path`, `with`: 42.13's `compareDocuments`, opened as a new document); `save`

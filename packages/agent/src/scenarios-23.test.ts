@@ -94,7 +94,7 @@ describe("Phase 23's areas through agentTools alone (23.9)", () => {
         path: "chart.png",
         alt: "Revenue by month",
       }),
-    ).toMatch(/changed: \[picture: Revenue by month\]/);
+    ).toMatch(/changed: \[picture o\d+: Revenue by month\]/);
     expect(
       call("replace_text", {
         handle: handle("Quarterly Board Report - Q1 2026"),
@@ -113,7 +113,7 @@ describe("Phase 23's areas through agentTools alone (23.9)", () => {
       "table, 5 rows, 6 columns",
       "r5 c6, Normal, changed: 6.1",
       "Set the next meeting.",
-      "[picture: Revenue by month]",
+      "[picture o1: Revenue by month]",
       "Q1 2026 (draft)",
     ])
       expect(text).toContain(expected);

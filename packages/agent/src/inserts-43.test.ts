@@ -221,7 +221,7 @@ describe("insert's kinds (43.4)", () => {
     expect(done?.isError).toBeFalsy();
     expect(text(session)[1]).toBe("1Body text");
     const eq = insert?.run({ handle: body(session), what: "equation", math: "x=1" });
-    expect(eq?.text).toMatch(/\[equation: x=1\]/);
+    expect(eq?.text).toMatch(/\[equation[^\]]*: x=1\]/);
     const fill = tools.fill_control;
     expect(fill?.run({ name: "x" })?.text).toMatch(/needs value, addItem or properties/);
   });
