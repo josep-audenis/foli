@@ -1,4 +1,5 @@
 import {
+  addRepeatingItem,
   type ControlValue,
   controlIsReadOnly,
   controlProperties,
@@ -8,12 +9,14 @@ import {
   type FieldsReport,
   fieldsIn,
   parseFieldInstruction,
+  setControlProperties,
   setControlValue,
   updateFields as updateFieldsOf,
 } from "@folijs/core";
 import { type Changed, type Context, changed, MAX_WRITTEN } from "./operations.js";
 import { oneLine, readBlocks } from "./read.js";
 import { type Refusal, type Result, refuse } from "./result.js";
+import { runUntracked, untrackedRefusal, withUntracked } from "./untracked.js";
 
 /** A content control of the body: a place a template leaves to be filled. */
 export interface Control {
@@ -139,6 +142,124 @@ function unfit(control: Control, value: string | boolean | null): Refusal | null
   return null;
 }
 
+/** The controls `name` names: its id one, a tag every control that has it, then a title. */
+function named(context: Context, name: unknown): Control[] | Refusal {
+  if (typeof name !== "string")
+    return refuse("invalid", "A content control is named by its id, tag or title, a string.");
+  const all = found(context);
+  const wanted = oneLine(name).trim().toLowerCase();
+  const targets = [
+    all.filter((c) => c.id === name),
+    all.filter((c) => same(c.tag, wanted)),
+    all.filter((c) => same(c.title, wanted)),
+  ].find((group) => group.length);
+  if (targets) return targets;
+  const names = all.map((c) => c.name);
+  return refuse(
+    "unknown-control",
+    names.length
+      ? `There is no content control ${JSON.stringify(name)}. The controls are: ${names.join(", ")}.`
+      : "The document has no content controls.",
+  );
+}
+
+/**
+ * @internal A repeating section's new item, a copy of its last, as Word's +. Untracked: an item
+ * is a content control, whose own insertion Foli does not track yet (Word's
+ * `customXmlInsRange`); tracked, rejecting it would leave Word an empty item.
+ */
+export function addControlItem(context: Context, name: string): Result<Changed> {
+  const targets = named(context, name);
+  if (!Array.isArray(targets)) return targets;
+  const section = targets.find((c) => c.kind === "repeating");
+  if (!section)
+    return refuse(
+      "invalid",
+      `The control ${JSON.stringify(name)} is no repeating section: only those take items.`,
+    );
+  const what = `an item of ${JSON.stringify(section.name)}`;
+  if (!context.untracked) return untrackedRefusal([what], true);
+  const { editor, handles } = context;
+  const known = new Set(readBlocks(editor.state, handles).map((b) => b.handle));
+  if (!runUntracked(context, addRepeatingItem(section.id)))
+    return refuse(
+      "refused",
+      `The repeating section ${JSON.stringify(section.name)} takes no more items (its items are fixed). Nothing was changed.`,
+    );
+  const made = readBlocks(editor.state, handles)
+    .map((b) => b.handle)
+    .filter((h) => !known.has(h));
+  return { ok: true, ...withUntracked(changed(context, made), [what]) };
+}
+
+/** A control's properties `fill_control` changes (Word's Properties dialog). */
+export interface ControlPropertiesChange {
+  /** "" removes it. */
+  title?: string;
+  tag?: string;
+  /** Whether the control can be deleted (`sdtLocked`) and its content edited (`contentLocked`). */
+  lock?: "unlocked" | "sdtLocked" | "contentLocked" | "sdtContentLocked";
+  /** A drop-down's or combo box's entries. */
+  items?: string[];
+  /** A date control's Word date picture. */
+  dateFormat?: string;
+  /** A plain text control takes line breaks. */
+  multiLine?: boolean;
+}
+
+const LOCKS = ["unlocked", "sdtLocked", "contentLocked", "sdtContentLocked"];
+const PROPERTIES = new Set(["title", "tag", "lock", "items", "dateFormat", "multiLine"]);
+
+/**
+ * @internal A control's properties, which Word cannot track (ADR-0024): only in a session that
+ * makes untracked edits; every control `name` names.
+ */
+export function setControlProps(
+  context: Context,
+  name: string,
+  change: ControlPropertiesChange,
+): Result<Changed> {
+  const c = (change ?? {}) as Record<string, unknown>;
+  const wrong = Object.keys(c).find((k) => !PROPERTIES.has(k));
+  if (typeof change !== "object" || change === null || Array.isArray(change) || wrong)
+    return refuse(
+      "invalid",
+      `properties takes ${[...PROPERTIES].join(", ")}${wrong ? `, not ${wrong}` : ""}.`,
+    );
+  const text = (v: unknown) => v === undefined || (typeof v === "string" && v.length <= 255);
+  if (!text(c.title) || !text(c.tag) || !text(c.dateFormat))
+    return refuse("invalid", "title, tag and dateFormat are short text.");
+  if (c.lock !== undefined && !LOCKS.includes(c.lock as string))
+    return refuse("invalid", `lock is one of ${LOCKS.join(", ")}.`);
+  if (c.multiLine !== undefined && typeof c.multiLine !== "boolean")
+    return refuse("invalid", "multiLine is true or false.");
+  if (
+    c.items !== undefined &&
+    (!Array.isArray(c.items) ||
+      c.items.length > 100 ||
+      !c.items.every((v) => typeof v === "string" && v.trim() && v.length <= 255))
+  )
+    return refuse("invalid", "items are the list's entries, text, at most 100.");
+  const targets = named(context, name);
+  if (!Array.isArray(targets)) return targets;
+  const what = `the properties of the control ${JSON.stringify(targets[0]?.name ?? name)}`;
+  if (!context.untracked) return untrackedRefusal([what]);
+  const { items, ...rest } = change;
+  const patch = { ...rest, ...(items ? { items: items.map((value) => ({ value })) } : {}) };
+  const done = targets.filter((t) => runUntracked(context, setControlProperties(t.id, patch)));
+  if (!done.length) return refuse("refused", `${what} could not be changed. Nothing was changed.`);
+  return {
+    ok: true,
+    ...withUntracked(
+      changed(
+        context,
+        done.map((t) => t.block),
+      ),
+      [what],
+    ),
+  };
+}
+
 /** @internal */
 export function fillControl(
   context: Context,
@@ -146,27 +267,10 @@ export function fillControl(
   value: string | boolean | null,
 ): Result<Changed & { controls: Control[]; unfilled: Unfilled[] }> {
   const { editor } = context;
-  if (typeof name !== "string")
-    return refuse("invalid", "A content control is named by its id, tag or title, a string.");
   if (value !== null && typeof value !== "string" && typeof value !== "boolean")
     return refuse("invalid", "A control's value is text, true or false, or null to empty it.");
-  const all = found(context);
-  const wanted = oneLine(name).trim().toLowerCase();
-  // Its id names one control; a tag every control that has it; then a title.
-  const targets = [
-    all.filter((c) => c.id === name),
-    all.filter((c) => same(c.tag, wanted)),
-    all.filter((c) => same(c.title, wanted)),
-  ].find((group) => group.length);
-  if (!targets) {
-    const names = all.map((c) => c.name);
-    return refuse(
-      "unknown-control",
-      names.length
-        ? `There is no content control ${JSON.stringify(name)}. The controls are: ${names.join(", ")}.`
-        : "The document has no content controls.",
-    );
-  }
+  const targets = named(context, name);
+  if (!Array.isArray(targets)) return targets;
   if (typeof value === "string" && targets.length * value.length > MAX_WRITTEN)
     return refuse(
       "invalid",

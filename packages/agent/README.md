@@ -212,20 +212,44 @@ review in Word will not show it.
 ```ts
 const session = openSession(document, { author: "Agent", untracked: true });
 session.pageSetup(null, { pageColor: "FFF2CC", watermark: { text: "DRAFT" } });
-// { ok: true, untracked: ["the page color", "the watermark"], text: "…Untracked, as Word cannot track it…" }
+// { ok: true, untracked: ["the page color", "the watermark"], text: "…Untracked (tell the person: a review will not show it)…" }
 ```
 
-## Pictures, breaks and notes
+## Pictures, breaks, fields and objects
 
-`insertItem` inserts what is not text next to or in a paragraph, as tracked insertions: a
-picture or a horizontal line as a paragraph of its own, a page or section break at the
-paragraph's end (or start), a footnote or endnote at its end or after `on` text.
+`insertItem` inserts what is not text next to or in a paragraph, as tracked insertions Word
+reads (rejecting one in Word or Foli takes it out): a picture, a horizontal line, a table of
+contents or of figures as a paragraph of its own; a caption below (`where: "before"`: above)
+the paragraph's picture, shape or text box, or a cell's table; a page, section or column break
+or a blank page at the paragraph's end (or start); a footnote, endnote, page number, date
+field, cross-reference, equation (its linear form, Word's UnicodeMath), text box or shape at
+its end or after `on` text. A header or footer takes pictures, lines, page numbers, dates and
+equations.
 
 ```ts
 session.insertItem("b4", { kind: "picture", data: bytes, alt: "Sales by region" }); // fitted to the page
-session.insertItem("b4", { kind: "pageBreak" });
+session.insertItem("b4", { kind: "caption", label: "Figure", text: "Sales by region" });
+session.insertItem("b1", { kind: "tableOfContents", levels: 2 }, { where: "before" });
 session.insertItem("b9", { kind: "sectionBreak", start: "continuous" });
 session.insertItem("b9", { kind: "footnote", text: "Source: 2025 accounts.", on: "revenue" });
+session.insertItem("b9", { kind: "crossReference", to: "b3", show: "page" }); // a heading's handle, or a bookmark
+session.insertItem("b9", { kind: "equation", math: "a^2+b^2=c^2" });
+session.insertItem("f1", { kind: "pageNumber" });
+```
+
+A bookmark (Word cannot track it), a content control and a cover page (Word records a
+control's own insertion in a way Foli does not write yet) are refused unless the session is
+`untracked`, and then listed in `untracked`:
+
+```ts
+session.insertItem("b9", { kind: "bookmark", name: "Totals", on: "revenue" });
+session.insertItem("b9", {
+  kind: "contentControl",
+  control: "dropDown",
+  title: "Region",
+  items: ["North", "South"],
+});
+session.insertItem("b1", { kind: "coverPage", design: "Banded" }); // null removes it
 ```
 
 The tools take a picture by path: `agentTools(session, { picture(path) { … } })` gives them its
@@ -340,6 +364,9 @@ session.updateFields({ data: { CandidateFirstName: "Ada" } });
   a check box; `null` empties it (not a check box). Refused with what would work: the controls there are, a
   list's items, `read-only` for a locked control. When controls share the name and only some
   take the value, the result is ok and `unfilled` says which did not and why.
+- **`addControlItem(name)`**, **`setControlProperties(name, properties)`**: a repeating
+  section's new item (a copy of its last), and a control's title, tag, lock, list items, date
+  format or line breaks. Untracked, so refused unless the session is `untracked`.
 - **`updateFields({ data, contents })`**: updates the document's fields (dates,
   cross-references) and fills its merge fields from `data`, by name, capitals not counting.
   `text` says what was left as it was: merge fields without data, and page numbers, which need

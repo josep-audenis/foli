@@ -116,7 +116,7 @@ describe("page_setup (43.3)", () => {
       "the watermark",
       "the document's properties",
     ]);
-    expect(done.text).toMatch(/Untracked, as Word cannot track it.*the page color/);
+    expect(done.text).toMatch(/Untracked \(tell the person.*the page color/);
     const { state } = session.editor;
     expect(pageColorOf(state)).toBe("FFF2CC");
     expect(documentProperties(state)).toMatchObject({

@@ -121,6 +121,47 @@ test("goes to, accepts and rejects changes from the toolbar", async ({ page }) =
   expect(await runs(page)).toEqual([["One two three"]]);
 });
 
+test("an equation inserted while tracking shows as a change; rejected, undone, accepted (43.4)", async ({
+  page,
+}) => {
+  await open(page, [paragraph("Area: ")]);
+  await button(page, "Track changes").click();
+  await placeCaret(page, 7);
+  await page.evaluate(() => {
+    const { editor, commands } = window.foliEdit;
+    editor.run(commands.insertEquation("<m:oMath><m:r><m:t>πr</m:t></m:r></m:oMath>"));
+  });
+  const math = page.locator("section.foli-page ins [data-foli-math]");
+  await expect(math).toHaveCount(1);
+  // In the author's color, with a line under it: MathML draws no text decoration.
+  const look = await math.evaluate((span) => {
+    const style = getComputedStyle(span);
+    const ins = span.closest("ins") as HTMLElement;
+    return { image: style.backgroundImage, color: style.color, author: ins.style.color };
+  });
+  expect(look.image).toContain("linear-gradient");
+  expect(look.author).not.toBe("");
+  expect(look.color).toBe(
+    await page.evaluate((c) => {
+      const probe = document.createElement("span");
+      probe.style.color = c;
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, look.author),
+  );
+  await placeCaret(page, 1);
+  await button(page, "Next change").click();
+  await button(page, "Reject").click();
+  await expect(page.locator("section.foli-page [data-foli-math]")).toHaveCount(0);
+  await button(page, "Undo").click();
+  await expect(math).toHaveCount(1);
+  await button(page, "Accept all").click();
+  await expect(page.locator("section.foli-page ins [data-foli-math]")).toHaveCount(0);
+  await expect(page.locator("section.foli-page [data-foli-math]")).toHaveCount(1);
+});
+
 test("the review controls and pages with changes have no axe violations", async ({ page }) => {
   test.slow(); // axe takes several seconds per run in Firefox
   await open(page, [paragraph("Hello world")]);

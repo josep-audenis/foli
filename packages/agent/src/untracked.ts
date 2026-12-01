@@ -11,12 +11,13 @@ import { type Refusal, refuse } from "./result.js";
 
 /**
  * @internal The refusal of a session that makes only tracked changes: `what` names each change
- * Word cannot track ("the page color").
+ * Word cannot track ("the page color"); with `yet`, one Word tracks and Foli does not yet
+ * (ADR-0024 point 4: a content control's own insertion).
  */
-export const untrackedRefusal = (what: readonly string[]): Refusal =>
+export const untrackedRefusal = (what: readonly string[], yet = false): Refusal =>
   refuse(
     "refused",
-    `Word cannot track ${what.join(", ")}, and this session makes only tracked changes: nothing was changed. Tell the person: they can make it in Word, or allow untracked edits (the server's --untracked).`,
+    `${yet ? "Foli cannot track" : "Word cannot track"} ${what.join(", ")}${yet ? " yet" : ""}, and this session makes only tracked changes: nothing was changed. Tell the person: they can make it in Word, or allow untracked edits (the server's --untracked).`,
   );
 
 /**
@@ -47,6 +48,6 @@ export function withUntracked<T extends Changed>(result: T, made: readonly strin
   return {
     ...result,
     untracked: [...made],
-    text: `${result.text ? `${result.text}\n` : ""}Untracked, as Word cannot track it (tell the person: a review will not show it): ${made.join(", ")}.`,
+    text: `${result.text ? `${result.text}\n` : ""}Untracked (tell the person: a review will not show it): ${made.join(", ")}.`,
   };
 }

@@ -169,7 +169,7 @@ describe("edit_table's Table Design and Layout (43.5)", () => {
     const { session, table } = open(true);
     const inserted = ok(session.insertColumns(table, 1, 2));
     expect(inserted.untracked).toEqual([`the columns inserted in table ${table}`]);
-    expect(inserted.text).toMatch(/Untracked, as Word cannot track it/);
+    expect(inserted.text).toMatch(/Untracked \(tell the person: a review will not show it\)/);
     expect(inserted.text).toMatch(/table, 2 rows, 5 columns/);
     expect(inserted.blocks[0]?.handle).toBe(table);
     const deleted = ok(session.deleteColumns(table, 2, 2));

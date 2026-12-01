@@ -72,9 +72,12 @@ import {
   type TableFormat,
 } from "./tables.js";
 import {
+  addControlItem,
   type Control,
+  type ControlPropertiesChange,
   controls,
   fillControl,
+  setControlProps,
   type Unfilled,
   type UpdateFieldsOptions,
   updateFields,
@@ -229,6 +232,18 @@ export interface Session {
     name: string,
     value: string | boolean | null,
   ): Result<Changed & { controls: Control[]; unfilled: Unfilled[] }>;
+  /**
+   * Adds an item to the repeating section `name` names (its id, tag or title), a copy of its
+   * last as Word's + adds one. Untracked (Foli does not track a content control's own insertion
+   * yet): refused unless the session is `untracked`. Returns the blocks made.
+   */
+  addControlItem(name: string): Result<Changed>;
+  /**
+   * Changes the properties of the controls `name` names: title, tag, lock, a list's items, a
+   * date's format, a text control's line breaks. Word cannot track them (ADR-0024): refused
+   * unless the session is `untracked`.
+   */
+  setControlProperties(name: string, properties: ControlPropertiesChange): Result<Changed>;
   /**
    * Updates the document's fields (dates, cross-references, tables of contents; page numbers
    * need a layout and are left), and fills its merge fields from `data`. A tracked change.
@@ -648,12 +663,18 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     comment: (handle, text, options) => {
       const where = contextOf(handle);
       if (where === context) return comment(context, handle, text, options);
-      return /^(foot|end)note:/.test(where.id ?? "")
-        ? refuse(
-            "invalid",
-            "Comments are anchored in the body: comment the paragraph whose [note] this is.",
-          )
-        : NO_COMMENT;
+      const kind = wordContext(editor.state)?.stories.get(where.id ?? "")?.kind;
+      if (kind === "footnote" || kind === "endnote")
+        return refuse(
+          "invalid",
+          "Comments are anchored in the body: comment the paragraph whose [note] this is.",
+        );
+      if (kind === "textBox")
+        return refuse(
+          "invalid",
+          "Comments are anchored in the body: comment the paragraph the text box or shape is in.",
+        );
+      return NO_COMMENT;
     },
     comments: () => commentList(context),
     replyToComment: (id, text) => reply(context, id, text),
@@ -662,6 +683,9 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     deleteComment: (id) => remove(context, id, review),
     controls: () => controls(context),
     fillControl: (name, value) => fillControl(context, name, value),
+    addControlItem: (name) => whole(() => addControlItem(context, name)),
+    setControlProperties: (name, properties) =>
+      whole(() => setControlProps(context, name, properties)),
     updateFields: (options) => updateFields(context, options),
     insertTable: (handle, cells, options) =>
       whole(() => insertTable(contextOf(handle), handle, cells, options)),

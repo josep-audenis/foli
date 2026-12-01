@@ -43,10 +43,15 @@ const args = (
 });
 
 /** The tool of code mode (ADR-0010): there only when the server was started with it. */
-const runTool = (documents: Documents, limits: SandboxLimits, review: boolean): Tool => ({
+const runTool = (
+  documents: Documents,
+  limits: SandboxLimits,
+  review: boolean,
+  untracked: boolean,
+): Tool => ({
   name: "run",
   description: `Runs a JavaScript script over an open document: use it for the same step on many blocks (every heading, every cell). The script is a function's body: it uses doc, and what it returns is the answer. Every edit is a tracked change, as with the other tools. All or nothing: if the script throws or is stopped, none of its edits is kept, and the answer says the line.
-${docTypes(review)}
+${docTypes(review, untracked)}
 A method that cannot do what it is asked throws an Error whose message says why (replaceText when find is not in the block, or is there twice without all): use try and catch, or test first (block.text.includes(find)): text shows what is not text in brackets ([picture o1: Logo], [empty: Title]), which find never matches. Handles are the ones read shows. Plain JavaScript, no await, no imports, no timers; ${limits.ms / 1000} seconds and ${limits.calls} calls to doc at most. Nothing is saved: save is a tool.
 Example: let n = 0; for (const b of doc.blocks()) if (b.kind === "paragraph" && b.text.includes("Acme Ltd")) n += doc.replaceText(b.handle, "Acme Ltd", "Acme Limited", { all: true }).replaced; return n;`,
   inputSchema: args({ code: { type: "string", description: "The script: a function's body." } }, [
@@ -179,6 +184,6 @@ export function tools(
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       run: () => documents.list(),
     },
-    ...(code ? [runTool(documents, code, review)] : []),
+    ...(code ? [runTool(documents, code, review, untracked)] : []),
   ];
 }

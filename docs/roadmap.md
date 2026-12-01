@@ -5906,13 +5906,44 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   Word does: before, Word's Reject All left them (checked with Word 16, the UI's change too);
   values Word cannot hold (control characters in a watermark or a property, an art border) are
   refused.
-- [ ] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
+- [x] 43.4 `insert` kinds: `page_number`, `date` (a field), `table_of_contents`, `caption`,
   `table_of_figures`, `cross_reference`, `bookmark` (`--untracked`), `content_control`,
   `column_break`, `blank_page`, `text_box`, `shape`, `equation` (UnicodeMath's linear form;
   its converter moved to core if the view's needs no DOM), `cover_page` (and its removal);
   `fill_control` `addItem` and `properties` (`--untracked`). Each a tracked insertion: core
   made to track an equation and a cover page (an insertion mark), or, if too large, those
   behind `--untracked` with the reason. · L
+  Built: `insertItem`'s new kinds (the `insert` tool's `what`, in snake case), each through the
+  core command the UI uses (`insertColumnBreak`, `insertBlankPage`, `insertPageNumber`,
+  `insertDate`, `insertTableOfContents` with `levels`, `insertCaption` beside the paragraph's
+  object or a cell's table, `insertTableOfFigures`, `insertCrossReference` to a heading's handle
+  or a bookmark, `insertTextBox` with its text, `insertShape`, `insertEquation`), the inline
+  ones after `on`; page numbers, dates and equations in headers and footers too. Each comes out
+  as Word's tracked insertion and Word 16's Reject All removes it (checked: fields, table of
+  contents and of figures, caption, column break, blank page, text box, shape, equation).
+  The view's UnicodeMath reader needs no DOM: moved to core (`unicodeMathToOmml`,
+  `LinearFormError`; the view re-exports them). Core's `insertEquation` now tracks the whole
+  equation, and `@folijs/docx` writes a tracked equation as Word does (each math run's content
+  in `w:ins`, each structure's in `m:ctrlPr`; a `w:ins` around `m:oMath` is read by Word for
+  the runs alone, leaving empty structures, and one nested in another breaks Word's Reject All)
+  and reads Word's back as the node's mark; a tracked deletion too. Behind `--untracked`:
+  `bookmark` (Word cannot track it), `fill_control` `properties`, and `content_control`,
+  `fill_control` `addItem` and `cover_page`: Word records a content control's own insertion
+  with `w:customXmlInsRangeStart`/`End` around its start and end, which Foli does not model;
+  tracked without them, a rejection leaves Word the control, empty (checked with Word 16), so
+  core's cover page stays refused while tracking and the session makes them untracked
+  (`untrackedRefusal(what, yet)` says Foli cannot track them yet). `read` shows `[text box]`
+  and `[shape]` (an equation cut at 200 characters; a linear form is at most 10,000). Without
+  `--untracked` the untracked kinds, options and methods are left out of the tools
+  (`untrackedParts`), one line naming the option: `insert` is 2,192 characters with its schema,
+  `fill_control` 853 (2,875 and 1,256 with it; ADR-0013's table); code mode's `doc.insert` line
+  refers to the tool's options. Review: a tracked equation shows as a change in the view (the
+  author's color, a line drawn under or through it as its background, MathML taking no text
+  decoration), in headers, footers, print and `exportPdf` too; `setEquation` while tracking
+  edits one's own insertion in place and records another as deleted and inserted; a
+  cross-reference to a heading whose text is all deleted is refused. Checked through the agent,
+  the server and `mcp:e2e` (`04-board-report`: a table of contents, a footer's page number, a
+  cross-reference, an equation and a shape read back and rejected).
 - [x] 43.5 `edit_table`: `style_options`, `borders`, `properties` (table width, alignment,
   indent, row height and breaking, cell alignment, wrapping, margins, spacing), `text_direction`
   (42.10), tracked; rows distributed through `properties` `rowHeight` (Distribute Rows needs

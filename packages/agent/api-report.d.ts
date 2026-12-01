@@ -103,7 +103,7 @@ export {};
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { CommentInfo } from "./comments.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
-export { type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
+export { type ContentControlKind, type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
 export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
 export type { PageSetup, StorySetup, WatermarkSetup } from "./pages.js";
@@ -113,7 +113,7 @@ export type { Ok, Refusal, Result } from "./result.js";
 export { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 export { type Checkpoint, openSession, type ReadOptions, type ReadResult, type Session, type SessionOptions, } from "./session.js";
 export type { CellBorders, CellPlace, CellText, InsertTableOptions, ShadeOptions, TableFormat, } from "./tables.js";
-export type { Control, Unfilled, UpdateFieldsOptions } from "./templates.js";
+export type { Control, ControlPropertiesChange, Unfilled, UpdateFieldsOptions, } from "./templates.js";
 export { AGENT_TOOLS, type AgentTool, agentTools, INSTRUCTIONS, READ_LIMIT, type ScriptMethod, type ToolAnswer, type ToolDefinition, type ToolHost, toolsFor, } from "./tools.js";
 
 // inserts.d.ts
@@ -122,7 +122,7 @@ export { AGENT_TOOLS, type AgentTool, agentTools, INSTRUCTIONS, READ_LIMIT, type
  * footnotes and endnotes, next to or in a paragraph, each through core's command for it so
  * every insertion is tracked as the editor tracks it.
  */
-import { type SectionBreakKind } from "@folijs/core";
+import { type CoverPageDesign, type SectionBreakKind } from "@folijs/core";
 /** A picture's image: its bytes, its type, and what it shows for a reader who cannot see it. */
 export interface PictureItem {
     kind: "picture";
@@ -135,7 +135,9 @@ export interface PictureItem {
     width?: number;
     height?: number;
 }
-/** What `insertItem` inserts. */
+/** The content controls `insertItem` inserts (Word's Developer tab). */
+export type ContentControlKind = "richText" | "text" | "dropDown" | "comboBox" | "date" | "checkbox" | "repeating";
+/** What `insertItem` inserts. `on`: text of the paragraph it goes after (a bookmark: marks). */
 export type InsertItem = PictureItem | {
     kind: "pageBreak";
 } | {
@@ -147,6 +149,85 @@ export type InsertItem = PictureItem | {
     kind: "footnote" | "endnote";
     text: string;
     on?: string;
+} | {
+    kind: "columnBreak" | "blankPage" | "pageNumber";
+    on?: string;
+}
+/** A `DATE` field; `format` a Word date picture (default `d MMMM yyyy`). */
+ | {
+    kind: "date";
+    format?: string;
+    on?: string;
+}
+/** Heading levels 1 to `levels` (default 3), linked (default), in a paragraph of its own. */
+ | {
+    kind: "tableOfContents";
+    levels?: number;
+    hyperlinks?: boolean;
+}
+/**
+ * Label (default Figure) and number, then `text`: below (`where` before: above) the
+ * paragraph's picture, shape or text box, or a cell's table; else after the paragraph.
+ */
+ | {
+    kind: "caption";
+    label?: string;
+    text?: string;
+} | {
+    kind: "tableOfFigures";
+    label?: string;
+}
+/** `to`: a heading's handle or a bookmark's name; shows its text (default), page or number. */
+ | {
+    kind: "crossReference";
+    to: string;
+    show?: "text" | "page" | "number";
+    on?: string;
+}
+/** Untracked, as Word: over `on` (else a point at the end), or `remove` the one of `name`. */
+ | {
+    kind: "bookmark";
+    name: string;
+    on?: string;
+    remove?: boolean;
+}
+/** Untracked: Foli does not track a control's own insertion yet (Word's `customXmlInsRange`). */
+ | {
+    kind: "contentControl";
+    control: ContentControlKind;
+    title?: string;
+    tag?: string;
+    /** A drop-down's or combo box's entries. */
+    items?: string[];
+    on?: string;
+}
+/** In points (default 144 by 72), floating unless `inline`; `text` in it. */
+ | {
+    kind: "textBox";
+    text?: string;
+    width?: number;
+    height?: number;
+    inline?: boolean;
+    on?: string;
+}
+/** A DrawingML preset (`rect`, `ellipse`, `rightArrow`…), in points (default 72 by 72). */
+ | {
+    kind: "shape";
+    geometry: string;
+    width?: number;
+    height?: number;
+    on?: string;
+}
+/** `math`: the equation's linear form, Word's UnicodeMath (`a^2+b^2=c^2`). */
+ | {
+    kind: "equation";
+    math: string;
+    on?: string;
+}
+/** Untracked (its fields are content controls): at the start, replacing the current one; null removes it. */
+ | {
+    kind: "coverPage";
+    design: CoverPageDesign | null;
 };
 export interface InsertItemOptions {
     /** A picture or a rule as a paragraph of its own after (default) or before the block; a break at the paragraph's end or start. */
@@ -563,7 +644,7 @@ import { type ParagraphFormat } from "./paragraphs.js";
 import { type Block } from "./read.js";
 import { type Result } from "./result.js";
 import { type CellBorders, type CellPlace, type CellText, type InsertTableOptions, type ShadeOptions, type TableFormat } from "./tables.js";
-import { type Control, type Unfilled, type UpdateFieldsOptions } from "./templates.js";
+import { type Control, type ControlPropertiesChange, type Unfilled, type UpdateFieldsOptions } from "./templates.js";
 export interface SessionOptions {
     /** Whose tracked changes and comments the session's edits are. */
     author: string;
@@ -718,6 +799,18 @@ export interface Session {
         controls: Control[];
         unfilled: Unfilled[];
     }>;
+    /**
+     * Adds an item to the repeating section `name` names (its id, tag or title), a copy of its
+     * last as Word's + adds one. Untracked (Foli does not track a content control's own insertion
+     * yet): refused unless the session is `untracked`. Returns the blocks made.
+     */
+    addControlItem(name: string): Result<Changed>;
+    /**
+     * Changes the properties of the controls `name` names: title, tag, lock, a list's items, a
+     * date's format, a text control's line breaks. Word cannot track them (ADR-0024): refused
+     * unless the session is `untracked`.
+     */
+    setControlProperties(name: string, properties: ControlPropertiesChange): Result<Changed>;
     /**
      * Updates the document's fields (dates, cross-references, tables of contents; page numbers
      * need a layout and are left), and fills its merge fields from `data`. A tracked change.
@@ -956,6 +1049,20 @@ export interface Unfilled {
     code: Refusal["code"];
     message: string;
 }
+/** A control's properties `fill_control` changes (Word's Properties dialog). */
+export interface ControlPropertiesChange {
+    /** "" removes it. */
+    title?: string;
+    tag?: string;
+    /** Whether the control can be deleted (`sdtLocked`) and its content edited (`contentLocked`). */
+    lock?: "unlocked" | "sdtLocked" | "contentLocked" | "sdtContentLocked";
+    /** A drop-down's or combo box's entries. */
+    items?: string[];
+    /** A date control's Word date picture. */
+    dateFormat?: string;
+    /** A plain text control takes line breaks. */
+    multiLine?: boolean;
+}
 export interface UpdateFieldsOptions {
     /**
      * Values for the document's merge fields (`«Name»` in a read), by field name, capitals not
@@ -1045,6 +1152,18 @@ export interface ToolDefinition {
      * the session does with them.
      */
     untracked?: true;
+    /**
+     * What only a session making untracked edits is given: `toolsFor` leaves these kinds of
+     * `what`, these options and methods out of one that refuses them, and ends the description
+     * with `off`; else with `on`.
+     */
+    untrackedParts?: {
+        kinds?: readonly string[];
+        options: readonly string[];
+        methods?: readonly string[];
+        on: string;
+        off: string;
+    };
 }
 /** The tools, in the order a model is given them. */
 export declare const AGENT_TOOLS: readonly ToolDefinition[];

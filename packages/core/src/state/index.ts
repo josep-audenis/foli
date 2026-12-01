@@ -421,6 +421,7 @@ export {
   trackTransaction,
   untracked,
 } from "./track.js";
+export { LinearFormError, unicodeMathToOmml } from "./unicodemath.js";
 export {
   focusModeOn,
   pagesSideBySide,

@@ -666,6 +666,28 @@ export function changeElement(
   return element;
 }
 
+/**
+ * A tracked equation's look in markup (43.4): MathML draws no text decoration and its run's
+ * own color would hide the author's, so the span takes the author's color and a line under it
+ * (an insertion) or through it (a deletion) drawn as its background. A deletion wins.
+ * @internal
+ */
+export function markEquation(
+  span: HTMLElement,
+  marks: readonly { type: string; attrs?: Record<string, unknown> | null }[],
+  review: ReviewView,
+): void {
+  const change =
+    marks.find((m) => m.type === "deletion") ?? marks.find((m) => m.type === "insertion");
+  if (!change || review !== "markup") return;
+  span.style.color = authorColor(String(change.attrs?.author ?? ""));
+  span.style.backgroundImage = "linear-gradient(currentColor, currentColor)";
+  span.style.backgroundRepeat = "no-repeat";
+  span.style.backgroundSize = "100% 1px";
+  span.style.backgroundPosition = change.type === "insertion" ? "0 100%" : "0 55%";
+  span.dataset.foliChange = change.type;
+}
+
 /** @internal */
 export interface BlockOptions {
   /** `markup` (the default): insertions underlined, deletions struck through; `simple`, `final`: as if accepted. */
@@ -1550,6 +1572,17 @@ function renderInline(
     const deleted = marks.some((m) => m.type === "deletion");
     if (deleted && review !== "markup") continue;
     const attrs = (node.attrs ?? {}) as Record<string, unknown>;
+    /** `element` in its tracked change's `ins` or `del`, in markup. */
+    const tracked = (element: HTMLElement): HTMLElement => {
+      if (review !== "markup" || !(inserted || deleted)) return element;
+      // Inserted, then deleted: shown as deleted, in the deleting author's color.
+      const change = marks.find((m) => m.type === (deleted ? "deletion" : "insertion"))?.attrs;
+      const author = String(change?.author ?? "");
+      const date = (change?.date as string | null | undefined) ?? null;
+      const wrapper = changeElement(doc, !deleted, author, date, review);
+      wrapper.append(element);
+      return wrapper;
+    };
     switch (node.type) {
       case "commentStart":
         comments.add(attrs.id as number);
@@ -1647,7 +1680,8 @@ function renderInline(
         span.style.fontFamily = MATH_FONT;
         span.dataset.foliMath = xml?.localName === "oMathPara" ? "display" : "inline";
         span.append(math);
-        parent.append(span);
+        markEquation(span, marks, review);
+        parent.append(tracked(span));
         continue;
       }
       // A run's content (a drawing, a field character) shows as nothing; a content control or
@@ -1661,7 +1695,7 @@ function renderInline(
       }
     } else continue;
     const run = resolver.run(paragraphRun, marks);
-    let element: HTMLElement = doc.createElement("span");
+    const element: HTMLElement = doc.createElement("span");
     styleRun(element, run, lineHeight(paragraph, run, ratio(fontStack(latin(run)))), text);
     if (drawn) {
       element.dataset.foliCustom = node.type;
@@ -1682,16 +1716,7 @@ function renderInline(
       if (!run.highlight && !run.shading && [...comments].some((id) => !resolved.has(id)))
         element.style.backgroundColor = "rgba(255, 213, 79, 0.35)";
     }
-    if (review === "markup" && (inserted || deleted)) {
-      // Inserted, then deleted: shown as deleted, in the deleting author's color.
-      const change = marks.find((m) => m.type === (deleted ? "deletion" : "insertion"))?.attrs;
-      const author = String(change?.author ?? "");
-      const date = (change?.date as string | null | undefined) ?? null;
-      const wrapper = changeElement(doc, !deleted, author, date, review);
-      wrapper.append(element);
-      element = wrapper;
-    }
-    parent.append(element);
+    parent.append(tracked(element));
   }
   // Floating pictures first in the paragraph, in order: lines from its top go around them.
   parent.prepend(...floats);

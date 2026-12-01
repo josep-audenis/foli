@@ -45,7 +45,10 @@ const PRELUDE = `(() => {
  * @internal What a script is told of `doc`: part of the tool's description; the review methods
  * only on a server that reviews (a session that does not refuses them).
  */
-export const docTypes = (review = false) => `${toolsFor({ reviewing: review })
+export const docTypes = (review = false, untracked = false) => `${toolsFor({
+  reviewing: review,
+  untracked,
+})
   .flatMap((tool) => tool.methods.map((m) => m.signature))
   // A method said on another's line has none of its own.
   .filter(Boolean)
@@ -221,9 +224,7 @@ export async function runCode(
     ...(deleted ? [`Deleted or emptied ${deleted === 1 ? "1 block" : `${deleted} blocks`}.`] : []),
     ...(fields ? ["Fields were updated: read again to see the text."] : []),
     ...(untracked.size
-      ? [
-          `Untracked, as Word cannot track it (tell the person: a review will not show it): ${[...untracked].join(", ")}.`,
-        ]
+      ? [`Untracked (tell the person: a review will not show it): ${[...untracked].join(", ")}.`]
       : []),
   ];
   return {

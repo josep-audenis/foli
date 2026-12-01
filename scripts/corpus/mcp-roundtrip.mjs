@@ -25,7 +25,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createEditor } from "../../packages/core/dist/index.js";
+import { createEditor, rejectAllChanges } from "../../packages/core/dist/index.js";
 import { importDocx } from "../../packages/docx/dist/index.js";
 import { AUTHOR, COMMENT, EXPECT, expected } from "./agent-tasks.mjs";
 
@@ -276,13 +276,13 @@ async function pageSetup() {
 }
 
 /**
- * Headers, notes and comments (43.6): a note's text read and edited, a different first page
- * turned on (tracked), and another author's comments listed, replied to and reopened, but not
- * deleted; all read back from the saved files.
+ * Insert's kinds (43.4): a table of contents, a page number in a footer, a cross-reference, an
+ * equation from its linear form and a shape, each a tracked insertion read back from the saved
+ * file, which rejecting every change takes out; a bookmark refused without `--untracked`.
  */
-async function storiesAndComments() {
-  copyFileSync(join(corpus, "09-pump-test-memo.docx"), join(work, "09-stories.docx"));
-  copyFileSync(join(corpus, "02-services-agreement-redlined.docx"), join(work, "02-comments.docx"));
+async function insertKinds() {
+  const name = "04-insert-kinds";
+  copyFileSync(join(corpus, "04-board-report.docx"), join(work, `${name}.docx`));
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [bin, "--root", work, "--author", AUTHOR],
@@ -290,77 +290,69 @@ async function storiesAndComments() {
   });
   const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
   await client.connect(transport);
-  const reread = async (name) =>
-    (await importDocx(new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))))).document;
   try {
     const call = async (tool, args = {}) => {
       const result = await client.callTool({ name: tool, arguments: args });
       return { text: result.content[0]?.text ?? "", refused: result.isError === true };
     };
-    await call("open", { path: "09-stories.docx" });
-    const notes = (await call("read", { notes: true, limit: 1000 })).text;
+    await call("open", { path: `${name}.docx` });
+    const read = (await call("read", { headers: true })).text.split("\n");
+    const handle = (pattern) =>
+      /^\s*\[([bhf]\d+)\]/.exec(read.find((l) => pattern.test(l)) ?? "")?.[1];
+    const first = handle(/^\[b\d+\]/);
+    const heading = handle(/^\[b\d+\] heading 1:/);
+    const footer = handle(/^\[f\d+\]/);
+    const body = handle(/^\[b\d+\] Normal: \S/);
     check(
-      /^footnote 1, in \[b\d+\]:\n\[n1\] footnote text: \[note mark\] Procedure P-14, issue 3\.$/m.test(
-        notes,
-      ),
-      `09: read notes: ${notes.slice(-400)}`,
+      first && heading && footer && body,
+      `04: handles in the read:\n${read.slice(0, 12).join("\n")}`,
     );
-    const edited = await call("replace_text", {
-      handle: "n1",
-      find: "issue 3",
-      replacement: "issue 4",
-    });
-    check(!edited.refused && edited.text.endsWith("issue 4."), `09: a note edited: ${edited.text}`);
-    const first = await call("page_setup", { differentFirstPage: true });
-    check(!first.refused && first.text.includes("tracked change"), `09: ${first.text}`);
+    for (const [args, what] of [
+      [{ handle: first, what: "table_of_contents", where: "before" }, "a table of contents"],
+      [{ handle: footer, what: "page_number" }, "a page number"],
+      [{ handle: body, what: "cross_reference", to: heading }, "a cross-reference"],
+      [{ handle: body, what: "equation", math: "E=mc^2" }, "an equation"],
+      [{ handle: body, what: "shape", geometry: "rightArrow", width: 72, height: 36 }, "a shape"],
+    ]) {
+      const done = await call("insert", args);
+      check(!done.refused && done.text.includes("changed"), `04: insert ${what}: ${done.text}`);
+    }
+    // Without --untracked a bookmark is not offered: the tool's description names the option.
+    const no = await call("insert", { handle: body, what: "bookmark", name: "Here" });
+    const listed = (await client.listTools()).tools.find((t) => t.name === "insert");
     check(
-      (await call("read", { headers: true, limit: 1000 })).text.includes(", first page:"),
-      "09: the first page's header not read",
+      no.refused &&
+        /must be one of/.test(no.text) &&
+        /Bookmarks.*need --untracked/.test(listed?.description ?? ""),
+      `04: a bookmark: ${no.text}`,
     );
-    await call("save", {});
-    const memo = await reread("09-stories");
+    const saved = await call("save", {});
+    check(saved.text === `Saved d1 as ${name}.agent.docx.`, `save said: ${saved.text}`);
+    const bytes = new Uint8Array(readFileSync(join(work, `${name}.agent.docx`)));
+    const { document: made } = await importDocx(bytes);
+    const json = JSON.stringify(made);
+    for (const code of ["TOC \\\\o", "REF _Ref", "PAGE"])
+      check(json.includes(code), `04: the field ${code} read back`);
     check(
-      memo.section?.titlePage === true && memo.section?.change?.author === AUTHOR,
-      `09: the different first page read back: ${JSON.stringify(memo.section?.change)}`,
+      /"type":"equation"[^}]*}[^\]]*"insertion"/.test(json),
+      "04: the equation read back tracked",
     );
-    const note = JSON.stringify(
-      Object.values(memo.stories ?? {}).find((s) => JSON.stringify(s).includes("issue")),
+    check(/"geometry":"rightArrow"/.test(json), "04: the shape read back");
+    const editor = createEditor({ document: made });
+    editor.run(rejectAllChanges());
+    const { document: original } = await importDocx(
+      new Uint8Array(readFileSync(join(corpus, "04-board-report.docx"))),
     );
+    const blocks = (document) => document.content.content.length;
+    const after = editor.getDocument();
+    check(blocks(after) === blocks(original), "04: rejecting every change left inserted blocks");
     check(
-      note.includes('"insertion"') && note.includes(AUTHOR),
-      "09: the note's tracked edit read back",
+      !/"equation"|rightArrow/.test(JSON.stringify(after.content)),
+      "04: a rejected equation or shape stayed",
     );
-    await call("close", { document: "d1" });
-
-    await call("open", { path: "02-comments.docx" });
-    const listed = await call("comment", { action: "list" });
-    check(
-      /^\[1\] Alice Martin \(2026-11-09\), on \[b\d+\] "forty-five \(45\) days": /.test(
-        listed.text,
-      ) && /^\[5\] resolved, Bob Chen/m.test(listed.text),
-      `02: comment list: ${listed.text}`,
+    console.log(
+      `${name}: table of contents, page number, cross-reference, equation, shape tracked; bookmark refused`,
     );
-    const reply = await call("comment", { action: "reply", id: 1, text: "Agreed: 45 days." });
-    check(/^Replied to comment 1 as comment \d+\./.test(reply.text), `02: reply: ${reply.text}`);
-    check(!(await call("comment", { action: "reopen", id: 5 })).refused, "02: reopen refused");
-    const theirs = await call("comment", { action: "delete", id: 1 });
-    check(
-      theirs.refused && theirs.text.startsWith("Comment 1 is Alice Martin's"),
-      `02: another's comment deleted without --review: ${theirs.text}`,
-    );
-    await call("save", {});
-    const deal = await reread("02-comments");
-    check(
-      deal.comments.some(
-        (c) => c.author === AUTHOR && c.parent === 1 && JSON.stringify(c).includes("45 days"),
-      ),
-      "02: the reply read back",
-    );
-    check(
-      deal.comments.find((c) => c.id === 1) && !deal.comments.find((c) => c.id === 5)?.done,
-      "02: the comments kept, thread 5 reopened",
-    );
-    console.log("09, 02: a note edited, a first page tracked, comments replied to, saved");
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   } finally {
@@ -450,6 +442,99 @@ async function tableLayout() {
     } finally {
       await client.close();
     }
+  }
+}
+
+/**
+ * Headers, notes and comments (43.6): a note's text read and edited, a different first page
+ * turned on (tracked), and another author's comments listed, replied to and reopened, but not
+ * deleted; all read back from the saved files.
+ */
+async function storiesAndComments() {
+  copyFileSync(join(corpus, "09-pump-test-memo.docx"), join(work, "09-stories.docx"));
+  copyFileSync(join(corpus, "02-services-agreement-redlined.docx"), join(work, "02-comments.docx"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, "--root", work, "--author", AUTHOR],
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+  await client.connect(transport);
+  const reread = async (name) =>
+    (await importDocx(new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))))).document;
+  try {
+    const call = async (tool, args = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+    };
+    await call("open", { path: "09-stories.docx" });
+    const notes = (await call("read", { notes: true, limit: 1000 })).text;
+    check(
+      /^footnote 1, in \[b\d+\]:\n\[n1\] footnote text: \[note mark\] Procedure P-14, issue 3\.$/m.test(
+        notes,
+      ),
+      `09: read notes: ${notes.slice(-400)}`,
+    );
+    const edited = await call("replace_text", {
+      handle: "n1",
+      find: "issue 3",
+      replacement: "issue 4",
+    });
+    check(!edited.refused && edited.text.endsWith("issue 4."), `09: a note edited: ${edited.text}`);
+    const first = await call("page_setup", { differentFirstPage: true });
+    check(!first.refused && first.text.includes("tracked change"), `09: ${first.text}`);
+    check(
+      (await call("read", { headers: true, limit: 1000 })).text.includes(", first page:"),
+      "09: the first page's header not read",
+    );
+    await call("save", {});
+    const memo = await reread("09-stories");
+    check(
+      memo.section?.titlePage === true && memo.section?.change?.author === AUTHOR,
+      `09: the different first page read back: ${JSON.stringify(memo.section?.change)}`,
+    );
+    const note = JSON.stringify(
+      Object.values(memo.stories ?? {}).find((s) => JSON.stringify(s).includes("issue")),
+    );
+    check(
+      note.includes('"insertion"') && note.includes(AUTHOR),
+      "09: the note's tracked edit read back",
+    );
+    await call("close", { document: "d1" });
+
+    await call("open", { path: "02-comments.docx" });
+    const listed = await call("comment", { action: "list" });
+    check(
+      /^\[1\] Alice Martin \(2026-11-09\), on \[b\d+\] "forty-five \(45\) days": /.test(
+        listed.text,
+      ) && /^\[5\] resolved, Bob Chen/m.test(listed.text),
+      `02: comment list: ${listed.text}`,
+    );
+    const reply = await call("comment", { action: "reply", id: 1, text: "Agreed: 45 days." });
+    check(/^Replied to comment 1 as comment \d+\./.test(reply.text), `02: reply: ${reply.text}`);
+    check(!(await call("comment", { action: "reopen", id: 5 })).refused, "02: reopen refused");
+    const theirs = await call("comment", { action: "delete", id: 1 });
+    check(
+      theirs.refused && theirs.text.startsWith("Comment 1 is Alice Martin's"),
+      `02: another's comment deleted without --review: ${theirs.text}`,
+    );
+    await call("save", {});
+    const deal = await reread("02-comments");
+    check(
+      deal.comments.some(
+        (c) => c.author === AUTHOR && c.parent === 1 && JSON.stringify(c).includes("45 days"),
+      ),
+      "02: the reply read back",
+    );
+    check(
+      deal.comments.find((c) => c.id === 1) && !deal.comments.find((c) => c.id === 5)?.done,
+      "02: the comments kept, thread 5 reopened",
+    );
+    console.log("09, 02: a note edited, a first page tracked, comments replied to, saved");
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close();
   }
 }
 
@@ -684,6 +769,7 @@ async function main() {
   check(!stderr.trim(), `the server wrote to stderr:\n${stderr}`);
   await codeMode();
   await pageSetup();
+  await insertKinds();
   await objects();
   await tableLayout();
   await storiesAndComments();
