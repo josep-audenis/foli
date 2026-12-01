@@ -57,7 +57,8 @@ test("the API pages list each entry's exports and every declaration with its doc
   await expect(editor.locator("h3")).toHaveText("FoliEditor");
   await expect(editor.locator("p").first()).toContainText("An editable document on real pages");
   await expect(editor.locator("pre")).toContainText("export declare const FoliEditor");
-  await page.getByRole("link", { name: "FoliEditor", exact: true }).first().click();
+  // The exports list links in the page (another FoliEditor link goes to the components guide).
+  await page.locator(`a[href="#folieditor"]`).first().click();
   await expect(page).toHaveURL(/#folieditor$/);
   await page.goto("/docs/api/core/");
   await expect(
