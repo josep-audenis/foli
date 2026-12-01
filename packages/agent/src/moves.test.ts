@@ -106,16 +106,24 @@ describe("move_block (43.8)", () => {
     expect(xml.match(/<w:footnoteReference /g)).toHaveLength(1);
   });
 
-  it("takes a comment with the moved text: one set of anchors in the file", async () => {
+  it("anchors a comment at both ends, the old end's a copy, as Word writes a move", async () => {
     const session = open([p("one"), p("Headcount grew"), p("two")]);
     const commented = handleOf(session, "Headcount grew");
     expect(session.comment(commented, "Check.", { on: "Headcount" }).ok).toBe(true);
     const moved = session.moveBlock(commented, handleOf(session, "one"), "before");
     expect(moved.ok && moved.text).toMatch(/^Moved, as a tracked move:/);
-    const xml =
-      (await readPackage(await exportDocx(session.document()))).text("/word/document.xml") ?? "";
-    for (const anchor of ["commentRangeStart", "commentRangeEnd", "commentReference"])
-      expect(xml.match(new RegExp(`<w:${anchor} `, "g")), anchor).toHaveLength(1);
+    const pkg = await readPackage(await exportDocx(session.document()));
+    const xml = pkg.text("/word/document.xml") ?? "";
+    const ids = [...xml.matchAll(/<w:commentReference w:id="(\d+)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(2);
+    expect(pkg.text("/word/comments.xml")?.match(/<w:comment /g)).toHaveLength(2);
+  });
+
+  it("records an empty paragraph's move as a move", () => {
+    const session = open([p("one"), { type: "paragraph" }, p("two")]);
+    const empty = blocksOf(session).find((b) => b.text === "")?.handle as string;
+    const moved = session.moveBlock(empty, handleOf(session, "one"), "before");
+    expect(moved.ok && moved.text).toMatch(/^Moved, as a tracked move:/);
   });
 
   it("names Word's rule it refuses by", () => {

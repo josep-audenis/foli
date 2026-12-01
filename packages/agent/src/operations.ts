@@ -689,7 +689,7 @@ const MOVE_REFUSED: Record<MoveRefused, string> = {
 };
 const MOVE_RECORDED = {
   move: "Moved, as a tracked move",
-  deletion: "Moved, as a tracked deletion and insertion (it holds a table, as in Word)",
+  deletion: "Moved, as a tracked deletion and insertion (as Word records a table's move)",
   none: "Moved, your own insertion as it is",
 };
 

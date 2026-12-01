@@ -296,39 +296,85 @@ describe("Outline view (37.5)", () => {
     expect(moveBlocksPlan(tracked.state, 0, second, second)).toEqual({ refused: "place" });
   });
 
-  it("takes a comment's anchors with the moved text, none left at the old end (43.8)", () => {
-    const commented = [
-      {
-        type: "paragraph",
-        content: [
-          { type: "commentStart", attrs: { id: 0 } },
-          { type: "text", text: "noted" },
-          { type: "commentEnd", attrs: { id: 0 } },
-          { type: "commentReference", attrs: { id: 0 } },
-        ],
-      },
-      p("x"),
-      p("y"),
-    ] as NodeJSON[];
-    const editor = editorAt(commented, "x", true);
-    const second = editor.state.doc.child(0).nodeSize;
-    expect(moveBlocksPlan(editor.state, 0, second, editor.state.doc.content.size)).toEqual({
-      recorded: "move",
-    });
-    expect(editor.run(moveBlocks(0, second, editor.state.doc.content.size))).toBe(true);
-    const anchors: string[] = [];
-    editor.state.doc.forEach((block, _pos, index) => {
-      block.descendants((node) => {
-        if (/^comment/.test(node.type.name)) anchors.push(`${index} ${node.type.name}`);
-        return true;
+  it("anchors a comment at both ends of a move, the old end's a copy, as Word writes it (43.8)", () => {
+    const commented = () => {
+      const editor = createEditor({
+        document: {
+          ...createDocument({
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "commentStart", attrs: { id: 0 } },
+                  { type: "commentStart", attrs: { id: 1 } },
+                  { type: "text", text: "noted" },
+                  { type: "commentEnd", attrs: { id: 0 } },
+                  { type: "commentReference", attrs: { id: 0 } },
+                  { type: "commentEnd", attrs: { id: 1 } },
+                  { type: "commentReference", attrs: { id: 1 } },
+                ],
+              },
+              p("x"),
+              p("y"),
+            ] as NodeJSON[],
+          }),
+          comments: [
+            {
+              id: 0,
+              author: "Ann",
+              date: "2026-11-01T00:00:00Z",
+              content: [p("Why?")],
+              done: true,
+            },
+            { id: 1, author: "Bob", content: [p("Because.")], parent: 0 },
+          ],
+        },
+        author: "Me",
+        trackChanges: true,
       });
-    });
-    // Block 0 is the old end, as deleted; the new one, last, holds the three anchors.
-    expect(anchors).toEqual(["3 commentStart", "3 commentEnd", "3 commentReference"]);
+      const second = editor.state.doc.child(0).nodeSize;
+      expect(moveBlocksPlan(editor.state, 0, second, editor.state.doc.content.size)).toEqual({
+        recorded: "move",
+      });
+      expect(editor.run(moveBlocks(0, second, editor.state.doc.content.size))).toBe(true);
+      return editor;
+    };
+    const anchors = (editor: ReturnType<typeof commented>) => {
+      const out: string[] = [];
+      editor.state.doc.forEach((block, _pos, index) => {
+        block.descendants((node) => {
+          if (node.type.name === "commentReference") out.push(`${index}:${node.attrs.id}`);
+          return true;
+        });
+      });
+      return out;
+    };
+    const editor = commented();
+    // The old end (block 0, deleted) anchors the copies 2 and 3; the new end (last) 0 and 1.
+    expect(anchors(editor)).toEqual(["0:2", "0:3", "3:0", "3:1"]);
+    expect(
+      editor.getDocument().comments.map((c) => [c.id, c.author, c.parent ?? null, !!c.done]),
+    ).toEqual([
+      [0, "Ann", null, true],
+      [1, "Bob", 0, false],
+      [2, "Ann", null, true],
+      [3, "Bob", 2, false],
+    ]);
     expect(new Set(trackedChanges(editor.state.doc).map((c) => c.move)).size).toBe(1);
+    // Rejected: the comment at the old place; accepted, at the new one.
+    expect(editor.commands.rejectAllChanges()).toBe(true);
+    expect(anchors(editor)).toEqual(["0:2", "0:3"]);
+    expect(editor.getDocument().comments.map((c) => c.id)).toEqual([2, 3]);
+    const accepted = commented();
+    expect(accepted.commands.acceptAllChanges()).toBe(true);
+    expect(anchors(accepted)).toEqual(["2:0", "2:1"]);
+    expect(accepted.getDocument().comments.map((c) => c.id)).toEqual([0, 1]);
     // One undo step gives it all back.
-    editor.commands.undo();
-    expect(editor.state.doc.child(0).childCount).toBe(4);
+    const undone = commented();
+    undone.commands.undo();
+    expect(anchors(undone)).toEqual(["0:0", "0:1"]);
+    expect(undone.getDocument().comments).toHaveLength(2);
   });
 
   it("moves one's own insertion as it is, recording no move (42.9)", () => {

@@ -10,7 +10,7 @@ import { closeHistory } from "./history.js";
 import { TextSelection } from "./selection.js";
 import type { Command, EditorState } from "./state.js";
 import { trackedMove, trackState, trackTransaction, untracked } from "./track.js";
-import { storyBody, type WordContext, wordContext } from "./word.js";
+import { setComments, storyBody, type WordContext, wordContext } from "./word.js";
 import { setOutlineLevel, setStyleNamed } from "./wordformat.js";
 
 /** A paragraph's level in the outline: 1 to 9, or null for body text. */
@@ -371,12 +371,6 @@ function relocate(
   // across it; elsewhere, it does not move.
   if ((outline ? crossed : moved).some((node) => node.attrs.section)) return { refused: "section" };
   if (partsRanges(moved)) return { refused: "range" };
-  const records = recordsDeletion(state, moved);
-  // What tracking leaves behind as deleted: a move's old end, or a table's deletion.
-  const leaves = records || (!!trackState(state)?.on && moved.some((b) => b.type.name === "table"));
-  // shortcut: a note's reference is not moved where its old end stays (both ends would hold it,
-  // which Word reads as a damaged file); a move giving the new end a copy of the note would.
-  if (leaves && moved.some((b) => holds(b, NOTE))) return { refused: "note" };
   // Not out of, nor into, a field's result (a table of contents' lines, rebuilt on update).
   if (fieldDepth(doc, from) || fieldDepth(doc, insertAt)) return { refused: "field" };
   const slice = doc.slice(from, to).content;
@@ -407,8 +401,6 @@ function relocate(
     }
   });
   if (parted) return { refused: "control" };
-  const recorded = records ? "move" : leaves ? "deletion" : "none";
-  if (!dispatch) return { recorded };
   // The selection with what it is in: what moved by the move's shift, the rest as the steps map it.
   const shift = direction < 0 ? insertAt - from : insertAt - to;
   const inside = (pos: number) => pos >= from && pos <= to;
@@ -422,25 +414,53 @@ function relocate(
   tr.setSelection(selection.map(out, mapping));
   // While tracking, a move as Word records it, unless all of it is one's own insertion (which
   // simply moves, nothing recorded at the old place) or it holds a table.
+  const records = recordsDeletion(state, moved);
   if (records) tr.setMeta(trackedMove, true);
   tr.setMeta(closeHistory, true);
-  if (!leaves || !moved.some((b) => holds(b, COMMENT))) {
+  // What tracking makes of it, to say how it is recorded: the old end left as deleted, or gone.
+  const made = trackState(state)?.on ? trackTransaction(state, tr) : null;
+  const start = made ? made.mapping.map(from, 1) : 0;
+  const end = made ? made.mapping.map(to, -1) : 0;
+  const left: { node: Node; pos: number }[] = [];
+  made?.doc.nodesBetween(start, end, (node, pos) => {
+    if (pos >= start && (NOTE.has(node.type.name) || COMMENT.has(node.type.name)))
+      left.push({ node, pos });
+    return true;
+  });
+  // shortcut: a note's reference is not moved where its old end stays (both ends would hold it,
+  // which Word reads as a damaged file); a move giving the new end a copy of the note would.
+  if (left.some(({ node }) => NOTE.has(node.type.name))) return { refused: "note" };
+  const recorded = records ? "move" : end > start ? "deletion" : "none";
+  if (!dispatch) return { recorded };
+  if (!made || !left.length) {
     dispatch(tr);
     return { recorded };
   }
-  // The comments go with the moved text, as in Word: the old end, left as deleted, keeps none of
-  // their anchors (two of one comment's are a file Word calls damaged). Tracked here, so that
-  // the anchors' removal is not tracked.
-  const made = trackTransaction(state, tr);
-  if (!made) return { refused: "place" };
-  const start = made.mapping.map(from, 1);
-  const end = made.mapping.map(to, -1);
-  const anchors: number[] = [];
-  made.doc.nodesBetween(start, end, (node, pos) => {
-    if (COMMENT.has(node.type.name) && pos >= start) anchors.push(pos);
-    return true;
-  });
-  for (const pos of anchors.reverse()) made.delete(pos, pos + 1);
+  // A comment's anchors at both ends, as Word writes a move: the old end's (left as deleted) for
+  // a copy of the comment and its replies under new ids, so that rejecting the move gives it back
+  // there (two anchors of one id are a file Word calls damaged). Tracked here, so that the
+  // renumbering is not.
+  const envelope = wordContext(state)?.envelope;
+  if (!envelope) return { refused: "place" };
+  let next = Math.max(0, ...envelope.comments.map((c) => c.id)) + 1;
+  const ids = new Map<number, number>();
+  const anchored = new Set(left.map(({ node }) => node.attrs.id as number));
+  for (const c of envelope.comments)
+    if (anchored.has(c.id) || (c.parent !== undefined && anchored.has(c.parent)))
+      ids.set(c.id, next++);
+  for (const { node, pos } of left)
+    made.setNodeMarkup(pos, node.type, {
+      ...node.attrs,
+      id: ids.get(node.attrs.id as number) ?? node.attrs.id,
+    });
+  const copies = envelope.comments
+    .filter((c) => ids.has(c.id))
+    .map(({ ext: _, ...c }) => ({
+      ...c,
+      id: ids.get(c.id) as number,
+      ...(c.parent !== undefined ? { parent: ids.get(c.parent) ?? c.parent } : {}),
+    }));
+  setComments(made, envelope.comments, [...envelope.comments, ...copies]);
   dispatch(made.setMeta(untracked, true));
   return { recorded };
 }
@@ -479,6 +499,10 @@ function recordsDeletion(state: EditorState, blocks: readonly Node[]): boolean {
       recorded = true;
     return !recorded;
   };
-  for (const block of blocks) block.descendants(visit);
+  for (const block of blocks) {
+    // An empty paragraph: its mark is all there is to record.
+    if (block.isTextblock && !block.childCount) visit(block);
+    else block.descendants(visit);
+  }
   return recorded;
 }

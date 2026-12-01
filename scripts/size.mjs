@@ -269,13 +269,14 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * allowed): all together.
  * Agent raised in 43.8 (138.9 kB with 43.5 merged; 140.0 allowed; 165.7 kB with 43.4, 43.6 and 43.7,
  * 168.0 allowed): `moveBlocks` brings core's
- * outline moves and `replaceAll` its Replace All.
+ * outline moves and `replaceAll` its Replace All. FoliEditor raised in its review (324.0 kB;
+ * 326.0 allowed): the outline's move copies a comment at the old end, and says why for a note.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 145_408 },
   { name: "@folijs/view", entry: dist("view"), budget: 188_416 },
   { name: "@folijs/react", entry: dist("react"), budget: 339_968 },
-  { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
+  { name: "FoliEditor only", entry: appEntry, budget: 333_824 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 101_376 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 172_032 },

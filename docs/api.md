@@ -915,8 +915,9 @@ hold it), not where a table would follow a table or end the body; the selection,
 between them) to `at`, with the same rules and record, crossing a section's end but not holding
 one; `moveBlocksPlan(state, from, to, at)` says without moving why it refuses (`MoveRefused`:
 `place`, `section`, `range`, `note`, `field`, `table`, `control`) or how tracking records it
-(`move`, `deletion`, `none`). While tracking, a comment's anchors go with the moved text, the
-old end keeping none (the outline's moves too). `outlineItems`
+(`move`, `deletion`, `none`). While tracking, a comment in the moved text is anchored at both
+ends, the old end's anchors for a copy of it and its replies under new ids, as Word writes a
+move (the outline's moves too); accepting or rejecting keeps one. `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 

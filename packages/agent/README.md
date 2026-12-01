@@ -91,7 +91,8 @@ session.comment("b25", "Why three years?", { on: "three (3) years" });
   by a heading), half a comment's, bookmark's or field's range, a content control's blocks
   parted, a table after a table; the refusal names which. A footnote's or endnote's reference
   (both ends would hold it) is refused, or moved untracked in a session opened with
-  `untracked: true`, and listed. A comment goes with the moved text.
+  `untracked: true`, and listed. A comment in it is anchored at both ends, the old end's a
+  copy, as Word writes a move.
 - **`insertAfter` / `insertBefore(handle, paragraphs)`**: one paragraph or a list, next to a
   paragraph, a table or anything else read. A new paragraph is formatted as Enter there gives
   in Word: as the paragraph next to it (style, numbering, indentation), or after a heading as

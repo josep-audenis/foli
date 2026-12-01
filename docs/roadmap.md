@@ -6063,8 +6063,11 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   Outline view's too) and a comparison whose deleted text referred to a note the revised
   document has (its reference now gets a copy of the note). Cost in ADR-0013's table: 21 tools,
   24,602 characters with schemas, 29,705 with `--code` (after 43.4 to 43.7: 22, 27,540, 32,613). `mcp:e2e`'s `rest` task runs them.
-  Review: a comment's anchors go with the moved text, the old end keeping none (both ends held
-  them, a file Word called damaged; the Outline view's moves too; checked in Word 16);
+  Review: a comment in moved text is anchored at both ends as Word writes a move, the old
+  end's for a copy of the comment and its replies under new ids (both ends held one id, a file
+  Word called damaged; the Outline view's moves too; checked in Word 16: Reject All and Accept
+  All each keep one comment, on its text); an empty paragraph's move is recorded as a move, and
+  how a move is recorded is read from what tracking makes of it;
   `moveBlocksPlan` names why a move is refused, and `move_block` says it (a note's reference:
   nothing changed, `--untracked` moves it untracked) and how it was recorded; `replace_text`
   refuses `handle` with `everywhere`, counts each reason and each story's places by read's

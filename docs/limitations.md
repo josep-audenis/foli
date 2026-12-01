@@ -548,8 +548,10 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   (a table row's insertion or deletion cannot be part of a move). Blocks holding a footnote's or
   endnote's reference are not moved while tracking where the old end stays (both ends would hold
   the reference, a file Word 16 calls damaged; 43.8 found it): the Outline view says so on the
-  disabled buttons. A comment's anchors go with the moved text, none left at the old end (two
-  would be a damaged file too): rejecting the move leaves the comment without its anchors.
+  disabled buttons. A comment in the moved text is anchored at both ends, as Word writes a move:
+  the old end's anchors are a copy of the comment and its replies under new ids (one id at both
+  ends is a damaged file too), so Word lists it twice until the move is accepted or rejected,
+  which keeps one.
   Other ways of moving text (drag
   and drop, cut and paste) record a deletion and an insertion. A field inside moved text is
   written with its characters in one run: Word then lists one more, empty, deletion beside the
@@ -758,7 +760,7 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   behind), nor a footnote's or endnote's reference (Word would need a second note: refused,
   saying so, unless the session allows untracked edits, which then moves it untracked and lists
   it), nor half a comment's, bookmark's or field's range; each refusal names its rule. A
-  comment's anchors move with the text. A
+  comment is anchored at both ends, the old end's a copy, as Word writes a move. A
   move holding a table is a deletion and an insertion, as in Word. Moving the document's last
   paragraph leaves an empty one at the end, as Word keeps the last paragraph mark.
 - Replace everywhere (43.8): `replaceText(null, …)` reaches the body, headers, footers and

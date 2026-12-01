@@ -13,4 +13,4 @@ server's `compare` compares two .docx files as Word's Compare, opening the resul
 document, and `save` takes `format` (`html`, `markdown`, `text`) for a copy beside the original.
 Fixes two files Word called damaged: a tracked move of a paragraph holding a footnote's or
 endnote's reference (now refused while tracking, the Outline view's Move Up and Down too), and a
-comparison whose deleted text referred to a note the revised document also has (it gets a copy). While tracking, a moved comment's anchors go with the moved text; core's `moveBlocksPlan` says why a move is refused, and the Outline view's Move Up and Down say it for a note.
+comparison whose deleted text referred to a note the revised document also has (it gets a copy). While tracking, a comment in moved text is anchored at both ends, the old end's a copy, as Word writes a move; core's `moveBlocksPlan` says why a move is refused, and the Outline view's Move Up and Down say it for a note.
