@@ -1258,17 +1258,20 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `dialogRequest` (`requestedDialog(tr)` reads it) that changes nothing; without a toolbar
   nothing opens. The dialog (Indents and Spacing: alignment, outline level, left and right
   indents, first line or hanging, space before and after, line spacing, no space between
-  paragraphs of the same style, a preview; Line and Page Breaks: widow control, keep with next,
+  paragraphs of the same style; Line and Page Breaks: widow control, keep with next,
   keep lines together, page break before) shows what all the selected paragraphs share, blank
-  (a checkbox mixed) where they differ; OK applies only what was changed, in one undo step
-  (`chainCommands(commands)`: commands run one after another as one transaction). Lengths are
+  (a checkbox mixed) where they differ. It is a card over the document under its launcher's group
+  (`.foli-dialog-card`): each change applies as it is made (a moment after the last one, only
+  what changed, `chainCommands(commands)`: one transaction), all of them one undo step; a wrong
+  value is only marked. Revert undoes them and closes it; Close (or Enter), Escape, its launcher
+  pressed again or a press outside it close it with them kept. Lengths are
   in the toolbar's unit (`units`: inches or centimetres, the locale's by default); a box also
   takes `cm`, `mm`, `pt` or `"` after the number. `openDialog("font")` (Ctrl+D in `wordKeymap()`) opens the Font dialog the same way:
   Font (font, font style, size, font color, underline style and color, the effects
   strikethrough, double strikethrough, superscript, subscript, small caps, all caps, hidden) and
   Advanced (character spacing: Normal, Expanded or Condensed by points; Position, 42.6:
-  Normal, Raised or Lowered by points, 3 pt when picked, through `setRunPosition`), with a
-  preview of the selected text. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
+  Normal, Raised or Lowered by points, 3 pt when picked, through `setRunPosition`), a card that
+  applies as it changes as the Paragraph one. Its commands: `setFontFamily`, `setFontSize`, `setTextColor`,
   `setUnderline(style, color?)` (`color` `#rrggbb` or null for automatic; left out, the text's
   own stays), `setRunEffects` (also `bold` and `italic`, their complex-script half kept),
   `setVerticalAlign("superscript" | "subscript" | "baseline")` (not a toggle) and

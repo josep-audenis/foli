@@ -12,7 +12,7 @@ import {
   undo,
 } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FoliToolbar, wordRibbonTabs } from "./index.js";
 import { defaultUnit, formatLength, parseLength } from "./units.js";
 
@@ -292,6 +292,46 @@ describe("Font dialog", () => {
     submit();
     expect(runPositionAt(editor.state)).toBe(0);
     expect(editor.state.doc.child(0).firstChild?.marks).toEqual([]);
+  });
+
+  it("applies each change as it is made, one undo step; Revert undoes it; its launcher closes it", () => {
+    vi.useFakeTimers();
+    try {
+      const editor = open(paragraph("abc"));
+      editor.select(1, 4);
+      const launcher = screen.getByRole("button", { name: "Font settings" });
+      fireEvent.click(launcher);
+      const revert = () => within(dialog()).getByRole("button", { name: "Revert" });
+      expect((revert() as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(field("Font style"), { target: { value: "bold" } });
+      act(() => vi.advanceTimersByTime(250));
+      fireEvent.change(field("Size"), { target: { value: "14" } });
+      act(() => vi.advanceTimersByTime(250));
+      // Applied with the dialog still open.
+      expect(fontSizeAt(editor.state)).toBe(14);
+      expect(marksOf(editor)?.map((m) => m.type)).toContain("bold");
+      // Back to Regular is a change too.
+      fireEvent.change(field("Font style"), { target: { value: "regular" } });
+      act(() => vi.advanceTimersByTime(250));
+      expect(marksOf(editor)?.map((m) => m.type)).not.toContain("bold");
+      // The launcher again closes it, the changes kept.
+      fireEvent.click(launcher);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(fontSizeAt(editor.state)).toBe(14);
+      // One undo step for all of it.
+      editor.run(undo);
+      expect(marksOf(editor)).toEqual([]);
+      // Revert: what the card applied is undone, and it closes.
+      fireEvent.click(launcher);
+      fireEvent.change(field("Size"), { target: { value: "20" } });
+      act(() => vi.advanceTimersByTime(250));
+      expect(fontSizeAt(editor.state)).toBe(20);
+      fireEvent.click(revert());
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(fontSizeAt(editor.state)).toBe(11);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("marks a wrong size", () => {
