@@ -118,6 +118,7 @@ for (const path of [
   "/docs/changelog/",
   "/docs/api/react/",
   "/docs/api/core/",
+  "/404.html",
 ]) {
   test(`${path} is axe-clean`, async ({ page }) => {
     test.slow(); // axe takes seconds per run in Firefox, more on the long pages

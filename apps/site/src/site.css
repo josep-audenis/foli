@@ -423,3 +423,33 @@ body::before {
     overflow-wrap: anywhere;
   }
 }
+
+/* The page for an address the site does not have (404.html). */
+.not-found {
+  padding-block: clamp(64px, 14vh, 160px);
+}
+.not-found-code {
+  margin: 0;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  letter-spacing: 0.08em;
+}
+.not-found h1 {
+  margin: 8px 0 16px;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.not-found p {
+  max-width: 36em;
+  color: var(--ink-2);
+  font-size: var(--step-0);
+}
+.not-found-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
