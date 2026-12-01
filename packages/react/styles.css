@@ -476,6 +476,10 @@
 .foli-dialog-card .foli-setup-check {
   flex: 1 1 100%;
 }
+/* The buttons a row of their own, at its end. */
+.foli-dialog-card .foli-dialog-buttons {
+  flex: 1 1 100%;
+}
 .foli-dialog-card .foli-font-dialog .foli-dialog-section .foli-setup-check {
   flex: 1 1 30%;
   white-space: nowrap;
