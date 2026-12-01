@@ -578,7 +578,7 @@ test("the notes menu and options dialog work from the keyboard and pass axe", as
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Notes")).toBeFocused();
   expect(
-    (await new AxeBuilder({ page }).include(".foli-table-dialog").analyze()).violations,
+    (await new AxeBuilder({ page }).include(".foli-note-options-dialog").analyze()).violations,
   ).toEqual([]);
   await dialog.getByLabel("Number format").selectOption("upperRoman");
   await dialog.getByLabel("Start at").fill("3");

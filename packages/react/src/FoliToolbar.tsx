@@ -266,6 +266,7 @@ import {
   ZoomFullButton,
 } from "./ViewTab.js";
 import {
+  Field as DialogField,
   FontDialog,
   LanguageDialog,
   LayoutDialog,
@@ -7556,7 +7557,7 @@ function NoteOptionsDialog({
     <div
       role="dialog"
       aria-label={t("Note options")}
-      className="foli-link-dialog foli-table-dialog"
+      className="foli-link-dialog foli-note-options-dialog"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
@@ -7564,80 +7565,87 @@ function NoteOptionsDialog({
       }}
     >
       <form onSubmit={apply} noValidate>
-        <label htmlFor={`${id}-kind`}>{t("Notes")}</label>
-        <select
-          ref={first}
-          id={`${id}-kind`}
-          value={kind}
-          onChange={(event) => {
-            const next = event.target.value as NoteKind;
-            const shown = valuesOf(next);
-            setKind(next);
-            setValues(shown);
-            setStart(String(shown.start));
-          }}
-        >
-          <option value="footnote">{t("Footnotes")}</option>
-          <option value="endnote">{t("Endnotes")}</option>
-        </select>
-        <label htmlFor={`${id}-position`}>{t("Position")}</label>
-        <select
-          id={`${id}-position`}
-          value={values.position}
-          onChange={(event) =>
-            set({ position: event.target.value as NonNullable<NotePropertiesJSON["position"]> })
-          }
-        >
-          {kind === "footnote" ? (
-            <>
-              <option value="pageBottom">{t("Bottom of page")}</option>
-              <option value="beneathText">{t("Below text")}</option>
-            </>
-          ) : (
-            <>
-              <option value="docEnd">{t("End of document")}</option>
-              <option value="sectEnd">{t("End of section")}</option>
-            </>
-          )}
-        </select>
-        <label htmlFor={`${id}-format`}>{t("Number format")}</label>
-        <select
-          id={`${id}-format`}
-          value={values.format}
-          onChange={(event) => set({ format: event.target.value })}
-        >
-          {NOTE_FORMATS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {t(label)}
-            </option>
-          ))}
-        </select>
-        <label htmlFor={`${id}-start`}>{t("Start at")}</label>
-        <input
-          id={`${id}-start`}
-          type="number"
-          min={1}
-          value={restarts ? "1" : start}
-          disabled={restarts}
-          aria-invalid={invalid || undefined}
-          onChange={(event) => setStart(event.target.value)}
-        />
-        <label htmlFor={`${id}-restart`}>{t("Numbering")}</label>
-        <select
-          id={`${id}-restart`}
-          value={values.restart}
-          onChange={(event) =>
-            set({ restart: event.target.value as NonNullable<NotePropertiesJSON["restart"]> })
-          }
-        >
-          <option value="continuous">{t("Continuous")}</option>
-          <option value="eachSect">{t("Restart each section")}</option>
-          {kind === "footnote" && <option value="eachPage">{t("Restart each page")}</option>}
-        </select>
-        <button type="submit">{t("Apply")}</button>
-        <button type="button" onClick={() => onClose(false)}>
-          {t("Cancel")}
-        </button>
+        <DialogField id={`${id}-kind`} label={t("Notes")}>
+          <select
+            ref={first}
+            id={`${id}-kind`}
+            value={kind}
+            onChange={(event) => {
+              const next = event.target.value as NoteKind;
+              const shown = valuesOf(next);
+              setKind(next);
+              setValues(shown);
+              setStart(String(shown.start));
+            }}
+          >
+            <option value="footnote">{t("Footnotes")}</option>
+            <option value="endnote">{t("Endnotes")}</option>
+          </select>
+        </DialogField>
+        <DialogField id={`${id}-position`} label={t("Position")}>
+          <select
+            id={`${id}-position`}
+            value={values.position}
+            onChange={(event) =>
+              set({ position: event.target.value as NonNullable<NotePropertiesJSON["position"]> })
+            }
+          >
+            {kind === "footnote" ? (
+              <>
+                <option value="pageBottom">{t("Bottom of page")}</option>
+                <option value="beneathText">{t("Below text")}</option>
+              </>
+            ) : (
+              <>
+                <option value="docEnd">{t("End of document")}</option>
+                <option value="sectEnd">{t("End of section")}</option>
+              </>
+            )}
+          </select>
+        </DialogField>
+        <DialogField id={`${id}-format`} label={t("Number format")}>
+          <select
+            id={`${id}-format`}
+            value={values.format}
+            onChange={(event) => set({ format: event.target.value })}
+          >
+            {NOTE_FORMATS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {t(label)}
+              </option>
+            ))}
+          </select>
+        </DialogField>
+        <DialogField id={`${id}-start`} label={t("Start at")}>
+          <input
+            id={`${id}-start`}
+            type="number"
+            min={1}
+            value={restarts ? "1" : start}
+            disabled={restarts}
+            aria-invalid={invalid || undefined}
+            onChange={(event) => setStart(event.target.value)}
+          />
+        </DialogField>
+        <DialogField id={`${id}-restart`} label={t("Numbering")}>
+          <select
+            id={`${id}-restart`}
+            value={values.restart}
+            onChange={(event) =>
+              set({ restart: event.target.value as NonNullable<NotePropertiesJSON["restart"]> })
+            }
+          >
+            <option value="continuous">{t("Continuous")}</option>
+            <option value="eachSect">{t("Restart each section")}</option>
+            {kind === "footnote" && <option value="eachPage">{t("Restart each page")}</option>}
+          </select>
+        </DialogField>
+        <div className="foli-dialog-buttons">
+          <button type="submit">{t("Apply")}</button>
+          <button type="button" onClick={() => onClose(false)}>
+            {t("Cancel")}
+          </button>
+        </div>
         {invalid && (
           <p className="foli-link-error" role="alert">
             {t("The start must be a whole number from 1.")}
