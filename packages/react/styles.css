@@ -857,6 +857,39 @@
   align-items: center;
   gap: 2px;
 }
+/* Word's stacking: in a one-row group, small and medium buttons go one over the other, three to a
+   column, beside what takes the group's height (large buttons, galleries, boxes, selects). */
+.foli-toolbar-group-items:not(.foli-toolbar-group-rows) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, minmax(20px, auto));
+  align-content: center;
+  align-items: center;
+  justify-items: start;
+  column-gap: 2px;
+}
+.foli-toolbar-group-items:not(.foli-toolbar-group-rows) > * {
+  grid-row: span 3;
+}
+.foli-toolbar-group-items:not(.foli-toolbar-group-rows)
+  > :is(
+    .foli-toolbar-button:not(.foli-toolbar-large),
+    .foli-toolbar-menu:not(:has(> .foli-toolbar-large))
+  ) {
+  grid-row: auto;
+}
+/* Short enough for three in the group's height (a page's own button height too). */
+.foli-toolbar
+  .foli-toolbar-group-items:not(.foli-toolbar-group-rows)
+  > .foli-toolbar-button:not(.foli-toolbar-large),
+.foli-toolbar
+  .foli-toolbar-group-items:not(.foli-toolbar-group-rows)
+  > .foli-toolbar-menu
+  > .foli-toolbar-button:not(.foli-toolbar-large) {
+  height: 20px;
+  min-width: 24px;
+  padding-block: 0;
+}
 .foli-toolbar-group-label {
   /* A launcher's height (its foot): captions with and without one sit on one line. */
   display: flex;

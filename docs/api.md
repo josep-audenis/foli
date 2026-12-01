@@ -662,6 +662,9 @@ import { FoliEditor, wordRibbonTabs } from "@folijs/react";
   draws Word's small buttons with a label: its `icon` beside its text, which names it
   (`.foli-toolbar-medium`, `.foli-toolbar-medium-icon`, `.foli-toolbar-medium-text`); without an
   icon it is an ordinary button.
+- In a captioned group that is not two rows (`wrapBefore`), the buttons that are not large (and
+  their menus) stack as Word's: three to a column, 20 px high, beside what takes the group's
+  height (large buttons, galleries, boxes and selects, each a column of its own).
 - `launcher` on a `ToolbarGroup`: an item shown as Word's dialog launcher, a small button in the
   caption's corner (`.foli-toolbar-launcher`, in `.foli-toolbar-group-foot` with the caption),
   named by its `label`; for the arrow keys and the More panel it is the group's last item.
