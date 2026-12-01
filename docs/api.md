@@ -913,7 +913,10 @@ block content control, not a footnote's or endnote's reference while tracking (b
 hold it), not where a table would follow a table or end the body; the selection, of any kind, moves with what it is in; never throws; while tracking, recorded as one move, Word's `w:moveFrom`/`w:moveTo`, unless all of it is one's own insertion or it holds a table).
 `moveBlocks(from, to, at)` (43.8) moves the body's blocks between `from` and `to` (positions
 between them) to `at`, with the same rules and record, crossing a section's end but not holding
-one. `outlineItems`
+one; `moveBlocksPlan(state, from, to, at)` says without moving why it refuses (`MoveRefused`:
+`place`, `section`, `range`, `note`, `field`, `table`, `control`) or how tracking records it
+(`move`, `deletion`, `none`). While tracking, a comment's anchors go with the moved text, the
+old end keeping none (the outline's moves too). `outlineItems`
 is kept per body tree and styles (its items' `node` is the block itself; a tracked deletion's
 text is left out).
 
@@ -2194,7 +2197,8 @@ version. Details, the read format and examples: the
   says whether it was a tracked deletion or one's own insertion removed.
 - Moving and replacing everywhere (43.8): `moveBlock(handle, to, where?)` → `Changed`, a body
   block (a heading with what is under it) after or before `to`, through core's `moveBlocks`: a
-  tracked move, the moved blocks under new handles; `replaceText(null, find, replacement,
+  tracked move, the moved blocks under new handles, each refusal naming its rule; a note's
+  reference is refused, or with `untracked: true` moved untracked (`Changed.untracked`); `replaceText(null, find, replacement,
   ReplaceOptions?)` replaces in the whole document (core's `replaceAll`: the body, headers,
   footers, notes; 500 places at most); `ReplaceOptions` also takes `matchCase` (default true;
   false follows the found text's capitals) and `wholeWord`.

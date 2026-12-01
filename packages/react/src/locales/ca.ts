@@ -1143,6 +1143,8 @@ export const ca: CompleteLocale = {
     "Demote to Body Text": "Abaixa a text independent",
     "Move Up": "Mou amunt",
     "Move Down": "Mou avall",
+    "Footnotes and endnotes do not move while changes are tracked.":
+      "Les notes al peu i les notes finals no es mouen mentre el control de canvis està activat.",
     Expand: "Expandeix",
     Collapse: "Contrau",
     "Show Level": "Mostra el nivell",

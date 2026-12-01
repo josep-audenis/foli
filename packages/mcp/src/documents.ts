@@ -180,6 +180,12 @@ export class Documents {
     if ("text" in a) return a;
     const b = await this.#read(revised);
     if ("text" in b) return b;
+    // The result saves beside the revised file, and is its session: one session a file.
+    const open = [...this.#open.values()].find((d) => same(d.file, b.file));
+    if (open)
+      return refusal(
+        `${b.name} is open as ${open.id}: save it if it has changes, close it, then compare (the files are compared as saved).`,
+      );
     let compared: FoliDocument;
     try {
       compared = compareDocuments(a.document, b.document, { author: this.#author() });

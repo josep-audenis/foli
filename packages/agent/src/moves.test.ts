@@ -57,13 +57,84 @@ describe("move_block (43.8)", () => {
     const tool = agentTools(session).find((t) => t.name === "move_block");
     expect(tool?.run({ handle: a, to: "b99" }).isError).toBe(true);
   });
+
+  const noted = (untracked: boolean) => {
+    const document = createDocument({
+      type: "doc",
+      content: [
+        p("one"),
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "noted" },
+            { type: "noteReference", attrs: { story: "footnote:1" } },
+          ],
+        },
+      ],
+    });
+    document.stories = {
+      "footnote:1": {
+        kind: "footnote",
+        content: { type: "doc", content: [p("the note")] },
+      },
+    };
+    return openSession(document, { author: "Agent", untracked });
+  };
+
+  it("refuses a note's reference naming the option; moves it untracked with it (ADR-0024)", async () => {
+    const plain = noted(false);
+    const refused = plain.moveBlock(
+      handleOf(plain, "noted[note]"),
+      handleOf(plain, "one"),
+      "before",
+    );
+    expect(!refused.ok && refused.message).toMatch(
+      /^Foli cannot track moving a footnote's or endnote's reference yet.*nothing was changed.*--untracked/,
+    );
+    const allowed = noted(true);
+    const moved = allowed.moveBlock(
+      handleOf(allowed, "noted[note]"),
+      handleOf(allowed, "one"),
+      "before",
+    );
+    expect(moved.ok && moved.untracked).toEqual(["moving a footnote's or endnote's reference"]);
+    expect(moved.ok && moved.text).toMatch(/^Moved:\n.*\nUntracked/);
+    expect(texts(allowed)).toEqual(["noted[note]", "one"]);
+    expect(trackedChanges(allowed.editor.state.doc)).toEqual([]);
+    const xml =
+      (await readPackage(await exportDocx(allowed.document()))).text("/word/document.xml") ?? "";
+    expect(xml.match(/<w:footnoteReference /g)).toHaveLength(1);
+  });
+
+  it("takes a comment with the moved text: one set of anchors in the file", async () => {
+    const session = open([p("one"), p("Headcount grew"), p("two")]);
+    const commented = handleOf(session, "Headcount grew");
+    expect(session.comment(commented, "Check.", { on: "Headcount" }).ok).toBe(true);
+    const moved = session.moveBlock(commented, handleOf(session, "one"), "before");
+    expect(moved.ok && moved.text).toMatch(/^Moved, as a tracked move:/);
+    const xml =
+      (await readPackage(await exportDocx(session.document()))).text("/word/document.xml") ?? "";
+    for (const anchor of ["commentRangeStart", "commentRangeEnd", "commentReference"])
+      expect(xml.match(new RegExp(`<w:${anchor} `, "g")), anchor).toHaveLength(1);
+  });
+
+  it("names Word's rule it refuses by", () => {
+    const session = open([p("one"), { ...p("ends"), attrs: { section: {} } }, p("two")]);
+    const refused = session.moveBlock(handleOf(session, "ends"), handleOf(session, "two"));
+    expect(!refused.ok && refused.message).toMatch(/ends a section, which stays where it is/);
+  });
 });
 
 describe("replace_text everywhere, matchCase, wholeWord (43.8)", () => {
   it("replaces every place, in any capitals, whole words only", () => {
     const session = open([p("Acme sells acme goods"), p("acmeville"), p("no match")]);
     const tool = agentTools(session).find((t) => t.name === "replace_text");
-    expect(tool?.run({ find: "acme", replacement: "x" }).text).toMatch(/needs handle/);
+    expect(tool?.run({ find: "acme", replacement: "x" }).text).toMatch(
+      /takes handle, or everywhere/,
+    );
+    expect(
+      tool?.run({ handle: "b1", find: "acme", replacement: "x", everywhere: true }).isError,
+    ).toBe(true);
     const done = tool?.run({
       find: "acme",
       replacement: "globex",
@@ -79,6 +150,12 @@ describe("replace_text everywhere, matchCase, wholeWord (43.8)", () => {
     expect(tool?.run({ find: "nowhere", replacement: "x", everywhere: true }).text).toMatch(
       /is not in the document/,
     );
+  });
+
+  it("takes whole words as Word does: not for Chinese, Japanese or Thai", () => {
+    const session = open([p("东京大学")]);
+    const done = session.replaceText(null, "大学", "学院", { wholeWord: true });
+    expect(done.ok && done.replaced).toBe(1);
   });
 
   it("matches in any capitals in one block", () => {

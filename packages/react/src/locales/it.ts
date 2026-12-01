@@ -1146,6 +1146,8 @@ export const it: CompleteLocale = {
     "Demote to Body Text": "Abbassa a corpo del testo",
     "Move Up": "Sposta su",
     "Move Down": "Sposta giù",
+    "Footnotes and endnotes do not move while changes are tracked.":
+      "Le note a piè di pagina e le note di chiusura non si spostano mentre le revisioni sono attivate.",
     Expand: "Espandi",
     Collapse: "Comprimi",
     "Show Level": "Mostra livello",

@@ -546,8 +546,11 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   their ranges, both ends accepted or rejected together; Word 16 shows one Moved From and one
   Moved To), except a heading moved with a table under it, recorded as a deletion and an insertion
   (a table row's insertion or deletion cannot be part of a move). Blocks holding a footnote's or
-  endnote's reference are not moved while tracking (both ends would hold the reference, a file
-  Word 16 calls damaged; 43.8 found it). Other ways of moving text (drag
+  endnote's reference are not moved while tracking where the old end stays (both ends would hold
+  the reference, a file Word 16 calls damaged; 43.8 found it): the Outline view says so on the
+  disabled buttons. A comment's anchors go with the moved text, none left at the old end (two
+  would be a damaged file too): rejecting the move leaves the comment without its anchors.
+  Other ways of moving text (drag
   and drop, cut and paste) record a deletion and an insertion. A field inside moved text is
   written with its characters in one run: Word then lists one more, empty, deletion beside the
   move, and accepting or rejecting gives Word's text.
@@ -737,13 +740,16 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - Moving (43.8): `moveBlock` moves a body block, or a heading with what is under it, next to
   another body block (not into or out of a table's cell, not in a header or footer), as Word's
   Outline view would; a block that ends a section does not move (a heading leaves an empty one
-  behind), nor a footnote's or endnote's reference while tracking (Word would need a second
-  note: move the text by hand in Word), nor half a comment's, bookmark's or field's range. A
+  behind), nor a footnote's or endnote's reference (Word would need a second note: refused,
+  saying so, unless the session allows untracked edits, which then moves it untracked and lists
+  it), nor half a comment's, bookmark's or field's range; each refusal names its rule. A
+  comment's anchors move with the text. A
   move holding a table is a deletion and an insertion, as in Word. Moving the document's last
   paragraph leaves an empty one at the end, as Word keeps the last paragraph mark.
 - Replace everywhere (43.8): `replaceText(null, …)` reaches the body, headers, footers and
   notes, not comments (as Word's Main document), 500 places at most; only the body's changed
-  blocks are returned, the others counted.
+  blocks are returned, the others counted by where read places them. Whole words are not
+  checked in Chinese, Japanese or Thai text, as Word offers none there.
 - A paragraph whose mark is deleted as a tracked change but that keeps text is read as its own
   block; Word's final view shows it joined with the next paragraph.
 - Text is matched with its capitals and spaces as read (unless `matchCase: false`); what stands in brackets in a read
@@ -815,8 +821,9 @@ Unstable (0.x). Details in the [package README](../packages/mcp/README.md) and
   leaves out); the document stays unsaved until a .docx save. No PDF: `@folijs/pdf` needs a
   browser the server does not bring.
 - `compare` (43.8) compares two files as they are on disk, not an open document's unsaved
-  edits; its result is a new document that saves beside the revised file, and the revised file
-  cannot then be opened on its own until the result is closed (one session a file).
+  edits, and is refused while the revised file is open; its result is a new document that saves
+  beside the revised file, which cannot then be opened on its own until the result is closed (one
+  session a file).
 - File links (symlinks) could not be made on the Windows machine it was built on: the tests
   of those rules ran once on Linux (`pnpm check` on `ubuntu-latest`, 2026-11-21) and run in
   every Release workflow. Not tested on macOS.

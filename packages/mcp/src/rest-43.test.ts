@@ -37,7 +37,9 @@ describe("move_block, replace everywhere, compare and save's formats (43.8)", ()
     const noted = /^\[(b\d+)\]/.exec(lines.find((l) => l.includes("is asked to")) ?? "")?.[1];
     const refused = await call("move_block", { handle: noted, to: first });
     expect(refused).toMatchObject({ error: true });
-    expect(refused.text).toMatch(/footnote or endnote's reference is not moved/);
+    expect(refused.text).toMatch(
+      /^Foli cannot track moving a footnote's or endnote's reference yet.*nothing was changed.*--untracked/,
+    );
 
     const replaced = await call("replace_text", {
       find: "board",
@@ -75,6 +77,9 @@ describe("move_block, replace everywhere, compare and save's formats (43.8)", ()
     expect(compared.text).toMatch(/^Compared as d2\.\n\[b\d+\]/);
     expect((await call("close", { document: "d2" })).error).toBe(true);
     expect((await call("save", { document: "d2" })).text).toBe("Saved d2 as report.agent-2.docx.");
+    expect(
+      (await call("compare", { path: "report.agent.docx", with: "report.docx" })).text,
+    ).toMatch(/^report\.docx is open as d1: save it/);
     expect((await call("compare", { path: "report.docx", with: "../x.docx" })).text).toMatch(
       /relative to the server's folder/,
     );

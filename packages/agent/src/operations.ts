@@ -6,7 +6,9 @@ import {
   deleteTable,
   type Editor,
   findAll,
+  type MoveRefused,
   moveBlocks,
+  moveBlocksPlan,
   type Node,
   outlineItems,
   paragraphStyles,
@@ -20,6 +22,8 @@ import { wordContext } from "@folijs/core/internal";
 import type { Handles } from "./handles.js";
 import { type Block, formatBlocks, oneLine, readBlocks } from "./read.js";
 import { type Refusal, type Result, refuse } from "./result.js";
+import { storyUses } from "./stories.js";
+import { runUntracked, untrackedRefusal, withUntracked } from "./untracked.js";
 
 /** A paragraph to insert: its text ("\n" or ↵ a line break, a tab a tab), in `style` if given. */
 export type NewParagraph = string | { text: string; style?: string };
@@ -182,7 +186,12 @@ export function replaceText(
   options: ReplaceOptions = {},
 ): Result<Changed & { replaced: number; refused: number }> {
   const { editor } = context;
-  const how = { matchCase: options?.matchCase !== false, wholeWord: options?.wholeWord === true };
+  const how = {
+    matchCase: options?.matchCase !== false,
+    // As Word, which offers no whole words for Chinese, Japanese or Thai text: words there
+    // have no spaces between them.
+    wholeWord: options?.wholeWord === true && !NO_WORDS.test(String(find)),
+  };
   if (handle === null) return replaceEverywhere(context, find, replacement, how);
   const target = resolve(context, handle);
   if ("ok" in target) return target;
@@ -247,6 +256,8 @@ export function replaceText(
   return { ok: true, replaced, refused, ...result };
 }
 
+const NO_WORDS = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]/u;
+
 /** What a find that found nothing is told: how it was matched. */
 function notFound(query: string, how: { matchCase: boolean; wholeWord: boolean }): string {
   const brackets = /\[[^\]]+\]/.test(query)
@@ -292,18 +303,31 @@ function replaceEverywhere(
       const $pos = editor.state.doc.resolve(match.from);
       made.add(handles.at($pos.before(), $pos.parent));
     }
+  // The stories' places, by where read says each story is (a header no section shows says so).
+  const labels = new Map(storyUses(editor.state).map((use) => [use.id, use.label]));
+  const where = new Map<string, number>();
+  for (const m of matches)
+    if (m.story !== null) {
+      const label = labels.get(m.story) ?? "notes";
+      where.set(label, (where.get(label) ?? 0) + 1);
+    }
   const report = replaceAll(editor, query, text, how);
-  const elsewhere = matches.filter((m) => m.story !== null).length;
-  const why = report.refused[0]?.reason;
-  if (!report.replaced)
+  // Each reason a place was left, with how many.
+  const why = new Map<ReplaceRefusal, number>();
+  for (const { reason } of report.refused) why.set(reason, (why.get(reason) ?? 0) + 1);
+  const reasons = [...why].map(([reason, n]) => `${n} not replaced: ${WHY[reason]}.`);
+  if (!report.replaced) {
+    const first = report.refused[0]?.reason;
     return refuse(
-      why === "locked" || why === "control" ? "read-only" : "refused",
-      `${quote(query)} was not replaced: ${why ? WHY[why] : "the document refused the change"}.`,
+      first === "locked" || first === "control" ? "read-only" : "refused",
+      `${quote(query)} was not replaced. ${reasons.join(" ") || "The document refused the change."}`,
     );
+  }
   const result = changed(context, [...made]);
+  const elsewhere = [...where].map(([label, n]) => `${n} in ${label}`).join("; ");
   const lines = [
-    `Replaced ${report.replaced} of ${matches.length} places${elsewhere ? ` (${elsewhere} in headers, footers or notes)` : ""}.`,
-    ...(why ? [`${report.refused.length} not replaced: ${WHY[why]}.`] : []),
+    `Replaced ${report.replaced} of ${matches.length} places${elsewhere ? ` (${elsewhere})` : ""}.`,
+    ...reasons,
     result.text,
   ];
   return {
@@ -574,11 +598,20 @@ export function moveBlock(
   const before = editor.state.doc.childCount;
   const index = editor.state.doc.resolve(at).index(0);
   const still = at === from || at === until;
-  if (!still && !editor.run(moveBlocks(from, until, at)))
+  const plan = still
+    ? { recorded: "none" as const }
+    : moveBlocksPlan(editor.state, from, until, at);
+  const notes = "refused" in plan && plan.refused === "note";
+  const untracked = notes && context.untracked ? [NOTE_MOVE] : [];
+  if (notes && !untracked.length) return untrackedRefusal([NOTE_MOVE], true);
+  if ("refused" in plan && !untracked.length)
     return refuse(
       "refused",
-      `Block ${handle} cannot be moved there. Word's rules: a block that ends a section stays; a comment's, bookmark's or field's range, a table of contents and a content control's blocks are not parted; a footnote or endnote's reference is not moved; no table goes right after a table or last.`,
+      `Block ${handle} cannot be moved there: ${MOVE_REFUSED[plan.refused]}.`,
     );
+  const command = moveBlocks(from, until, at);
+  if (!still && !(untracked.length ? runUntracked(context, command) : editor.run(command)))
+    return refuse("refused", `Block ${handle} was not moved: the document refused the change.`);
   // Where the moved blocks are now (by index): above, at `at`; below, the old ones stay as a
   // tracked move's deletion, or went.
   const start = still
@@ -591,12 +624,32 @@ export function moveBlock(
     if (i >= start && i < start + count) made.push(handles.at(pos, node));
   });
   const result = changed(context, made);
-  return {
-    ok: true,
-    ...result,
-    text: `${still ? "It is there already" : "Moved, as a tracked move"}:\n${result.text}`,
-  };
+  const how = still
+    ? "It is there already"
+    : untracked.length
+      ? "Moved"
+      : MOVE_RECORDED["recorded" in plan ? plan.recorded : "none"];
+  return withUntracked(
+    { ok: true as const, ...result, text: `${how}:\n${result.text}` },
+    untracked,
+  );
 }
+
+const NOTE_MOVE = "moving a footnote's or endnote's reference";
+const MOVE_REFUSED: Record<MoveRefused, string> = {
+  place: "name a block of the body outside what moves",
+  section: "it holds a paragraph that ends a section, which stays where it is",
+  range: "it holds only part of a comment's, bookmark's or field's range",
+  note: NOTE_MOVE,
+  field: "a field's result (a table of contents) is not moved into or out of",
+  table: "a table would follow a table, or end the document",
+  control: "it would part a content control's blocks",
+};
+const MOVE_RECORDED = {
+  move: "Moved, as a tracked move",
+  deletion: "Moved, as a tracked deletion and insertion (it holds a table, as in Word)",
+  none: "Moved, your own insertion as it is",
+};
 
 /**
  * Whether what was at `pos` stays as a tracked deletion or went for real (one's own insertion):

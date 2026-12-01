@@ -292,8 +292,8 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       ["find", "replacement"],
     ),
     run(session, { handle, find, replacement, all, everywhere, matchCase, wholeWord }) {
-      if (everywhere !== true && handle === undefined)
-        return { text: "replace_text needs handle, or everywhere: true.", isError: true };
+      if ((everywhere === true) === (handle !== undefined))
+        return { text: "replace_text takes handle, or everywhere: true, not both.", isError: true };
       return told(
         session.replaceText(
           everywhere === true ? null : (handle as string),

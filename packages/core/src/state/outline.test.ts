@@ -6,6 +6,7 @@ import {
   changeOutlineLevel,
   demoteToBodyText,
   moveBlocks,
+  moveBlocksPlan,
   moveOutlineItem,
   outlineItems,
   outlineLevelAt,
@@ -287,7 +288,47 @@ describe("Outline view (37.5)", () => {
     const tracked = editorAt(noted, "x", true);
     const second = tracked.state.doc.child(0).nodeSize;
     expect(tracked.can(moveBlocks(0, second, tracked.state.doc.content.size))).toBe(false);
+    expect(moveBlocksPlan(tracked.state, 0, second, second + 3)).toEqual({ refused: "note" });
     expect(editorAt(noted, "x").can(moveBlocks(0, second, second + 3))).toBe(true);
+    expect(moveBlocksPlan(editorAt(noted, "x").state, 0, second, second + 3)).toEqual({
+      recorded: "none",
+    });
+    expect(moveBlocksPlan(tracked.state, 0, second, second)).toEqual({ refused: "place" });
+  });
+
+  it("takes a comment's anchors with the moved text, none left at the old end (43.8)", () => {
+    const commented = [
+      {
+        type: "paragraph",
+        content: [
+          { type: "commentStart", attrs: { id: 0 } },
+          { type: "text", text: "noted" },
+          { type: "commentEnd", attrs: { id: 0 } },
+          { type: "commentReference", attrs: { id: 0 } },
+        ],
+      },
+      p("x"),
+      p("y"),
+    ] as NodeJSON[];
+    const editor = editorAt(commented, "x", true);
+    const second = editor.state.doc.child(0).nodeSize;
+    expect(moveBlocksPlan(editor.state, 0, second, editor.state.doc.content.size)).toEqual({
+      recorded: "move",
+    });
+    expect(editor.run(moveBlocks(0, second, editor.state.doc.content.size))).toBe(true);
+    const anchors: string[] = [];
+    editor.state.doc.forEach((block, _pos, index) => {
+      block.descendants((node) => {
+        if (/^comment/.test(node.type.name)) anchors.push(`${index} ${node.type.name}`);
+        return true;
+      });
+    });
+    // Block 0 is the old end, as deleted; the new one, last, holds the three anchors.
+    expect(anchors).toEqual(["3 commentStart", "3 commentEnd", "3 commentReference"]);
+    expect(new Set(trackedChanges(editor.state.doc).map((c) => c.move)).size).toBe(1);
+    // One undo step gives it all back.
+    editor.commands.undo();
+    expect(editor.state.doc.child(0).childCount).toBe(4);
   });
 
   it("moves one's own insertion as it is, recording no move (42.9)", () => {

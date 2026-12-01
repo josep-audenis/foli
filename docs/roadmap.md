@@ -6034,6 +6034,14 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   Outline view's too) and a comparison whose deleted text referred to a note the revised
   document has (its reference now gets a copy of the note). Cost in ADR-0013's table: 21 tools,
   24,602 characters with schemas, 29,705 with `--code` (with 43.4 and 43.7: 22, 27,185, 32,166). `mcp:e2e`'s `rest` task runs them.
+  Review: a comment's anchors go with the moved text, the old end keeping none (both ends held
+  them, a file Word called damaged; the Outline view's moves too; checked in Word 16);
+  `moveBlocksPlan` names why a move is refused, and `move_block` says it (a note's reference:
+  nothing changed, `--untracked` moves it untracked) and how it was recorded; `replace_text`
+  refuses `handle` with `everywhere`, counts each reason and each story's places by read's
+  labels, checks no whole words in Chinese, Japanese or Thai; `compare` refuses a revised file
+  that is open; the Outline view's disabled Move Up and Down say why for a note (a message in
+  the six locales).
 - [ ] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
   READMEs, `limitations.md` (Agent editing), the parity table's last "(43.x)" gone, an `mcp`
   e2e scenario per new tool (`scripts/corpus/mcp-roundtrip.mjs`), changesets. · S

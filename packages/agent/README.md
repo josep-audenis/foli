@@ -88,7 +88,9 @@ session.comment("b25", "Why three years?", { on: "three (3) years" });
   insertion when it holds a table. The moved blocks come back under new handles. Refused where
   Word's rules or a sound file forbid it: a block ending a section (an empty one is left behind
   by a heading), half a comment's, bookmark's or field's range, a content control's blocks
-  parted, a table after a table, a footnote's or endnote's reference (both ends would hold it).
+  parted, a table after a table; the refusal names which. A footnote's or endnote's reference
+  (both ends would hold it) is refused, or moved untracked in a session opened with
+  `untracked: true`, and listed. A comment goes with the moved text.
 - **`insertAfter` / `insertBefore(handle, paragraphs)`**: one paragraph or a list, next to a
   paragraph, a table or anything else read. A new paragraph is formatted as Enter there gives
   in Word: as the paragraph next to it (style, numbering, indentation), or after a heading as

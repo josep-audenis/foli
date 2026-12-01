@@ -9,7 +9,7 @@ import { headingLevel } from "./fieldupdate.js";
 import { closeHistory } from "./history.js";
 import { TextSelection } from "./selection.js";
 import type { Command, EditorState } from "./state.js";
-import { trackedMove, trackState } from "./track.js";
+import { trackedMove, trackState, trackTransaction, untracked } from "./track.js";
 import { storyBody, type WordContext, wordContext } from "./word.js";
 import { setOutlineLevel, setStyleNamed } from "./wordformat.js";
 
@@ -199,15 +199,6 @@ const RANGES: Readonly<Record<string, [string, string]>> = {
   bookmarkEnd: ["bookmark", "end"],
 };
 
-const holdsNote = (block: Node): boolean => {
-  let found = false;
-  block.descendants((node) => {
-    found ||= node.type.name === "noteReference";
-    return !found;
-  });
-  return found;
-};
-
 /** Whether `blocks` hold a range's start without its end (or the reverse), or half a field. */
 function partsRanges(blocks: readonly Node[]): boolean {
   const open = new Map<string, number>();
@@ -300,7 +291,7 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
     to = posAt(end);
     insertAt = posAt(nextEnd);
   }
-  return relocate(state, from, to, insertAt, true, dispatch);
+  return "recorded" in relocate(state, from, to, insertAt, true, dispatch);
 }
 
 /**
@@ -315,17 +306,44 @@ function move(state: EditorState, direction: -1 | 1, dispatch: Parameters<Comman
  */
 export function moveBlocks(from: number, to: number, at: number): Command {
   return (state, dispatch) => {
-    const word = wordContext(state);
-    if (!word || storyBody(state) || from >= to || (at > from && at < to)) return false;
-    try {
-      const { doc } = state;
-      // Between the body's blocks only.
-      if ([from, to, at].some((pos) => doc.resolve(pos).depth !== 0)) return false;
-      return at !== from && at !== to && relocate(state, from, to, at, false, dispatch);
-    } catch {
-      return false;
-    }
+    const plan = planned(state, from, to, at, dispatch);
+    return !!plan && "recorded" in plan;
   };
+}
+
+/** Why `moveBlocks` refuses a move: not between the body's blocks or among the moved ones (`place`), a section's end, half a comment's, bookmark's or field's range, a note's reference while tracking, into or out of a field's result, Word's table rules, a content control parted. */
+export type MoveRefused = "place" | "section" | "range" | "note" | "field" | "table" | "control";
+
+/**
+ * What `moveBlocks(from, to, at)` would do, without doing it: why it refuses, or how tracking
+ * records it (`move`, Word's `w:moveFrom`/`w:moveTo`; `deletion`, a deletion and an insertion,
+ * when the blocks hold a table; `none`, tracking off or all of it one's own insertion).
+ */
+export function moveBlocksPlan(
+  state: EditorState,
+  from: number,
+  to: number,
+  at: number,
+): { refused: MoveRefused } | { recorded: "move" | "deletion" | "none" } {
+  return planned(state, from, to, at, undefined) ?? { refused: "place" };
+}
+
+function planned(
+  state: EditorState,
+  from: number,
+  to: number,
+  at: number,
+  dispatch: Parameters<Command>[1],
+): ReturnType<typeof relocate> | null {
+  const word = wordContext(state);
+  if (!word || storyBody(state) || from >= to || (at >= from && at <= to)) return null;
+  try {
+    // Between the body's blocks only.
+    if ([from, to, at].some((pos) => state.doc.resolve(pos).depth !== 0)) return null;
+    return relocate(state, from, to, at, false, dispatch);
+  } catch {
+    return null;
+  }
 }
 
 function relocate(
@@ -335,7 +353,7 @@ function relocate(
   insertAt: number,
   outline: boolean,
   dispatch: Parameters<Command>[1],
-): boolean {
+): { refused: MoveRefused } | { recorded: "move" | "deletion" | "none" } {
   const { doc, selection } = state;
   const direction = insertAt < from ? -1 : 1;
   const moved: Node[] = [];
@@ -351,13 +369,16 @@ function relocate(
   });
   // A section's end stays where it is: in the outline, a block ending a section moves no other
   // across it; elsewhere, it does not move.
-  if ((outline ? crossed : moved).some((node) => node.attrs.section)) return false;
-  if (partsRanges(moved)) return false;
-  // shortcut: a note's reference is not moved while tracking (both ends would hold it, which
-  // Word reads as a damaged file); a move giving the new end a copy of the note would.
-  if (trackState(state)?.on && moved.some(holdsNote)) return false;
+  if ((outline ? crossed : moved).some((node) => node.attrs.section)) return { refused: "section" };
+  if (partsRanges(moved)) return { refused: "range" };
+  const records = recordsDeletion(state, moved);
+  // What tracking leaves behind as deleted: a move's old end, or a table's deletion.
+  const leaves = records || (!!trackState(state)?.on && moved.some((b) => b.type.name === "table"));
+  // shortcut: a note's reference is not moved where its old end stays (both ends would hold it,
+  // which Word reads as a damaged file); a move giving the new end a copy of the note would.
+  if (leaves && moved.some((b) => holds(b, NOTE))) return { refused: "note" };
   // Not out of, nor into, a field's result (a table of contents' lines, rebuilt on update).
-  if (fieldDepth(doc, from) || fieldDepth(doc, insertAt)) return false;
+  if (fieldDepth(doc, from) || fieldDepth(doc, insertAt)) return { refused: "field" };
   const slice = doc.slice(from, to).content;
   const tr = state.tr;
   if (direction < 0) {
@@ -369,21 +390,25 @@ function relocate(
   }
   // Word's rules: no table right after a table, none last.
   const out = tr.doc;
-  let refused = out.lastChild?.type.name === "table";
+  let tables = out.lastChild?.type.name === "table";
   out.forEach((node, _pos, index) => {
     if (index && node.type.name === "table" && out.child(index - 1).type.name === "table")
-      refused = true;
+      tables = true;
   });
+  if (tables) return { refused: "table" };
   // A content control around blocks stays one run of them (no block moved into or out of it).
   const runs = new Map<string, number>();
+  let parted = false;
   out.forEach((node, _pos, index) => {
     for (const id of (node.attrs.controls as string[] | null) ?? []) {
       const lastSeen = runs.get(id);
-      if (lastSeen !== undefined && lastSeen !== index - 1) refused = true;
+      if (lastSeen !== undefined && lastSeen !== index - 1) parted = true;
       runs.set(id, index);
     }
   });
-  if (refused) return false;
+  if (parted) return { refused: "control" };
+  const recorded = records ? "move" : leaves ? "deletion" : "none";
+  if (!dispatch) return { recorded };
   // The selection with what it is in: what moved by the move's shift, the rest as the steps map it.
   const shift = direction < 0 ? insertAt - from : insertAt - to;
   const inside = (pos: number) => pos >= from && pos <= to;
@@ -397,10 +422,40 @@ function relocate(
   tr.setSelection(selection.map(out, mapping));
   // While tracking, a move as Word records it, unless all of it is one's own insertion (which
   // simply moves, nothing recorded at the old place) or it holds a table.
-  if (recordsDeletion(state, moved)) tr.setMeta(trackedMove, true);
-  dispatch?.(tr.setMeta(closeHistory, true));
-  return true;
+  if (records) tr.setMeta(trackedMove, true);
+  tr.setMeta(closeHistory, true);
+  if (!leaves || !moved.some((b) => holds(b, COMMENT))) {
+    dispatch(tr);
+    return { recorded };
+  }
+  // The comments go with the moved text, as in Word: the old end, left as deleted, keeps none of
+  // their anchors (two of one comment's are a file Word calls damaged). Tracked here, so that
+  // the anchors' removal is not tracked.
+  const made = trackTransaction(state, tr);
+  if (!made) return { refused: "place" };
+  const start = made.mapping.map(from, 1);
+  const end = made.mapping.map(to, -1);
+  const anchors: number[] = [];
+  made.doc.nodesBetween(start, end, (node, pos) => {
+    if (COMMENT.has(node.type.name) && pos >= start) anchors.push(pos);
+    return true;
+  });
+  for (const pos of anchors.reverse()) made.delete(pos, pos + 1);
+  dispatch(made.setMeta(untracked, true));
+  return { recorded };
 }
+
+const NOTE = new Set(["noteReference"]);
+const COMMENT = new Set(["commentStart", "commentEnd", "commentReference"]);
+/** Whether `block` holds a node of one of `types`. */
+const holds = (block: Node, types: ReadonlySet<string>): boolean => {
+  let found = false;
+  block.descendants((node) => {
+    found ||= types.has(node.type.name);
+    return !found;
+  });
+  return found;
+};
 
 /**
  * Whether tracking would record deleting `blocks` as a move: they hold what is not one's own
@@ -412,17 +467,18 @@ function recordsDeletion(state: EditorState, blocks: readonly Node[]): boolean {
   if (!track?.on || blocks.some((b) => b.type.name === "table")) return false;
   const own = (author: unknown) => author === track.author;
   let recorded = false;
-  for (const block of blocks)
-    block.descendants((node) => {
-      if (node.isTextblock) {
-        const revision = node.attrs.revision as { insertion?: { author: string } } | null;
-        if (!own(revision?.insertion?.author)) recorded = true;
-      } else if (
-        node.isText &&
-        !node.marks.some((m) => m.type.name === "insertion" && own(m.attrs.author))
-      )
-        recorded = true;
-      return !recorded;
-    });
+  const visit = (node: Node) => {
+    if (node.isTextblock) {
+      const revision = node.attrs.revision as { insertion?: { author: string } } | null;
+      if (!own(revision?.insertion?.author)) recorded = true;
+    } else if (
+      // Text, and inline content that is not a marker (a note's reference, a picture).
+      (node.isText || (node.isInline && !/^(bookmark|comment|control)/.test(node.type.name))) &&
+      !node.marks.some((m) => m.type.name === "insertion" && own(m.attrs.author))
+    )
+      recorded = true;
+    return !recorded;
+  };
+  for (const block of blocks) block.descendants(visit);
   return recorded;
 }
