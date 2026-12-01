@@ -240,7 +240,9 @@ describe("page_setup headers, footers and notes (43.6)", () => {
     expect(filled.ok && filled.text).toBe(`[${one}] Normal, changed, 1 comment: Uno`);
     // Inside the comment's range, after its start.
     const names: string[] = [];
-    other.editor.state.doc.firstChild?.forEach((n) => names.push(n.type.name));
+    other.editor.state.doc.firstChild?.forEach((n) => {
+      names.push(n.type.name);
+    });
     expect(names.slice(0, 2)).toEqual(["commentStart", "text"]);
     // Shown already: said so, nothing added.
     const again = session.pageSetup(null, { header: {} });
