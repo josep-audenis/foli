@@ -32,17 +32,20 @@ test("relative links between docs stay on the site; source files go to GitHub", 
     "href",
     "/docs/limitations/",
   );
-  await page.goto("/docs/contributing/");
-  await expect(page.locator('.prose a[href*="changeset/config.json"]')).toHaveAttribute(
-    "href",
-    "https://github.com/josep-audenis/foli/blob/main/.changeset/config.json",
-  );
+  // A page the site does not build (the project's own docs) is linked on GitHub.
   await page.goto("/docs/api/");
-  const anchor = page.locator('.prose a[href="/docs/contributing/#api-reports"]').first();
+  await expect(
+    page.locator('.prose a[href*="docs/contributing.md#api-reports"]').first(),
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/josep-audenis/foli/blob/main/docs/contributing.md#api-reports",
+  );
+  await page.goto("/docs/pagination/");
+  const anchor = page.locator('.prose a[href="/docs/limitations/#pictures"]').first();
   await expect(anchor).toBeVisible();
   await anchor.click();
-  await expect(page).toHaveURL(/\/docs\/contributing\/#api-reports$/);
-  await expect(page.locator("#api-reports")).toBeInViewport();
+  await expect(page).toHaveURL(/\/docs\/limitations\/#pictures$/);
+  await expect(page.locator("#pictures")).toBeInViewport();
 });
 
 test("the API pages list each entry's exports and every declaration with its doc", async ({
@@ -111,7 +114,7 @@ for (const path of [
   "/docs/guides/docx/",
   "/docs/guides/agent/",
   "/docs/guides/mcp/",
-  "/docs/benchmarks/",
+  "/docs/pagination/",
   "/docs/changelog/",
   "/docs/api/react/",
   "/docs/api/core/",
@@ -169,8 +172,8 @@ test.describe("on a 375px screen", () => {
 
   for (const path of [
     "/docs/",
-    "/docs/contributing/",
-    "/docs/benchmarks/",
+    "/docs/api/",
+    "/docs/pagination/",
     "/docs/api/core/",
     "/docs/examples/editor/",
   ])
