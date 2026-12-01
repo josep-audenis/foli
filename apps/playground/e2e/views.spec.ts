@@ -79,8 +79,12 @@ test("Read Mode: read-only columns the keys turn; back to the pages at the caret
 }) => {
   await open(page);
   await editor(page).click();
+  // The model takes the browser's caret moves at `selectionchange`, a task later: read the caret
+  // once it has (a loaded machine ran it after the read, and the caret seemed to move in Read Mode).
   await page.keyboard.press("ControlOrMeta+Home");
+  await expect.poll(() => head(page)).toBe(1);
   await page.keyboard.press("ArrowDown");
+  await expect.poll(() => head(page)).toBeGreaterThan(1);
   const caret = await head(page);
   const text = await page.evaluate(() => window.foliEdit.editor.state.doc.textContent);
   await layout(page, "read");
