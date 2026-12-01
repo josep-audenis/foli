@@ -24,6 +24,25 @@ export interface ResolveOptions {
     author?: string;
 }
 
+// comments.d.ts
+/** A comment as `comments` lists it. */
+export interface CommentInfo {
+    id: number;
+    author: string;
+    /** When it was made, as the file says (ISO 8601). */
+    date?: string;
+    /** The comment it replies to: its thread's first. */
+    parent?: number;
+    /** Its thread is resolved. */
+    resolved: boolean;
+    /** The handle of the paragraph its range ends in (its reference mark's); null when it has none. */
+    block: string | null;
+    /** The text it is on. */
+    on: string;
+    /** Its text, a line per paragraph. */
+    text: string;
+}
+
 // formatting.d.ts
 /**
  * Text formatting (23.4, 43.2): bold, italic, underline (and its styles), strike, font, size,
@@ -82,11 +101,12 @@ export {};
 
 // index.d.ts
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
+export type { CommentInfo } from "./comments.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
 export { type ContentControlKind, type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
 export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
-export type { PageSetup, WatermarkSetup } from "./pages.js";
+export type { PageSetup, StorySetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";
 export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";
@@ -379,6 +399,28 @@ export interface PageSetup {
     } | null;
     /** Removes the section break that ends the section (in the last section, the one before it). */
     removeBreak?: boolean;
+    /**
+     * A header added where the section shows none (empty: the text tools fill it), or, with
+     * `linked`, the section's linked to the previous section's (true, untracked: Word drops the
+     * section's own without a revision) or made its own copy (false).
+     */
+    header?: StorySetup;
+    /** As `header`, a footer. */
+    footer?: StorySetup;
+    /** The section's own first-page header and footer, tracked (`w:titlePg`). */
+    differentFirstPage?: boolean;
+    /** The document's, untracked: even pages' own headers and footers. */
+    differentOddEven?: boolean;
+    /** The document's, untracked: how footnotes (or endnotes) are placed and numbered. */
+    notes?: {
+        kind?: "footnote" | "endnote";
+        position?: "pageBottom" | "beneathText" | "sectEnd" | "docEnd";
+        format?: "decimal" | "lowerLetter" | "upperLetter" | "lowerRoman" | "upperRoman" | "chicago";
+        start?: number;
+        restart?: "continuous" | "eachSect" | "eachPage";
+    };
+    /** The document's, untracked: every footnote made an endnote ("endnote"), or back. */
+    convertNotes?: "footnote" | "endnote";
     /** The document's, untracked (ADR-0024): mirrored margins. */
     mirrorMargins?: boolean;
     /** The document's, untracked: automatic hyphenation. */
@@ -398,6 +440,11 @@ export interface PageSetup {
         comments?: string | null;
         category?: string | null;
     };
+}
+export interface StorySetup {
+    /** Which: the default one, the first page's or the even pages'. Default: the default one. */
+    variant?: "default" | "first" | "even";
+    linked?: boolean;
 }
 export type WatermarkSetup = {
     text: string;
@@ -529,12 +576,12 @@ export interface Block {
      */
     formatting?: string;
     /**
-     * A header's or footer's block (`read` with `headers`), or a text box's or shape's (43.7):
-     * which story it is in.
+     * A header's or footer's block (`read` with `headers`), a text box's or shape's (43.7), or a
+     * note's (`read` with `notes`): which story it is in.
      */
     story?: {
         id: string;
-        kind: "header" | "footer" | "textBox";
+        kind: "header" | "footer" | "textBox" | "footnote" | "endnote";
     };
 }
 /**
@@ -594,6 +641,7 @@ export declare function invalid(value: unknown, schema: JsonSchemaOrAny, path?: 
 // session.d.ts
 import { type DocumentTarget, type Editor, type EditorDocument, type Extension, type FieldsReport, type FoliDocument } from "@folijs/core";
 import { type ChangeInfo, type ResolveOptions } from "./changes.js";
+import { type CommentInfo } from "./comments.js";
 import { type FormatOptions, type TextFormat } from "./formatting.js";
 import { type InsertItem, type InsertItemOptions } from "./inserts.js";
 import { type ObjectChange } from "./objects.js";
@@ -635,6 +683,11 @@ export interface ReadOptions {
      * `Block.story` names them (23.7).
      */
     headers?: boolean;
+    /**
+     * Also the footnotes' and endnotes' text, after the body and its headers, each under a line
+     * saying its number and the block its reference is in; their blocks' handles are `n1`… (43.6).
+     */
+    notes?: boolean;
 }
 export interface ReadResult {
     /** The blocks as lines, each starting with its handle in brackets (`formatBlocks`). */
@@ -660,7 +713,8 @@ export interface Session {
     document(): FoliDocument;
     /**
      * The body as it would be with every tracked change accepted, a block per line. With
-     * `headers`, the headers and footers after it; the text of notes is not read. Refused when `from` names no block.
+     * `headers`, the headers and footers after it; with `notes`, the notes' text after them.
+     * Refused when `from` names no block.
      */
     read(options?: ReadOptions): Result<ReadResult>;
     /** One block by its handle. */
@@ -727,6 +781,27 @@ export interface Session {
     comment(handle: string, text: string, options?: CommentOptions): Result<Changed & {
         comment: number;
     }>;
+    /**
+     * The comments, in the order their ranges come, each thread's replies after its first: id,
+     * author, date, whether resolved, the paragraph and text each is on, its text (43.6).
+     */
+    comments(): Result<{
+        comments: CommentInfo[];
+        text: string;
+    }>;
+    /** Replies to comment `id` (its thread) in the session's author's name; the reply's id. */
+    replyToComment(id: number, text: string): Result<Changed & {
+        comment: number;
+    }>;
+    /**
+     * Replaces comment `id`'s text. The session's own comment; another's only in a session that
+     * reviews changes (ADR-0024).
+     */
+    editComment(id: number, text: string): Result<Changed>;
+    /** Resolves comment `id`'s thread, or reopens it (`resolved` false): anyone's. */
+    resolveComment(id: number, resolved?: boolean): Result<Changed>;
+    /** Deletes comment `id` with its replies: as `editComment`, another's only when reviewing. */
+    deleteComment(id: number): Result<Changed>;
     /** The body's content controls: what a template leaves to be filled, with their values. */
     controls(): Control[];
     /**
@@ -1029,7 +1104,7 @@ export declare const READ_LIMIT = 200;
  * What to say to the model once, before the tools (a system prompt's part). Each tool's
  * description stands without it.
  */
-export declare const INSTRUCTIONS = "These tools read and edit Word documents (.docx). Every edit is a tracked change a person will accept or reject in Word: change only what the task asks, and use comment to explain a change that is not obvious.\n\nWork on what read shows. read gives the document a line per block:\n  [b7] Clause, 1.1, changed: text\n[b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; \"merged down\" or \"merged up\" a vertical merge, its text in the top cell), its style, its list number, \"changed\" if it has tracked changes, its comments; after the colon, its text. \u21B5 is a line break. A line \"table, 3 rows, 2 columns\" is a table: its cells' blocks follow, indented. A line \"not editable: \u2026\" is content you cannot change.\nWords in brackets ([picture o1: Logo], [note], [empty: Offer date]) are not text: never put them in find. o1 is a picture's, shape's, text box's, chart's or equation's handle for the object tool; [empty: \u2026] is a content control to fill with fill_control; \u00ABName\u00BB is a merge field to fill with update_fields.\nA handle stays its block's while you edit; a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.\nread shows the body, then its text boxes' and shapes' text (handles t1\u2026); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1\u2026, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. The text of notes ([note]) is not shown.";
+export declare const INSTRUCTIONS = "These tools read and edit Word documents (.docx). Every edit is a tracked change a person will accept or reject in Word: change only what the task asks, and use comment to explain a change that is not obvious.\n\nWork on what read shows. read gives the document a line per block:\n  [b7] Clause, 1.1, changed: text\n[b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; \"merged down\" or \"merged up\" a vertical merge, its text in the top cell), its style, its list number, \"changed\" if it has tracked changes, its comments; after the colon, its text. \u21B5 is a line break. A line \"table, 3 rows, 2 columns\" is a table: its cells' blocks follow, indented. A line \"not editable: \u2026\" is content you cannot change.\nWords in brackets ([picture o1: Logo], [note], [empty: Offer date]) are not text: never put them in find. o1 is a picture's, shape's, text box's, chart's or equation's handle for the object tool; [empty: \u2026] is a content control to fill with fill_control; \u00ABName\u00BB is a merge field to fill with update_fields.\nA handle stays its block's while you edit; a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.\nread shows the body, then its text boxes' and shapes' text (handles t1\u2026); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1\u2026, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. read with notes shows the notes' text last, each under its number and the block of its [note], their handles n1\u2026, which the same tools edit.";
 /** What a tool answers the model: text, and whether it is a refusal. */
 export interface ToolAnswer {
     text: string;
@@ -1053,7 +1128,7 @@ export interface AgentTool {
  */
 export interface ScriptMethod {
     name: string;
-    /** Its line in the summary of `doc` a model is given. */
+    /** Its line in the summary of `doc` a model is given; "" when another method's line says it. */
     signature: string;
     /**
      * What a run counts of it: `edit`, the blocks its value's `blocks` are; `insert`, those and

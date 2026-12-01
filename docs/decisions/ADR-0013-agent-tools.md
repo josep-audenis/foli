@@ -60,25 +60,26 @@ The tools a client lists, `@folijs/mcp` with this change and without it: the sam
 Each later task records its tools' cost here or in the roadmap; the aim is to stay under 20
 tools and about 15,000 characters with schemas, `run` included.
 
-| After task                 | Tools | Description characters | With schemas | With `--code` (tools, with schemas) |
-| -------------------------- | ----: | ---------------------: | -----------: | ----------------------------------: |
-| 23.3 (`edit_table`)        |    15 |                  3,738 |       10,942 |                          16, 14,428 |
-| 23.4 (`format_text`)       |    16 |                  4,262 |       12,646 |                          17, 16,262 |
-| 23.5 (`format_paragraph`)  |    17 |                  4,777 |       14,036 |                          18, 17,702 |
-| 23.6 (`insert`)            |    18 |                  5,275 |       15,709 |                          19, 19,579 |
-| 23.10 (the phase's end)    |    18 |                      — |       16,960 |                          19, 21,258 |
-| 43.3 (`page_setup`)        |    19 |                  5,774 |       19,914 |                          20, 24,395 |
-| 43.5 (`edit_table`)        |    19 |                  6,322 |       22,904 |                          20, 27,876 |
-| 43.4 (`insert` kinds)      |    19 |                  6,503 |       22,336 |                          20, 26,646 |
-| 43.4 with 43.5 merged      |    19 |                  6,384 |       22,494 |                          20, 27,287 |
-| 43.7 (`object`)            |    20 |                  5,917 |       23,832 |                          21, 28,604 |
-| 43.4 with 43.5, 43.7       |    20 |                  5,979 |       24,431 |                          21, 29,158 |
-| 43.8 with 43.4, 43.5, 43.7 |    22 |                  6,389 |       27,185 |                          23, 32,166 |
+| After task                | Tools | Description characters | With schemas | With `--code` (tools, with schemas) |
+| ------------------------- | ----: | ---------------------: | -----------: | ----------------------------------: |
+| 23.3 (`edit_table`)       |    15 |                  3,738 |       10,942 |                          16, 14,428 |
+| 23.4 (`format_text`)      |    16 |                  4,262 |       12,646 |                          17, 16,262 |
+| 23.5 (`format_paragraph`) |    17 |                  4,777 |       14,036 |                          18, 17,702 |
+| 23.6 (`insert`)           |    18 |                  5,275 |       15,709 |                          19, 19,579 |
+| 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
+| 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
+| 43.5 (`edit_table`)       |    19 |                  6,322 |       22,904 |                          20, 27,876 |
+| 43.4 (`insert` kinds)     |    19 |                  6,503 |       22,336 |                          20, 26,646 |
+| 43.4 with 43.5 merged     |    19 |                  6,384 |       22,494 |                          20, 27,287 |
+| 43.7 (`object`)           |    20 |                  5,917 |       23,832 |                          21, 28,604 |
+| 43.4 with 43.5, 43.7      |    20 |                  5,979 |       24,431 |                          21, 29,158 |
+| 43.6 (after 43.4, 43.7)   |    20 |                  5,850 |       25,844 |                          21, 30,786 |
+| 43.8 (after 43.4–43.7)    |    22 |                  6,260 |       27,540 |                          23, 32,613 |
 
 43.8 (`move_block`, `compare`, `replace_text`'s and `save`'s options) added 412 description
 characters and 1,698 with schemas to 43.5's, counted as each tool's name, description and schema
-in JSON as the server lists them; with 43.4 and 43.7 merged, `--code` passes the phase's aim of
-about 32,000 by 166: 43.9's trim.
+in JSON as the server lists them; after 43.4 to 43.7, `--code` passes the phase's aim of
+about 32,000 by 613: 43.9's trim.
 
 Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
 every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000

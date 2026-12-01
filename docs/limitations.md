@@ -647,8 +647,9 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   (23.7): their blocks have handles `h1`…, `f1`…, each story under a line saying which sections
   use it (a section without its own goes on with the one before's), and the operations take them
   but `comment` (Word keeps no comments there), breaks and notes; their content controls are not
-  listed or filled. The text of footnotes and endnotes is not
-  read; `insertItem` writes a new note's. A header's or footer's label counts its first-page
+  listed or filled. `read({ notes: true })` (43.6) reads the footnotes' and endnotes' text last,
+  with handles `n1`… the operations take as a header's (no comments, breaks or notes there); a
+  note whose reference is deleted is not read. A header's or footer's label counts its first-page
   part only for sections with a title page, and its even-page part only with the document's
   even-and-odd setting; the others are "not shown". A header or footer takes pictures,
   lines, page numbers, dates and equations of what `insertItem` inserts. `updateFields`
@@ -670,15 +671,29 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
   named paper or a size), equal columns, start, line numbers and page borders, tracked as one
   `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
-  alignment and note options are not offered, and unequal columns are not scaled when the page
+  alignment are not offered, and unequal columns are not scaled when the page
   changes (the UI scales them). Page borders are a line from the page's edge with one style,
   width, color and space for the sides given: no art borders, shadow or 3-D, and the borders
   before are replaced, not merged. A watermark is text sized as Word's Auto or a picture as wide
   as the first section's text, in every header the pages show; no custom size or scale. Removing
-  a break is a tracked deletion of the paragraph mark that holds it.
+  a break is a tracked deletion of the paragraph mark that holds it. Headers and footers (43.6):
+  one is added empty where a section shows none, as Word does without a revision (the text typed
+  in it is tracked); `differentFirstPage` is tracked (`w:titlePg` in `w:sectPrChange`, written
+  off as Word 16 writes it); unlinking makes the section's own copy. A section's own header
+  cannot be removed but by linking it to the previous one, which Word does not track either.
+  A page setup change made on a section another author changed joins their recorded change, as
+  Word does: one change under the latest author's name, so rejecting it takes back both.
+- Comments (43.6): `comments()` lists them with their threads; replies, resolving and
+  reopening take anyone's; editing and deleting take the session's own, another author's (or a
+  thread holding another's reply) only in a session that reviews changes (`--review`). Deleting
+  a note's paragraph keeps its number: a note goes with its reference, which no tool deletes
+  alone. A comment's text is plain paragraphs: no
+  formatting or mentions are written, and those of an edited comment are replaced. Comments go
+  on the body only (Word also takes them in notes).
 - Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
-  settings (mirrored margins, hyphenation, the default tab stops), and a table's columns and
-  merged cells (43.5) are refused unless the session
+  settings (mirrored margins, hyphenation, the default tab stops, different odd and even pages,
+  note options, converting notes), a header or footer linked to the previous section's (which
+  drops the section's own), and a table's columns and merged cells (43.5) are refused unless the session
   is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
   one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
   show it: a reviewer undoes it by hand.

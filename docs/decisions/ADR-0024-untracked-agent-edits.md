@@ -44,9 +44,10 @@
    and cell properties are recorded as Word records them (`w:rPrChange`, `w:pPrChange`,
    `w:sectPrChange`, `w:tblPrChange`, `w:trPrChange`, `w:tcPrChange`); those tools need no
    option.
-6. **Comments are not tracked changes, and stay out of this rule.** Adding, replying to and
-   resolving comments needs no option; editing or deleting another author's comment needs
-   `--review`, as accepting or rejecting another's change does.
+6. **Comments are not tracked changes, and stay out of this rule.** Adding, replying to,
+   resolving and reopening comments needs no option; editing or deleting another author's
+   comment (a thread holding another's reply too, which goes with it) needs `--review`, as
+   accepting or rejecting another's change does.
 
 ## Consequences
 

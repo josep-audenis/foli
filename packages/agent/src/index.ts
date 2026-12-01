@@ -1,4 +1,5 @@
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
+export type { CommentInfo } from "./comments.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
 export {
   type ContentControlKind,
@@ -9,7 +10,7 @@ export {
 } from "./inserts.js";
 export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
-export type { PageSetup, WatermarkSetup } from "./pages.js";
+export type { PageSetup, StorySetup, WatermarkSetup } from "./pages.js";
 export type { ParagraphFormat } from "./paragraphs.js";
 export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";

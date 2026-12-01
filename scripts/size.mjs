@@ -254,6 +254,9 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * shape commands (`insertPicture`, `setObjectWrap`… `setShapeLook`, `gradientVariation`,
  * `addShapeText`) and their checks. Agent raised again with 43.5 merged after 43.7 (144.7 kB;
  * 146.0 allowed): both together.
+ * Agent raised in 43.6 (core's note, story and comment commands it now runs:
+ * `convertNotes`, `setNoteProperties`, `ensureStory`, `setStoryLinked`, the thread commands;
+ * 133.8 kB alone; 162.9 kB with 43.4, 43.5 and 43.7 merged; 164.0 allowed).
  * View raised in 42.4 (179.8 kB; 182.0 allowed): tab stops laid out on the pages
  * (`word/tabs.ts`). View, React and pdf's renderer raised again with main merged into 42.4
  * (181.9, 328.6 and 133.2 kB; 184.0, 330.0 and 134.0 allowed): both together; React and the
@@ -264,7 +267,8 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * reader, moved); docx writes and reads a tracked equation as Word does. Agent raised again
  * with 43.5 merged after 43.4 (149.9 kB; 152.0 allowed), and with 43.7 (157.5 kB; 160.0
  * allowed): all together.
- * Agent raised in 43.8 (138.9 kB with 43.5 merged; 140.0 allowed): `moveBlocks` brings core's
+ * Agent raised in 43.8 (138.9 kB with 43.5 merged; 140.0 allowed; 165.7 kB with 43.4, 43.6 and 43.7,
+ * 168.0 allowed): `moveBlocks` brings core's
  * outline moves and `replaceAll` its Replace All.
  */
 const BUNDLES = [
@@ -274,7 +278,7 @@ const BUNDLES = [
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 101_376 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 163_840 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 172_032 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.

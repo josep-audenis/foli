@@ -120,6 +120,52 @@ describe("the tools a client lists", () => {
     await allowed.client.close();
   });
 
+  it("read notes, add a header, and list, reply to and resolve comments (43.6)", async () => {
+    const memo = await opened("09-pump-test-memo");
+    const read = await memo.call("read", { notes: true });
+    expect(read.text).toMatch(/^footnote 1, in \[b\d+\]:\n\[n1\] footnote text: \[note mark\] /m);
+    const edited = await memo.call("replace_text", {
+      handle: "n1",
+      find: "issue 3",
+      replacement: "issue 4",
+    });
+    expect(edited.text).toMatch(/^\[n1\] footnote text, changed: .*issue 4/);
+    const added = await memo.call("page_setup", {
+      header: { variant: "first" },
+      differentFirstPage: true,
+    });
+    expect(added).toMatchObject({ refused: false });
+    // Word made the memo with a first page header: shown now, and said so.
+    expect(added.text).toMatch(
+      /tracked change \(differentFirstPage\)[\s\S]*shows a first page header already/,
+    );
+    const notes = await memo.call("page_setup", { notes: { format: "lowerRoman" } });
+    expect(notes.refused).toBe(true);
+    expect(notes.text).toMatch(/Word cannot track the note options/);
+    const saved = await memo.saved();
+    // Read back from the file: a tracked different first page, a tracked edit in the note.
+    const last = saved.section;
+    expect(last?.titlePage).toBe(true);
+    expect(last?.change?.previous.titlePage).toBe(false);
+    expect(JSON.stringify(saved.stories)).toMatch(
+      /"insertion"[\s\S]*issue|issue[\s\S]*"insertion"/,
+    );
+
+    const deal = await opened("02-services-agreement-redlined");
+    const listed = await deal.call("comment", { action: "list" });
+    expect(listed.text).toMatch(/^\[1\] Alice Martin \(2026-11-09\), on \[b\d+\] /);
+    expect((await deal.call("comment", { action: "reply", id: 1, text: "Agreed." })).text).toMatch(
+      /^Replied to comment 1 as comment \d+\./,
+    );
+    expect((await deal.call("comment", { action: "resolve", id: 1 })).refused).toBe(false);
+    const others = await deal.call("comment", { action: "delete", id: 1 });
+    expect(others).toMatchObject({ refused: true });
+    expect(others.text).toMatch(/Alice Martin's/);
+    const document = await deal.saved();
+    expect(document.comments?.find((c) => c.id === 1)?.done).toBe(true);
+    expect(document.comments?.some((c) => c.author === "Agent" && c.parent === 1)).toBe(true);
+  });
+
   it("change an object: deleted tracked, sized only with --untracked (43.7)", async () => {
     const root = mkdtempSync(join(tmpdir(), "foli-mcp-"));
     made.push(root);
