@@ -70,29 +70,4 @@ export const NAV: Group[] = [
       { changelog: true },
     ],
   },
-  {
-    title: "Project",
-    entries: [
-      { md: "docs/architecture.md" },
-      { md: "docs/contributing.md" },
-      { md: "docs/security.md" },
-      { md: "docs/benchmarks.md" },
-      { md: "docs/roadmap.md" },
-      { md: "docs/testing/ime.md" },
-      { md: "docs/testing/visual-regression.md" },
-    ],
-  },
-  {
-    title: "Decisions",
-    entries: [
-      { md: "docs/decisions/ADR-0001-editor-foundation.md" },
-      { md: "docs/decisions/ADR-0002-own-editing-engine.md" },
-      { md: "docs/decisions/ADR-0003-rendering-and-input.md" },
-      { md: "docs/decisions/ADR-0004-nested-blocks-on-pages.md" },
-      { md: "docs/decisions/ADR-0005-word-compatible-model.md" },
-      { md: "docs/decisions/ADR-0006-tables-and-pictures.md" },
-      { md: "docs/decisions/ADR-0007-stories-fields-controls.md" },
-      { md: "docs/decisions/ADR-0008-1.0-contract-and-extensions.md" },
-    ],
-  },
 ];

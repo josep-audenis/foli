@@ -791,7 +791,7 @@
   [the migration guide](https://foli.josepaudenis.com/docs/guides/migrating-from-0x/) (every
   change since 0.6.0, each older minor's breaks, documents v1 to v5).
 
-  **What 1.0 promises** ([ADR-0008](https://foli.josepaudenis.com/docs/decisions/ADR-0008-1.0-contract-and-extensions/),
+  **What 1.0 promises** ([ADR-0008](https://github.com/josep-audenis/foli/blob/main/docs/decisions/ADR-0008-1.0-contract-and-extensions.md),
   [versions and deprecation](https://foli.josepaudenis.com/docs/deprecation/)):
   - **The API.** What each package's entry exports by name, as the
     [API reference](https://foli.josepaudenis.com/docs/api/) lists it and its API report
@@ -837,7 +837,7 @@
     from real Word, Google Docs and LibreOffice, Safari (tests run on Playwright's WebKit on
     Windows). A failure found later is fixed in a 1.x patch.
   - Phase 5's speed targets are missed at 100 pages (104 pages, the owner's laptop, Chromium; Firefox
-    in brackets; [benchmarks](https://foli.josepaudenis.com/docs/benchmarks/#10-numbers)): the
+    in brackets; [benchmarks](https://github.com/josep-audenis/foli/blob/main/docs/benchmarks.md#10-numbers)): the
     first layout takes 118 ms (146; target 60), a full re-flow 148 ms (164; target 100), Enter's
     handler 9.9 ms (14; target 8) and its paint p95 35 ms (49; target 25). Typing meets them in
     Chromium (handler 7.9 ms, paint p95 14 ms), not in Firefox (11 and 28 ms). Every page is in the
