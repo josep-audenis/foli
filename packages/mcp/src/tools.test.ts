@@ -209,7 +209,9 @@ describe("the tools a client lists", () => {
   it("are these, each described, with a schema the SDK's client takes", async () => {
     const { client } = await opened("01-mutual-nda");
     expect(client.getInstructions()).toBe(INSTRUCTIONS);
-    expect(INSTRUCTIONS).toContain("Start with open, then work on what read shows.");
+    expect(INSTRUCTIONS).toContain("Start with open (compare");
+    expect(INSTRUCTIONS).toContain("--untracked");
+    expect(INSTRUCTIONS).toContain("--review");
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
       "open",
@@ -250,7 +252,9 @@ describe("the tools a client lists", () => {
     }
     // Every tool the instructions name is there.
     const named = [
-      ...INSTRUCTIONS.matchAll(/\b(open|read|save|comment|fill_control|update_fields)\b/g),
+      ...INSTRUCTIONS.matchAll(
+        /\b(open|compare|read|save|comment|fill_control|update_fields|move_block|replace_text)\b/g,
+      ),
     ];
     for (const [, tool] of named) expect(tools.some((t) => t.name === tool)).toBe(true);
     await client.close();

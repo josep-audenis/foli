@@ -2249,12 +2249,14 @@ version. Details, the read format and examples: the
   `parent`, `resolved`, `block`, `on`, `text`); `replyToComment(id, text)` (also `comment`),
   `resolveComment(id, resolved?)`, `editComment(id, text)`, `deleteComment(id)`, each
   `Changed`; editing or deleting another author's comment needs `review: true`.
-- Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
+- Tools for a model (0.4, ADR-0013): `agentTools(session, host?)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments
   checked first); `AGENT_TOOLS`: `ToolDefinition[]`, the same over any session
-  (`run(session, args)`, and `methods`: `ScriptMethod[]`, code mode's); `INSTRUCTIONS`, said to
-  the model once; `READ_LIMIT` (200); `invalid(value, schema)`, why arguments do not fit a
-  `JsonSchema`, or null.
+  (`run(session, args, host?)`, and `methods`: `ScriptMethod[]`, code mode's); `toolsFor({
+  reviewing, untracked? })`, those a session's options give; `INSTRUCTIONS`, said to the model
+  once (43.9: also handles of objects and stories, moving, replacing everywhere, others'
+  comments and what an untracked answer means); `READ_LIMIT` (200); `invalid(value, schema)`,
+  why arguments do not fit a `JsonSchema`, or null.
 
 ## `@folijs/mcp`
 
@@ -2275,7 +2277,7 @@ Foli's packages, at exact versions.
 - `foliServer(options: FoliServerOptions): ServerOptions` (`root`, `overwrite?`, `author?`,
   `code?`, `review?`, `untracked?` (43.3: what Word cannot track made and listed, ADR-0024),
   `version`, `log?`): this server's
-  tools over the `.docx` files under `root`. Throws when `root` is not a folder or is a whole
+  tools over the `.docx` files under `root` (with `compare` and `save`'s `format`, 43.8). Throws when `root` is not a folder or is a whole
   drive, and on an `author` with nothing writable in it.
 - `PROTOCOL_VERSIONS`, `MAX_MESSAGE_BYTES` (8 MB), `MAX_RESULT_CHARS` (200,000).
 

@@ -695,10 +695,14 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - Untracked edits (ADR-0024): the page color, the watermark, the document's properties and
   settings (mirrored margins, hyphenation, the default tab stops, different odd and even pages,
   note options, converting notes), a header or footer linked to the previous section's (which
-  drops the section's own), and a table's columns and merged cells (43.5) are refused unless the session
-  is opened with `untracked: true` (`--untracked`); then each is made with tracking off for its
-  one transaction, listed in `Changed.untracked` and the answer, and a review in Word does not
-  show it: a reviewer undoes it by hand.
+  drops the section's own), a table's columns and merged cells (43.5), bookmarks, content
+  controls, repeating sections' items, cover pages and controls' properties (43.4), an object's
+  alt text, size, layout and look (43.7) and a moved note reference (43.8) are refused unless the
+  session is opened with `untracked: true` (`--untracked`); then each is made with tracking off
+  for its one transaction, listed in `Changed.untracked` and the answer, and a review in Word
+  does not show it: a reviewer undoes it by hand. Of the 162 changes a person makes in Foli's
+  UI ([agent parity](guides/agent-parity.md)), 141 have a tool (37 of them only with
+  `--untracked`), 20 are views or gestures; an equation's text is not edited in place.
 - Objects (43.7): only the body's pictures, text boxes, shapes, charts, SmartArt and equations
   have handles (`o1`…); a header's or footer's show without one and `object` does not reach
   them, nor text boxes inside a text box. `object` does not edit an equation (`math` waits for
@@ -736,7 +740,7 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   the section, gets a new handle, and the old handle names the empty paragraph after the break.
   The MCP server reads a picture from a .png, .jpg or .gif under its root, at most 16 MB, and
   counts its bytes in the session's weight; an app gives bytes. EXIF rotation is not applied to
-  the size. No floating pictures or picture from a URL.
+  the size. A picture is inserted in line (`object` floats it, untracked); none from a URL.
 - Inserting fields and objects (43.4): column breaks, blank pages, page numbers, date fields,
   tables of contents (levels 1 to n only, not Word's other switches), captions (Word's label
   and Arabic numbers; the captions after one keep their numbers until fields are updated),
@@ -804,6 +808,9 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   (undo takes it back since 1.6; rejecting a tracked change does not).
 - A handle lost (its block removed, or joined into the next) does not come back with undo.
 - Every operation reads the whole body again; not measured on long documents.
+- The tools' words (names, descriptions, schemas) cost a model about 24,300 characters, 28,300
+  with code mode's `run`, and the instructions 2,700 (43.9, ADR-0013): a large part of a small
+  model's context. Not yet tried with a fresh model over every tool of Phase 43.
 
 ## The MCP server (`@folijs/mcp`)
 

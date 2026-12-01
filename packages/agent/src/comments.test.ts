@@ -53,7 +53,7 @@ describe("comment list, reply, edit, resolve, reopen, delete (43.6)", () => {
     expect(session.editComment(id, "Check the VAT rate (20%).")).toMatchObject({ ok: true });
     const others = session.editComment(1, "Mine now");
     expect(!others.ok && others.message).toMatch(
-      /Comment 1 is Alice Martin's: this session edits only its own comments[\s\S]*Reply to it instead/,
+      /Comment 1 is Alice Martin's: this session edits only its own comments \(a session that reviews changes, the server's --review, edits and deletes others'\)\. Reply to it instead/,
     );
     expect(session.deleteComment(5)).toMatchObject({ ok: false, code: "refused" });
     const deleted = session.deleteComment(id);

@@ -98,10 +98,8 @@ export interface ParagraphFormat {
   shading?: string | null;
 }
 
-/** @internal The schema's values of `borders.style`. */
-export const BORDER_STYLES: readonly NonNullable<
-  NonNullable<ParagraphFormat["borders"]>["style"]
->[] = [
+/** The values of `borders.style`, as a refusal names them. */
+const BORDER_STYLES: readonly NonNullable<NonNullable<ParagraphFormat["borders"]>["style"]>[] = [
   "single",
   "dotted",
   "dashed",
@@ -112,12 +110,12 @@ export const BORDER_STYLES: readonly NonNullable<
   "thick",
   "wave",
 ] as const;
-/** @internal The schema's values of `borders.sides`. */
-export const SIDES = ["top", "bottom", "left", "right", "between"];
-/** @internal The schema's values of a tab stop's `alignment`. */
-export const TAB_ALIGNMENTS = ["left", "center", "right", "decimal", "bar"];
-/** @internal The schema's values of a tab stop's `leader`. */
-export const TAB_LEADERS = ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"];
+/** The values of `borders.sides`. */
+const SIDES = ["top", "bottom", "left", "right", "between"];
+/** The values of a tab stop's `alignment`. */
+const TAB_ALIGNMENTS = ["left", "center", "right", "decimal", "bar"];
+/** The values of a tab stop's `leader`. */
+const TAB_LEADERS = ["none", "dot", "hyphen", "underscore", "heavy", "middleDot"];
 /** format_paragraph's names for core's paragraph flags. */
 const FLAGS: Record<string, keyof ParagraphFlags> = {
   keepWithNext: "keepNext",

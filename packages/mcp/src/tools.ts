@@ -23,15 +23,14 @@ import { weight } from "./weight.js";
  */
 export const INSTRUCTIONS = `${AGENT_INSTRUCTIONS.replace(
   "Work on what read shows.",
-  "Start with open, then work on what read shows.",
-)}
-Nothing is written to disk until save. save writes a new file beside the original and says its name.`;
+  "Start with open (compare opens what changed between two files as tracked changes), then work on what read shows. document is the id open gave (d1); leave it out while one document is open.",
+)
+  .replace("in a session that reviews changes", "when the server runs with --review")
+  .replace("unless the session makes untracked edits", "unless the server runs with --untracked")}
+Nothing is written to disk until save. save writes a new file beside the original and says its name; with format html, markdown or text, a copy with the changes accepted.`;
 
-const DOCUMENT: JsonSchema = {
-  type: "string",
-  description:
-    "The document's id, as open gave it (d1). May be left out while one document is open.",
-};
+// Said once in the instructions; here as short as a description may be.
+const DOCUMENT: JsonSchema = { type: "string", description: "Its id (d1)." };
 const args = (
   properties: Record<string, JsonSchemaOrAny>,
   required: readonly string[] = [],
@@ -50,10 +49,10 @@ const runTool = (
   untracked: boolean,
 ): Tool => ({
   name: "run",
-  description: `Runs a JavaScript script over an open document: use it for the same step on many blocks (every heading, every cell). The script is a function's body: it uses doc, and what it returns is the answer. Every edit is a tracked change, as with the other tools. All or nothing: if the script throws or is stopped, none of its edits is kept, and the answer says the line.
+  description: `Runs a JavaScript script over an open document: use it for the same step on many blocks (every heading, every cell). The script is a function's body: it uses doc, and what it returns is the answer. Every edit is tracked, as with the other tools. All or nothing: if the script throws or is stopped, none of its edits is kept, and the answer says the line.
 ${docTypes(review, untracked)}
-A method that cannot do what it is asked throws an Error whose message says why (replaceText when find is not in the block, or is there twice without all): use try and catch, or test first (block.text.includes(find)): text shows what is not text in brackets ([picture o1: Logo], [empty: Title]), which find never matches. Handles are the ones read shows. Plain JavaScript, no await, no imports, no timers; ${limits.ms / 1000} seconds and ${limits.calls} calls to doc at most. Nothing is saved: save is a tool.
-Example: let n = 0; for (const b of doc.blocks()) if (b.kind === "paragraph" && b.text.includes("Acme Ltd")) n += doc.replaceText(b.handle, "Acme Ltd", "Acme Limited", { all: true }).replaced; return n;`,
+A method that cannot do what it is asked throws an Error saying why: use try and catch, or test first (block.text.includes(find)); find never matches what text shows in brackets. Plain JavaScript, no await, no imports, no timers; ${limits.ms / 1000} seconds and ${limits.calls} calls to doc at most. Nothing is saved: save is a tool.
+Example: let n = 0; for (const b of doc.blocks()) if (b.text.includes("Acme Ltd")) n += doc.replaceText(b.handle, "Acme Ltd", "Acme Limited", { all: true }).replaced; return n;`,
   inputSchema: args({ code: { type: "string", description: "The script: a function's body." } }, [
     "code",
   ]),

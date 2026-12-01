@@ -130,7 +130,7 @@ function find(
   if (own && comment.author !== context.author && !own.reviewing)
     return refuse(
       "refused",
-      `Comment ${id} is ${comment.author}'s: this session ${own.what} only its own comments (one that reviews changes may ${own.what} others'). Reply to it instead.`,
+      `Comment ${id} is ${comment.author}'s: this session ${own.what} only its own comments (a session that reviews changes, the server's --review, edits and deletes others'). Reply to it instead.`,
     );
   return comment;
 }

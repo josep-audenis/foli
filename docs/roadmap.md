@@ -54,7 +54,7 @@ place that says what is in progress; check it before starting work.
 | 40 Charts & SmartArt          | In review                | `phase-40/charts`         | 40.1–40.4 merged (#394–#397, close); bench as before the phase but exportPdf +5–11% (A/B with 39, busy machine)                                                                               |
 | 41 Extension gallery          | Ready                    | —                         | Planned 2026-11-26, nothing built                                                                                                                                                             |
 | 42 Gaps of 29–40              | In review                | `phase-42/close`          | 42.1–42.15, 42.17, 42.18 merged (#399–#413, #415, #418, close); full e2e and bench recorded at release (Stage 3)                                                                              |
-| 43 Agent and MCP parity       | In progress              | `phase-43/agent-parity`   | Planned 2026-11-30: every document change a person makes in the UI reachable by `@folijs/agent` and `@folijs/mcp`                                                                             |
+| 43 Agent and MCP parity       | In review                | `phase-43/close`          | 43.1–43.8 merged (#414, #416, #417, #419–#422, #424, close); full e2e and bench recorded at release (Stage 3)                                                                                 |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
@@ -6074,9 +6074,24 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   labels, checks no whole words in Chinese, Japanese or Thai; `compare` refuses a revised file
   that is open; the Outline view's disabled Move Up and Down say why for a note (a message in
   the six locales).
-- [ ] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
+- [x] 43.9 Close: the server's instructions, the tools' cost in ADR-0013's table, both
   READMEs, `limitations.md` (Agent editing), the parity table's last "(43.x)" gone, an `mcp`
   e2e scenario per new tool (`scripts/corpus/mcp-roundtrip.mjs`), changesets. · S
+  Built: the reviewers' trims: 27,540 characters with schemas to 24,260, 32,613 to 28,291 with
+  `--code` (ADR-0013's last row): the server's `document` described once in the instructions,
+  code mode's lines folded per tool (the 16 table methods on one), `format_paragraph`'s tabs,
+  borders and line spacing and `edit_table`'s properties said in words and checked by the
+  session (its refusal now lists the properties), the dialogs' fields no longer repeated in the
+  descriptions, a shorter block handle; every tool but `run` under 3,000. The instructions (1,982 to
+  2,657) now say how to move, replace everywhere, compare, save as HTML, Markdown or text, that
+  others' comments need `--review`, and what an "Untracked: …" answer means (`--untracked`);
+  objects' and stories' handles were said already. The parity table checked against `main`: no
+  "(43.x)" left; 162 rows, 141 covered (37 behind `--untracked`), 1 not yet (an equation's text
+  in place: `object` `math`), 20 not applicable. Both READMEs (the agent's gains its tool
+  table), `api.md`, `limitations.md`. `mcp:e2e` has a scenario for each tool Phase 43 added or
+  grew (`page_setup`, `insert`'s kinds, `object`, `edit_table`'s layout, comments and notes,
+  `move_block`, `replace_text` `everywhere`, `save` `format`, `compare`). The full e2e run and
+  the bench are recorded at release.
 
 ### Acceptance
 
@@ -6089,6 +6104,34 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   tables of contents) is inserted tracked: rejecting it leaves the document as it was.
 - The tool lists (`tools.test.ts`, `code.test.ts`, `mcp-roundtrip.mjs`) and the descriptions'
   cost (ADR-0013) updated with each task; `pnpm check` green.
+
+Closed 2026-12-01 (in review): 43.1–43.8 merged (#414, #416, #417, #419–#422, #424), built in
+parallel worktrees, each reviewed by a subagent and fixed before merging (43.2's review found
+more than 64 tab stops changing some paragraphs before the refusal; 43.3's a tracked page setup
+whose `w:sectPrChange` did not write off what it turned on, so Word's Reject All left a
+landscape page or line numbers, and values Word cannot hold; 43.4's tracked equations not shown
+as changes, a cross-reference to a deleted heading, the untracked kinds offered to a session
+refusing them; 43.5's a column count that could run out of memory before any check, merges over
+rows inserted or deleted as tracked changes, two undo steps a call; 43.6's a thread holding
+another's reply deleted without `--review`, a note losing its number, section changes stacked
+as Word does not record them; 43.7's adjust names and values Word could not open, a note's
+reference read as a text box; 43.8's a comment in moved text whose two ends held one id (Word
+called the file damaged; the old end's is now a copy, its replies too, and Reject All or Accept
+All keeps one comment), a note's reference in a move). The close (43.9) trimmed the tools' words by 4,322
+characters with `--code` and made the instructions true for Phase 43.
+Acceptance, checked against ADR-0024: every row of the parity table that changes the document
+names a tool tested through the agent, and `mcp:e2e` runs each group of rows through the server
+(a scenario per tool or option group, not one per row), but editing an equation's
+text in place (`object` `math`, left out of 43.7: delete it and insert a new one); every edit
+is tracked as Word reads it back, but what ADR-0024 names, refused by default and listed as
+untracked with `--untracked`; equations, boxes, shapes, captions, fields and tables of contents
+are tracked insertions, while cover pages and content controls stay behind `--untracked` (Word
+records a control's own insertion with markers Foli does not write yet, ADR-0024 point 4); the
+lists and costs are updated and `pnpm check` is green. The full e2e run and `pnpm bench` are
+recorded at release (Stage 3).
+Not done: `object` `math`, objects in headers and footers, arrows and Shape Styles presets,
+a picture content control, the tracked forms of what Word records as `w:tblGridChange` and
+`w:customXmlInsRange` (all in limitations.md); a fresh model has not yet run every tool.
 
 ## After 1.0
 
