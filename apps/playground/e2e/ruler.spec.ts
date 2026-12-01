@@ -206,6 +206,7 @@ test("a tab stop's double-click opens the Tabs dialog", async ({ page }) => {
 for (const zoom of [1, 2]) {
   test(`at ${zoom * 100}%, a table column's border drags on the ruler, in one undo step`, async ({
     page,
+    browserName,
   }) => {
     await open(page, zoom);
     // A 2 by 3 table at the caret, the caret in its first cell.
@@ -243,8 +244,11 @@ for (const zoom of [1, 2]) {
     // Snapped to the ruler's grid: within a sixteenth of where it was let go.
     expect(Math.abs((after[0] ?? 0) - ((before[0] ?? 0) + 720))).toBeLessThanOrEqual(45);
     const moved = await handle(page, "column-0");
+    // The handle is on the border as drawn. Measured: WebKit's automatic table layout, with the
+    // cells' 0.19 cm margins (42.17), draws grid [3690, 2326] as [3677, 2338] at 200%: the border
+    // 13 twips (1.73 px) short, the handle 1.87 px from the grid's place (0.4 px off at 100%).
     expect(Math.abs(moved.x - (border.x + (after[0]! - before[0]!) * g.pxPerTwip))).toBeLessThan(
-      1.5,
+      browserName === "webkit" ? 2.5 : 1.5,
     );
     await page.evaluate(() => window.foliEdit.editor.commands.undo());
     await expect.poll(grid).toEqual(before);

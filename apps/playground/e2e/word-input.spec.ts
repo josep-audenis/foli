@@ -140,8 +140,8 @@ test("T3 on v3: the HTML it copies keeps Word's list markup and reads back as li
   expect(heading?.content).toEqual([text("Head")]);
   expect(((item?.attrs ?? {}) as Json).style).toBe("ListParagraph");
   expect((((item?.attrs ?? {}) as Json).numbering as Json).level).toBe(0);
-  // Numbered again (Word's levels: the number sits in the hanging indent, no tab character).
-  await expect.poll(() => texts(page)).toEqual(["Head", "1.a"]);
+  // Numbered again: the marker, then Word's default suffix, a tab to the hanging indent.
+  await expect.poll(() => texts(page)).toEqual(["Head", "1.\ta"]);
 });
 
 test("T3 on v3: Word's HTML maps to Word's styles and lists", async ({ page }) => {
