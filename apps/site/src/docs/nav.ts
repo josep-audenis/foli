@@ -19,6 +19,20 @@ export interface Group {
 export const NAV: Group[] = [
   { title: "Start", entries: [{ md: "docs/getting-started.md" }, { md: "docs/limitations.md" }] },
   {
+    title: "Components",
+    entries: [
+      { md: "docs/components/overview.md" },
+      { md: "docs/components/editor.md" },
+      { md: "docs/components/canvas-and-hooks.md" },
+      { md: "docs/components/toolbar.md" },
+      { md: "docs/components/menus.md" },
+      { md: "docs/components/comments.md" },
+      { md: "docs/components/navigation.md" },
+      { md: "docs/components/ruler-and-status-bar.md" },
+      { md: "docs/components/backstage-and-print.md" },
+    ],
+  },
+  {
     title: "Guides",
     entries: [
       { md: "docs/styling.md" },
