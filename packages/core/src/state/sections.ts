@@ -319,6 +319,44 @@ function setupWith(current: SectionJSON, setup: SectionSetup): SectionJSON | nul
   return next;
 }
 
+/** A setup's keys a change may record, by the element of `w:sectPr` that holds each. */
+const RECORDED = {
+  type: "type",
+  pageSize: "pgSz",
+  margins: "pgMar",
+  columns: "cols",
+  lineNumbers: "lnNumType",
+  pageBorders: "pgBorders",
+  titlePage: "titlePg",
+} as const;
+
+/** Whether a recorded `w:sectPr` holds the element `local`. */
+const holds = (xml: string, local: string) => new RegExp(`<w:${local}[\\s/>]`).test(xml);
+
+/**
+ * A change read from a file (`ext`) records only what it touched (Word's records a margin
+ * change as `w:pgMar` alone): what is not there is as it is now, not off. A later edit of what it
+ * does not record adds the value before that edit (null: there was none, written off on export,
+ * left out when the change is rejected). A change Foli recorded holds the whole setup.
+ */
+function withBefore(previous: SectionJSON, current: SectionJSON, next: SectionJSON): SectionJSON {
+  if (!previous.ext) return previous;
+  const added: Record<string, unknown> = {};
+  for (const [key, element] of Object.entries(RECORDED) as [keyof typeof RECORDED, string][]) {
+    if (deepEqual(next[key], current[key]) || previous[key] !== undefined) continue;
+    // Recorded off (`w:lnNumType w:countBy="0"`), which reads as none: as recorded.
+    if (holds(previous.ext, element)) continue;
+    const before = current[key];
+    const size = current.pageSize;
+    if (key === "pageSize" && size && !size.orientation && next.pageSize?.orientation)
+      added[key] = { ...size, orientation: "portrait" };
+    else if (key === "titlePage") added[key] = before ?? false;
+    else if (key === "type") added[key] = before ?? "nextPage";
+    else added[key] = before ?? null;
+  }
+  return { ...previous, ...added };
+}
+
 /**
  * Makes `tr` give the section `at` the setup `next`, recorded while tracking (once, as Word's)
  * under `id` (by default the next revision's). Whether it recorded.
@@ -345,6 +383,14 @@ function writeSetup(
         footers: undefined,
       }),
     };
+  // A later change keeps the setup first recorded, under the latest author, as Word 16 does.
+  else if (revision && current.change)
+    next.change = {
+      ...current.change,
+      author: revision.author,
+      date: revision.date,
+      previous: withBefore(current.change.previous, current, next),
+    };
   const holder = at.pos === null ? null : { pos: at.pos, node: tr.doc.nodeAt(at.pos) as Node };
   writeSection(state, tr, holder, next);
   return recorded;
@@ -353,7 +399,7 @@ function writeSetup(
 /**
  * Changes the page setup of section `index` (by default the caret's). Not when the result has no
  * room for text. While tracking it is recorded with the setup before it (`w:sectPrChange`), once:
- * later changes keep the first record, as Word's does.
+ * later changes keep the setup first recorded, under the latest author, as Word does.
  */
 export function setSectionSetup(setup: SectionSetup, index?: number): Command {
   const command: Command = (state, dispatch) => {
@@ -686,6 +732,19 @@ export function setDifferentEvenPages(on: boolean): Command {
 export function resolveSectionChange(section: SectionJSON, accept: boolean): SectionJSON {
   const { change, ...rest } = section;
   if (accept || !change) return rest;
+  const { previous } = change;
+  // Read from a file: what it records, over the setup now (see `withBefore`).
+  if (previous.ext) {
+    const out: Record<string, unknown> = { ...rest };
+    for (const [key, value] of Object.entries(previous)) if (key !== "ext") out[key] = value;
+    for (const [key, element] of Object.entries(RECORDED))
+      if (
+        out[key] === null ||
+        (previous[key as keyof SectionJSON] === undefined && holds(previous.ext, element))
+      )
+        delete out[key];
+    return clean(out);
+  }
   return clean({
     ...change.previous,
     headers: section.headers,

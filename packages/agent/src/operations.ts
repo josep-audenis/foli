@@ -73,8 +73,11 @@ const WHY: Record<ReplaceRefusal, string> = {
   refused: "the change could not be recorded as a tracked change",
 };
 
-/** Text as a model writes it, as the document takes it: ↵ is a line break, no control characters. */
-const typed = (text: string) =>
+/**
+ * @internal Text as a model writes it, as the document takes it: ↵ is a line break, no control
+ * characters.
+ */
+export const typed = (text: string) =>
   text
     .replace(/\r\n?/g, "\n")
     .replaceAll("↵", "\n")
@@ -115,7 +118,7 @@ export function resolve(context: Context, handle: string): Refusal | { pos: numb
       )
     : refuse(
         "unknown-handle",
-        `There is no block ${handle}. Handles come from read: [b1], [b2]… (headers' [h1] and footers' [f1] from read with headers).`,
+        `There is no block ${handle}. Handles come from read: [b1], [b2]… (headers' [h1] and footers' [f1] from read with headers, notes' [n1] from read with notes).`,
       );
 }
 
@@ -183,7 +186,27 @@ export function replaceText(
     return refuse("invalid", 'find and replacement must be strings (replacement "" deletes).');
   const query = typed(find);
   const text = typed(replacement);
-  if (!query) return refuse("invalid", "find must be the text to replace, as read shows it.");
+  // A paragraph that reads empty (a header just added, 43.6): find "" puts the text at its start.
+  if (!query && text && changed(context, [handle]).blocks[0]?.text === "") {
+    const locked = lockedControls(context, target.pos, target.node)[0];
+    if (locked)
+      return refuse("read-only", `Block ${handle} is in the locked content control ${locked}.`);
+    if (text.length > MAX_WRITTEN)
+      return refuse("invalid", `One replace writes ${MAX_WRITTEN} characters at most.`);
+    // After the starts of comments on it: the text goes in what they comment.
+    let at = target.pos + 1;
+    target.node.forEach((child, offset) => {
+      if (child.type.name === "commentStart" && at === target.pos + 1 + offset)
+        at += child.nodeSize;
+    });
+    editor.dispatch(editor.state.tr.insert(at, inline(editor, text)));
+    return { ok: true, replaced: 1, refused: 0, ...changed(context, [handle]) };
+  }
+  if (!query)
+    return refuse(
+      "invalid",
+      'find must be the text to replace, as read shows it ("" only in an empty paragraph).',
+    );
   const from = target.pos;
   const to = target.pos + target.node.nodeSize;
   const matches = findAll(editor, query, { matchCase: true }).filter(
@@ -349,7 +372,8 @@ export function insert(
 /** Why a paragraph must stay where it is, or null when it may go whole. */
 function mustStay(node: Node, previous: Node | null, next: Node | null): string | null {
   if (node.attrs.section) return "it ends a section, and its section break stays with it";
-  if (!next) return "a paragraph must end the document, and a table's cell";
+  if (!next)
+    return "a paragraph must end the document, a header, footer or note, and a table's cell";
   if (next.type.name !== "paragraph")
     return previous?.type.name === "table" && next.type.name === "table"
       ? "a paragraph must stand between two tables"
@@ -394,6 +418,24 @@ export function deleteBlock(context: Context, handle: string): Result<{ text: st
       `Block ${handle} is in or holds the locked content control ${quote(locked[0] as string)}: it cannot be deleted.`,
     );
   const before = editor.state.doc;
+  // A note's number (its mark) stays: Word keeps a note with none when its deletion is accepted.
+  let markEnd = -1;
+  if (/^(foot|end)note:/.test(context.story ?? ""))
+    node.forEach((child, offset) => {
+      if (child.type.name === "noteMark") markEnd = pos + 1 + offset + child.nodeSize;
+    });
+  if (markEnd >= 0) {
+    const why =
+      "the note's number stays: a note goes with its [note] in the body (read with notes names its block)";
+    const end = pos + node.nodeSize - 1;
+    if (markEnd < end) editor.dispatch(editor.state.tr.delete(markEnd, end));
+    if (editor.state.doc === before)
+      return refuse("refused", `Block ${handle} holds nothing but the note's number: ${why}.`);
+    return {
+      ok: true,
+      text: `Block ${handle}'s text was deleted, ${why}.\n${changed(context, [handle]).text}`,
+    };
+  }
   if (name === "table") {
     // The caret in a paragraph of the table's own first cell (a cell ends with one), not in a
     // table nested there: `deleteTable` takes the innermost table around the caret.
@@ -543,6 +585,15 @@ export function setStyle(context: Context, handle: string, style: string): Resul
   return { ok: true, ...changed(context, [handle]) };
 }
 
+/** @internal Word shows a comment's initials beside it: the author's, as Word makes them. */
+export const initialsOf = (author: string) =>
+  author
+    .split(/\s+/)
+    // Each word's first letter or digit, as a person's initials are: "Claude (trial)" is "Ct".
+    .map((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? "")
+    // Nine UTF-16 units at most, as core keeps, and never half a character.
+    .reduce((all, initial) => (all.length + initial.length <= 9 ? all + initial : all), "");
+
 export interface CommentOptions {
   /** Text in the block to anchor the comment to, as `read` shows it. Default: the whole block. */
   on?: string;
@@ -566,14 +617,7 @@ export function comment(
   const ids = () => new Set(wordContext(editor.state)?.envelope.comments.map((c) => c.id));
   const before = ids();
   editor.select(from, to);
-  // Word shows a comment's initials beside it: the author's, as Word makes them.
-  const initials = context.author
-    .split(/\s+/)
-    // Each word's first letter or digit, as a person's initials are: "Claude (trial)" is "Ct".
-    .map((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? "")
-    // Nine UTF-16 units at most, as core keeps, and never half a character.
-    .reduce((all, initial) => (all.length + initial.length <= 9 ? all + initial : all), "");
-  if (!editor.run(addComment(content, { initials })))
+  if (!editor.run(addComment(content, { initials: initialsOf(context.author) })))
     return refuse("refused", `Block ${handle} could not be commented.`);
   const made = [...ids()].find((id) => !before.has(id));
   if (made === undefined) return refuse("refused", `Block ${handle} could not be commented.`);

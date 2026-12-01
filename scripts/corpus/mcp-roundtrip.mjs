@@ -445,6 +445,99 @@ async function tableLayout() {
   }
 }
 
+/**
+ * Headers, notes and comments (43.6): a note's text read and edited, a different first page
+ * turned on (tracked), and another author's comments listed, replied to and reopened, but not
+ * deleted; all read back from the saved files.
+ */
+async function storiesAndComments() {
+  copyFileSync(join(corpus, "09-pump-test-memo.docx"), join(work, "09-stories.docx"));
+  copyFileSync(join(corpus, "02-services-agreement-redlined.docx"), join(work, "02-comments.docx"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, "--root", work, "--author", AUTHOR],
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+  await client.connect(transport);
+  const reread = async (name) =>
+    (await importDocx(new Uint8Array(readFileSync(join(work, `${name}.agent.docx`))))).document;
+  try {
+    const call = async (tool, args = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+    };
+    await call("open", { path: "09-stories.docx" });
+    const notes = (await call("read", { notes: true, limit: 1000 })).text;
+    check(
+      /^footnote 1, in \[b\d+\]:\n\[n1\] footnote text: \[note mark\] Procedure P-14, issue 3\.$/m.test(
+        notes,
+      ),
+      `09: read notes: ${notes.slice(-400)}`,
+    );
+    const edited = await call("replace_text", {
+      handle: "n1",
+      find: "issue 3",
+      replacement: "issue 4",
+    });
+    check(!edited.refused && edited.text.endsWith("issue 4."), `09: a note edited: ${edited.text}`);
+    const first = await call("page_setup", { differentFirstPage: true });
+    check(!first.refused && first.text.includes("tracked change"), `09: ${first.text}`);
+    check(
+      (await call("read", { headers: true, limit: 1000 })).text.includes(", first page:"),
+      "09: the first page's header not read",
+    );
+    await call("save", {});
+    const memo = await reread("09-stories");
+    check(
+      memo.section?.titlePage === true && memo.section?.change?.author === AUTHOR,
+      `09: the different first page read back: ${JSON.stringify(memo.section?.change)}`,
+    );
+    const note = JSON.stringify(
+      Object.values(memo.stories ?? {}).find((s) => JSON.stringify(s).includes("issue")),
+    );
+    check(
+      note.includes('"insertion"') && note.includes(AUTHOR),
+      "09: the note's tracked edit read back",
+    );
+    await call("close", { document: "d1" });
+
+    await call("open", { path: "02-comments.docx" });
+    const listed = await call("comment", { action: "list" });
+    check(
+      /^\[1\] Alice Martin \(2026-11-09\), on \[b\d+\] "forty-five \(45\) days": /.test(
+        listed.text,
+      ) && /^\[5\] resolved, Bob Chen/m.test(listed.text),
+      `02: comment list: ${listed.text}`,
+    );
+    const reply = await call("comment", { action: "reply", id: 1, text: "Agreed: 45 days." });
+    check(/^Replied to comment 1 as comment \d+\./.test(reply.text), `02: reply: ${reply.text}`);
+    check(!(await call("comment", { action: "reopen", id: 5 })).refused, "02: reopen refused");
+    const theirs = await call("comment", { action: "delete", id: 1 });
+    check(
+      theirs.refused && theirs.text.startsWith("Comment 1 is Alice Martin's"),
+      `02: another's comment deleted without --review: ${theirs.text}`,
+    );
+    await call("save", {});
+    const deal = await reread("02-comments");
+    check(
+      deal.comments.some(
+        (c) => c.author === AUTHOR && c.parent === 1 && JSON.stringify(c).includes("45 days"),
+      ),
+      "02: the reply read back",
+    );
+    check(
+      deal.comments.find((c) => c.id === 1) && !deal.comments.find((c) => c.id === 5)?.done,
+      "02: the comments kept, thread 5 reopened",
+    );
+    console.log("09, 02: a note edited, a first page tracked, comments replied to, saved");
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close();
+  }
+}
+
 async function main() {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
@@ -679,6 +772,7 @@ async function main() {
   await insertKinds();
   await objects();
   await tableLayout();
+  await storiesAndComments();
 }
 
 /**

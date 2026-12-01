@@ -5970,12 +5970,41 @@ lists, pictures, headers, comments, review, fields, controls) and none of Phases
   tracked properties and borders open in Word as table property revisions, and Reject All gives
   the table back; the untracked edits show none. `edit_table` is 2,922 characters with its
   schema (ADR-0013's table); `mcp:e2e` adds `06-table-layout`.
-- [ ] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
+- [x] 43.6 Headers, footers, notes and comments: `page_setup` `header`, `footer` (`variant`
   added where none, `linked` to the previous section), `differentFirstPage`, `differentOddEven`
   (`--untracked`), `notes` options and `convertNotes` (`--untracked`); `read` `notes` shows the
   notes' text with handles `n1`… the text tools edit; `comment` `list` (threads, authors,
   resolved), `reply`, `edit`, `resolve`, `reopen`, `delete` (another's comment edited or
   deleted only with `--review`). · M
+  Built: through the UI's commands: `ensureStory` (an empty header or footer, filled by
+  `replace_text` with `find: ""`, which now fills an empty paragraph), `setStoryLinked`,
+  `differentFirstPage` in the section's one `setSectionSetup` (`w:titlePg` in `w:sectPrChange`,
+  written off as `w:titlePg w:val="0"` in the setup before, as Word 16 records it),
+  `setDifferentEvenPages`, `setNoteProperties` (the Note Options dialog's values) and
+  `convertNotes`, the last three untracked. Checked with Word 16: creating a header part is no
+  revision and the text typed in it is a `w:ins` there; Different First Page is a
+  `w:sectPrChange`; odd and even pages, note options, converting notes and Link to Previous are
+  not tracked (linking drops the section's own header with no revision), so `linked: true` is
+  behind `--untracked` too, which the parity table did not say; Foli's export read back by Word:
+  one section revision, the header's and footer's insertions, all rejected cleanly. `read`
+  `notes` lists the notes last (`footnote 1, in [b4]:`, their mark read `[note mark]`), and the
+  text tools edit them tracked (`w:ins`/`w:del`/`w:rPrChange` in `footnotes.xml`); a comment
+  in a note is refused (core anchors comments in the body). `comment` takes `action` (`add` by
+  default, `list`, `reply`, `edit`, `resolve`, `reopen`, `delete`) and `id`; `list` gives
+  `[id] resolved, author (date), on [b7] "text": comment`, replies indented; editing or deleting
+  another author's comment is refused without `--review`. Code mode: `doc.comments`,
+  `replyToComment`, `editComment`, `resolveComment`, `deleteComment`. `mcp:e2e`'s scenario
+  (09 and 02) reads it all back from the saved files. Cost: `page_setup` 2,867 characters with
+  its schema (the objects in fewer words), `comment` 1,049, `read` 1,170; code mode's comment
+  methods on one line (ADR-0013's table). Review: a thread holding another author's reply is
+  deleted only when reviewing; `delete_block` in a note keeps its number (Word leaves a note
+  without one when the deletion of its `w:footnoteRef` is accepted); a later page setup change
+  on a section already changed keeps the setup first recorded under the latest author; a change
+  read from a file records only what it touched (Word's margin change is `w:pgMar` alone), so a
+  later edit adds what it changes as it was before, off where there was none (checked with Word
+  16: Reject All on another author's margins plus the agent's first page restores both, and on
+  Word's margin change with a first page and line numbers from before, plus the agent's margin,
+  keeps those two).
 - [x] 43.7 `object`: `read` names each picture, shape, text box, chart and equation, and
   `object` takes that name: `picture` (replace), `delete`, `math`, tracked; `alt`, `width`,
   `height`, `crop`, `rotation`, `position`, `wrap`, `movesWithText`, `distance`, `order`,

@@ -57,6 +57,9 @@ describe("object (43.7)", () => {
     // The handles of the body's objects and their stories do not mix with the body's blocks.
     expect(session.object("b2")).toMatchObject({ ok: false, code: "invalid" });
     expect(session.object("o99")).toMatchObject({ ok: false, code: "unknown-handle" });
+    // A text box takes no comment: its anchoring paragraph does (43.6 review).
+    const comment = session.comment("t1", "Why?");
+    expect(!comment.ok && comment.message).toMatch(/the paragraph the text box or shape is in/);
   });
 
   it("says what an object is, given its handle alone", async () => {

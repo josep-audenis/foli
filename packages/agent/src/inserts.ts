@@ -403,7 +403,7 @@ export function insertItem(
   if (context.story && !IN_STORIES.has(item.kind))
     return refuse(
       "invalid",
-      `A header or footer takes pictures, lines, page numbers, dates and equations of these: put the ${NAMES[item.kind]} in the body.`,
+      `A header, footer, text box or note takes pictures, lines, page numbers, dates and equations of these: put the ${NAMES[item.kind]} in the body.`,
     );
   const locked = lockedControls(context, target.pos, target.node)[0];
   if (locked)

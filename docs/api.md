@@ -2222,6 +2222,17 @@ version. Details, the read format and examples: the
   `edit_table` tool's actions `borders`, `properties`, `insert_columns`, `delete_columns`,
   `merge_cells`, `split_cell`, `column_width`, `autofit` (Distribute Columns its mode). Core's
   `setCellBorders(preset, pen?, toggle?)`: `toggle` false always draws the edges.
+- Headers, footers, notes and comments (43.6): `PageSetup` takes `header` and `footer`
+  (`StorySetup` `{ variant?: "default" | "first" | "even", linked? }`: without `linked`, one
+  added empty where the section shows none; `linked: false` the section's own copy, `true`
+  untracked), `differentFirstPage` (tracked), and the document's `differentOddEven`, `notes`
+  (`{ kind?, position?, format?, start?, restart? }`) and `convertNotes` ("footnote" or
+  "endnote"), untracked. `read({ notes: true })` appends the notes' text (handles `n…`,
+  `Block.story.kind` "footnote" or "endnote"); `replaceText(handle, "", text)` fills an empty
+  paragraph. `comments()` → `{ comments: CommentInfo[], text }` (`id`, `author`, `date`,
+  `parent`, `resolved`, `block`, `on`, `text`); `replyToComment(id, text)` (also `comment`),
+  `resolveComment(id, resolved?)`, `editComment(id, text)`, `deleteComment(id)`, each
+  `Changed`; editing or deleting another author's comment needs `review: true`.
 - Tools for a model (0.4, ADR-0013): `agentTools(session)` → `AgentTool[]` (`name`,
   `description`, `inputSchema`, `run(args)` → `ToolAnswer` `{ text, isError? }`, arguments
   checked first); `AGENT_TOOLS`: `ToolDefinition[]`, the same over any session

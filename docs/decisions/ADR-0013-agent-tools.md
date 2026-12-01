@@ -73,6 +73,7 @@ tools and about 15,000 characters with schemas, `run` included.
 | 43.4 with 43.5 merged     |    19 |                  6,384 |       22,494 |                          20, 27,287 |
 | 43.7 (`object`)           |    20 |                  5,917 |       23,832 |                          21, 28,604 |
 | 43.4 with 43.5, 43.7      |    20 |                  5,979 |       24,431 |                          21, 29,158 |
+| 43.6 (after 43.4, 43.7)   |    20 |                  5,850 |       25,844 |                          21, 30,786 |
 
 Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
 every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000

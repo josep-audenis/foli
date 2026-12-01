@@ -611,35 +611,45 @@ const NO_BORDER = { style: "none", size: 0, space: 0 };
  * The setup a tracked change records, every value it could have changed spelled out: Word finds
  * no change in what the recorded `w:sectPr` leaves out (a `w:cols` without `w:num`, checked with
  * Word 16), and rejecting it leaves what is not there (an orientation, line numbers, page
- * borders the section has now): those are written off, as Word writes them (`w:orient`
- * portrait, `w:lnNumType w:countBy="0"`, every page border `none`). One read from a file stays as
- * it was.
+ * borders, a different first page the section has now): those are written off, as Word writes
+ * them (`w:orient` portrait, `w:lnNumType w:countBy="0"`, every page border `none`,
+ * `w:titlePg w:val="0"`). One read from a file records only what it touched, and stays as it
+ * was but for what core added to it (`withBefore`).
  */
 function previousSetup(previous: Json, current: Json): Json {
-  if (previous.ext) return previous;
   const size = (previous.pageSize ?? {}) as Json;
   const columns = (previous.columns ?? {}) as Json;
   const now = (current.pageSize ?? {}) as Json;
+  const borders = {
+    offsetFrom: "text",
+    top: NO_BORDER,
+    left: NO_BORDER,
+    bottom: NO_BORDER,
+    right: NO_BORDER,
+  };
+  // One read from a file records only what it touched: absent is unchanged, not off. What core
+  // added there as none (null, 43.6) is written off; the rest stays as the file has it.
+  if (previous.ext)
+    return {
+      ...previous,
+      ...(previous.lineNumbers === null ? { lineNumbers: { countBy: 0 } } : {}),
+      ...(previous.pageBorders === null ? { pageBorders: borders } : {}),
+    };
+  const off: Json = {
+    ...(current.lineNumbers && !previous.lineNumbers ? { lineNumbers: { countBy: 0 } } : {}),
+    ...(current.titlePage && !previous.titlePage ? { titlePage: false } : {}),
+    ...(current.pageBorders && !previous.pageBorders ? { pageBorders: borders } : {}),
+  };
+  const portrait = now.orientation && !size.orientation;
   return {
     ...previous,
-    ...(current.lineNumbers && !previous.lineNumbers ? { lineNumbers: { countBy: 0 } } : {}),
-    ...(current.pageBorders && !previous.pageBorders
-      ? {
-          pageBorders: {
-            offsetFrom: "text",
-            top: NO_BORDER,
-            left: NO_BORDER,
-            bottom: NO_BORDER,
-            right: NO_BORDER,
-          },
-        }
-      : {}),
+    ...off,
     type: previous.type ?? "nextPage",
     pageSize: {
       ...size,
       width: size.width ?? 12240,
       height: size.height ?? 15840,
-      ...(now.orientation && !size.orientation ? { orientation: "portrait" } : {}),
+      ...(portrait ? { orientation: "portrait" } : {}),
     },
     margins: previous.margins ?? {},
     columns: {
