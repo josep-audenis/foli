@@ -645,8 +645,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   listed or filled. The text of footnotes and endnotes is not
   read; `insertItem` writes a new note's. A header's or footer's label counts its first-page
   part only for sections with a title page, and its even-page part only with the document's
-  even-and-odd setting; the others are "not shown". No breaks or notes go in a header or
-  footer. `updateFields`
+  even-and-odd setting; the others are "not shown". A header or footer takes pictures,
+  lines, page numbers, dates and equations of what `insertItem` inserts. `updateFields`
   updates the fields in every story, as tracked changes it does not report there.
 - Tables (23.3): a table is inserted next to a paragraph (next to a table, the paragraph after
   or before it is used; with none, it is refused), rows inserted and deleted, cells' text set,
@@ -714,7 +714,18 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   the section, gets a new handle, and the old handle names the empty paragraph after the break.
   The MCP server reads a picture from a .png, .jpg or .gif under its root, at most 16 MB, and
   counts its bytes in the session's weight; an app gives bytes. EXIF rotation is not applied to
-  the size. No floating pictures, captions or picture from a URL.
+  the size. No floating pictures or picture from a URL.
+- Inserting fields and objects (43.4): column breaks, blank pages, page numbers, date fields,
+  tables of contents (levels 1 to n only, not Word's other switches), captions (Word's label
+  and Arabic numbers; the captions after one keep their numbers until fields are updated),
+  tables of figures, cross-references (to a heading or a bookmark: not to a caption, note or
+  numbered item), text boxes and shapes (floating at the paragraph's top left, Word's default
+  look; a header's are not inserted) and equations (inline; their linear form as the equation
+  box reads it) are tracked insertions, rejected in Word and Foli. A content control, a
+  repeating section's new item and a cover page are made untracked, only with `untracked`
+  (`--untracked`): Word records a control's own insertion with `w:customXmlInsRangeStart`
+  markers Foli does not model, so a rejection would leave the control, empty; bookmarks and
+  a control's properties Word cannot track. A picture content control is not inserted.
 - Review (23.8) only in a session opened with `review: true` (the MCP server's `--review`): the
   body's changes are listed (300 at a time) and accepted or rejected by id; "all" reaches every
   story. A header's, footer's or note's changes are counted, not listed one by one. An answer
@@ -1190,8 +1201,11 @@ Details in the [package README](../packages/docx/README.md).
   quotes are not read from it, and an equation holding them is written back as its linear form
   shows it. An edited equation loses its runs' own formatting and Word's run properties
   (written anew in Cambria Math), the spaces in its runs, and a delimiter's own separator
-  character (written as Word's default). Equations are not inserted or edited while tracking
-  changes; deleting or pasting one while tracking marks it whole (Word tracks its runs). In the
+  character (written as Word's default). Editing an equation while tracking changes records
+  the old one deleted and the new one inserted (one's own insertion is changed in place);
+  inserting, deleting or pasting one while tracking marks it whole, written as Word writes it
+  (each run and structure marked); an equation Word marked part by part keeps its marks as
+  read, not shown as changes in Foli. In the
   linear form, a binomial under a root (`√(n¦k)`) is read as text, a postfix mark before `/`
   (`a!/b!`) is not taken into the numerator, a script after a prime (`x'^2`) goes on the prime,
   an ASCII `|` inside brackets starts an absolute value (Word's separator is `│`), and an

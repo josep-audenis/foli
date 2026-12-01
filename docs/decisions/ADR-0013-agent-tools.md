@@ -69,7 +69,10 @@ tools and about 15,000 characters with schemas, `run` included.
 | 23.10 (the phase's end)   |    18 |                      — |       16,960 |                          19, 21,258 |
 | 43.3 (`page_setup`)       |    19 |                  5,774 |       19,914 |                          20, 24,395 |
 | 43.5 (`edit_table`)       |    19 |                  6,322 |       22,904 |                          20, 27,876 |
+| 43.4 (`insert` kinds)     |    19 |                  6,503 |       22,336 |                          20, 26,646 |
+| 43.4 with 43.5 merged     |    19 |                  6,384 |       22,494 |                          20, 27,287 |
 | 43.7 (`object`)           |    20 |                  5,917 |       23,832 |                          21, 28,604 |
+| 43.4 with 43.5, 43.7      |    20 |                  5,979 |       24,431 |                          21, 29,158 |
 
 Phase 43 passes the phase-23 aim of about 22,000 with `--code` in 43.3 (24,395): giving an agent
 every change of the UI (ADR-0024) adds tools and methods, and the aim is raised to about 32,000
@@ -81,7 +84,15 @@ have passed it, so 43.7 cut about 1,050 characters from the other tools' words (
 `insert_paragraphs`, `delete_block`, `set_style`, `list_controls`, `fill_control`,
 `update_fields`, `open`, `save`, `run` and its method lines): mostly what they return, which
 the answers say themselves. Without 43.5 that held it at 27,999; with 43.5 merged it is 28,604,
-about 600 past the trim point, which 43.9 weighs with the rest.
+about 600 past the trim point, which 43.9 weighs with the rest. 43.4 measured from the server's listed tools
+(description and schema as JSON, each tool's): main before it was 21,737 and 26,092 with
+`--code`; `insert` grows from 1,673 to 2,192 and `fill_control` from 773 to 853, as a session
+that refuses untracked edits lists them: `toolsFor` leaves out what only `--untracked` makes
+(`ToolDefinition.untrackedParts`: kinds, options, methods) with one line naming the option.
+With `--untracked` they are 2,875 and 1,256 (23,436 in all), under the 3,000 a tool is kept to.
+An option whose values say it all (an enum of a kind named in the description) goes without a
+description. With 43.5 and 43.7 merged: 24,431, and 29,158 with `--code` (25,667 with
+`--untracked`), about 1,150 past the trim point, for 43.9 to weigh.
 
 `run`'s summary of `doc` grows with each method (23.3's eight added about 800 characters): the
 later tasks keep their method lines short. With `--code` the 15,000 aim was passed in 23.4, and without it in 23.6: it

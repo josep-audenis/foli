@@ -27,14 +27,14 @@ export function selectedEquation(state: EditorState): { node: Node; pos: number 
 /**
  * Insert ▸ Equation: an equation of OMML `xml` (an `m:oMath`, or an `m:oMathPara` for a display
  * one) in place of the selection, in the selection's run formatting, one undo step, then selected.
- * Not while tracking changes (Word tracks an equation's runs one by one; Foli does not).
+ * While tracking, a tracked insertion of the whole equation (43.4), which `@folijs/docx` writes
+ * as Word does (each math run and structure marked).
  */
 export function insertEquation(xml: string): Command {
   return (state, dispatch) => {
     const type = state.schema.nodes.equation;
     const { $from } = state.selection;
-    if (!type || !wordContext(state) || trackState(state)?.on === true) return false;
-    if (!$from.parent.inlineContent) return false;
+    if (!type || !wordContext(state) || !$from.parent.inlineContent) return false;
     let node: Node;
     try {
       node = type.create({ xml }, null, marksAt($from));
@@ -52,20 +52,30 @@ export function insertEquation(xml: string): Command {
   };
 }
 
-/** The equation at `pos` given new OMML (its edited linear form, written back), one undo step. */
+/**
+ * The equation at `pos` given new OMML (its edited linear form, written back), one undo step.
+ * While tracking (43.4): one's own tracked insertion changes in place, still inserted; another
+ * equation becomes a tracked deletion of it and an insertion of the new one, as Word records an
+ * equation retyped; a deleted one is not edited.
+ */
 export function setEquation(pos: number, xml: string): Command {
   return (state, dispatch) => {
     const node = state.doc.nodeAt(pos);
-    if (node?.type.name !== "equation" || trackState(state)?.on === true) return false;
-    if (node.attrs.xml === xml) return false;
+    if (node?.type.name !== "equation" || node.attrs.xml === xml) return false;
+    const marked = (name: string) => node.marks.some((m) => m.type.name === name);
+    const tracking = trackState(state)?.on === true;
+    if (tracking && marked("deletion")) return false;
+    let next: Node;
     try {
-      node.type.create({ xml }, null, node.marks).check();
+      next = node.type.create({ ...node.attrs, xml }, null, node.marks);
+      next.check();
     } catch {
       return false;
     }
     if (!dispatch) return true;
     return attempt(state, dispatch, (tr) => {
-      tr.setNodeMarkup(pos, node.type, { ...node.attrs, xml });
+      if (tracking && !marked("insertion")) tr.delete(pos, pos + node.nodeSize).insert(pos, next);
+      else tr.setNodeMarkup(pos, node.type, { ...node.attrs, xml });
       tr.setSelection(NodeSelection.create(tr.doc, pos)).setMeta(closeHistory, true);
     });
   };

@@ -25,7 +25,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
 import { pathToFileURL } from "node:url";
-import { createEditor } from "../../packages/core/dist/index.js";
+import { createEditor, rejectAllChanges } from "../../packages/core/dist/index.js";
 import { importDocx } from "../../packages/docx/dist/index.js";
 import { AUTHOR, COMMENT, EXPECT, expected } from "./agent-tasks.mjs";
 
@@ -272,6 +272,91 @@ async function pageSetup() {
     } finally {
       await client.close();
     }
+  }
+}
+
+/**
+ * Insert's kinds (43.4): a table of contents, a page number in a footer, a cross-reference, an
+ * equation from its linear form and a shape, each a tracked insertion read back from the saved
+ * file, which rejecting every change takes out; a bookmark refused without `--untracked`.
+ */
+async function insertKinds() {
+  const name = "04-insert-kinds";
+  copyFileSync(join(corpus, "04-board-report.docx"), join(work, `${name}.docx`));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [bin, "--root", work, "--author", AUTHOR],
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "mcp-roundtrip", version: "0.0.0" });
+  await client.connect(transport);
+  try {
+    const call = async (tool, args = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      return { text: result.content[0]?.text ?? "", refused: result.isError === true };
+    };
+    await call("open", { path: `${name}.docx` });
+    const read = (await call("read", { headers: true })).text.split("\n");
+    const handle = (pattern) =>
+      /^\s*\[([bhf]\d+)\]/.exec(read.find((l) => pattern.test(l)) ?? "")?.[1];
+    const first = handle(/^\[b\d+\]/);
+    const heading = handle(/^\[b\d+\] heading 1:/);
+    const footer = handle(/^\[f\d+\]/);
+    const body = handle(/^\[b\d+\] Normal: \S/);
+    check(
+      first && heading && footer && body,
+      `04: handles in the read:\n${read.slice(0, 12).join("\n")}`,
+    );
+    for (const [args, what] of [
+      [{ handle: first, what: "table_of_contents", where: "before" }, "a table of contents"],
+      [{ handle: footer, what: "page_number" }, "a page number"],
+      [{ handle: body, what: "cross_reference", to: heading }, "a cross-reference"],
+      [{ handle: body, what: "equation", math: "E=mc^2" }, "an equation"],
+      [{ handle: body, what: "shape", geometry: "rightArrow", width: 72, height: 36 }, "a shape"],
+    ]) {
+      const done = await call("insert", args);
+      check(!done.refused && done.text.includes("changed"), `04: insert ${what}: ${done.text}`);
+    }
+    // Without --untracked a bookmark is not offered: the tool's description names the option.
+    const no = await call("insert", { handle: body, what: "bookmark", name: "Here" });
+    const listed = (await client.listTools()).tools.find((t) => t.name === "insert");
+    check(
+      no.refused &&
+        /must be one of/.test(no.text) &&
+        /Bookmarks.*need --untracked/.test(listed?.description ?? ""),
+      `04: a bookmark: ${no.text}`,
+    );
+    const saved = await call("save", {});
+    check(saved.text === `Saved d1 as ${name}.agent.docx.`, `save said: ${saved.text}`);
+    const bytes = new Uint8Array(readFileSync(join(work, `${name}.agent.docx`)));
+    const { document: made } = await importDocx(bytes);
+    const json = JSON.stringify(made);
+    for (const code of ["TOC \\\\o", "REF _Ref", "PAGE"])
+      check(json.includes(code), `04: the field ${code} read back`);
+    check(
+      /"type":"equation"[^}]*}[^\]]*"insertion"/.test(json),
+      "04: the equation read back tracked",
+    );
+    check(/"geometry":"rightArrow"/.test(json), "04: the shape read back");
+    const editor = createEditor({ document: made });
+    editor.run(rejectAllChanges());
+    const { document: original } = await importDocx(
+      new Uint8Array(readFileSync(join(corpus, "04-board-report.docx"))),
+    );
+    const blocks = (document) => document.content.content.length;
+    const after = editor.getDocument();
+    check(blocks(after) === blocks(original), "04: rejecting every change left inserted blocks");
+    check(
+      !/"equation"|rightArrow/.test(JSON.stringify(after.content)),
+      "04: a rejected equation or shape stayed",
+    );
+    console.log(
+      `${name}: table of contents, page number, cross-reference, equation, shape tracked; bookmark refused`,
+    );
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close();
   }
 }
 
@@ -591,6 +676,7 @@ async function main() {
   check(!stderr.trim(), `the server wrote to stderr:\n${stderr}`);
   await codeMode();
   await pageSetup();
+  await insertKinds();
   await objects();
   await tableLayout();
 }

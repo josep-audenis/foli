@@ -216,8 +216,9 @@ describe("object (43.7)", () => {
         "Deleted o11, as a tracked deletion.\n[b12] Normal, changed: The sides of a right triangle give , as Pythagoras showed.",
       );
     expect(session.object("o11")).toMatchObject({ ok: false, code: "gone" });
+    // Word's form of a tracked equation (43.4): each run's content and structure marked.
     expect(await xml(session)).toMatch(
-      /<w:del [^>]*w:author="Agent"[^>]*>(?:(?!<\/w:del>).)*<m:oMath/s,
+      /<m:oMath>(?:(?!<\/m:oMath>).)*<w:del [^>]*w:author="Agent"/s,
     );
     expect(session.rejectChanges("all")).toMatchObject({ ok: true });
     expect((session.read() as { text: string }).text).toContain("give [equation o11: a2+b2=c2]");
@@ -317,7 +318,7 @@ describe("object (43.7)", () => {
     expect(answer?.text).toContain(
       "[chart o1: Column chart of three series over four categories] [chart o2: Sales by region]",
     );
-    expect(answer?.text).toContain("Untracked, as Word cannot track it");
+    expect(answer?.text).toContain("Untracked (tell the person: a review will not show it)");
     expect(await xml(session)).toContain('descr="Sales by region"');
   });
 });

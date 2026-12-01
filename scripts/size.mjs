@@ -258,15 +258,21 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * (`word/tabs.ts`). View, React and pdf's renderer raised again with main merged into 42.4
  * (181.9, 328.6 and 133.2 kB; 184.0, 330.0 and 134.0 allowed): both together; React and the
  * renderer again with #415 (inline objects' lines) merged (329.5 and 134.0 kB; 332.0 and 136.0).
+ * Agent, core and docx raised in 43.4 (142.0, 140.2 and 98.4 kB; 144.0, 142.0 and 99.0
+ * allowed): `insert`'s kinds carry core's field, caption, table of contents, cover page, text
+ * box, shape, control and equation commands; core reads an equation's linear form (the view's
+ * reader, moved); docx writes and reads a tracked equation as Word does. Agent raised again
+ * with 43.5 merged after 43.4 (149.9 kB; 152.0 allowed), and with 43.7 (157.5 kB; 160.0
+ * allowed): all together.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 141_312 },
+  { name: "@folijs/core", entry: dist("core"), budget: 145_408 },
   { name: "@folijs/view", entry: dist("view"), budget: 188_416 },
   { name: "@folijs/react", entry: dist("react"), budget: 339_968 },
   { name: "FoliEditor only", entry: appEntry, budget: 331_776 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 100_352 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 101_376 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 149_504 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 163_840 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.

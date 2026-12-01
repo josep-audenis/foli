@@ -6,6 +6,7 @@
 
 import type { ControlJSON, MarkJSON, NodeJSON, ResourceJSON, StoryJSON } from "@folijs/core";
 import { schema } from "@folijs/core/internal";
+import { equationChange } from "../mathrevisions.js";
 import type { DocxPackage, Relationship } from "../package.js";
 import { readWatermark } from "../watermark.js";
 import type { XmlElement, XmlNode } from "../xml.js";
@@ -467,7 +468,19 @@ function inlines(
     if (el.kind !== "element") continue;
     // Word's equation (schema 12, ADR-0018): its OMML as the file has it.
     if (el.ns === MATH_NS && (el.local === "oMath" || el.local === "oMathPara")) {
-      const equation = valid(node("equation", { xml: sourceOf(context, el) }), el, context);
+      // Tracked as a whole, as Word records it (43.4): the change is the node's mark.
+      const source = sourceOf(context, el);
+      const own = equationChange(source);
+      const first = own ? firstChange(el) : undefined;
+      const change =
+        first &&
+        revisionMark(first.local === "ins" ? "insertion" : "deletion", first, null, context);
+      const json = node("equation", { xml: change && own ? own.xml : source });
+      const equation = valid(
+        change ? { ...json, marks: [...(json.marks ?? []), change] } : json,
+        el,
+        context,
+      );
       if (equation) out.push(equation);
       else opaque(el);
       continue;
@@ -569,6 +582,17 @@ function inlines(
 }
 
 /** The node if the schema accepts it (its marks were checked already); reported otherwise. */
+/** The first `w:ins` or `w:del` inside `element`, in document order. */
+function firstChange(element: XmlElement): XmlElement | undefined {
+  for (const c of element.children) {
+    if (c.kind !== "element") continue;
+    if (isW(c) && (c.local === "ins" || c.local === "del")) return c;
+    const found = firstChange(c);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 function valid(json: NodeJSON, el: XmlElement, context: Context): NodeJSON | undefined {
   try {
     schema.nodeFromJSON(json);
