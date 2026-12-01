@@ -668,7 +668,11 @@ import { FoliEditor, wordRibbonTabs } from "@folijs/react";
 - `launcher` on a `ToolbarGroup`: an item shown as Word's dialog launcher, a small button in the
   caption's corner (`.foli-toolbar-launcher`, in `.foli-toolbar-group-foot` with the caption),
   named by its `label`; for the arrow keys and the More panel it is the group's last item.
-  `wordRibbonTabs` has Page setup on Layout's Page Setup and Note options on Footnotes.
+  `wordRibbonTabs` has Page setup on Layout's Page Setup and Note options on Footnotes. The
+  dialogs the launchers open (Font, Paragraph, Page setup, Note options, Layout's Size…) are
+  cards over the document under the launcher's group (`.foli-dialog-card`): the launcher pressed
+  again closes its card, as does a press outside it (Page setup, Note options and Layout keep OK
+  and Cancel: a press outside is Cancel).
 - `collapsed`, `defaultCollapsed` and `onCollapsedChange(collapsed)` on the toolbar: a ribbon
   that shows its tabs only (`.foli-ribbon-collapsed`; the panel is `hidden`). A click on a tab,
   or Enter, Space or ArrowDown on it, shows its panel over the document

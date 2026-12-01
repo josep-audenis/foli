@@ -544,6 +544,14 @@ describe("Layout tab", () => {
     expect((within(setup).getByLabelText("Multiple pages") as HTMLSelectElement).value).toBe(
       "mirror",
     );
+    // A card under its launcher: pressed again, the launcher closes it; so does a press outside.
+    expect(setup.closest(".foli-dialog-card")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Page setup…" }));
+    expect(screen.queryByRole("dialog", { name: "Page setup" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Page setup…" }));
+    expect(screen.getByRole("dialog", { name: "Page setup" })).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "Page setup" })).toBeNull();
   });
 
   it("mirrors in one undo step from an open header too (42.5)", () => {
