@@ -55,6 +55,8 @@ export default defineConfig({
       input: {
         main: page("index.html"),
         test: page("test/index.html"),
+        // Cloudflare Pages serves it, with status 404, for an address the site does not have.
+        notFound: page("404.html"),
         ...Object.fromEntries(docs.map((file) => [name(file), file])),
       },
     },
