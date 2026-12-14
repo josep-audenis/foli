@@ -52,7 +52,7 @@ place that says what is in progress; check it before starting work.
 | 38 Proofing & AutoFormat      | ✅ Done                  | —      | 38.1–38.6 merged (#380–#385, close); bench as before the phase (A/B with 37, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                      |
 | 39 App shell                  | ✅ Done                  | —      | 39.1–39.6 merged (#387–#392, close); bench as before the phase (A/B with 38, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                      |
 | 40 Charts & SmartArt          | ✅ Done                  | —      | 40.1–40.4 merged (#394–#397, close); bench as before the phase but exportPdf +5–11% (A/B with 39, busy machine); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01) |
-| 41 Extension gallery          | Ready                    | —      | Re-planned 2026-12-14 (fallback pictures, large attributes), nothing built                                                                                                                                           |
+| 41 Extension gallery          | Dropped                  | —      | Dropped 2026-12-14 by the owner, nothing built                                                                                                                                                                       |
 | 42 Gaps of 29–40              | ✅ Done                  | —      | 42.1–42.15, 42.17, 42.18 merged (#399–#413, #415, #418, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                  |
 | 43 Agent and MCP parity       | ✅ Done                  | —      | 43.1–43.8 merged (#414, #416, #417, #419–#422, #424, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                     |
 
@@ -4241,7 +4241,7 @@ builds on Phase 29's ribbon, status bar, menus or zoom, merged and waiting for t
 | 38    | Proofing, language, AutoFormat     | M    | 29            |
 | 39    | App shell: languages, help, saving | M    | 29            |
 | 40    | Charts and SmartArt shown          | L    | 34            |
-| 41    | Extension gallery                  | M    | —             |
+| 41    | Extension gallery (dropped)        | —    | —             |
 | 42    | Word parity: the gaps of 29–40     | L    | 29–40         |
 | 43    | Agent and MCP parity with the UI   | L    | 42            |
 
@@ -5514,80 +5514,15 @@ corpus's 14 now drawing nine charts and four SmartArt graphics. Baseline not cha
 machine's run is still owed. Not done: chart styles other than Word's default, axis titles,
 trendlines, secondary axes, Word 2016's newer charts (`cx:chart`), editing data; the line
 height under inline objects.
-## Phase 41 — Extension gallery · M → next minor (`@folijs/core`, `@folijs/docx`; examples and docs)
+## Phase 41 — Extension gallery · dropped
 
-Umo Editor's extras that are not Word's, as examples of Foli's extension API rather than built
-in: a QR code, a Mermaid diagram, an ECharts chart, a signature box, a video link, mentions
-(Phase 27 has comment mentions; `examples/extension` has one in text).
-
-**Starts from:** a review of the first plan (2026-12-14) against `main` (e5bc2824). Two things
-the extras need are not in the API:
-
-- **No picture fallback.** A custom node is exported only as a locked plain text content control
-  showing its `text` (`packages/docx/src/custom.ts`, ADR-0008): in Word a QR code, a diagram, a
-  chart or a signature would be a line of text.
-- **255 characters of attributes.** The attributes ride in the control's tag, and `exportDocx`
-  throws past 255 characters (`custom.ts`, `MAX_TAG`). Mermaid source, chart options and a
-  signature do not fit. ADR-0008 kept "a custom XML part with the attributes" in mind for this.
-
-Both are additions to the 1.x extension API (optional members, old documents read as before),
-so the phase releases a minor of `@folijs/core` and `@folijs/docx`.
-
-**Decided here:**
-
-- One example app, `examples/gallery`, one file per extra (not six packages); its libraries
-  loaded on demand so the page stays light. Mentions are not rebuilt: the gallery uses
-  `examples/extension`'s.
-- Libraries only in the example, each license read before it is added: `qrcode` (MIT),
-  `mermaid` (MIT), `echarts` (Apache-2.0). No editor engine. The signature box is own code.
-- Rendered SVG from a library goes into an `<img>` (a `data:` or blob URL), never `innerHTML`;
-  Mermaid with `securityLevel: "strict"`. Attributes come from documents: validated as
-  `examples/extension` does.
-
-### Tasks
-
-- [x] 41.1 This plan. · S
-- [ ] 41.2 ADR-0025, custom content in `.docx` beyond text: the fallback hook's shape (an
-  optional, possibly async member of `ExtensionNodeSpec` giving a picture — bytes, type, size,
-  alt text — or text; called by `exportDocx`, so an app renders at save time), how the picture
-  sits in the control (inline control around a drawing; block control around a paragraph with
-  it), and large attributes in a custom XML part the tag points to (the tag keeps the type and
-  the part's id; small attributes stay in the tag as today). What Word does with each, checked
-  by a spike on Windows with Word (`word-reference.ps1`): opened, saved, the control and the
-  part kept. · S
-- [ ] 41.3 Build ADR-0025 in `@folijs/core` and `@folijs/docx`: the hook, the picture in the
-  control, the attributes part written and read; import gives the node back with its attributes
-  with or without the extension (as foreign content without it, as now); a document from 1.x
-  before this reads unchanged; no fallback given → today's text control. Round trip tests,
-  the e2e Word check on the spike's files, API report, changesets. · M
-- [ ] 41.4 `examples/gallery`: the app (editor, toolbar group "Gallery", save and open
-  `.docx`), its e2e and axe test, and the QR code (text or URL → code drawn in the page; picture
-  fallback). · S
-- [ ] 41.5 Mermaid diagram: source edited in a dialog, drawn as SVG in the page, a parse error
-  shown in the node rather than thrown; picture fallback; the source in the attributes part. · S
-- [ ] 41.6 ECharts chart: a small options editor (type, labels, series as a table), drawn as
-  SVG (ECharts' SVG renderer); picture fallback; the options in the attributes part. · S
-- [ ] 41.7 Signature box: drawn with a pointer (mouse, pen, touch) on a canvas, or typed as a
-  name for keyboard and screen-reader users; cleared and signed again; picture fallback, the
-  strokes or the PNG in the attributes part. · S
-- [ ] 41.8 Video link: a URL (http and https only, as links) shown as a card with its title;
-  text fallback as a hyperlink Word follows. Mentions from `examples/extension` added to the
-  gallery as they are. · S
-- [ ] 41.9 Docs: a gallery page on the site (each extra live, its code linked),
-  `guides/extensions.md` (the fallback hook and the attributes part), `limitations.md` (what a
-  fallback cannot do: a picture is not edited back in Word), the libraries' licenses recorded,
-  roadmap closed. · S
-
-### Acceptance
-
-- Each extra runs on the site's gallery page, saves to `.docx`, and opens in Word showing its
-  fallback (a picture for 41.4–41.7, a link for 41.8); opened again in Foli it is the node with
-  every attribute, the extension present or not.
-- A node whose attributes are longer than 255 characters saves and round-trips; a 1.x document
-  saved before this phase imports unchanged.
-- No `innerHTML` with document data; attribute validation tested with bad input.
-- Each page passes axe; the signature box is usable without a pointer.
-- `pnpm check` green; axe finds no new violation; bench as before the phase.
+Dropped by the owner on 2026-12-14, nothing built. It was to show Umo Editor's extras that are
+not Word's (a QR code, a Mermaid diagram, an ECharts chart, a signature box, a video link,
+mentions) as examples of the extension API. None is wanted: Foli follows Word, and the extension
+API already has its example in `examples/extension` (a mention). The two API gaps the re-plan
+(#438) found stay open, unplanned, until something needs them: a custom node saves to `.docx`
+only as text, and its attributes as at most 255 characters in a content control's tag
+(ADR-0008, `packages/docx/src/custom.ts`).
 
 ## Phase 42 — Word parity: the gaps of 29–40 · L → next minor
 
