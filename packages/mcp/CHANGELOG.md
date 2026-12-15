@@ -1,5 +1,14 @@
 # @folijs/mcp
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [6e68876]
+  - @folijs/core@1.12.0
+  - @folijs/agent@0.5.1
+  - @folijs/docx@1.12.0
+
 ## 0.4.0
 
 ### Minor Changes

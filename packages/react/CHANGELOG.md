@@ -1,5 +1,33 @@
 # @folijs/react
 
+## 1.12.0
+
+### Minor Changes
+
+- a9e593c: Page setup, Note options and the Layout dialog (Size…, Position, Wrapping) open as cards under the
+  button that opened them, as Font and Paragraph do: their launcher pressed again closes them, a
+  press outside cancels them. They keep OK and Cancel.
+- 52587a0: The Font and Paragraph dialogs are cards under their launcher's group that apply each change as it
+  is made (one undo step for all of them). Revert undoes them; Close, Enter, Escape, the launcher
+  pressed again or a press outside the card close it with the changes kept. Their previews are gone
+  (the document shows the change); new message "Revert".
+- 7a816ef: Ribbon groups stack their small and medium buttons as Word does: three to a column, beside the
+  large buttons, galleries and boxes that take the group's height (Undo over Redo; View's Outline,
+  Focus, Full Screen; Insert's Blank Page, Page Break, Horizontal Line…). Two-row groups (Font,
+  Paragraph) are unchanged.
+
+### Patch Changes
+
+- c1287ed: Note options matches the other launcher cards: each label over its box, Apply and Cancel on a row of their own at the end (as Page setup's now are too).
+- baefcff: Ribbon layout fixes: large buttons and dialog launchers keep their size when a page restyles
+  `.foli-toolbar-button` under its own scope class (they were squashed to the page's button height,
+  their labels running into the group captions); every group as tall as the row, so all captions sit
+  on one line and the ribbon is the same height on every tab; the Shapes button is a large button;
+  Table Design's Line Style, Line Weight and Pen Color boxes are toolbar selects with a gap between them.
+- Updated dependencies [6e68876]
+  - @folijs/core@1.12.0
+  - @folijs/view@1.12.0
+
 ## 1.11.0
 
 ### Minor Changes

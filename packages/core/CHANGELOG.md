@@ -1,5 +1,11 @@
 # @folijs/core
 
+## 1.12.0
+
+### Patch Changes
+
+- 6e68876: The resource URL check no longer embeds a placeholder `https://base.invalid/` URL, which supply-chain scanners reported as an external URL. Behaviour is unchanged.
+
 ## 1.11.0
 
 ### Minor Changes

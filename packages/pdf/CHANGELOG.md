@@ -1,5 +1,12 @@
 # @folijs/pdf
 
+## 1.12.0
+
+### Patch Changes
+
+- Updated dependencies [6e68876]
+  - @folijs/core@1.12.0
+
 ## 1.11.0
 
 ### Minor Changes
