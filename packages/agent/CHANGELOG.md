@@ -1,5 +1,12 @@
 # @folijs/agent
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [6e68876]
+  - @folijs/core@1.12.0
+
 ## 0.5.0
 
 ### Minor Changes
