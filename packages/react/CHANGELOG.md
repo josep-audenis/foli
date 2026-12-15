@@ -18,6 +18,8 @@
 
 ### Patch Changes
 
+- In Focus, the Font and Paragraph cards (Ctrl+D…) show over the document as a bar on top, as the
+  dialogs did before they became cards (the card's stacking had put them under it).
 - c1287ed: Note options matches the other launcher cards: each label over its box, Apply and Cancel on a row of their own at the end (as Page setup's now are too).
 - baefcff: Ribbon layout fixes: large buttons and dialog launchers keep their size when a page restyles
   `.foli-toolbar-button` under its own scope class (they were squashed to the page's button height,

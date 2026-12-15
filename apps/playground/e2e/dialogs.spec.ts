@@ -28,7 +28,7 @@ test("the Paragraph dialog sets indents, spacing and breaks in one undo step", a
   await dialog.getByLabel("Page break before").check();
   const breaks = await new AxeBuilder({ page }).include(".foli-paragraph-dialog").analyze();
   expect(breaks.violations).toEqual([]);
-  await dialog.getByRole("button", { name: "OK" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   expect(await attrs(page, 0)).toMatchObject({
     justification: "center",
@@ -69,7 +69,7 @@ test("the Font dialog sets the font, effects and spacing in one undo step", asyn
   await dialog.getByRole("textbox", { name: "By", exact: true }).fill("0.5");
   const advanced = await new AxeBuilder({ page }).include(".foli-font-dialog").analyze();
   expect(advanced.violations).toEqual([]);
-  await dialog.getByRole("button", { name: "OK" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   const marks = () =>
     page.evaluate(() => {
@@ -100,7 +100,7 @@ test("the Font dialog's Position raises the text by points, drawn so (42.6)", as
   await dialog.getByRole("textbox", { name: "Position By" }).fill("6");
   const results = await new AxeBuilder({ page }).include(".foli-font-dialog").analyze();
   expect(results.violations).toEqual([]);
-  await dialog.getByRole("button", { name: "OK" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   const position = () =>
     page.evaluate(() => {
