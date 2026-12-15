@@ -78,7 +78,8 @@ test("a collapsed group opens under its button, with the pointer and the arrow k
   page,
 }) => {
   test.slow(); // axe takes several seconds per run in Firefox
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  // Stacked small buttons fit Table Design at 1280 px; at 1024 one group still collapses.
+  await page.setViewportSize({ width: 1024, height: 1000 });
   await open(page, "");
   await page.getByRole("textbox", { name: "Document" }).locator("td").first().click();
   await page.getByRole("tab", { name: "Table Design" }).click();
@@ -88,8 +89,8 @@ test("a collapsed group opens under its button, with the pointer and the arrow k
   const name = (await button.textContent())?.trim() ?? "";
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await page.screenshot({
-    path: "test-results/ribbon-fit-table-design-1280.png",
-    clip: { x: 0, y: 0, width: 1280, height: 180 },
+    path: "test-results/ribbon-fit-table-design-1024.png",
+    clip: { x: 0, y: 0, width: 1024, height: 180 },
   });
   // The pointer: open, its items there, a press outside closes it.
   await button.click();
@@ -130,7 +131,7 @@ for (const locale of ["", "de"]) {
     page,
   }) => {
     test.slow(); // axe takes several seconds per run in Firefox
-    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.setViewportSize({ width: 1024, height: 1000 }); // a group collapsed (see above)
     await open(page, locale);
     await page.getByRole("textbox", { name: "Document" }).locator("td").first().click();
     const toolbar = page.getByRole("toolbar", { name: t("Formatting") });

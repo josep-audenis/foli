@@ -199,7 +199,7 @@ test("Insert ▸ Text Box draws a new box, the caret in it", async ({ page }) =>
   await open(page, true);
   const before = await page.locator("[data-foli-text-box]").count();
   await page.getByRole("tab", { name: "Insert" }).click();
-  await page.getByRole("button", { name: "Insert text box" }).click();
+  await page.getByRole("button", { name: "Text Box", exact: true }).click();
   await expect(page.locator(".foli-story-mount")).toHaveCount(1);
   await page.keyboard.type("Typed in a new box");
   await page.keyboard.press("Escape");

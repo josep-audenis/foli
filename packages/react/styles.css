@@ -2375,6 +2375,10 @@
   ) {
   z-index: 950;
 }
+/* No card box in Focus: its z-index would keep the dialog under the document. */
+.foli-focus-mode .foli-dialog-card {
+  display: contents;
+}
 .foli-focus-mode .foli-link-dialog {
   position: fixed;
   inset-block-start: 0;
