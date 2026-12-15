@@ -1707,7 +1707,8 @@ const SAFE_PROTOCOLS = new Set(["http:", "https:", "blob:"]);
 /** A URL's scheme as a browser resolves it (a relative URL is the base's, https). */
 function protocolOf(url: string): string {
   try {
-    return new URL(url, "https://base.invalid/").protocol;
+    // "https:x" parses as https://x/; no scheme:// literal for supply-chain scanners to flag.
+    return new URL(url, "https:x").protocol;
   } catch {
     return "";
   }

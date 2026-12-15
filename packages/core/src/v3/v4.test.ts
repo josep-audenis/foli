@@ -180,6 +180,7 @@ describe("the envelope's resources", () => {
       r3: { contentType: "image/png", data: "data:image/png;base64,AAAA" },
       r4: { contentType: "image/jpeg", url: "media/photo.jpg" },
       r5: { contentType: "image/jpeg", url: "blob:https://example.test/1234" },
+      r6: { contentType: "image/png", url: "//cdn.example.test/logo.png" },
     };
     expect(parseDocument(envelope({ resources })).resources).toEqual(resources);
     expect(parseDocument(envelope())).not.toHaveProperty("resources");
