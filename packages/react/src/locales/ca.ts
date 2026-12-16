@@ -61,6 +61,7 @@ export const ca: CompleteLocale = {
     After: "Després",
     Align: "Alinea",
     "Align Bottom": "Alinea a la part inferior",
+    "Use Alignment Guides": "Utilitza les guies d'alineació",
     "Align Center": "Alinea al centre",
     "Align Left": "Alinea a l'esquerra",
     "Align Middle": "Alinea al mig",

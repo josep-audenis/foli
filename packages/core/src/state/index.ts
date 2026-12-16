@@ -458,6 +458,7 @@ export {
   type WordDefinitions,
 } from "./wordclip.js";
 export {
+  alignmentGuidesShown,
   autoHyphenation,
   type BorderPreset,
   canOutdent,
@@ -522,6 +523,7 @@ export {
   stopFormatPainter,
   type TabStop,
   type TextCase,
+  toggleAlignmentGuides,
   toggleFormattingMarks,
   toggleRuler,
   toggleVerticalAlign,

@@ -1000,6 +1000,7 @@ export const toolbarMessages = [
   "Update fields",
   "Update selected fields",
   "Urgent",
+  "Use Alignment Guides",
   "Use hyperlinks instead of page numbers",
   "Vertical",
   "Vertical alignment",

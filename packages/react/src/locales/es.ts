@@ -62,6 +62,7 @@ export const es: CompleteLocale = {
     After: "Posterior",
     Align: "Alinear",
     "Align Bottom": "Alinear abajo",
+    "Use Alignment Guides": "Usar guías de alineación",
     "Align Center": "Alinear al centro",
     "Align Left": "Alinear a la izquierda",
     "Align Middle": "Alinear en el medio",

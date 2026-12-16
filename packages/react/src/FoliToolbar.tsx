@@ -5,6 +5,7 @@ import {
   addComment,
   addRepeatingItem,
   alignAt,
+  alignmentGuidesShown,
   alignObject,
   autoFitTable,
   autoHyphenation,
@@ -167,6 +168,7 @@ import {
   tableStyleOptions,
   tableStyles,
   textDirectionAt,
+  toggleAlignmentGuides,
   toggleCrop,
   toggleFieldCodes,
   toggleFormattingMarks,
@@ -1285,16 +1287,24 @@ const ALIGN_OBJECT_ACTIONS: readonly Action[] = (
     { key: "alignObjectMiddle", label: "Align Middle", align: "middle" },
     { key: "alignObjectBottom", label: "Align Bottom", align: "bottom" },
   ] as const
-).map(
-  ({ key, label, align }): Action => ({
-    key,
-    label,
-    command: (state, dispatch) => {
-      const object = selectedObject(state);
-      return !!object && alignObject(object.pos, align)(state, dispatch);
-    },
-  }),
-);
+)
+  .map(
+    ({ key, label, align }): Action => ({
+      key,
+      label,
+      command: (state, dispatch) => {
+        const object = selectedObject(state);
+        return !!object && alignObject(object.pos, align)(state, dispatch);
+      },
+    }),
+  )
+  .concat({
+    // Word's Use Alignment Guides (44.3): the guides a drag or a resize snaps to, on or off.
+    key: "alignmentGuides",
+    label: "Use Alignment Guides",
+    command: toggleAlignmentGuides,
+    checked: alignmentGuidesShown,
+  });
 
 /** Whether a picture or text box is selected and its layout can change (not while tracking). */
 const objectLayoutEnabled = (state: EditorState) =>
@@ -5478,8 +5488,10 @@ export function FoliToolbar({
       // The backstage is modal: no KeyTips for the ribbon behind it.
       if (now.backstageOpen) return;
       if (!now.tips) {
+        // Not a held Alt's repeats (an Alt drag of a picture, 44.3, would re-arm it).
         armed =
           event.key === "Alt" &&
+          !event.repeat &&
           !event.ctrlKey &&
           !event.metaKey &&
           !event.shiftKey &&
@@ -5549,9 +5561,15 @@ export function FoliToolbar({
     };
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("keyup", onKeyUp, true);
+    // Alt held through a drag (no snapping to the alignment guides, 44.3) is not a KeyTip.
+    const dragging = (event: PointerEvent) => {
+      if (event.buttons) armed = false;
+    };
     document.addEventListener("pointerdown", off, true);
+    document.addEventListener("pointermove", dragging, true);
     window.addEventListener("blur", off);
     return () => {
+      document.removeEventListener("pointermove", dragging, true);
       setTips(null);
       document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("keyup", onKeyUp, true);
