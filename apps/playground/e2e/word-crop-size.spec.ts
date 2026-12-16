@@ -45,7 +45,7 @@ test("Picture Format ▸ Crop puts handles on the picture's edges; a drag crops 
   await crop.click();
   await expect(crop).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-foli-crop]")).toHaveCount(4);
-  await expect(page.locator("[data-foli-resize]")).toHaveCount(0);
+  await expect(page.locator("[data-foli-resize=se]")).toHaveCount(0);
   await page.locator('[data-foli-crop="left"]').scrollIntoViewIfNeeded();
   const handle = await page.locator('[data-foli-crop="left"]').boundingBox();
   if (!handle) throw new Error("no crop handle");
@@ -72,7 +72,7 @@ test("a text box's handle resizes it freely; Shift keeps its ratio", async ({ pa
   // A press opens it; Escape leaves it selected, with its handle.
   await page.mouse.click(at.x + 10, at.y + 10);
   await page.keyboard.press("Escape");
-  const handle = page.locator("[data-foli-resize]");
+  const handle = page.locator("[data-foli-resize=se]");
   await expect(handle).toHaveCount(1);
   const before = (await selected(page)) as { width: number; height: number };
   const h = await handle.boundingBox();
@@ -86,7 +86,7 @@ test("a text box's handle resizes it freely; Shift keeps its ratio", async ({ pa
     .toBeLessThan(before.width);
   const free = (await selected(page)) as { width: number; height: number };
   expect(free.height).toBeGreaterThan(before.height);
-  const h2 = await page.locator("[data-foli-resize]").boundingBox();
+  const h2 = await page.locator("[data-foli-resize=se]").boundingBox();
   if (!h2) throw new Error("no handle");
   await page.keyboard.down("Shift");
   await page.mouse.move(h2.x + h2.width / 2, h2.y + h2.height / 2);

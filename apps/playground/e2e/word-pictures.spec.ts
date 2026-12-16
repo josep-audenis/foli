@@ -167,7 +167,7 @@ test("a click selects a picture; dragging its handle resizes it, the aspect rati
   await expect
     .poll(() => page.evaluate(() => window.foliEdit.editor.state.selection.toJSON()))
     .toEqual({ type: "node", anchor: before.pos, head: before.pos + 1 });
-  const handle = editor(page).locator("[data-foli-resize]");
+  const handle = editor(page).locator("[data-foli-resize=se]");
   await expect(handle).toHaveCount(1);
   const box = await handle.boundingBox();
   if (!box) throw new Error("no handle");
@@ -199,7 +199,7 @@ test("a finger on the handle resizes the picture too, the page not scrolling (19
   await open(page, "07-picture-report.docx");
   const before = await firstPicture(page);
   await pictures(page).first().click();
-  const handle = editor(page).locator("[data-foli-resize]");
+  const handle = editor(page).locator("[data-foli-resize=se]");
   await expect(handle).toHaveCount(1);
   expect(await handle.evaluate((e) => getComputedStyle(e).touchAction)).toBe("none");
   const box = await handle.boundingBox();
@@ -220,7 +220,7 @@ test("a finger on the handle resizes the picture too, the page not scrolling (19
         button: 0,
         buttons: 1,
       });
-      const handle = document.querySelector("[data-foli-resize]") as Element;
+      const handle = document.querySelector("[data-foli-resize=se]") as Element;
       handle.dispatchEvent(new PointerEvent("pointerdown", at(x)));
       for (let i = 1; i <= 5; i++)
         document.dispatchEvent(new PointerEvent("pointermove", at(x - i * 20)));

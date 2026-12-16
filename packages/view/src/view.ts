@@ -69,6 +69,7 @@ import {
   type ReviewView,
   type RulerGeometry,
   redo,
+  resizeObject,
   resizeTable,
   revealSelection,
   type SectionJSON,
@@ -379,12 +380,16 @@ const DRAWN = new Set(["picture", "textBox", "shape", "graphic"]);
 const FIELD_SELECTED_ATTR = "data-foli-field-selected";
 /** The smallest a picture gets by dragging its handle, in px. */
 const MIN_PICTURE = 8;
+/** The largest an object gets by its handles (layout px): Word's 22 inches. */
+const MAX_OBJECT = 2112;
+/** A selected object's eight handles (44.1), named for the compass point each is at. */
+const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 // Generated content is not document text: no caret stops inside it, a zero-height float keeps
 // the caret at the line start, and the empty alt text keeps screen readers on aria-placeholder.
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;cursor:nwse-resize;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}@media (any-pointer:coarse){[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{right:-12px;bottom:-12px;width:24px;height:24px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[${PICTURE_SELECTED_ATTR}] [data-foli-resize]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[data-foli-frame]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-frame]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -844,15 +849,26 @@ export class EditorView {
   private resize: {
     pos: number;
     img: HTMLElement;
-    /** A text box: its sides move apart unless Shift is held (a picture keeps its ratio). */
+    /** Not a picture: a corner keeps its ratio only with Shift. */
     free: boolean;
     /** A crop handle's side, when cropping (33.5): the edge it moves. */
     crop?: "left" | "top" | "right" | "bottom" | undefined;
+    /** The handle's side across and down: -1 left or top, 1 right or bottom, 0 neither. */
+    hx: number;
+    hy: number;
+    /** Its rotation (60 000ths of a degree). */
+    rotation: number;
+    /** Where it is drawn, when it floats (it moves with a left or top handle). */
+    placement: ObjectPlacement | undefined;
+    /** The handles' frame. */
+    frame: HTMLElement | null;
+    /** Its size (layout px, from its EMU: a side not dragged stays exact). */
+    w0: number;
+    h0: number;
+    /** Its unturned box on the screen at the press. */
     width: number;
     height: number;
     scale: number;
-    /** The widest it may get (layout px). */
-    max: number;
     x: number;
     y: number;
     style: string;
@@ -4535,7 +4551,7 @@ export class EditorView {
       return;
     this.selectedPicture?.removeAttribute(PICTURE_SELECTED_ATTR);
     for (const handle of this.selectedPicture?.querySelectorAll(
-      ":scope > [data-foli-resize], :scope > [data-foli-crop], [data-foli-rotate], [data-foli-adjust]",
+      ":scope > [data-foli-frame], :scope > [data-foli-crop], [data-foli-rotate], [data-foli-adjust]",
     ) ?? [])
       handle.remove();
     this.selectedPicture = span;
@@ -4552,10 +4568,20 @@ export class EditorView {
       span.append(handle);
     }
     if (cropping) return;
-    const handle = doc.createElement("span");
-    handle.setAttribute("data-foli-resize", "");
-    handle.setAttribute("aria-hidden", "true");
-    span.append(handle);
+    const img = span.querySelector<HTMLElement>(OWN_OBJECTS);
+    if (img) {
+      // The eight handles on a frame over the object's own box, turned with it (44.1).
+      const frame = doc.createElement("span");
+      frame.setAttribute("data-foli-frame", "");
+      frame.setAttribute("aria-hidden", "true");
+      for (const point of HANDLES) {
+        const handle = doc.createElement("span");
+        handle.setAttribute("data-foli-resize", point);
+        frame.append(handle);
+      }
+      span.append(frame);
+      placeFrame(frame, img, Number(this.state.doc.nodeAt(selection.from)?.attrs.rotation ?? 0));
+    }
     if (name === "shape") this.drawShapeHandles(span);
   }
 
@@ -5288,7 +5314,7 @@ export class EditorView {
       return false;
     const span =
       target?.closest?.(
-        `[${PICTURE_ATTR}], [${SHAPE_ATTR}], [${GRAPHIC_ATTR}], [data-foli-resize], [data-foli-crop]`,
+        `[${PICTURE_ATTR}], [${SHAPE_ATTR}], [${GRAPHIC_ATTR}], [data-foli-frame], [data-foli-crop]`,
       )?.parentElement ?? null;
     // A picture in a text box's or a header's drawing is not the body's to select.
     if (span?.parentElement?.closest(`[${TEXT_BOX_ATTR}]`)) return false;
@@ -5331,6 +5357,8 @@ export class EditorView {
     img.style.transform = turned;
     const width = Number.parseFloat(img.style.width) || rect.width;
     const scale = rect.width / width || 1;
+    const point = target?.closest("[data-foli-resize]")?.getAttribute("data-foli-resize") ?? "";
+    const node = this.state.doc.nodeAt(pos);
     this.resize = {
       pointer:
         "pointerId" in event && (event as PointerEvent).pointerType !== "mouse"
@@ -5344,16 +5372,17 @@ export class EditorView {
         img.hasAttribute(SHAPE_ATTR) ||
         img.hasAttribute(GRAPHIC_ATTR),
       crop: cropSide ?? undefined,
+      hx: point.includes("w") ? -1 : point.includes("e") ? 1 : 0,
+      hy: point.includes("n") ? -1 : point.includes("s") ? 1 : 0,
+      rotation: Number(node?.attrs.rotation ?? 0),
+      // Floating, it moves with a left or top handle: from where it is drawn.
+      placement: node?.attrs.float ? (this.objectPlacement(pos) ?? undefined) : undefined,
+      frame: span.querySelector<HTMLElement>(":scope > [data-foli-frame]"),
+      w0: Number(node?.attrs.width) / EMU_PER_PX || rect.width / scale,
+      h0: Number(node?.attrs.height) / EMU_PER_PX || rect.height / scale,
       width: rect.width,
       height: rect.height,
       scale,
-      // A picture no wider than the page's text (layout px); a text box up to Word's 22 inches.
-      max:
-        img.hasAttribute(TEXT_BOX_ATTR) ||
-        img.hasAttribute(SHAPE_ATTR) ||
-        img.hasAttribute(GRAPHIC_ATTR)
-          ? 2112
-          : Math.max(this.textWidthEmu() / EMU_PER_PX, MIN_PICTURE),
       x: event.clientX,
       y: event.clientY,
       style: img.getAttribute("style") ?? "",
@@ -5391,24 +5420,42 @@ export class EditorView {
   };
 
   /**
-   * The size (layout px) a resize gives at the pointer: a picture, or anything with Shift, keeps
-   * its ratio (the larger move); a text box's sides follow the pointer.
+   * The size (layout px) a resize gives at the pointer, and how far the object's box's top left
+   * corner moves (layout px, its unturned box): the handle dragged moves, the opposite side stays
+   * (Ctrl: the center stays, as Word's). A side handle stretches one side; a corner keeps a
+   * picture's ratio, or anything's with Shift (the larger change). Along a turned object's axes.
    */
-  private resizedTo(event: MouseEvent): { width: number; height: number } {
+  private resizedTo(event: MouseEvent): { width: number; height: number; dx: number; dy: number } {
     const r = this.resize as NonNullable<EditorView["resize"]>;
-    if (r.free && !event.shiftKey)
-      return {
-        width: Math.min(Math.max((r.width + event.clientX - r.x) / r.scale, MIN_PICTURE), r.max),
-        height: Math.max((r.height + event.clientY - r.y) / r.scale, MIN_PICTURE),
-      };
-    const ratio = r.height / r.width;
-    const dx = event.clientX - r.x;
-    const dy = (event.clientY - r.y) / ratio;
-    const width = Math.min(
-      Math.max((r.width + (Math.abs(dx) > Math.abs(dy) ? dx : dy)) / r.scale, MIN_PICTURE),
-      r.max,
-    );
-    return { width, height: width * ratio };
+    const s = r.scale || 1;
+    const { w0, h0 } = r;
+    const turn = (r.rotation / 60_000) * (Math.PI / 180);
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    const px = (event.clientX - r.x) / s;
+    const py = (event.clientY - r.y) / s;
+    // The pointer's move along the object's own axes.
+    const ux = px * cos + py * sin;
+    const uy = py * cos - px * sin;
+    const centered = event.ctrlKey || event.metaKey;
+    const by = centered ? 2 : 1;
+    let width = w0 + r.hx * ux * by;
+    let height = h0 + r.hy * uy * by;
+    if (r.hx && r.hy && (!r.free || event.shiftKey)) {
+      let f = Math.abs(width / w0 - 1) > Math.abs(height / h0 - 1) ? width / w0 : height / h0;
+      f = Math.min(Math.max(f, MIN_PICTURE / Math.min(w0, h0)), MAX_OBJECT / Math.max(w0, h0));
+      width = w0 * f;
+      height = h0 * f;
+    } else {
+      width = Math.min(Math.max(width, MIN_PICTURE), MAX_OBJECT);
+      height = Math.min(Math.max(height, MIN_PICTURE), MAX_OBJECT);
+    }
+    const dw = width - w0;
+    const dh = height - h0;
+    // The center moves half the growth toward the handle (in the object's axes, then turned).
+    const cx = centered ? 0 : (r.hx * dw) / 2;
+    const cy = centered ? 0 : (r.hy * dh) / 2;
+    return { width, height, dx: cx * cos - cy * sin - dw / 2, dy: cx * sin + cy * cos - dh / 2 };
   }
 
   /** Whether `event` is the resizing pointer's (another finger, or a mouse beside a pen, is not). */
@@ -5437,11 +5484,15 @@ export class EditorView {
           : `translateY(${d / this.resize.scale}px)`;
       return;
     }
-    const { width, height } = this.resizedTo(event);
-    this.resize.img.style.width = `${width}px`;
+    const { width, height, dx, dy } = this.resizedTo(event);
+    const { img, frame } = this.resize;
+    img.style.width = `${width}px`;
     // A box that grows to its text is drawn with a least height: that is what changes.
-    if (this.resize.img.style.minHeight) this.resize.img.style.minHeight = `${height}px`;
-    else this.resize.img.style.height = `${height}px`;
+    if (img.style.minHeight) img.style.minHeight = `${height}px`;
+    else img.style.height = `${height}px`;
+    // Floating, it moves as it will (in line, its line places it).
+    if (this.resize.placement) img.style.translate = `${dx}px ${dy}px`;
+    if (frame) placeFrame(frame, img, this.resize.rotation);
   };
 
   /** The crop a crop handle dragged to the pointer gives (1000ths of a percent per side). */
@@ -5478,7 +5529,7 @@ export class EditorView {
 
   private onResizeEnd = (event: PointerEvent): void => {
     if (!this.resize || !this.resizing(event)) return;
-    const { width, height } = this.resizedTo(event);
+    const { width, height, dx, dy } = this.resizedTo(event);
     const crop = this.resize.crop ? this.croppedTo(event) : null;
     const r = this.endResize();
     if (!r) return;
@@ -5491,14 +5542,19 @@ export class EditorView {
       if (moved && crop) this.run(setPictureCrop(r.pos, crop));
       return;
     }
+    const emu = (px: number) => Math.round(px * EMU_PER_PX);
     const applied =
       moved &&
-      this.run(
-        setObjectSize(r.pos, Math.round(width * EMU_PER_PX), Math.round(height * EMU_PER_PX)),
-      );
+      this.run(resizeObject(r.pos, emu(width), emu(height), emu(dx), emu(dy), r.placement));
     // Not applied (no move, tracking, the picture gone): as it was.
-    if (!applied) r.img.setAttribute("style", r.style);
+    if (!applied) this.restoreResized(r);
   };
+
+  /** A resized object and its frame as they were before the resize. */
+  private restoreResized(r: NonNullable<EditorView["resize"]>): void {
+    r.img.setAttribute("style", r.style);
+    if (r.frame) placeFrame(r.frame, r.img, r.rotation);
+  }
 
   private onResizeKey = (event: KeyboardEvent): void => {
     if (event.key !== "Escape") return;
@@ -5511,7 +5567,7 @@ export class EditorView {
     // Another pointer's cancel (a second finger's pan) is not this resize's.
     if (event && "pointerId" in event && !this.resizing(event as PointerEvent)) return;
     const r = this.endResize();
-    if (r) r.img.setAttribute("style", r.style);
+    if (r) this.restoreResized(r);
     for (const handle of this.selectedPicture?.querySelectorAll<HTMLElement>("[data-foli-crop]") ??
       [])
       handle.style.transform = "";
@@ -7978,6 +8034,18 @@ function inNodeView(record: MutationRecord): boolean {
   return !!element?.closest('[data-foli-custom][contenteditable="false"]');
 }
 
+/** Puts a selected object's handle frame over its own box (layout px), turned as it is. */
+function placeFrame(frame: HTMLElement, img: HTMLElement, rotation: number): void {
+  Object.assign(frame.style, {
+    left: `${img.offsetLeft}px`,
+    top: `${img.offsetTop}px`,
+    width: `${img.offsetWidth}px`,
+    height: `${img.offsetHeight}px`,
+    transform: rotation ? `rotate(${rotation / 60_000}deg)` : "",
+    translate: img.style.translate,
+  });
+}
+
 /** A change that only adds or removes the view's own marks (a resize handle, a control's frame). */
 function handleOnly(record: MutationRecord): boolean {
   const nodes = [...record.addedNodes, ...record.removedNodes];
@@ -7987,7 +8055,7 @@ function handleOnly(record: MutationRecord): boolean {
     nodes.every(
       (n) =>
         n.nodeType === 1 &&
-        ((n as Element).hasAttribute("data-foli-resize") ||
+        ((n as Element).hasAttribute("data-foli-frame") ||
           (n as Element).hasAttribute("data-foli-crop") ||
           (n as Element).hasAttribute(CONTROL_UI_ATTR)),
     )

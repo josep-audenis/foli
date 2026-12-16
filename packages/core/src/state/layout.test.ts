@@ -8,6 +8,7 @@ import {
   objectMovesWithText,
   objectPosition,
   objectWrap,
+  resizeObject,
   selectedObject,
   setObjectFloat,
   setObjectLayout,
@@ -240,5 +241,39 @@ describe("Layout Options (33.4)", () => {
       vertical: { relativeTo: "margin", align: "center" },
       horizontal: { relativeTo: "column", offset: 10 },
     });
+  });
+});
+
+describe("resizeObject (44.1)", () => {
+  it("resizes and moves a float in one undo step, an aligned axis made an offset", () => {
+    const editor = pictured();
+    editor.run(setObjectPosition(2, "topCenter"));
+    expect(editor.run(resizeObject(2, 1_905_000, 952_500, -952_500, 0, placement))).toBe(true);
+    const node = editor.state.doc.nodeAt(2);
+    expect(node?.attrs).toMatchObject({ width: 1_905_000, height: 952_500 });
+    // Left by its growth from where it is drawn; the vertical axis, its size unchanged, aligned.
+    expect(node?.attrs.float).toMatchObject({
+      horizontal: { relativeTo: "column", offset: 0 },
+      vertical: { relativeTo: "margin", align: "top" },
+    });
+    expect(selectedObject(editor.state)?.pos).toBe(2);
+    editor.run(undo);
+    expect(editor.state.doc.nodeAt(2)?.attrs.width).toBe(952_500);
+    expect(float(editor)).toMatchObject({ horizontal: { align: "center" } });
+  });
+
+  it("in line only resizes; refuses bad sizes and tracking", () => {
+    const editor = pictured();
+    expect(editor.run(resizeObject(2, 100, 200, -50, -50))).toBe(true);
+    expect(editor.state.doc.nodeAt(2)?.attrs).toMatchObject({
+      width: 100,
+      height: 200,
+      float: null,
+    });
+    expect(editor.run(resizeObject(2, 0, 200))).toBe(false);
+    editor.run(setObjectWrap(2, "square", placement));
+    expect(editor.run(resizeObject(2, 300, 200, Number.NaN, 0))).toBe(false);
+    editor.run(setTrackChanges(true));
+    expect(editor.run(resizeObject(2, 300, 200, 10, 0))).toBe(false);
   });
 });

@@ -368,6 +368,7 @@ export {
   replyToComment,
   requestedDialog,
   requestsLinkEditor,
+  resizeObject,
   resizeTable,
   resolveComment,
   revealSelection,

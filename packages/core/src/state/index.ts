@@ -203,6 +203,7 @@ export {
   objectMovesWithText,
   objectPosition,
   objectWrap,
+  resizeObject,
   selectedObject,
   setObjectFloat,
   setObjectLayout,
