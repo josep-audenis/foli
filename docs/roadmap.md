@@ -6176,11 +6176,16 @@ the commands: `setObjectSize`, `moveObject`, `setObjectPosition`, `alignObject`.
   it; core `resizeObject` (size and the box's corner moved in one step, an aligned axis whose
   size changes written as an offset; in line, `setObjectSize`). Sizes from the model's EMU (a
   side not dragged stays exact), only a dragged side bounded (8 px to 22 inches).
-- [ ] 44.2 Drag to move a floating picture or graphic, as a shape moves now (34.4's gesture,
+- [x] 44.2 Drag to move a floating picture or graphic, as a shape moves now (34.4's gesture,
   shared): the object follows the pointer, the release writes its position relative to what it
   was positioned from (`objectPlacement`), and its anchor goes to the paragraph nearest its new
   top, as Word's does unless the anchor is locked; Escape cancels, a press without a move only
   selects. One undo step.
+  Built (#450): `startShapeGesture`'s move for floating pictures and graphics, the handles
+  following; `moveObject`'s `ObjectAnchor` (the paragraph under the object's new top: the
+  object moved to its start, placed from it, or from the page when it was from the page or
+  margin; a character offset made a column one; the old place's marks left). A finger drags a
+  selected float. No anchor lock in the model (written `locked="0"`): the anchor always moves.
 - [ ] 44.3 Alignment guides while dragging or resizing: lines at the page's margins and center
   and at the edges of the paragraphs and other floating objects near the pointer, the object
   snapping to one within a few pixels, as Word's Alignment Guides (on by default; Align's "Use
