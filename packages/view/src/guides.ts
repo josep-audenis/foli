@@ -5,16 +5,16 @@
  * Everything in layout px from the page's top left corner.
  */
 
-/** How near (screen px) an edge snaps to a line, as Word's. */
+/** How near (screen px) an edge snaps to a line, as Word's. @internal */
 export const SNAP_PX = 6;
 
-/** The page's lines across (x) and down (y). */
+/** The page's lines across (x) and down (y). @internal */
 export interface GuideLines {
   x: number[];
   y: number[];
 }
 
-/** An object's box on its page. */
+/** An object's box on its page. @internal */
 export interface GuideBox {
   left: number;
   top: number;
@@ -25,6 +25,7 @@ export interface GuideBox {
 /**
  * How far to move `edges` (one axis) so that the nearest of them within `within` lies on one of
  * `lines`, and that line (null and 0: none near).
+ * @internal
  */
 export function snapTo(
   edges: readonly number[],
@@ -48,7 +49,7 @@ const PARAGRAPHS = ":is(p, h1, h2, h3, h4, h5, h6)";
 const OBJECTS =
   "[data-foli-float] > :is([data-foli-picture], [data-foli-graphic], [data-foli-shape], [data-foli-text-box])";
 
-/** `rect` on `page` (its box `at`), in layout px. */
+/** `rect` on `page` (its box `at`), in layout px. @internal */
 export function onPage(rect: DOMRect, at: DOMRect, scale: number): GuideBox {
   return {
     left: (rect.left - at.left) / scale,
@@ -58,7 +59,7 @@ export function onPage(rect: DOMRect, at: DOMRect, scale: number): GuideBox {
   };
 }
 
-/** The lines of `page` an object may line up with, `self` (the object moved) left out. */
+/** The lines of `page` an object may line up with, `self` (the object moved) left out. @internal */
 export function guideLines(page: HTMLElement, self: Element, scale: number): GuideLines {
   const at = page.getBoundingClientRect();
   const css = getComputedStyle(page);
@@ -83,7 +84,7 @@ export function guideLines(page: HTMLElement, self: Element, scale: number): Gui
   return { x, y };
 }
 
-/** Draws the guides at `x` (a line down the page) and `y` (across it) on `page`. */
+/** Draws the guides at `x` (a line down the page) and `y` (across it) on `page`. @internal */
 export function drawGuides(page: HTMLElement, x: number | null, y: number | null): HTMLElement[] {
   const doc = page.ownerDocument;
   const lines: HTMLElement[] = [];
@@ -102,6 +103,6 @@ export function drawGuides(page: HTMLElement, x: number | null, y: number | null
   return lines;
 }
 
-/** The guides' look: Word's thin green lines over everything, not printed. */
+/** The guides' look: Word's thin green lines over everything, not printed. @internal */
 export const GUIDE_STYLES =
   "[data-foli-guide]{position:absolute;pointer-events:none;z-index:2147483647;border:0 solid #00b050;forced-color-adjust:none}[data-foli-guide=x]{top:0;bottom:0;width:0;border-left-width:1px}[data-foli-guide=y]{left:0;right:0;height:0;border-top-width:1px}@media (forced-colors:active){[data-foli-guide]{border-color:Highlight}}@media print{[data-foli-guide]{display:none}}";
