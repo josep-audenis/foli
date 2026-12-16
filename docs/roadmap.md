@@ -58,6 +58,7 @@ place that says what is in progress; check it before starting work.
 | 44 Pictures like Word         | In progress              | `phase-44/pictures-like-word` | Planned 2026-12-16 from issues #443 and #445 and the owner's own editing                                                                                                                                             |
 | 45 Chart data edited          | Ready                    | —                             | Planned 2026-12-16 from issue #445                                                                                                                                                                                   |
 | 46 Images kept with the doc   | Ready                    | —                             | Planned 2026-12-16 from issue #445                                                                                                                                                                                   |
+| 47 Wide tables fit the page   | Ready                    | —                             | Planned 2026-12-16 from issue #447                                                                                                                                                                                   |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
@@ -4250,6 +4251,7 @@ builds on Phase 29's ribbon, status bar, menus or zoom, merged and waiting for t
 | 44    | Pictures like Word                 | M    | 34, 40        |
 | 45    | Chart data edited                  | L    | 40, 43        |
 | 46    | Images kept with the document      | M    | —             |
+| 47    | Wide tables fit the page           | M    | 36            |
 
 ## Phase 30 — Font, Paragraph and Layout dialogs · M → next minor
 
@@ -6290,6 +6292,53 @@ resource a client adds (an inserted picture) to the others is not tested.
 - A document over the budget is reported, not truncated, and its pictures still show in the
   importing tab.
 - `pnpm check` green.
+
+## Phase 47 — Wide tables fit the page · M → next minor, agent and mcp patches
+
+A table with many columns stays on its page as Word keeps it, and an agent that edits one learns
+when it does not fit (#447: a 20-column table of figures ran past the page's right edge, and the
+assistant editing it could not see that).
+
+**Starts from:** an autofit table (Word's default) is drawn with the browsers' automatic table
+layout: a column widens for what cannot break, and the table grows past its saved width when the
+others cannot give more (limitations.md, Tables), with nothing holding it to the page. A word
+wider than its cell breaks anywhere, where Word breaks it at the cell's edge. AutoFit Window
+(36.4) scales the grid to the text's width, from the ribbon and the agent (`autoFitTable`), but
+nothing says when it is needed. The agent's `read` gives a table's rows and columns, not its
+width; it works without a layout, so it never sees one.
+
+### Tasks
+
+- [ ] 47.1 What Word does: corpus documents made with Word 16 (a table of figures with 15 to 25
+  columns as the issue's, autofit with its saved grid wider than the text, autofit whose content
+  cannot fit, fixed layout wider than the page, preferred widths in percent, one nested), their
+  PDFs and reference data (`word-reference.ps1`: each table's drawn width and left edge, where
+  each cell's text breaks). Written down in limitations.md's terms: how far Word lets each kind
+  past the margin, when it narrows columns or wraps numbers, what it cuts.
+- [ ] 47.2 Autofit tables laid out as Word's: never wider than Word draws them (47.1), the
+  columns narrowed by Foli's own pass before the browser's (minimum widths from the cell's text
+  as measured, a long word or number broken at the cell's edge as Word breaks it), in the editing
+  view, `renderDocument`, print and `exportPdf` alike; fixed tables keep their grid as Word does.
+  Word compare (`compareBoxes`) on 47.1's documents within the tables' tolerance.
+- [ ] 47.3 The agent told: `read`'s table line says when a table's grid is wider than its
+  section's text ("wider than the page by 2.1 in"), from the model alone (grid, indents and
+  section margins; no layout needed), and so does the answer of an edit that makes it so, with
+  `edit_table` AutoFit Window as the way back; the MCP instructions say it. Where a view or
+  `exportPdf` has laid the document out, a table drawn past its page is reported the same way.
+- [ ] 47.4 Close: e2e in three engines with 47.1's documents (no table past its page's edge
+  where Word keeps it in), the agent's and MCP's tests, docs (limitations.md Tables,
+  architecture.md), changesets.
+
+### Acceptance
+
+- 47.1's documents draw their tables within Word's widths (the reference data, within the
+  tolerance) on the pages, in print and in `exportPdf`.
+- An agent reading the issue's kind of table is told it is too wide, fits it with AutoFit
+  Window, and reads it as fitting.
+- `pnpm check` green; nothing in the corpus that fit before moves.
+
+**Not in this phase:** a picture of a page for the agent to look at (an MCP tool rendering a page
+needs a browser on the server; worth its own decision if the reported widths are not enough).
 
 ## After 1.0
 
