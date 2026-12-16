@@ -6166,12 +6166,16 @@ the commands: `setObjectSize`, `moveObject`, `setObjectPosition`, `alignObject`.
 
 ### Tasks
 
-- [ ] 44.1 Eight handles. A selected picture, chart, SmartArt graphic, text box or shape has
+- [x] 44.1 Eight handles. A selected picture, chart, SmartArt graphic, text box or shape has
   Word's eight: a corner keeps a picture's ratio (Shift keeps any object's), a side stretches
   one dimension; Ctrl resizes about the center, as Word's. The handle being dragged is the one
   that moves, the opposite edge stays (a left or top handle moves the object's position with its
   size). A picture may grow past the text's width, to Word's 22 inches as a text box does.
   Touch-sized handles as the corner's now; rotated objects resize along their own axes.
+  Built (#449): the eight on a `data-foli-handles` frame over the object's own box, turned with
+  it; core `resizeObject` (size and the box's corner moved in one step, an aligned axis whose
+  size changes written as an offset; in line, `setObjectSize`). Sizes from the model's EMU (a
+  side not dragged stays exact), only a dragged side bounded (8 px to 22 inches).
 - [ ] 44.2 Drag to move a floating picture or graphic, as a shape moves now (34.4's gesture,
   shared): the object follows the pointer, the release writes its position relative to what it
   was positioned from (`objectPlacement`), and its anchor goes to the paragraph nearest its new
