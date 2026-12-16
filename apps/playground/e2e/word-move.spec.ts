@@ -37,7 +37,7 @@ const where = (page: Page, selector: string) =>
     };
   }, selector);
 
-async function drag(page: Page, selector: string, dx: number, dy: number, escape = false) {
+async function drag(page: Page, selector: string, dx: number, dy: number, cancel = false) {
   const box = await page.locator(selector).first().boundingBox();
   if (!box) throw new Error("not drawn");
   const x = box.x + box.width / 2;
@@ -45,7 +45,7 @@ async function drag(page: Page, selector: string, dx: number, dy: number, escape
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 8 });
-  if (escape) await page.keyboard.press("Escape");
+  if (cancel) await page.keyboard.press("Escape");
   await page.mouse.up();
 }
 
