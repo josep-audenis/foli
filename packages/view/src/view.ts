@@ -145,6 +145,7 @@ import {
   type GuideBox,
   type GuideLines,
   guideLines,
+  linesNear,
   onPage,
   SNAP_PX,
   snapTo,
@@ -401,7 +402,7 @@ const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -5494,24 +5495,23 @@ export class EditorView {
     const guides = r.guides;
     if (guides && !event.altKey && !centered) {
       const within = SNAP_PX / s;
+      const near = linesNear(guides.lines, guides.box.top);
       const b = guides.box;
       const keep = r.hx && r.hy && (!r.free || event.shiftKey);
       if (r.hx) {
-        const snap = snapTo([r.hx > 0 ? b.left + width : b.right - width], guides.lines.x, within);
-        if (snap.line !== null) {
-          width += r.hx * snap.by;
+        const snap = snapTo([r.hx > 0 ? b.left + width : b.right - width], near.x, within);
+        const snapped = width + r.hx * snap.by;
+        if (snap.line !== null && snapped >= MIN_PICTURE && snapped <= MAX_OBJECT && w0 && h0) {
+          width = snapped;
           lines.x = snap.line;
           if (keep) height = (width * h0) / w0;
         }
       }
       if (r.hy && !(keep && lines.x !== null)) {
-        const snap = snapTo(
-          [r.hy > 0 ? b.top + height : b.bottom - height],
-          guides.lines.y,
-          within,
-        );
-        if (snap.line !== null) {
-          height += r.hy * snap.by;
+        const snap = snapTo([r.hy > 0 ? b.top + height : b.bottom - height], near.y, within);
+        const snapped = height + r.hy * snap.by;
+        if (snap.line !== null && snapped >= MIN_PICTURE && snapped <= MAX_OBJECT && w0 && h0) {
+          height = snapped;
           lines.y = snap.line;
           if (keep) width = (height * w0) / h0;
         }
@@ -5770,16 +5770,9 @@ export class EditorView {
       if (guides && !event.altKey) {
         const b = guides.box;
         const within = SNAP_PX / s;
-        const sx = snapTo(
-          [b.left + mx, (b.left + b.right) / 2 + mx, b.right + mx],
-          guides.lines.x,
-          within,
-        );
-        const sy = snapTo(
-          [b.top + my, (b.top + b.bottom) / 2 + my, b.bottom + my],
-          guides.lines.y,
-          within,
-        );
+        const near = linesNear(guides.lines, b.top + my);
+        const sx = snapTo([b.left + mx, (b.left + b.right) / 2 + mx, b.right + mx], near.x, within);
+        const sy = snapTo([b.top + my, (b.top + b.bottom) / 2 + my, b.bottom + my], near.y, within);
         mx += sx.by;
         my += sy.by;
         this.showGuides(guides.page, sx.line, sy.line);

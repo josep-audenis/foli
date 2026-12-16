@@ -12,6 +12,8 @@ export const SNAP_PX = 6;
 export interface GuideLines {
   x: number[];
   y: number[];
+  /** The page's paragraphs: only the one nearest the object gives lines (`linesNear`). */
+  paragraphs: GuideBox[];
 }
 
 /** An object's box on its page. @internal */
@@ -68,20 +70,36 @@ export function guideLines(page: HTMLElement, self: Element, scale: number): Gui
   const pad = (side: string) => Number.parseFloat(css.getPropertyValue(`padding-${side}`)) || 0;
   const x = [pad("left"), width - pad("right"), width / 2];
   const y = [pad("top"), height - pad("bottom"), height / 2];
-  for (const p of page.querySelectorAll(
-    `:scope > ${PARAGRAPHS}, :scope > .foli-column > ${PARAGRAPHS}`,
-  )) {
-    const box = onPage(p.getBoundingClientRect(), at, scale);
-    x.push(box.left, box.right);
-    y.push(box.top);
-  }
+  const paragraphs = [
+    ...page.querySelectorAll(`:scope > ${PARAGRAPHS}, :scope > .foli-column > ${PARAGRAPHS}`),
+  ].map((p) => onPage(p.getBoundingClientRect(), at, scale));
   for (const o of page.querySelectorAll(OBJECTS)) {
     if (o === self || self.contains(o) || o.contains(self)) continue;
     const box = onPage(o.getBoundingClientRect(), at, scale);
     x.push(box.left, box.right, (box.left + box.right) / 2);
     y.push(box.top, box.bottom, (box.top + box.bottom) / 2);
   }
-  return { x, y };
+  return { x, y, paragraphs };
+}
+
+/**
+ * The lines an object whose top is at `top` lines up with: the page's, and the edges of the
+ * paragraph nearest that top (as Word's, which offers the paragraph beside the object).
+ * @internal
+ */
+export function linesNear(lines: GuideLines, top: number): { x: number[]; y: number[] } {
+  let near: GuideBox | undefined;
+  let gap = Number.POSITIVE_INFINITY;
+  for (const p of lines.paragraphs) {
+    const d = top < p.top ? p.top - top : top > p.bottom ? top - p.bottom : 0;
+    if (d < gap) {
+      gap = d;
+      near = p;
+    }
+  }
+  return near
+    ? { x: [...lines.x, near.left, near.right], y: [...lines.y, near.top] }
+    : { x: lines.x, y: lines.y };
 }
 
 /** Draws the guides at `x` (a line down the page) and `y` (across it) on `page`. @internal */

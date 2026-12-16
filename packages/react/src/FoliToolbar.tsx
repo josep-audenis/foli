@@ -5488,8 +5488,10 @@ export function FoliToolbar({
       // The backstage is modal: no KeyTips for the ribbon behind it.
       if (now.backstageOpen) return;
       if (!now.tips) {
+        // Not a held Alt's repeats (an Alt drag of a picture, 44.3, would re-arm it).
         armed =
           event.key === "Alt" &&
+          !event.repeat &&
           !event.ctrlKey &&
           !event.metaKey &&
           !event.shiftKey &&
@@ -5559,9 +5561,15 @@ export function FoliToolbar({
     };
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("keyup", onKeyUp, true);
+    // Alt held through a drag (no snapping to the alignment guides, 44.3) is not a KeyTip.
+    const dragging = (event: PointerEvent) => {
+      if (event.buttons) armed = false;
+    };
     document.addEventListener("pointerdown", off, true);
+    document.addEventListener("pointermove", dragging, true);
     window.addEventListener("blur", off);
     return () => {
+      document.removeEventListener("pointermove", dragging, true);
       setTips(null);
       document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("keyup", onKeyUp, true);

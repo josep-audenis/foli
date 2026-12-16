@@ -39,16 +39,19 @@ const geometry = (page: Page) =>
   }, LOGO);
 
 /** Drags the logo so that its left edge would land at `x`; `during` runs before the release. */
-async function dragLeftTo(page: Page, x: number, during?: () => Promise<void>) {
+async function dragLeftTo(page: Page, x: number, during?: () => Promise<void>, alt = false) {
   const box = await page.locator(LOGO).boundingBox();
   if (!box) throw new Error("not drawn");
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   await page.mouse.move(cx, cy);
   await page.mouse.down();
+  // Alt pressed once the drag has started, as Word allows.
+  if (alt) await page.keyboard.down("Alt");
   await page.mouse.move(cx + (x - box.x), cy + 15, { steps: 8 });
   await during?.();
   await page.mouse.up();
+  if (alt) await page.keyboard.up("Alt");
 }
 
 const near = (a: number, b: number, within = 1) => expect(Math.abs(a - b)).toBeLessThan(within);
@@ -69,14 +72,11 @@ test("a dragged picture snaps to the margin, a guide showing while it does", asy
 test("Alt drags without snapping; Use Alignment Guides off, no guides", async ({ page }) => {
   await open(page);
   const { margin } = await geometry(page);
-  await page.keyboard.down("Alt");
-  await dragLeftTo(page, margin + 3);
-  await page.keyboard.up("Alt");
+  await dragLeftTo(page, margin + 3, undefined, true);
   await expect.poll(async () => (await geometry(page)).left).toBeGreaterThan(margin + 2);
   near((await geometry(page)).left, margin + 3);
-  // Alt alone shows the ribbon's KeyTips: selected again.
-  await page.keyboard.press("Escape");
-  await page.locator(LOGO).click();
+  // Alt held through a drag shows no KeyTips: the next key is not the ribbon's.
+  await expect(page.locator(".foli-keytip")).toHaveCount(0);
   await page.getByRole("tab", { name: "Picture Format" }).click();
   await page.getByRole("button", { name: "Align" }).click();
   const item = page.getByRole("menuitemcheckbox", { name: "Use Alignment Guides" });
