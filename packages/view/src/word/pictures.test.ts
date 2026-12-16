@@ -184,7 +184,7 @@ describe("pictures in the editable view", () => {
     editor.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 2)));
     // Word's eight (44.1), one per compass point, on one frame.
     expect(
-      [...host.querySelectorAll("[data-foli-frame] > [data-foli-resize]")].map((h) =>
+      [...host.querySelectorAll("[data-foli-handles] > [data-foli-resize]")].map((h) =>
         h.getAttribute("data-foli-resize"),
       ),
     ).toEqual(["nw", "n", "ne", "e", "se", "s", "sw", "w"]);
