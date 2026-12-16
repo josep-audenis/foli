@@ -5,6 +5,7 @@
  * The corpus's picture report (07, its floating "Northwind logo") and its charts (14).
  */
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const CORPUS = new URL("../../../corpus/word/", import.meta.url);
@@ -216,3 +217,43 @@ test("a finger on a side handle stretches the picture, the page not scrolling", 
     await page.locator("[data-foli-resize=e]").evaluate((e) => getComputedStyle(e).touchAction),
   ).toBe("none");
 });
+
+const HANDLES = {
+  nw: [-1, -1],
+  n: [0, -1],
+  ne: [1, -1],
+  e: [1, 0],
+  se: [1, 1],
+  s: [0, 1],
+  sw: [-1, 1],
+  w: [-1, 0],
+} as const;
+
+for (const [file, name] of [
+  ["07-picture-report.docx", "Northwind logo"],
+  ["14-charts-smartart.docx", "Stacked column chart, floating"],
+  ["14-charts-smartart.docx", "Basic process: plan, build, ship"],
+] as const)
+  test(`each of the eight handles resizes "${name}" in one undo step`, async ({ page }) => {
+    await open(page, file);
+    const object = page.locator(`[alt="${name}"], [aria-label="${name}"]`).first();
+    await object.scrollIntoViewIfNeeded();
+    await object.click();
+    await expect(page.locator("[data-foli-resize]")).toHaveCount(8);
+    // The handles add no axe violation.
+    const axe = await new AxeBuilder({ page }).include("section.foli-page").analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    const before = await selected(page);
+    for (const [point, [x, y]] of Object.entries(HANDLES)) {
+      await drag(page, point, x * 12, y * 12);
+      await expect
+        .poll(async () => {
+          const now = await selected(page);
+          return [now.width > before.width || !x, now.height > before.height || !y];
+        })
+        .toEqual([true, true]);
+      await page.keyboard.press("Control+z");
+      await expect.poll(async () => (await selected(page)).width).toBe(before.width);
+      expect((await selected(page)).height).toBe(before.height);
+    }
+  });
