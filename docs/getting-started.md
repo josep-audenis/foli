@@ -130,7 +130,8 @@ images.revoke();
 - A resource with its own `data:` image URL or web URL shows without `resource`.
 - `exportDocx` with the same package writes the pictures back; `@folijs/pdf`'s `exportPdf`
   takes the images through its own `resources` option.
-- EMF, WMF and TIFF images are drawn as broken pictures: browsers cannot draw them.
+- EMF, WMF and TIFF images are drawn as broken pictures (`packageImages` gives them no URL:
+  browsers do not draw EMF or WMF, and most not TIFF).
 
 ## Reach the editor from outside
 

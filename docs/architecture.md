@@ -883,10 +883,11 @@ from the URL `imageSource` gives for its resource: the app's (`EditorViewOptions
 object URLs for a package's raster images and `data:` URLs for its SVGs, never same-origin
 `blob:` SVGs), else the resource's own image `data:` URL or web or `blob:` URL, fetched with no
 referrer (nothing else: a `javascript:` URL is no image); with none, or when its image fails to
-load or decode (its `error` event: `imageFailed` swaps the `img` for a `span` with its attributes,
+load or decode (its `error` event, caught by the image's listener and, for the clones headers,
+footers, notes and repeated rows are drawn from, by a capturing one on its document: `imageFailed` swaps the `img` for a `span` with its attributes,
 or empties a cropped picture's box), Word's broken picture (44.5, `[data-foli-broken]`): a box of
 its size with its alt text as its label (`role="img"`), an outline, and an icon and "This image
-cannot be displayed" (in the page's language, of the six) in an open shadow root, so they are
+cannot be displayed" (in the page's language, of the six) in an open, clonable shadow root, so they are
 not the paragraph's text nor the view's to read back (its mutation filter skips the swap); a
 console warning once per resource key. `exportPdf`'s renderer dispatches the same `error` on an
 image still loading after its wait, so the PDF prints the same box. Its display, vertical alignment and maximum sizes are set

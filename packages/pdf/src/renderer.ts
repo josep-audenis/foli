@@ -84,6 +84,8 @@ async function render({
   lang = navigator.language || "en",
 }: RenderInput): Promise<Rendered> {
   const doc = window.document;
+  // The broken picture's words (44.5) in the export's language.
+  if (!doc.documentElement.lang) doc.documentElement.lang = lang;
   const style = doc.createElement("style");
   style.textContent = `html,body{margin:0;background:#fff}${styles}`;
   doc.head.append(style);

@@ -109,6 +109,7 @@ const BROKEN_TEXT: Record<string, string> = {
   fr: "Impossible d'afficher cette image",
   it: "Impossibile visualizzare l'immagine",
   pt: "Não é possível apresentar esta imagem",
+  "pt-br": "Não é possível exibir esta imagem",
 };
 
 /**
@@ -117,7 +118,7 @@ const BROKEN_TEXT: Record<string, string> = {
  */
 export const BROKEN_ATTR = "data-foli-broken";
 
-/** The resources already warned of: once each. */
+/** The images already warned of (a resource key with its URL): once each. */
 const warned = new Set<string>();
 
 /**
@@ -125,16 +126,25 @@ const warned = new Set<string>();
  * an outline, a small icon and "This image cannot be displayed" in the page's language, named
  * for screen readers by `alt`; warns once per resource in the console.
  */
-function drawBroken(element: HTMLElement, alt: string, key: string, why: string): void {
+function drawBroken(element: HTMLElement, alt: string, key: string, url = ""): void {
   const doc = element.ownerDocument;
-  if (!warned.has(key)) {
-    warned.add(key);
-    console.warn(`Foli: the image of picture resource "${key}" cannot be displayed (${why}).`);
+  if (!warned.has(`${key} ${url}`)) {
+    warned.add(`${key} ${url}`);
+    console.warn(
+      `Foli: the image of picture resource "${key}" cannot be displayed (${url ? "it did not load" : "no image is known for it"}).`,
+    );
   }
   // shortcut: the page's language (`<html lang>`, else the browser's), not an app's own locale;
   // a locale option on the view when an app asks.
-  const lang = doc.documentElement.lang || doc.defaultView?.navigator.language || "en";
-  const text = BROKEN_TEXT[lang.slice(0, 2).toLowerCase()] ?? "This image cannot be displayed";
+  const lang = (
+    doc.documentElement.lang ||
+    doc.defaultView?.navigator.language ||
+    "en"
+  ).toLowerCase();
+  const text =
+    BROKEN_TEXT[lang.slice(0, 5)] ??
+    BROKEN_TEXT[lang.slice(0, 2)] ??
+    "This image cannot be displayed";
   element.setAttribute(BROKEN_ATTR, "");
   element.setAttribute("role", "img");
   if (alt) element.setAttribute("aria-label", alt);
@@ -169,33 +179,67 @@ function drawBroken(element: HTMLElement, alt: string, key: string, why: string)
   const words = doc.createElement("span");
   words.setAttribute("aria-hidden", "true");
   words.textContent = text;
-  // In its shadow: not the paragraph's text, not selectable, not the view's to read back.
-  (element.shadowRoot ?? element.attachShadow({ mode: "open" })).replaceChildren(icon, words);
+  // In its shadow: not the paragraph's text, not selectable, not the view's to read back;
+  // clonable, as headers, footers, notes and repeated rows are drawn from clones.
+  const init = { mode: "open", clonable: true } as ShadowRootInit;
+  (element.shadowRoot ?? element.attachShadow(init)).replaceChildren(icon, words);
 }
 
 /**
  * Swaps a picture's image that failed to load (an address that fails, a format the browser
  * cannot draw) for the broken picture's box: the image itself when it is the picture's element,
- * else (cropped) its box emptied. Also called by `exportPdf` for an image still loading.
+ * else (cropped) its box emptied. Its resource key and alt text are read from the image.
  * @internal
  */
-export function imageFailed(img: HTMLImageElement, key: string, alt: string): void {
-  if (!img.isConnected && !img.parentElement) return;
-  img.setAttribute(BROKEN_ATTR, "");
+export function imageFailed(img: HTMLImageElement): void {
+  if (!img.parentElement) return;
   const own = img.hasAttribute(PICTURE_ATTR);
+  const key = img.getAttribute(own ? PICTURE_ATTR : PICTURE_IMAGE_ATTR) ?? "";
+  const url = img.getAttribute("src") || "(none)";
+  img.setAttribute(BROKEN_ATTR, "");
   if (!own) {
-    const box = img.parentElement as HTMLElement;
+    const box = img.parentElement;
     img.remove();
-    drawBroken(box, alt, key, "it did not load");
+    drawBroken(box, img.alt, key, url);
     return;
   }
   const box = img.ownerDocument.createElement("span");
   for (const { name, value } of img.attributes)
     if (!["src", "alt", "draggable", "referrerpolicy", BROKEN_ATTR].includes(name))
       box.setAttribute(name, value);
-  box.style.display = "inline-block";
-  drawBroken(box, alt, key, "it did not load");
+  // In a line it becomes a box (a float's `block` stays).
+  if (box.style.display === "inline") box.style.display = "inline-block";
+  drawBroken(box, img.alt, key, url);
   img.replaceWith(box);
+}
+
+/** The documents listening for pictures' images that fail. */
+const listening = new WeakSet<Document>();
+
+/**
+ * A picture's image that fails becomes the broken picture: its own listener, and one on its
+ * document for the clones a header, footer, note or repeated row is drawn from (a listener is
+ * not cloned; `error` does not bubble, so the document's captures it).
+ * shortcut: a clone in a shadow root has only its own (none): an editor in a shadow root shows
+ * a failed header picture as the browser's broken image; a listener on the root if asked.
+ */
+function listenForFailures(img: HTMLImageElement): void {
+  img.addEventListener("error", () => imageFailed(img), { once: true });
+  const doc = img.ownerDocument;
+  if (listening.has(doc)) return;
+  listening.add(doc);
+  doc.addEventListener(
+    "error",
+    (event) => {
+      const target = event.target;
+      if (
+        target instanceof HTMLImageElement &&
+        (target.hasAttribute(PICTURE_ATTR) || target.hasAttribute(PICTURE_IMAGE_ATTR))
+      )
+        imageFailed(target);
+    },
+    true,
+  );
 }
 
 /**
@@ -237,7 +281,7 @@ export function pictureElement(
     img.draggable = false;
     img.referrerPolicy = "no-referrer";
     img.setAttribute(PICTURE_IMAGE_ATTR, key);
-    img.addEventListener("error", () => imageFailed(img, key, alt), { once: true });
+    listenForFailures(img);
     const across = 100_000 - crop.left - crop.right;
     const down = 100_000 - crop.top - crop.bottom;
     Object.assign(img.style, {
@@ -258,11 +302,11 @@ export function pictureElement(
     img.draggable = false;
     // A web URL in a document is fetched as it is shown: no referrer to go with it.
     img.referrerPolicy = "no-referrer";
-    img.addEventListener("error", () => imageFailed(img, key, alt), { once: true });
+    listenForFailures(img);
     element = img;
   } else {
     element = doc.createElement("span");
-    drawBroken(element, alt, key, "no image is known for it");
+    drawBroken(element, alt, key);
   }
   element.setAttribute(PICTURE_ATTR, key);
   if (!own && !decorative) element.dataset.foliNoAlt = "";

@@ -151,6 +151,36 @@ describe("a picture's element", () => {
     warn.mockRestore();
   });
 
+  it("swaps a clone's failed image too (a header's); a float stays a block (44.5)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const original = pictureElement(
+      picture({ alt: "Letterhead", resource: "head" }).attrs ?? {},
+      document,
+      () => "https://x.test/head.png",
+    );
+    // A header is drawn from a clone: no listener of its own.
+    const header = document.createElement("span");
+    header.append(original.cloneNode(true));
+    document.body.append(header);
+    header.firstElementChild?.dispatchEvent(new Event("error"));
+    const box = header.firstElementChild as HTMLElement;
+    expect(box.hasAttribute(BROKEN_ATTR)).toBe(true);
+    expect(box.getAttribute("aria-label")).toBe("Letterhead");
+    // A float's box (`floatElements`: a block) stays a block.
+    const float = pictureElement(
+      picture({ resource: "float" }).attrs ?? {},
+      document,
+      () => "https://x.test/float.png",
+    );
+    float.style.display = "block";
+    const holder = document.createElement("span");
+    holder.append(float);
+    float.dispatchEvent(new Event("error"));
+    expect((holder.firstElementChild as HTMLElement).style.display).toBe("block");
+    header.remove();
+    warn.mockRestore();
+  });
+
   it("uses only image data: URLs and web or blob URLs of its own", () => {
     expect(ownImageUrl({ contentType: "image/png", data: DOT })).toBe(DOT);
     expect(ownImageUrl({ contentType: "image/png", url: "https://x.test/a.png" })).toBe(

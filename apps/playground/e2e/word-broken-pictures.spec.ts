@@ -77,6 +77,10 @@ test("a picture that cannot be shown is Word's broken picture, warned of once", 
     },
     { key: "none", name: "Team photo", words: "✕This image cannot be displayed", size: [96, 48] },
   ]);
+  // A clone (a header, a note, a repeated row is drawn from one) keeps its icon and words.
+  expect(
+    await broken.first().evaluate((e) => (e.cloneNode(true) as Element).shadowRoot?.textContent),
+  ).toBe("✕This image cannot be displayed");
   // Named by its alt text for screen readers.
   await expect(editor(page).getByRole("img", { name: "Sales chart" })).toBeVisible();
   // Not the paragraph's text, and the document unchanged.
