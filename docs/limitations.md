@@ -339,8 +339,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   - Word's Lock Anchor is not read or kept: a dragged float always takes the paragraph it is
     dropped on as its anchor. A float placed from a character, moved to another paragraph, is
     placed from the column (its first column on a page with several). Dropped on a paragraph that
-    runs onto another page, or while tracking changes, only its offsets change.
-  - A float with offsets resizes from 8 px to 2112 px (22 in) a side. A turned object's resize
+    runs onto another page, only its offsets change. While tracking changes a float is not moved
+    or resized (Word would record a formatting change Foli does not write).
+  - An object resizes from 8 px to 2112 px (22 in) a side. A turned object's resize
     and a resize with Alt or Ctrl show no guides. Guides come from the page's margins and center,
     the paragraph nearest the object (not one in a table or a text box) and the other floats; an
     in-line drag has none.

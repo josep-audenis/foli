@@ -904,7 +904,9 @@ span outlined and given eight resize handles (44.1: `[data-foli-resize=nw]`…`[
 not read back as input).
 
 Phase 44's gestures (the view's `pictureMouseDown`, mouse and touch alike: a touch on a selected
-object is taken by `onPointerDown`, its emulated mouse events then skipped). A handle (44.1):
+object is taken by `onPointerDown`, its emulated mouse events then skipped; a tap's emulated
+mousedown on an unselected one selects it but starts no gesture, and a move with the button
+up ends one). A handle (44.1):
 `resizedTo` works in the object's own turned axes, the dragged side moving and the other
 staying (Ctrl: about the center; a corner keeps a picture's ratio, any object's with Shift),
 previewed with a `translate` and applied by core's `resizeObject` (size and the box's corner in
@@ -915,15 +917,14 @@ there (placed from that paragraph, or from the page where it was). Guides (44.3,
 `guideLines` collects the page's margins and center, its top-level paragraphs' boxes and the
 other floats' edges and centers when a gesture starts; `linesNear` adds the paragraph nearest
 the object; `snapTo` snaps an edge or center within 6 px, drawn as `[data-foli-guide]` lines;
-Alt, a turned object or the editor switch (`alignmentGuidesShown`) turns them off. An in-line
+Alt, Ctrl's resize about the center, a turned object's resize, or the editor switch
+(`alignmentGuidesShown`) turns them off. An in-line
 object (44.4) is `startInlineDrag`'s: past 4 px a fixed `[data-foli-drop-caret]` follows
 `posAtPoint`, and the release runs core's `moveInlineObject` (Ctrl, Alt on Mac: a copy; while
 tracking, Word's `w:moveFrom`/`w:moveTo` through `trackedMove`). Each gesture is one undo step;
-Escape, the window losing focus or `pointercancel` cancel it, and `destroy()` ends it. Dragging the handle resizes the picture live, keeping its aspect
-ratio (the larger of the two moves), from 8 px to the text's width; the release sets its size
-(`setPictureSize`, refused while tracking: the picture goes back), a press without a move
-changes nothing, and Escape, the window losing the focus or a document change cancel. In
-read-only mode the selected picture has no handle. Image files pasted alone (no text, no Foli
+Escape, the window losing focus or `pointercancel` cancel it, and `destroy()` ends it. A resize is live, from 8 px to 2112 px a side (past the text's width);
+refused while tracking, the object goes back; a press without a move changes nothing, and a
+document change also cancels. In read-only mode the selected picture has no handle. Image files pasted alone (no text, no Foli
 JSON) or dropped go to the app's `upload` hook (none, nothing happens; a file drop never opens
 the file in the page), then in as pictures (`insertFiles`): each measured first from a local
 object URL (one the browser cannot show is not uploaded), then uploaded (a failure is reported

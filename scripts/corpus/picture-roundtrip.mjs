@@ -11,8 +11,8 @@
 // `wp:anchor`), and a new picture from a data: URL, inline, at the start of the first paragraph).
 // And a third (<name>-gestures.docx) through Phase 44's commands, as its gestures run them: the
 // first floating picture with offsets widened 20 pt from its left handle (`resizeObject`), then
-// dragged 10 pt right and down onto the first paragraph (`moveObject` with an anchor: placed
-// from that paragraph), and the first inline picture dragged to the first paragraph's start
+// dragged 10 pt right onto the first paragraph (`moveObject` with an anchor: placed from that
+// paragraph, its top 30 px below the paragraph's), and the first inline picture dragged to the first paragraph's start
 // (`moveInlineObject`).
 // `check` reads what Word made of them: each opened, the unchanged one with as many pages as
 // Word gives the original and its pictures where Word has them (corpus/reference/word), the

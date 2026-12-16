@@ -198,9 +198,7 @@ test("a chart's bottom handle makes it taller, its width kept", async ({ page })
   near(after.height, before.height + 25 * EMU, 3 * EMU);
 });
 
-test("a finger on a side handle stretches the picture, the page not scrolling", async ({
-  page,
-}) => {
+test("a finger on a side handle stretches the picture, which takes the touch", async ({ page }) => {
   await selectLogo(page);
   const before = await selected(page);
   const box = await page.locator("[data-foli-resize=e]").boundingBox();
@@ -254,6 +252,10 @@ for (const [file, name] of [
         .toEqual([true, true]);
       await page.keyboard.press("Control+z");
       await expect.poll(async () => (await selected(page)).width).toBe(before.width);
-      expect((await selected(page)).height).toBe(before.height);
+      const undone = await selected(page);
+      expect(undone.height).toBe(before.height);
+      // One step: its place back too (a left or top handle moves the box).
+      near(undone.left, before.left);
+      near(undone.top, before.top);
     }
   });

@@ -5352,11 +5352,13 @@ export class EditorView {
       | "bottom"
       | null
       | undefined;
+    // The mouse events a touch's tap brings after its finger lifted are no press to drag.
+    const emulated = !(event instanceof PointerEvent) && event.timeStamp - this.touched < 1000;
     // A shape (34.4): a press on it moves it (floating), on its handles turns or adjusts it.
     if (img?.hasAttribute(SHAPE_ATTR) && this.editable && !target?.closest("[data-foli-resize]")) {
       const adjusting = target?.closest("[data-foli-adjust]");
       const kind = target?.closest("[data-foli-rotate]") ? "rotate" : adjusting ? "adjust" : "move";
-      if (kind !== "move" || this.state.doc.nodeAt(pos)?.attrs.float)
+      if (!emulated && (kind !== "move" || this.state.doc.nodeAt(pos)?.attrs.float))
         this.startShapeGesture(
           kind,
           pos,
@@ -5376,7 +5378,7 @@ export class EditorView {
       (img.hasAttribute(PICTURE_ATTR) || img.hasAttribute(GRAPHIC_ATTR)) &&
       this.state.doc.nodeAt(pos)?.attrs.float
     ) {
-      this.startShapeGesture("move", pos, img, event, 0);
+      if (!emulated) this.startShapeGesture("move", pos, img, event, 0);
       return true;
     }
     // An in-line picture or graphic (44.4): a drag puts it in the text where it is let go.
@@ -5390,8 +5392,6 @@ export class EditorView {
       (img.hasAttribute(PICTURE_ATTR) || img.hasAttribute(GRAPHIC_ATTR)) &&
       !this.state.doc.nodeAt(pos)?.attrs.float
     ) {
-      // The mouse events a touch's tap brings after its finger lifted are no press to drag.
-      const emulated = !(event instanceof PointerEvent) && event.timeStamp - this.touched < 1000;
       if (!emulated) this.startInlineDrag(pos, img, event);
       return true;
     }
@@ -5778,6 +5778,11 @@ export class EditorView {
   private onShapeMove = (event: PointerEvent): void => {
     const g = this.shapeGesture;
     if (!g || !event.isPrimary) return;
+    // Its press already let go (a release outside the window): no gesture goes on.
+    if ((event.buttons & 1) === 0) {
+      this.onShapeCancel();
+      return;
+    }
     event.preventDefault();
     const dx = event.clientX - g.x;
     const dy = event.clientY - g.y;
