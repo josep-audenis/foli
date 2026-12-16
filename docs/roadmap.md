@@ -55,6 +55,9 @@ place that says what is in progress; check it before starting work.
 | 41 Extension gallery          | Dropped                  | —      | Dropped 2026-12-14 by the owner, nothing built                                                                                                                                                                       |
 | 42 Gaps of 29–40              | ✅ Done                  | —      | 42.1–42.15, 42.17, 42.18 merged (#399–#413, #415, #418, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                  |
 | 43 Agent and MCP parity       | ✅ Done                  | —      | 43.1–43.8 merged (#414, #416, #417, #419–#422, #424, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                     |
+| 44 Pictures like Word         | Ready                    | —      | Planned 2026-12-16 from issues #443 and #445 and the owner's own editing                                                                                                                                             |
+| 45 Chart data edited          | Ready                    | —      | Planned 2026-12-16 from issue #445                                                                                                                                                                                   |
+| 46 Images kept with the doc   | Ready                    | —      | Planned 2026-12-16 from issue #445                                                                                                                                                                                   |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
@@ -4244,6 +4247,9 @@ builds on Phase 29's ribbon, status bar, menus or zoom, merged and waiting for t
 | 41    | Extension gallery (dropped)        | —    | —             |
 | 42    | Word parity: the gaps of 29–40     | L    | 29–40         |
 | 43    | Agent and MCP parity with the UI   | L    | 42            |
+| 44    | Pictures like Word                 | M    | 34, 40        |
+| 45    | Chart data edited                  | L    | 40, 43        |
+| 46    | Images kept with the document      | M    | —             |
 
 ## Phase 30 — Font, Paragraph and Layout dialogs · M → next minor
 
@@ -6142,6 +6148,148 @@ Phase 42's release paragraph (one run for both). Released as `@folijs/agent` 0.5
 Not done: `object` `math`, objects in headers and footers, arrows and Shape Styles presets,
 a picture content control, the tracked forms of what Word records as `w:tblGridChange` and
 `w:customXmlInsRange` (all in limitations.md); a fresh model has not yet run every tool.
+
+## Phase 44 — Pictures like Word · M → next minor
+
+A picture, chart or SmartArt graphic is resized and moved with the mouse as in Word: eight
+handles, a drag that moves it, guides that line it up, an inline picture dragged into the text.
+
+**Starts from:** a selected object has one handle, at its bottom-right corner (10.8d); a picture
+always keeps its ratio and is no wider than the page's text, while text boxes, shapes and
+graphics resize freely (Shift keeps the ratio). Only a shape is moved by dragging (34.4,
+`startShapeGesture`); a floating picture or graphic moves only by the arrow keys (`moveObject`),
+Position and Align; an inline picture cannot be dragged at all (the press is taken to select it).
+A picture whose image does not load shows an empty dashed box and says nothing (#445). Core has
+the commands: `setObjectSize`, `moveObject`, `setObjectPosition`, `alignObject`.
+
+### Tasks
+
+- [ ] 44.1 Eight handles. A selected picture, chart, SmartArt graphic, text box or shape has
+  Word's eight: a corner keeps a picture's ratio (Shift keeps any object's), a side stretches
+  one dimension; Ctrl resizes about the center, as Word's. The handle being dragged is the one
+  that moves, the opposite edge stays (a left or top handle moves the object's position with its
+  size). A picture may grow past the text's width, to Word's 22 inches as a text box does.
+  Touch-sized handles as the corner's now; rotated objects resize along their own axes.
+- [ ] 44.2 Drag to move a floating picture or graphic, as a shape moves now (34.4's gesture,
+  shared): the object follows the pointer, the release writes its position relative to what it
+  was positioned from (`objectPlacement`), and its anchor goes to the paragraph nearest its new
+  top, as Word's does unless the anchor is locked; Escape cancels, a press without a move only
+  selects. One undo step.
+- [ ] 44.3 Alignment guides while dragging or resizing: lines at the page's margins and center
+  and at the edges of the paragraphs and other floating objects near the pointer, the object
+  snapping to one within a few pixels, as Word's Alignment Guides (on by default; Align's "Use
+  Alignment Guides" turns them off, kept as an editor option, not in the file). Alt drags
+  without snapping. Ctrl with an arrow key moves a selected float by one pixel, as Word's.
+- [ ] 44.4 Drag an inline picture or graphic into the text: a caret shows where it will go, the
+  release moves it there (a tracked move when tracking changes, as Word records it), Ctrl
+  copies it. A drag out of a table cell or into a header follows the rules paste has.
+- [ ] 44.5 A picture whose image cannot be shown (no resource, an address that fails, a format
+  the browser cannot draw) is drawn as Word's broken picture: its box at its size with a small
+  icon and "This image cannot be displayed" (in the six languages), named for screen readers by
+  its alt text; the view warns once per resource in the console, and `exportPdf` draws the same
+  box. The integration guide says how an app hands imported images to the editor (#445).
+- [ ] 44.6 Close: e2e for every gesture in the three engines (mouse and touch), a Word round
+  trip (pictures resized by a side handle and moved by dragging open in Word 16 at the same size
+  and place, `word-reference.ps1`), docs (limitations.md's Pictures, architecture.md),
+  changesets.
+
+### Acceptance
+
+- In the playground a picture, chart and SmartArt graphic resize from each of the eight handles
+  and move by dragging, with guides, and an inline picture drags into the text, in Chromium,
+  Firefox and WebKit; each gesture is one undo step, and Escape cancels it.
+- Exported, the changed pictures open in Word 16 where Foli showed them (within 1 pt) and at
+  their size; nothing else in the file changes.
+- A picture without its image shows the broken-picture box, not an empty one.
+- `pnpm check` green; axe finds no new violation; every gesture keeps its keyboard way (Size,
+  Position and Align in the Format tab).
+
+**Not in this phase:** editing a chart's data and text (Phase 45); keeping a document's images
+with it for collaboration and saving (Phase 46); the release notes of 1.12 (a docs fix).
+
+## Phase 45 — Chart data edited · L → next minor, agent and mcp minors
+
+A chart's numbers, names and title are edited in Foli as in Word's Edit Data, and Word opens the
+result with the same data in its chart and in the workbook behind it.
+
+**Starts from:** Phase 40 draws seven chart kinds from the values Word cached in the chart part
+(`c:numCache`, `c:strCache`) and writes the part back byte for byte; nothing edits it (#445).
+Behind a Word chart is an embedded workbook (`c:externalData`, an `.xlsx` part) that Word's Edit
+Data opens: changing the cache alone would show the new values until someone edits the data in
+Word, which reads the workbook again.
+
+### Tasks
+
+- [ ] 45.1 Decisions (an ADR): the chart's data in the model (categories, series with their
+  names and values, number format, the title), read from the cache and the cells its formulas
+  name; what is written back (the cache, the formulas' ranges grown or shrunk, the workbook's
+  cells) by Foli's own code, the embedded `.xlsx` edited in place (its other sheets, styles and
+  cells kept; no spreadsheet dependency, or one with its license and size checked); which charts
+  stay read-only (a linked external workbook, no workbook, formulas over several ranges,
+  `cx:chart`), said in the UI and to the agent; whether an edit is tracked (Word does not record
+  one: untracked, refused by default to the agent as ADR-0024's other untracked edits).
+- [ ] 45.2 Core: `chartData(node)` and `setChartData(pos, data)`, `setChartTitle(pos, title)`
+  (the title Word shows, or none), on `graphic`; values checked within Phase 40's budgets;
+  undo one step; the drawing redrawn from the new data.
+- [ ] 45.3 `@folijs/docx`: an edited chart's part written with its new cache and ranges, its
+  workbook's cells written, everything else in both parts as read; a copy's parts too.
+  Round trip in Word 16: the chart shows the new values, Edit Data opens them, nothing is
+  reported damaged (`graphic-roundtrip.mjs`).
+- [ ] 45.4 UI: a Chart Design contextual tab with Edit Data (a dialog: a grid of categories by
+  series, rows and columns added and removed, pasted from a spreadsheet as tab-separated text,
+  keyboard-usable as a table) and the title; a read-only chart says why. Strings in the six
+  languages.
+- [ ] 45.5 Agent and MCP: `read` lists a chart's data under its handle; `object` with
+  `chart` sets data and title; the parity table (ADR-0024) gets its rows.
+- [ ] 45.6 Close: e2e (Edit Data in three engines), the corpus's charts edited and opened in
+  Word, docs (limitations.md, architecture.md, the agent's), changesets.
+
+### Acceptance
+
+- Each of the corpus's eight drawn charts (`14-charts-smartart.docx`) has a value, a category, a
+  series and its title changed in the playground; exported, Word 16 shows them in the chart and
+  in Edit Data, and opens the file without repair.
+- The same edits through the MCP server give the same file.
+- `pnpm check` green; axe finds nothing in the dialog and the tab.
+
+**Not in this phase:** inserting a new chart, changing a chart's kind or style, axis titles and
+the other parts Phase 40 does not draw, SmartArt's text.
+
+## Phase 46 — Images kept with the document · M → next minor, collab patch
+
+An imported document's pictures stay with it: after a reload, for everyone in a collaborative
+session, and on export, without the app writing its own image plumbing (#445).
+
+**Starts from:** a `.docx`'s images stay in its package; each resource names its `part`, and the
+importing browser shows them from object URLs (`packageImages`), so they exist in that tab only.
+A resource may carry a `url` (the app's upload) or, opted in, `data`, and those travel with the
+envelope; nothing fills them for an imported document. Whether `@folijs/collab` sends a
+resource a client adds (an inserted picture) to the others is not tested.
+
+### Tasks
+
+- [ ] 46.1 `embedImages(envelope, pkg, options)` in `@folijs/docx`: each resource without `url`
+  or `data` gets its part's bytes as a `data:` URL of its checked type, within a budget per image
+  and per document (over budget: left as it was and reported, the app's resolver still used).
+- [ ] 46.2 `uploadImages(envelope, pkg, upload)`: the app's `upload(bytes, contentType)` returns a
+  URL written into each resource's `url` (the way for large documents and collaboration);
+  failures reported, nothing half-written. `exportDocx` writes a picture whose package part is
+  gone from its `data` or `url` (fetched as the view fetches it), never dropping it silently.
+- [ ] 46.3 Collaboration: a resource added in a session (an inserted or pasted picture) reaches
+  the other clients and the authority with its step; the authority checks it as the envelope's
+  resources are checked, with the budget of 46.1; a client that joins gets the resources with
+  the document. Tested with two clients and an imported document.
+- [ ] 46.4 Close: the integration guide's "Images" (import, save, reload, collaboration, which
+  helper when), the playground using `embedImages` for small files, docs (architecture.md,
+  limitations.md, collab's README), changesets.
+
+### Acceptance
+
+- A `.docx` with pictures imported in the playground shows them after a reload and to a second
+  collaborator, and exports with every picture.
+- A document over the budget is reported, not truncated, and its pictures still show in the
+  importing tab.
+- `pnpm check` green.
 
 ## After 1.0
 
