@@ -5,6 +5,7 @@ import { undo } from "./history.js";
 import {
   alignObject,
   croppingAt,
+  moveObject,
   objectMovesWithText,
   objectPosition,
   objectWrap,
@@ -275,5 +276,61 @@ describe("resizeObject (44.1)", () => {
     expect(editor.run(resizeObject(2, 300, 200, Number.NaN, 0))).toBe(false);
     editor.run(setTrackChanges(true));
     expect(editor.run(resizeObject(2, 300, 200, 10, 0))).toBe(false);
+  });
+});
+
+describe("moveObject with an anchor (44.2)", () => {
+  /** "ab" holding a floating picture at 2, then "cd" (its start at 6). */
+  function floating(): Editor {
+    const editor = pictured();
+    editor.run(setObjectWrap(2, "square", placement));
+    const { tr } = editor.state;
+    editor.dispatch(
+      tr.insert(
+        tr.doc.content.size,
+        editor.state.schema.nodes.paragraph.create(null, editor.state.schema.text("cd")),
+      ),
+    );
+    editor.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 2)));
+    return editor;
+  }
+
+  it("moves the object to the start of the paragraph at its new top, placed from it", () => {
+    const editor = floating();
+    const anchor = { pos: 7, paragraphTop: 300, top: 320 };
+    expect(editor.run(moveObject(2, 9525, 95_250, placement, anchor))).toBe(true);
+    const { doc } = editor.state;
+    expect(doc.child(0).textContent).toBe("ab");
+    expect(doc.child(1).firstChild?.type.name).toBe("picture");
+    expect(selectedObject(editor.state)?.pos).toBe(5);
+    expect(float(editor)).toMatchObject({
+      horizontal: { relativeTo: "column", offset: 952_500 + 9525 },
+      vertical: { relativeTo: "paragraph", offset: 20 * 9525 },
+    });
+    editor.run(undo);
+    expect(editor.state.doc.child(0).childCount).toBe(3);
+  });
+
+  it("in its own paragraph only moves; from the page, placed on the page it lands on", () => {
+    const editor = floating();
+    expect(editor.run(moveObject(2, 0, 9525, placement, { pos: 1, paragraphTop: 0, top: 5 }))).toBe(
+      true,
+    );
+    expect(float(editor)).toMatchObject({
+      vertical: { relativeTo: "paragraph", offset: 476_250 + 9525 },
+    });
+    editor.run(setObjectPosition(2, "topLeft"));
+    expect(
+      editor.run(moveObject(2, 0, 9525, placement, { pos: 7, paragraphTop: 300, top: 400 })),
+    ).toBe(true);
+    expect(float(editor)).toMatchObject({ vertical: { relativeTo: "page", offset: 400 * 9525 } });
+  });
+
+  it("not while tracking", () => {
+    const editor = floating();
+    editor.run(setTrackChanges(true));
+    expect(editor.run(moveObject(2, 0, 9525, placement, { pos: 7, paragraphTop: 0, top: 5 }))).toBe(
+      false,
+    );
   });
 });

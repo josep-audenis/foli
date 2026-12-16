@@ -516,22 +516,68 @@ export function alignObject(pos: number, align: ObjectAlign): Command {
 export const NUDGE = { step: 73_152, fine: EMU_PER_PX } as const;
 
 /**
+ * Where a dragged object is let go (44.2): the paragraph nearest its new top, which becomes its
+ * anchor, and that paragraph's top and the object's new top, in CSS px from the top of the page
+ * they are on.
+ */
+export interface ObjectAnchor {
+  /** A position in the paragraph (its start is where the object goes). */
+  pos: number;
+  paragraphTop: number;
+  top: number;
+}
+
+/**
  * Moves the floating object at `pos` by `dx`, `dy` EMU (34.4: a drag or an arrow key), one undo
  * step. An axis with an offset gets it moved; one aligned (centered, at the margin…) is given
- * the offset `placement` says it is drawn at, from its column or its paragraph, then moved. In
- * line, or while tracking: nothing.
+ * the offset `placement` says it is drawn at, from its column or its paragraph, then moved. With
+ * `anchor` (a drag, 44.2) the object goes to the start of that paragraph, as Word moves an
+ * anchor: placed from the paragraph or line, it is then placed from its new paragraph; from the
+ * page or the margin, from the page it lands on. In line, or while tracking: nothing.
  */
 export function moveObject(
   pos: number,
   dx: number,
   dy: number,
   placement?: ObjectPlacement,
+  anchor?: ObjectAnchor,
 ): Command {
   return (state, dispatch) => {
     const node = objectAt(state, pos);
     if (!node?.attrs.float || (!dx && !dy) || !Number.isFinite(dx) || !Number.isFinite(dy))
       return false;
-    return setFloat(pos, (n) => movedFloat(n, dx, dy, placement))(state, dispatch);
+    const $pos = state.doc.resolve(pos);
+    const $to =
+      anchor && anchor.pos >= 0 && anchor.pos <= state.doc.content.size
+        ? state.doc.resolve(anchor.pos)
+        : null;
+    // The same paragraph, or no paragraph to go to: only its offsets change.
+    if (!$to?.parent.inlineContent || $to.start() === $pos.start() || !anchor)
+      return setFloat(pos, (n) => movedFloat(n, dx, dy, placement))(state, dispatch);
+    if (trackState(state)?.on === true || !Number.isFinite(anchor.top + anchor.paragraphTop))
+      return false;
+    const float = movedFloat(node, dx, 0, placement);
+    const vertical = float.vertical as ObjectAxis;
+    const fromText = vertical.relativeTo === "paragraph" || vertical.relativeTo === "line";
+    const attrs = {
+      ...node.attrs,
+      float: {
+        ...float,
+        vertical: fromText
+          ? { relativeTo: "paragraph", offset: emu(anchor.top - anchor.paragraphTop) }
+          : { relativeTo: "page", offset: emu(anchor.top) },
+      },
+    };
+    const target = $to.start();
+    // Not into a paragraph that cannot hold it.
+    if (!$to.parent.type.contentMatch.matchType(node.type)) return false;
+    return attempt(state, dispatch, (tr) => {
+      tr.setMeta(closeHistory, true);
+      tr.delete(pos, pos + 1);
+      const at = tr.mapping.map(target);
+      tr.insert(at, node.type.create(attrs, null, node.marks));
+      tr.setSelection(NodeSelection.create(tr.doc, at));
+    });
   };
 }
 
