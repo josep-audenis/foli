@@ -56,6 +56,32 @@ async function dragToTitle(
   await expect(page.locator("[data-foli-drop-caret]")).toHaveCount(0);
 }
 
+/** A finger pressing at (`x`, `y`) on `target` and moving to (`toX`, `toY`) (pointer events). */
+const finger = (page: Page, target: string, x: number, y: number, toX: number, toY: number) =>
+  page.evaluate(
+    ({ target, x, y, toX, toY }) => {
+      const at = (cx: number, cy: number, buttons = 1) => ({
+        bubbles: true,
+        cancelable: true,
+        pointerType: "touch",
+        isPrimary: true,
+        pointerId: 7,
+        clientX: cx,
+        clientY: cy,
+        button: 0,
+        buttons,
+      });
+      const element = document.querySelector(target) as Element;
+      element.dispatchEvent(new PointerEvent("pointerdown", at(x, y)));
+      for (let i = 1; i <= 8; i++)
+        document.dispatchEvent(
+          new PointerEvent("pointermove", at(x + ((toX - x) * i) / 8, y + ((toY - y) * i) / 8)),
+        );
+      document.dispatchEvent(new PointerEvent("pointerup", at(toX, toY, 0)));
+    },
+    { target, x, y, toX, toY },
+  );
+
 const ALT = "Bar chart of monthly readings rising from 120 to 240";
 
 test("an in-line picture dragged into the text moves there, selected; one undo step", async ({
@@ -122,4 +148,25 @@ test("an in-line chart drags into the text", async ({ page }) => {
   await dragToTitle(page, chart);
   await expect.poll(async () => (await placesOf(page, alt))[0]?.text).not.toBe(before[0]?.text);
   expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+});
+
+test("a finger drags a selected in-line picture into the text", async ({ page }) => {
+  await open(page, "07-picture-report.docx");
+  await page.locator(PICTURE).click();
+  await expect(page.locator("[data-foli-picture-selected]")).toHaveCount(1);
+  const box = await page.locator(PICTURE).boundingBox();
+  const title = await page.locator("section.foli-page > p").first().boundingBox();
+  if (!box || !title) throw new Error("not drawn");
+  await finger(
+    page,
+    PICTURE,
+    box.x + box.width / 2,
+    box.y + box.height / 2,
+    title.x + 2,
+    title.y + title.height / 2,
+  );
+  await expect
+    .poll(async () => (await placesOf(page, ALT)).map((p) => p.text))
+    .toEqual(["Site inspection repo"]);
+  await expect(page.locator("[data-foli-drop-caret]")).toHaveCount(0);
 });

@@ -5,6 +5,7 @@
  * The corpus's picture report (07, its floating "Northwind logo") and its charts (14).
  */
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const CORPUS = new URL("../../../corpus/word/", import.meta.url);
@@ -60,6 +61,32 @@ async function drag(
   if (options.escape) await page.keyboard.press("Escape");
   await page.mouse.up();
 }
+
+/** A finger pressing at (`x`, `y`) on `target` and moving to (`toX`, `toY`) (pointer events). */
+const finger = (page: Page, target: string, x: number, y: number, toX: number, toY: number) =>
+  page.evaluate(
+    ({ target, x, y, toX, toY }) => {
+      const at = (cx: number, cy: number, buttons = 1) => ({
+        bubbles: true,
+        cancelable: true,
+        pointerType: "touch",
+        isPrimary: true,
+        pointerId: 7,
+        clientX: cx,
+        clientY: cy,
+        button: 0,
+        buttons,
+      });
+      const element = document.querySelector(target) as Element;
+      element.dispatchEvent(new PointerEvent("pointerdown", at(x, y)));
+      for (let i = 1; i <= 8; i++)
+        document.dispatchEvent(
+          new PointerEvent("pointermove", at(x + ((toX - x) * i) / 8, y + ((toY - y) * i) / 8)),
+        );
+      document.dispatchEvent(new PointerEvent("pointerup", at(toX, toY, 0)));
+    },
+    { target, x, y, toX, toY },
+  );
 
 const near = (a: number, b: number, within = 2) => expect(Math.abs(a - b)).toBeLessThan(within);
 
@@ -170,3 +197,65 @@ test("a chart's bottom handle makes it taller, its width kept", async ({ page })
   expect(after.width).toBe(before.width);
   near(after.height, before.height + 25 * EMU, 3 * EMU);
 });
+
+test("a finger on a side handle stretches the picture, which takes the touch", async ({ page }) => {
+  await selectLogo(page);
+  const before = await selected(page);
+  const box = await page.locator("[data-foli-resize=e]").boundingBox();
+  if (!box) throw new Error("no e handle");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await finger(page, "[data-foli-resize=e]", x, y, x + 30, y);
+  await expect.poll(async () => (await selected(page)).width).toBeGreaterThan(before.width);
+  const after = await selected(page);
+  near(after.width, before.width + 30 * EMU, 3 * EMU);
+  expect(after.height).toBe(before.height);
+  near(after.left, before.left);
+  expect(
+    await page.locator("[data-foli-resize=e]").evaluate((e) => getComputedStyle(e).touchAction),
+  ).toBe("none");
+});
+
+const HANDLES = {
+  nw: [-1, -1],
+  n: [0, -1],
+  ne: [1, -1],
+  e: [1, 0],
+  se: [1, 1],
+  s: [0, 1],
+  sw: [-1, 1],
+  w: [-1, 0],
+} as const;
+
+for (const [file, name] of [
+  ["07-picture-report.docx", "Northwind logo"],
+  ["14-charts-smartart.docx", "Stacked column chart, floating"],
+  ["14-charts-smartart.docx", "Basic process: plan, build, ship"],
+] as const)
+  test(`each of the eight handles resizes "${name}" in one undo step`, async ({ page }) => {
+    await open(page, file);
+    const object = page.locator(`[alt="${name}"], [aria-label="${name}"]`).first();
+    await object.scrollIntoViewIfNeeded();
+    await object.click();
+    await expect(page.locator("[data-foli-resize]")).toHaveCount(8);
+    // The handles add no axe violation.
+    const axe = await new AxeBuilder({ page }).include("section.foli-page").analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    const before = await selected(page);
+    for (const [point, [x, y]] of Object.entries(HANDLES)) {
+      await drag(page, point, x * 12, y * 12);
+      await expect
+        .poll(async () => {
+          const now = await selected(page);
+          return [now.width > before.width || !x, now.height > before.height || !y];
+        })
+        .toEqual([true, true]);
+      await page.keyboard.press("Control+z");
+      await expect.poll(async () => (await selected(page)).width).toBe(before.width);
+      const undone = await selected(page);
+      expect(undone.height).toBe(before.height);
+      // One step: its place back too (a left or top handle moves the box).
+      near(undone.left, before.left);
+      near(undone.top, before.top);
+    }
+  });

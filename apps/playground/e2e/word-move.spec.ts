@@ -138,6 +138,43 @@ test("a finger drags a selected floating picture", async ({ page }) => {
   ).toBe("none");
 });
 
+test("a tap selects an unselected float; a mouse moved afterwards does not move it", async ({
+  page,
+}) => {
+  await open(page, "07-picture-report.docx");
+  await page.locator(LOGO).scrollIntoViewIfNeeded();
+  const box = await page.locator(LOGO).boundingBox();
+  if (!box) throw new Error("not drawn");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  // A tap: its pointer events, then the mouse events the browser emulates after the finger lifts.
+  await page.evaluate(
+    ({ x, y, alt }) => {
+      const img = document.querySelector(`img[alt="${alt}"]`) as Element;
+      const touch = { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true };
+      const at = { clientX: x, clientY: y, button: 0 };
+      img.dispatchEvent(new PointerEvent("pointerdown", { ...touch, ...at, buttons: 1 }));
+      img.dispatchEvent(new PointerEvent("pointerup", { ...touch, ...at, buttons: 0 }));
+      img.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, ...at }));
+      img.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, ...at }));
+    },
+    { x, y, alt: "Northwind logo" },
+  );
+  await expect(page.locator("[data-foli-picture-selected]")).toHaveCount(1);
+  const before = await where(page, LOGO);
+  await page.mouse.move(x + 5, y + 5);
+  await page.mouse.move(x + 60, y + 40, { steps: 5 });
+  // No move armed by the tap: the logo does not follow the hovering mouse.
+  expect(await page.locator(LOGO).evaluate((e) => (e as HTMLElement).style.translate)).toBe("");
+  await page.mouse.down();
+  await page.mouse.up();
+  // Selected again where it is (the release put no move through).
+  await page.locator(LOGO).click();
+  const after = await where(page, LOGO);
+  expect(after.float).toBe(before.float);
+  expect(after.paragraph).toBe(before.paragraph);
+});
+
 test("a floating chart moves by dragging", async ({ page }) => {
   await open(page, "14-charts-smartart.docx");
   const chart = "section.foli-page [data-foli-graphic]";
