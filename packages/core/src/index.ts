@@ -276,6 +276,7 @@ export {
   mirrorMargins,
   moveBlocks,
   moveBlocksPlan,
+  moveInlineObject,
   moveObject,
   moveOutlineItem,
   type NavigationRequest,

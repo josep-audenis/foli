@@ -188,6 +188,7 @@ export {
 export {
   alignObject,
   croppingAt,
+  moveInlineObject,
   moveObject,
   NUDGE,
   OBJECT_POSITIONS,

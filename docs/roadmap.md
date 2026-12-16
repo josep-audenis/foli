@@ -6186,11 +6186,16 @@ the commands: `setObjectSize`, `moveObject`, `setObjectPosition`, `alignObject`.
   object moved to its start, placed from it, or from the page when it was from the page or
   margin; a character offset made a column one; the old place's marks left). A finger drags a
   selected float. No anchor lock in the model (written `locked="0"`): the anchor always moves.
-- [ ] 44.3 Alignment guides while dragging or resizing: lines at the page's margins and center
+- [x] 44.3 Alignment guides while dragging or resizing: lines at the page's margins and center
   and at the edges of the paragraphs and other floating objects near the pointer, the object
   snapping to one within a few pixels, as Word's Alignment Guides (on by default; Align's "Use
   Alignment Guides" turns them off, kept as an editor option, not in the file). Alt drags
   without snapping. Ctrl with an arrow key moves a selected float by one pixel, as Word's.
+  Built (#451): `view/guides.ts` (the page's margins and center, the nearest paragraph's edges,
+  the other floats' edges and centers; a snap within 6 px, a green line while it holds) in the
+  move gesture and a floating, unturned object's resize; core `alignmentGuidesShown` and
+  `toggleAlignmentGuides` (a view switch like the ruler's); Align's checkable entry in the six
+  languages. An Alt held through a drag arms no KeyTips. Ctrl+arrow (34.4's) tested.
 - [ ] 44.4 Drag an inline picture or graphic into the text: a caret shows where it will go, the
   release moves it there (a tracked move when tracking changes, as Word records it), Ctrl
   copies it. A drag out of a table cell or into a header follows the rules paste has.
