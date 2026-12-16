@@ -905,6 +905,12 @@ export declare class EditorView {
     private onShapeCancel;
     /** A gesture's shape as it was before it. */
     private restoreShape;
+    /**
+     * The paragraph nearest a dragged object's top (its preview where it is let go), and that
+     * paragraph's top and the object's, from the top of the paragraph's page: its new anchor
+     * (44.2). Undefined off the body's text.
+     */
+    private dropAnchor;
     /** Ends a shape's gesture (its listeners gone) and returns it. */
     private endShapeGesture;
     /** A selected shape's rotate handle and adjustment handles (in it: they turn with it). */

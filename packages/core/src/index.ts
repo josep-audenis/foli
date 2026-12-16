@@ -297,6 +297,7 @@ export {
   OBJECT_POSITIONS,
   OBJECT_WRAPS,
   type ObjectAlign,
+  type ObjectAnchor,
   type ObjectAxis,
   type ObjectFloat,
   type ObjectLayout,

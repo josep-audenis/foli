@@ -56,6 +56,7 @@ import {
   noteNumbers,
   noteProperties,
   noteTexts,
+  type ObjectAnchor,
   type ObjectPlacement,
   type OpenStory,
   type PageBordersJSON,
@@ -389,7 +390,7 @@ const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -5349,6 +5350,19 @@ export class EditorView {
         );
       return true;
     }
+    // A floating picture or graphic (44.2): a press on it moves it, as a shape's does.
+    if (
+      img &&
+      this.editable &&
+      !target?.closest("[data-foli-resize]") &&
+      !cropSide &&
+      croppingAt(this.state) !== pos &&
+      (img.hasAttribute(PICTURE_ATTR) || img.hasAttribute(GRAPHIC_ATTR)) &&
+      this.state.doc.nodeAt(pos)?.attrs.float
+    ) {
+      this.startShapeGesture("move", pos, img, event, 0);
+      return true;
+    }
     if (!img || !(target?.closest("[data-foli-resize]") || cropSide) || !this.editable) return true;
     // Its unrotated box (a rotated picture's rect is the rotated one's bounds).
     const turned = img.style.transform;
@@ -5414,7 +5428,7 @@ export class EditorView {
   private onPointerDown = (event: PointerEvent): void => {
     if (event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
     const target = event.target as Element | null;
-    if (!target?.closest?.("[data-foli-resize]")) return;
+    if (!target?.closest?.(`[data-foli-resize], [${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]`)) return;
     this.touchedResize = event.timeStamp;
     if (this.pictureMouseDown(event)) event.preventDefault();
   };
@@ -5658,6 +5672,8 @@ export class EditorView {
       if (!g.result && Math.hypot(dx, dy) < 3) return;
       // In the page's own px (it may be zoomed).
       g.img.style.translate = `${dx / (g.scale || 1)}px ${dy / (g.scale || 1)}px`;
+      const frame = handlesOf(g.img);
+      if (frame) frame.style.translate = g.img.style.translate;
       g.result = { dx, dy };
       return;
     }
@@ -5694,8 +5710,12 @@ export class EditorView {
     const g = this.endShapeGesture();
     if (!g) return;
     const result = g.result;
+    // Where it is let go: the paragraph at its new top becomes its anchor (44.2).
+    const anchor = result && "dx" in result ? this.dropAnchor(g.img) : undefined;
     // The preview gone before the shape is measured (a move would count it twice).
     g.img.style.translate = "";
+    const frame = handlesOf(g.img);
+    if (frame) frame.style.translate = "";
     // The shape changed or moved under the gesture (a remote edit): nothing applied.
     if (this.state.doc.nodeAt(g.pos) !== g.node) {
       this.restoreShape(g);
@@ -5710,6 +5730,7 @@ export class EditorView {
           Math.round((result.dx / scale) * EMU_PER_PX),
           Math.round((result.dy / scale) * EMU_PER_PX),
           this.objectPlacement(g.pos) ?? undefined,
+          anchor,
         ),
       );
     } else if (result && "rotation" in result)
@@ -5736,8 +5757,52 @@ export class EditorView {
   /** A gesture's shape as it was before it. */
   private restoreShape(g: NonNullable<EditorView["shapeGesture"]>): void {
     g.img.setAttribute("style", g.style);
+    const frame = handlesOf(g.img);
+    if (frame) frame.style.translate = "";
     const now = g.img.querySelector(":scope > svg");
     if (g.svg && now && now !== g.svg) now.replaceWith(g.svg);
+  }
+
+  /**
+   * The paragraph nearest a dragged object's top (its preview where it is let go), and that
+   * paragraph's top and the object's, from the top of the paragraph's page: its new anchor
+   * (44.2). Undefined off the body's text.
+   */
+  private dropAnchor(img: HTMLElement): ObjectAnchor | undefined {
+    const turned = img.style.transform;
+    img.style.transform = "";
+    const box = img.getBoundingClientRect();
+    img.style.transform = turned;
+    const sheet = img.closest(".foli-page")?.getBoundingClientRect();
+    // The text under its top edge, the object and its handles out of the way.
+    const holder = img.parentElement ?? img;
+    const visibility = holder.style.visibility;
+    holder.style.visibility = "hidden";
+    const x = sheet
+      ? Math.min(Math.max(box.left + box.width / 2, sheet.left + 1), sheet.right - 1)
+      : box.left;
+    const at = this.posAtPoint(x, box.top);
+    holder.style.visibility = visibility;
+    if (at === null) return undefined;
+    const $at = this.state.doc.resolve(Math.min(at, this.state.doc.content.size));
+    if (!$at.parent.inlineContent) return undefined;
+    const { node } = this.domFromPos($at.start());
+    const inText = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+    const paragraph = inText?.closest<HTMLElement>("p, h1, h2, h3, h4, h5, h6");
+    const on = paragraph?.closest<HTMLElement>(".foli-page");
+    if (!paragraph || !on || paragraph.closest(`[${TEXT_BOX_ATTR}], .${REGION_CLASS}`))
+      return undefined;
+    const scale = this.scale() || 1;
+    const page = on.getBoundingClientRect();
+    // On a later page than the paragraph's start (a paragraph split across pages): its offset
+    // only moves.
+    if (box.top < page.top || box.top > page.bottom) return undefined;
+    const top = page.top;
+    return {
+      pos: $at.start(),
+      paragraphTop: (paragraph.getBoundingClientRect().top - top) / scale,
+      top: (box.top - top) / scale,
+    };
   }
 
   /** Ends a shape's gesture (its listeners gone) and returns it. */
@@ -6233,7 +6298,10 @@ export class EditorView {
     if (this.startColumnDrag(event)) return;
     // The mouse events a touch on the resize handle brings after it: already handled.
     const target = event.target as Element | null;
-    if (event.timeStamp - this.touchedResize < 1000 && target?.closest?.("[data-foli-resize]"))
+    if (
+      event.timeStamp - this.touchedResize < 1000 &&
+      target?.closest?.(`[data-foli-resize], [${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]`)
+    )
       return;
     if (this.pictureMouseDown(event)) return;
     if (this.equationMouseDown(event)) return;
@@ -8035,6 +8103,11 @@ function inNodeView(record: MutationRecord): boolean {
   const { target } = record;
   const element = target.nodeType === 1 ? (target as Element) : target.parentElement;
   return !!element?.closest('[data-foli-custom][contenteditable="false"]');
+}
+
+/** A drawn object's handles frame, if it is selected. */
+function handlesOf(img: HTMLElement): HTMLElement | null {
+  return img.parentElement?.querySelector<HTMLElement>(":scope > [data-foli-handles]") ?? null;
 }
 
 /** Puts a selected object's handle frame over its own box (layout px), turned as it is. */
