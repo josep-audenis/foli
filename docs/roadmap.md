@@ -6196,9 +6196,15 @@ the commands: `setObjectSize`, `moveObject`, `setObjectPosition`, `alignObject`.
   move gesture and a floating, unturned object's resize; core `alignmentGuidesShown` and
   `toggleAlignmentGuides` (a view switch like the ruler's); Align's checkable entry in the six
   languages. An Alt held through a drag arms no KeyTips. Ctrl+arrow (34.4's) tested.
-- [ ] 44.4 Drag an inline picture or graphic into the text: a caret shows where it will go, the
+- [x] 44.4 Drag an inline picture or graphic into the text: a caret shows where it will go, the
   release moves it there (a tracked move when tracking changes, as Word records it), Ctrl
   copies it. A drag out of a table cell or into a header follows the rules paste has.
+  Built (#452): core `moveInlineObject(pos, to, copy)` (one undo step, the object selected at its
+  new place; while tracking Word's `w:moveFrom`/`w:moveTo`, one's own insertion moved stays an
+  insertion, a deleted object does not move; its run's formatting kept, its link not); the view's
+  press-and-drag with a drop caret, Ctrl (Alt on Mac) copying, Escape or a lost focus
+  cancelling. Out of a cell it goes where text can hold it (the schema's rule, as paste); the
+  body's objects do not drag into an open header or note (none drags while one is open).
 - [ ] 44.5 A picture whose image cannot be shown (no resource, an address that fails, a format
   the browser cannot draw) is drawn as Word's broken picture: its box at its size with a small
   icon and "This image cannot be displayed" (in the six languages), named for screen readers by
