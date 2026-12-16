@@ -899,8 +899,27 @@ picture's height and its size is set before the image loads (no reflow on load).
 
 Selecting, resizing and inserting pictures in the editable view (10.8d): a press on a picture
 selects it (a node selection; a native selection exactly around one reads back as one), its
-span outlined and given a resize handle (`data-foli-resize`, the view's own DOM: its changes
-are not read back as input). Dragging the handle resizes the picture live, keeping its aspect
+span outlined and given eight resize handles (44.1: `[data-foli-resize=nw]`…`[w]` on a
+`[data-foli-handles]` frame placed over its unturned box, the view's own DOM: its changes are
+not read back as input).
+
+Phase 44's gestures (the view's `pictureMouseDown`, mouse and touch alike: a touch on a selected
+object is taken by `onPointerDown`, its emulated mouse events then skipped). A handle (44.1):
+`resizedTo` works in the object's own turned axes, the dragged side moving and the other
+staying (Ctrl: about the center; a corner keeps a picture's ratio, any object's with Shift),
+previewed with a `translate` and applied by core's `resizeObject` (size and the box's corner in
+one step, an aligned axis becoming an offset). A press on a float (44.2) is `startShapeGesture`'s
+move; on release `dropAnchor` probes `posAtPoint` at the box's top center (its holder hidden)
+for the paragraph under it, and `moveObject` with that `ObjectAnchor` re-anchors the object
+there (placed from that paragraph, or from the page where it was). Guides (44.3, `guides.ts`):
+`guideLines` collects the page's margins and center, its top-level paragraphs' boxes and the
+other floats' edges and centers when a gesture starts; `linesNear` adds the paragraph nearest
+the object; `snapTo` snaps an edge or center within 6 px, drawn as `[data-foli-guide]` lines;
+Alt, a turned object or the editor switch (`alignmentGuidesShown`) turns them off. An in-line
+object (44.4) is `startInlineDrag`'s: past 4 px a fixed `[data-foli-drop-caret]` follows
+`posAtPoint`, and the release runs core's `moveInlineObject` (Ctrl, Alt on Mac: a copy; while
+tracking, Word's `w:moveFrom`/`w:moveTo` through `trackedMove`). Each gesture is one undo step;
+Escape, the window losing focus or `pointercancel` cancel it, and `destroy()` ends it. Dragging the handle resizes the picture live, keeping its aspect
 ratio (the larger of the two moves), from 8 px to the text's width; the release sets its size
 (`setPictureSize`, refused while tracking: the picture goes back), a press without a move
 changes nothing, and Escape, the window losing the focus or a document change cancel. In

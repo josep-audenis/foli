@@ -333,6 +333,24 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   copy without its graphics. A graphic is selected, moved, wrapped, ordered and deleted as a
   picture and resized freely as a shape is (Shift keeps its ratio); its Format tab has Arrange and
   Size. It does not turn, and its data and text are not edited.
+- Pictures, charts and SmartArt graphics are handled as Word's (Phase 44): eight handles, a
+  drag that moves a float (and its anchor), Alignment Guides, an in-line object dragged into
+  the text, the broken picture. Not as Word:
+  - Word's Lock Anchor is not read or kept: a dragged float always takes the paragraph it is
+    dropped on as its anchor. A float placed from a character, moved to another paragraph, is
+    placed from the column (its first column on a page with several). Dropped on a paragraph that
+    runs onto another page, or while tracking changes, only its offsets change.
+  - A float with offsets resizes from 8 px to 2112 px (22 in) a side. A turned object's resize
+    and a resize with Alt or Ctrl show no guides. Guides come from the page's margins and center,
+    the paragraph nearest the object (not one in a table or a text box) and the other floats; an
+    in-line drag has none.
+  - An in-line object drops where the schema lets text hold it; the body's objects do not drag
+    into an open header, footer or note. A selected object takes the touch (`touch-action:
+    none`): a finger on it does not scroll the page.
+  - The broken picture's words are in the page's language (`<html lang>`, else the browser's),
+    not the editor's `locale`. A header picture whose image fails in an editor inside a shadow
+    root shows the browser's broken image (its clone has no listener there). A picture's own
+    image fails before Foli knows why: no "the linked file was moved" as Word says.
 - Text boxes (Phase 33) are modeled: their text a story, the box a floating anchor (ADR-0016).
   Drawn (33.2) as Word places them, on the editing view's pages, `renderDocument`'s, in print
   and `exportPdf`: their fill, a solid line (its width and color; dashes and effects not

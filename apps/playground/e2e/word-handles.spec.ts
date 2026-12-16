@@ -61,6 +61,32 @@ async function drag(
   await page.mouse.up();
 }
 
+/** A finger pressing at (`x`, `y`) on `target` and moving to (`toX`, `toY`) (pointer events). */
+const finger = (page: Page, target: string, x: number, y: number, toX: number, toY: number) =>
+  page.evaluate(
+    ({ target, x, y, toX, toY }) => {
+      const at = (cx: number, cy: number, buttons = 1) => ({
+        bubbles: true,
+        cancelable: true,
+        pointerType: "touch",
+        isPrimary: true,
+        pointerId: 7,
+        clientX: cx,
+        clientY: cy,
+        button: 0,
+        buttons,
+      });
+      const element = document.querySelector(target) as Element;
+      element.dispatchEvent(new PointerEvent("pointerdown", at(x, y)));
+      for (let i = 1; i <= 8; i++)
+        document.dispatchEvent(
+          new PointerEvent("pointermove", at(x + ((toX - x) * i) / 8, y + ((toY - y) * i) / 8)),
+        );
+      document.dispatchEvent(new PointerEvent("pointerup", at(toX, toY, 0)));
+    },
+    { target, x, y, toX, toY },
+  );
+
 const near = (a: number, b: number, within = 2) => expect(Math.abs(a - b)).toBeLessThan(within);
 
 async function selectLogo(page: Page): Promise<void> {
@@ -169,4 +195,24 @@ test("a chart's bottom handle makes it taller, its width kept", async ({ page })
   const after = await selected(page);
   expect(after.width).toBe(before.width);
   near(after.height, before.height + 25 * EMU, 3 * EMU);
+});
+
+test("a finger on a side handle stretches the picture, the page not scrolling", async ({
+  page,
+}) => {
+  await selectLogo(page);
+  const before = await selected(page);
+  const box = await page.locator("[data-foli-resize=e]").boundingBox();
+  if (!box) throw new Error("no e handle");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await finger(page, "[data-foli-resize=e]", x, y, x + 30, y);
+  await expect.poll(async () => (await selected(page)).width).toBeGreaterThan(before.width);
+  const after = await selected(page);
+  near(after.width, before.width + 30 * EMU, 3 * EMU);
+  expect(after.height).toBe(before.height);
+  near(after.left, before.left);
+  expect(
+    await page.locator("[data-foli-resize=e]").evaluate((e) => getComputedStyle(e).touchAction),
+  ).toBe("none");
 });
