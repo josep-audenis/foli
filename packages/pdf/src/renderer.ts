@@ -55,7 +55,10 @@ function makeLinks(root: HTMLElement): void {
 /** How long the images may take to decode: one that has not by then prints without its image. */
 const IMAGE_WAIT = 10_000;
 
-/** Waits for the pages' images, at most `IMAGE_WAIT`; those still loading lose their source. */
+/**
+ * Waits for the pages' images, at most `IMAGE_WAIT`; one that failed or is still loading is drawn
+ * as Word's broken picture, as the editor draws it (its `error` listener swaps it).
+ */
 export async function imagesLoaded(doc: Document): Promise<void> {
   const pending = [...doc.images].filter((image) => !image.complete);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -66,7 +69,11 @@ export async function imagesLoaded(doc: Document): Promise<void> {
     }),
   ]);
   clearTimeout(timer);
-  for (const image of pending) if (!image.complete) image.removeAttribute("src");
+  for (const image of pending)
+    if (image.isConnected && (!image.complete || image.naturalWidth === 0)) {
+      image.removeAttribute("src");
+      image.dispatchEvent(new Event("error"));
+    }
 }
 
 async function render({

@@ -100,9 +100,108 @@ export function ownImageUrl(resource: ResourceJSON | undefined): string | undefi
   return url && /^(https?|blob):/i.test(url) ? url : undefined;
 }
 
+/** Word's words in a picture whose image cannot be shown, in the editor's six languages. */
+const BROKEN_TEXT: Record<string, string> = {
+  en: "This image cannot be displayed",
+  ca: "No es pot mostrar aquesta imatge",
+  de: "Dieses Bild kann nicht angezeigt werden",
+  es: "No se puede mostrar esta imagen",
+  fr: "Impossible d'afficher cette image",
+  it: "Impossibile visualizzare l'immagine",
+  pt: "Não é possível apresentar esta imagem",
+};
+
 /**
- * A picture as shown: its image at its size, or, when no URL is known for it, a box of that size
- * with its alt text. A picture with no alt text that is not decorative is marked (`data-foli-
+ * On a broken picture's box and the parts the view swapped in for it (44.5).
+ * @internal
+ */
+export const BROKEN_ATTR = "data-foli-broken";
+
+/** The resources already warned of: once each. */
+const warned = new Set<string>();
+
+/**
+ * Draws `element` (a picture's box, its size and place already set) as Word's broken picture:
+ * an outline, a small icon and "This image cannot be displayed" in the page's language, named
+ * for screen readers by `alt`; warns once per resource in the console.
+ */
+function drawBroken(element: HTMLElement, alt: string, key: string, why: string): void {
+  const doc = element.ownerDocument;
+  if (!warned.has(key)) {
+    warned.add(key);
+    console.warn(`Foli: the image of picture resource "${key}" cannot be displayed (${why}).`);
+  }
+  // shortcut: the page's language (`<html lang>`, else the browser's), not an app's own locale;
+  // a locale option on the view when an app asks.
+  const lang = doc.documentElement.lang || doc.defaultView?.navigator.language || "en";
+  const text = BROKEN_TEXT[lang.slice(0, 2).toLowerCase()] ?? "This image cannot be displayed";
+  element.setAttribute(BROKEN_ATTR, "");
+  element.setAttribute("role", "img");
+  if (alt) element.setAttribute("aria-label", alt);
+  else element.setAttribute("aria-hidden", "true");
+  Object.assign(element.style, {
+    boxSizing: "border-box",
+    border: "1px solid GrayText",
+    overflow: "hidden",
+    padding: "2px",
+    font: "9pt/1.2 sans-serif",
+    color: "GrayText",
+    textAlign: "start",
+    textIndent: "0",
+    whiteSpace: "normal",
+    userSelect: "none",
+  });
+  // Word's icon: a small framed picture with a red cross.
+  const icon = doc.createElement("span");
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "\u2715";
+  Object.assign(icon.style, {
+    display: "inline-block",
+    width: "12px",
+    height: "12px",
+    marginInlineEnd: "4px",
+    border: "1px solid GrayText",
+    color: "#c00",
+    font: "bold 9px/12px sans-serif",
+    textAlign: "center",
+    verticalAlign: "top",
+  });
+  const words = doc.createElement("span");
+  words.setAttribute("aria-hidden", "true");
+  words.textContent = text;
+  // In its shadow: not the paragraph's text, not selectable, not the view's to read back.
+  (element.shadowRoot ?? element.attachShadow({ mode: "open" })).replaceChildren(icon, words);
+}
+
+/**
+ * Swaps a picture's image that failed to load (an address that fails, a format the browser
+ * cannot draw) for the broken picture's box: the image itself when it is the picture's element,
+ * else (cropped) its box emptied. Also called by `exportPdf` for an image still loading.
+ * @internal
+ */
+export function imageFailed(img: HTMLImageElement, key: string, alt: string): void {
+  if (!img.isConnected && !img.parentElement) return;
+  img.setAttribute(BROKEN_ATTR, "");
+  const own = img.hasAttribute(PICTURE_ATTR);
+  if (!own) {
+    const box = img.parentElement as HTMLElement;
+    img.remove();
+    drawBroken(box, alt, key, "it did not load");
+    return;
+  }
+  const box = img.ownerDocument.createElement("span");
+  for (const { name, value } of img.attributes)
+    if (!["src", "alt", "draggable", "referrerpolicy", BROKEN_ATTR].includes(name))
+      box.setAttribute(name, value);
+  box.style.display = "inline-block";
+  drawBroken(box, alt, key, "it did not load");
+  img.replaceWith(box);
+}
+
+/**
+ * A picture as shown: its image at its size, or, when no URL is known for it or its image does
+ * not load, Word's broken picture: a box of that size with an icon and its words, named by its
+ * alt text (44.5). A picture with no alt text that is not decorative is marked (`data-foli-
  * no-alt`); a decorative one has an empty alt.
  * @internal
  */
@@ -138,6 +237,7 @@ export function pictureElement(
     img.draggable = false;
     img.referrerPolicy = "no-referrer";
     img.setAttribute(PICTURE_IMAGE_ATTR, key);
+    img.addEventListener("error", () => imageFailed(img, key, alt), { once: true });
     const across = 100_000 - crop.left - crop.right;
     const down = 100_000 - crop.top - crop.bottom;
     Object.assign(img.style, {
@@ -158,14 +258,11 @@ export function pictureElement(
     img.draggable = false;
     // A web URL in a document is fetched as it is shown: no referrer to go with it.
     img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => imageFailed(img, key, alt), { once: true });
     element = img;
   } else {
     element = doc.createElement("span");
-    element.setAttribute("role", "img");
-    if (alt) element.setAttribute("aria-label", alt);
-    else element.setAttribute("aria-hidden", "true");
-    element.style.boxSizing = "border-box";
-    element.style.border = "1px dashed GrayText";
+    drawBroken(element, alt, key, "no image is known for it");
   }
   element.setAttribute(PICTURE_ATTR, key);
   if (!own && !decorative) element.dataset.foliNoAlt = "";

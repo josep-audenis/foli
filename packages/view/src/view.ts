@@ -8377,7 +8377,10 @@ function placeFrame(frame: HTMLElement, img: HTMLElement, rotation: number): voi
   });
 }
 
-/** A change that only adds or removes the view's own marks (a resize handle, a control's frame). */
+/**
+ * A change that only adds or removes the view's own marks (a resize handle, a control's frame, a
+ * broken picture's box swapped in).
+ */
 function handleOnly(record: MutationRecord): boolean {
   const nodes = [...record.addedNodes, ...record.removedNodes];
   return (
@@ -8389,6 +8392,7 @@ function handleOnly(record: MutationRecord): boolean {
         ((n as Element).hasAttribute("data-foli-handles") ||
           (n as Element).hasAttribute("data-foli-guide") ||
           (n as Element).hasAttribute("data-foli-crop") ||
+          (n as Element).hasAttribute("data-foli-broken") ||
           (n as Element).hasAttribute(CONTROL_UI_ATTR)),
     )
   );

@@ -9,6 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorView } from "../index.js";
 import {
+  BROKEN_ATTR,
   FLOAT_ATTR,
   floatElements,
   floatGeometry,
@@ -95,6 +96,59 @@ describe("a picture's element", () => {
     ]);
     const decorative = pictureElement(picture({ decorative: true }).attrs ?? {}, document);
     expect(decorative.hasAttribute("data-foli-no-alt")).toBe(false);
+  });
+
+  it("is Word's broken picture when no image is known or its image fails; warned once (44.5)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    document.documentElement.lang = "de-DE";
+    const none = pictureElement(
+      picture({ alt: "Logo", resource: "gone" }).attrs ?? {},
+      document,
+      () => undefined,
+    );
+    expect(none.hasAttribute(BROKEN_ATTR)).toBe(true);
+    expect(none.getAttribute("aria-label")).toBe("Logo");
+    expect(none.shadowRoot?.textContent).toContain("Dieses Bild kann nicht angezeigt werden");
+    expect([none.style.width, none.style.height]).toEqual(["96px", "48px"]);
+    pictureElement(picture({ resource: "gone" }).attrs ?? {}, document, () => undefined);
+    expect(warn).toHaveBeenCalledTimes(1);
+    document.documentElement.lang = "";
+    // An address that fails: the image swapped for the box, its place and size kept.
+    const holder = document.createElement("span");
+    const img = pictureElement(
+      picture({ alt: "Chart", resource: "bad" }).attrs ?? {},
+      document,
+      () => "https://x.test/missing.png",
+    );
+    img.title = "kept";
+    holder.append(img);
+    img.dispatchEvent(new Event("error"));
+    const box = holder.firstElementChild as HTMLElement;
+    expect(box.localName).toBe("span");
+    expect(box.hasAttribute(BROKEN_ATTR)).toBe(true);
+    expect(box.getAttribute(PICTURE_ATTR)).toBe("bad");
+    expect(box.getAttribute("aria-label")).toBe("Chart");
+    expect(box.title).toBe("kept");
+    expect([box.style.width, box.style.height, box.style.display]).toEqual([
+      "96px",
+      "48px",
+      "inline-block",
+    ]);
+    expect(box.shadowRoot?.textContent).toContain("This image cannot be displayed");
+    expect(warn).toHaveBeenCalledTimes(2);
+    // Cropped: its box emptied and drawn the same.
+    const cropped = pictureElement(
+      picture({ alt: "Cut", resource: "bad2", crop: { left: 10_000 } }).attrs ?? {},
+      document,
+      () => "https://x.test/missing.png",
+    );
+    holder.replaceChildren(cropped);
+    cropped.querySelector("img")?.dispatchEvent(new Event("error"));
+    expect(cropped.querySelector("img")).toBeNull();
+    expect(cropped.hasAttribute(BROKEN_ATTR)).toBe(true);
+    expect(cropped.getAttribute("aria-label")).toBe("Cut");
+    expect(cropped.textContent).toBe("");
+    warn.mockRestore();
   });
 
   it("uses only image data: URLs and web or blob URLs of its own", () => {
