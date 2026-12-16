@@ -182,11 +182,16 @@ describe("pictures in the editable view", () => {
     const view = new EditorView(host, editor);
     views.push(view);
     editor.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 2)));
-    expect(host.querySelectorAll("[data-foli-resize]")).toHaveLength(1);
+    // Word's eight (44.1), one per compass point, on one frame.
+    expect(
+      [...host.querySelectorAll("[data-foli-handles] > [data-foli-resize]")].map((h) =>
+        h.getAttribute("data-foli-resize"),
+      ),
+    ).toEqual(["nw", "n", "ne", "e", "se", "s", "sw", "w"]);
     view.setOptions({ editable: false });
     expect(host.querySelectorAll("[data-foli-resize]")).toHaveLength(0);
     view.setOptions({ editable: true });
-    expect(host.querySelectorAll("[data-foli-resize]")).toHaveLength(1);
+    expect(host.querySelectorAll("[data-foli-resize]")).toHaveLength(8);
     // A caret elsewhere: no handle left behind.
     editor.select(1);
     expect(host.querySelectorAll("[data-foli-resize]")).toHaveLength(0);

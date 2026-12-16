@@ -878,8 +878,10 @@ export declare class EditorView {
      */
     private onPointerDown;
     /**
-     * The size (layout px) a resize gives at the pointer: a picture, or anything with Shift, keeps
-     * its ratio (the larger move); a text box's sides follow the pointer.
+     * The size (layout px) a resize gives at the pointer, and how far the object's box's top left
+     * corner moves (layout px, its unturned box): the handle dragged moves, the opposite side stays
+     * (Ctrl: the center stays, as Word's). A side handle stretches one side; a corner keeps a
+     * picture's ratio, or anything's with Shift (the larger change). Along a turned object's axes.
      */
     private resizedTo;
     /** Whether `event` is the resizing pointer's (another finger, or a mouse beside a pen, is not). */
@@ -888,6 +890,8 @@ export declare class EditorView {
     /** The crop a crop handle dragged to the pointer gives (1000ths of a percent per side). */
     private croppedTo;
     private onResizeEnd;
+    /** A resized object and its frame as they were before the resize. */
+    private restoreResized;
     private onResizeKey;
     private onResizeCancel;
     /** Ends a resize (its listeners gone) and returns it. */

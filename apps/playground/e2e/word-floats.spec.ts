@@ -147,7 +147,7 @@ test("a click on a floating picture selects it, at its place in the text", async
     return { type: node?.type.name, alt: node?.attrs.alt, to: selection.to - selection.from };
   });
   expect(selected).toEqual({ type: "picture", alt: "Northwind logo", to: 1 });
-  await expect(editor(page).locator("[data-foli-float] [data-foli-resize]")).toHaveCount(1);
+  await expect(editor(page).locator("[data-foli-float] [data-foli-resize=se]")).toHaveCount(1);
   // Typing replaces it, as with an inline picture.
   await page.keyboard.type("X");
   await expect(editor(page).locator("[data-foli-float]")).toHaveCount(2);

@@ -531,33 +531,85 @@ export function moveObject(
     const node = objectAt(state, pos);
     if (!node?.attrs.float || (!dx && !dy) || !Number.isFinite(dx) || !Number.isFinite(dy))
       return false;
-    const moved = (axis: ObjectAxis, by: number, drawn: number | undefined, from: string) => {
-      if (!by) return axis;
-      if (typeof axis.offset === "number")
-        return { relativeTo: axis.relativeTo, offset: Math.round(axis.offset + by) };
-      // Aligned: from where it is drawn, or (not drawn) from its reference's start.
-      return {
-        relativeTo: drawn === undefined ? axis.relativeTo : from,
-        offset: Math.round((drawn ?? 0) + by),
-      };
+    return setFloat(pos, (n) => movedFloat(n, dx, dy, placement))(state, dispatch);
+  };
+}
+
+/**
+ * `node`'s float moved by `dx`, `dy` EMU (`moveObject`). An axis in `fix` (one whose size
+ * changes) is given an offset even unmoved: aligned, it would otherwise realign at its new size.
+ */
+function movedFloat(
+  node: Node,
+  dx: number,
+  dy: number,
+  placement: ObjectPlacement | undefined,
+  fix: { h?: boolean; v?: boolean } = {},
+): Record<string, unknown> {
+  const moved = (
+    axis: ObjectAxis,
+    by: number,
+    drawn: number | undefined,
+    from: string,
+    fixed?: boolean,
+  ) => {
+    if (!by && !fixed) return axis;
+    if (typeof axis.offset === "number")
+      return { relativeTo: axis.relativeTo, offset: Math.round(axis.offset + by) };
+    // Aligned: from where it is drawn, or (not drawn) from its reference's start.
+    return {
+      relativeTo: drawn === undefined ? axis.relativeTo : from,
+      offset: Math.round((drawn ?? 0) + by),
     };
-    return setFloat(pos, (n) => {
-      const float = n.attrs.float as Record<string, unknown>;
-      return {
-        ...float,
-        horizontal: moved(
-          float.horizontal as ObjectAxis,
-          dx,
-          placement && emu(placement.left - placement.columnLeft),
-          "column",
-        ),
-        vertical: moved(
-          float.vertical as ObjectAxis,
-          dy,
-          placement && emu(placement.top - placement.paragraphTop),
-          "paragraph",
-        ),
-      };
-    })(state, dispatch);
+  };
+  const float = node.attrs.float as Record<string, unknown>;
+  return {
+    ...float,
+    horizontal: moved(
+      float.horizontal as ObjectAxis,
+      dx,
+      placement && emu(placement.left - placement.columnLeft),
+      "column",
+      fix.h,
+    ),
+    vertical: moved(
+      float.vertical as ObjectAxis,
+      dy,
+      placement && emu(placement.top - placement.paragraphTop),
+      "paragraph",
+      fix.v,
+    ),
+  };
+}
+
+/**
+ * Resizes the object at `pos` to `width` × `height` EMU and, floating, moves its box's top left
+ * corner by `dx`, `dy` EMU (44.1: a left or top handle, or Ctrl's resize about the center), in
+ * one undo step, the object kept selected. An axis whose size changes is written as an offset
+ * (`placement`, as `moveObject`). In line it is `setObjectSize` (it cannot move). Not while
+ * tracking.
+ */
+export function resizeObject(
+  pos: number,
+  width: number,
+  height: number,
+  dx = 0,
+  dy = 0,
+  placement?: ObjectPlacement,
+): Command {
+  return (state, dispatch) => {
+    const node = objectAt(state, pos);
+    if (!node?.attrs.float) return setObjectSize(pos, width, height)(state, dispatch);
+    if (!validSize(width) || !validSize(height) || !Number.isFinite(dx) || !Number.isFinite(dy))
+      return false;
+    return setFloat(
+      pos,
+      (n) =>
+        movedFloat(n, dx, dy, placement, {
+          h: n.attrs.width !== width,
+          v: n.attrs.height !== height,
+        }),
+      () => ({ width, height }),
+    )(state, dispatch);
   };
 }
