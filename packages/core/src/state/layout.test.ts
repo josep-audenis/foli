@@ -426,6 +426,35 @@ describe("moveInlineObject (44.4)", () => {
     expect(marks.sort()).toEqual(["deletion:move", "insertion:move"]);
   });
 
+  it("moves one's own tracked insertion as an insertion; keeps another's; not a deletion", () => {
+    const editor = two();
+    const marks = () => {
+      const out: string[] = [];
+      editor.state.doc.descendants((n) => {
+        if (n.type.name === "picture")
+          for (const m of n.marks) out.push(`${m.type.name}:${m.attrs.move ? "move" : "-"}`);
+      });
+      return out.sort();
+    };
+    editor.run(setTrackChanges(true));
+    expect(editor.run(moveInlineObject(2, 7, true))).toBe(true);
+    expect(marks()).toEqual(["insertion:-"]);
+    // The copy (one's own insertion) moved: still just an insertion, no move with one end.
+    expect(editor.run(moveInlineObject(7, 9))).toBe(true);
+    expect(marks()).toEqual(["insertion:-"]);
+    // Untracked, the pending insertion goes with it.
+    editor.run(setTrackChanges(false));
+    expect(editor.run(moveInlineObject(8, 7))).toBe(true);
+    expect(marks()).toEqual(["insertion:-"]);
+    // A pending deletion does not move.
+    const deleted = two();
+    deleted.run(setTrackChanges(true));
+    deleted.dispatch(deleted.state.tr.delete(2, 3));
+    deleted.run(setTrackChanges(false));
+    expect(deleted.state.doc.nodeAt(2)?.marks.map((m) => m.type.name)).toContain("deletion");
+    expect(deleted.run(moveInlineObject(2, 7))).toBe(false);
+  });
+
   it("refuses a float and a place outside text", () => {
     const editor = two();
     expect(editor.run(moveInlineObject(2, 0))).toBe(false);

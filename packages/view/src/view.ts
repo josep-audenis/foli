@@ -1213,6 +1213,7 @@ export class EditorView {
     if (this.resizeCursor) host.style.removeProperty("cursor");
     this.stopDrawing();
     this.endShapeGesture();
+    this.endInlineDrag();
     this.endResize();
     host.ownerDocument.removeEventListener("selectionchange", this.onSelectionChange);
     host.ownerDocument.defaultView?.removeEventListener("resize", this.onReadResize);
@@ -5385,10 +5386,13 @@ export class EditorView {
       !target?.closest("[data-foli-resize]") &&
       !cropSide &&
       croppingAt(this.state) !== pos &&
+      !this.mount &&
       (img.hasAttribute(PICTURE_ATTR) || img.hasAttribute(GRAPHIC_ATTR)) &&
       !this.state.doc.nodeAt(pos)?.attrs.float
     ) {
-      this.startInlineDrag(pos, img, event);
+      // The mouse events a touch's tap brings after its finger lifted are no press to drag.
+      const emulated = !(event instanceof PointerEvent) && event.timeStamp - this.touched < 1000;
+      if (!emulated) this.startInlineDrag(pos, img, event);
       return true;
     }
     if (!img || !(target?.closest("[data-foli-resize]") || cropSide) || !this.editable) return true;
@@ -5452,6 +5456,9 @@ export class EditorView {
   /** When a touch or pen last pressed the resize handle (its emulated mouse events follow). */
   private touchedResize = Number.NEGATIVE_INFINITY;
 
+  /** When a touch or pen last pressed anywhere in the view. */
+  private touched = Number.NEGATIVE_INFINITY;
+
   /**
    * A touch or pen on a selected picture's resize handle starts a resize, as a mouse does (the
    * page does not scroll under it: `touch-action: none`); the mouse events the browser emulates
@@ -5459,6 +5466,7 @@ export class EditorView {
    */
   private onPointerDown = (event: PointerEvent): void => {
     if (event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
+    this.touched = event.timeStamp;
     const target = event.target as Element | null;
     if (!target?.closest?.(`[data-foli-resize], [${PICTURE_SELECTED_ATTR}]`)) return;
     this.touchedResize = event.timeStamp;
@@ -5953,6 +5961,11 @@ export class EditorView {
   private onInlineMove = (event: PointerEvent): void => {
     const d = this.inlineDrag;
     if (!d || !event.isPrimary) return;
+    // Its press already let go (a release outside the window): no drag goes on.
+    if ((event.buttons & 1) === 0) {
+      this.endInlineDrag();
+      return;
+    }
     // A jiggle of a press is not a drag.
     if (!d.caret && Math.hypot(event.clientX - d.x, event.clientY - d.y) < 4) return;
     event.preventDefault();
