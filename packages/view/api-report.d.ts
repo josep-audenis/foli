@@ -880,6 +880,8 @@ export declare class EditorView {
     private onResizeMenu;
     /** When a touch or pen last pressed the resize handle (its emulated mouse events follow). */
     private touchedResize;
+    /** When a touch or pen last pressed anywhere in the view. */
+    private touched;
     /**
      * A touch or pen on a selected picture's resize handle starts a resize, as a mouse does (the
      * page does not scroll under it: `touch-action: none`); the mouse events the browser emulates
