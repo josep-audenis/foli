@@ -10,7 +10,7 @@ import { attempt } from "./attempt.js";
 import { closeHistory } from "./history.js";
 import { NodeSelection } from "./selection.js";
 import { type Command, type EditorState, Plugin, PluginKey } from "./state.js";
-import { trackState } from "./track.js";
+import { trackedMove, trackState } from "./track.js";
 
 /** How text goes around an object: `inline` is in line with text (no `float`). */
 export type ObjectWrap =
@@ -584,8 +584,7 @@ export function moveObject(
       tr.setMeta(closeHistory, true);
       tr.delete(pos, pos + 1);
       const at = tr.mapping.map(target);
-      // Only the anchor moves (as Word's): no comment or link of its old place goes with it.
-      tr.insert(at, node.type.create(attrs));
+      tr.insert(at, node.type.create(attrs, null, carried(node)));
       tr.setSelection(NodeSelection.create(tr.doc, at));
     });
   };
@@ -667,5 +666,44 @@ export function resizeObject(
         }),
       () => ({ width, height }),
     )(state, dispatch);
+  };
+}
+
+/**
+ * The marks a moved object takes to its new place: its run's formatting, not its old place's
+ * link nor a tracked change (the move records its own).
+ */
+const carried = (node: Node) =>
+  node.marks.filter((m) => !["link", "insertion", "deletion"].includes(m.type.name));
+
+/**
+ * Moves the in-line object at `pos` (a picture, chart, SmartArt graphic or shape in a line) to
+ * `to`, a position in text (44.4: dragged into the text), or puts a copy there (`copy`: Ctrl's
+ * drag). One undo step, the object (or its copy) selected at its new place; while tracking, a
+ * move as Word records it (`w:moveFrom`, `w:moveTo`), a copy an insertion. False where it would
+ * not move (on itself), where text cannot hold it, or for a floating object.
+ */
+export function moveInlineObject(pos: number, to: number, copy = false): Command {
+  return (state, dispatch) => {
+    const node = objectAt(state, pos);
+    if (!node || node.attrs.float || !Number.isInteger(to)) return false;
+    if (to < 0 || to > state.doc.content.size || (!copy && (to === pos || to === pos + 1)))
+      return false;
+    const $to = state.doc.resolve(to);
+    if (!$to.parent.inlineContent || !$to.parent.type.contentMatch.matchType(node.type))
+      return false;
+    return attempt(state, dispatch, (tr) => {
+      tr.setMeta(closeHistory, true);
+      const moved = node.type.create(node.attrs, null, carried(node));
+      if (copy) tr.insert(to, moved);
+      else {
+        if (trackState(state)?.on === true) tr.setMeta(trackedMove, true);
+        // The later end first, so that the earlier's position holds.
+        if (to < pos) tr.delete(pos, pos + 1).insert(to, moved);
+        else tr.insert(to, moved).delete(pos, pos + 1);
+      }
+      const at = copy || to < pos ? to : to - 1;
+      tr.setSelection(NodeSelection.create(tr.doc, at));
+    });
   };
 }

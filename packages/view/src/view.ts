@@ -48,6 +48,7 @@ import {
   type Node as ModelNode,
   marksAt,
   mirrorMargins,
+  moveInlineObject,
   moveObject,
   type NavigationRequest,
   NodeSelection,
@@ -402,7 +403,7 @@ const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -5377,6 +5378,19 @@ export class EditorView {
       this.startShapeGesture("move", pos, img, event, 0);
       return true;
     }
+    // An in-line picture or graphic (44.4): a drag puts it in the text where it is let go.
+    if (
+      img &&
+      this.editable &&
+      !target?.closest("[data-foli-resize]") &&
+      !cropSide &&
+      croppingAt(this.state) !== pos &&
+      (img.hasAttribute(PICTURE_ATTR) || img.hasAttribute(GRAPHIC_ATTR)) &&
+      !this.state.doc.nodeAt(pos)?.attrs.float
+    ) {
+      this.startInlineDrag(pos, img, event);
+      return true;
+    }
     if (!img || !(target?.closest("[data-foli-resize]") || cropSide) || !this.editable) return true;
     // Its unrotated box (a rotated picture's rect is the rotated one's bounds).
     const turned = img.style.transform;
@@ -5446,7 +5460,7 @@ export class EditorView {
   private onPointerDown = (event: PointerEvent): void => {
     if (event.pointerType === "mouse" || !event.isPrimary || event.button !== 0) return;
     const target = event.target as Element | null;
-    if (!target?.closest?.(`[data-foli-resize], [${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]`)) return;
+    if (!target?.closest?.(`[data-foli-resize], [${PICTURE_SELECTED_ATTR}]`)) return;
     this.touchedResize = event.timeStamp;
     if (this.pictureMouseDown(event)) event.preventDefault();
   };
@@ -5909,6 +5923,124 @@ export class EditorView {
       paragraphTop: (paragraph.getBoundingClientRect().top - top) / scale,
       top: (box.top - top) / scale,
     };
+  }
+
+  // ---------- An in-line object dragged into the text (44.4) ----------
+
+  /** The in-line object being dragged: where it is, the press, where it would go, its caret. */
+  private inlineDrag: {
+    pos: number;
+    node: ModelNode;
+    img: HTMLElement;
+    x: number;
+    y: number;
+    at: number | null;
+    caret: HTMLElement | null;
+  } | null = null;
+
+  private startInlineDrag(pos: number, img: HTMLElement, event: MouseEvent): void {
+    const node = this.state.doc.nodeAt(pos);
+    if (!node) return;
+    this.inlineDrag = { pos, node, img, x: event.clientX, y: event.clientY, at: null, caret: null };
+    const doc = this.host.ownerDocument;
+    doc.addEventListener("pointermove", this.onInlineMove);
+    doc.addEventListener("pointerup", this.onInlineEnd);
+    doc.addEventListener("pointercancel", this.onInlineCancel);
+    doc.addEventListener("keydown", this.onInlineKey, true);
+    doc.defaultView?.addEventListener("blur", this.onInlineCancel);
+  }
+
+  private onInlineMove = (event: PointerEvent): void => {
+    const d = this.inlineDrag;
+    if (!d || !event.isPrimary) return;
+    // A jiggle of a press is not a drag.
+    if (!d.caret && Math.hypot(event.clientX - d.x, event.clientY - d.y) < 4) return;
+    event.preventDefault();
+    // The text under the pointer (the object and its handles out of the way).
+    const holder = d.img.parentElement ?? d.img;
+    const visibility = holder.style.visibility;
+    holder.style.visibility = "hidden";
+    const pos = this.posAtPoint(event.clientX, event.clientY);
+    holder.style.visibility = visibility;
+    const $pos = pos === null ? null : this.state.doc.resolve(pos);
+    d.at = $pos?.parent.inlineContent ? (pos as number) : null;
+    // The caret where it would go: a bar as tall as the line there.
+    const doc = this.host.ownerDocument;
+    if (!d.caret) {
+      d.caret = doc.createElement("div");
+      d.caret.setAttribute("data-foli-drop-caret", "");
+      d.caret.setAttribute("aria-hidden", "true");
+      Object.assign(d.caret.style, {
+        position: "fixed",
+        width: "2px",
+        background: "CanvasText",
+        pointerEvents: "none",
+        zIndex: "2147483647",
+      });
+      doc.body.append(d.caret);
+    }
+    const rect = d.at === null ? null : this.caretRect(d.at);
+    d.caret.style.display = rect ? "block" : "none";
+    if (rect)
+      Object.assign(d.caret.style, {
+        left: `${rect.left - 1}px`,
+        top: `${rect.top}px`,
+        height: `${Math.max(rect.height, 8)}px`,
+      });
+  };
+
+  /** Where the caret at `pos` is drawn (viewport px), or null. */
+  private caretRect(pos: number): DOMRect | null {
+    const { node, offset } = this.domFromPos(pos);
+    const range = this.host.ownerDocument.createRange();
+    try {
+      range.setStart(node, offset);
+    } catch {
+      return null;
+    }
+    const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
+    if (rect.height) return rect;
+    // An empty place (an element boundary): the line of its element.
+    const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+    const child = element?.childNodes[offset];
+    const box = (child instanceof Element ? child : element)?.getBoundingClientRect();
+    return box ? new DOMRect(box.left, box.top, 0, box.height) : null;
+  }
+
+  private onInlineEnd = (event: PointerEvent): void => {
+    if (!event.isPrimary) return;
+    const d = this.endInlineDrag();
+    if (!d?.caret || d.at === null) return;
+    // Changed under the drag (a remote edit): nothing.
+    if (this.state.doc.nodeAt(d.pos) !== d.node) return;
+    if (this.run(moveInlineObject(d.pos, d.at, EditorView.copies(event))))
+      this.writeSelection(true);
+  };
+
+  private onInlineKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.endInlineDrag();
+  };
+
+  private onInlineCancel = (): void => {
+    this.endInlineDrag();
+  };
+
+  /** Ends an in-line drag (its listeners and caret gone) and returns it. */
+  private endInlineDrag(): NonNullable<EditorView["inlineDrag"]> | null {
+    const d = this.inlineDrag;
+    if (!d) return null;
+    this.inlineDrag = null;
+    d.caret?.remove();
+    const doc = this.host.ownerDocument;
+    doc.removeEventListener("pointermove", this.onInlineMove);
+    doc.removeEventListener("pointerup", this.onInlineEnd);
+    doc.removeEventListener("pointercancel", this.onInlineCancel);
+    doc.removeEventListener("keydown", this.onInlineKey, true);
+    doc.defaultView?.removeEventListener("blur", this.onInlineCancel);
+    return d;
   }
 
   /** Ends a shape's gesture (its listeners gone) and returns it. */
@@ -6407,7 +6539,7 @@ export class EditorView {
     const target = event.target as Element | null;
     if (
       event.timeStamp - this.touchedResize < 1000 &&
-      target?.closest?.(`[data-foli-resize], [${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]`)
+      target?.closest?.(`[data-foli-resize], [${PICTURE_SELECTED_ATTR}]`)
     )
       return;
     if (this.pictureMouseDown(event)) return;
@@ -7197,7 +7329,7 @@ export class EditorView {
   };
 
   /** Whether a drop copies rather than moves: Ctrl (Windows, Linux) or Option (Apple), as Word. */
-  private static copies(event: DragEvent): boolean {
+  private static copies(event: MouseEvent): boolean {
     return IS_MAC ? event.altKey : event.ctrlKey;
   }
 

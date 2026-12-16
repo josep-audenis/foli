@@ -6,6 +6,7 @@ import { undo } from "./history.js";
 import {
   alignObject,
   croppingAt,
+  moveInlineObject,
   moveObject,
   objectMovesWithText,
   objectPosition,
@@ -368,5 +369,67 @@ describe("Use Alignment Guides (44.3)", () => {
     expect(editor.state.doc).toBe(doc);
     editor.run(toggleAlignmentGuides);
     expect(alignmentGuidesShown(editor.state)).toBe(true);
+  });
+});
+
+describe("moveInlineObject (44.4)", () => {
+  /** "a[picture]b" then "cd" (its "c" at 6). */
+  function two(): Editor {
+    const editor = pictured();
+    const { tr, schema } = editor.state;
+    editor.dispatch(
+      tr.insert(
+        tr.doc.content.size,
+        (schema.nodes.paragraph as NodeType).create(null, schema.text("cd")),
+      ),
+    );
+    return editor;
+  }
+  const pictureAt = (editor: Editor) => {
+    const found: number[] = [];
+    editor.state.doc.descendants((n, pos) => {
+      if (n.type.name === "picture") found.push(pos);
+    });
+    return found;
+  };
+
+  it("moves the picture into other text, selected there; one undo step", () => {
+    const editor = two();
+    expect(editor.run(moveInlineObject(2, 7))).toBe(true);
+    expect(editor.state.doc.child(0).textContent).toBe("ab");
+    expect(pictureAt(editor)).toEqual([6]);
+    expect(selectedObject(editor.state)?.pos).toBe(6);
+    editor.run(undo);
+    expect(pictureAt(editor)).toEqual([2]);
+    // Backward too, and never onto itself.
+    expect(editor.run(moveInlineObject(2, 1))).toBe(true);
+    expect(pictureAt(editor)).toEqual([1]);
+    expect(editor.run(moveInlineObject(1, 2))).toBe(false);
+  });
+
+  it("copies with Ctrl", () => {
+    const editor = two();
+    expect(editor.run(moveInlineObject(2, 7, true))).toBe(true);
+    expect(pictureAt(editor)).toEqual([2, 7]);
+    expect(selectedObject(editor.state)?.pos).toBe(7);
+  });
+
+  it("is recorded as Word's move while tracking", () => {
+    const editor = two();
+    editor.run(setTrackChanges(true));
+    expect(editor.run(moveInlineObject(2, 7))).toBe(true);
+    const marks: string[] = [];
+    editor.state.doc.descendants((n) => {
+      if (n.type.name === "picture")
+        for (const m of n.marks) marks.push(`${m.type.name}:${m.attrs.move ? "move" : "-"}`);
+    });
+    expect(marks.sort()).toEqual(["deletion:move", "insertion:move"]);
+  });
+
+  it("refuses a float and a place outside text", () => {
+    const editor = two();
+    expect(editor.run(moveInlineObject(2, 0))).toBe(false);
+    editor.run(setObjectWrap(2, "square", placement));
+    expect(editor.run(moveInlineObject(2, 7))).toBe(false);
   });
 });

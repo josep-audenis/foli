@@ -929,6 +929,17 @@ export declare class EditorView {
      * (44.2). Undefined off the body's text.
      */
     private dropAnchor;
+    /** The in-line object being dragged: where it is, the press, where it would go, its caret. */
+    private inlineDrag;
+    private startInlineDrag;
+    private onInlineMove;
+    /** Where the caret at `pos` is drawn (viewport px), or null. */
+    private caretRect;
+    private onInlineEnd;
+    private onInlineKey;
+    private onInlineCancel;
+    /** Ends an in-line drag (its listeners and caret gone) and returns it. */
+    private endInlineDrag;
     /** Ends a shape's gesture (its listeners gone) and returns it. */
     private endShapeGesture;
     /** A selected shape's rotate handle and adjustment handles (in it: they turn with it). */
