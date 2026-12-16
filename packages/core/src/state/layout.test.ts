@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { NodeType } from "../model/index.js";
 import { createDocument, parseDocument } from "../v3/document.js";
 import { createEditor, type Editor } from "./editor.js";
 import { undo } from "./history.js";
@@ -288,7 +289,10 @@ describe("moveObject with an anchor (44.2)", () => {
     editor.dispatch(
       tr.insert(
         tr.doc.content.size,
-        editor.state.schema.nodes.paragraph.create(null, editor.state.schema.text("cd")),
+        (editor.state.schema.nodes.paragraph as NodeType).create(
+          null,
+          editor.state.schema.text("cd"),
+        ),
       ),
     );
     editor.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 2)));
@@ -324,6 +328,24 @@ describe("moveObject with an anchor (44.2)", () => {
       editor.run(moveObject(2, 0, 9525, placement, { pos: 7, paragraphTop: 300, top: 400 })),
     ).toBe(true);
     expect(float(editor)).toMatchObject({ vertical: { relativeTo: "page", offset: 400 * 9525 } });
+  });
+
+  it("from a character, placed from the column where it is drawn", () => {
+    const editor = floating();
+    const node = editor.state.doc.nodeAt(2);
+    const f = node?.attrs.float as Record<string, unknown>;
+    editor.dispatch(
+      editor.state.tr.setNodeMarkup(2, node?.type as NodeType, {
+        ...node?.attrs,
+        float: { ...f, horizontal: { relativeTo: "character", offset: 5 } },
+      }),
+    );
+    expect(
+      editor.run(moveObject(2, 9525, 9525, placement, { pos: 7, paragraphTop: 0, top: 5 })),
+    ).toBe(true);
+    expect(editor.state.doc.nodeAt(5)?.attrs.float).toMatchObject({
+      horizontal: { relativeTo: "column", offset: 952_500 + 9525 },
+    });
   });
 
   it("not while tracking", () => {

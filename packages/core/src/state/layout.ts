@@ -557,6 +557,15 @@ export function moveObject(
     if (trackState(state)?.on === true || !Number.isFinite(anchor.top + anchor.paragraphTop))
       return false;
     const float = movedFloat(node, dx, 0, placement);
+    // From a character of its old paragraph: from the column, where it is drawn.
+    // shortcut: a column offset stays its old column's, wrong when dropped in another column of a
+    // multi-column section; send the target column's left in `anchor` if that matters.
+    const horizontal = float.horizontal as ObjectAxis;
+    if (horizontal.relativeTo === "character" && placement)
+      float.horizontal = {
+        relativeTo: "column",
+        offset: emu(placement.left - placement.columnLeft) + Math.round(dx),
+      };
     const vertical = float.vertical as ObjectAxis;
     const fromText = vertical.relativeTo === "paragraph" || vertical.relativeTo === "line";
     const attrs = {
@@ -575,7 +584,8 @@ export function moveObject(
       tr.setMeta(closeHistory, true);
       tr.delete(pos, pos + 1);
       const at = tr.mapping.map(target);
-      tr.insert(at, node.type.create(attrs, null, node.marks));
+      // Only the anchor moves (as Word's): no comment or link of its old place goes with it.
+      tr.insert(at, node.type.create(attrs));
       tr.setSelection(NodeSelection.create(tr.doc, at));
     });
   };

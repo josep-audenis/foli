@@ -5773,13 +5773,13 @@ export class EditorView {
     img.style.transform = "";
     const box = img.getBoundingClientRect();
     img.style.transform = turned;
-    const page = img.closest(".foli-page")?.getBoundingClientRect();
+    const sheet = img.closest(".foli-page")?.getBoundingClientRect();
     // The text under its top edge, the object and its handles out of the way.
     const holder = img.parentElement ?? img;
     const visibility = holder.style.visibility;
     holder.style.visibility = "hidden";
-    const x = page
-      ? Math.min(Math.max(box.left + box.width / 2, page.left + 1), page.right - 1)
+    const x = sheet
+      ? Math.min(Math.max(box.left + box.width / 2, sheet.left + 1), sheet.right - 1)
       : box.left;
     const at = this.posAtPoint(x, box.top);
     holder.style.visibility = visibility;
@@ -5793,7 +5793,11 @@ export class EditorView {
     if (!paragraph || !on || paragraph.closest(`[${TEXT_BOX_ATTR}], .${REGION_CLASS}`))
       return undefined;
     const scale = this.scale() || 1;
-    const top = on.getBoundingClientRect().top;
+    const page = on.getBoundingClientRect();
+    // On a later page than the paragraph's start (a paragraph split across pages): its offset
+    // only moves.
+    if (box.top < page.top || box.top > page.bottom) return undefined;
+    const top = page.top;
     return {
       pos: $at.start(),
       paragraphTop: (paragraph.getBoundingClientRect().top - top) / scale,
