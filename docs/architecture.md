@@ -879,11 +879,18 @@ the change yet); `setPictureAlt` does (Word does not track alt text either).
 Pictures in the views (10.8b, `pictureElement` in `word/blocks.ts`): an inline picture is drawn
 in its line at its size (EMU / 9525 px) as an `img` with its alt text (empty when decorative),
 from the URL `imageSource` gives for its resource: the app's (`EditorViewOptions.resource`,
-`RenderDocumentOptions.resource`, its `null` showing the box; `packageImages` in `@folijs/docx` makes
+`RenderDocumentOptions.resource`, its `null` showing the broken picture; `packageImages` in `@folijs/docx` makes
 object URLs for a package's raster images and `data:` URLs for its SVGs, never same-origin
 `blob:` SVGs), else the resource's own image `data:` URL or web or `blob:` URL, fetched with no
-referrer (nothing else: a `javascript:` URL is no image); with none, a box of its size with the
-alt text as its label (`role="img"`). Its display, vertical alignment and maximum sizes are set
+referrer (nothing else: a `javascript:` URL is no image); with none, or when its image fails to
+load or decode (its `error` event, caught by the image's listener and, for the clones headers,
+footers, notes and repeated rows are drawn from, by a capturing one on its document: `imageFailed` swaps the `img` for a `span` with its attributes,
+or empties a cropped picture's box), Word's broken picture (44.5, `[data-foli-broken]`): a box of
+its size with its alt text as its label (`role="img"`), an outline, and an icon and "This image
+cannot be displayed" (in the page's language, of the six) in an open, clonable shadow root, so they are
+not the paragraph's text nor the view's to read back (its mutation filter skips the swap); a
+console warning once per resource key. `exportPdf`'s renderer dispatches the same `error` on an
+image still loading after its wait, so the PDF prints the same box. Its display, vertical alignment and maximum sizes are set
 inline, so an app's image CSS (`display: block`) cannot take it out of its line. In the
 editable view it sits in a `contenteditable="false"` span, one position like opaque content
 (no browser resize handles); one without alt text and not decorative is named "Picture without

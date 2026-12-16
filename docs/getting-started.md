@@ -104,6 +104,35 @@ rendering, see [Next.js](#server-rendering-nextjs-and-others).
 - `initialContent` is read once, on mount. To load another document later, call
   `editor.setDocument(doc)` through a ref (below), or give `FoliEditor` a new `key`.
 
+## Pictures from a Word file
+
+`importDocx` gives the document and its package. A picture's resource in the document names a
+part of the package (`word/media/image1.png`), not a URL, so the editor cannot show it by
+itself: hand it the images with `resource`, or each such picture is drawn as Word's broken
+picture (a box at its size, "This image cannot be displayed", a console warning per resource).
+
+```tsx
+import { importDocx, packageImages } from "@folijs/docx";
+
+const { document, package: pkg } = await importDocx(bytes);
+const images = packageImages(pkg); // object URLs for the package's images, made when shown
+
+<FoliEditor initialContent={document} resource={images.url} />;
+// When this document is closed or another loaded:
+images.revoke();
+```
+
+- The URLs exist in this tab only: a collaborator, or the same document reloaded from storage,
+  has no package and sees broken pictures. Keep the `.docx` bytes (or its media) beside the
+  saved document and call `packageImages` again when it loads, or store the images where your
+  app serves them and return those URLs from `resource` (`(key, resource) => string | null`;
+  `null` shows the broken picture).
+- A resource with its own `data:` image URL or web URL shows without `resource`.
+- `exportDocx` with the same package writes the pictures back; `@folijs/pdf`'s `exportPdf`
+  takes the images through its own `resources` option.
+- EMF, WMF and TIFF images are drawn as broken pictures (`packageImages` gives them no URL:
+  browsers do not draw EMF or WMF, and most not TIFF).
+
 ## Reach the editor from outside
 
 A `ref` on `FoliEditor` gives its `editor` and `focus()`:
