@@ -1,6 +1,7 @@
 import {
   AllSelection,
   addShapeText,
+  alignmentGuidesShown,
   arrowAcrossLeaf,
   autoHyphenation,
   autolinkHref,
@@ -138,6 +139,16 @@ import {
   type Views,
   viewsOf,
 } from "./extension.js";
+import {
+  drawGuides,
+  GUIDE_STYLES,
+  type GuideBox,
+  type GuideLines,
+  guideLines,
+  onPage,
+  SNAP_PX,
+  snapTo,
+} from "./guides.js";
 import {
   type BlockBox,
   contentHeight,
@@ -390,7 +401,7 @@ const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}][${FLOAT_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -863,6 +874,8 @@ export class EditorView {
     placement: ObjectPlacement | undefined;
     /** The handles' frame. */
     frame: HTMLElement | null;
+    /** What it lines up with (44.3): floating and unturned only. */
+    guides: Guides;
     /** Its size (layout px, from its EMU: a side not dragged stays exact). */
     w0: number;
     h0: number;
@@ -5392,6 +5405,10 @@ export class EditorView {
       // Floating, it moves with a left or top handle: from where it is drawn.
       placement: node?.attrs.float ? (this.objectPlacement(pos) ?? undefined) : undefined,
       frame: span.querySelector<HTMLElement>(":scope > [data-foli-handles]"),
+      guides:
+        node?.attrs.float && !Number(node.attrs.rotation ?? 0) && !cropSide
+          ? this.guidesFor(img)
+          : undefined,
       w0: Number(node?.attrs.width) / EMU_PER_PX || rect.width / scale,
       h0: Number(node?.attrs.height) / EMU_PER_PX || rect.height / scale,
       width: rect.width,
@@ -5439,7 +5456,13 @@ export class EditorView {
    * (Ctrl: the center stays, as Word's). A side handle stretches one side; a corner keeps a
    * picture's ratio, or anything's with Shift (the larger change). Along a turned object's axes.
    */
-  private resizedTo(event: MouseEvent): { width: number; height: number; dx: number; dy: number } {
+  private resizedTo(event: MouseEvent): {
+    width: number;
+    height: number;
+    dx: number;
+    dy: number;
+    lines: { x: number | null; y: number | null };
+  } {
     const r = this.resize as NonNullable<EditorView["resize"]>;
     const s = r.scale || 1;
     const { w0, h0 } = r;
@@ -5465,12 +5488,76 @@ export class EditorView {
       if (r.hx) width = Math.min(Math.max(width, MIN_PICTURE), MAX_OBJECT);
       if (r.hy) height = Math.min(Math.max(height, MIN_PICTURE), MAX_OBJECT);
     }
+    // Word's Alignment Guides (44.3): the edge dragged snaps to a line near it (not with Alt, nor
+    // about the center); a ratio kept follows.
+    const lines: { x: number | null; y: number | null } = { x: null, y: null };
+    const guides = r.guides;
+    if (guides && !event.altKey && !centered) {
+      const within = SNAP_PX / s;
+      const b = guides.box;
+      const keep = r.hx && r.hy && (!r.free || event.shiftKey);
+      if (r.hx) {
+        const snap = snapTo([r.hx > 0 ? b.left + width : b.right - width], guides.lines.x, within);
+        if (snap.line !== null) {
+          width += r.hx * snap.by;
+          lines.x = snap.line;
+          if (keep) height = (width * h0) / w0;
+        }
+      }
+      if (r.hy && !(keep && lines.x !== null)) {
+        const snap = snapTo(
+          [r.hy > 0 ? b.top + height : b.bottom - height],
+          guides.lines.y,
+          within,
+        );
+        if (snap.line !== null) {
+          height += r.hy * snap.by;
+          lines.y = snap.line;
+          if (keep) width = (height * w0) / h0;
+        }
+      }
+    }
     const dw = width - w0;
     const dh = height - h0;
     // The center moves half the growth toward the handle (in the object's axes, then turned).
     const cx = centered ? 0 : (r.hx * dw) / 2;
     const cy = centered ? 0 : (r.hy * dh) / 2;
-    return { width, height, dx: cx * cos - cy * sin - dw / 2, dy: cx * sin + cy * cos - dh / 2 };
+    return {
+      width,
+      height,
+      dx: cx * cos - cy * sin - dw / 2,
+      dy: cx * sin + cy * cos - dh / 2,
+      lines,
+    };
+  }
+
+  /** The alignment guides drawn now (44.3). */
+  private guidesShown: HTMLElement[] = [];
+
+  /** Draws the guides at `x` and `y` on `page` (none: takes them away). */
+  private showGuides(page: HTMLElement | null, x: number | null = null, y: number | null = null) {
+    for (const line of this.guidesShown) line.remove();
+    this.guidesShown = page ? drawGuides(page, x, y) : [];
+  }
+
+  /**
+   * What a gesture on `img` lines up with (44.3), when Align's Use Alignment Guides is on: its
+   * page's lines and its box there (unturned), or undefined.
+   */
+  private guidesFor(img: HTMLElement): Guides {
+    const page = img.closest<HTMLElement>(".foli-page");
+    if (!page || !alignmentGuidesShown(this.state)) return undefined;
+    const scale = this.scale() || 1;
+    const turned = img.style.transform;
+    img.style.transform = "";
+    const rect = img.getBoundingClientRect();
+    img.style.transform = turned;
+    const at = page.getBoundingClientRect();
+    return {
+      page,
+      lines: guideLines(page, img.parentElement ?? img, scale),
+      box: onPage(rect, at, scale),
+    };
   }
 
   /** Whether `event` is the resizing pointer's (another finger, or a mouse beside a pen, is not). */
@@ -5499,8 +5586,9 @@ export class EditorView {
           : `translateY(${d / this.resize.scale}px)`;
       return;
     }
-    const { width, height, dx, dy } = this.resizedTo(event);
+    const { width, height, dx, dy, lines } = this.resizedTo(event);
     const { img, frame } = this.resize;
+    this.showGuides(this.resize.guides?.page ?? null, lines.x, lines.y);
     img.style.width = `${width}px`;
     // A box that grows to its text is drawn with a least height: that is what changes.
     if (img.style.minHeight) img.style.minHeight = `${height}px`;
@@ -5595,6 +5683,7 @@ export class EditorView {
     const r = this.resize;
     if (!r) return null;
     this.resize = null;
+    this.showGuides(null);
     const doc = this.host.ownerDocument;
     doc.removeEventListener("pointermove", this.onResizeMove);
     doc.removeEventListener("pointerup", this.onResizeEnd);
@@ -5626,6 +5715,8 @@ export class EditorView {
     svg: SVGSVGElement | null;
     /** What the gesture gives on release. */
     result?: { dx: number; dy: number } | { rotation: number } | { adjust: Record<string, number> };
+    /** What a move lines up with (44.3). */
+    guides?: Guides;
   } | null = null;
 
   private startShapeGesture(
@@ -5652,6 +5743,7 @@ export class EditorView {
       node,
       style: img.getAttribute("style") ?? "",
       svg: img.querySelector(":scope > svg"),
+      guides: kind === "move" ? this.guidesFor(img) : undefined,
     };
     const doc = this.host.ownerDocument;
     doc.addEventListener("pointermove", this.onShapeMove);
@@ -5670,11 +5762,32 @@ export class EditorView {
     if (g.kind === "move") {
       // A jiggle of a press is not a move.
       if (!g.result && Math.hypot(dx, dy) < 3) return;
-      // In the page's own px (it may be zoomed).
-      g.img.style.translate = `${dx / (g.scale || 1)}px ${dy / (g.scale || 1)}px`;
+      const s = g.scale || 1;
+      // In the page's own px (it may be zoomed), snapped to the guides (44.3; not with Alt).
+      let mx = dx / s;
+      let my = dy / s;
+      const guides = g.guides;
+      if (guides && !event.altKey) {
+        const b = guides.box;
+        const within = SNAP_PX / s;
+        const sx = snapTo(
+          [b.left + mx, (b.left + b.right) / 2 + mx, b.right + mx],
+          guides.lines.x,
+          within,
+        );
+        const sy = snapTo(
+          [b.top + my, (b.top + b.bottom) / 2 + my, b.bottom + my],
+          guides.lines.y,
+          within,
+        );
+        mx += sx.by;
+        my += sy.by;
+        this.showGuides(guides.page, sx.line, sy.line);
+      } else this.showGuides(null);
+      g.img.style.translate = `${mx}px ${my}px`;
       const frame = handlesOf(g.img);
       if (frame) frame.style.translate = g.img.style.translate;
-      g.result = { dx, dy };
+      g.result = { dx: mx * s, dy: my * s };
       return;
     }
     if (g.kind === "rotate") {
@@ -5810,6 +5923,7 @@ export class EditorView {
     const g = this.shapeGesture;
     if (!g) return null;
     this.shapeGesture = null;
+    this.showGuides(null);
     const doc = this.host.ownerDocument;
     doc.removeEventListener("pointermove", this.onShapeMove);
     doc.removeEventListener("pointerup", this.onShapeEnd);
@@ -8105,6 +8219,9 @@ function inNodeView(record: MutationRecord): boolean {
   return !!element?.closest('[data-foli-custom][contenteditable="false"]');
 }
 
+/** A gesture's alignment guides (44.3): its page, the lines there, the object's box at the press. */
+type Guides = { page: HTMLElement; lines: GuideLines; box: GuideBox } | undefined;
+
 /** A drawn object's handles frame, if it is selected. */
 function handlesOf(img: HTMLElement): HTMLElement | null {
   return img.parentElement?.querySelector<HTMLElement>(":scope > [data-foli-handles]") ?? null;
@@ -8132,6 +8249,7 @@ function handleOnly(record: MutationRecord): boolean {
       (n) =>
         n.nodeType === 1 &&
         ((n as Element).hasAttribute("data-foli-handles") ||
+          (n as Element).hasAttribute("data-foli-guide") ||
           (n as Element).hasAttribute("data-foli-crop") ||
           (n as Element).hasAttribute(CONTROL_UI_ATTR)),
     )

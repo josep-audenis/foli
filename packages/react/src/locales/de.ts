@@ -61,6 +61,7 @@ export const de: CompleteLocale = {
     After: "Nach",
     Align: "Ausrichten",
     "Align Bottom": "Unten ausrichten",
+    "Use Alignment Guides": "Ausrichtungslinien verwenden",
     "Align Center": "Horizontal zentrieren",
     "Align Left": "Linksbündig ausrichten",
     "Align Middle": "Vertikal zentrieren",

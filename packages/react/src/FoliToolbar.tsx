@@ -5,6 +5,7 @@ import {
   addComment,
   addRepeatingItem,
   alignAt,
+  alignmentGuidesShown,
   alignObject,
   autoFitTable,
   autoHyphenation,
@@ -167,6 +168,7 @@ import {
   tableStyleOptions,
   tableStyles,
   textDirectionAt,
+  toggleAlignmentGuides,
   toggleCrop,
   toggleFieldCodes,
   toggleFormattingMarks,
@@ -1285,16 +1287,24 @@ const ALIGN_OBJECT_ACTIONS: readonly Action[] = (
     { key: "alignObjectMiddle", label: "Align Middle", align: "middle" },
     { key: "alignObjectBottom", label: "Align Bottom", align: "bottom" },
   ] as const
-).map(
-  ({ key, label, align }): Action => ({
-    key,
-    label,
-    command: (state, dispatch) => {
-      const object = selectedObject(state);
-      return !!object && alignObject(object.pos, align)(state, dispatch);
-    },
-  }),
-);
+)
+  .map(
+    ({ key, label, align }): Action => ({
+      key,
+      label,
+      command: (state, dispatch) => {
+        const object = selectedObject(state);
+        return !!object && alignObject(object.pos, align)(state, dispatch);
+      },
+    }),
+  )
+  .concat({
+    // Word's Use Alignment Guides (44.3): the guides a drag or a resize snaps to, on or off.
+    key: "alignmentGuides",
+    label: "Use Alignment Guides",
+    command: toggleAlignmentGuides,
+    checked: alignmentGuidesShown,
+  });
 
 /** Whether a picture or text box is selected and its layout can change (not while tracking). */
 const objectLayoutEnabled = (state: EditorState) =>

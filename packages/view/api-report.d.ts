@@ -108,6 +108,44 @@ export interface ViewExtension extends Extension {
     view?(view: EditorView): PluginView;
 }
 
+// guides.d.ts
+/**
+ * Word's Alignment Guides (44.3): the lines a dragged or resized object lines up with on its page
+ * (the margins and the center, the paragraphs' edges, the other floating objects' edges and
+ * centers), the snap to the nearest within a few pixels, and the lines drawn while it holds.
+ * Everything in layout px from the page's top left corner.
+ */
+/** How near (screen px) an edge snaps to a line, as Word's. */
+export declare const SNAP_PX = 6;
+/** The page's lines across (x) and down (y). */
+export interface GuideLines {
+    x: number[];
+    y: number[];
+}
+/** An object's box on its page. */
+export interface GuideBox {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+/**
+ * How far to move `edges` (one axis) so that the nearest of them within `within` lies on one of
+ * `lines`, and that line (null and 0: none near).
+ */
+export declare function snapTo(edges: readonly number[], lines: readonly number[], within: number): {
+    by: number;
+    line: number | null;
+};
+/** `rect` on `page` (its box `at`), in layout px. */
+export declare function onPage(rect: DOMRect, at: DOMRect, scale: number): GuideBox;
+/** The lines of `page` an object may line up with, `self` (the object moved) left out. */
+export declare function guideLines(page: HTMLElement, self: Element, scale: number): GuideLines;
+/** Draws the guides at `x` (a line down the page) and `y` (across it) on `page`. */
+export declare function drawGuides(page: HTMLElement, x: number | null, y: number | null): HTMLElement[];
+/** The guides' look: Word's thin green lines over everything, not printed. */
+export declare const GUIDE_STYLES = "[data-foli-guide]{position:absolute;pointer-events:none;z-index:2147483647;border:0 solid #00b050;forced-color-adjust:none}[data-foli-guide=x]{top:0;bottom:0;width:0;border-left-width:1px}[data-foli-guide=y]{left:0;right:0;height:0;border-top-width:1px}@media (forced-colors:active){[data-foli-guide]{border-color:Highlight}}@media print{[data-foli-guide]{display:none}}";
+
 // index.d.ts
 export { FOLI_MIME, htmlToDoc, textToDoc } from "./clipboard.js";
 export type { Decoration, DecorationAttrs, MarkView, NodeView, NodeViewDOM, PluginView, ViewExtension, } from "./extension.js";
@@ -884,6 +922,15 @@ export declare class EditorView {
      * picture's ratio, or anything's with Shift (the larger change). Along a turned object's axes.
      */
     private resizedTo;
+    /** The alignment guides drawn now (44.3). */
+    private guidesShown;
+    /** Draws the guides at `x` and `y` on `page` (none: takes them away). */
+    private showGuides;
+    /**
+     * What a gesture on `img` lines up with (44.3), when Align's Use Alignment Guides is on: its
+     * page's lines and its box there (unturned), or undefined.
+     */
+    private guidesFor;
     /** Whether `event` is the resizing pointer's (another finger, or a mouse beside a pen, is not). */
     private resizing;
     private onResizeMove;

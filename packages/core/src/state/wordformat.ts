@@ -2277,6 +2277,20 @@ export const toggleRuler: Command = ruler.set(null);
 /** Shows (true) or hides the rulers (`rulerShown`). */
 export const setRulerShown = (on: boolean): Command => ruler.set(on);
 
+const noGuides = viewSwitch("noAlignmentGuides");
+
+/** @internal Whether alignment guides are off (built in; a story asks its body's). */
+export const alignmentGuidesPlugin = noGuides.plugin;
+
+/**
+ * Whether a dragged or resized object shows Word's Alignment Guides and snaps to them (44.3):
+ * Align ▸ Use Alignment Guides, on by default. An editor setting, not the document's.
+ */
+export const alignmentGuidesShown = (state: EditorState): boolean => !noGuides.shown(state);
+
+/** Align ▸ Use Alignment Guides: the guides on, or off (`alignmentGuidesShown`). */
+export const toggleAlignmentGuides: Command = noGuides.set(null);
+
 /**
  * Word's Show/Hide ¶ (Ctrl+Shift+8 with `wordKeymap()`): the view draws paragraph marks, spaces,
  * tabs and breaks over the text, or stops. Nothing of them is in the document.

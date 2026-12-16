@@ -92,6 +92,7 @@ import {
 } from "./word.js";
 import type { TabStop } from "./wordformat.js";
 import {
+  alignmentGuidesPlugin,
   formatPainterPlugin,
   formattingMarksPlugin,
   type ListKind,
@@ -763,6 +764,7 @@ export function createEditor({
     formatPainterPlugin(),
     formattingMarksPlugin(),
     rulerPlugin(),
+    alignmentGuidesPlugin(),
     viewLayoutPlugin(),
     focusModePlugin(),
     sideBySidePlugin(),
@@ -839,6 +841,7 @@ export function createEditor({
         formatPainterPlugin(),
         formattingMarksPlugin(),
         rulerPlugin(),
+        alignmentGuidesPlugin(),
         viewLayoutPlugin(),
         focusModePlugin(),
         sideBySidePlugin(),

@@ -23,6 +23,7 @@ import {
 } from "./layout.js";
 import { NodeSelection, TextSelection } from "./selection.js";
 import { setTrackChanges } from "./track.js";
+import { alignmentGuidesShown, toggleAlignmentGuides } from "./wordformat.js";
 
 /** A paragraph "ab" holding a picture at 2 (inline), selected. */
 function pictured(): Editor {
@@ -354,5 +355,18 @@ describe("moveObject with an anchor (44.2)", () => {
     expect(editor.run(moveObject(2, 0, 9525, placement, { pos: 7, paragraphTop: 0, top: 5 }))).toBe(
       false,
     );
+  });
+});
+
+describe("Use Alignment Guides (44.3)", () => {
+  it("is on by default and switches without an undo step or a document change", () => {
+    const editor = pictured();
+    const doc = editor.state.doc;
+    expect(alignmentGuidesShown(editor.state)).toBe(true);
+    expect(editor.run(toggleAlignmentGuides)).toBe(true);
+    expect(alignmentGuidesShown(editor.state)).toBe(false);
+    expect(editor.state.doc).toBe(doc);
+    editor.run(toggleAlignmentGuides);
+    expect(alignmentGuidesShown(editor.state)).toBe(true);
   });
 });
