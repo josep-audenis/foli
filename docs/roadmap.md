@@ -56,7 +56,7 @@ place that says what is in progress; check it before starting work.
 | 42 Gaps of 29–40              | ✅ Done                  | —      | 42.1–42.15, 42.17, 42.18 merged (#399–#413, #415, #418, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                  |
 | 43 Agent and MCP parity       | ✅ Done                  | —      | 43.1–43.8 merged (#414, #416, #417, #419–#422, #424, close); released in 1.11.0, `@folijs/agent` 0.5.0, `@folijs/mcp` 0.4.0, `@folijs/collab` 0.3.1 (2026-12-01)                                                     |
 | 44 Pictures like Word         | ✅ Done                  | —      | 44.1–44.5 merged (#449–#453, close); not released yet                                                                                                                                                                |
-| 45 Chart data edited          | Ready                    | —      | Planned 2026-12-16 from issue #445                                                                                                                                                                                   |
+| 45 Chart data edited          | In progress              | `phase-45/chart-data` | Claimed 2026-12-18; planned 2026-12-16 from issue #445                                                                                                                                                               |
 | 46 Images kept with the doc   | Ready                    | —      | Planned 2026-12-16 from issue #445                                                                                                                                                                                   |
 | 47 Wide tables fit the page   | Ready                    | —      | Planned 2026-12-16 from issue #447                                                                                                                                                                                   |
 
@@ -6276,7 +6276,7 @@ Word, which reads the workbook again.
 
 ### Tasks
 
-- [ ] 45.1 Decisions (an ADR): the chart's data in the model (categories, series with their
+- [x] 45.1 Decisions (an ADR): the chart's data in the model (categories, series with their
   names and values, number format, the title), read from the cache and the cells its formulas
   name; what is written back (the cache, the formulas' ranges grown or shrunk, the workbook's
   cells) by Foli's own code, the embedded `.xlsx` edited in place (its other sheets, styles and
@@ -6284,6 +6284,12 @@ Word, which reads the workbook again.
   stay read-only (a linked external workbook, no workbook, formulas over several ranges,
   `cx:chart`), said in the UI and to the agent; whether an edit is tracked (Word does not record
   one: untracked, refused by default to the agent as ADR-0024's other untracked edits).
+  Built: ADR-0025 (schema 18: `chart.data`, where the data is and whether Foli edits it,
+  `workbook`, `linked`, `cache` or `ranges`, and `chart.format`; Word's layout only, one sheet,
+  categories in a column, series in the columns after it; the part's caches and ranges and the
+  workbook's cells, `dimension` and table rewritten by Foli's own code, no spreadsheet
+  dependency: those rewrite a whole workbook from their model; untracked, not refused while
+  tracking in core, refused by default to the agent).
 - [ ] 45.2 Core: `chartData(node)` and `setChartData(pos, data)`, `setChartTitle(pos, title)`
   (the title Word shows, or none), on `graphic`; values checked within Phase 40's budgets;
   undo one step; the drawing redrawn from the new data.
