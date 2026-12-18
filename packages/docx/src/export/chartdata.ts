@@ -11,7 +11,8 @@ import {
   kidOf,
   seriesOf,
 } from "../chartsource.js";
-import { DocxError, parseRelationships } from "../package.js";
+import { chartAsRead } from "../import/graphics.js";
+import { DocxError, type DocxPackage, parseRelationships } from "../package.js";
 import { parseXml, type XmlElement } from "../xml.js";
 import { applyEdits, type Edit } from "./frames.js";
 import type { Media } from "./pictures.js";
@@ -62,82 +63,22 @@ function points(cache: XmlElement | undefined): (string | null)[] {
   }
   return out;
 }
-const number = (v: string | null) => {
-  if (v === null) return null;
-  const n = Number(v.trim());
-  return Number.isFinite(n) ? n : null;
-};
-/** Without the empty cells at the end (a cache's count may run past its last point). */
-const trimmed = <T>(list: readonly (T | null)[]) => {
-  let end = list.length;
-  while (end > 0 && list[end - 1] === null) end--;
-  return list.slice(0, end);
-};
-const same = (a: readonly unknown[], b: readonly unknown[]) =>
-  JSON.stringify(trimmed(a)) === JSON.stringify(trimmed(b));
+const json = (v: unknown) => JSON.stringify(v ?? null);
 
-/** The title a part shows: none, Word's own (`auto`), or its text. */
-function partTitle(space: XmlElement, series: number): { text: string } | "auto" | null {
-  const chart = kidOf(space, "chart");
-  const title = kidOf(chart, "title");
-  if (!title) {
-    const deleted = kidOf(chart, "autoTitleDeleted");
-    const on =
-      deleted && (val(deleted) === undefined || ["1", "true"].includes(val(deleted) ?? ""));
-    return !on && series === 1 ? "auto" : null;
-  }
-  const tx = kidOf(title, "tx");
-  const rich = kidOf(tx, "rich");
-  if (rich)
-    return {
-      text: elementsOf(rich)
-        .filter((p) => p.ns === A && p.local === "p")
-        .map((p) =>
-          elementsOf(p)
-            .map((e) =>
-              e.local === "br" ? "\n" : e.local === "r" || e.local === "fld" ? textOf(e) : "",
-            )
-            .join(""),
-        )
-        .join("\n"),
-    };
-  const linked = kidOf(kidOf(tx, "strRef"), "strCache");
-  return linked ? { text: points(linked)[0] ?? "" } : "auto";
-}
-
-/** Whether `model`'s data is other than the part's caches. */
-function dataChanged(model: Model, space: XmlElement): boolean {
-  const group = groupOf(space);
-  if (!group) return false;
-  const scatter = group.local === "scatterChart";
-  const all = seriesOf(group);
-  if (all.length !== model.series.length) return true;
-  for (const [i, ser] of all.entries()) {
-    const own = model.series[i];
-    if (!own) return true;
-    const tx = kidOf(ser, "tx");
-    const name = kidOf(tx, "strRef")
-      ? points(kidOf(kidOf(tx, "strRef"), "strCache"))[0]
-      : textOf(kidOf(tx, "v"));
-    if ((own.name ?? null) !== (name ?? null) && own.name !== undefined) return true;
-    const values = points(
-      kidOf(kidOf(kidOf(ser, scatter ? "yVal" : "val"), "numRef"), "numCache"),
-    ).map(number);
-    if (!same(own.values, values)) return true;
-    const cat = kidOf(ser, scatter ? "xVal" : "cat");
-    const num = kidOf(cat, "numRef");
-    if (scatter) {
-      if (!same(own.x ?? [], points(kidOf(num, "numCache")).map(number))) return true;
-    } else if (i === 0) {
-      if (model.categoryValues) {
-        if (!same(model.categoryValues, points(kidOf(num, "numCache")).map(number))) return true;
-      } else {
-        const text = points(kidOf(kidOf(cat, "strRef"), "strCache")).map((v) => v ?? "");
-        if (JSON.stringify(model.categories ?? []) !== JSON.stringify(text)) return true;
-      }
-    }
-  }
-  return false;
+/** Whether `model`'s data is other than `read`'s, the part as import reads it. */
+function dataChanged(model: Model, read: Model): boolean {
+  if (model.series.length !== read.series.length) return true;
+  if (json(model.categories) !== json(read.categories)) return true;
+  if (json(model.categoryValues) !== json(read.categoryValues)) return true;
+  return model.series.some((s, i) => {
+    const r = read.series[i];
+    return (
+      !r ||
+      json(s.name) !== json(r.name) ||
+      json(s.values) !== json(r.values) ||
+      json(s.x) !== json(r.x)
+    );
+  });
 }
 
 /** A number as a cache writes it. */
@@ -149,7 +90,12 @@ const numberText = (n: number) => String(n);
  * workbook Foli does not edit: DocxError.
  * @internal
  */
-export async function writeChart(name: string, model: Model, parts: ChartParts): Promise<void> {
+export async function writeChart(
+  name: string,
+  model: Model,
+  parts: ChartParts,
+  pkg?: DocxPackage,
+): Promise<void> {
   const bytes = parts.bytes(name);
   if (!bytes) return;
   const source = new TextDecoder().decode(bytes);
@@ -157,20 +103,28 @@ export async function writeChart(name: string, model: Model, parts: ChartParts):
   const space = doc.root;
   if (space.ns !== CHART || space.local !== "chartSpace") return;
   const edits: Edit[] = [];
-  const changed = model.type !== "other" && dataChanged(model, space);
-  if (changed) {
-    const found = chartSource(space, parts.relationships(name), (n) => !!parts.bytes(n));
-    if (found.kind !== "workbook" || !found.grid || !found.workbook)
-      throw new DocxError(
-        `${name}: the chart's data was changed, but its data is not in a workbook Foli edits (${found.kind})`,
-      );
-    const workbook = parts.bytes(found.workbook);
-    if (!workbook) throw new DocxError(`${name}: its workbook ${found.workbook} is missing`);
-    const { data, names } = await editWorkbook(workbook, found.grid, model);
-    parts.set(found.workbook, data);
+  const read = chartAsRead(space, pkg) as unknown as Model;
+  // A chart whose data Foli does not edit (core refuses it) is written as read, whatever its model.
+  const found =
+    model.type !== "other" && read.type !== "other" && dataChanged(model, read)
+      ? chartSource(space, parts.relationships(name), (n) => !!parts.bytes(n))
+      : undefined;
+  const workbook = found?.workbook ? parts.bytes(found.workbook) : undefined;
+  if (found?.kind === "workbook" && found.grid && found.workbook && workbook) {
+    let names = model.series.map((s, i) => s.name ?? `Series ${i + 1}`);
+    try {
+      const edited = await editWorkbook(workbook, found.grid, model);
+      parts.set(found.workbook, edited.data);
+      names = edited.names;
+    } catch (error) {
+      // shortcut: a workbook Foli cannot edit (damaged, or laid out as Excel would not) keeps its
+      // cells; the chart shows the new data and Word's Edit Data the old. Report it when export
+      // gets a report.
+      if (!(error instanceof DocxError)) throw error;
+    }
     seriesEdits(source, space, found.grid, model, names, edits);
   }
-  titleEdits(source, space, model, edits);
+  titleEdits(source, space, model, read, edits);
   if (!edits.length) return;
   parts.set(name, new TextEncoder().encode(applyEdits(source, edits)));
 }
@@ -342,13 +296,17 @@ function replaceIn(
 }
 
 /** Edits making the part's title `model`'s: typed text keeping its look, or none. */
-function titleEdits(source: string, space: XmlElement, model: Model, edits: Edit[]): void {
+function titleEdits(
+  source: string,
+  space: XmlElement,
+  model: Model,
+  read: Model,
+  edits: Edit[],
+): void {
+  // Word's own title follows the data; one as read stays.
   if (model.title?.auto) return;
-  const group = groupOf(space);
-  const shown = partTitle(space, group ? seriesOf(group).length : 0);
   const wanted = model.title ? model.title.text : null;
-  if (wanted === null ? shown === null : typeof shown === "object" && shown?.text === wanted)
-    return;
+  if (wanted === null ? !read.title : read.title?.text === wanted && !read.title.auto) return;
   const chart = kidOf(space, "chart") as XmlElement;
   const p = chart.prefix ? `${chart.prefix}:` : "";
   const title = kidOf(chart, "title");
@@ -380,11 +338,16 @@ function titleEdits(source: string, space: XmlElement, model: Model, edits: Edit
     )
     .join("");
   const made = `<${p}tx><${p}rich>${slice(bodyPr) || `<${a}:bodyPr/>`}${slice(lstStyle) || `<${a}:lstStyle/>`}${paragraphs}</${p}rich></${p}tx>`;
-  if (title) {
+  if (title && title.openEnd === title.end)
+    // `<c:title/>`: one that holds its text.
+    edits.push({
+      from: title.start,
+      to: title.end,
+      text: `<${p}title>${made}<${p}overlay val="0"/></${p}title>`,
+    });
+  else if (title) {
     if (tx) edits.push({ from: tx.start, to: tx.end, text: made });
     else edits.push({ from: title.openEnd, to: title.openEnd, text: made });
-    if (title.openEnd === title.end)
-      throw new DocxError("A chart's title written as an empty element cannot hold its text");
   } else
     edits.push({
       from: chart.openEnd,
@@ -431,5 +394,5 @@ export async function writeCharts(media: Media, replace: Map<string, Uint8Array>
     },
   };
   for (const { part, chart } of media.charts)
-    await writeChart(part, chart as unknown as Model, parts);
+    await writeChart(part, chart as unknown as Model, parts, pkg);
 }

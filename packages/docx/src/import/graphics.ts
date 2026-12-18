@@ -13,6 +13,7 @@ import { A, elements, integer, R, textOf } from "./ooxml.js";
 import { theme } from "./parts.js";
 import { floatOf, WP } from "./pictures.js";
 import { sourceOf } from "./properties.js";
+import { Recorder } from "./report.js";
 import { adjustOf, customOf, shapeFill, shapeLine } from "./shapes.js";
 import {
   colorOf,
@@ -93,6 +94,7 @@ function cellsOf(chart: Json): number {
 const fonts = new WeakMap<DocxPackage, { minor?: string; major?: string }>();
 function themeFont(context: GraphicContext, face: string | undefined): string | undefined {
   if (face && !face.startsWith("+")) return face.length <= 255 ? face : undefined;
+  if (!context.pkg) return undefined;
   let found = fonts.get(context.pkg);
   if (!found) {
     found = {};
@@ -199,6 +201,26 @@ function dataOf(space: XmlElement, name: string, context: GraphicContext): Json 
     out.categoryValues = numbersOf(cat);
     out.categoryFormat = code(cat);
   }
+  return out;
+}
+
+/**
+ * A chart part's data and title as import reads them: export writes a chart back only when its
+ * model says other than this (its colors and fonts are left out of the comparison).
+ * @internal
+ */
+export function chartAsRead(space: XmlElement, pkg: DocxPackage | undefined): Json {
+  const context = {
+    source: "",
+    report: new Recorder(),
+    pkg,
+    colors: pkg ? undefined : {},
+    relationship: () => undefined,
+  } as unknown as GraphicContext;
+  const out = chartOf(space, context);
+  const group = groupOf(space);
+  const cat = c(group ? seriesOf(group)[0] : undefined, "cat");
+  if (out.type !== "scatter" && c(cat, "numRef")) out.categoryValues = numbersOf(cat);
   return out;
 }
 

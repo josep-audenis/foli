@@ -151,8 +151,38 @@ export function chartSource(
       name.top !== grid.first - 1
     )
       return { kind: "ranges" };
+    // Each cache as long as the grid (a category in its last row: import reads that many), no
+    // point past it, within what a chart holds.
+    const rows = grid.last - grid.first + 1;
+    if (rows > MAX_ROWS) return { kind: "ranges" };
+    const cats = cacheOf(catSource);
+    const vals = cacheOf(kidOf(ser, scatter ? "yVal" : "val"));
+    if (!fits(cats, rows, true) || !fits(vals, rows, false)) return { kind: "ranges" };
   }
+  // Dates counted from 1904 (old Mac files): core types dates from 1900.
+  const date1904 = kidOf(space, "date1904");
+  if (date1904 && ["1", "true", undefined].includes(attrValue(date1904, "val")) && !scatter)
+    if (all.some((ser) => kidOf(kidOf(ser, "cat"), "numRef"))) return { kind: "ranges" };
   return grid ? { kind: "workbook", grid, workbook: rel.partName } : { kind: "ranges" };
+}
+
+/** Most rows a chart's grid has (core's points). */
+const MAX_ROWS = 4096;
+const attrValue = (el: XmlElement | undefined, local: string) =>
+  el?.attributes.find((a) => a.ns === "" && a.local === local)?.value;
+/** A data source's cache (`c:strCache`, `c:numCache`). */
+const cacheOf = (source: XmlElement | undefined) => {
+  const ref = kidOf(source, "strRef") ?? kidOf(source, "numRef");
+  return kidOf(ref, "strCache") ?? kidOf(ref, "numCache");
+};
+/** Whether `cache` counts `rows` points, none past them (and, `full`, one in the last row). */
+function fits(cache: XmlElement | undefined, rows: number, full: boolean): boolean {
+  if (!cache || Number(attrValue(kidOf(cache, "ptCount"), "val")) !== rows) return false;
+  const idx = elementsOf(cache)
+    .filter((e) => e.local === "pt")
+    .map((e) => Number(attrValue(e, "idx")));
+  if (idx.some((i) => !Number.isInteger(i) || i < 0 || i >= rows)) return false;
+  return !full || idx.includes(rows - 1);
 }
 
 /** Every `c:f` of a part. */

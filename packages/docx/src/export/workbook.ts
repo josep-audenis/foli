@@ -79,7 +79,8 @@ export async function editWorkbook(
 ): Promise<{ data: Uint8Array; names: string[] }> {
   let entries: ZipEntry[];
   try {
-    entries = readZip(bytes);
+    // A workbook a chart embeds is small: no more than a document's worth uncompressed.
+    entries = readZip(bytes, { maxEntries: 1000, maxSize: 64 * 1024 * 1024 });
   } catch (error) {
     throw new DocxError(`A chart's workbook is not a zip Foli reads: ${(error as Error).message}`, {
       cause: error,
@@ -93,7 +94,12 @@ export async function editWorkbook(
     if (known !== undefined) return known;
     const entry = byName.get(name);
     if (!entry) return undefined;
-    const text = decoder.decode(await inflateEntry(entry));
+    let text: string;
+    try {
+      text = decoder.decode(await inflateEntry(entry));
+    } catch (error) {
+      throw new DocxError(`A chart's workbook entry ${name} cannot be read`, { cause: error });
+    }
     texts.set(name, text);
     return text;
   };
@@ -185,12 +191,30 @@ export async function editWorkbook(
     const text = await read(rel.target);
     if (text) tables.push({ name: rel.target, text, doc: parseXml(text) });
   }
-  const table = tables.find(
-    (t) =>
-      areaText(
-        areaOf(attr(t.doc.root, "ref")?.value) ?? { left: 0, top: 0, right: 0, bottom: 0 },
-      ) === areaText(oldArea),
+  const overlaps = (a: typeof oldArea | undefined, b: typeof oldArea) =>
+    !!a && a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
+  const scatterData = !data.categories && !data.categoryValues;
+  const newCount = scatterData
+    ? (data.series[0]?.x?.length ?? 0)
+    : (data.categoryValues?.length ?? data.categories?.length ?? 0);
+  const newArea = {
+    left: grid.column,
+    top: grid.first - 1,
+    right: grid.column + data.series.length,
+    bottom: grid.first + newCount - 1,
+  };
+  const over = tables.filter((t) => {
+    const area = areaOf(attr(t.doc.root, "ref")?.value);
+    return overlaps(area, oldArea) || overlaps(area, newArea);
+  });
+  const table = over.find(
+    (t) => attr(t.doc.root, "ref")?.value?.toUpperCase() === areaText(oldArea),
   );
+  // A table over part of the grid only: its columns would not be the grid's.
+  if (over.length > (table ? 1 : 0))
+    throw new DocxError("A chart's sheet has a table that is not its grid");
+  if (table && !kid(table.doc.root, "tableColumns"))
+    throw new DocxError("A chart's table has no columns");
 
   // Names: distinct from each other and from the categories' header, whatever their case.
   const header = cellText(grid.column, grid.first - 1) ?? "";
@@ -204,12 +228,10 @@ export async function editWorkbook(
   });
 
   // The new grid's cells: its names, categories and values.
-  const scatter = !data.categories && !data.categoryValues;
-  const count = scatter
-    ? (data.series[0]?.x?.length ?? 0)
-    : (data.categoryValues?.length ?? data.categories?.length ?? 0);
-  const last = grid.first + count - 1;
-  const right = grid.column + data.series.length;
+  const scatter = scatterData;
+  const count = newCount;
+  const last = newArea.bottom;
+  const right = newArea.right;
   type Wanted = { kind: "s"; text: string } | { kind: "n"; value: number } | { kind: "empty" };
   const wanted = new Map<string, Wanted>();
   const put = (column: number, row: number, w: Wanted) => wanted.set(`${column},${row}`, w);
@@ -263,35 +285,61 @@ export async function editWorkbook(
     return undefined;
   };
   let dropped = 0;
+  // Formulas overwritten: Excel's calculation chain names their cells, so it goes.
+  let formulas = false;
+  const p = sheetData.prefix ? `${sheetData.prefix}:` : "";
   const cellXml = (column: number, row: number, w: Wanted) => {
     const ref = `${columnName(column)}${row}`;
     const style = styleOf(column, row);
     const s = style === undefined ? "" : ` s="${escapeAttribute(style)}"`;
-    if (w.kind === "empty") return `<c r="${ref}"${s}/>`;
-    if (w.kind === "n") return `<c r="${ref}"${s}><v>${String(w.value)}</v></c>`;
-    return `<c r="${ref}"${s} t="s"><v>${stringIndex(w.text)}</v></c>`;
+    if (w.kind === "empty") return `<${p}c r="${ref}"${s}/>`;
+    if (w.kind === "n") return `<${p}c r="${ref}"${s}><${p}v>${String(w.value)}</${p}v></${p}c>`;
+    if (!sst)
+      return `<${p}c r="${ref}"${s} t="inlineStr"><${p}is><${p}t xml:space="preserve">${escapeText(w.text)}</${p}t></${p}is></${p}c>`;
+    return `<${p}c r="${ref}"${s} t="s"><${p}v>${stringIndex(w.text)}</${p}v></${p}c>`;
   };
-  // Rows: those the grids touch written anew (their other cells as read), others as read.
-  const touched = new Set<number>();
-  for (const key of [...wanted.keys(), ...removed]) touched.add(Number(key.split(",")[1]));
+  /** Whether the cell `c` holds what `w` says already (its formula, style and type kept). */
+  const holds = (c: XmlElement, column: number, row: number, w: Wanted) => {
+    const t = attr(c, "t")?.value ?? "n";
+    const text = cellText(column, row);
+    if (w.kind === "empty") return !kid(c, "v") && !kid(c, "is") && !kid(c, "f");
+    if (w.kind === "n")
+      return t === "n" && text !== undefined && text !== "" && Number(text) === w.value;
+    return ["s", "str", "inlineStr"].includes(t) && text === w.text;
+  };
+  // What each row holds and loses, by row.
+  const byRow = new Map<number, Map<number, Wanted | null>>();
+  const mark = (key: string, w: Wanted | null) => {
+    const [column, row] = key.split(",").map(Number) as [number, number];
+    const cellsOfRow = byRow.get(row) ?? new Map<number, Wanted | null>();
+    byRow.set(row, cellsOfRow);
+    cellsOfRow.set(column, w);
+  };
+  for (const [key, w] of wanted) mark(key, w);
+  for (const key of removed) mark(key, null);
+  // Rows: those the grids touch written anew (their other cells, and grid cells that hold what
+  // they should, as read), others as read.
   const sheetEdits: Edit[] = [];
+  const added: string[] = [];
   const rowOf = new Map(rows.map((r) => [Number(attr(r, "r")?.value), r]));
-  for (const rowNumber of [...touched].sort((a, b) => a - b)) {
+  for (const rowNumber of [...byRow.keys()].sort((a, b) => a - b)) {
     const row = rowOf.get(rowNumber);
+    const mine = byRow.get(rowNumber) as Map<number, Wanted | null>;
     const out: { column: number; xml: string }[] = [];
+    const seen = new Set<number>();
     for (const c of row ? elementsOf(row).filter((e) => e.local === "c") : []) {
       const at = cellRef(attr(c, "r")?.value);
-      const key = at ? `${at.column},${at.row}` : "";
-      if (!at || (!wanted.has(key) && !removed.has(key))) {
+      const w = at ? mine.get(at.column) : undefined;
+      if (!at || w === undefined || (w !== null && holds(c, at.column, rowNumber, w))) {
+        if (at) seen.add(at.column);
         out.push({ column: at?.column ?? -1, xml: sheetText.slice(c.start, c.end) });
         continue;
       }
+      if (kid(c, "f")) formulas = true;
       if (attr(c, "t")?.value === "s") dropped++;
     }
-    for (const [key, w] of wanted) {
-      const [column, r] = key.split(",").map(Number) as [number, number];
-      if (r === rowNumber) out.push({ column, xml: cellXml(column, r, w) });
-    }
+    for (const [column, w] of mine)
+      if (w && !seen.has(column)) out.push({ column, xml: cellXml(column, rowNumber, w) });
     out.sort((a, b) => a.column - b.column);
     const attrs = row
       ? row.attributes
@@ -299,20 +347,28 @@ export async function editWorkbook(
           .map((a) => ` ${sheetText.slice(a.start, a.end)}`)
           .join("")
       : ` r="${rowNumber}"`;
-    const p = row?.prefix ? `${row.prefix}:` : "";
     const xml = out.length
       ? `<${p}row${attrs}>${out.map((o) => o.xml).join("")}</${p}row>`
       : `<${p}row${attrs}/>`;
     if (row) sheetEdits.push({ from: row.start, to: row.end, text: xml });
-    else {
+    else if (out.length) {
       // A row the sheet lacks: before the first row after it.
-      if (!out.length) continue;
       const next = rows.find((r) => Number(attr(r, "r")?.value) > rowNumber);
-      const at = next ? next.start : sheetData.closeStart;
-      if (sheetData.openEnd === sheetData.end)
-        throw new DocxError("A chart's sheet has an empty sheetData written as one tag");
-      sheetEdits.push({ from: at, to: at, text: xml });
+      if (next) sheetEdits.push({ from: next.start, to: next.start, text: xml });
+      else added.push(xml);
     }
+  }
+  if (added.length) {
+    const rowsXml = added.join("");
+    if (sheetData.openEnd === sheetData.end) {
+      // `<sheetData/>`: opened to hold them.
+      const sd = `${p}sheetData`;
+      sheetEdits.push({
+        from: sheetData.start,
+        to: sheetData.end,
+        text: `<${sd}>${rowsXml}</${sd}>`,
+      });
+    } else sheetEdits.push({ from: sheetData.closeStart, to: sheetData.closeStart, text: rowsXml });
   }
   // Its dimension, grown to the new grid.
   const dimension = kid(sheet.root, "dimension");
@@ -331,12 +387,16 @@ export async function editWorkbook(
 
   if (sst && sstName && sstText && (appended.length || references || dropped)) {
     const edits: Edit[] = [];
-    if (appended.length)
-      edits.push({
-        from: sst.root.closeStart,
-        to: sst.root.closeStart,
-        text: appended.map((t) => `<si><t xml:space="preserve">${escapeText(t)}</t></si>`).join(""),
-      });
+    const sp = sst.root.prefix ? `${sst.root.prefix}:` : "";
+    const items = appended
+      .map((t) => `<${sp}si><${sp}t xml:space="preserve">${escapeText(t)}</${sp}t></${sp}si>`)
+      .join("");
+    if (items && sst.root.openEnd === sst.root.end) {
+      // `<sst/>`: written open, its attributes kept.
+      const open = sstText.slice(sst.root.start, sst.root.end).replace(/\s*\/>$/, ">");
+      edits.push({ from: sst.root.start, to: sst.root.end, text: `${open}${items}</${sp}sst>` });
+    } else if (items)
+      edits.push({ from: sst.root.closeStart, to: sst.root.closeStart, text: items });
     const count = attr(sst.root, "count");
     if (count)
       edits.push({
@@ -351,11 +411,7 @@ export async function editWorkbook(
         to: unique.valueEnd,
         text: String(strings.length + appended.length),
       });
-    if (sst.root.openEnd === sst.root.end)
-      throw new DocxError("A chart's shared strings are written as one tag");
     changed.set(sstName, applyEdits(sstText, edits));
-  } else if (!sst && appended.length) {
-    throw new DocxError("A chart's workbook has no shared strings part for its text");
   }
 
   if (table) {
@@ -367,8 +423,7 @@ export async function editWorkbook(
     const filter = kid(t, "autoFilter");
     const fRef = attr(filter, "ref");
     if (fRef) edits.push({ from: fRef.valueStart, to: fRef.valueEnd, text: newArea });
-    const columns = kid(t, "tableColumns");
-    if (!columns) throw new DocxError("A chart's table has no columns");
+    const columns = kid(t, "tableColumns") as XmlElement;
     const list = elementsOf(columns).filter((e) => e.local === "tableColumn");
     const count = attr(columns, "count");
     if (count)
@@ -393,10 +448,36 @@ export async function editWorkbook(
     changed.set(table.name, applyEdits(table.text, edits));
   }
 
+  const removedParts = new Set<string>();
+  const chain = formulas
+    ? bookRels.find((r) => /\/calcChain$/.test(r.type) && !r.external)
+    : undefined;
+  if (chain) {
+    // Excel builds its calculation chain again; one naming cells without a formula is damage.
+    removedParts.add(chain.target);
+    const relsName = relsOf(root.target);
+    const relsText = (await read(relsName)) as string;
+    const rel = elementsOf(parseXml(relsText).root).find((e) => attr(e, "Id")?.value === chain.id);
+    if (rel)
+      changed.set(relsName, applyEdits(relsText, [{ from: rel.start, to: rel.end, text: "" }]));
+    const typesText = await read("[Content_Types].xml");
+    const override = typesText
+      ? elementsOf(parseXml(typesText).root).find(
+          (e) => e.local === "Override" && attr(e, "PartName")?.value === `/${chain.target}`,
+        )
+      : undefined;
+    if (typesText && override)
+      changed.set(
+        "[Content_Types].xml",
+        applyEdits(typesText, [{ from: override.start, to: override.end, text: "" }]),
+      );
+  }
+
   const encoder = new TextEncoder();
   const out: ZipEntry[] = [];
   for (const entry of entries) {
     const name = entry.name.replace(/^\//, "");
+    if (removedParts.has(name)) continue;
     const text = changed.get(name);
     out.push(
       text === undefined ? entry : await deflateEntry(entry.name, encoder.encode(text), entry),
