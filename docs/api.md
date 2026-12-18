@@ -1461,6 +1461,14 @@ its position while on): the view then shows a crop handle on each edge. `placeme
 drawn (`storyView.objectPlacement(pos)`, CSS px from its page's corner, with its paragraph's top
 and its column's left): an object made floating, or fixed on the page, stays there.
 
+A chart's data (Phase 45, ADR-0025): `chartData(node)` gives the chart's `categories` (a
+scatter's x values as text), `series` (`name`, `values`, null an empty cell), `format`, `title`
+(null for none) and `autoTitle`, `scatter`, `numericCategories`, and `locked` when Foli does not
+edit its data (`linked`, `cache`, `ranges`, `kind`, `imported`); `chartDataProblem(node, data)`
+says why data would be refused. `setChartData(pos, { categories, series })` (Word's Edit Data)
+and `setChartTitle(pos, title | null)` change it, untracked (Word records neither), one undo step
+each; the title is edited in any chart, the data only when `locked` is missing.
+
 Headings: `setBlockType("heading", { level: 2 })`; back to text: `setBlockType("paragraph")`.
 Lists: `commands.toggleList("bulletList" | "orderedList")` (removes the selection's numbering
 when it is a list of that kind, else numbers it), `wrapInList(kind)`, `indentListItem()` and

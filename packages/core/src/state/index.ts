@@ -1,5 +1,15 @@
 export { autoFormat, typedText } from "./autoformat.js";
 export {
+  type ChartData,
+  type ChartDataEdit,
+  type ChartLock,
+  type ChartSeriesData,
+  chartData,
+  chartDataProblem,
+  setChartData,
+  setChartTitle,
+} from "./charts.js";
+export {
   type BroadcastJSON,
   type CollabOptions,
   collab,

@@ -690,6 +690,20 @@ const chartShape: Check = shape(
     border: nullable(color),
     font: text(255),
     lang: languageTag,
+    /**
+     * Where its data is (schema 18, ADR-0025): `workbook` (embedded, laid out as Word's: Foli
+     * edits it), `linked` (an external workbook), `cache` (none: the part's values only) or
+     * `ranges` (formulas Foli does not follow). Missing: read-only.
+     */
+    data: oneOf(["workbook", "linked", "cache", "ranges"]),
+    /** The values' number format code (the first series' cache's), schema 18. */
+    format: str(255),
+    /**
+     * Categories that are numbers or dates (schema 18): their numbers (null an empty cell) and
+     * format code; `categories` is their text as shown.
+     */
+    categoryValues: listOf(cell, MAX_POINTS),
+    categoryFormat: str(255),
   },
   ["type", "series"],
 );
@@ -702,6 +716,7 @@ const checkChart: Check = (v) => {
   for (const s of v.series as Record<string, unknown[] | undefined>[])
     cells += (s.values?.length ?? 0) + (s.x?.length ?? 0) + (s.colors?.length ?? 0);
   cells += (v.categories as unknown[] | undefined)?.length ?? 0;
+  cells += (v.categoryValues as unknown[] | undefined)?.length ?? 0;
   return cells > MAX_CELLS ? `must hold at most ${MAX_CELLS} values` : undefined;
 };
 

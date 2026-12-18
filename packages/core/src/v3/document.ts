@@ -48,9 +48,10 @@ import {
  * and line numbers, ADR-0015; v10 text boxes, ADR-0016; v11 shapes, ADR-0017; v12 equations, ADR-0018;
  * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
  * v16 charts and SmartArt, ADR-0022; v17 Don't hyphenate, the default tab stop, mirrored margins
- * and a run's position, ADR-0023).
+ * and a run's position, ADR-0023; v18 a chart's data edited: where it is and its number format,
+ * ADR-0025).
  */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -526,9 +527,10 @@ export interface FoliDocument {
    * The lowest schema its content needs (ADR-0008): 5 (1.0's) unless it holds what a later one
    * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
    * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt;
-   * 17: Don't hyphenate, the default tab stop, mirrored margins and a run's position).
+   * 17: Don't hyphenate, the default tab stop, mirrored margins and a run's position; 18: a
+   * chart's data edited).
    */
-  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof SCHEMA_VERSION;
+  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
   /** Document defaults (`w:docDefaults`). */
@@ -600,6 +602,7 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  if (trees.some((tree) => laterNode(tree, 17))) return 18;
   // Word's files say 17 by their settings: the kept XML is not scanned for them.
   if (hasV17(doc) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 17;
   const kept = keptVersion(doc);
@@ -698,7 +701,8 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 13 ||
     version === 14 ||
     version === 15 ||
-    version === 16
+    version === 16 ||
+    version === 17
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
@@ -1525,6 +1529,13 @@ function laterNode(
       version < 9 ? V9_SECTION_KEYS.find((key) => inSection(attrs.section, key)) : undefined;
     if (decorated) return { name: `a section's ${decorated}`, schema: 9 };
     if (version < 16 && name === "graphic") return { name, schema: 16 };
+    const chart = isRecord(attrs.chart) ? attrs.chart : undefined;
+    if (
+      version < 18 &&
+      chart &&
+      ["data", "format", "categoryValues", "categoryFormat"].some((k) => chart[k] != null)
+    )
+      return { name: "a chart's data or format", schema: 18 };
     if (version < 12 && name === "equation") return { name, schema: 12 };
     if (version < 11 && name === "shape") return { name, schema: 11 };
     if (version < 10 && name === "textBox") return { name, schema: 10 };
