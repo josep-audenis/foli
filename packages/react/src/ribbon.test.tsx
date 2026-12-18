@@ -43,6 +43,7 @@ describe("wordRibbonTabs", () => {
       "Table Layout",
       "Picture Format",
       "Shape Format",
+      "Chart Design",
       "Format",
     ]);
     const groups = wordRibbonTabs.flatMap((tab) => tab.items);

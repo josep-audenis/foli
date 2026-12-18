@@ -279,12 +279,14 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Docx raised in 45.3 (104.9 kB; 107.0 allowed): a chart's data written into its part and its
  * embedded workbook (where the data is, the series rewritten, the workbook's cells, shared
  * strings and table).
+ * React and FoliEditor raised in 45.4 (340.1 and 332.6 kB; 344.0 and 336.0 allowed): Chart
+ * Design's Edit Data (the grid of a chart's data, pasted cells, its title).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
   { name: "@folijs/view", entry: dist("view"), budget: 192_512 },
-  { name: "@folijs/react", entry: dist("react"), budget: 346_112 },
-  { name: "FoliEditor only", entry: appEntry, budget: 337_920 },
+  { name: "@folijs/react", entry: dist("react"), budget: 352_256 },
+  { name: "FoliEditor only", entry: appEntry, budget: 344_064 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 172_032 },

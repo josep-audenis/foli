@@ -149,6 +149,7 @@ const NAMES = {
   sendBackward: 1,
   alignObject: 1,
   objectSize: 1,
+  editChartData: 1,
   wrapText: 1,
   layoutOptions: 1,
   position: 1,

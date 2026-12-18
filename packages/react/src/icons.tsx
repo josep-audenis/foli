@@ -441,6 +441,13 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
     ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
     ["rect", { width: "7", height: "6", x: "6", y: "6" }],
   ],
+  editChartData: /* sheet */ [
+    ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+    ["path", { d: "M3 9h18" }],
+    ["path", { d: "M3 15h18" }],
+    ["path", { d: "M9 9v12" }],
+    ["path", { d: "M15 9v12" }],
+  ],
   objectSize: /* scaling */ [
     ["path", { d: "M21 3 9 15" }],
     ["path", { d: "M12 3H3v18h18v-9" }],

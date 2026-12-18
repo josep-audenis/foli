@@ -6319,11 +6319,25 @@ Word, which reads the workbook again.
   copied as stored. A copy's edit goes to its copied parts. `graphic-roundtrip.mjs` makes a third
   copy with every drawn chart edited (the first a row and a series more) and
   `chart-data-word.ps1` reads it in Word 16.0.20625: each chart shows its new title, names and
-  values, and Edit Data reads the same from the workbook; Word opens it without repair.
-- [ ] 45.4 UI: a Chart Design contextual tab with Edit Data (a dialog: a grid of categories by
+  values, and Edit Data reads the same from the workbook; Word opens it without repair. After
+  review: a chart is written back only when its model says other than import reads (literal,
+  multi-level and gapped caches, text x and unnamed series stay byte for byte); a cache shorter
+  or longer than its range, or dates from 1904, give `ranges`; grid cells that hold what they
+  should stay as read (formulas too), one formula overwritten drops Excel's calculation chain;
+  cells in the sheet's own prefix; a workbook Foli cannot edit keeps its cells (a `shortcut:`).
+- [x] 45.4 UI: a Chart Design contextual tab with Edit Data (a dialog: a grid of categories by
   series, rows and columns added and removed, pasted from a spreadsheet as tab-separated text,
   keyboard-usable as a table) and the title; a read-only chart says why. Strings in the six
   languages.
+  Built: `ChartDialog.tsx`'s `ChartDataDialog`, the toolbar's dialog `chartData` and item
+  `editChartData` (Chart Design ▸ Data ▸ Edit Data, a contextual tab while a chart is selected):
+  a table of inputs, the categories (a scatter's X values) down and a series' name over each
+  column; Insert and Delete row and series act at the focused cell; a spreadsheet's
+  tab-separated cells pasted at a cell grow the grid; arrow keys and Enter move as in a
+  spreadsheet, Tab as anywhere; values typed with a decimal point or comma. OK checks the
+  values, names (each its own) and categories, then runs `setChartData` and `setChartTitle`
+  (two undo steps: the data, then the title). A locked chart's grid is read-only with its
+  reason, its title still edited. 27 strings in the six languages. After review: a comma before three digits refused rather than read as a decimal one, a pie pasted one series, the grid capped to a chart's budgets, the buttons act at the focused row or series only, unchanged text never written back, Enter ignored while composing.
 - [ ] 45.5 Agent and MCP: `read` lists a chart's data under its handle; `object` with
   `chart` sets data and title; the parity table (ADR-0024) gets its rows.
 - [ ] 45.6 Close: e2e (Edit Data in three engines), the corpus's charts edited and opened in

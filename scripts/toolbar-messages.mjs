@@ -14,6 +14,7 @@ const sources = [
   "packages/react/src/InsertDialogs.tsx",
   "packages/react/src/TableDialogs.tsx",
   "packages/react/src/TableBorders.tsx",
+  "packages/react/src/ChartDialog.tsx",
   "packages/react/src/ViewTab.tsx",
   "packages/react/src/StyleGallery.tsx",
   "packages/react/src/TableStyleGallery.tsx",
