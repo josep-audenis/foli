@@ -19,7 +19,6 @@ import type { Media } from "./pictures.js";
 import { editWorkbook } from "./workbook.js";
 import { escapeText } from "./xmlout.js";
 
-type Json = Record<string, unknown>;
 const CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 const A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
@@ -53,16 +52,6 @@ const textOf = (el: XmlElement | undefined): string =>
         .join("")
     : "";
 
-/** A cache's (`c:strCache`, `c:numCache`) points, `ptCount` long, as read text (null: none). */
-function points(cache: XmlElement | undefined): (string | null)[] {
-  const count = Math.min(Number(val(kidOf(cache, "ptCount")) ?? 0) || 0, 4096);
-  const out: (string | null)[] = Array.from({ length: count }, () => null);
-  for (const pt of elementsOf(cache).filter((e) => e.local === "pt")) {
-    const idx = Number(pt.attributes.find((a) => a.local === "idx")?.value);
-    if (Number.isInteger(idx) && idx >= 0 && idx < count) out[idx] = textOf(kidOf(pt, "v"));
-  }
-  return out;
-}
 const json = (v: unknown) => JSON.stringify(v ?? null);
 
 /** Whether `model`'s data is other than `read`'s, the part as import reads it. */

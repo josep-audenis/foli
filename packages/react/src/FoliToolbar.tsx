@@ -211,6 +211,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { ChartDataDialog } from "./ChartDialog.js";
 import {
   BordersShadingDialog,
   LineNumbersDialog,
@@ -648,11 +649,13 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * Caption dialog), `"tableOfFigures"` (its Table of Figures dialog), `"equation"` (an
  * equation's linear form: a new one at the selection, or the selected one) and
  * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells),
- * `"tableOptions"` (its Table Options: the table's default cell margins and spacing) and
- * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2).
+ * `"tableOptions"` (its Table Options: the table's default cell margins and spacing),
+ * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2) and
+ * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4).
  */
 export type ToolbarDialogName =
   | "shortcuts"
+  | "chartData"
   | "language"
   | "tableProperties"
   | "tableOptions"
@@ -3065,6 +3068,8 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: objectLayoutEnabled,
     dialog: "layoutSize",
   },
+  // Chart Design ▸ Edit Data (45.4): the selected chart's data and title.
+  { key: "editChartData", label: "Edit data…", text: "Edit Data", dialog: "chartData" },
   {
     key: "rotateLeft",
     label: "Rotate left 90°",
@@ -3596,6 +3601,7 @@ export type ToolbarItemName =
   | "navigationPane"
   | "crop"
   | "objectSize"
+  | "editChartData"
   | "objectHeight"
   | "objectWidth"
   | "bringForward"
@@ -3700,6 +3706,7 @@ type ToolbarDialogItemName =
   | "columnWidth"
   | "tableProperties"
   | "cellMargins"
+  | "editChartData"
   | "pageSetup"
   | "controlProperties"
   | "noteOptions"
@@ -3804,6 +3811,12 @@ export const defaultToolbarTabs: readonly (ToolbarTab & {
     },
   ];
 })();
+
+/** Whether a chart is selected: Word's Chart Design tab shows then. */
+const selectedChart = (state: EditorState): boolean => {
+  const node = selectedObject(state)?.node;
+  return node?.type.name === "graphic" && node.attrs.kind === "chart";
+};
 
 /** Whether the selection is in a table (a cell selection included): Word's Table tabs show then. */
 export const selectionInTable = (state: EditorState): boolean => inTable(state);
@@ -4102,8 +4115,16 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       ],
     },
     {
-      // A chart or SmartArt graphic (Phase 40): Word's Format tab, laid out as a picture is; its
-      // data and text are not edited.
+      // A chart (45.4): Word's Chart Design tab, its Edit Data (the data and the title).
+      key: "chartDesign",
+      label: "Chart Design",
+      contextual: true,
+      visible: (state: EditorState) => selectedChart(state),
+      items: [group("Data", large(t.editChartData))],
+    },
+    {
+      // A chart or SmartArt graphic (Phase 40): Word's Format tab, laid out as a picture is; a
+      // chart's data and title are edited from Chart Design.
       key: "graphicFormat",
       label: "Format",
       contextual: true,
@@ -4172,6 +4193,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   columnWidth: canFormatTable,
   tableProperties: inTable,
   tableOptions: inTable,
+  chartData: (state) => selectedChart(state),
   paragraph: isWord,
   font: isWord,
   tabs: isWord,
@@ -5088,6 +5110,7 @@ export function FoliToolbar({
       | "tableOfFigures"
       | "tableProperties"
       | "tableOptions"
+      | "chartData"
       | "dateTime"
       | "paragraph"
       | "font"
@@ -5224,6 +5247,7 @@ export function FoliToolbar({
         name === "tableOfFigures" ||
         name === "tableProperties" ||
         name === "tableOptions" ||
+        name === "chartData" ||
         name === "dateTime" ||
         name === "paragraph" ||
         name === "font" ||
@@ -6504,6 +6528,16 @@ export function FoliToolbar({
           )}
           {wordDialog?.name === "dateTime" && !disabled && (
             <DateTimeDialog
+              editor={editor}
+              onClose={(applied) => {
+                const { restore } = wordDialog;
+                setWordDialog(null);
+                closed(applied, restore);
+              }}
+            />
+          )}
+          {wordDialog?.name === "chartData" && !disabled && (
+            <ChartDataDialog
               editor={editor}
               onClose={(applied) => {
                 const { restore } = wordDialog;

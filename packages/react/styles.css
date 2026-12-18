@@ -2450,3 +2450,55 @@
   font: inherit;
   white-space: nowrap;
 }
+
+/* Edit Data (45.4): the chart's data as a grid of inputs, scrolled when large. */
+.foli-chart-data-grid {
+  max-width: min(42em, 80vw);
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid var(--foli-border-color);
+}
+
+.foli-chart-data-grid table {
+  border-collapse: collapse;
+}
+
+.foli-chart-data-grid th,
+.foli-chart-data-grid td {
+  padding: 0;
+  border: 1px solid var(--foli-border-color);
+}
+
+.foli-chart-data-grid input {
+  width: 7em;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 2px 4px;
+}
+
+.foli-chart-data-grid th input {
+  font-weight: 600;
+}
+
+.foli-chart-data-grid input:focus {
+  outline: 2px solid var(--foli-focus-ring);
+  outline-offset: -2px;
+}
+
+.foli-chart-data-grid input[aria-invalid="true"] {
+  outline: 2px solid var(--foli-error-color);
+  outline-offset: -2px;
+}
+
+.foli-chart-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.foli-chart-data-locked {
+  margin: 0;
+}
