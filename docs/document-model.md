@@ -611,7 +611,7 @@ Migrations never drop content. A published version never changes in place.
 | 14      | next minor  | v14 → v15: what `ext` kept is adopted (a run's, paragraph mark's, style's, level's, defaults' `w:lang`, `w:noProof`)  |
 | 15      | next minor  | v15 → v16: only the version changes (a chart or SmartArt kept opaque stays so until its `.docx` is imported again)    |
 | 16      | next minor  | v16 → v17: what `ext` kept is adopted (`w:suppressAutoHyphens`, `w:position`; the settings stay in the package)       |
-| 17      | next minor  | v17 → v18: only the version changes (a chart read before stays read-only until its `.docx` is imported again)        |
+| 17      | next minor  | v17 → v18: only the version changes (a chart read before stays read-only until its `.docx` is imported again)         |
 | 18      | next minor  | — (the current version: a chart's data edited, ADR-0025)                                                              |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
