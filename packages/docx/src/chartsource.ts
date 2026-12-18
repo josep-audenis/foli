@@ -10,7 +10,7 @@ import type { XmlElement } from "./xml.js";
 const CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-/** Where a chart's data is: Foli edits `workbook`'s (ADR-0025). */
+/** Where a chart's data is: Foli edits `workbook`'s (ADR-0025). @internal */
 export type ChartDataKind = "workbook" | "linked" | "cache" | "ranges";
 
 /**
@@ -29,7 +29,7 @@ export interface ChartGrid {
   readonly series: number;
 }
 
-/** A chart part's series elements (`c:ser`) of its one chart group, by `c:order`. */
+/** A chart part's series elements (`c:ser`) of its one chart group, by `c:order`. @internal */
 export function seriesOf(group: XmlElement): XmlElement[] {
   const order = (ser: XmlElement) => Number(plainOf(kidOf(ser, "order"), "val") ?? Number.NaN) || 0;
   return elementsOf(group)
@@ -37,7 +37,7 @@ export function seriesOf(group: XmlElement): XmlElement[] {
     .sort((a, b) => order(a) - order(b));
 }
 
-/** The one chart group of a part's plot area (`c:barChart`…), if it has one. */
+/** The one chart group of a part's plot area (`c:barChart`…), if it has one. @internal */
 export function groupOf(space: XmlElement): XmlElement | undefined {
   const plot = kidOf(kidOf(space, "chart"), "plotArea");
   const groups = plot
@@ -48,7 +48,7 @@ export function groupOf(space: XmlElement): XmlElement | undefined {
 
 const elementsOf = (el: XmlElement) =>
   el.children.filter((c): c is XmlElement => c.kind === "element");
-/** A chart child `local` of `el`. */
+/** A chart child `local` of `el`. @internal */
 export const kidOf = (el: XmlElement | undefined, local: string) =>
   el ? elementsOf(el).find((c) => c.ns === CHART && c.local === local) : undefined;
 const plainOf = (el: XmlElement | undefined, local: string) =>
@@ -60,13 +60,13 @@ const textOf = (el: XmlElement | undefined): string =>
         .join("")
     : "";
 
-/** `A` → 0, `AB` → 27. */
+/** `A` → 0, `AB` → 27. @internal */
 export function columnIndex(letters: string): number {
   let n = 0;
   for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
   return n - 1;
 }
-/** 0 → `A`, 27 → `AB`. */
+/** 0 → `A`, 27 → `AB`. @internal */
 export function columnName(index: number): string {
   let out = "";
   for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26))
@@ -74,7 +74,7 @@ export function columnName(index: number): string {
   return out;
 }
 
-/** A formula naming one cell or one range of a sheet: `Sheet1!$A$2:$A$5`. */
+/** A formula naming one cell or one range of a sheet: `Sheet1!$A$2:$A$5`. @internal */
 export function rangeOf(formula: string) {
   const m =
     /^\s*('(?:[^']|'')+'|[^'![\]:]+)!\$?([A-Z]{1,3})\$?(\d{1,7})(?::\$?([A-Z]{1,3})\$?(\d{1,7}))?\s*$/.exec(
