@@ -7,7 +7,10 @@
 import {
   addShapeText,
   alignObject,
+  type ChartLock,
   type Command,
+  chartData,
+  chartDataProblem,
   gradientVariation,
   insertPicture,
   type Node,
@@ -22,6 +25,8 @@ import {
   objectPosition,
   objectWrap,
   type ShapeLook,
+  setChartData,
+  setChartTitle,
   setObjectLayout,
   setObjectMovesWithText,
   setObjectOrder,
@@ -37,6 +42,7 @@ import {
 } from "@folijs/core";
 import { base64, imageInfo } from "./inserts.js";
 import { type Changed, type Context, changed, inline, MAX_WRITTEN, quote } from "./operations.js";
+import { oneLine } from "./read.js";
 import { type Refusal, type Result, refuse } from "./result.js";
 import { runUntracked, untrackedRefusal, withUntracked } from "./untracked.js";
 
@@ -83,6 +89,17 @@ export interface ObjectChange {
   adjust?: Record<string, number>;
   /** A shape without text given this text (its box untracked, the text a tracked insertion). */
   addText?: string;
+  /**
+   * A chart's data and title, as Edit Data and Chart Title change them (45.5): its
+   * `categories` (a scatter's x values; numbers or dates `yyyy-mm-dd` where the chart's are),
+   * its `series` (each a name and a value per category, null for an empty cell) and its
+   * `title` (null: none). What is left out stays.
+   */
+  chart?: {
+    categories?: (string | number)[];
+    series?: { name: string; values: (number | null)[] }[];
+    title?: string | null;
+  };
 }
 
 /** EMU per point; DrawingML's angle unit per degree. */
@@ -119,6 +136,7 @@ const OPTIONS: Record<string, { what: string; kinds: readonly string[]; floating
   shadow: { what: "look", kinds: ["shape"] },
   adjust: { what: "shape", kinds: ["shape"] },
   addText: { what: "text box", kinds: ["shape"] },
+  chart: { what: "data and title", kinds: ["graphic"] },
 };
 const KIND_NAMES: Record<string, string> = {
   picture: "a picture",
@@ -178,7 +196,59 @@ function described(context: Context, handle: string, pos: number): string {
   }
   if (a.decorative) out.push("decorative");
   else if (typeof a.alt === "string" && a.alt) out.push(`alt ${quote(a.alt)}`);
-  return `${handle}: ${out.join(", ")}`;
+  const data = name === "graphic" ? chartText(node, handle) : "";
+  return `${handle}: ${out.join(", ")}${data ? `\n${data}` : ""}`;
+}
+
+/** @internal The rows of a chart's data `read` lists; `object` with its handle alone, all. */
+export const CHART_ROWS = 50;
+/** The values a chart's data in `read` shows at most. */
+const CHART_CELLS = 500;
+
+/** Why a chart's data is not edited, in words. */
+const LOCKS: Record<ChartLock, string> = {
+  linked: "it is in a linked workbook",
+  cache: "the chart has no workbook of its own",
+  ranges: "it is laid out other than Word lays out a chart's data",
+  kind: "Foli does not draw this kind of chart",
+  imported: "the document was read before Foli read charts' data: open the file again",
+};
+
+/**
+ * @internal A chart's data in words, under its handle: its title, then a line per row, tab
+ * separated: the series' names, then each category and its values (empty: no value). At
+ * most `rows` rows.
+ */
+export function chartText(node: Node, handle: string, rows = Number.POSITIVE_INFINITY): string {
+  const data = chartData(node);
+  if (!data) return "";
+  const cell = (v: string) => oneLine(v).replace(/\t/g, " ");
+  const head = [
+    `chart ${handle}`,
+    data.title === null
+      ? "no title"
+      : `title ${quote(data.title)}${data.autoTitle ? " (Word's own)" : ""}`,
+    ...(data.locked ? [`data not edited: ${LOCKS[data.locked]}`] : []),
+  ].join(", ");
+  if (!data.series.length) return head;
+  // A big chart in `read`: its size only (each read would carry it all).
+  const shown = Math.min(rows, data.categories.length);
+  if (rows !== Number.POSITIVE_INFINITY && shown * data.series.length > CHART_CELLS)
+    return `${head}: ${data.series.length} series × ${data.categories.length} rows: object ${handle} lists them.`;
+  const lines = [
+    [data.scatter ? "x" : "categories", ...data.series.map((s) => cell(s.name))].join("\t"),
+    ...data.categories
+      .slice(0, rows)
+      .map((category, k) =>
+        [
+          cell(category),
+          ...data.series.map((s) => (s.values[k] == null ? "" : String(s.values[k]))),
+        ].join("\t"),
+      ),
+  ];
+  const more = data.categories.length - rows;
+  if (more > 0) lines.push(`… ${more} more rows: object ${handle} lists them all.`);
+  return `${head}:\n${lines.join("\n")}`;
 }
 
 /** The paragraph holding the object at `pos`, by its handle. */
@@ -315,6 +385,41 @@ function checked(change: ObjectChange): string | null {
   }
   if (c.addText !== undefined && (typeof c.addText !== "string" || c.addText.length > MAX_WRITTEN))
     return "addText is text.";
+  if (c.chart !== undefined) {
+    const d = c.chart;
+    const shape = "chart is { categories, series: [{ name, values }], title }.";
+    if (!d || typeof d !== "object") return shape;
+    const keys = Object.keys(d).filter((k) => d[k as keyof typeof d] !== undefined);
+    if (!keys.length || keys.some((k) => !["categories", "series", "title"].includes(k)))
+      return shape;
+    if (
+      d.categories !== undefined &&
+      !(
+        Array.isArray(d.categories) &&
+        d.categories.every(
+          (x) => typeof x === "string" || (typeof x === "number" && Number.isFinite(x)),
+        )
+      )
+    )
+      return "chart's categories are text, one per row (a scatter's x values as numbers).";
+    if (
+      d.series !== undefined &&
+      !(
+        Array.isArray(d.series) &&
+        d.series.every(
+          (s) =>
+            !!s && typeof s === "object" && typeof s.name === "string" && Array.isArray(s.values),
+        )
+      )
+    )
+      return "chart's series are [{ name, values }], a value (or null) per category.";
+    if (
+      d.title !== undefined &&
+      d.title !== null &&
+      !(typeof d.title === "string" && d.title.trim() && d.title.length <= 4096)
+    )
+      return "chart's title is text (at most 4096 characters), or null for none.";
+  }
   return null;
 }
 
@@ -370,8 +475,11 @@ export function changeObject(
   if (error) return refuse("invalid", error);
   for (const key of keys) {
     const option = OPTIONS[key] as (typeof OPTIONS)[string];
-    if (!option.kinds.includes(kind))
-      return refuse("invalid", `${handle} is ${KIND_NAMES[kind] ?? kind}: it takes no ${key}.`);
+    if (!option.kinds.includes(kind) || (key === "chart" && node.attrs.kind !== "chart"))
+      return refuse(
+        "invalid",
+        `${handle} is ${key === "chart" ? "SmartArt" : (KIND_NAMES[kind] ?? kind)}: it takes no ${key}.`,
+      );
   }
   const whats = [...new Set(keys.map((k) => (OPTIONS[k] as (typeof OPTIONS)[string]).what))];
   if (!context.untracked) return untrackedRefusal(whats.map((w) => `the ${w} of ${handle}`));
@@ -522,6 +630,43 @@ export function changeObject(
     ]);
   if (change.adjust !== undefined)
     steps.push(["shape", () => setShapeAdjust(pos, change.adjust as Record<string, number>)]);
+  const wanted = change.chart;
+  if (wanted && (wanted.categories !== undefined || wanted.series !== undefined))
+    steps.push([
+      "data",
+      () => {
+        const now = editor.state.doc.nodeAt(pos) as Node;
+        const data = chartData(now);
+        if (!data) return `${handle} is SmartArt: it has no data.`;
+        if (data.locked)
+          return `${handle}'s data is not edited: ${LOCKS[data.locked]}. Its title is.`;
+        const categories = wanted.categories?.map(String) ?? data.categories;
+        const next = {
+          categories,
+          // Series kept as they are: a value per category still (fewer categories, fewer values).
+          series:
+            wanted.series ??
+            data.series.map((s) => ({ ...s, values: s.values.slice(0, categories.length) })),
+        };
+        // As the chart is: nothing to change (no untracked edit to tell of).
+        const padded = (values: readonly (number | null)[]) =>
+          categories.map((_, k) => values[k] ?? null);
+        const same = (a: typeof next, b: typeof next) =>
+          JSON.stringify([a.categories, a.series.map((x) => [x.name, padded(x.values)])]) ===
+          JSON.stringify([b.categories, b.series.map((x) => [x.name, padded(x.values)])]);
+        if (same(next, data)) return () => false;
+        const problem = chartDataProblem(now, next);
+        return problem ? `${handle}'s data ${problem}.` : setChartData(pos, next);
+      },
+    ]);
+  if (wanted && wanted.title !== undefined)
+    steps.push([
+      "title",
+      () =>
+        chartData(editor.state.doc.nodeAt(pos) as Node)
+          ? setChartTitle(pos, wanted.title as string | null)
+          : `${handle} is SmartArt: it has no title.`,
+    ]);
   if (change.addText !== undefined)
     steps.push([
       "text box",

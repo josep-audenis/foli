@@ -6338,8 +6338,19 @@ Word, which reads the workbook again.
   values, names (each its own) and categories, then runs `setChartData` and `setChartTitle`
   (two undo steps: the data, then the title). A locked chart's grid is read-only with its
   reason, its title still edited. 27 strings in the six languages. After review: a comma before three digits refused rather than read as a decimal one, a pie pasted one series, the grid capped to a chart's budgets, the buttons act at the focused row or series only, unchanged text never written back, Enter ignored while composing.
-- [ ] 45.5 Agent and MCP: `read` lists a chart's data under its handle; `object` with
+- [x] 45.5 Agent and MCP: `read` lists a chart's data under its handle; `object` with
   `chart` sets data and title; the parity table (ADR-0024) gets its rows.
+  Built: `read` ends, after the boxes' text, with each chart under its handle: its title (Word's
+  own marked), why its data is not edited when it is not, then a tab-separated row per category
+  under the series' names (50 rows; `object` with the handle alone gives them all).
+  `ObjectChange.chart` (`{ categories, series, title }`, each left out kept) runs
+  `setChartData` and `setChartTitle`, untracked and refused unless the session allows it
+  (ADR-0024); `chartDataProblem`'s refusal and a locked chart's reason are the answer. Two rows
+  in `agent-parity.md`; the tools' instructions and `object`'s schema say it.
+  After review: data as the chart has it changes nothing (no untracked edit told); fewer
+  categories alone keep each series' first values; a scatter's x taken as numbers; a chart over
+  500 values reads as its size only; SmartArt told it takes no `chart`; the header row starts
+  `categories` (or `x`).
 - [ ] 45.6 Close: e2e (Edit Data in three engines), the corpus's charts edited and opened in
   Word, docs (limitations.md, architecture.md, the agent's), changesets.
 
