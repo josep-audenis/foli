@@ -210,6 +210,46 @@ describe("Edit Data (45.4)", () => {
     expect(dataOf(editor)?.series[0]?.values[0]).toBe(1.5);
   });
 
+  it("refuses a value it would have to guess, and writes nothing when nothing changed", () => {
+    const editor = open({ ...column, categories: ["North ", "South", "East"] });
+    let dialog = openDialog();
+    // "1,234" may be a thousand and more: refused, not read as 1.234.
+    type(cell(dialog, "2023, North"), "1,234");
+    submit(dialog);
+    expect(within(dialog).getByRole("alert").textContent).toBe("Type a number.");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    const before = editor.state.doc;
+    dialog = openDialog();
+    submit(dialog);
+    // The category's own space kept: nothing changed, nothing written.
+    expect(editor.state.doc).toBe(before);
+  });
+
+  it("pastes one series into a pie chart, and the buttons act where the focus is", () => {
+    const pie = {
+      type: "pie",
+      categories: ["A", "B"],
+      series: [{ name: "S", values: [1, 2], colors: ["156082", "E97132"] }],
+      data: "workbook",
+      format: "General",
+    };
+    const editor = open(pie);
+    const dialog = openDialog();
+    fireEvent.paste(cell(dialog, "S, A"), {
+      clipboardData: { getData: () => "5\t6\n7\t8\n9\t10" },
+    });
+    expect(within(dialog).queryByRole("textbox", { name: "Series 2 name" })).toBeNull();
+    fireEvent.focus(cell(dialog, "Series 1 name"));
+    expect(
+      (within(dialog).getByRole("button", { name: "Delete row" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    submit(dialog);
+    expect(dataOf(editor)).toMatchObject({
+      categories: ["A", "B", ""],
+      series: [{ name: "S", values: [5, 7, 9] }],
+    });
+  });
+
   it("removes the title, and leaves a read-only chart's data, saying why", () => {
     const editor = open({ ...column, data: "linked" });
     const dialog = openDialog();

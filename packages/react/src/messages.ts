@@ -32,6 +32,7 @@ export const toolbarMessages = [
   "6 pt",
   "75%",
   "A",
+  "A chart takes at most 4096 categories and 255 series; a pie chart one series.",
   "A cross-reference cannot be inserted here.",
   "A table cannot be inserted here: put the caret in a paragraph.",
   "A, B, C",

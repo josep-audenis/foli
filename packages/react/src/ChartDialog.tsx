@@ -47,8 +47,11 @@ interface Grid {
 const numberOf = (text: string): number | null | undefined => {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  // A decimal comma, as a spreadsheet in many languages copies it.
-  const n = Number(/^-?\d+,\d+$/.test(trimmed) ? trimmed.replace(",", ".") : trimmed);
+  // A decimal comma, as a spreadsheet in many languages copies it; not one before three digits,
+  // which may be a thousands separator ("1,234"): that is refused rather than guessed.
+  const plain = /^[-+]?\d+,(\d{1,2}|\d{4,})$/.test(trimmed) ? trimmed.replace(",", ".") : trimmed;
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(plain)) return undefined;
+  const n = Number(plain);
   return Number.isFinite(n) ? n : undefined;
 };
 
@@ -60,6 +63,10 @@ function spliced<T>(list: readonly T[], at: number, remove: number, ...add: T[])
 }
 
 /** A name no series has, whatever its case: `Series N`. */
+/** Most rows and series a chart takes (core's budgets). */
+const MAX_ROWS = 4096;
+const MAX_SERIES = 255;
+
 const freshName = (names: readonly string[], from: number) => {
   const taken = new Set(names.map((n) => n.trim().toLowerCase()));
   let n = from;
@@ -101,12 +108,17 @@ export function ChartDataDialog({
   const [title, setTitle] = useState(initial?.title ?? "");
   // The cell the row and series buttons act on: row -1 is the names' row, column -1 the categories.
   const [at, setAt] = useState({ row: 0, column: 0 });
+  const [tries, setTries] = useState(0);
   const [error, setError] = useState<{ message: ToolbarMessage; cell?: string } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.querySelector<HTMLElement>("input")?.focus(), []);
   useEffect(() => {
     if (error) root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [error]);
+  // Nothing to edit (no chart selected now): closed at once.
+  useEffect(() => {
+    if (!found) onClose(false);
+  }, [found, onClose]);
   if (!found || !initial) return null;
   const locked = initial.locked;
   const pie = (found.node.attrs.chart as { type?: string } | null)?.type === "pie";
@@ -162,8 +174,9 @@ export function ChartDataDialog({
     setError(null);
   };
 
-  const row = Math.min(Math.max(at.row, 0), rows - 1);
-  const column = Math.min(Math.max(at.column, 0), columns - 1);
+  // The buttons act at the focused cell: rows from a category's row, series from a series' column.
+  const row = Math.min(at.row, rows - 1);
+  const column = Math.min(at.column, columns - 1);
   const insertRow = () => {
     change(addRow(grid, row));
     setAt({ row: row + 1, column: at.column });
@@ -195,11 +208,18 @@ export function ChartDataDialog({
     const text = event.clipboardData.getData("text/plain");
     if (!/[\t\n]/.test(text)) return;
     event.preventDefault();
-    const lines = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
+    // Within what a chart takes: a pie one series.
+    const lines = text
+      .replace(/\r\n?/g, "\n")
+      .replace(/\n$/, "")
+      .split("\n")
+      .slice(0, MAX_ROWS - Math.max(row, 0));
+    const most = pie ? 1 : MAX_SERIES;
     let next = grid;
     for (const [r, line] of lines.entries()) {
       for (const [c, cell] of line.split("\t").entries()) {
         const at = { row: row + r, column: column + c };
+        if (at.column >= most) break;
         while (at.row >= next.categories.length) next = addRow(next, next.categories.length - 1);
         while (at.column >= next.series.length) next = addSeries(next, next.series.length - 1);
         next = withText(next, at.row, at.column, cell);
@@ -210,6 +230,7 @@ export function ChartDataDialog({
 
   /** The arrow keys and Enter move between cells, as in a spreadsheet; Tab goes on as anywhere. */
   const move = (event: KeyboardEvent<HTMLInputElement>, row: number, column: number) => {
+    if (event.nativeEvent.isComposing) return;
     const input = event.currentTarget;
     const start = input.selectionStart === 0 && input.selectionEnd === 0;
     const end = input.selectionStart === input.value.length;
@@ -231,11 +252,19 @@ export function ChartDataDialog({
 
   const apply = (event: FormEvent) => {
     event.preventDefault();
+    // A new alert each time: the same error said again is announced again.
+    setTries((n) => n + 1);
     let dataChanged = false;
     const data = {
-      categories: grid.categories.map((c) => c.trim()),
+      // A scatter's x values typed as values are (a decimal comma too); other text as typed.
+      categories: initial.scatter
+        ? grid.categories.map((c) => {
+            const n = numberOf(c);
+            return n === null || n === undefined ? c : String(n);
+          })
+        : grid.categories,
       series: grid.series.map((s) => ({
-        name: s.name.trim(),
+        name: s.name,
         values: s.values.map((v) => numberOf(v) ?? null),
       })),
     };
@@ -269,7 +298,9 @@ export function ChartDataDialog({
           ? tr("Type a number in each category: a scatter chart's categories are its x values.")
           : initial.numericCategories
             ? tr("Type a number or a date (2024-01-31) in each category.")
-            : tr("The chart cannot take this data.");
+            : rows > MAX_ROWS || columns > MAX_SERIES || (pie && columns > 1)
+              ? tr("A chart takes at most 4096 categories and 255 series; a pie chart one series.")
+              : tr("The chart cannot take this data.");
         return setError({ message });
       }
     }
@@ -297,7 +328,7 @@ export function ChartDataDialog({
         value={textAt(grid, row, column)}
         readOnly={locked !== undefined}
         aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? `${id}-error` : undefined}
+        aria-describedby={invalid ? `${id}-error` : locked ? `${id}-locked` : undefined}
         inputMode={row >= 0 && column >= 0 ? "decimal" : undefined}
         onFocus={() => setAt({ row, column })}
         onChange={(e) => change(withText(grid, row, column, e.target.value))}
@@ -338,6 +369,7 @@ export function ChartDataDialog({
               value={title}
               disabled={!titleOn}
               aria-invalid={(error?.message === "Type a title." && !error.cell) || undefined}
+              aria-describedby={error?.message === "Type a title." ? `${id}-error` : undefined}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setError(null);
@@ -346,7 +378,7 @@ export function ChartDataDialog({
           </Field>
         </fieldset>
         {locked && (
-          <p className="foli-chart-data-locked" role="note">
+          <p id={`${id}-locked`} className="foli-chart-data-locked" role="note">
             {t(LOCKS[locked])}
           </p>
         )}
@@ -387,16 +419,20 @@ export function ChartDataDialog({
         </div>
         {!locked && (
           <div className="foli-chart-data-actions">
-            <button type="button" onClick={insertRow}>
+            <button type="button" onClick={insertRow} disabled={row < 0 || rows >= MAX_ROWS}>
               {t("Insert row")}
             </button>
-            <button type="button" onClick={deleteRow} disabled={rows < 2}>
+            <button type="button" onClick={deleteRow} disabled={row < 0 || rows < 2}>
               {t("Delete row")}
             </button>
-            <button type="button" onClick={insertSeries} disabled={pie}>
+            <button
+              type="button"
+              onClick={insertSeries}
+              disabled={pie || column < 0 || columns >= MAX_SERIES}
+            >
               {t("Insert series")}
             </button>
-            <button type="button" onClick={deleteSeries} disabled={columns < 2}>
+            <button type="button" onClick={deleteSeries} disabled={column < 0 || columns < 2}>
               {t("Delete series")}
             </button>
           </div>
@@ -408,7 +444,7 @@ export function ChartDataDialog({
           </button>
         </div>
         {error && (
-          <p id={`${id}-error`} className="foli-link-error" role="alert">
+          <p key={tries} id={`${id}-error`} className="foli-link-error" role="alert">
             {t(error.message)}
           </p>
         )}

@@ -6337,7 +6337,7 @@ Word, which reads the workbook again.
   spreadsheet, Tab as anywhere; values typed with a decimal point or comma. OK checks the
   values, names (each its own) and categories, then runs `setChartData` and `setChartTitle`
   (two undo steps: the data, then the title). A locked chart's grid is read-only with its
-  reason, its title still edited. 26 strings in the six languages.
+  reason, its title still edited. 27 strings in the six languages. After review: a comma before three digits refused rather than read as a decimal one, a pie pasted one series, the grid capped to a chart's budgets, the buttons act at the focused row or series only, unchanged text never written back, Enter ignored while composing.
 - [ ] 45.5 Agent and MCP: `read` lists a chart's data under its handle; `object` with
   `chart` sets data and title; the parity table (ADR-0024) gets its rows.
 - [ ] 45.6 Close: e2e (Edit Data in three engines), the corpus's charts edited and opened in

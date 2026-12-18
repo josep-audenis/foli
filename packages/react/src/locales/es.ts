@@ -30,6 +30,8 @@ export const es: CompleteLocale = {
     "6 pt": "6 pt",
     "75%": "75%",
     A: "A",
+    "A chart takes at most 4096 categories and 255 series; a pie chart one series.":
+      "Un gráfico admite como máximo 4096 categorías y 255 series; un gráfico circular, una serie.",
     "A cross-reference cannot be inserted here.":
       "No se puede insertar una referencia cruzada aquí.",
     "A table cannot be inserted here: put the caret in a paragraph.":
