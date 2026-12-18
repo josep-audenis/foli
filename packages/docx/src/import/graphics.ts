@@ -6,6 +6,7 @@
  * or diagram whose part cannot be read stays opaque.
  */
 import { formatChartNumber, GEOMETRIES } from "@folijs/core/internal";
+import { chartSource, groupOf, seriesOf } from "../chartsource.js";
 import type { DocxPackage } from "../package.js";
 import type { XmlElement } from "../xml.js";
 import { A, elements, integer, R, textOf } from "./ooxml.js";
@@ -82,6 +83,7 @@ function memo<T>(context: GraphicContext, name: string, make: () => T): T {
 /** A chart's values all told (series' values, x and colors, and categories). */
 function cellsOf(chart: Json): number {
   let cells = (chart.categories as unknown[] | undefined)?.length ?? 0;
+  cells += (chart.categoryValues as unknown[] | undefined)?.length ?? 0;
   for (const s of chart.series as Record<string, unknown[] | undefined>[])
     cells += (s.values?.length ?? 0) + (s.x?.length ?? 0) + (s.colors?.length ?? 0);
   return cells;
@@ -137,6 +139,7 @@ export function graphicAttrs(drawing: XmlElement, context: GraphicContext): Json
     // Past what a chart may hold: its placeholder (its title), kept instead of what was read.
     let chart = memo(context, part.name, () => {
       const got = chartOf(root, context);
+      if (got.type !== "other") Object.assign(got, dataOf(root, part.name, context));
       return cellsOf(got) > CHART_CELLS ? placeholder(got) : got;
     });
     // Past what the package's charts may hold together: placeholders too.
@@ -176,6 +179,27 @@ export function graphicAttrs(drawing: XmlElement, context: GraphicContext): Json
     ...(decorative === "1" || decorative === "true" ? { decorative: true } : {}),
     ext: sourceOf(context, drawing),
   };
+}
+
+/**
+ * Where a chart's data is (ADR-0025): `data` (whether Foli edits it), the values' number format
+ * and, for categories that are numbers or dates, their numbers and format.
+ */
+function dataOf(space: XmlElement, name: string, context: GraphicContext): Json {
+  const { pkg } = context;
+  const { kind } = chartSource(space, pkg.relationships(name), (n) => !!pkg.part(n));
+  const group = groupOf(space);
+  const first = group ? seriesOf(group)[0] : undefined;
+  const scatter = group?.local === "scatterChart";
+  const code = (source: XmlElement | undefined) =>
+    textIn(c(c(c(source, "numRef"), "numCache"), "formatCode")).slice(0, 255) || "General";
+  const out: Json = { data: kind, format: code(c(first, scatter ? "yVal" : "val")) };
+  const cat = c(first, "cat");
+  if (!scatter && c(cat, "numRef")) {
+    out.categoryValues = numbersOf(cat);
+    out.categoryFormat = code(cat);
+  }
+  return out;
 }
 
 /** The text of an element that may be missing. */

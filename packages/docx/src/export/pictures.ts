@@ -140,6 +140,8 @@ export class Media {
   readonly #claimed = new Set<number>();
   /** The chart and diagram relationships graphics written so far name, by part (Phase 40). */
   readonly graphicParts = new Set<string>();
+  /** The charts written so far: each one's chart part (a copy's own) and what the model says. */
+  readonly charts: { part: string; chart: Record<string, unknown> }[] = [];
 
   /** Forgets part `name`'s graphics: it is about to be written again (a shared header). */
   forgetGraphics(name: string): void {
