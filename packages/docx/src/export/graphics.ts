@@ -128,6 +128,8 @@ function copyPart(name: string, media: Media, copies: Map<string, string>, depth
   return fresh;
 }
 
+const isRecord = (v: unknown): v is Json => typeof v === "object" && v !== null;
+
 const kid = (el: XmlElement | undefined, ns: string, local: string) =>
   el?.children.find(
     (c): c is XmlElement => c.kind === "element" && c.ns === ns && c.local === local,
@@ -182,6 +184,8 @@ export function graphicXml(
     for (const { element: el, attr } of named) {
       const rel = relations.relationship(attr.value) as { type: string; partName: string };
       const fresh = copyPart(rel.partName, media, copies);
+      if (attr.local === "id" && isRecord(attrs.chart))
+        media.charts.push({ part: fresh, chart: attrs.chart });
       if (drawing && attr.local === "dm") {
         // The copied data part names the copied drawing.
         const added = media.added.find((p) => p.name === fresh);
@@ -198,7 +202,13 @@ export function graphicXml(
       }
       setAttr(source, el, attr.local, relations.add(rel.type, fresh), edits, R);
     }
-  } else for (const { attr } of named) media.graphicParts.add(`${part}|${attr.value}`);
+  } else
+    for (const { attr } of named) {
+      media.graphicParts.add(`${part}|${attr.value}`);
+      const chartPart = relations.relationship(attr.value)?.partName;
+      if (attr.local === "id" && chartPart && isRecord(attrs.chart))
+        media.charts.push({ part: chartPart, chart: attrs.chart });
+    }
   const docPr = kid(frame, WP, "docPr");
   for (const [local, value] of [
     ["descr", attrs.alt],

@@ -6303,10 +6303,23 @@ Word, which reads the workbook again.
   untracked and allowed while tracking, one undo step each. Schema 18 (`data`, `format`,
   `categoryValues`, `categoryFormat`) with its v18 format fixture. An automatic title over
   several series shows "Chart Title" even where Word shows none (the model cannot tell).
-- [ ] 45.3 `@folijs/docx`: an edited chart's part written with its new cache and ranges, its
+- [x] 45.3 `@folijs/docx`: an edited chart's part written with its new cache and ranges, its
   workbook's cells written, everything else in both parts as read; a copy's parts too.
   Round trip in Word 16: the chart shows the new values, Edit Data opens them, nothing is
   reported damaged (`graphic-roundtrip.mjs`).
+  Built: `chartsource.ts` reads where a chart's data is (one sheet, categories in a column, the
+  series in the columns after it, names above; `linked`, `cache`, `ranges` otherwise, hidden
+  series too) on import and export; `export/chartdata.ts` compares the model with the part's
+  caches and writes what changed (each series' `c:tx`, categories and values with their ranges,
+  a new series from the last one's element in the next accent, a removed one dropped, a pie's
+  slices past the points dropped; the title as `c:rich` keeping its look, or none with
+  `c:autoTitleDeleted`); `export/workbook.ts` edits the embedded `.xlsx` in place (the grid's
+  cells, shared strings appended, rows' `spans` dropped, `dimension` grown, the table's `ref`,
+  columns and `autoFilter`, a name its table has already renamed as Excel does), other entries
+  copied as stored. A copy's edit goes to its copied parts. `graphic-roundtrip.mjs` makes a third
+  copy with every drawn chart edited (the first a row and a series more) and
+  `chart-data-word.ps1` reads it in Word 16.0.20625: each chart shows its new title, names and
+  values, and Edit Data reads the same from the workbook; Word opens it without repair.
 - [ ] 45.4 UI: a Chart Design contextual tab with Edit Data (a dialog: a grid of categories by
   series, rows and columns added and removed, pasted from a spreadsheet as tab-separated text,
   keyboard-usable as a table) and the title; a read-only chart says why. Strings in the six

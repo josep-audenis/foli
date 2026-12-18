@@ -16,6 +16,9 @@ export {};
 // background.d.ts
 export {};
 
+// chartsource.d.ts
+export {};
+
 // custom.d.ts
 export {};
 
@@ -23,6 +26,9 @@ export {};
 export {};
 
 // export/balance.d.ts
+export {};
+
+// export/chartdata.d.ts
 export {};
 
 // export/content.d.ts
@@ -148,6 +154,9 @@ export {};
 export {};
 
 // export/tints.d.ts
+export {};
+
+// export/workbook.d.ts
 export {};
 
 // export/xmlout.d.ts

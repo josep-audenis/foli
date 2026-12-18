@@ -33,6 +33,7 @@ import { readWatermark, watermarkXml } from "../watermark.js";
 import { parseXml, type XmlElement } from "../xml.js";
 import { deflateEntry, writeZip } from "../zip.js";
 import { balanced } from "./balance.js";
+import { writeCharts } from "./chartdata.js";
 import { blocksXml, type WriteContext } from "./content.js";
 import { graphicXml } from "./graphics.js";
 import {
@@ -785,6 +786,8 @@ async function intoPackage(
     }
   }
   if (rels.added.length) writeRelationships(mainName, rels);
+  // Charts whose data or title changed: their parts and workbooks (Phase 45).
+  await writeCharts(media, replace);
   add.push(...media.added);
   return pkg.write(replace, add);
 

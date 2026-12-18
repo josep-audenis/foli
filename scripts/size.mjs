@@ -276,13 +276,16 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * room for Phase 44's drag, guides and broken pictures.
  * Core raised in 45.2 (145.2 kB; 148.0 allowed): a chart's data and title edited (`setChartData`,
  * its checks, numbers and dates typed as categories).
+ * Docx raised in 45.3 (104.9 kB; 107.0 allowed): a chart's data written into its part and its
+ * embedded workbook (where the data is, the series rewritten, the workbook's cells, shared
+ * strings and table).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
   { name: "@folijs/view", entry: dist("view"), budget: 192_512 },
   { name: "@folijs/react", entry: dist("react"), budget: 346_112 },
   { name: "FoliEditor only", entry: appEntry, budget: 337_920 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 101_376 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 172_032 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },

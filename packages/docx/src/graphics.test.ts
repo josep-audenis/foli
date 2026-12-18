@@ -26,8 +26,8 @@ const chartOf = (attrs: Attrs | undefined) => attrs?.chart as Attrs;
 describe("charts and SmartArt (Phase 40)", () => {
   it("reads the corpus's charts from their cached values (14)", async () => {
     const { document, report } = await importDocx(corpus("14-charts-smartart.docx"));
-    // 17 for its default tab stop (42.3).
-    expect(document.schemaVersion).toBe(17);
+    // 18 for its charts' data (ADR-0025).
+    expect(document.schemaVersion).toBe(18);
     expect(report.opaque).toEqual({});
     const found = graphics(document);
     expect(found.map((g) => g.kind)).toEqual([
@@ -334,7 +334,7 @@ describe("charts and SmartArt from odd or hostile files (Phase 40)", () => {
       type: "paragraph",
       content: [{ type: "graphic", attrs: graphic }],
     });
-    await expect(exportDocx(parseDocument({ ...body, schemaVersion: 17 }), other)).rejects.toThrow(
+    await expect(exportDocx(parseDocument({ ...body, schemaVersion: 18 }), other)).rejects.toThrow(
       /another document/,
     );
   });

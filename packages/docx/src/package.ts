@@ -434,7 +434,12 @@ function relationshipsPart(source: string): string {
   return `${source.slice(0, slash)}/_rels/${source.slice(slash + 1)}.rels`;
 }
 
-function parseRelationships(root: XmlElement, source: string, relsName: string): Relationship[] {
+/** @internal */
+export function parseRelationships(
+  root: XmlElement,
+  source: string,
+  relsName: string,
+): Relationship[] {
   if (root.local !== "Relationships") throw new DocxError(`${relsName} has no Relationships`);
   const list: Relationship[] = [];
   for (const child of root.children) {
