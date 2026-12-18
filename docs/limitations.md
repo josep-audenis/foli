@@ -38,7 +38,7 @@ checklist in [testing/ime.md](testing/ime.md)):
   content controls and notes, 11.3): paragraphs in styles (headings are Word's heading styles),
   lists as Word's numbering, run formatting, line and page breaks, links, tables, inline and
   floating pictures, sections with columns, headers, footers, footnotes and endnotes, fields,
-  content controls and bookmarks (see below), charts and SmartArt shown read-only (Phase 40);
+  content controls and bookmarks (see below), charts (their data and title edited, Phase 45) and SmartArt shown (Phase 40);
   everything else Word has (groups of shapes, canvases...) is kept as opaque content, selected
   and deleted whole. Documents saved by 0.1.0 to 0.5.0 are
   migrated when loaded (a v4 document's opaque headers, notes and fields stay so until its
@@ -308,8 +308,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   text); tight and through wrapping are shown as square, and text goes on one side of a square
   picture only (the side with more room). Linked images stay opaque, and so do floating
   pictures positioned by `simplePos`, hidden, or sized relative to the page.
-- Charts and SmartArt (Phase 40, ADR-0022) are read-only: their data and text are not edited,
-  and they are drawn from what Word cached in their parts. Charts are drawn by Foli's own SVG
+- Charts and SmartArt (Phase 40, ADR-0022) are drawn from what Word cached in their parts.
+  SmartArt's text is not edited; a chart's data and title are (Phase 45, below). Charts are drawn by Foli's own SVG
   code (40.2): column, bar, line, area (clustered, stacked, 100%), pie, doughnut and scatter, in
   Word's default look whatever style the part names; no axis titles, trendlines, error bars,
   secondary axes, logarithmic scales, per-point bar colors, area charts' data labels, or data
@@ -333,6 +333,21 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   copy without its graphics. A graphic is selected, moved, wrapped, ordered and deleted as a
   picture and resized freely as a shape is (Shift keeps its ratio); its Format tab has Arrange and
   Size. It does not turn, and its data and text are not edited.
+- A chart's data (Phase 45, ADR-0025): Chart Design ▸ Edit Data edits its categories, series
+  names, values and title in a grid in the editor, not in Excel: no formulas, number formats,
+  hidden rows or other sheets are shown, and a value is a number (a date category typed as
+  `2024-01-31`, as a number, or as the chart already shows one). The embedded workbook's cells are written where the
+  chart's formulas point, the ranges grown or shrunk; its other cells, sheets and styles are kept,
+  a cell holding a formula is overwritten only when its value changes (and Excel's calculation
+  chain is then dropped, which Excel rebuilds). Only the title's text is edited for a chart whose
+  data is in a linked workbook, has no workbook, is a kind Foli does not draw, or whose formulas
+  span several ranges or filtered series, whose caches count other than their ranges or are
+  multi-level, more than 4096 rows or a 1904-dated workbook's dates; a chart in a document
+  imported before schema 18 is edited once the file is opened again. A workbook Foli cannot read (an unexpected table, a corrupt part) keeps
+  its cells and gets the new cached values only, as before Phase 45: Word shows the new values
+  until Edit Data reads the old ones again. The edit is not tracked (Word records none) and is one
+  undo step; an agent needs `--untracked` (ADR-0024). A new chart, a chart's kind, style, axis
+  titles and the parts Phase 40 does not draw are not edited.
 - Pictures, charts and SmartArt graphics are handled as Word's (Phase 44): eight handles, a
   drag that moves a float (and its anchor), Alignment Guides, an in-line object dragged into
   the text, the broken picture. Not as Word:
@@ -723,13 +738,13 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   alt text, size, layout and look (43.7) and a moved note reference (43.8) are refused unless the
   session is opened with `untracked: true` (`--untracked`); then each is made with tracking off
   for its one transaction, listed in `Changed.untracked` and the answer, and a review in Word
-  does not show it: a reviewer undoes it by hand. Of the 162 changes a person makes in Foli's
-  UI ([agent parity](guides/agent-parity.md)), 141 have a tool (37 of them only with
+  does not show it: a reviewer undoes it by hand. Of the 164 changes a person makes in Foli's
+  UI ([agent parity](guides/agent-parity.md)), 143 have a tool (39 of them only with
   `--untracked`), 20 are views or gestures; an equation's text is not edited in place.
 - Objects (43.7): only the body's pictures, text boxes, shapes, charts, SmartArt and equations
   have handles (`o1`…); a header's or footer's show without one and `object` does not reach
   them, nor text boxes inside a text box. `object` does not edit an equation (`math` waits for
-  the linear form's converter in core, 43.4), set a title, a line's arrows, a Shape Styles
+  the linear form's converter in core, 43.4), set a title (a chart's, through `chart`, aside), a line's arrows, a Shape Styles
   preset (fill and outline set the same) or a custom gradient (Word's light and dark variations
   of the fill only); a shadow is Word's Offset kind (black at 40%), its blur, distance,
   direction and color given. Change Picture keeps the old width and layout, its height from the

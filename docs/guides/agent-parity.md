@@ -252,3 +252,5 @@ After 43.8 (`move_block`, `replace_text` `everywhere`, `compare`, `save` `format
 covered. At Phase 43's close (43.9, checked against `main` on 2026-12-01): 162 rows; 141 covered
 by a tool (37 of them behind `--untracked`), 1 not yet (an equation's text edited in place:
 `object` `math`, which 43.7 left out), 20 not applicable.
+Phase 45 (45.5) adds two rows, a chart's data and its title, both covered behind `--untracked`:
+164 rows; 143 covered (39 of them behind `--untracked`).
