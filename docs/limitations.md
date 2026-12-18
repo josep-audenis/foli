@@ -341,8 +341,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   a cell holding a formula is overwritten only when its value changes (and Excel's calculation
   chain is then dropped, which Excel rebuilds). Only the title's text is edited for a chart whose
   data is in a linked workbook, has no workbook, is a kind Foli does not draw, or whose formulas
-  span several ranges, or whose caches are gapped or multi-level, more than 4096 rows or a
-  1904-dated workbook's dates. A workbook Foli cannot read (an unexpected table, a corrupt part) keeps
+  span several ranges or filtered series, whose caches count other than their ranges or are
+  multi-level, more than 4096 rows or a 1904-dated workbook's dates; a chart in a document
+  imported before schema 18 is edited once the file is opened again. A workbook Foli cannot read (an unexpected table, a corrupt part) keeps
   its cells and gets the new cached values only, as before Phase 45: Word shows the new values
   until Edit Data reads the old ones again. The edit is not tracked (Word records none) and is one
   undo step; an agent needs `--untracked` (ADR-0024). A new chart, a chart's kind, style, axis

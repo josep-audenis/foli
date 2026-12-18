@@ -95,5 +95,21 @@ describe("a chart's data edited through the MCP server (45.6)", () => {
     expect(saved.error, saved.text).toBe(false);
     const agent = readFileSync(join(root, "out.docx"));
     expect(await parts(agent)).toEqual(await parts(reference));
+    // And the edits are in it: each chart's category, value, name and title read back.
+    const back = await importDocx(agent);
+    const readBack: ReturnType<typeof chartData>[] = [];
+    createEditor({ document: back.document }).state.doc.descendants((node) => {
+      if (node.type.name === "graphic" && node.attrs.kind === "chart")
+        readBack.push(chartData(node));
+    });
+    for (const [n, edit] of wanted.entries()) {
+      if (!edit) continue;
+      expect(readBack[n]?.title).toBe(edit.title);
+      expect(readBack[n]?.series[0]).toMatchObject(edit.series[0] as object);
+      if (!readBack[n]?.numericCategories || readBack[n]?.scatter)
+        expect(readBack[n]?.categories[0]).toBe(edit.categories[0]);
+      else expect(readBack[n]?.categories[0]).toBe("4/1/2002");
+    }
+    expect(await parts(agent)).not.toEqual(await parts(bytes));
   });
 });

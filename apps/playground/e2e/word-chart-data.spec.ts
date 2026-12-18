@@ -28,6 +28,8 @@ const charts = (page: Page) =>
       locked: boolean;
       scatter: boolean;
       dates: boolean;
+      /** The first category's number (a date's serial), on a date axis. */
+      first: unknown;
       title: string | null;
       categories: string[];
       series: { name?: string; values: (number | null)[] }[];
@@ -46,6 +48,7 @@ const charts = (page: Page) =>
         locked: chart.type === "other" || chart.data !== "workbook",
         scatter: chart.type === "scatter",
         dates: Array.isArray(chart.categoryValues),
+        first: chart.categoryValues?.[0] ?? null,
         title: chart.title?.text ?? null,
         categories:
           chart.type === "scatter"
@@ -107,6 +110,10 @@ test("each drawn chart's value, category, series and title edited through Edit D
     }
     expect(chart.title).toBe(`Edited chart ${i + 1}`);
     expect(chart.series[0]?.values[0]).toBe(42);
+    // The category: a scatter's x, a date's serial (2002-04-01), or the text typed.
+    if (chart.scatter) expect(chart.categories[0]).toBe("0.25");
+    else if (chart.dates) expect(chart.first).toBe(37347);
+    else expect(chart.categories[0]).toBe("First");
     expect(chart.series[0]?.name).toBe(`${before[i]?.series[0]?.name ?? "Series 1"} edited`);
   }
   const base64 = await page.evaluate(() => window.foliEdit.saveDocx());
