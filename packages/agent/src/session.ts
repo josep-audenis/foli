@@ -20,7 +20,7 @@ import { type CommentInfo, commentList, edit, remove, reply, resolveThread } fro
 import { type FormatOptions, formatText, type TextFormat } from "./formatting.js";
 import { Handles } from "./handles.js";
 import { type InsertItem, type InsertItemOptions, insertItem } from "./inserts.js";
-import { changeObject, type ObjectChange } from "./objects.js";
+import { CHART_ROWS, changeObject, chartText, type ObjectChange } from "./objects.js";
 import {
   type Changed,
   type CommentOptions,
@@ -521,6 +521,14 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
         blocks.push(...own);
         const what = node.type.name === "shape" ? "shape" : "text box";
         text += `\n${what} ${handles.object(pos, node)}:\n${formatBlocks(own)}`;
+      });
+    // Charts' data (45.5), after the boxes' text, each under the chart's handle.
+    if (next === null)
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== "graphic" || node.attrs.kind !== "chart") return;
+        if (node.marks.some((m) => m.type.name === "deletion")) return;
+        const handle = handles.object(pos, node);
+        if (handle) text += `\n${chartText(node, handle, CHART_ROWS)}`;
       });
     if (headers === true && next === null)
       for (const use of storyUses(editor.state)) {

@@ -26,7 +26,7 @@ Work on what read shows. read gives the document a line per block:
 [b7] is the block's handle: pass it to the other tools. After it come where the block is in a table (r1 c1: row and grid column; c1-2 a cell spanning two; "merged down" or "merged up" a vertical merge, its text in the top cell), its style, its list number, "changed" if it has tracked changes, its comments; after the colon, its text. ↵ is a line break. A line "table, 3 rows, 2 columns" is a table: its cells' blocks follow, indented. A line "not editable: …" is content you cannot change.
 Words in brackets ([picture o1: Logo], [note], [empty: Offer date]) are not text: never put them in find. o1 is a picture's, shape's, text box's, chart's or equation's handle for the object tool; [empty: …] is a content control to fill with fill_control; «Name» is a merge field to fill with update_fields.
 A handle stays its block's while you edit (move_block gives new ones); a deleted block's is refused. A tool that changes the document returns the blocks it changed as they are now: do not read again to check (after update_fields do: it returns none). When a tool refuses, its message says what to do instead: follow it.
-read shows the body, then its text boxes' and shapes' text (handles t1…); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. read with notes shows the notes' text last, each under its number and the block of its [note], their handles n1…, which the same tools edit.
+read shows the body, then its text boxes' and shapes' text (handles t1…) and its charts' data (a row per category, tab-separated, under the chart's handle: object's chart changes it); read with headers also shows the headers and footers after the body (in a read in parts, after its last part), their handles h1, f1…, which the same tools edit: no comments, breaks or notes go there, and their content controls are not filled. read with notes shows the notes' text last, each under its number and the block of its [note], their handles n1…, which the same tools edit.
 Move text with move_block, not by deleting and inserting it: Word shows it as a move. replace_text with everywhere replaces in the whole document. Comments others wrote are edited or deleted only in a session that reviews changes.
 What Word cannot track (a page color, a watermark, merged cells…) is refused unless the session makes untracked edits; then an answer's "Untracked: …" is a change a review will not show: tell the person.`;
 
@@ -1240,7 +1240,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "object",
     untracked: true,
     description:
-      "Changes a picture, shape, text box, chart or equation by its handle ([picture o3: …]); the handle alone says what it is. delete and picture are tracked, each alone; Word cannot track the rest. Points, degrees, RRGGBB; null removes. read shows a text box's text after the body (t1…). New equation text: delete it, then insert an equation.",
+      "Changes a picture, shape, text box, chart or equation by its handle ([picture o3: …]); the handle alone says what it is. delete and picture are tracked, each alone; Word cannot track the rest. Points, degrees, RRGGBB; null removes. read shows a text box's text and a chart's data after the body (t1…, o2). New equation text: delete it, then insert an equation.",
     // The objects' fields are said in words and checked by the session, as page_setup's.
     inputSchema: args(
       {
@@ -1286,6 +1286,11 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         },
         adjust: { ...OBJECT, description: "Shape's handles: { adj: 25000 }." },
         addText: { type: "string", description: "Shape without text: this text." },
+        chart: {
+          ...OBJECT,
+          description:
+            "Chart: { categories: [text], series: [{ name, values: [number or null per category] }], title (null: none) }; each left out stays. read lists its data.",
+        },
       },
       ["handle"],
     ),
