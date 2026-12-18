@@ -6347,6 +6347,10 @@ Word, which reads the workbook again.
   `setChartData` and `setChartTitle`, untracked and refused unless the session allows it
   (ADR-0024); `chartDataProblem`'s refusal and a locked chart's reason are the answer. Two rows
   in `agent-parity.md`; the tools' instructions and `object`'s schema say it.
+  After review: data as the chart has it changes nothing (no untracked edit told); fewer
+  categories alone keep each series' first values; a scatter's x taken as numbers; a chart over
+  500 values reads as its size only; SmartArt told it takes no `chart`; the header row starts
+  `categories` (or `x`).
 - [ ] 45.6 Close: e2e (Edit Data in three engines), the corpus's charts edited and opened in
   Word, docs (limitations.md, architecture.md, the agent's), changesets.
 

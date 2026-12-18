@@ -1289,7 +1289,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         chart: {
           ...OBJECT,
           description:
-            "Chart: { categories: [text], series: [{ name, values: [number or null per category] }], title (null: none) }; each left out stays. read lists its data.",
+            "Chart: { categories: [text; numbers for a scatter's x; yyyy-mm-dd for dates], series: [{ name, values: [number or null per category] }], title (null: none) }; each left out stays. read lists its data (tabs and line breaks in a cell shown as a space and ↵).",
         },
       },
       ["handle"],

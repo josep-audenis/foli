@@ -326,7 +326,7 @@ export interface ObjectChange {
      * `title` (null: none). What is left out stays.
      */
     chart?: {
-        categories?: string[];
+        categories?: (string | number)[];
         series?: {
             name: string;
             values: (number | null)[];

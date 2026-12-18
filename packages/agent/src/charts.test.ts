@@ -27,10 +27,10 @@ describe("a chart's data for an agent (45.5)", () => {
     const read = session.read();
     if (!read.ok) throw new Error(read.message);
     expect(read.text).toContain(
-      'chart o1, title "Sales by quarter":\n\tSeries 1\tSeries 2\tSeries 3\nCategory 1\t4.3\t2.4\t2\n',
+      'chart o1, title "Sales by quarter":\ncategories\tSeries 1\tSeries 2\tSeries 3\nCategory 1\t4.3\t2.4\t2\n',
     );
     expect(read.text).toContain(
-      'chart o5, title "Stacked area":\n\tSeries 1\tSeries 2\n5/1/2002\t32\t12\n',
+      'chart o5, title "Stacked area":\ncategories\tSeries 1\tSeries 2\n5/1/2002\t32\t12\n',
     );
     expect(read.text).toContain(
       'chart o6, title "Y-Values" (Word\'s own):\nx\tY-Values\n0.7\t2.7\n',
@@ -42,7 +42,7 @@ describe("a chart's data for an agent (45.5)", () => {
     const said = session.object("o4");
     expect(said).toMatchObject({ ok: true });
     expect(said.ok && said.text).toContain(
-      'chart o4, title "Sales" (Word\'s own):\n\tSales\n1st Qtr\t8.2\n',
+      'chart o4, title "Sales" (Word\'s own):\ncategories\tSales\n1st Qtr\t8.2\n',
     );
   });
 
@@ -63,7 +63,7 @@ describe("a chart's data for an agent (45.5)", () => {
     expect(answer?.isError).toBeUndefined();
     expect(answer?.text).toContain("Untracked (tell the person: a review will not show it)");
     expect(answer?.text).toContain(
-      'chart o1, title "By region":\n\t2023\t2024\nNorth\t1\t3\nSouth\t2\t\n',
+      'chart o1, title "By region":\ncategories\t2023\t2024\nNorth\t1\t3\nSouth\t2\t\n',
     );
     expect(chartAt(session, 1)).toMatchObject({
       categories: ["North", "South"],
@@ -87,7 +87,7 @@ describe("a chart's data for an agent (45.5)", () => {
     const again = openSession(back.document, { author: "Agent" });
     const reread = again.read();
     expect(reread.ok && reread.text).toContain(
-      'chart o1, title "By region":\n\t2023\t2024\nNorth\t1\t3\n',
+      'chart o1, title "By region":\ncategories\t2023\t2024\nNorth\t1\t3\n',
     );
   });
 
@@ -144,5 +144,50 @@ describe("a chart's data for an agent (45.5)", () => {
       ok: false,
       code: "invalid",
     });
+    expect(session.object("o1", { chart: {} })).toMatchObject({ ok: false, code: "invalid" });
+    // SmartArt in a tracked session: told it has none, not to allow untracked edits.
+    expect((await open(false)).object("o10", { chart: { title: "X" } })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("o10 is SmartArt: it takes no chart"),
+    });
+  });
+
+  it("changes nothing when the data is as given; fewer categories keep the series' first values", async () => {
+    const session = await open();
+    const now = chartAt(session, 1);
+    if (!now) throw new Error("no chart");
+    expect(
+      session.object("o1", { chart: { categories: now.categories, series: now.series } }),
+    ).toMatchObject({ ok: false, message: expect.stringContaining("Nothing was changed") });
+    const done = session.object("o1", { chart: { categories: ["a", "b"] } });
+    expect(done).toMatchObject({ ok: true });
+    expect(chartAt(session, 1)?.series[0]?.values).toEqual([4.3, 2.5]);
+    // A scatter's x values as numbers.
+    expect(session.object("o6", { chart: { categories: [1, 2, 3] } })).toMatchObject({ ok: true });
+    expect(chartAt(session, 6)?.categories).toEqual(["1", "2", "3"]);
+  });
+
+  it("read gives a big chart's size only, and object all of it", async () => {
+    const session = await open();
+    const categories = Array.from({ length: 60 }, (_, i) => `c${i}`);
+    const series = Array.from({ length: 12 }, (_, i) => ({
+      name: `s${i}`,
+      values: categories.map((_, k) => k),
+    }));
+    expect(session.object("o1", { chart: { categories, series } })).toMatchObject({ ok: true });
+    const read = session.read();
+    expect(read.ok && read.text).toContain(
+      'chart o1, title "Sales by quarter": 12 series × 60 rows: object o1 lists them.',
+    );
+    const all = session.object("o1");
+    expect(all.ok && all.text).toContain("\nc59\t59\t");
+    // Fewer series: 50 rows, then how many more.
+    expect(session.object("o1", { chart: { series: series.slice(0, 2) } })).toMatchObject({
+      ok: true,
+    });
+    const again = session.read();
+    expect(again.ok && again.text).toContain(
+      "c49\t49\t49\n… 10 more rows: object o1 lists them all.",
+    );
   });
 });

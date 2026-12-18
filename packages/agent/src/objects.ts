@@ -96,7 +96,7 @@ export interface ObjectChange {
    * `title` (null: none). What is left out stays.
    */
   chart?: {
-    categories?: string[];
+    categories?: (string | number)[];
     series?: { name: string; values: (number | null)[] }[];
     title?: string | null;
   };
@@ -202,6 +202,8 @@ function described(context: Context, handle: string, pos: number): string {
 
 /** @internal The rows of a chart's data `read` lists; `object` with its handle alone, all. */
 export const CHART_ROWS = 50;
+/** The values a chart's data in `read` shows at most. */
+const CHART_CELLS = 500;
 
 /** Why a chart's data is not edited, in words. */
 const LOCKS: Record<ChartLock, string> = {
@@ -229,8 +231,12 @@ export function chartText(node: Node, handle: string, rows = Number.POSITIVE_INF
     ...(data.locked ? [`data not edited: ${LOCKS[data.locked]}`] : []),
   ].join(", ");
   if (!data.series.length) return head;
+  // A big chart in `read`: its size only (each read would carry it all).
+  const shown = Math.min(rows, data.categories.length);
+  if (rows !== Number.POSITIVE_INFINITY && shown * data.series.length > CHART_CELLS)
+    return `${head}: ${data.series.length} series × ${data.categories.length} rows: object ${handle} lists them.`;
   const lines = [
-    [data.scatter ? "x" : "", ...data.series.map((s) => cell(s.name))].join("\t"),
+    [data.scatter ? "x" : "categories", ...data.series.map((s) => cell(s.name))].join("\t"),
     ...data.categories
       .slice(0, rows)
       .map((category, k) =>
@@ -383,10 +389,17 @@ function checked(change: ObjectChange): string | null {
     const d = c.chart;
     const shape = "chart is { categories, series: [{ name, values }], title }.";
     if (!d || typeof d !== "object") return shape;
-    if (Object.keys(d).some((k) => !["categories", "series", "title"].includes(k))) return shape;
+    const keys = Object.keys(d).filter((k) => d[k as keyof typeof d] !== undefined);
+    if (!keys.length || keys.some((k) => !["categories", "series", "title"].includes(k)))
+      return shape;
     if (
       d.categories !== undefined &&
-      !(Array.isArray(d.categories) && d.categories.every((x) => typeof x === "string"))
+      !(
+        Array.isArray(d.categories) &&
+        d.categories.every(
+          (x) => typeof x === "string" || (typeof x === "number" && Number.isFinite(x)),
+        )
+      )
     )
       return "chart's categories are text, one per row (a scatter's x values as numbers).";
     if (
@@ -462,8 +475,11 @@ export function changeObject(
   if (error) return refuse("invalid", error);
   for (const key of keys) {
     const option = OPTIONS[key] as (typeof OPTIONS)[string];
-    if (!option.kinds.includes(kind))
-      return refuse("invalid", `${handle} is ${KIND_NAMES[kind] ?? kind}: it takes no ${key}.`);
+    if (!option.kinds.includes(kind) || (key === "chart" && node.attrs.kind !== "chart"))
+      return refuse(
+        "invalid",
+        `${handle} is ${key === "chart" ? "SmartArt" : (KIND_NAMES[kind] ?? kind)}: it takes no ${key}.`,
+      );
   }
   const whats = [...new Set(keys.map((k) => (OPTIONS[k] as (typeof OPTIONS)[string]).what))];
   if (!context.untracked) return untrackedRefusal(whats.map((w) => `the ${w} of ${handle}`));
@@ -624,10 +640,21 @@ export function changeObject(
         if (!data) return `${handle} is SmartArt: it has no data.`;
         if (data.locked)
           return `${handle}'s data is not edited: ${LOCKS[data.locked]}. Its title is.`;
+        const categories = wanted.categories?.map(String) ?? data.categories;
         const next = {
-          categories: wanted.categories ?? data.categories,
-          series: wanted.series ?? data.series,
+          categories,
+          // Series kept as they are: a value per category still (fewer categories, fewer values).
+          series:
+            wanted.series ??
+            data.series.map((s) => ({ ...s, values: s.values.slice(0, categories.length) })),
         };
+        // As the chart is: nothing to change (no untracked edit to tell of).
+        const padded = (values: readonly (number | null)[]) =>
+          categories.map((_, k) => values[k] ?? null);
+        const same = (a: typeof next, b: typeof next) =>
+          JSON.stringify([a.categories, a.series.map((x) => [x.name, padded(x.values)])]) ===
+          JSON.stringify([b.categories, b.series.map((x) => [x.name, padded(x.values)])]);
+        if (same(next, data)) return () => false;
         const problem = chartDataProblem(now, next);
         return problem ? `${handle}'s data ${problem}.` : setChartData(pos, next);
       },

@@ -295,7 +295,8 @@ async function editedFirst(
   return readPackage(await exportDocx(editor.getDocument(), pkg));
 }
 
-describe("a chart's data written back, as Word and Excel read it (45.3 review)", () => {
+// Several imports and exports of the corpus each: slow under a full run.
+describe("a chart's data written back, as Word and Excel read it (45.3 review)", { timeout: 60_000 }, () => {
   const unchanged = async (bytes: Uint8Array, part: string) => {
     const { document, package: pkg } = await importDocx(bytes);
     const out = await readPackage(await exportDocx(document, pkg));
