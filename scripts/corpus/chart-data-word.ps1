@@ -72,7 +72,8 @@ try {
         $cells = @()
         $edit = $null
         try {
-          $chart.ChartData.Activate()
+          # The small data window: Activate (the whole workbook in Excel) stops answering in a hidden Word.
+          $chart.ChartData.ActivateChartDataWindow()
           $book = $chart.ChartData.Workbook
           $book.Application.Visible = $false
           $sheet = $book.Worksheets.Item(1)
