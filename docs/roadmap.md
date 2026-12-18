@@ -6285,7 +6285,9 @@ Word, which reads the workbook again.
   `cx:chart`), said in the UI and to the agent; whether an edit is tracked (Word does not record
   one: untracked, refused by default to the agent as ADR-0024's other untracked edits).
   Built: ADR-0025 (schema 18: `chart.data`, where the data is and whether Foli edits it,
-  `workbook`, `linked`, `cache` or `ranges`, and `chart.format`; Word's layout only, one sheet,
+  `workbook`, `linked`, `cache` or `ranges`, `chart.format`, and numeric or date categories'
+  numbers and format; the cache is the data, the workbook written from it when edited; Word's
+  layout only, one sheet,
   categories in a column, series in the columns after it; the part's caches and ranges and the
   workbook's cells, `dimension` and table rewritten by Foli's own code, no spreadsheet
   dependency: those rewrite a whole workbook from their model; untracked, not refused while

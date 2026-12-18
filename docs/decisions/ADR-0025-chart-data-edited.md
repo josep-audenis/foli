@@ -17,17 +17,24 @@
 ## Decision
 
 1. **The data in the model (schema 18).** A chart's `chart` attribute keeps what it is drawn from
-   (`categories`, each series' `name`, `values` and a scatter's `x`, `title`) and gains two keys,
-   read on import from the part:
+   (`categories`, each series' `name`, `values` and a scatter's `x`, `title`), read from the
+   part's caches: on export the cache is what the chart's data is, and the workbook's cells are
+   written from it only when the data was edited (a workbook that disagrees with its cache is
+   left as it is otherwise). It gains four keys, read on import from the part:
    - `data`: where its data is and whether Foli edits it. `workbook`: an embedded workbook, the
      formulas laid out as Word lays them out (below): editable. `linked`: a linked external
      workbook (`c:externalData` to an external target, or formulas naming another file).
      `cache`: no workbook, the values only in the part. `ranges`: formulas Foli does not follow
      (several ranges, other sheets per series, series by rows, a value or name not one cell or
-     one column, categories that are numbers or dates outside a scatter chart). Missing (a chart
-     an earlier release imported, or `type` `other`): read-only, imported again to edit.
-   - `format`: the values' number format code (the first series' `c:formatCode`), shown in Edit
-     Data and kept for a new series.
+     one column, hidden series, `c15:filtered…Series`, that hold columns of the sheet). Missing
+     (a chart an earlier release imported, or `type` `other`): read-only, imported again to edit.
+   - `format`: the values' number format code (the first series' `c:val`, a scatter's `c:yVal`,
+     `c:numCache/c:formatCode`), shown in Edit Data and kept for a new series.
+   - `categoryValues` and `categoryFormat`: categories that are numbers or dates (`c:cat/c:numRef`,
+     the corpus's area chart: `m/d/yyyy`) as their numbers and their format code; `categories`
+     stays their text as shown. Edit Data shows the text; a category typed is read back as the
+     unchanged text it was, a number, or a date `yyyy-mm-dd` (Excel's serial), and its text is
+     made by `formatChartNumber`.
    Laid out as Word lays them out: one sheet; the categories (a scatter's x) in one column, rows
    r…s; each series' values in its own column over the same rows, its name in the cell above
    them; the series' columns one after another, the first right of the categories'.
@@ -35,8 +42,10 @@
    format, title, editable, reason }`, a scatter's categories its x values as text;
    `setChartData(pos, data)` and `setChartTitle(pos, title | null)` change the `chart` attribute
    in one undo step, the drawing redrawn from it. Checked within Phase 40's budgets (4096 points,
-   255 series, 32 768 values); each series named, the names distinct (Word's table needs that), at
-   least one category and one series; a scatter's categories numbers. A new series takes the
+   255 series, 32 768 values); each series named on one line, the names distinct whatever their
+   case (Word's table needs that), at least one category and one series, a pie one series (Word
+   draws a pie's first only; a doughnut takes several); a scatter's categories numbers, numeric
+   categories numbers or dates. A new series takes the
    theme's next accent (a pie's new slice too), a removed one goes with its look. A title linked
    to the only series' name (`auto`) follows it; `setChartTitle` makes a title typed, `null` none.
 3. **Written back by Foli's own code, no spreadsheet dependency.** None is needed: the change is
@@ -50,13 +59,21 @@
      formulas' ranges grown or shrunk to the new rows; a new series a copy of the last one's
      element with a new `c:idx`, `c:order`, its accent and its own formulas (its `c16:uniqueId`
      dropped); a removed series' element dropped; a pie's `c:dPt` past the points dropped; the
-     title written as `c:rich` text keeping its look, or removed with `c:autoTitleDeleted` on;
+     title written as `c:rich` text keeping its look (a `c:tx` inserted in its schema place when
+     the title had none, a `c:title` when the chart had none), or removed with
+     `c:autoTitleDeleted` on; a pie's new slices drawn by `c:varyColors` (no `c:dPt` added);
      everything else as read.
    - **the workbook**, edited in place: the sheet's cells in the chart's grid written (numbers
-     as `<v>`, text as inline strings, each keeping its column's style), cells left outside a
-     smaller grid removed, `dimension` and a table over the grid (`ref`, `tableColumns`, an
-     `autoFilter`) set to the new grid; every other part, sheet, style, shared string and cell
-     as read, the ZIP entries not touched copied as they are.
+     as `<v>`, text as shared strings appended to `sharedStrings.xml`, `count` and `uniqueCount`
+     kept true, as Excel writes header cells; each cell keeping its column's style, a date
+     category its date style), cells left outside a smaller grid removed, rows' `spans` dropped
+     where columns change, `dimension` set to the grid. A table over the grid gets its `ref`,
+     `tableColumns` (`count`, a new column a new `id` and no `xr3:uid`, a removed one dropped) and
+     an `autoFilter` it has (never one added); its first column, the categories' header (`A1`,
+     `" "` or `X-Values`), stays as read. A series name a table column already has, whatever its
+     case (the header's), is written as Excel renames one, a number after it (`Series 12`), in
+     the header, the column and the cache alike. Every other part, sheet, style, shared string
+     and cell as read; the ZIP entries not touched copied as they are.
    - **a copy** (40.4's copied parts) is edited in its own copied parts, never the original's.
 4. **Read-only charts say why.** `linked`, `cache`, `ranges`, a missing `data` and `type` `other`
    are not edited: `chartData` gives the reason, the UI shows it in Edit Data's place, the agent's
