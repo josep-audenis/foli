@@ -19,7 +19,7 @@ import v14 from "../../fixtures/formats/v14-05-business-letter.json" with { type
 import v15 from "../../fixtures/formats/v15-03-offer-letter-template.json" with { type: "json" };
 import v16 from "../../fixtures/formats/v16-14-charts-smartart.json" with { type: "json" };
 import v17 from "../../fixtures/formats/v17-07-picture-report.json" with { type: "json" };
-import v18 from "../../fixtures/formats/v18-14-charts-data.json" with { type: "json" };
+import v18 from "../../fixtures/formats/v18-14-charts-smartart.json" with { type: "json" };
 import type { NodeJSON } from "../model/index.js";
 import { createEditor } from "../state/index.js";
 import { parseDocument, SCHEMA_VERSION } from "./document.js";

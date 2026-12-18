@@ -6292,9 +6292,17 @@ Word, which reads the workbook again.
   workbook's cells, `dimension` and table rewritten by Foli's own code, no spreadsheet
   dependency: those rewrite a whole workbook from their model; untracked, not refused while
   tracking in core, refused by default to the agent).
-- [ ] 45.2 Core: `chartData(node)` and `setChartData(pos, data)`, `setChartTitle(pos, title)`
+- [x] 45.2 Core: `chartData(node)` and `setChartData(pos, data)`, `setChartTitle(pos, title)`
   (the title Word shows, or none), on `graphic`; values checked within Phase 40's budgets;
   undo one step; the drawing redrawn from the new data.
+  Built: `state/charts.ts`: `chartData` (categories by series, a scatter's x as text, the
+  values' format, the title, why it is locked), `chartDataProblem` (core's own count of values,
+  names distinct whatever their case and on one line, a pie one series, dates from 1900-03-01),
+  `setChartData` (a new series in the next accent, a pie's new slice too, a slice without fill
+  kept so; numbers or dates typed as their text, a number or `yyyy-mm-dd`) and `setChartTitle`,
+  untracked and allowed while tracking, one undo step each. Schema 18 (`data`, `format`,
+  `categoryValues`, `categoryFormat`) with its v18 format fixture. An automatic title over
+  several series shows "Chart Title" even where Word shows none (the model cannot tell).
 - [ ] 45.3 `@folijs/docx`: an edited chart's part written with its new cache and ranges, its
   workbook's cells written, everything else in both parts as read; a copy's parts too.
   Round trip in Word 16: the chart shows the new values, Edit Data opens them, nothing is

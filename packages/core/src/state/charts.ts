@@ -106,7 +106,7 @@ export function chartData(node: Node): ChartData | null {
   return {
     categories: scatter ? (chart.series[0]?.x ?? []).map(xText) : [...(chart.categories ?? [])],
     series: chart.series.map((s, i) => ({
-      name: s.name ?? `Series ${i + 1}`,
+      name: s.name || `Series ${i + 1}`,
       values: [...s.values],
     })),
     format: chart.format ?? "General",
@@ -133,6 +133,7 @@ const xOf = (text: string): number | null | undefined => {
 
 /** Excel's serial of 1899-12-30, its day 0, in ms. */
 const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
+const FIRST_DATE = Date.UTC(1900, 2, 1);
 
 /**
  * How a typed category of a chart whose categories are numbers or dates reads: the text one
@@ -148,12 +149,14 @@ function categoryNumber(chart: Chart): (text: string) => number | null | undefin
     if (shown.has(text)) return shown.get(text);
     const n = xOf(text);
     if (n !== undefined) return n;
+    // Excel's dates: from 1900-03-01 (its serials before count a 29 February 1900 that was not).
     const date = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(text);
     if (!date) return undefined;
     const [y, m, d] = [Number(date[1]), Number(date[2]), Number(date[3])];
     const ms = Date.UTC(y, m - 1, d);
     const back = new Date(ms);
-    if (back.getUTCMonth() !== m - 1 || back.getUTCDate() !== d) return undefined;
+    if (back.getUTCMonth() !== m - 1 || back.getUTCDate() !== d || ms < FIRST_DATE)
+      return undefined;
     return (ms - EXCEL_EPOCH) / 86_400_000;
   };
 }
@@ -183,8 +186,12 @@ export function chartDataProblem(node: Node, data: ChartDataEdit): string | unde
     return "this chart's categories are numbers or dates: type a number or a date as 2024-01-31";
   if (chart.type === "pie" && series.length > 1) return "a pie chart shows one series";
   const seen = new Set<string>();
-  let cells = categories.length * (scatter ? series.length + 1 : 1);
-  for (const s of series) {
+  // As core's `chart` check counts what setChartData makes: the categories (and their numbers),
+  // each series' values padded to them, a scatter's x and a pie's colors per point.
+  const count = categories.length;
+  const last = chart.series[chart.series.length - 1];
+  let cells = scatter ? 0 : count * (numeric ? 2 : 1);
+  for (const [i, s] of series.entries()) {
     if (typeof s?.name !== "string" || !s.name.trim()) return "each series needs a name";
     if (/[\r\n]/.test(s.name)) return "a series' name is one line";
     if (s.name.length > MAX_NAME) return `a series' name is at most ${MAX_NAME} characters`;
@@ -195,7 +202,8 @@ export function chartDataProblem(node: Node, data: ChartDataEdit): string | unde
       return `series ${JSON.stringify(s.name)} has more values than categories`;
     if (s.values.some((v) => v !== null && (typeof v !== "number" || !Number.isFinite(v))))
       return `series ${JSON.stringify(s.name)} has a value that is not a finite number`;
-    cells += categories.length;
+    const look = chart.series[i] ?? last;
+    cells += count * (1 + (scatter ? 1 : 0) + (look?.colors ? 1 : 0));
   }
   return cells > MAX_CELLS ? `holds at most ${MAX_CELLS} values` : undefined;
 }
@@ -246,8 +254,13 @@ export function setChartData(pos: number, data: ChartDataEdit): Command {
       if (look.colors) {
         // A pie's colors per slice: one color for all, or the theme's accents in turn.
         const varied = new Set(look.colors).size > 1 || (look.colors.length === 1 && count > 1);
-        out.colors = values.map(
-          (_, k) => look.colors?.[k] ?? (varied ? accent(k) : (look.colors?.[0] ?? accent(0))),
+        out.colors = values.map((_, k) =>
+          // A slice that has one keeps its look (null: no fill).
+          k < (look.colors?.length ?? 0)
+            ? (look.colors?.[k] ?? null)
+            : varied
+              ? accent(k)
+              : (look.colors?.[0] ?? accent(0)),
         );
       }
       return out;
@@ -264,6 +277,8 @@ export function setChartData(pos: number, data: ChartDataEdit): Command {
       );
     } else next.categories = [...data.categories];
     // Word's own title: the only series' name, "Chart Title" over several.
+    // shortcut: a chart part without `c:title` shows none over several series in Word; the model
+    // does not say which it was, so Foli shows "Chart Title" until the file is read again.
     if (next.title?.auto)
       next.title = {
         ...next.title,

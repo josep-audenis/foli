@@ -257,6 +257,66 @@ describe("setChartData (45.2)", () => {
   });
 });
 
+describe("setChartData's checks are core's (45.2 review)", () => {
+  const many = (categories: number, series: number) => ({
+    categories: Array.from({ length: categories }, (_, i) => String(i)),
+    series: Array.from({ length: series }, (_, i) => ({ name: `s${i}`, values: [] })),
+  });
+  const nodeOf = (editor: Editor) => {
+    const node = editor.state.doc.nodeAt(AT);
+    if (!node) throw new Error("no chart");
+    return node;
+  };
+
+  it("counts numeric categories' numbers and a doughnut's colors as the check does", () => {
+    const dates = editorWith({
+      type: "column",
+      categories: ["1"],
+      categoryValues: [1],
+      categoryFormat: "General",
+      series: [{ name: "a", values: [1] }],
+      data: "workbook",
+    });
+    expect(chartDataProblem(nodeOf(dates), many(128, 255))).toMatch(/32768/);
+    expect(run(dates, setChartData(AT, many(128, 254)))).toBe(true);
+    const doughnut = editorWith({
+      type: "doughnut",
+      categories: ["a"],
+      series: [{ name: "a", values: [1], colors: ["156082"] }],
+      data: "workbook",
+    });
+    expect(chartDataProblem(nodeOf(doughnut), many(2048, 15))).toMatch(/32768/);
+    expect(run(doughnut, setChartData(AT, many(2048, 7)))).toBe(true);
+  });
+
+  it("takes Excel's dates from 1900-03-01, a slice without fill keeps none", () => {
+    const area = editorWith({
+      type: "area",
+      categories: ["x"],
+      categoryValues: [61],
+      categoryFormat: "m/d/yyyy",
+      series: [{ name: "a", values: [1] }],
+      data: "workbook",
+    });
+    const one = (c: string) => ({ categories: [c], series: [{ name: "a", values: [1] }] });
+    expect(chartDataProblem(nodeOf(area), one("1900-02-28"))).toMatch(/dates/);
+    expect(chartDataProblem(nodeOf(area), one("1800-01-01"))).toMatch(/dates/);
+    run(area, setChartData(AT, one("1900-03-01")));
+    expect(chartOf(area).categoryValues).toEqual([61]);
+    const pie = editorWith({
+      type: "pie",
+      categories: ["a", "b"],
+      series: [{ name: "a", values: [1, 2], colors: [null, null] }],
+      data: "workbook",
+    });
+    run(
+      pie,
+      setChartData(AT, { categories: ["a", "b", "c"], series: [{ name: "a", values: [] }] }),
+    );
+    expect((chartOf(pie).series as Json[])[0]?.colors).toEqual([null, null, "156082"]);
+  });
+});
+
 describe("setChartTitle (45.2)", () => {
   it("types a title keeping its look, or takes it away; one undo step", () => {
     const editor = editorWith(column);
