@@ -300,6 +300,14 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   and title changed; the chart and diagram parts stay as they are, so a graphic needs its
   original package. Saved by a release before Phase 40, a chart or SmartArt is an
   `opaqueInline` holding the same XML.
+- **A chart's data** (v18, ADR-0025): `chart.data` says where it is and whether Foli edits it
+  (`workbook`: an embedded workbook laid out as Word's, edited; `linked`, `cache`, `ranges`:
+  read-only), `chart.format` the values' number format code, and categories that are numbers or
+  dates keep their numbers and format in `categoryValues` and `categoryFormat`. Core's
+  `chartData`, `setChartData` and `setChartTitle` read and change `categories`, the series'
+  `name`, `values` and `x`, and `title` (untracked, one undo step); `@folijs/docx` writes them
+  into the chart part and its workbook. A chart read before Phase 45 has no `data`: read-only
+  until its `.docx` is imported again.
 - **Links:** `href` keeps the target as the file has it (`file:` and network paths included):
   whether a link may be opened is decided where it is opened (`isSafeHref`, at rendering), so
   real documents load and keep their links.
@@ -603,7 +611,8 @@ Migrations never drop content. A published version never changes in place.
 | 14      | next minor  | v14 → v15: what `ext` kept is adopted (a run's, paragraph mark's, style's, level's, defaults' `w:lang`, `w:noProof`)  |
 | 15      | next minor  | v15 → v16: only the version changes (a chart or SmartArt kept opaque stays so until its `.docx` is imported again)    |
 | 16      | next minor  | v16 → v17: what `ext` kept is adopted (`w:suppressAutoHyphens`, `w:position`; the settings stay in the package)       |
-| 17      | next minor  | — (the current version: Don't hyphenate, default tab stop, mirrored margins, a run's position, 42.3)                  |
+| 17      | next minor  | v17 → v18: only the version changes (a chart read before stays read-only until its `.docx` is imported again)         |
+| 18      | next minor  | — (the current version: a chart's data edited, ADR-0025)                                                              |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
 picture is rotated or cropped, so 1.0 to 1.3 keep reading what 1.4 saves without those; one that
@@ -622,7 +631,8 @@ that says 10 or less holding one is refused; from Phase 35 an equation needs 12,
 theme tint or shade 13, from Phase 37 the document's properties (`properties`) 14, from Phase
 38 a language or do-not-check mark 15, from Phase 40 a chart or SmartArt (`graphic`) 16, and
 from Phase 42 Don't hyphenate, a run's `position`, a paragraph mark's tracked `move`, a shape's
-`shadow`, `settings.defaultTabStop` or `settings.mirrorMargins` 17, each refused in a document that says less.
+`shadow`, `settings.defaultTabStop` or `settings.mirrorMargins` 17, and from Phase 45 a chart's
+`data`, `format`, `categoryValues` or `categoryFormat` 18, each refused in a document that says less.
 A document whose kept XML (an `ext`, a `runExt`) holds what an adoption reads (9: `w:pgBorders`,
 `w:lnNumType`, `w:suppressLineNumbers`; 15: `w:lang`, `w:noProof`; 17: `w:position`,
 `w:suppressAutoHyphens`, `a:outerShdw`) is saved with that schema at least (42.12), so a value

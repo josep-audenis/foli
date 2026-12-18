@@ -274,9 +274,11 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Core, view, React and FoliEditor raised in 44.1 (141.7, 184.2, 332.0 and 324.9 kB; 144.0,
  * 188.0, 338.0 and 330.0 allowed): a selected object's eight handles and `resizeObject`, with
  * room for Phase 44's drag, guides and broken pictures.
+ * Core raised in 45.2 (145.2 kB; 148.0 allowed): a chart's data and title edited (`setChartData`,
+ * its checks, numbers and dates typed as categories).
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 147_456 },
+  { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
   { name: "@folijs/view", entry: dist("view"), budget: 192_512 },
   { name: "@folijs/react", entry: dist("react"), budget: 346_112 },
   { name: "FoliEditor only", entry: appEntry, budget: 337_920 },
