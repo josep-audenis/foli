@@ -83,7 +83,7 @@
    off. Core makes the change untracked (as `setPageColor`) and does not refuse it while
    tracking; the agent's `object` tool refuses it by default, as ADR-0024's other untracked
    edits, and makes it with `untracked` allowed, listed in its answer.
-6. **Schema 18.** `data` and `format` need it; a document saying 17 or less holding one is
+6. **Schema 18.** `data`, `format`, `categoryValues` and `categoryFormat` need it; a document saying 17 or less holding one is
    refused, and one without them is written as 17. v17 → v18 changes the version only: a chart
    imported before stays read-only until its `.docx` is imported again.
 
@@ -99,7 +99,7 @@
 
 ## Consequences
 
-- Core's `chart` check grows two keys; `schemaVersionOf` says 18 for a document holding them.
+- Core's `chart` check grows four keys; `schemaVersionOf` says 18 for a document holding them.
 - `@folijs/docx` reads the formulas and the workbook's place on import, and edits two parts on
   export: its first export path that changes a part Phase 40 kept byte for byte.
 - Charts made by other producers in other layouts (series by rows, several sheets) stay
