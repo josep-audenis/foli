@@ -280,7 +280,9 @@ what the object is (`o1: picture, 144 × 72 pt, wrap square, alt "Logo"`); `dele
 `picture` (Change Picture: the new image keeps the width and layout) are tracked; the rest
 Word cannot track, so they need `untracked: true` (ADR-0024): alt text, size, crop, rotation,
 wrapping, position, moving with text, distance from text, order, alignment, a shape's or text
-box's fill and outline, a shape's gradient, shadow, adjust values and new text.
+box's fill and outline, a shape's gradient, shadow, adjust values and new text, and a chart's
+data and title (`chart`: categories, series with their names and values, the title or `null`).
+`read` lists each chart's data after the body, a tab-separated row per category under its handle.
 
 ```ts
 session.object("o1"); // what it is
@@ -288,6 +290,13 @@ session.object("o3", { delete: true }); // tracked
 const allowed = openSession(document, { author: "Agent", untracked: true });
 allowed.object("o1", { width: 120, wrap: "square", align: "center", alt: "Revenue by month" });
 allowed.object("o4", { fill: "4472C4", shadow: { direction: 45 }, addText: "Open" });
+allowed.object("o5", {
+  chart: {
+    categories: ["North", "South"],
+    series: [{ name: "2024", values: [3, 5] }],
+    title: "Sales",
+  },
+});
 ```
 
 ## Tables

@@ -1651,6 +1651,22 @@ CSS framework.
 - `@folijs/view`: `styleParagraph` gives a Don't hyphenate paragraph `hyphens: manual` (which
   `hyphenate` leaves), `styleRun` raises or lowers a run by `vertical-align`; both renderers.
 
+### A chart's data edited (Phase 45, ADR-0025)
+
+- `@folijs/core`: schema 18 adds to a chart `data` (`workbook`, `linked`, `cache` or `ranges`:
+  whether its data can be written back), the number `format`, a date or numeric axis'
+  `categoryValues` and `categoryFormat`. `state/charts.ts`: `chartData(node)` (categories, series,
+  title, `locked` with its reason), `chartDataProblem` (what Word would refuse, in English),
+  `setChartData` and `setChartTitle` (untracked, one undo step each).
+- `@folijs/docx`: `chartsource.ts` reads where a chart's data lives (its formulas' ranges, the
+  embedded workbook) and why it is locked; `export/chartdata.ts` writes a changed chart's caches,
+  formulas and title in place in the chart part (`applyEdits`), and `export/workbook.ts` the
+  embedded `.xlsx`'s cells, shared strings and table range through Foli's own zip and XML code
+  (no spreadsheet dependency). Unchanged charts stay byte for byte.
+- `@folijs/react`: a contextual Chart Design tab with Edit Data (`ChartDataDialog`: the grid,
+  paste of tab-separated cells, the title). `@folijs/agent`: `read` lists each chart's data under
+  its handle; `object`'s `chart` sets data and title.
+
 ### Phase 42: the gaps of 29–40
 
 What the phase added to the structure (each task's own detail is in its section above):

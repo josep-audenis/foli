@@ -454,6 +454,8 @@ declare global {
       load(document: FoliDocument, trackChanges?: boolean): void;
       /** Opens a .docx (base64), as the file input does. */
       loadDocx(base64: string): Promise<void>;
+      /** The document as Save writes it (base64), over the opened file's package. */
+      saveDocx(): Promise<string>;
       sample: FoliDocument;
       /** Whether the editor's document passes validation (throws the error if not). */
       validate(): true;
@@ -488,6 +490,12 @@ window.foliEdit = {
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const imported = await importDocx(bytes);
     load(imported.document, imported.package, imported.trackRevisions);
+  },
+  saveDocx: async () => {
+    const bytes = await exportDocx(editor.getDocument(), original);
+    let text = "";
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    return btoa(text);
   },
   sample: SAMPLE,
   validate: () => {
