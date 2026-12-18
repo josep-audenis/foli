@@ -35,11 +35,12 @@
      stays their text as shown. Edit Data shows the text; a category typed is read back as the
      unchanged text it was, a number, or a date `yyyy-mm-dd` (Excel's serial), and its text is
      made by `formatChartNumber`.
-   Laid out as Word lays them out: one sheet; the categories (a scatter's x) in one column, rows
-   r…s; each series' values in its own column over the same rows, its name in the cell above
-   them; the series' columns one after another, the first right of the categories'.
+     Laid out as Word lays them out: one sheet; the categories (a scatter's x) in one column, rows
+     r…s; each series' values in its own column over the same rows, its name in the cell above
+     them; the series' columns one after another, the first right of the categories'.
 2. **Core's API on `graphic`:** `chartData(node)` gives `{ categories, series: [{ name, values }],
-   format, title, editable, reason }`, a scatter's categories its x values as text;
+   format, title, autoTitle, scatter, locked }` (`locked` why it is not edited, missing when it
+   is), a scatter's categories its x values as text;
    `setChartData(pos, data)` and `setChartTitle(pos, title | null)` change the `chart` attribute
    in one undo step, the drawing redrawn from it. Checked within Phase 40's budgets (4096 points,
    255 series, 32 768 values); each series named on one line, the names distinct whatever their
