@@ -1770,8 +1770,11 @@ export function imageDataSize(resource: ResourceJSON): number {
   const data = resource.data ?? "";
   const comma = data.indexOf(",");
   const length = data.length - comma - 1;
-  if (!/;base64$/i.test(data.slice(0, comma))) return length;
-  return Math.floor((length * 3) / 4) - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
+  // A head too long to be a media type's is weight too.
+  const head = Math.max(0, comma - 256);
+  if (!/;base64$/i.test(data.slice(0, comma))) return head + length;
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return head + Math.max(0, Math.floor((length * 3) / 4) - padding);
 }
 
 /** An object keyed by ids, every value passing `check`. */

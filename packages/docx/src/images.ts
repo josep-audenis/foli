@@ -121,12 +121,12 @@ export function embedImages(
       return [key, resource];
     };
     if (!part) return skip("missing");
-    if (size > perImage) return skip("too-large");
-    if (total + size > perDocument) return skip("over-budget");
-    const embedded = { ...resource, data: dataUrl(resource.contentType, part.data) };
-    if (checkResource(embedded) !== undefined) return skip("invalid");
+    if (checkResource(resource) !== undefined) return skip("invalid");
+    // Not `>`: a budget that is NaN (a setting missing) holds nothing.
+    if (!(size <= perImage)) return skip("too-large");
+    if (!(total + size <= perDocument)) return skip("over-budget");
     total += size;
-    return [key, embedded];
+    return [key, { ...resource, data: dataUrl(resource.contentType, part.data) }];
   });
   return {
     document: document.resources

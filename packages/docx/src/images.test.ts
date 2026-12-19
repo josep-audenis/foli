@@ -113,6 +113,11 @@ describe("embedImages", () => {
     // Saved and loaded again it is the same document; with its package the file is as without.
     expect(parseDocument(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
     expect(await exportDocx(kept, pkg)).toEqual(await exportDocx(document, pkg));
+    // Without it, every image is written from the document.
+    const again = await importDocx(await exportDocx(kept));
+    const images = (d: FoliDocument, p: typeof pkg) =>
+      Object.values(d.resources ?? {}).map((r) => [...(p.part(`/${r.part}`)?.data ?? [])]);
+    expect(images(again.document, again.package)).toEqual(images(document, pkg));
   });
 
   it("leaves and reports what is over the budget, and embeds the smaller ones after it", async () => {
@@ -135,6 +140,14 @@ describe("embedImages", () => {
       "c",
     ]);
     expect(embedImages(kept, pkg, { perDocument: 160 }).skipped.map((s) => s.key)).toEqual(["b"]);
+    // A budget that is no number is none to spend; a `data:` URL's head weighs too.
+    for (const options of [{ perImage: Number.NaN }, { perDocument: Number.NaN }])
+      expect(embedImages(document, pkg, options).skipped).toHaveLength(4);
+    const data = `data:image/png;x=${"a".repeat(1000)};base64,AAAA`;
+    const heavy = { ...document.resources, heavy: { contentType: "image/png", data } };
+    expect(
+      embedImages({ ...document, resources: heavy }, pkg, { perDocument: 500 }).skipped,
+    ).toHaveLength(4);
   });
 
   it("leaves images with a place of their own, other packages' and types it cannot hold", async () => {
