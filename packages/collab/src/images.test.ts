@@ -210,11 +210,44 @@ describe("images in a session (46.3)", () => {
     expect(c.errors).toEqual([]);
   });
 
+  it("takes at its defaults what it says: the largest image, and several made while away", () => {
+    const { authority, join, settle } = session(blank());
+    const a = join(1);
+    a.editor.run(picture(png(3_000_000)));
+    settle();
+    // Sent together once the first is confirmed.
+    for (const size of [1000, 1_600_000, 1_600_000, 1_600_000]) a.editor.run(picture(png(size)));
+    settle();
+    expect(a.errors).toEqual([]);
+    expect(pictures(authority.snapshot().document)).toHaveLength(5);
+    // The rest of a message is bounded as before.
+    a.editor.commands.insertText("x".repeat(4_000_000));
+    settle();
+    expect(a.errors).toEqual(["too-large: a message over 4000000 characters without its images"]);
+  });
+
+  it("a deleted picture's image makes room, up to four times the limit", () => {
+    const { join, settle } = session(blank(), { imageSize: 10, imagesSize: 25 });
+    const a = join(1);
+    for (let i = 0; i < 10; i++) {
+      a.editor.select(1);
+      a.editor.run(picture(png(10)));
+      settle();
+      a.editor.select(1, 2);
+      a.editor.commands.deleteSelection();
+      settle();
+      expect(pictures(a.editor.getDocument())).toEqual([]);
+      expect(a.errors).toEqual([]);
+    }
+    a.editor.run(picture(png(10)));
+    settle();
+    expect(a.errors).toEqual(["too-large: images over 25 bytes in all"]);
+  });
+
   it("a document over the limits from the start is edited, but takes no more images", () => {
-    const document = {
-      ...blank(),
-      resources: { big: { contentType: "image/png", data: png(50) } },
-    };
+    const source = createEditor({ document: blank() });
+    source.run(picture(png(50)));
+    const document = source.getDocument();
     const { join, settle } = session(document, { imageSize: 10, imagesSize: 25 });
     const a = join(1);
     a.editor.commands.insertText("x");
@@ -240,6 +273,26 @@ describe("images in a session (46.3)", () => {
         ok: false,
         reason: "malformed",
       });
+  });
+
+  it.each(["__proto__", "k".repeat(300)])("refuses an entry no document holds: %s", (id) => {
+    const { authority, join } = session(blank());
+    for (const [key, value] of [
+      ["resources", { contentType: "image/png", url: "https://img.test/a" }],
+      ["controls", { kind: "text" }],
+    ] as const) {
+      const step = new EnvelopeStep(key, undefined, value, [id]).toJSON();
+      expect(
+        authority.receive(JSON.stringify({ version: 0, clientID: 1, steps: [step] })),
+      ).toMatchObject({ ok: false, reason: "malformed" });
+    }
+    const style = { id: "Other", type: "paragraph", name: "Other" };
+    const steps = [new EnvelopeStep("styles", undefined, style, ["Mine"]).toJSON()];
+    expect(authority.receive({ version: 0, clientID: 1, steps })).toMatchObject({
+      ok: false,
+      reason: "malformed",
+    });
+    expect(resourcesOf(join(1))).toEqual({});
   });
 
   it("refuses a step whose `before` lies about what it replaces", () => {

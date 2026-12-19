@@ -22,7 +22,8 @@ const port = Number(arg("port", "5184"));
 const here = fileURLToPath(new URL(".", import.meta.url));
 const store = join(here, arg("store", "store.json"));
 const dist = join(here, "dist");
-const MESSAGE_SIZE = 4_000_000;
+// The authority's default limits: a message, and all the images a document holds, as base64.
+const PAYLOAD = 4_000_000 + 14_000_000;
 
 // The stored snapshot and log, or a new document with a paragraph to edit.
 const saved = existsSync(store) ? JSON.parse(readFileSync(store, "utf8")) : null;
@@ -35,7 +36,6 @@ const authority = createAuthority({
     }),
   version: saved?.version ?? 0,
   ...(saved?.log ? { log: saved.log } : {}),
-  limits: { messageSize: MESSAGE_SIZE },
 });
 const hub = createHub(authority);
 /** Who the clients are: the secret token each was given, and its id. Kept with the document. */
@@ -79,7 +79,7 @@ const server = createServer((request, response) => {
   response.end(readFileSync(file));
 });
 
-const sockets = new WebSocketServer({ server, maxPayload: MESSAGE_SIZE });
+const sockets = new WebSocketServer({ server, maxPayload: PAYLOAD });
 /** The connected clients' sockets, by id: a token is honoured by one connection at a time. */
 const connected = new Map();
 const send = (socket, message) => socket.readyState === 1 && socket.send(JSON.stringify(message));

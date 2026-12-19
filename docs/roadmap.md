@@ -6436,7 +6436,10 @@ resource a client adds (an inserted picture) to the others is not tested.
   `parseDocument` checks one), untested: `images.test.ts` in collab (an embedded `.docx`, an
   inserted and a pasted picture, a late joiner's export without the package, resources no
   document may hold refused). Added: `limits.imageSize` and `imagesSize` (46.1's budget; an image
-  at a `url` weighs nothing; a document over it from the start is still edited). Fixed: the first
+  at a `url` weighs nothing; a deleted picture's counts only past four times it; a document over
+  it from the start is still edited), `messageSize` no longer counting images. Fixed: an entry's
+  key (`__proto__`, over 255 characters, a style under another's id) was not checked in a step,
+  so a hostile one made the document unreadable to who joined; the first
   picture of a document was a step of all its resources, so its undo was dropped once someone
   else had added another.
 - [ ] 46.4 Close: the integration guide's "Images" (import, save, reload, collaboration, which

@@ -285,7 +285,11 @@ function envelopeWith(
   const next = setIn(envelope[key], path, value);
   // Settings emptied by their last key going (an undone first setting) are none again, as they
   // were: `{}` would write a settings part the package never had.
-  const none = NONE_IF_EMPTY.has(key) && isObject(next) && Object.keys(next).length === 0;
+  const none =
+    NONE_IF_EMPTY.has(key) &&
+    (value === undefined || !path.length) &&
+    isObject(next) &&
+    Object.keys(next).length === 0;
   return withKey(envelope, key, none ? undefined : next);
 }
 
@@ -763,6 +767,7 @@ function envelopeChanges(key: EnvelopeKey, now: unknown, value: unknown): Envelo
   // one would leave a whole step's `before` behind, and undoing it would fail (38.3's review):
   // two people's first pictures (46.3).
   const from = NONE_IF_EMPTY.has(key) && now === undefined && isObject(value) ? {} : now;
+  if (from !== now && deepEqual(from, value)) return [];
   let changes = entries(from, value, DEPTH[key]);
   let check: unknown = now;
   for (const c of changes) check = setIn(check, c.path, c.after);

@@ -2020,12 +2020,15 @@ const ENVELOPE_CHECKS: Record<
   resources: {
     whole: checkResources,
     optional: true,
-    entry: (path) => (path.length === 1 ? checkResource : undefined),
+    // With its key, as the whole is checked: one no document holds would make it unreadable.
+    entry: (path) =>
+      path.length === 1 ? (v) => checkResources({ [path[0] as string]: v }) : undefined,
   },
   controls: {
     whole: checkControls,
     optional: true,
-    entry: (path) => (path.length === 1 ? checkControl : undefined),
+    entry: (path) =>
+      path.length === 1 ? (v) => checkControls({ [path[0] as string]: v }) : undefined,
   },
   settings: {
     whole: checkSettings,
@@ -2056,6 +2059,10 @@ export function envelopeValueError(
   const check = path.length ? checks.entry?.(path) : checks.whole;
   if (!check) return `no entry ${JSON.stringify(path)} in ${key}`;
   if (value === undefined) return path.length || checks.optional ? undefined : "is required";
+  // A style or numbering definition under another's id: the same id twice, once it is in the list.
+  if (path.length && (key === "styles" || key === "numbering"))
+    if (String((value as { id?: unknown } | null)?.id) !== path.at(-1))
+      return "is under another id";
   return check(value);
 }
 

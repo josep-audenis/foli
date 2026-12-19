@@ -72,7 +72,10 @@ export interface Snapshot<P = unknown> {
 export type CatchUp<P = unknown> = Broadcast | { snapshot: Snapshot<P> };
 
 export interface AuthorityLimits {
-  /** A message's size, in characters of its JSON. Default 4 000 000. */
+  /**
+   * A message's size, in characters of its JSON, the images it carries as `data:` URLs left out
+   * (they have their own limits). Default 4 000 000.
+   */
   messageSize?: number;
   /** Steps in one message. Default 1000. */
   steps?: number;
@@ -83,8 +86,9 @@ export interface AuthorityLimits {
   /** One image a step adds as a `data:` URL, in bytes. Default 3 000 000 (`embedImages`'s). */
   imageSize?: number;
   /**
-   * The document's images held as `data:` URLs, in bytes: a step that adds to them past it is
-   * refused. Default 10 000 000 (`embedImages`'s). Images at a `url` weigh nothing.
+   * The images of the document's pictures held as `data:` URLs, in bytes: a step that adds to
+   * them past it is refused. Default 10 000 000 (`embedImages`'s). Images at a `url` weigh
+   * nothing; those of deleted pictures, kept for undo, count only past four times this.
    */
   imagesSize?: number;
 }
@@ -170,6 +174,19 @@ function changedResources(steps: readonly Step[]): { before: Resources; after: R
   });
 }
 
+/** The keys of the resources `document`'s pictures and watermarks use. */
+function usedResources({ content, comments, stories }: FoliDocument): Set<string> {
+  const used = new Set<string>();
+  JSON.stringify([content, comments, stories], (_key, value) => {
+    const attrs = (value as { attrs?: { resource?: unknown; watermark?: { picture?: unknown } } })
+      ?.attrs;
+    for (const key of [attrs?.resource, attrs?.watermark?.picture])
+      if (typeof key === "string") used.add(key);
+    return value;
+  });
+  return used;
+}
+
 /** The authority of one document. */
 export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Authority<P> {
   const limits = { ...DEFAULTS, ...options.limits };
@@ -210,10 +227,14 @@ export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Auth
           return `an image over ${limits.imageSize} bytes`;
       added += weigh(after) - weigh(before);
     }
-    const now = weigh(wordContext(editor.state)?.envelope.resources ?? {});
-    return added > 0 && !(now + added <= limits.imagesSize)
-      ? `images over ${limits.imagesSize} bytes in all`
-      : undefined;
+    const all = wordContext(editor.state)?.envelope.resources ?? {};
+    const total = weigh(all) + added;
+    if (added <= 0 || total <= limits.imagesSize) return undefined;
+    const used = usedResources(editor.getDocument());
+    const shown = Object.fromEntries(Object.entries(all).filter(([key]) => used.has(key)));
+    return weigh(shown) + added <= limits.imagesSize && total <= 4 * limits.imagesSize
+      ? undefined
+      : `images over ${limits.imagesSize} bytes in all`;
   };
   let cached: { state: unknown; snapshot: Snapshot<P> } | null = null;
   const snapshot = (): Snapshot<P> => {
@@ -269,21 +290,26 @@ export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Auth
     snapshot,
     receive(message, connection) {
       let value: unknown = message;
+      let size: number;
+      // With images: at most all a document holds, as base64; without them, below.
+      const largest = limits.messageSize + Math.ceil((limits.imagesSize * 4) / 3);
+      const tooLarge = () =>
+        refuse("too-large", `a message over ${limits.messageSize} characters without its images`);
       if (typeof message === "string") {
-        if (message.length > limits.messageSize) return refuse("too-large");
+        size = message.length;
+        if (size > largest) return tooLarge();
         try {
           value = JSON.parse(message);
         } catch {
           return refuse("malformed", "not JSON");
         }
       } else {
-        let size: number;
         try {
           size = JSON.stringify(message).length;
         } catch {
           return refuse("malformed", "not JSON");
         }
-        if (size > limits.messageSize) return refuse("too-large");
+        if (size > largest) return tooLarge();
       }
       if (typeof value !== "object" || value === null) return refuse("malformed");
       const { version: from, steps: sent } = value as Partial<StepsMessage>;
@@ -311,6 +337,10 @@ export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Auth
         if (error instanceof FoliDocumentError) return refuse("malformed", error.message);
         throw error;
       }
+      const images = changedResources(parsed)
+        .flatMap(({ before, after }) => [...Object.values(before), ...Object.values(after)])
+        .reduce((sum, { data }) => sum + (data?.length ?? 0), 0);
+      if (size - images > limits.messageSize) return tooLarge();
       if (options.authorize && !options.authorize(clientID, parsed, editor.state.doc))
         return refuse("unauthorized");
       const over = overImages(parsed);
