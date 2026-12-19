@@ -6471,9 +6471,10 @@ Acceptance: `07-picture-report.docx` opened in the playground shows its five pic
 reload and to a second collaborator, with one added in the session, and exports with every
 picture without its package, in Chromium, Firefox and WebKit; over the budget its images are
 named on the page and still show in the tab that opened it. `pnpm check` green.
-Not done: the authority copies all of a document's resources at each step that changes one, so a
-hostile client with tens of thousands of entries can keep it busy (older than this phase, the
-same for controls); one deadline for all the images an export fetches (each has its own); a chart
+Since (after the phase): a run of envelope or story steps copies a record once, not once a step (a
+hostile client's 1000 steps on tens of thousands of resources kept the authority busy for a minute
+and more; now under a tenth of a second).
+Not done: one deadline for all the images an export fetches (each has its own); a chart
 or an old VML picture still needs the package.
 
 ## Phase 47 — Wide tables fit the page · M → next minor, agent and mcp patches
