@@ -189,6 +189,13 @@ export interface AuthorityLimits {
     log?: number;
     /** The kept steps' size, in characters of their JSON. Default 50 000 000. */
     logSize?: number;
+    /** One image a step adds as a `data:` URL, in bytes. Default 3 000 000 (`embedImages`'s). */
+    imageSize?: number;
+    /**
+     * The document's images held as `data:` URLs, in bytes: a step that adds to them past it is
+     * refused. Default 10 000 000 (`embedImages`'s). Images at a `url` weigh nothing.
+     */
+    imagesSize?: number;
 }
 export interface AuthorityOptions<P = unknown> {
     /** The document (a snapshot's, or a new one), as `createEditor` reads it. */

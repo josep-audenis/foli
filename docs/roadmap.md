@@ -6428,10 +6428,17 @@ resource a client adds (an inserted picture) to the others is not tested.
   made to read its own network; jsdom in Node is no browser): no referrer, past Chrome's cached
   copy the view got without CORS, an image's type, at most 50 MB and 30 s each; a failure is a
   `DocxError` naming the picture.
-- [ ] 46.3 Collaboration: a resource added in a session (an inserted or pasted picture) reaches
+- [x] 46.3 Collaboration: a resource added in a session (an inserted or pasted picture) reaches
   the other clients and the authority with its step; the authority checks it as the envelope's
   resources are checked, with the budget of 46.1; a client that joins gets the resources with
   the document. Tested with two clients and an imported document.
+  Built: the steps carried the images already (`EnvelopeStep`, each resource checked as
+  `parseDocument` checks one), untested: `images.test.ts` in collab (an embedded `.docx`, an
+  inserted and a pasted picture, a late joiner's export without the package, resources no
+  document may hold refused). Added: `limits.imageSize` and `imagesSize` (46.1's budget; an image
+  at a `url` weighs nothing; a document over it from the start is still edited). Fixed: the first
+  picture of a document was a step of all its resources, so its undo was dropped once someone
+  else had added another.
 - [ ] 46.4 Close: the integration guide's "Images" (import, save, reload, collaboration, which
   helper when), the playground using `embedImages` for small files, docs (architecture.md,
   limitations.md, collab's README), changesets.

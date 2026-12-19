@@ -17,7 +17,13 @@ import {
   Step,
   type StepJSON,
 } from "@folijs/core";
-import { keepTablesApart } from "@folijs/core/internal";
+import {
+  EnvelopeStep,
+  IMAGE_BUDGET,
+  imageDataSize,
+  keepTablesApart,
+  wordContext,
+} from "@folijs/core/internal";
 
 /**
  * The client id of the steps the authority adds itself: Word's rules that concurrent edits can
@@ -74,6 +80,13 @@ export interface AuthorityLimits {
   log?: number;
   /** The kept steps' size, in characters of their JSON. Default 50 000 000. */
   logSize?: number;
+  /** One image a step adds as a `data:` URL, in bytes. Default 3 000 000 (`embedImages`'s). */
+  imageSize?: number;
+  /**
+   * The document's images held as `data:` URLs, in bytes: a step that adds to them past it is
+   * refused. Default 10 000 000 (`embedImages`'s). Images at a `url` weigh nothing.
+   */
+  imagesSize?: number;
 }
 
 export interface AuthorityOptions<P = unknown> {
@@ -112,7 +125,14 @@ export interface Authority<P = unknown> {
   readonly log: Readonly<Broadcast>;
 }
 
-const DEFAULTS = { messageSize: 4_000_000, steps: 1000, log: 10_000, logSize: 50_000_000 } as const;
+const DEFAULTS = {
+  messageSize: 4_000_000,
+  steps: 1000,
+  log: 10_000,
+  logSize: 50_000_000,
+  imageSize: IMAGE_BUDGET.perImage,
+  imagesSize: IMAGE_BUDGET.perDocument,
+} as const;
 
 /** How deep the document may nest (core reads JSON up to 300 levels; a little under). */
 const MAX_DEPTH = 250;
@@ -134,6 +154,20 @@ function depthOf(doc: Node, limit: number): number {
     });
   }
   return deepest;
+}
+
+type Resources = NonNullable<FoliDocument["resources"]>;
+
+/** The resources each envelope step of `steps` changes, before and after it. */
+function changedResources(steps: readonly Step[]): { before: Resources; after: Resources }[] {
+  return steps.flatMap((step) => {
+    if (!(step instanceof EnvelopeStep) || step.key !== "resources") return [];
+    const [key] = step.path;
+    // One resource by its key, or all of them.
+    const side = (value: unknown) =>
+      (value === undefined ? {} : key === undefined ? value : { [key]: value }) as Resources;
+    return [{ before: side(step.before), after: side(step.after) }];
+  });
 }
 
 /** The authority of one document. */
@@ -160,6 +194,27 @@ export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Auth
     version: version(),
     ...(message ? { message: message.slice(0, 500) } : {}),
   });
+  /** Why `steps` would hold more image data than the limits allow; undefined when they would not. */
+  const overImages = (steps: readonly Step[]): string | undefined => {
+    const changes = changedResources(steps);
+    if (!changes.length) return undefined;
+    const weigh = (resources: Resources) =>
+      Object.values(resources).reduce((sum, resource) => sum + imageDataSize(resource), 0);
+    let added = 0;
+    for (const { before, after } of changes) {
+      for (const [key, resource] of Object.entries(after))
+        if (
+          !(imageDataSize(resource) <= limits.imageSize) &&
+          (!Object.hasOwn(before, key) || before[key]?.data !== resource.data)
+        )
+          return `an image over ${limits.imageSize} bytes`;
+      added += weigh(after) - weigh(before);
+    }
+    const now = weigh(wordContext(editor.state)?.envelope.resources ?? {});
+    return added > 0 && !(now + added <= limits.imagesSize)
+      ? `images over ${limits.imagesSize} bytes in all`
+      : undefined;
+  };
   let cached: { state: unknown; snapshot: Snapshot<P> } | null = null;
   const snapshot = (): Snapshot<P> => {
     if (cached?.state !== editor.state)
@@ -258,6 +313,8 @@ export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Auth
       }
       if (options.authorize && !options.authorize(clientID, parsed, editor.state.doc))
         return refuse("unauthorized");
+      const over = overImages(parsed);
+      if (over) return refuse("too-large", over);
       // Applied as clients apply it (the word plugin checks envelope and story steps), with
       // Word's rules concurrent edits can break and the schema does not hold restored, in one
       // transaction: a step that would break the document changes nothing.

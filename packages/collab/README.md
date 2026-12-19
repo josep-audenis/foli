@@ -71,13 +71,21 @@ them per connection when clients may be hostile.
 The client side is `collab`, `sendableSteps`, `receiveBroadcast` and `getVersion` in
 `@folijs/core`. Refusals: `stale`, `malformed`, `invalid` (a step does not apply, or an envelope
 or story step no longer finds what it changes), `too-large` (`limits`: message size, steps per
-message) and `unauthorized`. The log keeps `limits.log` steps (default 10 000); a client further
+message, images) and `unauthorized`. The log keeps `limits.log` steps (default 10 000); a client further
 behind gets a snapshot. Pass `log` (`authority.log`, stored) and `version` to start again after a
 restart. Locked content controls are not checked again by the authority (their rules depend on
 the command that made an edit): an app whose clients may be hostile checks them in `authorize`.
 `authorize(clientID, steps, doc)` also gets the document the steps apply to: a comment-only user
 is `onlyCommentSteps(doc, steps, { author })` from `@folijs/core`: their own comments, replies,
 deletes and resolving go through, nothing else (with `author`, the name that client edits as).
+
+**Images.** A picture inserted or pasted in a session reaches everyone with its step: its image
+is a resource of the document, a web URL or a `data:` URL. `limits.imageSize` (3 000 000 bytes)
+bounds one added as a `data:` URL, `limits.imagesSize` (10 000 000) all of the document's; a step
+past them is refused as `too-large`, and a client refused for good stops sending. For a `.docx`,
+put its images in the document before `createAuthority`: `embedImages` or `uploadImages` of
+`@folijs/docx` (its package's are seen by nobody else). With large pictures let the editor's
+`upload` store them and return their web URL.
 
 **Versions.** A version counts steps. `broadcast.version` is the version _before_ the
 broadcast's steps: a client applies it when `broadcast.version === getVersion(editor.state)`, keeps

@@ -225,6 +225,9 @@ const DEPTH: Readonly<Record<EnvelopeKey, number>> = {
 /** Keys the formatting resolver reads: a change rebuilds it. */
 const FORMATTING = new Set<EnvelopeKey>(["defaults", "theme", "styles", "numbering", "settings"]);
 
+/** Keys a document leaves out when they are empty, made and undone entry by entry. */
+const NONE_IF_EMPTY = new Set<EnvelopeKey>(["settings", "resources"]);
+
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const hasIds = (v: unknown): v is { id: unknown }[] =>
@@ -282,7 +285,7 @@ function envelopeWith(
   const next = setIn(envelope[key], path, value);
   // Settings emptied by their last key going (an undone first setting) are none again, as they
   // were: `{}` would write a settings part the package never had.
-  const none = key === "settings" && isObject(next) && Object.keys(next).length === 0;
+  const none = NONE_IF_EMPTY.has(key) && isObject(next) && Object.keys(next).length === 0;
   return withKey(envelope, key, none ? undefined : next);
 }
 
@@ -756,9 +759,10 @@ export function setEnvelopeValue<K extends EnvelopeKey>(
  */
 function envelopeChanges(key: EnvelopeKey, now: unknown, value: unknown): EnvelopeStep[] {
   if (deepEqual(now, value)) return [];
-  // The first setting is a step of its own key, not of the whole settings: a later one would
-  // leave a whole step's `before` behind, and undoing it would fail (38.3's review).
-  const from = key === "settings" && now === undefined && isObject(value) ? {} : now;
+  // The first setting (or resource) is a step of its own key, not of the whole settings: a later
+  // one would leave a whole step's `before` behind, and undoing it would fail (38.3's review):
+  // two people's first pictures (46.3).
+  const from = NONE_IF_EMPTY.has(key) && now === undefined && isObject(value) ? {} : now;
   let changes = entries(from, value, DEPTH[key]);
   let check: unknown = now;
   for (const c of changes) check = setIn(check, c.path, c.after);

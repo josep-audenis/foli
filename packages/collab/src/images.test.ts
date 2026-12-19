@@ -1,0 +1,251 @@
+import { readFileSync } from "node:fs";
+import {
+  collab,
+  createDocument,
+  createEditor,
+  type Editor,
+  type FoliDocument,
+  insertPicture,
+  type NodeJSON,
+} from "@folijs/core";
+import {
+  copiedDefinitions,
+  EnvelopeStep,
+  fitPaste,
+  type WordContext,
+  withEnvelope,
+  wordContext,
+} from "@folijs/core/internal";
+import { embedImages, exportDocx, importDocx } from "@folijs/docx";
+import { describe, expect, it } from "vitest";
+import {
+  type AuthorityLimits,
+  type ClientMessage,
+  type Connection,
+  connect,
+  createAuthority,
+  createHub,
+  type HubMessage,
+  type Outgoing,
+} from "./index.js";
+
+/** A document's images in a session (46.3): they travel with their steps and the snapshot. */
+
+const png = (bytes: number) => `data:image/png;base64,${btoa("\x07".repeat(bytes))}`;
+const picture = (data: string) =>
+  insertPicture({ contentType: "image/png", data, width: 9525, height: 9525, alt: "A dot" });
+
+interface Peer {
+  id: number;
+  editor: Editor;
+  connection: Connection;
+  errors: string[];
+}
+
+/** A hub and its peers; every message is JSON text, delivered in `settle`. */
+function session(document: FoliDocument, limits: AuthorityLimits = {}) {
+  const authority = createAuthority({ document, limits });
+  const hub = createHub(authority);
+  const peers: Peer[] = [];
+  const queue: (() => void)[] = [];
+  const route = (from: Peer, out: Outgoing[]) => {
+    for (const { to, message } of out)
+      for (const peer of peers)
+        if (to === "everyone" || (to === "sender") === (peer === from)) {
+          const text = JSON.stringify(message);
+          queue.push(() => peer.connection.receive(text));
+        }
+  };
+  const join = (id: number): Peer => {
+    const { message } = hub.join(id)[0] as Outgoing;
+    const snapshot = JSON.parse(JSON.stringify(message)) as HubMessage & { type: "snapshot" };
+    const editor = createEditor({
+      document: snapshot.document,
+      author: `Peer ${id}`,
+      plugins: [collab({ version: snapshot.version, clientID: id })],
+    });
+    const peer = { id, editor, errors: [] as string[] } as unknown as Peer;
+    peer.connection = connect(editor, {
+      send: (sent: ClientMessage) => {
+        const text = JSON.stringify(sent);
+        queue.push(() => route(peer, hub.receive(text, id)));
+      },
+      name: `Peer ${id}`,
+      color: "#123456",
+      onError: (reason, text) => peer.errors.push(`${reason}: ${text}`),
+    });
+    peers.push(peer);
+    return peer;
+  };
+  const settle = () => {
+    for (let n = 0; queue.length; n++) {
+      if (n > 1000) throw new Error("did not settle");
+      queue.shift()?.();
+    }
+  };
+  return { authority, hub, join, settle };
+}
+
+const resourcesOf = (peer: Peer) => peer.editor.getDocument().resources ?? {};
+const blank = (): FoliDocument =>
+  createDocument({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Hello world" }] }],
+  });
+const pictures = (document: FoliDocument) => {
+  const keys: string[] = [];
+  const visit = (node: NodeJSON) => {
+    if (node.type === "picture") keys.push(String(node.attrs?.resource));
+    node.content?.forEach(visit);
+  };
+  visit(document.content);
+  return keys;
+};
+
+describe("images in a session (46.3)", () => {
+  it("an imported document's reach who joins, and an inserted one everyone", async () => {
+    const file = readFileSync(
+      new URL("../../../corpus/word/07-picture-report.docx", import.meta.url),
+    );
+    const { document, package: pkg } = await importDocx(file);
+    const { document: kept, skipped } = embedImages(document, pkg);
+    expect(skipped).toEqual([]);
+    const { authority, join, settle } = session(kept);
+    const a = join(1);
+    const b = join(2);
+    expect(resourcesOf(b)).toEqual(kept.resources);
+    a.editor.select(1);
+    expect(a.editor.run(picture(png(10)))).toBe(true);
+    settle();
+    const added = Object.keys(resourcesOf(a)).filter(
+      (k) => !Object.hasOwn(kept.resources ?? {}, k),
+    );
+    expect(added).toHaveLength(1);
+    expect(resourcesOf(b)[added[0] as string]).toEqual({ contentType: "image/png", data: png(10) });
+    expect(b.editor.getDocument()).toEqual(a.editor.getDocument());
+    expect(authority.snapshot().document).toEqual(a.editor.getDocument());
+    // One that joins later has them with the document, and exports it without the package.
+    const c = join(3);
+    expect(resourcesOf(c)).toEqual(resourcesOf(a));
+    const again = await importDocx(await exportDocx(c.editor.getDocument()));
+    expect(pictures(again.document)).toHaveLength(pictures(kept).length + 1);
+    const sizes = (d: FoliDocument) => pictures(d).map((key) => d.resources?.[key]?.size);
+    expect(sizes(again.document)).toEqual([10, ...sizes(kept)]);
+    expect([a, b, c].flatMap((peer) => peer.errors)).toEqual([]);
+  });
+
+  it("one pasted from another document brings its image to everyone", () => {
+    const source = createEditor({ document: blank() });
+    source.select(1);
+    source.run(picture(png(5)));
+    const { join, settle } = session(blank());
+    const a = join(1);
+    const b = join(2);
+    // As the view pastes a Foli copy.
+    const copied = copiedDefinitions(wordContext(source.state) as WordContext, source.state.doc);
+    const { state } = a.editor;
+    const pasted = fitPaste(state, source.state.doc.toJSON(), copied);
+    const tr = state.tr.replaceSelection(pasted.doc.slice(1, pasted.doc.content.size - 1));
+    a.editor.dispatch(withEnvelope(tr, pasted.envelope as never));
+    settle();
+    const [key] = pictures(b.editor.getDocument());
+    expect(resourcesOf(b)[key as string]?.data).toBe(png(5));
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  it("two people's first pictures at once both stay, and each is undone alone", () => {
+    const { authority, join, settle } = session(blank());
+    const a = join(1);
+    const b = join(2);
+    a.editor.select(1);
+    b.editor.select(12);
+    a.editor.run(picture(png(1)));
+    b.editor.run(picture(png(2)));
+    settle();
+    expect(b.editor.getDocument()).toEqual(a.editor.getDocument());
+    expect(pictures(a.editor.getDocument())).toHaveLength(2);
+    expect(pictures(a.editor.getDocument()).map((key) => resourcesOf(a)[key]?.data)).toEqual([
+      png(1),
+      png(2),
+    ]);
+    a.editor.commands.undo();
+    settle();
+    expect(pictures(b.editor.getDocument()).map((key) => resourcesOf(b)[key]?.data)).toEqual([
+      png(2),
+    ]);
+    b.editor.commands.undo();
+    settle();
+    expect(authority.snapshot().document).toEqual(blank());
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  it("the authority refuses an image over its limits, and takes one within them", () => {
+    const { authority, join, settle } = session(blank(), { imageSize: 10, imagesSize: 25 });
+    const a = join(1);
+    for (const size of [10, 10]) a.editor.run(picture(png(size)));
+    settle();
+    expect(authority.version).toBeGreaterThan(0);
+    const before = authority.snapshot();
+    a.editor.run(picture(png(6)));
+    settle();
+    expect(a.errors).toEqual(["too-large: images over 25 bytes in all"]);
+    const b = join(2);
+    b.editor.run(picture(png(11)));
+    settle();
+    expect(b.errors).toEqual(["too-large: an image over 10 bytes"]);
+    expect(authority.snapshot()).toEqual(before);
+    // Taking one away is never refused, nor an image at a URL.
+    const c = join(3);
+    c.editor.run(
+      insertPicture({
+        contentType: "image/png",
+        url: "https://img.test/a.png",
+        width: 9525,
+        height: 9525,
+        alt: "A dot",
+      }),
+    );
+    c.editor.commands.undo();
+    settle();
+    expect(c.errors).toEqual([]);
+  });
+
+  it("a document over the limits from the start is edited, but takes no more images", () => {
+    const document = {
+      ...blank(),
+      resources: { big: { contentType: "image/png", data: png(50) } },
+    };
+    const { join, settle } = session(document, { imageSize: 10, imagesSize: 25 });
+    const a = join(1);
+    a.editor.commands.insertText("x");
+    settle();
+    expect(a.errors).toEqual([]);
+    a.editor.run(picture(png(1)));
+    settle();
+    expect(a.errors).toEqual(["too-large: images over 25 bytes in all"]);
+  });
+
+  it.each([
+    ["a page as data", { contentType: "image/png", data: "data:text/html,<script>" }],
+    ["a script as its URL", { contentType: "image/png", url: "javascript:alert(1)" }],
+    ["no image's type", { contentType: "text/html", url: "https://img.test/a" }],
+    ["nothing", { contentType: "image/png" }],
+  ])("refuses a resource with %s, one or all of them", (_, resource) => {
+    const { authority } = session(blank());
+    for (const step of [
+      new EnvelopeStep("resources", undefined, resource, ["x"]),
+      new EnvelopeStep("resources", undefined, { x: resource }),
+    ])
+      expect(authority.receive({ version: 0, clientID: 1, steps: [step.toJSON()] })).toMatchObject({
+        ok: false,
+        reason: "malformed",
+      });
+  });
+
+  it("refuses a step whose `before` lies about what it replaces", () => {
+    const { authority } = session(blank(), { imagesSize: 25 });
+    const heavy = { contentType: "image/png", data: png(20) };
+    const steps = [new EnvelopeStep("resources", { y: heavy }, { x: heavy, z: heavy }).toJSON()];
+    expect(authority.receive({ version: 0, clientID: 1, steps })).toMatchObject({ ok: false });
+  });
+});

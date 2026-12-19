@@ -2326,7 +2326,9 @@ The authority of a shared document (0.x, unstable; ADR-0012; [package README](..
 - `createAuthority({ document, version?, package?, limits?, authorize?, extensions? })`:
   `Authority`. `limits` (`AuthorityLimits`): `messageSize` (characters of a message's JSON,
   default 4 000 000), `steps` (per message, 1000), `log` (steps kept, 10 000), `logSize` (their JSON's characters,
-  50 000 000); `log` in the options restores a stored log ending at `version`. A document nested
+  50 000 000), `imageSize` (an image a step adds as a `data:` URL, in bytes, 3 000 000) and
+  `imagesSize` (all the document's, 10 000 000: a step that adds to them past it is refused, as
+  `too-large`; an image at a `url` weighs nothing); `log` in the options restores a stored log ending at `version`. A document nested
   deeper than 250 levels is refused (`too-large`). `authorize(clientID,
   steps, doc)` false refuses a client's steps; `doc` is the authority's document they apply to
   (`onlyCommentSteps(doc, steps, { author })` lets a commenter comment and nothing else, 26.1).
