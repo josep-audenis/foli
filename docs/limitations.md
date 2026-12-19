@@ -223,8 +223,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   beside a nested wide table may be up to 2.5 points wider; in a table fitted so, a
   picture wider than its column runs over the next cell.
   Border conflicts are resolved by the browser's `border-collapse`, close to Word's rules.
-- A row splits across pages between its lines; a row in a vertical merge, or holding a nested
-  table, moves whole to the next page.
+- A row splits across pages between its lines; a row in a vertical merge, or (in the editor and its
+  print; `renderDocument` and `exportPdf` break it, as Word does) holding a nested table, moves whole
+  to the next page.
 - Rows pasted into a table fill its cells from the selected one; columns beyond the table's are
   dropped (not reported). Tables pasted from other applications become paragraphs.
 - A column's width is set by dragging its border with a mouse (not by touch) or from the keyboard (Table, Column width…: the
@@ -268,8 +269,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   corner handle scales the rows drawn on its page only. Row borders and the corner are dragged
   with a mouse, not by touch or from the keyboard (Table Properties sets the same), on top-level
   tables of the body; Distribute Rows measures those, and a table in a header, footer, note or
-  cell at the heights its rows set. AutoFit Window scales the grid to its section's text
-  width (Word reckons the 100 % against the table's own place).
+  cell at the heights its rows set. AutoFit Window scales the grid to the text width of
+  its section (the first column's; in a header, footer or note the last section's), less the
+  table's indent (Word reckons the 100 % against the table's own place).
 - Table Properties (36.3): Text wrapping is shown, not set (a floating table, `w:tblpPr`, is kept
   as read; Foli makes none), and there is no Positioning… or Options… (cell spacing and default
   margins). A column's width is not set while tracking changes (Word records it; Foli does not).
