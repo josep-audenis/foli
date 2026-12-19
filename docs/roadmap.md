@@ -58,7 +58,7 @@ place that says what is in progress; check it before starting work.
 | 44 Pictures like Word         | ✅ Done                  | —      | 44.1–44.5 merged (#449–#453, close); not released yet                                                                                                                                                                |
 | 45 Chart data edited          | ✅ Done                  | —      | 45.1–45.5 merged (#455–#459, close); not released yet                                                                                                                                                                |
 | 46 Images kept with the doc   | ✅ Done                  | —      | 46.1–46.3 merged (#461–#463, close); not released yet                                                                                                                                                                |
-| 47 Wide tables fit the page   | Ready                    | —      | Planned 2026-12-16 from issue #447                                                                                                                                                                                   |
+| 47 Wide tables fit the page   | In progress | `phase-47/wide-tables` | Planned 2026-12-16 from issue #447                                                                                                                                                                                   |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
