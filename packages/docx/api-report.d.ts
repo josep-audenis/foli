@@ -72,7 +72,8 @@ export interface ExportOptions {
     /**
      * The bytes of a picture's image the package does not hold and its resource gives no `data:`
      * URL for (an app's upload, by its URL). Undefined: in a browser the resource's web or `blob:`
-     * URL is fetched (with no referrer; another site's must allow it, CORS), on a server never.
+     * URL is fetched (with no referrer; another site's must allow it by CORS, the page's Content Security
+     * Policy by `connect-src`), on a server never.
      * With no bytes, or `null` (do not fetch it), the export fails: it never drops a picture.
      */
     resource?: (key: string, resource: ResourceJSON) => Promise<Uint8Array | null | undefined> | Uint8Array | null | undefined;

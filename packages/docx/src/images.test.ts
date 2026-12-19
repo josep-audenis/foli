@@ -253,9 +253,14 @@ describe("uploadImages", () => {
 describe("exportDocx without the package's part", () => {
   afterEach(() => vi.unstubAllGlobals());
   const PNG = new Uint8Array([137, 80, 78, 71]);
+  const browser = () => {
+    vi.stubGlobal("location", new URL("https://app.test/"));
+    vi.stubGlobal("process", Object.create(process, { versions: { value: {} } }));
+  };
   const uploaded = async (url = "https://img.test/a.png") => {
-    const { document, package: pkg } = await importDocx(corpus("07-picture-report.docx"));
-    return (await uploadImages(document, pkg, () => url)).document;
+    const { document } = await importDocx(corpus("07-picture-report.docx"));
+    const resources = Object.entries(document.resources ?? {}).map(([k, r]) => [k, { ...r, url }]);
+    return { ...document, resources: Object.fromEntries(resources) } as FoliDocument;
   };
   const answer = (type: string | null, body: Uint8Array<ArrayBuffer> | null = PNG, status = 200) =>
     vi.fn(async (_url: string, _init?: RequestInit) => {
@@ -265,39 +270,69 @@ describe("exportDocx without the package's part", () => {
       return response;
     });
 
-  it("fetches a picture's URL as the view does, in a browser", async () => {
-    const fetch = answer("image/png");
-    vi.stubGlobal("location", new URL("https://app.test/"));
-    vi.stubGlobal("fetch", fetch);
-    const { document, package: pkg } = await importDocx(await exportDocx(await uploaded()));
-    const resources = Object.values(document.resources ?? {});
-    expect(resources.length).toBeGreaterThan(0);
-    for (const r of resources) expect(pkg.part(`/${r.part}`)?.data).toEqual(PNG);
-    expect(fetch.mock.calls[0]?.[0]).toBe("https://img.test/a.png");
-    expect(fetch.mock.calls[0]?.[1]?.referrerPolicy).toBe("no-referrer");
-  });
+  it.each(["https://img.test/a.png", "blob:https://app.test/1"])(
+    "fetches %s in a browser",
+    async (url) => {
+      const fetch = answer("image/png");
+      browser();
+      vi.stubGlobal("fetch", fetch);
+      const { document, package: pkg } = await importDocx(await exportDocx(await uploaded(url)));
+      const resources = Object.values(document.resources ?? {});
+      expect(resources.length).toBeGreaterThan(0);
+      for (const r of resources) expect(pkg.part(`/${r.part}`)?.data).toEqual(PNG);
+      expect(fetch.mock.calls[0]?.[0]).toBe(url);
+      expect(fetch.mock.calls[0]?.[1]).toMatchObject({
+        referrerPolicy: "no-referrer",
+        cache: "reload",
+      });
+    },
+  );
 
   it("never fetches on a server, or against the app's word, and never drops the picture", async () => {
     const fetch = answer("image/png");
     vi.stubGlobal("fetch", fetch);
     const document = await uploaded();
     await expect(exportDocx(document)).rejects.toThrow(/refers to a part/);
+    // With a DOM put in Node (jsdom), it is still a server.
     vi.stubGlobal("location", new URL("https://app.test/"));
+    await expect(exportDocx(document)).rejects.toThrow(/refers to a part/);
+    browser();
     await expect(exportDocx(document, undefined, { resource: () => null })).rejects.toThrow(
       /refers to a part/,
     );
+    // The view shows no relative URL either.
+    await expect(exportDocx(await uploaded("/a.png"))).rejects.toThrow(/refers to a part/);
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it.each([
     ["an error", answer("image/png", PNG, 404), /HTTP 404/],
     ["a page", answer("text/html; charset=utf-8"), /not an image/],
+    ["a file", answer("application/octet-stream"), /not an image/],
+    ["no type", answer(null), /not given/],
     ["nothing", answer("image/png", null), /empty/],
     ["no answer", vi.fn(async () => Promise.reject(new TypeError("CORS"))), /CORS/],
   ])("fails, naming the picture, when its URL gives %s", async (_, fetch, message) => {
-    vi.stubGlobal("location", new URL("https://app.test/"));
+    browser();
     vi.stubGlobal("fetch", fetch);
     await expect(exportDocx(await uploaded())).rejects.toThrow(message);
     await expect(exportDocx(await uploaded())).rejects.toThrow(/word\/media\/image/);
+  });
+
+  it("stops reading an image over the limit", async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      pull(controller) {
+        sent++;
+        controller.enqueue(new Uint8Array(1_000_000));
+      },
+    });
+    browser();
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(endless, { headers: { "content-type": "image/png" } }),
+    );
+    await expect(exportDocx(await uploaded())).rejects.toThrow(/over 50000000 bytes/);
+    expect(sent).toBeLessThan(60);
   });
 });

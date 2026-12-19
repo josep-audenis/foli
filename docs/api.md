@@ -2094,7 +2094,9 @@ Details (what import keeps, what export writes, limits): the
   as the package has it), `resource(key, resource)` (the
   bytes of a picture's image the package does not hold and no `data:` URL gives: an app's
   upload; undefined: in a browser the resource's web or `blob:` `url` is fetched, with no
-  referrer, at most 50 MB and 30 s, the other site allowing it (CORS); never on a server; with
+  referrer, one at a time, each at most 50 MB and 30 s and of an image's type, where the other
+  site allows it (CORS) and the page's Content Security Policy does (`connect-src`, not only the
+  `img-src` that shows it; `blob:` too); never on a server; with
   no bytes, or `null` (do not fetch it), the export fails rather than drop the picture), `extensions` (the custom types: their `text(attrs)`
   is what a node's control shows), `asDocument` (a `.docm`, `.dotm` or `.dotx` written as a
   plain `.docx`: its main part a document's, its VBA project left out) and `dropped(parts)`

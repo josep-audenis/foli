@@ -92,22 +92,37 @@ const FETCH_BYTES = 50_000_000;
 const FETCH_MS = 30_000;
 
 /**
- * The image at a resource's web or `blob:` URL, fetched as the view shows it: from a page (or a
- * worker of one), with no referrer. Undefined where there is none to fetch, and outside a
- * browser: a server that fetched what a document names could be made to read its own network.
+ * Whether this is a page or a worker of one: there CORS guards what `fetch` reads. Not Node, Deno
+ * or Bun, with a DOM put in them (jsdom) neither; an Electron page is one, Node in it or not.
+ */
+function inBrowser(): boolean {
+  const { process } = globalThis as {
+    process?: { type?: string; versions?: { node?: string } };
+  };
+  return (
+    typeof location !== "undefined" && (!process?.versions?.node || process.type === "renderer")
+  );
+}
+
+/**
+ * The image at a resource's web or `blob:` URL, fetched with no referrer, as the view shows it.
+ * Undefined where there is none to fetch, and outside a browser: a server that fetched what a
+ * document names could be made to read its own network.
  */
 async function fetched(url: string | undefined, key: string): Promise<Uint8Array | undefined> {
-  if (!url || !/^(https?|blob):/i.test(url) || typeof location === "undefined") return undefined;
+  if (!url || !/^(https?|blob):/i.test(url) || !inBrowser()) return undefined;
   try {
     const response = await fetch(url, {
       referrerPolicy: "no-referrer",
+      // Chrome would give back the view's own copy, asked for without CORS: refused to `fetch`.
+      cache: "reload",
       signal: AbortSignal.timeout(FETCH_MS),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    // A sign-in page, say, is no image.
-    const type = response.headers.get("content-type") ?? "";
-    if (type && !/^\s*(image\/|application\/octet-stream)/i.test(type))
-      throw new Error(`it is ${type}, not an image`);
+    // A sign-in page, say, or a private file of the app's own origin a hostile document names.
+    const type = response.headers.get("content-type");
+    if (!/^\s*image\//i.test(type ?? ""))
+      throw new Error(`its type is ${type || "not given"}, not an image's`);
     const chunks: Uint8Array<ArrayBuffer>[] = [];
     let size = 0;
     const reader = response.body?.getReader();

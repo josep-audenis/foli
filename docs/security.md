@@ -54,8 +54,9 @@ with document or pasted data (the clipboard reads back markup it built itself).
 - **Fetching resources** in a `resource` or `resources` callback is the app's code: check the
   URL there (server-side request forgery).
   Foli fetches a resource's `url` itself in a browser only: the view to show it, and `exportDocx`
-  to write a picture whose bytes it has nowhere else (no referrer, an image's type, at most 50 MB;
-  `ExportOptions.resource` returning `null` refuses it). On a server it never does.
+  to write a picture whose bytes it has nowhere else (no referrer, an image's type, at most 50 MB each;
+  the page's Content Security Policy must allow it in `connect-src`; `ExportOptions.resource` returning `null` refuses it). In Node, Deno and Bun it never does, with a DOM
+  (jsdom) put in them neither.
 - **Images uploaded from a `.docx`** (`uploadImages`) are the file's bytes under the type it says
   (an image's): serve them with `X-Content-Type-Options: nosniff`, and SVGs from another origin or
   with a Content Security Policy that runs no script (opened on its own, an SVG can run one).
