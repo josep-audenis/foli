@@ -356,12 +356,18 @@ test("fields are updated from the pages first; links are links, internal ones to
  * their ink is not: a table's header rows repeated on a continuation page are plain text in the
  * editor (its shortcut, `table.ts`), and the editor draws change bars beside tracked changes.
  */
-const DRAWN_OTHERWISE = new Set(["02-services-agreement-redlined.docx", "06-price-schedule.docx"]);
+const DRAWN_OTHERWISE = new Set([
+  "02-services-agreement-redlined.docx",
+  "06-price-schedule.docx",
+  "15-wide-tables.docx",
+]);
 /**
  * Where a paragraph continues in a column of another width, the read-only renderer can repeat or
- * lose a few words (its shortcut, 11.6): 08's PDF shows "the floor" twice.
+ * lose a few words (its shortcut, 11.6): 08's PDF shows "the floor" twice. The last row of 15's
+ * page 1 holds a nested table: the editor moves it whole to page 2 (limitations.md, Tables), the
+ * read-only renderer breaks it between the nested table's rows, as Word does.
  */
-const WORDS_OTHERWISE = new Set(["08-newsletter.docx"]);
+const WORDS_OTHERWISE = new Set(["08-newsletter.docx", "15-wide-tables.docx"]);
 
 for (const name of readdirSync(CORPUS).filter((n) => n.endsWith(".docx")))
   test(`${name}: the editor's print gives the pages exportPdf gives`, async ({ page, context }) => {
