@@ -220,7 +220,7 @@ import {
   type WordInfo,
   WordRenderer,
 } from "./word/edit.js";
-import { contentColumns, fitTables, fittedColumns } from "./word/fit.js";
+import { contentColumns, fitTables, fittedColumns, pastText, type WideTable } from "./word/fit.js";
 import { GRAPHIC_ATTR } from "./word/graphics.js";
 import { adjustAt, adjustHandles } from "./word/handles.js";
 import { FormattingMarks, MARK_TEXT, type MarkGlyph } from "./word/marks.js";
@@ -5315,6 +5315,21 @@ export class EditorView {
   private onDragBlur = (): void => {
     this.endDrag();
   };
+
+  /**
+   * The tables of the body drawn past their text's edge, as Word draws them too (a fixed table,
+   * or one whose own width is wider than the page): to tell whoever, or whatever, made them.
+   */
+  wideTables(): WideTable[] {
+    const out: WideTable[] = [];
+    this.state.doc.forEach((node, _pos, index) => {
+      const frame = this.frames.get(node);
+      const table = frame?.wrappers[0]?.querySelector<HTMLElement>(":scope > table");
+      const by = table ? pastText(table, this.scale()) : 0;
+      if (by) out.push({ index, page: frame?.pages[0] ?? 0, by });
+    });
+    return out;
+  }
 
   /** Ends a drag (its guide and listeners gone) and returns it. */
   private endDrag(): NonNullable<EditorView["drag"]> | null {

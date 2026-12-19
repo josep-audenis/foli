@@ -18,6 +18,8 @@ const word = (
 const PX_PER_PT = 96 / 72;
 /** How far a column may be from Word's, in points: the browser's text and border widths. */
 const COLUMN = 2.5;
+/** The right edge of the document's text, in points: A4 with margins of 72. */
+const TEXT_RIGHT = 595.3 - 72;
 
 interface Drawn {
   /** From the page's left edge, and the page's width (px). */
@@ -75,6 +77,17 @@ test("the editing view draws wide tables at Word's widths", async ({ page }) => 
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
   asWord(await drawn(page, "section.foli-page"));
+  // Those Word runs past the margin are reported (47.3): the fixed one, and the one with a wider
+  // width of its own.
+  const wide = await page.evaluate(() => window.foliEdit.view.wideTables());
+  const past = [3, 5].map((i) => {
+    const { left, columns } = word[i] as (typeof word)[number];
+    return left + columns.reduce((a, b) => a + b, 0) - TEXT_RIGHT;
+  });
+  expect(wide.map((t) => t.page)).toEqual([0, 0]);
+  wide.forEach(({ by }, i) => {
+    expect(Math.abs(by - (past[i] as number))).toBeLessThan(COLUMN);
+  });
 });
 
 test("renderDocument draws wide tables at Word's widths", async ({ page }) => {

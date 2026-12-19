@@ -13,6 +13,7 @@ import { attempt } from "./attempt.js";
 import { deleteSelectionKeepingTables } from "./commands.js";
 import { closeHistory } from "./history.js";
 import { MARK_ATTRS } from "./mark.js";
+import { textWidthAt } from "./sections.js";
 import { Selection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
 import {
@@ -33,9 +34,6 @@ import { ensureStyle } from "./wordformat.js";
 /** Word's limits: 63 columns; rows are bounded here to keep a table insert reasonable. */
 const MAX_COLUMNS = 63;
 const MAX_ROWS = 1000;
-/** Word's default page (Letter) and margins, in twips, when the section does not say. */
-const PAGE_WIDTH = 12_240;
-const MARGIN = 1_440;
 
 const tracking = (state: EditorState) => trackState(state)?.on === true;
 /** Word's largest measure in twips (22 inches). */
@@ -141,14 +139,6 @@ function caretInRow(tr: Transaction, rowPos: number): void {
   caretIn(tr, cellPos);
 }
 
-/** The text width of the document's (last) section, in twips. */
-function textWidth(state: EditorState): number {
-  const section = wordContext(state)?.envelope.section;
-  const width = section?.pageSize?.width ?? PAGE_WIDTH;
-  const { left = MARGIN, right = MARGIN, gutter = 0 } = section?.margins ?? {};
-  return Math.max(width - left - right - gutter, 1);
-}
-
 /**
  * Inserts a table of `rows` × `columns` empty cells at the caret, as Word does: before the
  * paragraph at its start, after it at its end, else between its two halves; a paragraph
@@ -164,7 +154,7 @@ export function insertTable(rows: number, columns: number): Command {
     const valid = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
     if (!valid(rows, MAX_ROWS) || !valid(columns, MAX_COLUMNS)) return false;
     if (!state.selection.$from.parent.isTextblock) return false;
-    const each = Math.max(Math.floor(textWidth(state) / columns), 1);
+    const each = Math.max(Math.floor(textWidthAt(state, state.selection.from) / columns), 1);
     const style = ensureStyle(context, "Table Grid", "table");
     const cell = tableCell.create({ width: { value: each, type: "dxa" } }, paragraph.create());
     const row = tableRow.create(
@@ -1273,7 +1263,7 @@ export function autoFitTable(
       );
     if (mode === "window") {
       // The text width, shared as the columns share the table now.
-      const text = textWidth(state);
+      const text = textWidthAt(state, pos);
       const scaled = grid.map((w) => Math.max(Math.round((w * text) / total), MIN_COLUMN));
       return rebuilt(
         state,

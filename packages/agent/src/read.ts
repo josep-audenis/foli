@@ -1,5 +1,5 @@
 import { controlsIn, type EditorState, fieldsIn, type Mark, type Node } from "@folijs/core";
-import { equationText, wordContext } from "@folijs/core/internal";
+import { equationText, wideTables, wordContext } from "@folijs/core/internal";
 import type { Handles } from "./handles.js";
 
 /** A block as an agent reads it: the document as it would be with every change accepted. */
@@ -38,6 +38,13 @@ export interface Block {
   /** A table's style, by name, and how many rows from its top repeat on each page (23.9). */
   tableStyle?: string;
   headerRows?: number;
+  /**
+   * A table of the body wider than its text (the page between its margins, or its `column`), by
+   * how much, in points, from the widths the document gives it: no layout is needed. It runs past
+   * the margin or, `narrowed`, is drawn in the text with its columns narrowed, its words and
+   * figures broken where they do not fit.
+   */
+  wider?: { by: number; than: "page" | "column"; narrowed: boolean };
   /** How many comments are anchored in it. */
   comments: number;
   /**
@@ -215,6 +222,7 @@ export function readBlocks(state: EditorState, handles: Handles): Block[] {
     return range && range.from <= at ? range : null;
   };
 
+  const wide = wideTables(state);
   const blocks: Block[] = [];
   /** Each read paragraph with its attributes, and whether the one before joins into it. */
   const paragraphs: { block: Block; attrs: Attrs; joined: boolean }[] = [];
@@ -305,6 +313,13 @@ export function readBlocks(state: EditorState, handles: Handles): Block[] {
           else counting = false;
         });
         if (header) table.headerRows = header;
+        const over = depth ? undefined : wide.get(pos);
+        if (over)
+          table.wider = {
+            by: over.by / 20,
+            than: over.column ? "column" : "page",
+            narrowed: over.narrowed,
+          };
       } else {
         const text = node.type.spec.text?.(node.attrs) ?? String(node.attrs.label ?? name);
         add(
@@ -353,6 +368,7 @@ const count = (n: number | undefined, what: string) => `${n} ${what}${n === 1 ? 
  *     [b3] Normal, changed, 2 comments: The parties wish to…
  *     [b4] table, 3 rows, 2 columns
  *     [b5]   r1 c1, Normal: Item
+ *     [b7] table, 9 rows, 20 columns, wider than the page by 2.1 in
  *     [b9] not editable: w:sdt
  *
  * After the handle: where it is in a table, its style, its list number, `changed` when it holds
@@ -378,6 +394,12 @@ export function formatBlocks(blocks: readonly Block[]): string {
       const look = [
         ...(block.tableStyle ? [oneLine(block.tableStyle)] : []),
         ...(block.headerRows ? [count(block.headerRows, "header row")] : []),
+        ...(block.wider
+          ? [
+              `wider than the ${block.wider.than} by ${(block.wider.by / 72).toFixed(1)} in`,
+              ...(block.wider.narrowed ? ["its columns narrowed to fit"] : []),
+            ]
+          : []),
       ];
       return start + [...where, "table", ...size, ...look, ...flags].join(", ");
     }

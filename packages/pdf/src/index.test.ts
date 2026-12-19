@@ -16,7 +16,7 @@ function fakePage() {
     addScriptTag: async (options) => calls.push({ method: "addScriptTag", arg: options }),
     evaluate: async (_fn, arg) => {
       calls.push({ method: "evaluate", arg });
-      return { pages: 3, fields: FIELDS } satisfies Rendered;
+      return { pages: 3, fields: FIELDS, wideTables: [] } satisfies Rendered;
     },
     pdf: async (options) => {
       calls.push({ method: "pdf", arg: options });
@@ -54,7 +54,7 @@ describe("exportPdf", () => {
       outline: true,
       tagged: true,
     });
-    expect(result).toEqual({ pdf: PDF, pages: 3, fields: FIELDS });
+    expect(result).toEqual({ pdf: PDF, pages: 3, fields: FIELDS, wideTables: [] });
   });
 
   it("runs the app's extensions script before the renderer, the custom content kept (19.3)", async () => {
@@ -177,7 +177,7 @@ describe("exportPdf", () => {
         shown = String(
           (arg.document.content.content?.[0]?.content?.[0] as { text?: string })?.text,
         );
-        return { pages: 1, fields: FIELDS } satisfies Rendered;
+        return { pages: 1, fields: FIELDS, wideTables: [] } satisfies Rendered;
       },
       pdf: async () => {
         await tick();

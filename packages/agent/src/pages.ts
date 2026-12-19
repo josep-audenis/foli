@@ -37,6 +37,7 @@ import {
 import { wordContext } from "@folijs/core/internal";
 import { base64, imageInfo } from "./inserts.js";
 import { type Changed, type Context, changed, resolve } from "./operations.js";
+import { readBlocks } from "./read.js";
 import { type Result, refuse } from "./result.js";
 import { runUntracked, untrackedRefusal, withUntracked } from "./untracked.js";
 
@@ -506,6 +507,14 @@ function watermarkFrom(
 const sectionAt0 = (context: Context): SectionJSON =>
   documentSections(context.editor.state)[0]?.setup ?? {};
 
+/** The handles of the tables wider than their text. */
+const wideHandles = (context: Context) =>
+  new Set(
+    readBlocks(context.editor.state, context.handles)
+      .filter((block) => block.wider)
+      .map((block) => block.handle),
+  );
+
 /**
  * @internal Changes the page setup of the section `handle` is in (null: every section's), and
  * the document's settings Word cannot track, which only a session allowing untracked edits makes.
@@ -527,6 +536,7 @@ export function pageSetup(
   const unknown = Object.keys(setup).find((k) => !known.has(k));
   if (unknown) return refuse("invalid", `page setup has no ${unknown}.`);
   const { editor } = context;
+  const wideBefore = wideHandles(context);
   const stories: [StorySide, Required<Pick<StorySetup, "variant">> & StorySetup][] = [];
   for (const side of ["header", "footer"] as const) {
     if (setup[side] === undefined) continue;
@@ -784,8 +794,10 @@ export function pageSetup(
     said.push("The notes have new handles: read with notes again before editing them.");
   if (!said.length && !made.length)
     return refuse("invalid", "Nothing was changed: the page setup is so already.");
-  const blocks =
-    handle && setup.removeBreak ? changed(context, [handle]) : { blocks: [], text: "" };
+  // The tables a narrower text no longer holds (47.3).
+  const wide = [...wideHandles(context)].filter((table) => !wideBefore.has(table));
+  if (wide.length) said.push("Tables that no longer fit their page:");
+  const blocks = changed(context, [...(handle && setup.removeBreak ? [handle] : []), ...wide]);
   return {
     ok: true,
     ...withUntracked(

@@ -49,7 +49,7 @@ import {
   pageColor,
   watermarkElement,
 } from "./decoration.js";
-import { fitTables } from "./fit.js";
+import { FIT_ATTR, fitTables, pastText, type WideTable } from "./fit.js";
 import { lineBottoms, type NoteGroup, PageNotes } from "./notes.js";
 import { PageRegions } from "./regions.js";
 import { withOwnIds } from "./shapes.js";
@@ -77,6 +77,11 @@ export interface DocumentPages {
    * a vertical merge covers, as Word lists none), with the page (0-based) it starts on.
    */
   cellParagraphs(): { page: number; text: string }[];
+  /**
+   * The tables of the body drawn past their text's edge, as Word draws them too (a fixed table,
+   * or one whose own width is wider than the page): to tell whoever made them.
+   */
+  wideTables(): WideTable[];
   /**
    * Where body positions are on these pages, for `updateFields` (`PAGE`, `NUMPAGES`, `PAGEREF`,
    * a table of contents' page numbers).
@@ -351,6 +356,12 @@ export function renderDocument(
   layoutTabs(drawn, tabStop);
   // Tables wider than the page, fitted to it as Word fits them (47.2): their tabs again.
   layoutTabs(fitTables(drawn), tabStop);
+  const wide = sections.flatMap(({ blocks }) =>
+    blocks.flatMap(({ element, nodes }) => {
+      const by = element.matches(`table[${FIT_ATTR}]`) ? pastText(element) : 0;
+      return by ? [{ index: nodes[0] as number, by }] : [];
+    }),
+  );
   notes.setDocument(document, setups, resolver, references);
   sections.forEach((section, i) => {
     const next = sections[i + 1];
@@ -831,6 +842,7 @@ export function renderDocument(
       return firstLine.get(index);
     },
     cellParagraphs: () => cellPages,
+    wideTables: () => wide.map(({ index, by }) => ({ index, page: firstPage.get(index) ?? 0, by })),
     destroy: () => {
       for (const page of pages) page.remove();
       // An app's own `lang`, set since, stays.

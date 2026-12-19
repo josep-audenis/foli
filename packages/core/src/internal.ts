@@ -38,6 +38,8 @@ export {
   withEnvelope,
   wordContext,
 } from "./state/index.js";
+// How far a body's tables are from fitting their text (47.3), for the agent's read.
+export { type TableOverflow, wideTables } from "./state/sections.js";
 // A cell around a position (36.5: the Border Painter finds the cell it paints).
 export { cellDepth } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.

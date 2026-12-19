@@ -126,7 +126,7 @@ async function render({
   doc.head.append(print);
   await imagesLoaded(doc);
   await doc.fonts.ready;
-  return { pages: pages.pages.length, fields: report };
+  return { pages: pages.pages.length, fields: report, wideTables: pages.wideTables() };
 }
 
 (window as unknown as { foliPdf: { render: typeof render } }).foliPdf = { render };

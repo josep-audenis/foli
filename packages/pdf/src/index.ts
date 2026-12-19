@@ -91,6 +91,11 @@ export interface ExportedPdf {
   pages: number;
   /** The fields updated before printing, and those left as they were and why. */
   fields: FieldsReport;
+  /**
+   * The tables printed past their text's edge, perhaps cut off at the page's, as Word prints
+   * them: their place in the document's content, the page (0-based) and how far, in points.
+   */
+  wideTables: { index: number; page: number; by: number }[];
 }
 
 /** What the page's renderer is given (`renderer.ts`). */
@@ -107,6 +112,7 @@ export interface RenderInput {
 export interface Rendered {
   pages: number;
   fields: FieldsReport;
+  wideTables: { index: number; page: number; by: number }[];
 }
 
 /** Image types Chromium shows in an `img`; others (EMF, WMF, TIFF) print as the picture's box. */
@@ -258,5 +264,10 @@ async function print(
     tagged: true,
   });
   // Playwright's Buffer and Puppeteer's Uint8Array are never over a SharedArrayBuffer.
-  return { pdf: pdf as Uint8Array<ArrayBuffer>, pages: rendered.pages, fields: rendered.fields };
+  return {
+    pdf: pdf as Uint8Array<ArrayBuffer>,
+    pages: rendered.pages,
+    fields: rendered.fields,
+    wideTables: rendered.wideTables,
+  };
 }
