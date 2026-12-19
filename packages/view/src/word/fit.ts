@@ -209,10 +209,13 @@ export function measureColumns(
   const count = fit.columns.length;
   // A nested autofit table is as narrow as its own words while its cell is measured.
   const nested = [...table.querySelectorAll<HTMLElement>(`table[${FIT_ATTR}]`)].filter(
-    (inner) => inner.style.tableLayout !== "fixed",
+    (inner) => !(JSON.parse(inner.getAttribute(FIT_ATTR) as string) as TableFit).fixed,
   );
-  const widths = nested.map((inner) => inner.style.width);
-  for (const inner of nested) inner.style.width = "0";
+  const styles = nested.map(({ style }) => [style.width, style.tableLayout] as const);
+  for (const { style } of nested) {
+    style.width = "0";
+    style.tableLayout = "auto";
+  }
   table.style.tableLayout = "auto";
   write(table, null, "0");
   const cols = nested.map((inner) =>
@@ -224,7 +227,7 @@ export function measureColumns(
   );
   const least = drawn(table, count, scale);
   nested.forEach((inner, i) => {
-    inner.style.width = widths[i] as string;
+    [inner.style.width, inner.style.tableLayout] = styles[i] as readonly [string, string];
     for (const [col, width] of cols[i] ?? []) col.style.width = width;
   });
   let most = least;
@@ -305,13 +308,13 @@ export function fitTables(roots: Iterable<Element>, scale = 1): HTMLElement[] {
       // are in the widths it saved.
       const margins = ((fit.columns[0]?.pad ?? 0) + (fit.columns.at(-1)?.pad ?? 0)) / 2;
       const saved = grid <= room + margins ? Math.max(room, grid) : room;
-      if (width <= Math.max(saved, asked && asked > text ? asked : 0) + SLACK) continue;
       let columns: number[];
       if (fit.fixed) {
         // A fixed table keeps its columns, up to the width it asks for.
-        if (!asked || asked >= grid) continue;
+        if (!asked || asked >= grid - SLACK) continue;
         columns = fit.grid.map((w) => (w * asked) / grid);
       } else {
+        if (width <= Math.max(saved, asked && asked > text ? asked : 0) + SLACK) continue;
         columns = measureColumns(table, fit, text, scale);
         // Word lets it run as wide too.
         if (sum(columns) >= width - SLACK) {

@@ -6524,7 +6524,7 @@ width; it works without a layout, so it never sees one.
   (`widetables.word.ts`), `exportPdf`'s pages 0.857 where they were 0.195. Headers', notes', text
   boxes' and nested tables too. Beyond the plan: AutoFit Contents uses the same rule, in place of
   the "break anywhere" it had. Left in limitations.md: merged cells' own widths, sections with
-  unequal columns in `renderDocument`.
+  columns of unequal widths, tables without a grid.
 - [ ] 47.3 The agent told: `read`'s table line says when a table's grid is wider than its
   section's text ("wider than the page by 2.1 in"), from the model alone (grid, indents and
   section margins; no layout needed), and so does the answer of an edit that makes it so, with

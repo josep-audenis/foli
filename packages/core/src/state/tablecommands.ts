@@ -845,13 +845,23 @@ export function columnAt(
  * does in Word: the column after it gives or takes the difference (the table keeps its width),
  * neither narrower than 0.1 inch; the last column's border widens or narrows the table. The
  * widths in twips of the cells over those columns follow. Not while tracking.
+ *
+ * `columns`: the widths the columns are drawn at, when that is not the table's grid (a table the
+ * view fitted to its page, 47.2): `width` is one of them moved, and they become the grid.
  */
-export function setColumnWidth(pos: number, column: number, width: number): Command {
+export function setColumnWidth(
+  pos: number,
+  column: number,
+  width: number,
+  columns?: readonly number[],
+): Command {
   return (state, dispatch) => {
     if (tracking(state)) return false;
     const table = state.doc.nodeAt(pos);
     if (table?.type.name !== "table" || !Number.isFinite(width)) return false;
-    const grid = [...(table.attrs.grid as number[])];
+    const saved = table.attrs.grid as number[];
+    const fitted = columns?.length === saved.length && columns.every((w) => w > 0);
+    const grid = fitted ? columns.map(Math.round) : [...saved];
     const old = grid[column];
     if (old === undefined) return false;
     const after = grid[column + 1];
@@ -866,7 +876,13 @@ export function setColumnWidth(pos: number, column: number, width: number): Comm
     const tableWidth = table.attrs.width as { value: number; type: string } | null;
     const widthAttr =
       after === undefined && tableWidth?.type === "dxa"
-        ? { value: Math.min(Math.max(tableWidth.value + next - old, 0), MAX_TWIPS), type: "dxa" }
+        ? {
+            value: Math.min(
+              Math.max(fitted ? sum(grid) : tableWidth.value + next - old, 0),
+              MAX_TWIPS,
+            ),
+            type: "dxa",
+          }
         : tableWidth;
     let rebuilt: Node | null;
     try {

@@ -281,7 +281,8 @@ export interface TableMeasure {
   breaks?: number[];
   /**
    * An autofit table's columns as the whole table drew them, in twips (19.4): its parts on the
-   * pages are drawn at these, so they lay out as measured; undefined for a fixed table.
+   * pages are drawn at these, so they lay out as measured; undefined for a fixed table that
+   * keeps its grid.
    */
   columns?: readonly number[] | undefined;
 }
@@ -816,7 +817,7 @@ export class EditorView {
    */
   private measures = new WeakMap<ModelNode, Measure>();
   private readonly stale = new Set<ModelNode>();
-  /** Nested tables' columns (twips) where they were fitted to their cell (`fitTables`). */
+  /** The columns (twips) of the tables fitted to their page or cell (`fitTables`). */
   private readonly fitted = new WeakMap<ModelNode, readonly number[]>();
   /**
    * Set when a block resized without an edit: the CSS or a font changed, and may have rewrapped
@@ -1628,15 +1629,12 @@ export class EditorView {
     this.applyPrintStyles(layout);
     const doc_ = this.host.ownerDocument;
     const frames = new Map<ModelNode, FrameState>();
-    /** Nested tables of a table measured again: drawn at their own widths first. */
+    /** A table measured again, and those nested in it: drawn at their own widths first. */
     const forget = (frame: Frame) => {
+      this.fitted.delete(frame.node);
       for (const { cells } of frame.rows)
         for (const { items } of cells)
-          for (const { frame: nested } of items as { frame?: Frame }[])
-            if (nested) {
-              this.fitted.delete(nested.node);
-              forget(nested);
-            }
+          for (const { frame: nested } of items as { frame?: Frame }[]) if (nested) forget(nested);
     };
     /** The tables drawn whole, to fit to their page. */
     const wholes: HTMLElement[] = [];
@@ -5280,7 +5278,14 @@ export class EditorView {
     });
     if (pos < 0) return;
     if (drag.kind === "column")
-      this.run(setColumnWidth(pos, drag.column, drag.width + moved / drag.perTwip));
+      this.run(
+        setColumnWidth(
+          pos,
+          drag.column,
+          drag.width + moved / drag.perTwip,
+          this.fitted.get(drag.table),
+        ),
+      );
     else if (drag.kind === "row") {
       // A row cut across pages: all of its pieces' height, not this page's alone.
       const whole = this.rowHeights(pos)[drag.row] ?? drag.width;
@@ -5293,7 +5298,8 @@ export class EditorView {
       const heights: Record<number, number> = {};
       if (Math.abs(down) >= 2)
         for (const [row, px] of drag.rows) heights[row] = (whole[row] ?? px / drag.perTwip) * scale;
-      const grid = (drag.table.attrs.grid as number[]).reduce((a, b) => a + b, 0);
+      const drawn = this.fitted.get(drag.table) ?? (drag.table.attrs.grid as number[]);
+      const grid = drawn.reduce((a, b) => a + b, 0);
       const width = Math.abs(moved) < 2 ? grid : grid + moved / drag.perTwip;
       this.run(resizeTable(pos, width, heights));
     }
@@ -6447,6 +6453,7 @@ export class EditorView {
           pos,
           left: drawn.rect.left,
           columns: drawn.grid.map((width, i) => ({ right: drawn.edges[i] as number, width })),
+          ...(this.fitted.has(drawn.table) ? { fitted: true as const } : {}),
         };
     }
     return geometry;

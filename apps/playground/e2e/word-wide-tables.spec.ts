@@ -163,3 +163,41 @@ test("a table that stops fitting as it is typed in is fitted, and let go when it
   });
   await expect.poll(async () => (await table()).columns).toEqual(before.columns);
 });
+
+test("a fitted table's column border moves as it is dragged", async ({ page }) => {
+  const words = figures(2, 4, () => "abc def");
+  words.attrs.grid = [4000, 4000, 4000, 4000];
+  for (const row of words.content)
+    for (const cell of row.content) cell.attrs.width = { value: 4000, type: "dxa" };
+  await openFigures(page, [words, { type: "paragraph" }]);
+  const columns = async () =>
+    (await drawn(page, "section.foli-page")).find((t) => t.columns.length === 4)
+      ?.columns as number[];
+  const before = await columns();
+  const box = await page.locator("#editor tr[data-foli-row='0'] td").nth(1).boundingBox();
+  if (!box) throw new Error("no cell");
+  await page.mouse.move(box.x + box.width, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 40, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const moved = [0, 40, -40, 0];
+  await expect
+    .poll(async () =>
+      Math.max(
+        ...(await columns()).map((w, i) =>
+          Math.abs(w - (before[i] as number) - (moved[i] as number)),
+        ),
+      ),
+    )
+    .toBeLessThan(3);
+});
+
+test("a fixed table is as wide as it asks for, its columns in their shares", async ({ page }) => {
+  const fixed = {
+    ...figures(2, 2, () => "a"),
+    attrs: { layout: "fixed", width: { value: 5000, type: "dxa" }, grid: [2000, 6000] },
+  };
+  await openFigures(page, [fixed, { type: "paragraph" }]);
+  const table = (await drawn(page, "section.foli-page")).find((t) => t.columns.length === 2);
+  expect(table?.columns.map((w) => Math.round(w))).toEqual([83, 250]);
+});

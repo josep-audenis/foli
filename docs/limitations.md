@@ -217,8 +217,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   headers, notes, text boxes and cells too. As in Word, a table still runs past the margin when
   its columns are fixed, when its own preferred width is wider than the text, or when its cell
   margins alone are. Apart from Word: a table that fits keeps its saved widths where Word lays it out
-  anew; a merged cell's preferred width and margins are not weighed (its text is); in a section
-  with columns of unequal widths `renderDocument` fits tables to the first column's; the column
+  anew; a merged cell's preferred width and margins are not weighed (its text is); a table is
+  fitted to its section's first column, so in a section with columns of unequal widths one in a
+  narrower column runs past it; a table with no `w:tblGrid` in its file is not fitted; the column
   beside a nested wide table may be up to 2.5 points wider; in a table fitted so, a
   picture wider than its column runs over the next cell.
   Border conflicts are resolved by the browser's `border-collapse`, close to Word's rules.
@@ -1175,7 +1176,9 @@ Details in the [package README](../packages/docx/README.md).
   nor one in a header, footer or note), and only its grid's borders, not a row's own cell
   edges, and none while cells are selected; while changes are tracked the borders are disabled
   (as in the table). In an autofit table drawn wider or narrower than its grid, a border dragged
-  (on the ruler or in the table) sets the width the grid then gives, so the next border may move.
+  (on the ruler or in the table) sets the width the grid then gives, so the next border may move
+  (one fitted to its page keeps the widths it is drawn at; when its words do not fit together a
+  border does not stay where it is dragged: the table is fitted again).
   A table as wide as the text puts its last border over the right margin's edge: take the margin
   above or below it.
   A cell's right indent marker sits over the lower half of the border's marker: take the
