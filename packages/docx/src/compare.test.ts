@@ -43,7 +43,7 @@ const resolved = (d: FoliDocument, accept: boolean) => {
  * placeholder's run (accepting a control inserted whole makes it again: its style only); with
  * `restored` false, also what rejecting does not bring back (section breaks, the paragraph mark's
  * formatting, markers and block controls, numbering the revised document lacks, the keys of the original's notes and
- * pictures kept under their own), adjacent text merged again.
+ * pictures kept under their own, a table's layout), adjacent text merged again.
  */
 function normal(node: NodeJSON, restored: boolean): NodeJSON {
   const attrs = { ...node.attrs };
@@ -56,6 +56,7 @@ function normal(node: NodeJSON, restored: boolean): NodeJSON {
     delete attrs.controls;
     delete attrs.story;
     delete attrs.resource;
+    delete attrs.layout;
   }
   const placeholder = node.marks?.some(
     (m) => m.type === "characterStyle" && m.attrs?.id === "PlaceholderText",
