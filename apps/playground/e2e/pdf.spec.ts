@@ -132,6 +132,12 @@ test("14 exported: its charts print, drawn with their titles, labels and legends
     expect(text).toContain(shown);
 });
 
+test("15 exported: the tables past the margin are named (47.3)", async ({ context }) => {
+  const { wideTables } = await exportCorpus(context, "15-wide-tables.docx");
+  expect(wideTables.map((t) => t.page)).toEqual([0, 0]);
+  for (const { by } of wideTables) expect(by).toBeGreaterThan(140);
+});
+
 test("a document makes the exporting page request nothing: no picture, font or style URL", async ({
   context,
 }) => {

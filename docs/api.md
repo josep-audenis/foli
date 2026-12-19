@@ -1573,8 +1573,9 @@ the table style), `cellsHaveBorder(state, preset)`, `setCellBorder(cellPos, side
 (the Border Painter's, which `storyView.paintBorders(pen | null, ended?)` runs on a press near a
 cell's edge), `setTextDirection("lrTb" | "tbRl" | "btLr")` and `textDirectionAt(state)`, and
 `setTableProperties`' `tableMargins`, `cellSpacing` and `autoResize` (Word's Table Options), `setCellShading(fill | null)` (`RRGGBB`),
-`setColumnWidth(tablePos, column, twips)` (`columnAt(state)`: the selection's column, its table
-and width, 19.4); `CellSelection`, `extendCellSelection(axis, dir)`,
+`setColumnWidth(tablePos, column, twips, columns?)` (`columnAt(state)`: the selection's column, its
+table and width, 19.4; `columns`: the widths a table fitted to its page is drawn at, which become its
+grid, 47.2); `CellSelection`, `extendCellSelection(axis, dir)`,
 `goToCell(dir)`, `goToCellVertically(dir)`, `cellsAsTable(selection)`, `pasteCells(tr, table)`.
 Rows inserted and deleted while tracking are tracked, and so are header rows, a table's style
 and cells' shading, as formatting changes (`w:trPrChange`, `w:tblPrChange`, `w:tcPrChange`;
@@ -1866,6 +1867,10 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   `onZoom(zoom)` is called on Ctrl+wheel (on macOS Cmd+wheel and a trackpad pinch too) over the
   document with the next zoom, 10% for each hundred px the wheel moves: the app sets it. `view.fitZoom(
   "width" | "page")` gives the zoom that fits.
+- `view.wideTables()` (47.3): the body's tables drawn past their text's edge, as Word draws them
+  too (fixed columns, or a width of their own wider than the page), each `{ index, page, by }`:
+  its place among the document's top-level nodes, the page it starts on (0-based), and how far it
+  goes, in points. To tell whoever made it, a person or an agent.
 - `view.rulerGeometry()` (31.1; also `editor.storyView.rulerGeometry`, optional there): where a
   ruler's parts are on the screen for the caret, in client px, read when called (it follows
   scrolling and the zoom; `RulerGeometry`): `pxPerTwip`; `gutter` (its width, inside the left
@@ -1878,7 +1883,8 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   included, and `tabs` as `setTabStops` takes them with their `x`: `position` in points from
   `text.left`, `alignment`, `leader`; null when the caret is in no paragraph, as in a node
   selection); `table` (the top-level body table the caret is in: `pos`, `left` and each grid
-  column's `right` edge with its `width` in twips as drawn, what `setColumnWidth` takes; null
+  column's `right` edge with its `width` in twips as drawn, what `setColumnWidth` takes; `fitted`
+  when they are not its grid, narrowed to the page; null
   outside one, in a nested table, and in a header, footer or note). Null with `paged: false` and
   before the first layout.
   `upload(file)`: where pasted and dropped image files go (ADR-0006's upload hook), resolving to
@@ -1996,7 +2002,8 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   accepted; no change bar here: the editor's view draws it). `DocumentPages`: `pages`, `pageOf(index)` and `lineOf(index)`
   (where the top-level node at `index` starts: the page, 0-based, and the line on that page,
   1-based), `fieldLayout` (the pages as `updateFields` takes them: a position's page is the one
-  its top-level block starts on), `printStyles()` (the editor's print rules for these pages, for a
+  its top-level block starts on), `wideTables()` (47.3: the tables drawn past their text's edge,
+  as Word draws them too: `index`, `page`, 0-based, and `by`, in points), `printStyles()` (the editor's print rules for these pages, for a
   web page holding them alone), `destroy()`. Measures as it is called: render after the document's fonts have
   loaded (`document.fonts.ready`), into a container that is laid out and not scaled. See
   [architecture.md](architecture.md#word-pages-packagesviewsrcword-86b).
@@ -2232,7 +2239,8 @@ version. Details, the read format and examples: the
   only in `toolsFor(session)` of a reviewing session.
 - The read format (0.4, 23.9): a picture with alt text reads `[picture: its alt text]` (43.7:
   `[picture o1: its alt text]`, with its handle); a table's
-  line gives its style and header rows (`Block.tableStyle`, `Block.headerRows`); `deleteBlock`
+  line gives its style and header rows (`Block.tableStyle`, `Block.headerRows`), and "wider than
+  the page by 2.1 in" when its widths are wider than its section's text (47.3, `Block.wider`); `deleteBlock`
   says whether it was a tracked deletion or one's own insertion removed.
 - Moving and replacing everywhere (43.8): `moveBlock(handle, to, where?)` → `Changed`, a body
   block (a heading with what is under it) after or before `to`, through core's `moveBlocks`: a
@@ -2375,8 +2383,9 @@ version (since 1.0.0). Details: the
   its fields from those pages (`updateFields`, then again for what depends on the pages), makes
   safe links and links to bookmarks PDF links, adds the editor's print rules and calls
   `page.pdf({ preferCSSPageSize, printBackground, outline, tagged })`: each sheet its section's
-  page size, headings as PDF bookmarks. `ExportedPdf`: `{ pdf, pages, fields }` (the bytes, the
-  page count, the `FieldsReport`).
+  page size, headings as PDF bookmarks. `ExportedPdf`: `{ pdf, pages, fields, wideTables }` (the
+  bytes, the page count, the `FieldsReport`, and the tables printed past their text's edge, as
+  `DocumentPages.wideTables()` gives them).
 - `ExportPdfOptions`: `page` (a `PdfPage`), `resources(key, resource)` (a picture's image:
   `{ data, contentType }`, as a `.docx` package part is, an image `data:` URL, `null` for its
   box, `undefined` for the resource's own `data:` URL; a web URL prints the box), `review`

@@ -38,7 +38,9 @@ What it does, in the page (its content is replaced):
 3. Updates the fields from those pages (`updateFields` of `@folijs/core`: `PAGE`, `NUMPAGES`,
    `SECTIONPAGES`, `PAGEREF`, `REF`, `SEQ`, `DATE`, tables of contents…), lays out again what
    that changed, and again once for what depends on the pages. `fields` reports what was updated
-   and what was left as it was (a locked field, an unknown one).
+   and what was left as it was (a locked field, an unknown one). `wideTables` lists the tables
+   that run past the margin, as Word prints them too (fixed columns, or a width of their own wider
+   than the page): where each is, its page and by how many points.
 4. Makes links PDF links: a web link (`https:`, `mailto:`… the editor's safe targets) and a link to
    a bookmark of the document; other targets stay text.
 5. Prints with `page.pdf({ preferCSSPageSize: true, printBackground: true, outline: true, tagged: true })`

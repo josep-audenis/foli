@@ -6525,11 +6525,20 @@ width; it works without a layout, so it never sees one.
   boxes' and nested tables too. Beyond the plan: AutoFit Contents uses the same rule, in place of
   the "break anywhere" it had. Left in limitations.md: merged cells' own widths, sections with
   columns of unequal widths, tables without a grid.
-- [ ] 47.3 The agent told: `read`'s table line says when a table's grid is wider than its
+- [x] 47.3 The agent told: `read`'s table line says when a table's grid is wider than its
   section's text ("wider than the page by 2.1 in"), from the model alone (grid, indents and
   section margins; no layout needed), and so does the answer of an edit that makes it so, with
   `edit_table` AutoFit Window as the way back; the MCP instructions say it. Where a view or
   `exportPdf` has laid the document out, a table drawn past its page is reported the same way.
+  Built: core's `wideTables` (own width, else grid, with the indent, against the table's own
+  section or column) behind `read`'s table line and `Block.wider`; "its columns narrowed to fit"
+  is added where Word and Foli squeeze the table instead of letting it run off (47.1). Every
+  `edit_table` answer has the line; `page_setup` names the tables its change made too wide. On the
+  corpus document the model alone says of each table what Word does with it. AutoFit Window (or
+  tracked, a width of 100 %) clears it; it and Insert Table now use the table's own section, not
+  the last one's. Laid out: `view.wideTables()`, `DocumentPages.wideTables()` and `exportPdf`'s
+  `wideTables` give index, page and points. Left in limitations.md: nested tables and stories are
+  not looked at, and a table that only its words make too wide is not known to a session.
 - [ ] 47.4 Close: e2e in three engines with 47.1's document (no table past its page's edge
   where Word keeps it in), the agent's and MCP's tests, docs (limitations.md Tables,
   architecture.md), changesets.

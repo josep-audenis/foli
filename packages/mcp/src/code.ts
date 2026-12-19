@@ -54,7 +54,7 @@ export const docTypes = (review = false, untracked = false) => `${toolsFor({
   .filter(Boolean)
   .join("\n")}
 console.log(...values)   // shown in the answer
-type Block = { handle, kind: "paragraph" | "table" | "other", style?, number?, text, rows?, columns?, cell?: { table, row, column, span?, merged?: "down" | "up" }, depth, changed, comments, formatting?, story?, tableStyle?, headerRows? }   // a read line's parts; a table's text is "", its cells' paragraphs follow it
+type Block = { handle, kind: "paragraph" | "table" | "other", style?, number?, text, rows?, columns?, cell?: { table, row, column, span?, merged?: "down" | "up" }, depth, changed, comments, formatting?, story?, tableStyle?, headerRows?, wider?: { by, than: "page" | "column", narrowed } }   // a read line's parts; a table's text is "", its cells' paragraphs follow it
 blocks in a result are Blocks as they read after the edit; untracked, what it made that Word cannot track. style is as read shows it: compare without capitals.`;
 
 /**

@@ -76,6 +76,25 @@ export async function imagesLoaded(doc: Document): Promise<void> {
     }
 }
 
+/**
+ * `tables` of `shown` with their places in `given`: a table of contents updated before printing
+ * moves the tables after it, and is never among them.
+ */
+export function placesIn<T extends { index: number }>(
+  given: RenderInput["document"],
+  shown: RenderInput["document"],
+  tables: readonly T[],
+): T[] {
+  const places = ({ content }: RenderInput["document"]) =>
+    (content.content ?? []).flatMap((node, i) => (node.type === "table" ? [i] : []));
+  const before = places(given);
+  const after = places(shown);
+  return tables.map((table) => ({
+    ...table,
+    index: before[after.indexOf(table.index)] ?? table.index,
+  }));
+}
+
 async function render({
   document: json,
   images,
@@ -126,7 +145,8 @@ async function render({
   doc.head.append(print);
   await imagesLoaded(doc);
   await doc.fonts.ready;
-  return { pages: pages.pages.length, fields: report };
+  const wideTables = placesIn(document, editor.getDocument(), pages.wideTables());
+  return { pages: pages.pages.length, fields: report, wideTables };
 }
 
 (window as unknown as { foliPdf: { render: typeof render } }).foliPdf = { render };

@@ -16,6 +16,7 @@ export {
   textWidthEmu,
 } from "./view.js";
 export { EMU_PER_PX } from "./word/blocks.js";
+export type { WideTable } from "./word/fit.js";
 export {
   type DocumentPages,
   type RenderDocumentOptions,

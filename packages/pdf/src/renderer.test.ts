@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { imagesLoaded } from "./renderer.js";
+import { imagesLoaded, placesIn } from "./renderer.js";
 
 /** An image in the page whose decoding never ends, or ends at once. */
 function image(hangs: boolean): HTMLImageElement {
@@ -38,4 +38,12 @@ describe("imagesLoaded", () => {
     // Its listener (the view's `pictureElement`) swaps it for the box.
     expect(failed).toEqual([stuck]);
   });
+});
+
+it("names a wide table by its place in the document given, not in the updated one (47.3)", () => {
+  const of = (...types: string[]) =>
+    ({ content: { type: "doc", content: types.map((type) => ({ type })) } }) as never;
+  const given = of("paragraph", "table", "paragraph", "table");
+  const shown = of("paragraph", "paragraph", "paragraph", "table", "paragraph", "table");
+  expect(placesIn(given, shown, [{ index: 5, by: 20 }])).toEqual([{ index: 3, by: 20 }]);
 });

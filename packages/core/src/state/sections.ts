@@ -13,6 +13,7 @@
 import { deepEqual } from "../model/attrs.js";
 import type { Node } from "../model/index.js";
 import type {
+  MeasureJSON,
   PageBordersJSON,
   ResourceJSON,
   SectionJSON,
@@ -509,6 +510,65 @@ export function documentSections(state: EditorState): { setup: SectionJSON; pos:
   });
   const last = wordContext(state)?.envelope.section;
   if (last) out.push({ setup: last, pos: null });
+  return out;
+}
+
+/** The width of the text `pos` of `doc`'s body is in: its section's (first) column. @internal */
+export function textWidthAt(state: EditorState, pos: number, doc: Node = state.doc): number {
+  const holder = holderFrom(doc, pos);
+  const section = holder?.node.attrs.section ?? wordContext(state)?.envelope.section ?? {};
+  return Math.floor(sectionColumns(section as SectionJSON).widths[0] ?? 1);
+}
+
+/** How a table of the body does not fit its section's text (47.3). Twips. */
+export interface TableOverflow {
+  by: number;
+  /** The text is a column of several on the page. */
+  column: boolean;
+  /** Word (and Foli's view) lays it out in the text all the same, its columns narrowed. */
+  narrowed: boolean;
+}
+
+/**
+ * How much wider than its text a table is before it is said to be: a table's cell margins hang
+ * out of the text on both sides in documents of Word 2010 and before (0.15 inch by default).
+ */
+const HANGING = 240;
+
+/**
+ * The tables of the body wider than their section's text, by position, from the model alone:
+ * the table's own width, or else its grid, and its indent. None in a story. Nested tables are
+ * not looked at.
+ */
+export function wideTables(state: EditorState): Map<number, TableOverflow> {
+  const out = new Map<number, TableOverflow>();
+  const context = wordContext(state);
+  if (!context || storyBody(state)) return out;
+  let columns = sectionColumns(context.envelope.section).widths;
+  let pos = state.doc.content.size;
+  for (let i = state.doc.childCount - 1; i >= 0; i--) {
+    const node = state.doc.child(i);
+    pos -= node.nodeSize;
+    // A section break deleted as a tracked change: its text is in the section after it.
+    const revision = node.attrs.revision as { deletion?: unknown } | null | undefined;
+    if (node.attrs.section && !revision?.deletion)
+      columns = sectionColumns(node.attrs.section as SectionJSON).widths;
+    if (node.type.name !== "table") continue;
+    const format = context.resolver.table(node.attrs);
+    const { layout, justification } = format;
+    const length = (value: unknown, whole: number) => {
+      const { value: n = 0, type } = (value ?? {}) as Partial<MeasureJSON>;
+      return type === "dxa" ? n : type === "pct" ? (n / 5000) * whole : 0;
+    };
+    const text = columns[0] as number;
+    const placed = justification === "center" || justification === "right";
+    const indent = placed ? 0 : length(format.indent, text);
+    const own = length(format.width, text - indent);
+    const width = own || ((node.attrs.grid as number[] | null) ?? []).reduce((a, b) => a + b, 0);
+    const by = Math.round(indent + width - text);
+    if (by > HANGING)
+      out.set(pos, { by, column: columns.length > 1, narrowed: layout !== "fixed" && !own });
+  }
   return out;
 }
 

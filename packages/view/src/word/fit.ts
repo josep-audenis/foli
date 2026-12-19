@@ -274,6 +274,28 @@ export function contentColumns(table: HTMLElement, scale: number): number[] | nu
   );
 }
 
+/** A table of the body drawn past its text's edge (47.3): as Word draws it, off the page or not. */
+export interface WideTable {
+  /** Its place among the document's top-level nodes. */
+  index: number;
+  /** The page it starts on (0-based). */
+  page: number;
+  /** How far past the text's edge it goes, in points. */
+  by: number;
+}
+
+/** Cell margins hanging out of the text, as Word 2010 and before lay tables out, in points. */
+const HANGING = 12;
+
+/** How far past its text's edge `table` is drawn, in points; 0 when it is not. @internal */
+export function pastText(table: HTMLElement, scale = 1): number {
+  const box = table.getBoundingClientRect();
+  const around = (table.parentElement as HTMLElement).getBoundingClientRect();
+  const past = Math.max(box.right - around.right, around.left - box.left);
+  const by = Math.round(past / scale / PX_PER_TWIP) / 20;
+  return by > HANGING ? by : 0;
+}
+
 /** How much wider than it should be a table may be drawn (twips): a pixel of rounding. */
 const SLACK = 20;
 

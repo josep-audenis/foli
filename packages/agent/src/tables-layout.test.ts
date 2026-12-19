@@ -300,3 +300,141 @@ describe("edit_table's Table Design and Layout (43.5)", () => {
     expect(JSON.stringify(tableNode(session))).toBe(before);
   });
 });
+
+describe("a table wider than its page (47.3, #447)", () => {
+  /** A table of figures as another program writes it: `columns` of 0.8 inch. */
+  const figures = (attrs = {}, columns = 20): NodeJSON => ({
+    type: "table",
+    attrs: { grid: Array.from({ length: columns }, () => 1152), ...attrs },
+    content: [
+      {
+        type: "tableRow",
+        content: Array.from({ length: columns }, () => ({
+          type: "tableCell",
+          attrs: { width: { value: 1152, type: "dxa" } },
+          content: [p("1,241.75")],
+        })),
+      },
+    ],
+  });
+  const session = (content: NodeJSON[]) =>
+    openSession(createDocument({ type: "doc", content }), { author: "Agent", untracked: true });
+  const tables = (s: Session) =>
+    ok(s.read())
+      .text.split("\n")
+      .filter((line) => line.includes("] table, "));
+
+  it("says so in read; AutoFit Window, or a tracked width of 100 %, makes it fit", () => {
+    const s = session([p("Sites"), figures(), p("End")]);
+    const table = ok(s.read()).blocks.find((b) => b.kind === "table");
+    // 20 × 0.8 in on an A4 page with 1 inch margins.
+    expect(table?.wider).toEqual({ by: (23040 - 9026) / 20, than: "page", narrowed: true });
+    expect(tables(s)[0]).toMatch(
+      /table, 1 row, 20 columns, wider than the page by 9\.7 in, its columns narrowed to fit$/,
+    );
+    const done = ok(s.autoFitTable(table?.handle as string, "window"));
+    expect(done.text.split("\n")[0]).toMatch(/table, 1 row, 20 columns$/);
+    expect(tables(s)[0]).not.toContain("wider");
+
+    const tracked = session([figures({ layout: "fixed" }), p("End")]);
+    const handle = ok(tracked.read()).blocks[0]?.handle as string;
+    expect(tables(tracked)[0]).toMatch(/wider than the page by 9\.7 in$/);
+    ok(tracked.setTableProperties(handle, { width: "100%" }));
+    expect(tables(tracked)[0]).not.toContain("wider");
+  });
+
+  it("an edit that makes it so says it: a column inserted, the page's setup", () => {
+    const s = session([figures({}, 8), p("End")]);
+    const handle = ok(s.read()).blocks[0]?.handle as string;
+    expect(tables(s)[0]).not.toContain("wider");
+    expect(ok(s.insertColumns(handle, 8)).text.split("\n")[0]).toMatch(/wider than the page by/);
+    s.editor.commands.undo();
+    const setup = ok(s.pageSetup(null, { margins: { left: 144, right: 144 } }));
+    expect(setup.text).toMatch(/Tables that no longer fit their page:\n\[b\d+\] table, .*wider/);
+    // Not said again by an edit that did not cause it.
+    expect(ok(s.pageSetup(null, { margins: { top: 100 } })).text).not.toContain("wider");
+  });
+
+  it("measures each table against its own section, and its column", () => {
+    const landscape = {
+      pageSize: { width: 15840, height: 12240, orientation: "landscape" },
+      margins: { left: 1440, right: 1440 },
+    };
+    const ends = { ...p("Landscape ends"), attrs: { section: landscape } };
+    const columns = { ...p("Columns end"), attrs: { section: { columns: { count: 2 } } } };
+    const s = session([
+      figures({}, 11),
+      ends,
+      figures({}, 5),
+      columns,
+      figures({ width: { value: 10800, type: "dxa" } }, 5),
+      p("Between"),
+      figures({ justification: "center", indent: { value: 4000, type: "dxa" } }, 8),
+      p("End"),
+    ]);
+    expect(tables(s).map((line) => line.split("columns")[1])).toEqual([
+      "",
+      ", wider than the column by 1.0 in, its ",
+      ", wider than the page by 1.2 in",
+      "",
+    ]);
+    // AutoFit Window fits a table to its own section's text.
+    const first = ok(s.read()).blocks[0]?.handle as string;
+    ok(s.autoFitTable(first, "window"));
+    const grid = tableNode(s).attrs?.grid as number[];
+    expect(grid.reduce((a, b) => a + b, 0)).toBeGreaterThan(12_900);
+  });
+
+  it("an indented table, and one whose style fixes its columns", () => {
+    for (const fit of ["autofit", "width"] as const) {
+      const s = session([figures({ indent: { value: 720, type: "dxa" } }), p("End")]);
+      const handle = ok(s.read()).blocks[0]?.handle as string;
+      expect(tables(s)[0]).toContain("wider than the page by 10.2 in");
+      if (fit === "autofit") ok(s.autoFitTable(handle, "window"));
+      else ok(s.setTableProperties(handle, { width: "100%" }));
+      expect(tables(s)[0]).not.toContain("wider");
+    }
+    const document = createDocument({ type: "doc", content: [figures({ style: "F" }), p("End")] });
+    const styled = openSession(
+      {
+        ...document,
+        styles: [
+          ...document.styles,
+          { id: "F", type: "table", name: "Fixed", table: { layout: "fixed" } },
+        ],
+      },
+      { author: "Agent" },
+    );
+    expect(tables(styled)[0]).toMatch(/wider than the page by 9\.7 in$/);
+  });
+
+  it("a table inserted after a section's last paragraph fits the next section", () => {
+    const landscape = {
+      pageSize: { width: 15840, height: 12240, orientation: "landscape" },
+      margins: { left: 1440, right: 1440 },
+    };
+    const s = session([{ ...p("Landscape ends"), attrs: { section: landscape } }, p("End")]);
+    const handle = ok(s.read()).blocks[0]?.handle as string;
+    ok(s.insertTable(handle, [["a", "b"]]));
+    expect(tables(s)[0]).not.toContain("wider");
+    const grid = tableNode(s).attrs?.grid as number[];
+    expect(grid.reduce((a, b) => a + b, 0)).toBe(9026);
+  });
+
+  it("a section break removed: the tables that no longer fit are named apart", () => {
+    const landscape = {
+      pageSize: { width: 16838, height: 11906, orientation: "landscape" },
+      margins: { left: 1440, right: 1440 },
+    };
+    const s = session([
+      figures({}, 9),
+      { ...p("Landscape ends"), attrs: { section: landscape } },
+      p("End"),
+    ]);
+    const handle = ok(s.read()).blocks.find((b) => b.text === "Landscape ends")?.handle as string;
+    const { text } = ok(s.pageSetup(handle, { removeBreak: true }));
+    expect(text).toMatch(
+      /Tables that no longer fit their page:\n\[b\d+\] table, .*wider.*\n\[b\d+\]/,
+    );
+  });
+});

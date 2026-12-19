@@ -520,3 +520,51 @@ describe("templates", () => {
     await client.close();
   });
 });
+
+describe("wide tables (47.3, #447)", () => {
+  it("are said to be wider than the page, and fitted with --untracked or tracked", async () => {
+    const root = mkdtempSync(join(tmpdir(), "foli-mcp-"));
+    made.push(root);
+    copyFileSync(new URL("15-wide-tables.docx", CORPUS), join(root, "15.docx"));
+    const client = await connect(
+      foliServer({ root, version: "0.0.0", author: "Agent", untracked: true }),
+    );
+    const call = async (tool: string, args: Record<string, unknown> = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      return (result.content as { text: string }[])[0]?.text ?? "";
+    };
+    await call("open", { path: "15.docx" });
+    const tables = async () =>
+      (await call("read", { limit: 1000 })).split("\n").filter((l) => /^\[b\d+\] table, /.test(l));
+    const said = (lines: string[]) =>
+      lines.map((line) => /wider than .*$/.exec(line)?.[0] ?? "fits");
+    const lines = await tables();
+    // As Word draws them (corpus/README.md, "Wide tables"): the second and third narrowed, the
+    // fixed one and the one with a wider width of its own past the margin.
+    expect(said(lines)).toEqual([
+      "fits",
+      "wider than the page by 4.8 in, its columns narrowed to fit",
+      "wider than the page by 3.5 in, its columns narrowed to fit",
+      "wider than the page by 2.5 in",
+      "fits",
+      "wider than the page by 2.1 in",
+      "fits",
+    ]);
+    const handle = (i: number) => /^\[(b\d+)\]/.exec(lines[i] as string)?.[1];
+    const fitted = await call("edit_table", {
+      action: "autofit",
+      handle: handle(1),
+      mode: "window",
+    });
+    expect(fitted).toMatch(/^\[b\d+\] table, 3 rows, 20 columns[^\n]*$/m);
+    expect(fitted).not.toContain("wider than");
+    await call("edit_table", {
+      action: "properties",
+      handle: handle(5),
+      properties: { width: "100%" },
+    });
+    expect(said(await tables())[1]).toBe("fits");
+    expect(said(await tables())[5]).toBe("fits");
+    await client.close();
+  });
+});

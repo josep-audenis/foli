@@ -268,7 +268,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   corner handle scales the rows drawn on its page only. Row borders and the corner are dragged
   with a mouse, not by touch or from the keyboard (Table Properties sets the same), on top-level
   tables of the body; Distribute Rows measures those, and a table in a header, footer, note or
-  cell at the heights its rows set. AutoFit Window scales the grid to the last section's text
+  cell at the heights its rows set. AutoFit Window scales the grid to its section's text
   width (Word reckons the 100 % against the table's own place).
 - Table Properties (36.3): Text wrapping is shown, not set (a floating table, `w:tblpPr`, is kept
   as read; Foli makes none), and there is no Positioning… or Options… (cell spacing and default
@@ -726,6 +726,15 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   table out. Borders are one pen for the edges named; Border Painter's edge by edge is a cell
   at a time (`row` and `column`). A column is named by a cell of its own: one every row's
   merged cells span is refused.
+- A table wider than its page (47.3) is said so from the widths the document gives it (its own
+  width, else its grid, with its indent), without laying it out: a table over by 0.17 inch or
+  less is not mentioned (Word 2010 and before hang cell margins out of the text), one that fits
+  by its widths but not by its longest words is not known, nor are nested tables and those of
+  headers, footers, notes and text boxes. In a section with columns of unequal widths the first
+  is measured against. Laid out, `view.wideTables()`, `DocumentPages.wideTables()` and
+  `exportPdf`'s `wideTables` give the body's tables drawn past the margin (the last
+  two draw a table without its indent, so one past the margin only by its indent is not among them); a session does not see
+  them by itself.
 - Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
   named paper or a size), equal columns, start, line numbers and page borders, tracked as one
   `w:sectPrChange` per section; columns of different widths, Word's page number format, vertical
