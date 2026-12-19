@@ -267,12 +267,14 @@ export interface ExportOptions {
   trackRevisions?: boolean;
   /**
    * The bytes of a picture's image the package does not hold and its resource gives no `data:`
-   * URL for (an app's upload, by its URL). Undefined: the export fails, never drops it.
+   * URL for (an app's upload, by its URL). Undefined: in a browser the resource's web or `blob:`
+   * URL is fetched (with no referrer; another site's must allow it, CORS), on a server never.
+   * With no bytes, or `null` (do not fetch it), the export fails: it never drops a picture.
    */
   resource?: (
     key: string,
     resource: ResourceJSON,
-  ) => Promise<Uint8Array | undefined> | Uint8Array | undefined;
+  ) => Promise<Uint8Array | null | undefined> | Uint8Array | null | undefined;
   /**
    * The custom node and mark types the document may hold (ADR-0008): validated by them, and a
    * node's text in its content control is their `text(attrs)`. A custom type none declares is

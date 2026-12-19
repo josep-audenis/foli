@@ -1,7 +1,7 @@
 import type { FoliDocument, ResourceJSON } from "@folijs/core";
 import { checkResource, IMAGE_BUDGET, imageDataSize } from "@folijs/core/internal";
 import { ownPart } from "./export/pictures.js";
-import type { DocxPackage } from "./package.js";
+import { DocxError, type DocxPackage } from "./package.js";
 
 /** URLs for the images of a package's pictures, for the view to show them. */
 export interface PackageImages {
@@ -74,14 +74,16 @@ export interface SkippedImage {
   /**
    * `too-large`: over the budget per image. `over-budget`: the document's would be passed.
    * `missing`: the package does not hold it (another package, or a part taken out).
-   * `invalid`: its type is not one a document holds.
+   * `invalid`: its type is not one a document holds. `failed`: its upload did (`error`).
    */
-  reason: "too-large" | "over-budget" | "missing" | "invalid";
+  reason: "too-large" | "over-budget" | "missing" | "invalid" | "failed";
   /** Its bytes, when the package holds it. */
   size?: number;
+  /** What its upload threw, or that it gave no web URL. */
+  error?: unknown;
 }
 
-/** A document with its images in it, and the ones that are not. */
+/** A document with its images kept with it, and the ones that are not. */
 export interface KeptImages {
   document: FoliDocument;
   skipped: SkippedImage[];
@@ -133,5 +135,53 @@ export function embedImages(
       ? { ...document, resources: Object.fromEntries(resources) }
       : document,
     skipped,
+  };
+}
+
+/** Uploads at a time. */
+const UPLOADS = 4;
+
+/**
+ * `document` with its package's images where the app stores them: `upload` is given each image a
+ * resource without a `url` or `data` names (a copy of its bytes, its type) and returns the
+ * `http:` or `https:` URL it is served from, written as the resource's `url`. A few at a time; one
+ * that fails is left as it was and reported in `skipped`, the others go on: call again with the
+ * document returned to try only those. The document given is not changed.
+ */
+export async function uploadImages(
+  document: FoliDocument,
+  pkg: DocxPackage,
+  upload: (bytes: Uint8Array<ArrayBuffer>, contentType: string) => Promise<string> | string,
+): Promise<KeptImages> {
+  const entries = Object.entries(document.resources ?? {});
+  const skipped: (SkippedImage | undefined)[] = [];
+  let next = 0;
+  const work = async () => {
+    for (let i = next++; i < entries.length; i = next++) {
+      const [key, resource] = entries[i] as [string, ResourceJSON];
+      if (resource.url !== undefined || resource.data !== undefined) continue;
+      const part = ownPart(resource, pkg);
+      const size = part?.data.length ?? 0;
+      if (!part) skipped[i] = { key, reason: "missing" };
+      // Its type first: an app serves what it stores as the type it was told.
+      else if (checkResource(resource) !== undefined) skipped[i] = { key, reason: "invalid", size };
+      else
+        try {
+          const url = await upload(part.data.slice(), resource.contentType);
+          const stored = { ...resource, url };
+          if (!/^https?:\/\//i.test(url) || checkResource(stored) !== undefined)
+            throw new DocxError(`The upload of ${key} gave no http: or https: URL`);
+          entries[i] = [key, stored];
+        } catch (error) {
+          skipped[i] = { key, reason: "failed", size, error };
+        }
+    }
+  };
+  await Promise.all(Array.from({ length: UPLOADS }, work));
+  return {
+    document: document.resources
+      ? { ...document, resources: Object.fromEntries(entries) }
+      : document,
+    skipped: skipped.filter((s) => s !== undefined),
   };
 }

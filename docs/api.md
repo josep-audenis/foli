@@ -2093,7 +2093,9 @@ Details (what import keeps, what export writes, limits): the
   tracks changes in the file; left out, as the document's `settings.trackRevisions` says, else
   as the package has it), `resource(key, resource)` (the
   bytes of a picture's image the package does not hold and no `data:` URL gives: an app's
-  upload; without them the export fails), `extensions` (the custom types: their `text(attrs)`
+  upload; undefined: in a browser the resource's web or `blob:` `url` is fetched, with no
+  referrer, at most 50 MB and 30 s, the other site allowing it (CORS); never on a server; with
+  no bytes, or `null` (do not fetch it), the export fails rather than drop the picture), `extensions` (the custom types: their `text(attrs)`
   is what a node's control shows), `asDocument` (a `.docm`, `.dotm` or `.dotx` written as a
   plain `.docx`: its main part a document's, its VBA project left out) and `dropped(parts)`
   (the parts `asDocument` left out, to tell the user). The document's `properties` (schema 14)
@@ -2121,6 +2123,14 @@ Details (what import keeps, what export writes, limits): the
   the document already has counted), or not in the package, a resource is left as it was and
   listed in `skipped` (`SkippedImage`: `key`, `reason`: `too-large`, `over-budget`, `missing` or
   `invalid`, `size`). The document given is not changed.
+- `uploadImages(document, pkg, upload): Promise<KeptImages>` (46.2): the same with the images
+  where the app stores them, for large documents and collaboration: `upload(bytes, contentType)`
+  gets each image a resource without a `url` or `data` names and returns the `http:` or `https:`
+  URL it is served from, written as the resource's `url`. Four at a time. One that fails, or
+  gives no such URL, is left as it was and listed in `skipped` (`reason: "failed"`, `error`), the
+  others done: call it again with the document returned to try only those. The bytes and type
+  come from the file: serve them with `X-Content-Type-Options: nosniff`, SVGs not from your app's
+  origin.
 - `readPackage(bytes, options?): Promise<DocxPackage>`: the zip, parts, content types and
   relationships (`ReadPackageOptions`: the zip limits `maxEntries` and `maxSize`, `ZipLimits`,
   and `maxDepth`); `DocxPackage`, `DocxPart`, `NewPart`, `Relationship`.

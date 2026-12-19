@@ -71,9 +71,11 @@ export interface ExportOptions {
     trackRevisions?: boolean;
     /**
      * The bytes of a picture's image the package does not hold and its resource gives no `data:`
-     * URL for (an app's upload, by its URL). Undefined: the export fails, never drops it.
+     * URL for (an app's upload, by its URL). Undefined: in a browser the resource's web or `blob:`
+     * URL is fetched (with no referrer; another site's must allow it, CORS), on a server never.
+     * With no bytes, or `null` (do not fetch it), the export fails: it never drops a picture.
      */
-    resource?: (key: string, resource: ResourceJSON) => Promise<Uint8Array | undefined> | Uint8Array | undefined;
+    resource?: (key: string, resource: ResourceJSON) => Promise<Uint8Array | null | undefined> | Uint8Array | null | undefined;
     /**
      * The custom node and mark types the document may hold (ADR-0008): validated by them, and a
      * node's text in its content control is their `text(attrs)`. A custom type none declares is
@@ -111,7 +113,8 @@ export {};
  * as read, with only what the model changed written into it (size, alt text, title, the image's
  * relationship): unchanged, it comes back byte for byte. A new one is a fresh inline drawing.
  * Its image is the package's part when the resource names one there, else a new media part
- * whose bytes come from the resource's `data:` URL or the app (`ExportOptions.resource`).
+ * whose bytes come from the resource's `data:` URL, the app (`ExportOptions.resource`) or, in a
+ * browser, the resource's `url`.
  */
 export {};
 
@@ -165,7 +168,7 @@ export {};
 
 // images.d.ts
 import type { FoliDocument, ResourceJSON } from "@folijs/core";
-import type { DocxPackage } from "./package.js";
+import { type DocxPackage } from "./package.js";
 /** URLs for the images of a package's pictures, for the view to show them. */
 export interface PackageImages {
     /**
@@ -191,13 +194,15 @@ export interface SkippedImage {
     /**
      * `too-large`: over the budget per image. `over-budget`: the document's would be passed.
      * `missing`: the package does not hold it (another package, or a part taken out).
-     * `invalid`: its type is not one a document holds.
+     * `invalid`: its type is not one a document holds. `failed`: its upload did (`error`).
      */
-    reason: "too-large" | "over-budget" | "missing" | "invalid";
+    reason: "too-large" | "over-budget" | "missing" | "invalid" | "failed";
     /** Its bytes, when the package holds it. */
     size?: number;
+    /** What its upload threw, or that it gave no web URL. */
+    error?: unknown;
 }
-/** A document with its images in it, and the ones that are not. */
+/** A document with its images kept with it, and the ones that are not. */
 export interface KeptImages {
     document: FoliDocument;
     skipped: SkippedImage[];
@@ -216,6 +221,14 @@ export interface EmbedImagesOptions {
  * is not changed.
  */
 export declare function embedImages(document: FoliDocument, pkg: DocxPackage, options?: EmbedImagesOptions): KeptImages;
+/**
+ * `document` with its package's images where the app stores them: `upload` is given each image a
+ * resource without a `url` or `data` names (a copy of its bytes, its type) and returns the
+ * `http:` or `https:` URL it is served from, written as the resource's `url`. A few at a time; one
+ * that fails is left as it was and reported in `skipped`, the others go on: call again with the
+ * document returned to try only those. The document given is not changed.
+ */
+export declare function uploadImages(document: FoliDocument, pkg: DocxPackage, upload: (bytes: Uint8Array<ArrayBuffer>, contentType: string) => Promise<string> | string): Promise<KeptImages>;
 
 // import/content.d.ts
 /**
@@ -328,7 +341,7 @@ export {};
 
 // index.d.ts
 export { type ExportOptions, exportDocx } from "./export/index.js";
-export { type EmbedImagesOptions, embedImages, type KeptImages, type PackageImages, packageImages, type SkippedImage, } from "./images.js";
+export { type EmbedImagesOptions, embedImages, type KeptImages, type PackageImages, packageImages, type SkippedImage, uploadImages, } from "./images.js";
 export { type DocxImport, type ImportReport, importDocx, importPackage } from "./import/index.js";
 export { DocxError, DocxPackage, type DocxPart, type NewPart, type ReadPackageOptions, type Relationship, readPackage, } from "./package.js";
 export { type ParseXmlOptions, parseXml, type XmlAttribute, type XmlDocument, type XmlElement, XmlError, type XmlName, type XmlNode, type XmlOther, type XmlText, } from "./xml.js";

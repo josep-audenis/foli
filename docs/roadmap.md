@@ -6417,10 +6417,16 @@ resource a client adds (an inserted picture) to the others is not tested.
   export checks it (an image of the size import recorded) and the result by core's
   `checkResource`. EMF, WMF and TIFF are embedded too: no browser shows them, the export needs
   them.
-- [ ] 46.2 `uploadImages(envelope, pkg, upload)`: the app's `upload(bytes, contentType)` returns a
+- [x] 46.2 `uploadImages(envelope, pkg, upload)`: the app's `upload(bytes, contentType)` returns a
   URL written into each resource's `url` (the way for large documents and collaboration);
   failures reported, nothing half-written. `exportDocx` writes a picture whose package part is
   gone from its `data` or `url` (fetched as the view fetches it), never dropping it silently.
+  Built: `uploadImages` beside `embedImages` (the same `KeptImages`; four uploads at a time; only
+  an `http:` or `https:` URL is written, a failure left as it was with its `error`, so a second
+  call tries only those). `exportDocx` asks the app first (`ExportOptions.resource`; `null`
+  refuses), then fetches the resource's web or `blob:` URL, in a browser only (a server would be
+  made to read its own network): no referrer, an image's type, at most 50 MB and 30 s; a failure
+  is a `DocxError` naming the picture.
 - [ ] 46.3 Collaboration: a resource added in a session (an inserted or pasted picture) reaches
   the other clients and the authority with its step; the authority checks it as the envelope's
   resources are checked, with the budget of 46.1; a client that joins gets the resources with
