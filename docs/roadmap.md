@@ -6510,13 +6510,21 @@ width; it works without a layout, so it never sees one.
   with a preferred width of its own over the text's **does** run off the page in Word, as fixed
   ones do, and so does one whose cell margins alone do not fit. A fixed table with a width of its
   own is scaled to it.
-- [ ] 47.2 Autofit tables laid out as Word's: never wider than Word draws them (47.1: within the
+- [x] 47.2 Autofit tables laid out as Word's: never wider than Word draws them (47.1: within the
   text, but for a wider width of the table's own), the
   columns narrowed by Foli's own pass before the browser's (minimum widths from the cell's text
   as measured, a long word or number broken at the cell's edge as Word breaks it), in the editing
   view, `renderDocument`, print and `exportPdf` alike; fixed tables keep their grid as Word does,
   scaled to the table's own width when it has a narrower one.
   Word compare (`compareBoxes`) on 47.1's documents within the tables' tolerance.
+  Built: `word/fit.ts`: a table drawn wider than Word would draw it is measured (widest words,
+  one-line text) and laid out by the rule 47.1 wrote down; tables that fit are not touched (every
+  table of the other fourteen corpus documents is where it was, to 0.1 px, in both renderers).
+  Against Word: columns within 2.5 points in three engines, ink 0.949 to 1
+  (`widetables.word.ts`), `exportPdf`'s pages 0.857 where they were 0.195. Headers', notes', text
+  boxes' and nested tables too. Beyond the plan: AutoFit Contents uses the same rule, in place of
+  the "break anywhere" it had. Left in limitations.md: merged cells' own widths, sections with
+  unequal columns in `renderDocument`.
 - [ ] 47.3 The agent told: `read`'s table line says when a table's grid is wider than its
   section's text ("wider than the page by 2.1 in"), from the model alone (grid, indents and
   section margins; no layout needed), and so does the answer of an edit that makes it so, with

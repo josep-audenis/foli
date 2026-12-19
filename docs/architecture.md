@@ -813,8 +813,21 @@ have no widow and orphan control (`BlockBox.anyLine`): Word keeps no lines toget
 rows. During a composition nothing moves: a table keeps its wrappers (the ones at its place,
 if its node changed), and a cell paragraph drawn again takes its old element's place; the
 read-back counts a block it finds nowhere, with no recorded removal, as unchanged. Not yet: column
-widths are the grid Word saved (an autofit table is not recomputed), an exact row height is
+widths are the grid Word saved (an autofit table is laid out anew only when it would pass its
+page, below), an exact row height is
 drawn as at least, contextual spacing between paragraphs in a cell.
+
+Wide tables (47.2, `word/fit.ts`): every drawn `<table>` carries what fitting it needs of the
+model (`FIT_ATTR`, JSON: grid, layout, preferred widths, indent, cell margins), so copies (a
+header on each page) keep it. `fitTables(roots)` runs once the tables are laid out and before
+anything is measured: it reads each table's width, and only for one drawn wider than Word would
+draw it measures each column's widest word and one-line text (`measureColumns`: the browser's
+automatic layout at width 0, then `max-content`, read through a row of empty cells), shares the
+text's width by Word's rule (`wordColumns`, a pure function tested on Word's own numbers) and
+fixes the table at those columns. Nested tables are fitted after the one they are in. The view
+keeps the fitted columns with the table's measure (`TableMeasure.columns`), so its parts on
+every page are drawn at them; `renderDocument`, notes and headers call it after their tabs.
+AutoFit Contents uses the same rule (`contentColumns`).
 
 Table commands (10.7a, `packages/core/src/state/tablecommands.ts`) act on the table around the
 selection, on the rows and columns of a cell selection's rectangle or the caret's cell:
@@ -1695,7 +1708,7 @@ What the phase added to the structure (each task's own detail is in its section 
   `keepSides` rule (`layout/flow.ts`): a section keeps its pages' sides, a blank page first
   where its number would land on the wrong one, with mirrored margins or even and odd headers
   (42.5); `cellBox` (`word/blocks.ts`) for a vertical cell's text (42.10); `storyView.fitColumns`,
-  a hidden copy of a table laid out by the browser to read AutoFit Contents' widths (42.11);
+  a hidden copy of a table measured for AutoFit Contents' widths (42.11; by Word's rule since 47.2);
   `setInLine` and `settleInLine` for a line holding an inline object (42.14).
 - `@folijs/react`: a collapsed group's KeyTip (42.15); Margins ▸ Mirrored, Page setup's
   Multiple pages, the Font dialog's Position, Gradient and Shadow menus.

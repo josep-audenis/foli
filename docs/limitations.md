@@ -208,13 +208,20 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 
 ## Tables
 
-- Autofit tables (Word's default) keep the column widths Word saved while their content fits or
-  wraps, and widen a column for what cannot break (a long word, a picture), taking from the
-  others, then growing past the saved width when they cannot give more, off the page too, where Word
-  keeps the table in the text and breaks words and figures at their cells' edges
-  (measured in 47.1: corpus/README.md, "Wide tables"); this is the browsers' automatic table layout, close to Word's but not its algorithm
-  (preferred widths in percent or `auto`, and the room left on the page, are not weighed as Word
-  does). Border conflicts are resolved by the browser's `border-collapse`, close to Word's rules.
+- Autofit tables (Word's default) keep the column widths saved in the file while their content
+  fits or wraps, and widen a column for what cannot break (a long word, a picture), taking from
+  the others: the browsers' automatic table layout, close to Word's but not its algorithm. One
+  that would come out wider than the text is laid out by Word's rule instead (47.2, measured:
+  corpus/README.md, "Wide tables"): kept in the text, its columns narrowed and words and figures
+  broken at their cells' edges, in the editing view, `renderDocument`, print and `exportPdf`, in
+  headers, notes, text boxes and cells too. As in Word, a table still runs past the margin when
+  its columns are fixed, when its own preferred width is wider than the text, or when its cell
+  margins alone are. Apart from Word: a table that fits keeps its saved widths where Word lays it out
+  anew; a merged cell's preferred width and margins are not weighed (its text is); in a section
+  with columns of unequal widths `renderDocument` fits tables to the first column's; the column
+  beside a nested wide table may be up to 2.5 points wider; in a table fitted so, a
+  picture wider than its column runs over the next cell.
+  Border conflicts are resolved by the browser's `border-collapse`, close to Word's rules.
 - A row splits across pages between its lines; a row in a vertical merge, or holding a nested
   table, moves whole to the next page.
 - Rows pasted into a table fill its cells from the selected one; columns beyond the table's are
@@ -251,11 +258,10 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   the application's). The Border Painter paints with a mouse press near a cell's edge (not by
   touch, not by dragging along edges), in the body's tables, not in a header's, footer's, note's
   or text box's. Cell spacing is drawn as none.
-- AutoFit Contents (36.4, 42.11) fits the columns to their text as the browsers' automatic
-  table layout measures it (close to Word's; a column that wraps or a table at the text width may
-  differ by a few points), once: they do not follow
-  later typing until it is run again (Word refits an autofit table as its text changes). A word
-  wider than the page breaks anywhere, where Word breaks it at the cell's edge. The columns of a
+- AutoFit Contents (36.4, 42.11) fits the columns to their text by Word's rule (47.2; within a
+  few points), once: they do not follow
+  later typing until it is run again (Word refits an autofit table as its text changes) unless the
+  table outgrows the page. The columns of a
   nested table, of a table in a header, footer, note or text box, and of any table without a
   view (`autoFitTable("contents")` alone) are not fitted: Word fits them when it opens the file. Distribute Rows evens out the rows at the heights drawn on the pages in view. The
   corner handle scales the rows drawn on its page only. Row borders and the corner are dragged

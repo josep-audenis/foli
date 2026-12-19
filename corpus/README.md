@@ -136,6 +136,12 @@ some 100 tables made for it, one property changed at a time:
 - A document in Word 2010's layout (compatibility mode 14 or less) lets cell margins hang out of
   the text on both sides: the room is wider by them.
 
+Foli draws them so since 47.2. Against this data (2026-12-19, Chromium): every column within 2.5
+points in the three engines (`apps/playground/e2e/word-wide-tables.spec.ts`); the first six
+tables' ink agreement with Word's PDF 0.949 to 1 (`apps/playground/word/widetables.word.ts`, part
+of `pnpm corpus:pages`; the seventh Word splits inside its row); `exportPdf`'s pages 0.857 (0.195
+before).
+
 ## Word's table styles (`reference/word/table-styles/`)
 
 Word 16's table style gallery (Phase 36, ADR-0019), written by Word itself:
