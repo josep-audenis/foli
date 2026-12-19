@@ -1941,8 +1941,9 @@ export function opaqueBlock(
  * one (Word's default) keeps the widths Word saved as long as its content fits or wraps, and
  * widens a column for what cannot break (a long word, a picture), taking from the others, as
  * Word does: the browsers' automatic layout with the grid as the columns' widths and the table's
- * width kept. A table that comes out wider than the page is fitted to it (`fitTables`). The editor draws a split table's parts at the columns its whole table drew
- * (`drawnColumns`), so every page has the same; read-only pages clip one whole table.
+ * width kept. A table that comes out wider than the page is fitted to it (`fitTables`). The editor
+ * draws a split table's parts at the columns its whole table drew (`drawnColumns`), so every page
+ * has the same; read-only pages clip one whole table.
  * @internal
  */
 export const tableLayout = (layout: unknown): "fixed" | "auto" =>

@@ -83,3 +83,83 @@ test("renderDocument draws wide tables at Word's widths", async ({ page }) => {
   await page.evaluate((data) => window.foliWord.render(data, "final"), docx());
   asWord(await drawn(page, ".foli-word-page"));
 });
+
+/** A table of figures as issue #447's: `columns` columns of 0.8 inch, saved far off the page. */
+const figures = (
+  rows: number,
+  columns = 20,
+  cell = (r: number, c: number) => `${r},${c}41.75`,
+) => ({
+  type: "table",
+  attrs: { grid: Array.from({ length: columns }, () => 1152) },
+  content: Array.from({ length: rows }, (_, r) => ({
+    type: "tableRow",
+    content: Array.from({ length: columns }, (_, c) => ({
+      type: "tableCell",
+      attrs: { width: { value: 1152, type: "dxa" } },
+      content: [{ type: "paragraph", content: [{ type: "text", text: cell(r, c) }] }],
+    })),
+  })),
+});
+const documentOf = (content: object[]) => ({
+  schemaVersion: 5,
+  section: {
+    pageSize: { width: 12240, height: 15840 },
+    margins: { top: 1440, right: 1440, bottom: 1440, left: 1440, header: 720, footer: 720 },
+    headers: { default: "h1" },
+  },
+  defaults: {},
+  styles: [{ id: "Normal", type: "paragraph", name: "Normal", isDefault: true }],
+  numbering: { abstracts: [], instances: [] },
+  comments: [],
+  content: { type: "doc", content },
+  stories: {
+    h1: { kind: "header", content: { type: "doc", content: [figures(1), { type: "paragraph" }] } },
+  },
+});
+/** The text's right edge on a Letter page, px. */
+const RIGHT = (12240 - 1440) / 15;
+
+async function openFigures(page: Page, content: object[]) {
+  await page.goto("/edit.html?toolbar");
+  await page.waitForFunction(() => "foliEdit" in window);
+  await page.evaluate((doc) => window.foliEdit.load(doc as never), documentOf(content));
+  await page.waitForTimeout(300);
+}
+
+test("a wide table split across pages has the same columns on each, in the text; so has a header's", async ({
+  page,
+}) => {
+  await openFigures(page, [figures(60), { type: "paragraph" }]);
+  const tables = await drawn(page, "section.foli-page");
+  const sheets = await page.locator("section.foli-page").count();
+  expect(sheets).toBeGreaterThan(1);
+  // The body's part and the header's on every page.
+  expect(tables).toHaveLength(sheets * 2);
+  for (const table of tables) {
+    expect(table.right).toBeLessThan(RIGHT + 3);
+    expect(table.columns).toHaveLength(20);
+  }
+  // The text breaks where the columns end, so a header's table and the body's differ.
+  const columns = new Set(tables.map((t) => t.columns.map((w) => w.toFixed(1)).join()));
+  expect(columns.size).toBeLessThanOrEqual(2);
+});
+
+test("a table that stops fitting as it is typed in is fitted, and let go when it fits again", async ({
+  page,
+}) => {
+  await openFigures(page, [figures(2, 8, () => "1"), { type: "paragraph" }]);
+  const table = async () =>
+    (await drawn(page, "section.foli-page")).find((t) => t.columns.length === 8) as Drawn;
+  const before = await table();
+  expect(before.right).toBeLessThan(RIGHT + 3);
+  await page.locator("#editor tr[data-foli-row='1'] td").last().click();
+  await page.keyboard.type("9".repeat(120));
+  await expect.poll(async () => (await table()).columns[7]).toBeGreaterThan(300);
+  expect((await table()).right).toBeLessThan(RIGHT + 3);
+  expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
+  await page.evaluate(() => {
+    while (window.foliEdit.editor.commands.undo());
+  });
+  await expect.poll(async () => (await table()).columns).toEqual(before.columns);
+});

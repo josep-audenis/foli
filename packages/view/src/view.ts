@@ -220,7 +220,7 @@ import {
   type WordInfo,
   WordRenderer,
 } from "./word/edit.js";
-import { fitTables, fittedColumns } from "./word/fit.js";
+import { contentColumns, fitTables, fittedColumns } from "./word/fit.js";
 import { GRAPHIC_ATTR } from "./word/graphics.js";
 import { adjustAt, adjustHandles } from "./word/handles.js";
 import { FormattingMarks, MARK_TEXT, type MarkGlyph } from "./word/marks.js";
@@ -5107,18 +5107,14 @@ export class EditorView {
 
   /**
    * The columns of the top-level table at `pos` fitted to their content (42.11, Word's AutoFit
-   * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
-   * table layout with no widths (each column between its widest word and its text unwrapped,
-   * cell margins included, within the text width: Word's algorithm, near enough), then read as
-   * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
-   * breaks them and the table takes the text width. Null when it is not drawn.
+   * Contents), in twips: a copy of it, every part's rows, laid out again without widths
+   * (`contentColumns`). Null when it is not drawn.
    */
   private fitColumns(pos: number): number[] | null {
     const table = this.state.doc.nodeAt(pos);
     const wrappers = (table && this.frames.get(table)?.wrappers) ?? [];
     const first = wrappers[0];
-    const frame = first && this.frameOf.get(first);
-    if (!first || !frame) return null;
+    if (!first) return null;
     const copy = first.cloneNode(true) as HTMLElement;
     const element = copy.querySelector<HTMLElement>(`:scope > table[${FRAME_ATTR}]`);
     const body = element?.querySelector(":scope > tbody");
@@ -5137,24 +5133,12 @@ export class EditorView {
             row.children[i]?.append(...[...td.childNodes].map((n) => n.cloneNode(true)));
           });
       }
-    element.querySelector(":scope > colgroup")?.remove();
-    element.style.width = "";
-    element.style.tableLayout = "auto";
     // Beside the table, at its width, drawn nowhere; the view's own change, not input.
     Object.assign(copy.style, { height: "0", overflow: "hidden", visibility: "hidden" });
     const pending = this.observer.takeRecords();
     first.after(copy);
     try {
-      const box = copy.getBoundingClientRect();
-      const drawn = element.getBoundingClientRect();
-      if (drawn.right > box.right + 1) {
-        // Wider than the text: Word breaks the long words; the table is the text's width.
-        // (Paragraphs set their own `break-word`, which keeps a word whole in the layout.)
-        for (const own of copy.querySelectorAll<HTMLElement>('[style*="overflow-wrap"]'))
-          own.style.overflowWrap = "anywhere";
-        element.style.width = `${(box.right - drawn.left) / this.scale()}px`;
-      }
-      return drawnColumns(frame, copy, this.scale()) ?? null;
+      return contentColumns(element, this.scale());
     } finally {
       copy.remove();
       this.observer.takeRecords();

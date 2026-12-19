@@ -253,6 +253,24 @@ function textAround(table: HTMLElement, scale: number): number {
   return (parent.getBoundingClientRect().width / scale - inside) / PX_PER_TWIP;
 }
 
+/**
+ * The columns of AutoFit Contents: `table`'s, laid out in its place, as Word fits them to their
+ * text when neither the table nor its cells ask for a width. Leaves the table without widths.
+ * @internal
+ */
+export function contentColumns(table: HTMLElement, scale: number): number[] | null {
+  const { columns, indent, border } = JSON.parse(
+    table.getAttribute(FIT_ATTR) as string,
+  ) as TableFit;
+  if (!columns.length) return null;
+  return measureColumns(
+    table,
+    { columns: columns.map(({ pad }) => ({ pad, width: null })), width: null },
+    textAround(table, scale) - indent - border,
+    scale,
+  );
+}
+
 /** How much wider than it should be a table may be drawn (twips): a pixel of rounding. */
 const SLACK = 20;
 
