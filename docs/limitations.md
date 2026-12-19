@@ -210,7 +210,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 
 - Autofit tables (Word's default) keep the column widths Word saved while their content fits or
   wraps, and widen a column for what cannot break (a long word, a picture), taking from the
-  others, then growing past the saved width when they cannot give more; this is the browsers' automatic table layout, close to Word's but not its algorithm
+  others, then growing past the saved width when they cannot give more, off the page too, where Word
+  keeps the table in the text and breaks words and figures at their cells' edges
+  (measured in 47.1: corpus/README.md, "Wide tables"); this is the browsers' automatic table layout, close to Word's but not its algorithm
   (preferred widths in percent or `auto`, and the room left on the page, are not weighed as Word
   does). Border conflicts are resolved by the browser's `border-collapse`, close to Word's rules.
 - A row splits across pages between its lines; a row in a vertical merge, or holding a nested

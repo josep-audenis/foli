@@ -6495,29 +6495,40 @@ width; it works without a layout, so it never sees one.
 
 ### Tasks
 
-- [ ] 47.1 What Word does: corpus documents made with Word 16 (a table of figures with 15 to 25
+- [x] 47.1 What Word does: corpus documents made with Word 16 (a table of figures with 15 to 25
   columns as the issue's, autofit with its saved grid wider than the text, autofit whose content
   cannot fit, fixed layout wider than the page, preferred widths in percent, one nested), their
   PDFs and reference data (`word-reference.ps1`: each table's drawn width and left edge, where
   each cell's text breaks). Written down in limitations.md's terms: how far Word lets each kind
   past the margin, when it narrows columns or wraps numbers, what it cuts.
-- [ ] 47.2 Autofit tables laid out as Word's: never wider than Word draws them (47.1), the
+  Built: `15-wide-tables.docx` (seven tables and one nested; two with another program's grid and
+  one nested so, written in after Word saved the file, since Word saves fitted grids) with its
+  reference, PDF and review data; `word-reference.ps1` records `tables`; about 100 more tables
+  probed for the rule. Found (corpus/README.md, "Wide tables"): Word lays an autofit table out
+  anew on opening and keeps it in the text's width, sharing it by the columns' widest words, and
+  breaks figures at their cells' edges, as issue #447 was read. Beyond the plan: an autofit table
+  with a preferred width of its own over the text's **does** run off the page in Word, as fixed
+  ones do, and so does one whose cell margins alone do not fit. A fixed table with a width of its
+  own is scaled to it.
+- [ ] 47.2 Autofit tables laid out as Word's: never wider than Word draws them (47.1: within the
+  text, but for a wider width of the table's own), the
   columns narrowed by Foli's own pass before the browser's (minimum widths from the cell's text
   as measured, a long word or number broken at the cell's edge as Word breaks it), in the editing
-  view, `renderDocument`, print and `exportPdf` alike; fixed tables keep their grid as Word does.
+  view, `renderDocument`, print and `exportPdf` alike; fixed tables keep their grid as Word does,
+  scaled to the table's own width when it has a narrower one.
   Word compare (`compareBoxes`) on 47.1's documents within the tables' tolerance.
 - [ ] 47.3 The agent told: `read`'s table line says when a table's grid is wider than its
   section's text ("wider than the page by 2.1 in"), from the model alone (grid, indents and
   section margins; no layout needed), and so does the answer of an edit that makes it so, with
   `edit_table` AutoFit Window as the way back; the MCP instructions say it. Where a view or
   `exportPdf` has laid the document out, a table drawn past its page is reported the same way.
-- [ ] 47.4 Close: e2e in three engines with 47.1's documents (no table past its page's edge
+- [ ] 47.4 Close: e2e in three engines with 47.1's document (no table past its page's edge
   where Word keeps it in), the agent's and MCP's tests, docs (limitations.md Tables,
   architecture.md), changesets.
 
 ### Acceptance
 
-- 47.1's documents draw their tables within Word's widths (the reference data, within the
+- 47.1's document draws its tables within Word's widths (the reference data, within the
   tolerance) on the pages, in print and in `exportPdf`.
 - An agent reading the issue's kind of table is told it is too wide, fits it with AutoFit
   Window, and reads it as fitting.

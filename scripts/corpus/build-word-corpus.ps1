@@ -15,7 +15,7 @@ param([string]$PdfDir = "", [string]$Only = "")
 # Only the documents whose numbers are in -Only ("06", "07"…), when given: the others are left as
 # they are, so their reference data stays valid.
 $wanted = @($Only -split "[,\s]+" | Where-Object { $_ })
-$known = @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14")
+$known = @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15")
 foreach ($number in $wanted) {
   if ($known -notcontains $number) { throw "-Only: no document $number (the documents are $($known -join ', '))" }
 }
@@ -179,6 +179,44 @@ function Save-Doc($doc, [string]$name) {
   Log "saved"
   $doc.Close(0)
   Write-Output "wrote $name"
+}
+
+# Writes into a saved .docx the column widths (twips) of some of its tables (by their order in the
+# file, from 0): the grid and each cell's preferred width, the table autofit, of no own width.
+# $widths: table index -> widths. The tables have no merged cells.
+function Set-WideGrid([string]$path, $widths) {
+  Add-Type -AssemblyName System.IO.Compression
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip = [System.IO.Compression.ZipFile]::Open($path, "Update")
+  try {
+    $entry = $zip.GetEntry("word/document.xml")
+    $xml = New-Object System.Xml.XmlDocument
+    $xml.PreserveWhitespace = $true
+    $stream = $entry.Open(); $xml.Load($stream); $stream.Close()
+    $w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    $ns = New-Object System.Xml.XmlNamespaceManager $xml.NameTable
+    $ns.AddNamespace("w", $w)
+    $tables = $xml.SelectNodes("//w:tbl", $ns)
+    foreach ($index in $widths.Keys) {
+      $table = $tables.Item($index)
+      $own = $table.SelectSingleNode("w:tblPr/w:tblW", $ns)
+      $own.SetAttribute("w", $w, "0") | Out-Null; $own.SetAttribute("type", $w, "auto") | Out-Null
+      $fixed = $table.SelectSingleNode("w:tblPr/w:tblLayout", $ns)
+      if ($fixed) { $fixed.ParentNode.RemoveChild($fixed) | Out-Null }
+      $columns = $table.SelectNodes("w:tblGrid/w:gridCol", $ns)
+      for ($c = 0; $c -lt $columns.Count; $c++) { $columns.Item($c).SetAttribute("w", $w, [string]$widths[$index][$c]) | Out-Null }
+      foreach ($row in $table.SelectNodes("w:tr", $ns)) {
+        $cells = $row.SelectNodes("w:tc/w:tcPr/w:tcW", $ns)
+        for ($c = 0; $c -lt $cells.Count; $c++) {
+          $cells.Item($c).SetAttribute("w", $w, [string]$widths[$index][$c]) | Out-Null
+          $cells.Item($c).SetAttribute("type", $w, "dxa") | Out-Null
+        }
+      }
+    }
+    $entry.Delete()
+    $stream = $zip.CreateEntry("word/document.xml").Open()
+    $xml.Save($stream); $stream.Close()
+  } finally { $zip.Dispose() }
 }
 
 # A small PNG "logo" and "chart" for the documents that need images (drawn with .NET).
@@ -1200,6 +1238,80 @@ try {
   Add-SmartArt "cycle2" @("Read", "Write", "Review", "Publish", "Learn") 150 ""
   Add-SmartArt "vList2" @("Charts", "Drawn from their cached values", "SmartArt", "Drawn from its cached shapes") 110 ""
   Save-Doc $doc "14-charts-smartart.docx"
+  }
+
+  # ---------------------------------------------------------------------------------------
+  # 15: Wide tables (Phase 47, issue #447): tables with more columns, or wider ones, than the
+  # page has room for. Word saves an autofit table at the widths it fitted it to; the tables
+  # whose widths "another program" wrote (columns wider than the page) are put back to those
+  # after Word saved the file (Set-WideGrid): Word fits them again each time it opens it.
+  if (Want "15") {
+  $doc = New-Doc
+  $doc.Styles.Item($S_NORMAL).Font.Name = "Arial"
+  $doc.Styles.Item($S_NORMAL).Font.Size = 9
+  $doc.Styles.Item($S_NORMAL).ParagraphFormat.SpaceAfter = 0
+  $doc.Styles.Item($S_NORMAL).ParagraphFormat.LineSpacingRule = 0
+  # A table of $rows (arrays of texts) after the caption, its borders single 1/2 pt lines.
+  function Add-Wide([string]$caption, $rows) {
+    Add-Para $doc "" | Out-Null
+    Add-Para $doc $caption | Out-Null
+    Add-Para $doc (($rows | ForEach-Object { $_ -join "`t" }) -join "`r") | Out-Null
+    $last = $doc.Paragraphs.Count
+    $range = $doc.Range($doc.Paragraphs.Item($last - $rows.Count + 1).Range.Start, $doc.Content.End)
+    $table = $range.ConvertToTable(1, $rows.Count, $rows[0].Count)
+    $table.Borders.Enable = $true
+    $table.Rows.Item(1).Range.Font.Bold = $true
+    $doc.Content.InsertParagraphAfter()
+    return $table
+  }
+  # A header row and $count rows of figures: a label, then one figure a column.
+  function Figures([int]$columns, [int]$count, [double]$step) {
+    $invariant = [Globalization.CultureInfo]::InvariantCulture
+    $rows = @(, (@("Site") + @(1..($columns - 1) | ForEach-Object { "M$_" })))
+    for ($r = 1; $r -le $count; $r++) {
+      $rows += , (@("North $r") + @(1..($columns - 1) | ForEach-Object { ($step * $r + $_ * 7.25).ToString("N2", $invariant) }))
+    }
+    return , $rows
+  }
+  $note = "Delivered by the site team within thirty days of the order date"
+  $short = @("Item", $note, "12,345.00", $note, "9")
+  Add-Para $doc "Wide tables" $S_TITLE | Out-Null
+  $t = Add-Wide "1. Figures in 20 columns, autofit, as Word saves them." (Figures 20 2 1234.5)
+  $t.AllowAutoFit = $true
+  $t = Add-Wide "2. The same figures, their columns saved wider than the page by another program." (Figures 20 2 1234.5)
+  $t.AllowAutoFit = $true
+  $t = Add-Wide "3. Text and figures in columns saved wider than the page: the text wraps." @($short, $short)
+  $t.AllowAutoFit = $true
+  $t = Add-Wide "4. Fixed columns, wider than the page." (Figures 14 1 1234.5)
+  $t.AllowAutoFit = $false
+  foreach ($column in $t.Columns) { $column.Width = 45 }
+  $t = Add-Wide "5. Preferred widths in percent: the table 100 %, its columns 10, 30, 15, 35 and 10 %." @($short, $short)
+  $t.AllowAutoFit = $true
+  $t.PreferredWidthType = 2; $t.PreferredWidth = 100
+  $shares = @(10, 30, 15, 35, 10)
+  for ($c = 1; $c -le 5; $c++) { $t.Columns.Item($c).PreferredWidthType = 2; $t.Columns.Item($c).PreferredWidth = $shares[$c - 1] }
+  $t = Add-Wide "6. A preferred width of its own wider than the page, autofit." (Figures 12 1 1234.5)
+  $t.AllowAutoFit = $true
+  $t.PreferredWidthType = 3; $t.PreferredWidth = 600
+  # Nested: the second cell's text made a table of 12 columns.
+  $t = Add-Wide "7. Figures in 12 columns, nested in a cell." @(, @("Nested", "here"))
+  $t.AllowAutoFit = $true
+  $cell = $t.Cell(1, 2).Range
+  $inner = Figures 12 1 1234.5
+  $cell.Text = "Figures:" + [char]13 + (($inner | ForEach-Object { $_ -join "`t" }) -join [string][char]13)
+  $cell = $t.Cell(1, 2).Range
+  $figures = $doc.Range($cell.Paragraphs.Item(2).Range.Start, $cell.Paragraphs.Item(3).Range.End - 1)
+  $nested = $figures.ConvertToTable(1, 2, 12)
+  $nested.Borders.Enable = $true
+  $nested.AllowAutoFit = $true
+  Add-Para $doc "End of the tables." | Out-Null
+  Save-Doc $doc "15-wide-tables.docx"
+  # Tables 2, 3 and the one nested in 7, as a program that fits nothing writes them.
+  Set-WideGrid ([string](Join-Path $out "15-wide-tables.docx")) @{
+    1 = @(1..20 | ForEach-Object { 800 })
+    2 = @(500, 6000, 2000, 5000, 500)
+    7 = @(1..12 | ForEach-Object { 800 })
+  }
   }
 }
 finally {

@@ -26,6 +26,7 @@ not exist.
 | `12-shapes-poster.docx`               | Phase 34: Word's shapes (DrawingML with the VML copy), in front of the text fixed on the page: 32 presets in a grid (rectangles, basic shapes, block arrows, stars, callouts), an adjusted rounded rectangle, a flipped triangle, a two-color gradient, a dashed oval without fill, a rounded rectangle holding text, lines with arrow ends, a freeform (custom geometry), a hexagon wrapped square beside the text, a line in the header |
 | `13-equations.docx`                   | Phase 35: Word's equations (OMML), typed in its linear format and built up by Word: ten display equations (the quadratic formula, a sum, an integral, a limit, a matrix, cases, a binomial, a cube root, functions, scripts) and one inline in a sentence                                                                                                                                                                                 |
 | `14-charts-smartart.docx`             | Phase 40: Word's charts (each from its sample data in an embedded workbook): clustered column with alt text, clustered bar, line with markers, pie with data labels, stacked area over dates, scatter, doughnut, radar (drawn by Foli as a placeholder), a stacked column floating wrapped square; Word's SmartArt with its cached drawing: Basic Process, Hierarchy, Basic Cycle, Vertical Bullet List                                   |
+| `15-wide-tables.docx` | Phase 47: tables wider than the page: 20 columns of figures, autofit, as Word saves them and with the column widths of a program that fits nothing (written into the file after Word saved it); text and figures in columns wider than the page; fixed columns wider than the page; the table and its columns in percent; a preferred width wider than the page; 12 columns nested in a cell |
 
 Page fields in headers and footers (`PAGE`, `NUMPAGES`) keep the result Word cached when it
 last updated them ("Page 1 of 1" in a 2-page document): Word computes them per page when it
@@ -81,6 +82,7 @@ One `<name>.json` per document:
 | `revisionsAccepted` | Tracked changes in the document. They are accepted in memory before measuring: the numbers below describe the final text, whatever markup view Word is set to                                                                                                                                                                                                                                                                                                                |
 | `pages`             | Word's page count                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `paragraphs`        | One per `w:p` of the main text, in order, table cells included: `text`, `page` and `line` where it starts, `endPage`, `listString` (the number Word shows: "1.1", "(a)"), `inTable`                                                                                                                                                                                                                                                                                          |
+| `tables` | Each table of the main text, a nested one after the one it is in (Phase 47; only in the references made since: 15): `page`, `nesting` (1: not nested), `autofit`, `left` (from the page's edge) and `columns` (each column's width as Word laid it out, null with merged cells), in points, and `rows`: the first two rows' cells, each line of a cell's text on its own line (null for a cell holding a table) |
 | `pictures`          | Each picture of the main text (inline ones first, then floating ones; headers' and footers' are left out): `page`, `left`/`top` (an inline one from the page's corner; a floating one from what it is `horizontalTo`/`verticalTo`, Word's WdRelative…Position; null when aligned, the alignment then in `horizontalAlign`/`verticalAlign`), `width`, `height` (points), `alt`, `wrap` (a floating one's WdWrapType), `paragraph` (a floating one's anchor, numbered from 1)  |
 | `shapes`            | Each shape of the main text (Phase 34: AutoShapes, lines, freeforms), placed as `pictures`, with `type`, `autoShapeType` (MsoAutoShapeType), `rotation` (degrees), `flipH`, `flipV`, `fill` (RRGGBB or null), `line` (`color`, `weight` in points, `dash` MsoLineDashStyle, or null), `adjust` (its first adjustment), `text`                                                                                                                                                |
 | `evenAndOddHeaders` | Whether even pages have their own headers and footers                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -100,6 +102,35 @@ script checks any `.docx`, such as Foli's exports later. It exits 1 when a docum
 could not be measured, keeping that document's earlier JSON. Regenerate the committed data when
 the corpus changes or Word updates (the `word` field), and delete the JSON of a document removed
 from the corpus.
+
+### Wide tables (Phase 47)
+
+How Word 16.0 lays out a table wider than its page, measured on 2026-12-19 on
+`15-wide-tables.docx` (its reference, and its PDF, `reference/word/15-wide-tables.pdf`) and on
+some 100 tables made for it, one property changed at a time:
+
+- **Autofit tables are laid out anew each time Word opens them**, whatever widths the file holds:
+  the grid is not read. The room is the text's width (less the table's indent, more for a
+  negative one, and less half of its two outer borders), the cell's for a nested table. A table
+  of no width of its own, or of one that fits, never goes past it, with one exception: cell
+  margins are never narrowed, so a table whose margins alone are wider does (from 44 columns on
+  a Letter page).
+- **When the widest words of the columns do not fit together**, each column keeps its margins and
+  its content shrinks by the same share (the room left by the margins, over the sum of the
+  columns' widest words); words and figures then break at their cell's edge, at any character
+  (`1,2` `41.` `75`). The widths the cells ask for do not count.
+- **Else every column is as wide as its widest word at least**, and the rest is shared: columns
+  asking for a percentage get it first, then those asking for a length, then the others, towards
+  their text on one line; within a kind, by how much each is short. Percentages past 100 in all
+  give the later columns nothing.
+- **A preferred width of the table's own wider than the text is kept**, in points or in percent:
+  the table runs past the margin, off the page, and grows further for its words. So does a width
+  a twip over the text's width.
+- **Fixed tables keep their columns**, past the margin and off the page; a fixed table with a
+  width of its own has its columns scaled to it. A table in a fixed table's cell is not held to
+  the cell.
+- A document in Word 2010's layout (compatibility mode 14 or less) lets cell margins hang out of
+  the text on both sides: the room is wider by them.
 
 ## Word's table styles (`reference/word/table-styles/`)
 
