@@ -18,6 +18,7 @@ import {
   tableLayout,
   VERTICAL_ATTR,
 } from "./blocks.js";
+import { FIT_ATTR, fitAttr } from "./fit.js";
 
 /**
  * A block the view renders: its node, the position before it, and the cell format it is in.
@@ -72,6 +73,8 @@ export interface Frame {
   /** The units inside it, nested tables' included: `[first, end)`. */
   readonly first: number;
   readonly end: number;
+  /** What fitting it to the page needs (`FIT_ATTR`). */
+  readonly fit: string;
   /** The page's text height (px): how long a vertical cell's text may be (`cellBox`). */
   readonly textHeight: number;
 }
@@ -167,11 +170,25 @@ function frameOf(
   // Word repeats header rows only while some body row follows them.
   if (headers === rows.length) headers = 0;
   const indent = format.indent?.type === "dxa" ? format.indent.value : 0;
+  const grid = (attrs.grid as number[] | undefined) ?? [];
   return {
     node: table,
     pos,
     rows,
-    grid: (attrs.grid as number[] | undefined) ?? [],
+    grid,
+    fit: fitAttr(
+      grid,
+      format,
+      rows.map((row) =>
+        row.cells.map(({ node, column, span, format: { margins, borders } }) => ({
+          column,
+          span,
+          width: node.attrs.width,
+          margins,
+          borders,
+        })),
+      ),
+    ),
     headers,
     css: {
       marginLeft: `${indent * PX_PER_TWIP}px`,
@@ -197,6 +214,10 @@ export const FRAME_ATTR = "data-foli-frame";
  */
 export const REPEATED_ATTR = "data-foli-repeated";
 
+const tableNodes = new WeakMap<Element, ModelNode>();
+/** The table a `<table>` of the view draws. @internal */
+export const tableNode = (table: Element) => tableNodes.get(table);
+
 /**
  * The wrapper and table for `rows` of `frame` (indexes, in order), with `headers` (indexes of
  * header rows drawn again above them, not editable). `content(row, cell)` gives what a cell
@@ -210,7 +231,7 @@ export function frameElement(
   headers: readonly number[],
   content: (row: number, cell: number) => readonly Node[],
   doc: Document,
-  /** An autofit table's columns as the whole table drew them (twips): its parts keep them. */
+  /** The columns as the whole table was drawn (twips; autofit, or fitted): its parts keep them. */
   columns?: readonly number[],
 ): HTMLElement {
   const wrapper = doc.createElement("div");
@@ -218,10 +239,12 @@ export function frameElement(
   wrapper.style.display = "flow-root";
   const table = doc.createElement("table");
   table.setAttribute(FRAME_ATTR, "");
+  table.setAttribute(FIT_ATTR, frame.fit);
+  tableNodes.set(table, frame.node);
   const { style } = table;
   style.borderCollapse = "collapse";
   const measured = columns?.length === frame.grid.length ? columns : undefined;
-  // A part of a measured autofit table: fixed at the columns the whole table drew.
+  // A part of a measured table: fixed at the columns the whole table drew.
   style.tableLayout = measured ? "fixed" : tableLayout(frame.node.attrs.layout);
   const grid = measured ?? frame.grid;
   const total = grid.reduce((a, b) => a + b, 0);

@@ -25,6 +25,7 @@ import {
   SYMBOL_BULLETS,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
+import { FIT_ATTR, type FitCell, fitAttr } from "./fit.js";
 import { effectMargins, GRAPHIC_ATTR, graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { shapeSvg, shapeTextRect } from "./shapes.js";
@@ -1940,7 +1941,7 @@ export function opaqueBlock(
  * one (Word's default) keeps the widths Word saved as long as its content fits or wraps, and
  * widens a column for what cannot break (a long word, a picture), taking from the others, as
  * Word does: the browsers' automatic layout with the grid as the columns' widths and the table's
- * width kept. The editor draws a split table's parts at the columns its whole table drew
+ * width kept. A table that comes out wider than the page is fitted to it (`fitTables`). The editor draws a split table's parts at the columns its whole table drew
  * (`drawnColumns`), so every page has the same; read-only pages clip one whole table.
  * @internal
  */
@@ -2315,6 +2316,7 @@ function modelTable(
   table.style.borderCollapse = "collapse";
   table.style.tableLayout = tableLayout(attrs.layout);
   const grid = (attrs.grid as number[] | undefined) ?? [];
+  const fit: FitCell[][] = [];
   const total = grid.reduce((a, b) => a + b, 0);
   if (total) table.style.width = `${total * PX_PER_TWIP}px`;
   const colgroup = doc.createElement("colgroup");
@@ -2343,6 +2345,9 @@ function modelTable(
     if (rowAttrs.header) row.dataset.foliHeader = "";
     if (rowAttrs.cantSplit) row.dataset.foliCantSplit = "";
     const cells = rowNode.content ?? [];
+    let column = (rowAttrs.gridBefore as number | undefined) ?? 0;
+    const fitRow: FitCell[] = [];
+    fit.push(fitRow);
     cells.forEach((cellNode, c) => {
       const cellAttrs = (cellNode.attrs ?? {}) as Record<string, unknown>;
       const format = resolver.cell(attrs, rowAttrs, cellAttrs, {
@@ -2354,6 +2359,9 @@ function modelTable(
       const cell = doc.createElement("td");
       const span = cellAttrs.gridSpan as number | undefined;
       if (span && span > 1) cell.colSpan = span;
+      const { margins, borders } = format;
+      fitRow.push({ column, span: span ?? 1, width: cellAttrs.width, margins, borders });
+      column += span ?? 1;
       if (format.shading) cell.style.backgroundColor = `#${format.shading}`;
       const m = format.margins;
       cell.style.padding = `${m.top * PX_PER_TWIP}px ${m.right * PX_PER_TWIP}px ${m.bottom * PX_PER_TWIP}px ${m.left * PX_PER_TWIP}px`;
@@ -2445,6 +2453,7 @@ function modelTable(
     body.append(row);
   });
   table.append(body);
+  table.setAttribute(FIT_ATTR, fitAttr(grid, resolver.table(attrs), fit));
   return table;
 }
 

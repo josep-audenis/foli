@@ -220,6 +220,7 @@ import {
   type WordInfo,
   WordRenderer,
 } from "./word/edit.js";
+import { fitTables, fittedColumns } from "./word/fit.js";
 import { GRAPHIC_ATTR } from "./word/graphics.js";
 import { adjustAt, adjustHandles } from "./word/handles.js";
 import { FormattingMarks, MARK_TEXT, type MarkGlyph } from "./word/marks.js";
@@ -237,6 +238,7 @@ import {
   type Frame,
   frameElement,
   REPEATED_ATTR,
+  tableNode,
   type Unit,
 } from "./word/table.js";
 import { layoutTabs, TAB_ATTR } from "./word/tabs.js";
@@ -281,7 +283,7 @@ export interface TableMeasure {
    * An autofit table's columns as the whole table drew them, in twips (19.4): its parts on the
    * pages are drawn at these, so they lay out as measured; undefined for a fixed table.
    */
-  columns?: number[] | undefined;
+  columns?: readonly number[] | undefined;
 }
 
 /** Word's paragraph spacing for a schema v3 document (`flow`'s `word` spacing). */
@@ -814,6 +816,8 @@ export class EditorView {
    */
   private measures = new WeakMap<ModelNode, Measure>();
   private readonly stale = new Set<ModelNode>();
+  /** Nested tables' columns (twips) where they were fitted to their cell (`fitTables`). */
+  private readonly fitted = new WeakMap<ModelNode, readonly number[]>();
   /**
    * Set when a block resized without an edit: the CSS or a font changed, and may have rewrapped
    * other blocks without changing their height. The next render drops every cached line list
@@ -1624,8 +1628,21 @@ export class EditorView {
     this.applyPrintStyles(layout);
     const doc_ = this.host.ownerDocument;
     const frames = new Map<ModelNode, FrameState>();
+    /** Nested tables of a table measured again: drawn at their own widths first. */
+    const forget = (frame: Frame) => {
+      for (const { cells } of frame.rows)
+        for (const { items } of cells)
+          for (const { frame: nested } of items as { frame?: Frame }[])
+            if (nested) {
+              this.fitted.delete(nested.node);
+              forget(nested);
+            }
+    };
+    /** The tables drawn whole, to fit to their page. */
+    const wholes: HTMLElement[] = [];
     /** A table drawn whole, on one page: what is measured. */
     const whole = (frame: Frame): FrameState => {
+      forget(frame);
       const rows = frame.rows.map((_, r) => r);
       const wrapper = frameElement(
         frame,
@@ -1634,6 +1651,7 @@ export class EditorView {
         (r, c) => this.cellContent(frame, r, c, blocks, () => true),
         doc_,
       );
+      wholes.push(wrapper);
       return { wrappers: [wrapper], pages: [0], key: "" };
     };
     // Before the flow, each item where it was (a new one joins the page of the item before it);
@@ -1685,6 +1703,17 @@ export class EditorView {
         scale ??= this.scale();
         return scale;
       };
+      // Tables wider than the page, and those in text boxes, fitted to it as Word fits them
+      // (47.2), before anything is measured.
+      const fitted = fitTables(
+        [...wholes, ...tabbed.flatMap((desc) => desc.fragments)],
+        layoutPx(),
+      );
+      for (const table of fitted) {
+        const node = tableNode(table);
+        if (node) this.fitted.set(node, fittedColumns(table) as readonly number[]);
+      }
+      layoutTabs(fitted, tabStop);
       // A header or footer of another height moves every page's text: no flow is reused.
       if (regions && this.regionsChanged(regions, spans)) this.flowed = null;
       if (dropLines)
@@ -3931,6 +3960,7 @@ export class EditorView {
             [],
             (rr, cc) => this.cellContent(nested, rr, cc, blocks, () => true),
             this.host.ownerDocument,
+            this.fitted.get(nested.node),
           ),
         );
         continue;
@@ -7683,7 +7713,8 @@ function measureTable(
       rows,
       tops,
       columns:
-        frame.node.attrs.layout === "fixed" ? undefined : drawnColumns(frame, wrapper, scale),
+        fittedColumns(wrapper.querySelector(":scope > table")) ??
+        (frame.node.attrs.layout === "fixed" ? undefined : drawnColumns(frame, wrapper, scale)),
     },
   };
 }

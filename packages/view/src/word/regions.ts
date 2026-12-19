@@ -26,6 +26,7 @@ import {
   type WordBlock,
 } from "./blocks.js";
 import { watermarksIn } from "./decoration.js";
+import { FIT_ATTR, fitTables } from "./fit.js";
 import { layoutTabs, TAB_ATTR } from "./tabs.js";
 
 /** Each story's watermarks, read once per story object. */
@@ -402,9 +403,12 @@ export class PageRegions {
         if (!content) {
           content = filledCopy(entry.template, texts);
           // Tabs to their stops (42.4): a page number at a right tab is right-aligned.
-          if (content.querySelector(`[${TAB_ATTR}]`))
+          // Its tables to the page (47.2).
+          if (content.querySelector(`[${TAB_ATTR}], [${FIT_ATTR}]`))
             this.layout(content, edges.width, () => {
-              layoutTabs([content as HTMLElement], this.document?.settings?.defaultTabStop ?? 720);
+              const tabStop = this.document?.settings?.defaultTabStop ?? 720;
+              layoutTabs([content as HTMLElement], tabStop);
+              layoutTabs(fitTables([content as HTMLElement], this.options.scale?.() ?? 1), tabStop);
             });
         }
         return content;

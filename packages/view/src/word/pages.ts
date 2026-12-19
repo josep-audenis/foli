@@ -49,6 +49,7 @@ import {
   pageColor,
   watermarkElement,
 } from "./decoration.js";
+import { fitTables } from "./fit.js";
 import { lineBottoms, type NoteGroup, PageNotes } from "./notes.js";
 import { PageRegions } from "./regions.js";
 import { withOwnIds } from "./shapes.js";
@@ -345,10 +346,11 @@ export function renderDocument(
   }
   if (current.length || !sections.length) close(document.section);
   // Tabs to their stops before anything is measured (42.4).
-  layoutTabs(
-    sections.map((section) => section.column),
-    document.settings?.defaultTabStop ?? 720,
-  );
+  const tabStop = document.settings?.defaultTabStop ?? 720;
+  const drawn = sections.map((section) => section.column);
+  layoutTabs(drawn, tabStop);
+  // Tables wider than the page, fitted to it as Word fits them (47.2): their tabs again.
+  layoutTabs(fitTables(drawn), tabStop);
   notes.setDocument(document, setups, resolver, references);
   sections.forEach((section, i) => {
     const next = sections[i + 1];
