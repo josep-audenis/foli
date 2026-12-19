@@ -1,0 +1,2008 @@
+{
+    "document":  "15-wide-tables.docx",
+    "word":  "16.0.20625",
+    "opened":  true,
+    "error":  null,
+    "revisions":  [
+
+                  ],
+    "comments":  [
+
+                 ],
+    "accepted":  [
+                     {
+                         "text":  "Wide tables",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "1. Figures in 20 columns, autofit, as Word saves them.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M12",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M13",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M14",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M15",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M16",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M17",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M18",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M19",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,321.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,328.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,336.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,343.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,350.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,357.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,365.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,372.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,476.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,483.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,490.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,498.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,505.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,512.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,519.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,527.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,534.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,541.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,548.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,556.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,563.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,570.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,577.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,585.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,592.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,599.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,606.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "2. The same figures, their columns saved wider than the page by another program.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M12",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M13",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M14",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M15",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M16",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M17",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M18",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M19",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,321.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,328.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,336.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,343.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,350.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,357.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,365.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,372.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,476.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,483.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,490.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,498.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,505.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,512.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,519.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,527.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,534.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,541.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,548.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,556.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,563.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,570.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,577.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,585.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,592.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,599.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,606.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "3. Text and figures in columns saved wider than the page: the text wraps.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "4. Fixed columns, wider than the page.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M12",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M13",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,321.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,328.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "5. Preferred widths in percent: the table 100 %, its columns 10, 30, 15, 35 and 10 %.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "6. A preferred width of its own wider than the page, autofit.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "7. Figures in 12 columns, nested in a cell.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Nested",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Figures:",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "End of the tables.",
+                         "inTable":  false
+                     }
+                 ],
+    "rejected":  [
+                     {
+                         "text":  "Wide tables",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "1. Figures in 20 columns, autofit, as Word saves them.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M12",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M13",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M14",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M15",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M16",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M17",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M18",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M19",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,321.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,328.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,336.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,343.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,350.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,357.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,365.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,372.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,476.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,483.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,490.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,498.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,505.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,512.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,519.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,527.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,534.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,541.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,548.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,556.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,563.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,570.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,577.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,585.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,592.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,599.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,606.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "2. The same figures, their columns saved wider than the page by another program.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M12",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M13",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M14",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M15",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M16",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M17",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M18",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M19",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,321.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,328.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,336.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,343.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,350.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,357.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,365.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,372.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,476.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,483.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,490.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,498.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,505.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,512.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,519.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,527.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,534.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,541.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,548.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,556.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,563.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,570.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,577.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,585.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,592.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,599.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "2,606.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "3. Text and figures in columns saved wider than the page: the text wraps.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "4. Fixed columns, wider than the page.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M12",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M13",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,321.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,328.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "5. Preferred widths in percent: the table 100 %, its columns 10, 30, 15, 35 and 10 %.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Item",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "12,345.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Delivered by the site team within thirty days of the order date",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "6. A preferred width of its own wider than the page, autofit.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "7. Figures in 12 columns, nested in a cell.",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "Nested",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Figures:",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "Site",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M2",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M3",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M4",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M5",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M6",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M7",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M8",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M9",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M10",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "M11",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "North 1",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,241.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,249.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,256.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,263.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,270.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,278.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,285.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,292.50",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,299.75",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,307.00",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "1,314.25",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  true
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "",
+                         "inTable":  false
+                     },
+                     {
+                         "text":  "End of the tables.",
+                         "inTable":  false
+                     }
+                 ]
+}
