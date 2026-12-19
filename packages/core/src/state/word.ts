@@ -952,6 +952,7 @@ export function wordPlugin(envelope: WordEnvelope, context?: WordContext): Plugi
         let storiesJSON = value.envelope.stories;
         let trees: Map<string, Story> | undefined;
         let json: Record<string, StoryJSON> | undefined;
+        const changedStories = new Set<string>();
         for (const step of tr.steps) {
           let after: Story | null;
           if (step instanceof StoryStep) after = step.after;
@@ -971,11 +972,16 @@ export function wordPlugin(envelope: WordEnvelope, context?: WordContext): Plugi
           }
           if (after) {
             trees.set(step.id, after);
-            json[step.id] = storyJSON(after);
+            changedStories.add(step.id);
           } else {
             trees.delete(step.id);
             delete json[step.id];
           }
+        }
+        // Written once each, as the steps leave them: not at every edit of a long story.
+        for (const id of changedStories) {
+          const story = trees?.get(id);
+          if (json && story) json[id] = storyJSON(story);
         }
         if (
           changed === value.envelope &&

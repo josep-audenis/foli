@@ -1,4 +1,4 @@
-import { createDocument } from "@folijs/core";
+import { createDocument, createEditor } from "@folijs/core";
 import { EnvelopeStep } from "@folijs/core/internal";
 import { describe, expect, it } from "vitest";
 import { createAuthority } from "./index.js";
@@ -38,4 +38,28 @@ describe("what a hostile client's small message costs the authority", () => {
     },
     60_000,
   );
+
+  it("500 edits of a header of 20 000 paragraphs", () => {
+    const blank = createDocument();
+    const paragraphs = Array.from({ length: 20_000 }, () => ({ type: "paragraph" }));
+    const authority = createAuthority({
+      document: {
+        ...blank,
+        section: { ...blank.section, headers: { default: "h" } },
+        stories: { h: { kind: "header", content: { type: "doc", content: paragraphs } } },
+      },
+    });
+    const insert = createEditor({ document: blank }).state.tr.insertText("x", 1).steps[0]?.toJSON();
+    const step = { stepType: "storyEdit", id: "h", steps: [insert] };
+    const start = performance.now();
+    const answer = authority.receive({
+      version: 0,
+      clientID: 1,
+      steps: Array.from({ length: 500 }, () => step),
+    });
+    expect(performance.now() - start).toBeLessThan(MOST_MS);
+    expect(answer).toMatchObject({ ok: true });
+    const header = authority.snapshot().document.stories?.h?.content.content;
+    expect(header?.[0]?.content?.[0]?.text).toBe("x".repeat(500));
+  }, 60_000);
 });
