@@ -1163,7 +1163,11 @@ A central authority orders every step; clients rebase. The loop:
 2. The app sends them; `@folijs/collab`'s authority (`createAuthority`) refuses a stale version,
    reads each step as untrusted JSON (`Step.fromJSON`), asks the app's `authorize`, and applies
    them to its own headless editor as a `remote` transaction (the word plugin's filter refuses
-   an envelope or story step whose `before` or tree no longer holds). Accepted: the version
+   an envelope or story step whose `before` or tree no longer holds). A picture's image is a
+   resource of the envelope: its `EnvelopeStep` carries it (its `url` or `data:` URL, checked as
+   `parseDocument` checks one) to the authority and the others with the picture's own step, and a
+   step that takes the images over `limits.imageSize` or `imagesSize` is refused (46.3); who
+   joins gets them in the snapshot. Accepted: the version
    moves on and the steps are broadcast with their authors' client ids; the log is compacted to
    a snapshot past `limits.log` steps or `limits.logSize` characters.
 3. Each client applies broadcasts in version order with `receiveTransaction`: its own steps at

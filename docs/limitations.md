@@ -646,6 +646,11 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   (`authorize`). `createHub` and `connect` speak the protocol over any transport; the app still
   carries the text, and rate-limits `catchup` when clients may be hostile (each answers with steps
   or a whole snapshot).
+- A picture's image travels in its step only as the resource has it: a `data:` URL or a web URL
+  reaches everyone, an image in a `.docx` package or behind a `blob:` URL is seen only where it
+  was opened (`embedImages` or `uploadImages` before the session starts). A step over the
+  authority's `limits` (a message's size, an image's, all of them) is refused for good, which
+  stops that client's sending: with large pictures, have `upload` return a web URL.
 - A host in a browser holds the authority: when the host leaves, the session ends. Moving the
   authority to another browser (which needs the document as last confirmed, without the leaving
   host's pending steps) is not done.

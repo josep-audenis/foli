@@ -181,7 +181,10 @@ export type CatchUp<P = unknown> = Broadcast | {
     snapshot: Snapshot<P>;
 };
 export interface AuthorityLimits {
-    /** A message's size, in characters of its JSON. Default 4 000 000. */
+    /**
+     * A message's size, in characters of its JSON, the images it carries as `data:` URLs left out
+     * (they have their own limits). Default 4 000 000.
+     */
     messageSize?: number;
     /** Steps in one message. Default 1000. */
     steps?: number;
@@ -189,6 +192,14 @@ export interface AuthorityLimits {
     log?: number;
     /** The kept steps' size, in characters of their JSON. Default 50 000 000. */
     logSize?: number;
+    /** One image a step adds as a `data:` URL, in bytes. Default 3 000 000 (`embedImages`'s). */
+    imageSize?: number;
+    /**
+     * The images of the document's pictures held as `data:` URLs, in bytes: a step that adds to
+     * them past it is refused. Default 10 000 000 (`embedImages`'s). Images at a `url` weigh
+     * nothing; those of deleted pictures, kept for undo, count only past four times this.
+     */
+    imagesSize?: number;
 }
 export interface AuthorityOptions<P = unknown> {
     /** The document (a snapshot's, or a new one), as `createEditor` reads it. */
