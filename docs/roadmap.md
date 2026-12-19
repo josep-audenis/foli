@@ -6539,7 +6539,7 @@ width; it works without a layout, so it never sees one.
   the last one's. Laid out: `view.wideTables()`, `DocumentPages.wideTables()` and `exportPdf`'s
   `wideTables` give index, page and points. Left in limitations.md: nested tables and stories are
   not looked at, and a table that only its words make too wide is not known to a session.
-- [ ] 47.4 Close: e2e in three engines with 47.1's document (no table past its page's edge
+- [x] 47.4 Close: e2e in three engines with 47.1's document (no table past its page's edge
   where Word keeps it in), the agent's and MCP's tests, docs (limitations.md Tables,
   architecture.md), changesets.
 
@@ -6550,6 +6550,22 @@ width; it works without a layout, so it never sees one.
 - An agent reading the issue's kind of table is told it is too wide, fits it with AutoFit
   Window, and reads it as fitting.
 - `pnpm check` green; nothing in the corpus that fit before moves.
+
+Closed 2026-12-19: 47.1–47.3 merged (#466–#468) and the close, one task at a time, 47.1–47.3 each
+reviewed by a subagent and fixed before merging (47.2's review found a fitted table's column border
+dragged the wrong way and a fixed table with a narrower width of its own not scaled to it; 47.3's
+an indented table still said to be too wide once fitted, Insert Table at a section's end taking
+the wrong section's width, a removed section break's tables not named, and `exportPdf`'s places
+being those after its fields were updated; 47.3's own e2e that `exportPdf` named no table at all).
+Acceptance: `15-wide-tables.docx` draws its tables within 2.5 points of Word's columns in the
+editor and `renderDocument`, in Chromium, Firefox and WebKit, and `exportPdf` gives Word's two
+pages; an agent over MCP reads the 20-column table as wider than the page by 4.8 in, fits it with
+AutoFit Window (untracked, as Word cannot track it) and reads it as fitting; the tables of the
+other fourteen corpus documents are where they were, to 0.1 px. `pnpm check` green. `pnpm bench`
+fails against this machine's baseline (23 metrics, `findAll`, which the phase does not touch,
+among them): on a machine short of memory that day, where the commit before 47.2 measured slower
+still in Node and Chromium. No regression seen, none under that noise ruled out: run it again
+before the release.
 
 **Not in this phase:** a picture of a page for the agent to look at (an MCP tool rendering a page
 needs a browser on the server; worth its own decision if the reported widths are not enough).
