@@ -688,6 +688,9 @@ describe("table properties", () => {
     // The last column's border widens the table.
     editor.run(setColumnWidth(tablePos, 1, 3000));
     expect(editor.state.doc.child(1).attrs.grid).toEqual([3856, 3000]);
+    // Drawn at other widths than its grid's (fitted to its page, 47.2): those are moved.
+    editor.run(setColumnWidth(tablePos, 0, 1200, [1000.4, 900]));
+    expect(editor.state.doc.child(1).attrs.grid).toEqual([1200, 700]);
     valid(editor);
   });
 });

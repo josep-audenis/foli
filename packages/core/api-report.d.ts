@@ -1544,7 +1544,8 @@ export interface RulerGeometry {
     /**
      * The top-level table of the body the caret is in: its position, its left edge and each grid
      * column's right edge with its width in twips, as drawn (`setColumnWidth`). Null outside one,
-     * in a table nested in a cell, and in a header, footer or note.
+     * in a table nested in a cell, and in a header, footer or note. `fitted`: its columns are not
+     * its grid, they were narrowed to the page (give them to `setColumnWidth`).
      */
     table: {
         pos: number;
@@ -1553,6 +1554,7 @@ export interface RulerGeometry {
             right: number;
             width: number;
         }[];
+        fitted?: true;
     } | null;
 }
 /** What opens stories on the pages: the view of the editor's document. */
@@ -3554,8 +3556,11 @@ export declare function columnAt(state: EditorState): {
  * does in Word: the column after it gives or takes the difference (the table keeps its width),
  * neither narrower than 0.1 inch; the last column's border widens or narrows the table. The
  * widths in twips of the cells over those columns follow. Not while tracking.
+ *
+ * `columns`: the widths the columns are drawn at, when that is not the table's grid (a table the
+ * view fitted to its page, 47.2): `width` is one of them moved, and they become the grid.
  */
-export declare function setColumnWidth(pos: number, column: number, width: number): Command;
+export declare function setColumnWidth(pos: number, column: number, width: number, columns?: readonly number[]): Command;
 /** A side's measure (`w:tblCellMar`, `w:tcMar`): twips. */
 type Margins = Partial<Record<"top" | "left" | "bottom" | "right", number>>;
 /**

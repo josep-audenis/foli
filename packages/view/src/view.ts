@@ -220,6 +220,7 @@ import {
   type WordInfo,
   WordRenderer,
 } from "./word/edit.js";
+import { contentColumns, fitTables, fittedColumns } from "./word/fit.js";
 import { GRAPHIC_ATTR } from "./word/graphics.js";
 import { adjustAt, adjustHandles } from "./word/handles.js";
 import { FormattingMarks, MARK_TEXT, type MarkGlyph } from "./word/marks.js";
@@ -237,6 +238,7 @@ import {
   type Frame,
   frameElement,
   REPEATED_ATTR,
+  tableNode,
   type Unit,
 } from "./word/table.js";
 import { layoutTabs, TAB_ATTR } from "./word/tabs.js";
@@ -279,9 +281,10 @@ export interface TableMeasure {
   breaks?: number[];
   /**
    * An autofit table's columns as the whole table drew them, in twips (19.4): its parts on the
-   * pages are drawn at these, so they lay out as measured; undefined for a fixed table.
+   * pages are drawn at these, so they lay out as measured; undefined for a fixed table that
+   * keeps its grid.
    */
-  columns?: number[] | undefined;
+  columns?: readonly number[] | undefined;
 }
 
 /** Word's paragraph spacing for a schema v3 document (`flow`'s `word` spacing). */
@@ -814,6 +817,8 @@ export class EditorView {
    */
   private measures = new WeakMap<ModelNode, Measure>();
   private readonly stale = new Set<ModelNode>();
+  /** The columns (twips) of the tables fitted to their page or cell (`fitTables`). */
+  private readonly fitted = new WeakMap<ModelNode, readonly number[]>();
   /**
    * Set when a block resized without an edit: the CSS or a font changed, and may have rewrapped
    * other blocks without changing their height. The next render drops every cached line list
@@ -1624,8 +1629,18 @@ export class EditorView {
     this.applyPrintStyles(layout);
     const doc_ = this.host.ownerDocument;
     const frames = new Map<ModelNode, FrameState>();
+    /** A table measured again, and those nested in it: drawn at their own widths first. */
+    const forget = (frame: Frame) => {
+      this.fitted.delete(frame.node);
+      for (const { cells } of frame.rows)
+        for (const { items } of cells)
+          for (const { frame: nested } of items as { frame?: Frame }[]) if (nested) forget(nested);
+    };
+    /** The tables drawn whole, to fit to their page. */
+    const wholes: HTMLElement[] = [];
     /** A table drawn whole, on one page: what is measured. */
     const whole = (frame: Frame): FrameState => {
+      forget(frame);
       const rows = frame.rows.map((_, r) => r);
       const wrapper = frameElement(
         frame,
@@ -1634,6 +1649,7 @@ export class EditorView {
         (r, c) => this.cellContent(frame, r, c, blocks, () => true),
         doc_,
       );
+      wholes.push(wrapper);
       return { wrappers: [wrapper], pages: [0], key: "" };
     };
     // Before the flow, each item where it was (a new one joins the page of the item before it);
@@ -1685,6 +1701,17 @@ export class EditorView {
         scale ??= this.scale();
         return scale;
       };
+      // Tables wider than the page, and those in text boxes, fitted to it as Word fits them
+      // (47.2), before anything is measured.
+      const fitted = fitTables(
+        [...wholes, ...tabbed.flatMap((desc) => desc.fragments)],
+        layoutPx(),
+      );
+      for (const table of fitted) {
+        const node = tableNode(table);
+        if (node) this.fitted.set(node, fittedColumns(table) as readonly number[]);
+      }
+      layoutTabs(fitted, tabStop);
       // A header or footer of another height moves every page's text: no flow is reused.
       if (regions && this.regionsChanged(regions, spans)) this.flowed = null;
       if (dropLines)
@@ -3931,6 +3958,7 @@ export class EditorView {
             [],
             (rr, cc) => this.cellContent(nested, rr, cc, blocks, () => true),
             this.host.ownerDocument,
+            this.fitted.get(nested.node),
           ),
         );
         continue;
@@ -5077,18 +5105,14 @@ export class EditorView {
 
   /**
    * The columns of the top-level table at `pos` fitted to their content (42.11, Word's AutoFit
-   * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
-   * table layout with no widths (each column between its widest word and its text unwrapped,
-   * cell margins included, within the text width: Word's algorithm, near enough), then read as
-   * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
-   * breaks them and the table takes the text width. Null when it is not drawn.
+   * Contents), in twips: a copy of it, every part's rows, laid out again without widths
+   * (`contentColumns`). Null when it is not drawn.
    */
   private fitColumns(pos: number): number[] | null {
     const table = this.state.doc.nodeAt(pos);
     const wrappers = (table && this.frames.get(table)?.wrappers) ?? [];
     const first = wrappers[0];
-    const frame = first && this.frameOf.get(first);
-    if (!first || !frame) return null;
+    if (!first) return null;
     const copy = first.cloneNode(true) as HTMLElement;
     const element = copy.querySelector<HTMLElement>(`:scope > table[${FRAME_ATTR}]`);
     const body = element?.querySelector(":scope > tbody");
@@ -5107,24 +5131,12 @@ export class EditorView {
             row.children[i]?.append(...[...td.childNodes].map((n) => n.cloneNode(true)));
           });
       }
-    element.querySelector(":scope > colgroup")?.remove();
-    element.style.width = "";
-    element.style.tableLayout = "auto";
     // Beside the table, at its width, drawn nowhere; the view's own change, not input.
     Object.assign(copy.style, { height: "0", overflow: "hidden", visibility: "hidden" });
     const pending = this.observer.takeRecords();
     first.after(copy);
     try {
-      const box = copy.getBoundingClientRect();
-      const drawn = element.getBoundingClientRect();
-      if (drawn.right > box.right + 1) {
-        // Wider than the text: Word breaks the long words; the table is the text's width.
-        // (Paragraphs set their own `break-word`, which keeps a word whole in the layout.)
-        for (const own of copy.querySelectorAll<HTMLElement>('[style*="overflow-wrap"]'))
-          own.style.overflowWrap = "anywhere";
-        element.style.width = `${(box.right - drawn.left) / this.scale()}px`;
-      }
-      return drawnColumns(frame, copy, this.scale()) ?? null;
+      return contentColumns(element, this.scale());
     } finally {
       copy.remove();
       this.observer.takeRecords();
@@ -5266,7 +5278,14 @@ export class EditorView {
     });
     if (pos < 0) return;
     if (drag.kind === "column")
-      this.run(setColumnWidth(pos, drag.column, drag.width + moved / drag.perTwip));
+      this.run(
+        setColumnWidth(
+          pos,
+          drag.column,
+          drag.width + moved / drag.perTwip,
+          this.fitted.get(drag.table),
+        ),
+      );
     else if (drag.kind === "row") {
       // A row cut across pages: all of its pieces' height, not this page's alone.
       const whole = this.rowHeights(pos)[drag.row] ?? drag.width;
@@ -5279,7 +5298,8 @@ export class EditorView {
       const heights: Record<number, number> = {};
       if (Math.abs(down) >= 2)
         for (const [row, px] of drag.rows) heights[row] = (whole[row] ?? px / drag.perTwip) * scale;
-      const grid = (drag.table.attrs.grid as number[]).reduce((a, b) => a + b, 0);
+      const drawn = this.fitted.get(drag.table) ?? (drag.table.attrs.grid as number[]);
+      const grid = drawn.reduce((a, b) => a + b, 0);
       const width = Math.abs(moved) < 2 ? grid : grid + moved / drag.perTwip;
       this.run(resizeTable(pos, width, heights));
     }
@@ -6433,6 +6453,7 @@ export class EditorView {
           pos,
           left: drawn.rect.left,
           columns: drawn.grid.map((width, i) => ({ right: drawn.edges[i] as number, width })),
+          ...(this.fitted.has(drawn.table) ? { fitted: true as const } : {}),
         };
     }
     return geometry;
@@ -7683,7 +7704,8 @@ function measureTable(
       rows,
       tops,
       columns:
-        frame.node.attrs.layout === "fixed" ? undefined : drawnColumns(frame, wrapper, scale),
+        fittedColumns(wrapper.querySelector(":scope > table")) ??
+        (frame.node.attrs.layout === "fixed" ? undefined : drawnColumns(frame, wrapper, scale)),
     },
   };
 }

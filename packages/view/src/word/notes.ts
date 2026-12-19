@@ -23,6 +23,7 @@ import {
   TEXT_BOX_ATTR,
 } from "./blocks.js";
 import { columnsPx } from "./columns.js";
+import { fitTables } from "./fit.js";
 import { GRAPHIC_ATTR } from "./graphics.js";
 import { REGION_CLASS, REGION_CONTENT_CLASS, type RegionOptions } from "./regions.js";
 import { layoutTabs } from "./tabs.js";
@@ -269,8 +270,10 @@ export class PageNotes {
       style.visibility = "hidden";
       style.width = `${width}px`;
       this.options.measureIn().append(template);
-      layoutTabs([template], this.document?.settings?.defaultTabStop ?? 720);
+      const tabStop = this.document?.settings?.defaultTabStop ?? 720;
       const scale = this.options.scale?.() ?? 1;
+      layoutTabs([template], tabStop);
+      layoutTabs(fitTables([template], scale), tabStop);
       const top = template.getBoundingClientRect().top;
       const lines = blocks.flatMap(({ element }) => {
         const offset = (element.getBoundingClientRect().top - top) / scale;

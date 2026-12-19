@@ -401,7 +401,13 @@ function columnHandles(g: RulerGeometry, tracking: boolean): Handle[] {
       // Column widths do not change while changes are tracked (as the border in the table).
       off: tracking,
       grid: margins.left,
-      set: (width) => setColumnWidth(table.pos, i, width),
+      set: (width) =>
+        setColumnWidth(
+          table.pos,
+          i,
+          width,
+          table.fitted ? table.columns.map((c) => c.width) : undefined,
+        ),
     };
   });
 }

@@ -211,9 +211,15 @@ export interface RulerGeometry {
   /**
    * The top-level table of the body the caret is in: its position, its left edge and each grid
    * column's right edge with its width in twips, as drawn (`setColumnWidth`). Null outside one,
-   * in a table nested in a cell, and in a header, footer or note.
+   * in a table nested in a cell, and in a header, footer or note. `fitted`: its columns are not
+   * its grid, they were narrowed to the page (give them to `setColumnWidth`).
    */
-  table: { pos: number; left: number; columns: { right: number; width: number }[] } | null;
+  table: {
+    pos: number;
+    left: number;
+    columns: { right: number; width: number }[];
+    fitted?: true;
+  } | null;
 }
 
 /** What opens stories on the pages: the view of the editor's document. */

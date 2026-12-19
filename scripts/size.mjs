@@ -286,10 +286,12 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * View and collab raised after Phase 46 (188.1 and 82.1 kB; 189.0 and 83.0 allowed), both at their
  * limit: core's run of envelope steps that copies a record once (a security fix), and in collab
  * the images' limits (46.3).
+ * Pdf's renderer and view raised in 47.2 (137.1 and 189.8 kB; 139.0 and 192.0 allowed): wide tables
+ * fitted as Word fits them.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
-  { name: "@folijs/view", entry: dist("view"), budget: 193_536 },
+  { name: "@folijs/view", entry: dist("view"), budget: 196_608 },
   { name: "@folijs/react", entry: dist("react"), budget: 352_256 },
   { name: "FoliEditor only", entry: appEntry, budget: 344_064 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
@@ -309,7 +311,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 139_264,
+    budget: 142_336,
   },
 ];
 
