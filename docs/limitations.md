@@ -448,6 +448,10 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - A picture whose resource is a web `url` is fetched by the view as soon as it is shown (with
   no referrer) unless the app's `resource` resolver returns `null` for it: for JSON documents
   from untrusted sources, resolve or block such URLs.
+- An imported `.docx`'s images stay in its package until `embedImages` or `uploadImages` (46)
+  keeps them with the document. They keep the pictures Foli models: an image in content kept
+  verbatim (an old VML picture) and a chart's parts need the package, and a
+  document that refers to them cannot be exported without it.
 - A floating picture is laid out with its paragraph; a square or top-and-bottom picture placed
   against the page or its margins vertically is drawn at its paragraph's top, horizontal
   positions count the paragraph's indents, several floating pictures in a paragraph stack

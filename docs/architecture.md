@@ -897,6 +897,14 @@ editable view it sits in a `contenteditable="false"` span, one position like opa
 alt text" and has a dashed outline (`data-foli-no-alt`, not printed). The line takes the
 picture's height and its size is set before the image loads (no reflow on load).
 
+An imported document's images (Phase 46): import names each one's part (`ResourceJSON.part`) and
+copies no bytes, so the document stays small and the package is the only one to have them.
+`embedImages` writes them into the resources as `data:` URLs, within a budget (core's
+`IMAGE_BUDGET`, the authority's too), `uploadImages` as the app's URLs; both leave `part`, so an
+export with the package is byte for byte as before. `pictureBytes` (docx `export/pictures.ts`)
+finds an image's bytes in that order: the package's part (an image of the size import recorded),
+`data`, the app (`ExportOptions.resource`), then `url` fetched, in a browser only.
+
 Selecting, resizing and inserting pictures in the editable view (10.8d): a press on a picture
 selects it (a node selection; a native selection exactly around one reads back as one), its
 span outlined and given eight resize handles (44.1: `[data-foli-resize=nw]`…`[w]` on a

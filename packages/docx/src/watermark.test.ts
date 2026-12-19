@@ -1,7 +1,7 @@
 import { createDocument, type FoliDocument, type NodeJSON } from "@folijs/core";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_NAMESPACES } from "./export/xmlout.js";
-import { exportDocx, importDocx, readPackage } from "./index.js";
+import { embedImages, exportDocx, importDocx, readPackage } from "./index.js";
 import { docx } from "./testing/package.js";
 import { readWatermark, watermarkXml } from "./watermark.js";
 import { parseXml } from "./xml.js";
@@ -148,5 +148,13 @@ describe("watermarks (32.3)", () => {
     const again = runsOf(read)[0]?.attrs?.watermark as Record<string, unknown>;
     expect(again).toMatchObject({ kind: "picture", washout: true, width: 4000, height: 2000 });
     expect(read.resources?.[String(again.picture)]?.contentType).toBe("image/png");
+    // Imported, its image embedded: written again without the package it was read from (46).
+    const imported = await importDocx(bytes);
+    const { document: kept } = embedImages(imported.document, imported.package);
+    const alone = (await importDocx(await exportDocx(kept))).document;
+    const third = runsOf(alone)[0]?.attrs?.watermark as Record<string, unknown>;
+    expect(third).toMatchObject({ kind: "picture", washout: true, width: 4000, height: 2000 });
+    const size = (d: FoliDocument, key: unknown) => d.resources?.[String(key)]?.size;
+    expect(size(alone, third.picture)).toBe(size(read, again.picture));
   });
 });

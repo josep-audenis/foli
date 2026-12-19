@@ -130,6 +130,13 @@ the list without it. Joining someone else's document is a new editor, made from 
 With a server, the same two calls: `createHub(authority)` where the authority lives, each
 connection's messages to `hub.receive`, and `connect` in every page.
 
+An imported `.docx`'s images are in its package, which only who opened it has: keep them with the
+document before `createAuthority`, with `embedImages` or `uploadImages`
+([Images](../getting-started.md#images)). A picture added in the session travels with its step. The
+authority takes images as `data:` URLs up to 3 MB each and 10 MB in all (`limits.imageSize`,
+`imagesSize`), so the transport must carry messages of about 18 MB; with an `upload` that returns
+web URLs the messages stay small.
+
 ## By hand: the server
 
 What `createHub` does, written out: for an app with a protocol of its own.
