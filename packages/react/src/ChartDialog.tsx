@@ -126,12 +126,11 @@ export function ChartDataDialog({
   const columns = grid.series.length;
 
   const cellKey = (row: number, column: number) => `${row}:${column}`;
+  const focusNow = (row: number, column: number) =>
+    root.current?.querySelector<HTMLInputElement>(`[data-cell="${cellKey(row, column)}"]`)?.focus();
+  /** After a row or series changed: its cell is there once React has rendered. */
   const focusCell = (row: number, column: number) =>
-    requestAnimationFrame(() =>
-      root.current
-        ?.querySelector<HTMLInputElement>(`[data-cell="${cellKey(row, column)}"]`)
-        ?.focus(),
-    );
+    requestAnimationFrame(() => focusNow(row, column));
   const textAt = (g: Grid, row: number, column: number) =>
     row < 0
       ? column < 0
@@ -247,7 +246,8 @@ export function ChartDataDialog({
     if (r < -1 || r >= rows || c < -1 || c >= columns || (r < 0 && c < 0)) return;
     event.preventDefault();
     setAt({ row: r, column: c });
-    focusCell(r, c);
+    // At once: the next key, if typed within a frame, belongs to the new cell.
+    focusNow(r, c);
   };
 
   const apply = (event: FormEvent) => {
