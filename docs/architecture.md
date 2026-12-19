@@ -830,10 +830,11 @@ every page are drawn at them; `renderDocument`, notes and headers call it after 
 AutoFit Contents uses the same rule (`contentColumns`).
 
 Told to an agent (47.3): core's `wideTables(state)` compares each of the body's tables' width (its
-own, else its grid, with the indent) with its section's text (`textWidthAt`), from the model
-alone, as a session has no layout; `read` puts it on the table's line (`Block.wider`), so every
+own, else its grid, with the indent) with its section's text (its first column, `sectionColumns`),
+from the model alone, as a session has no layout; `read` puts it on the table's line (`Block.wider`), so every
 answer that shows the table has it. `view.wideTables()`, `DocumentPages.wideTables()` and
-`exportPdf`'s `wideTables` read the tables drawn instead (`pastText`).
+`exportPdf`'s `wideTables` read the tables drawn instead (`pastText`). AutoFit Window and Insert
+Table take the text's width from `textWidthAt`.
 
 Table commands (10.7a, `packages/core/src/state/tablecommands.ts`) act on the table around the
 selection, on the rows and columns of a cell selection's rectangle or the caret's cell:
