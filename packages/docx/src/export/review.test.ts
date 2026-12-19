@@ -20,9 +20,9 @@ describe("a new package", () => {
       // Without its stories: a story read from a part needs no package.
       const { stories: _stories, ...document } = (await load(name)).document;
       const exported = exportDocx(document);
-      // 06 and 13 refer to none (no header, footer, picture or linked content): a new package
+      // 06, 13 and 15 refer to none (no header, footer, picture or linked content): a new package
       // holds them.
-      if (name.startsWith("06-") || name.startsWith("13-"))
+      if (/^(06|13|15)-/.test(name))
         await expect(exported, name).resolves.toBeInstanceOf(Uint8Array);
       else
         await expect(exported, name).rejects.toMatchObject({

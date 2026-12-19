@@ -30,6 +30,9 @@ const MARKERS = new Set([
   "controlEnd",
 ]);
 
+/** What has table properties: the comparison takes the revised document's (limitations.md). */
+const TABLE = /^table(Row|Cell)?$/;
+
 const compare = (a: FoliDocument, b: FoliDocument) =>
   compareDocuments(a, b, { author: "Compare", date: "2026-11-30T12:00:00Z" });
 const resolved = (d: FoliDocument, accept: boolean) => {
@@ -43,10 +46,10 @@ const resolved = (d: FoliDocument, accept: boolean) => {
  * placeholder's run (accepting a control inserted whole makes it again: its style only); with
  * `restored` false, also what rejecting does not bring back (section breaks, the paragraph mark's
  * formatting, markers and block controls, numbering the revised document lacks, the keys of the original's notes and
- * pictures kept under their own), adjacent text merged again.
+ * pictures kept under their own, a table's properties), adjacent text merged again.
  */
 function normal(node: NodeJSON, restored: boolean): NodeJSON {
-  const attrs = { ...node.attrs };
+  const attrs = !restored && TABLE.test(node.type) ? {} : { ...node.attrs };
   delete attrs.attributes;
   delete attrs.ext;
   if (!restored) {
