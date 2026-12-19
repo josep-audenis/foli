@@ -122,6 +122,7 @@ export { FOLI_MIME, htmlToDoc, textToDoc } from "./clipboard.js";
 export type { Decoration, DecorationAttrs, MarkView, NodeView, NodeViewDOM, PluginView, ViewExtension, } from "./extension.js";
 export { EditorView, type EditorViewOptions, keyName, measureImageFile, textWidthEmu, } from "./view.js";
 export { EMU_PER_PX } from "./word/blocks.js";
+export type { WideTable } from "./word/fit.js";
 export { type DocumentPages, type RenderDocumentOptions, type ReviewView, renderDocument, WORD_PAGE_CLASS, } from "./word/pages.js";
 export { SHAPE_GALLERY, type ShapeGalleryGroup, shapePreview } from "./word/shapes.js";
 export { equationElement, LinearFormError, ommlToUnicodeMath, unicodeMathToOmml, } from "./word/unicodemath.js";
@@ -141,6 +142,7 @@ export {};
 
 // view.d.ts
 import { type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
+import { type WideTable } from "./word/fit.js";
 interface DomPoint {
     node: Node;
     offset: number;
@@ -868,6 +870,11 @@ export declare class EditorView {
     private onDragEnd;
     private onDragKey;
     private onDragBlur;
+    /**
+     * The tables of the body drawn past their text's edge, as Word draws them too (a fixed table,
+     * or one whose own width is wider than the page): to tell whoever, or whatever, made them.
+     */
+    wideTables(): WideTable[];
     /** Ends a drag (its guide and listeners gone) and returns it. */
     private endDrag;
     /**
@@ -1207,7 +1214,15 @@ export {};
 export {};
 
 // word/fit.d.ts
-export {};
+/** A table of the body drawn past its text's edge (47.3): as Word draws it, off the page or not. */
+export interface WideTable {
+    /** Its place among the document's top-level nodes. */
+    index: number;
+    /** The page it starts on (0-based). */
+    page: number;
+    /** How far past the text's edge it goes, in points. */
+    by: number;
+}
 
 // word/geometry.d.ts
 /**
@@ -1268,6 +1283,7 @@ export {};
  * v3 in 8.7.
  */
 import { type Extension, type FieldLayout, type FoliDocument, type ResourceJSON, type ReviewView } from "@folijs/core";
+import { type WideTable } from "./fit.js";
 export type { ReviewView } from "./blocks.js";
 /** The class of each page element. */
 export declare const WORD_PAGE_CLASS = "foli-word-page";
@@ -1289,6 +1305,11 @@ export interface DocumentPages {
         page: number;
         text: string;
     }[];
+    /**
+     * The tables of the body drawn past their text's edge, as Word draws them too (a fixed table,
+     * or one whose own width is wider than the page): to tell whoever made them.
+     */
+    wideTables(): WideTable[];
     /**
      * Where body positions are on these pages, for `updateFields` (`PAGE`, `NUMPAGES`, `PAGEREF`,
      * a table of contents' page numbers).

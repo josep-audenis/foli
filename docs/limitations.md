@@ -732,7 +732,8 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   by its widths but not by its longest words is not known, nor are nested tables and those of
   headers, footers, notes and text boxes. In a section with columns of unequal widths the first
   is measured against. Laid out, `view.wideTables()`, `DocumentPages.wideTables()` and
-  `exportPdf`'s `wideTables` give the body's tables drawn past the margin; a session does not see
+  `exportPdf`'s `wideTables` give the body's tables drawn past the margin (the last
+  two draw a table without its indent, so one past the margin only by its indent is not among them); a session does not see
   them by itself.
 - Page setup (43.3): `pageSetup` (`page_setup`) sets a section's margins, orientation, size (a
   named paper or a size), equal columns, start, line numbers and page borders, tracked as one

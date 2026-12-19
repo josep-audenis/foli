@@ -79,6 +79,15 @@ export interface ExportedPdf {
     pages: number;
     /** The fields updated before printing, and those left as they were and why. */
     fields: FieldsReport;
+    /**
+     * The tables printed past their text's edge, perhaps cut off at the page's, as Word prints
+     * them: their place in the content of the document given, the page (0-based) and how far, in points.
+     */
+    wideTables: {
+        index: number;
+        page: number;
+        by: number;
+    }[];
 }
 /** What the page's renderer is given (`renderer.ts`). */
 export interface RenderInput {
@@ -93,6 +102,11 @@ export interface RenderInput {
 export interface Rendered {
     pages: number;
     fields: FieldsReport;
+    wideTables: {
+        index: number;
+        page: number;
+        by: number;
+    }[];
 }
 /**
  * Prints `document` to PDF with `options.page`: laid out on Foli's pages, fields updated from

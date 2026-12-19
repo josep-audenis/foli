@@ -358,7 +358,8 @@ export function renderDocument(
   layoutTabs(fitTables(drawn), tabStop);
   const wide = sections.flatMap(({ blocks }) =>
     blocks.flatMap(({ element, nodes }) => {
-      const by = element.matches(`table[${FIT_ATTR}]`) ? pastText(element) : 0;
+      const table = element.querySelector<HTMLElement>(`:scope > table[${FIT_ATTR}]`);
+      const by = table ? pastText(table) : 0;
       return by ? [{ index: nodes[0] as number, by }] : [];
     }),
   );
