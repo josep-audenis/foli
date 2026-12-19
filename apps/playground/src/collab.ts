@@ -2,14 +2,16 @@
  * Two editors of one document side by side (`/collab.html`, dev server only, 22.11): each has the
  * `collab` plugin, an in-memory authority (`@folijs/collab`) orders their steps, and every message
  * waits a random time up to the delay chosen, so they arrive late and out of order. The same loop
- * an app runs over WebSocket (`examples/collab`).
+ * an app runs over WebSocket (`examples/collab`). A .docx opened starts the session again from it,
+ * its images in the document (46.4): both see them, though only its package had them.
  */
-import { createAuthority } from "@folijs/collab";
+import { type Authority, createAuthority } from "@folijs/collab";
 import {
   collab,
   createDocument,
   createEditor,
   type Editor,
+  type FoliDocument,
   getVersion,
   presenceMessage,
   receivePresence,
@@ -18,13 +20,15 @@ import {
   type StepJSON,
   sendableSteps,
 } from "@folijs/core";
+import { exportDocx } from "@folijs/docx";
 import { EditorView } from "@folijs/view";
+import { openDocx } from "./keep.js";
 
-const document0 = createDocument({
+const SAMPLE = createDocument({
   type: "doc",
   content: [{ type: "paragraph", content: [{ type: "text", text: "Type in both editors." }] }],
 });
-const authority = createAuthority({ document: document0 });
+let authority: Authority;
 const delay = document.getElementById("delay") as HTMLInputElement;
 const later = (f: () => void) => setTimeout(f, Math.random() * Number(delay.value));
 
@@ -36,6 +40,7 @@ interface Broadcast {
 
 const clients: {
   editor: Editor;
+  view: EditorView;
   inbox: (message: Broadcast) => void;
   id: number;
   name: string;
@@ -43,12 +48,13 @@ const clients: {
 }[] = [];
 
 function client(id: number, name: string, color: string, host: HTMLElement): void {
+  const orders = authority;
   const editor = createEditor({
-    document: document0,
+    document: orders.snapshot().document,
     author: name,
     plugins: [collab({ clientID: id })],
   });
-  new EditorView(host, editor);
+  const view = new EditorView(host, editor);
   const early = new Map<number, Broadcast>();
   let inFlight = false;
   const send = () => {
@@ -61,9 +67,10 @@ function client(id: number, name: string, color: string, host: HTMLElement): voi
       steps: sendable.steps.map((s) => s.toJSON()),
     };
     later(() => {
-      const result = authority.receive(JSON.stringify(message));
+      if (orders !== authority) return; // another document opened meanwhile
+      const result = orders.receive(JSON.stringify(message));
       inFlight = false;
-      if (result.ok) for (const c of clients) later(() => c.inbox(result.broadcast));
+      if (result.ok) for (const c of [...clients]) later(() => c.inbox(result.broadcast));
       // Stale: sent again once what was missed is in; any other reason would come again.
       else if (result.reason === "stale") later(send);
     });
@@ -96,8 +103,50 @@ function client(id: number, name: string, color: string, host: HTMLElement): voi
       presence();
     }
   });
-  clients.push({ editor, inbox, id, name, color });
+  clients.push({ editor, view, inbox, id, name, color });
 }
 
-client(1, "Ann", "#c2410c", document.getElementById("ann") as HTMLElement);
-client(2, "Bob", "#1d4ed8", document.getElementById("bob") as HTMLElement);
+/** A new session of `document`, with both editors on it. */
+function start(document: FoliDocument): void {
+  for (const { view } of clients.splice(0)) view.destroy();
+  authority = createAuthority({ document });
+  client(1, "Ann", "#c2410c", window.document.getElementById("ann") as HTMLElement);
+  client(2, "Bob", "#1d4ed8", window.document.getElementById("bob") as HTMLElement);
+}
+start(SAMPLE);
+
+const notice = document.getElementById("images") as HTMLOutputElement;
+async function open(bytes: Uint8Array): Promise<void> {
+  const opened = await openDocx(bytes);
+  start(opened.document);
+  notice.textContent = opened.notice;
+}
+(document.getElementById("file") as HTMLInputElement).addEventListener("change", async (event) => {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  try {
+    await open(new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    alert(`Could not open ${file.name}: ${(error as Error).message}`);
+  }
+});
+
+declare global {
+  interface Window {
+    /** For the e2e tests. */
+    foliCollab: {
+      editors(): Editor[];
+      /** The .docx client `index` would save (base64): it has no package, only the document. */
+      saveDocx(index: number): Promise<string>;
+    };
+  }
+}
+window.foliCollab = {
+  editors: () => clients.map((c) => c.editor),
+  saveDocx: async (index) => {
+    const bytes = await exportDocx((clients[index] as (typeof clients)[0]).editor.getDocument());
+    let text = "";
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    return btoa(text);
+  },
+};

@@ -24,13 +24,7 @@ import {
   setViewLayout,
   viewLayout,
 } from "@folijs/core";
-import {
-  type DocxPackage,
-  exportDocx,
-  importDocx,
-  type PackageImages,
-  packageImages,
-} from "@folijs/docx";
+import { type DocxPackage, exportDocx, type PackageImages, packageImages } from "@folijs/docx";
 import {
   FoliComments,
   FoliContextMenu,
@@ -61,6 +55,7 @@ import "@folijs/react/styles.css";
 import { EditorView } from "@folijs/view";
 import type { ReactNode } from "react";
 import { createRoot as createReactRoot } from "react-dom/client";
+import { keepDocument, keptDocument, openDocx } from "./keep.js";
 
 /** `?locale=de`: every component in one of the shipped languages (39.1). */
 const LOCALES: Record<string, () => Promise<{ default: FoliLocale }>> = {
@@ -385,14 +380,45 @@ function load(document: FoliDocument, from?: DocxPackage, trackChanges = false):
   showOutline();
   original = from;
   showToolbar();
+  imagesNotice.textContent = "";
+  followKept();
 }
+
+/** What was not kept with the document (its images over the budget). */
+const imagesNotice = document.getElementById("images") as HTMLOutputElement;
+
+/** Opens a .docx, its images in the document (46.4): a reload (`?keep`) still shows them. */
+async function open(bytes: Uint8Array): Promise<void> {
+  const opened = await openDocx(bytes);
+  load(opened.document, opened.package, opened.trackRevisions);
+  imagesNotice.textContent = opened.notice;
+}
+
+// `?keep`: the document stays in this browser, as an app saves it, and a reload opens it again.
+const keeping = new URLSearchParams(location.search).has("keep");
+let keepSoon: ReturnType<typeof setTimeout> | undefined;
+function followKept(): void {
+  if (!keeping) return;
+  const save = () => {
+    clearTimeout(keepSoon);
+    keepSoon = setTimeout(() => {
+      keepDocument(editor.getDocument()).catch((error) => console.error(error));
+    }, 300);
+  };
+  save();
+  let { doc } = editor.state;
+  editor.subscribe((state) => {
+    if (state.doc !== doc) save();
+    doc = state.doc;
+  });
+}
+if (keeping) keptDocument().then((kept) => kept && load(kept));
 
 (document.getElementById("file") as HTMLInputElement).addEventListener("change", async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
   try {
-    const imported = await importDocx(new Uint8Array(await file.arrayBuffer()));
-    load(imported.document, imported.package, imported.trackRevisions);
+    await open(new Uint8Array(await file.arrayBuffer()));
   } catch (error) {
     alert(`Could not open ${file.name}: ${(error as Error).message}`);
   }
@@ -487,9 +513,7 @@ window.foliEdit = {
   },
   load: (document, trackChanges) => load(document, undefined, trackChanges),
   loadDocx: async (base64) => {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const imported = await importDocx(bytes);
-    load(imported.document, imported.package, imported.trackRevisions);
+    await open(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
   },
   saveDocx: async () => {
     const bytes = await exportDocx(editor.getDocument(), original);

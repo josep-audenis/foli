@@ -104,12 +104,16 @@ rendering, see [Next.js](#server-rendering-nextjs-and-others).
 - `initialContent` is read once, on mount. To load another document later, call
   `editor.setDocument(doc)` through a ref (below), or give `FoliEditor` a new `key`.
 
-## Pictures from a Word file
+## Images
 
-`importDocx` gives the document and its package. A picture's resource in the document names a
-part of the package (`word/media/image1.png`), not a URL, so the editor cannot show it by
-itself: hand it the images with `resource`, or each such picture is drawn as Word's broken
-picture (a box at its size, "This image cannot be displayed", a console warning per resource).
+A document names its pictures' images in `resources`, each by where its bytes are: a `url` your
+app serves, a `data:` URL in the document itself, or a part of the Word file it was imported from
+(`word/media/image1.png`). The first two go wherever the document goes. The third does not:
+`importDocx` gives the document and its package, and only who has the package can show it.
+
+**Opening a Word file.** Hand the editor the package's images with `resource`, or each such
+picture is drawn as Word's broken picture (a box at its size, "This image cannot be displayed", a
+console warning per resource):
 
 ```tsx
 import { importDocx, packageImages } from "@folijs/docx";
@@ -122,16 +126,59 @@ const images = packageImages(pkg); // object URLs for the package's images, made
 images.revoke();
 ```
 
-- The URLs exist in this tab only: a collaborator, or the same document reloaded from storage,
-  has no package and sees broken pictures. Keep the `.docx` bytes (or its media) beside the
-  saved document and call `packageImages` again when it loads, or store the images where your
-  app serves them and return those URLs from `resource` (`(key, resource) => string | null`;
-  `null` shows the broken picture).
-- A resource with its own `data:` image URL or web URL shows without `resource`.
-- `exportDocx` with the same package writes the pictures back; `@folijs/pdf`'s `exportPdf`
-  takes the images through its own `resources` option.
-- EMF, WMF and TIFF images are drawn as broken pictures (`packageImages` gives them no URL:
-  browsers do not draw EMF or WMF, and most not TIFF).
+These URLs exist in this tab only. That is enough to open, edit and export a file in one sitting.
+
+**Saving, reloading, collaborating.** Keep the images with the document, before the editor or the
+session starts:
+
+| Helper                                                                                             | Images go                        | Use it for                                                             |
+| -------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------- |
+| `embedImages(document, pkg)`                                                                       | in the document, as `data:` URLs | small documents, no image storage: nothing else to save                |
+| `uploadImages(document, pkg, upload)`                                                              | where your `upload` puts them    | large documents, collaboration: the document stays small               |
+| neither: the `.docx` bytes saved beside the document, `readPackage` and `packageImages` on loading | in the file, as they came        | one person's documents, with everything else the package holds at hand |
+
+```ts
+import { embedImages, importDocx, uploadImages } from "@folijs/docx";
+
+const { document, package: pkg } = await importDocx(bytes);
+
+// In the document, 3 MB each and 10 MB in all at most by default:
+const { document: kept, skipped } = embedImages(document, pkg);
+
+// Or in your storage: `upload` returns the http(s) URL each is served from.
+const stored = await uploadImages(document, pkg, async (image, contentType) => {
+  const response = await fetch("/images", {
+    method: "POST",
+    headers: { "content-type": contentType },
+    body: image,
+  });
+  if (!response.ok) throw new Error(`Upload failed: ${response.status}`);
+  return (await response.json()).url;
+});
+```
+
+- `skipped` lists what stayed in the package (`key` and `reason`: over the budget, an upload that
+  failed): tell the user, or call `uploadImages` with the document `embedImages` gave to store only
+  what did not fit. Those images still show in this tab through `resource`.
+- Serve uploads with `X-Content-Type-Options: nosniff`, and SVGs from another origin than your
+  app's: they are the file's bytes ([security](security.md)).
+- A picture pasted, dropped or inserted in the editor goes where the editor's `upload` option puts
+  it: return your storage's URL (or a `data:` URL). An object URL (`blob:`) ends with the tab.
+- In a collaborative session a picture's image travels with its step, and who joins gets the
+  images with the document. A `data:` image over the authority's limits (3 MB each, 10 MB in
+  all) is refused and stops that client's sending, so prefer an `upload` that
+  returns a URL ([collaboration](guides/collaboration.md)).
+
+**Exporting.** `exportDocx` writes every picture or fails; it never leaves one out. An image comes
+from the package when you pass it, else the document's `data:` URL, else `ExportOptions.resource`,
+else, in a browser, its `url` fetched: your image server must allow your page (CORS) and your
+Content Security Policy must allow it in `connect-src`. On a server nothing is fetched: give the
+bytes through `resource`. Export with the package whenever you have it: it holds more than the
+pictures (a document with charts cannot be exported without it). `@folijs/pdf`'s `exportPdf`
+takes images at a URL through its own `resources` option.
+
+EMF, WMF and TIFF images are drawn as broken pictures (browsers do not draw EMF or WMF, and most
+not TIFF); they are kept, uploaded and exported as the others are.
 
 ## Reach the editor from outside
 
