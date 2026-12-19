@@ -313,13 +313,16 @@ try {
       function Read-Table($table) {
         $cells = @($table.Range.Cells | Where-Object { $_.NestingLevel -eq $table.NestingLevel })
         $first = $cells[0]
-        # Where the first cell's text box starts, less its padding and its paragraph's indent.
+        # Where the first cell's text starts, less its padding and its paragraph's indent: the
+        # table's left edge, if that paragraph is left-aligned.
         $start = [double]$doc.Range($first.Range.Start, $first.Range.Start).Information(5)
-        $indent = $first.Range.ParagraphFormat.LeftIndent + $first.Range.ParagraphFormat.FirstLineIndent
+        $format = $first.Range.Paragraphs.Item(1).Format
+        $left = if ($format.Alignment -eq 0) { [math]::Round($start - $first.LeftPadding - $format.LeftIndent - $format.FirstLineIndent, 1) } else { $null }
+        $row = 0
         $rows = New-Object System.Collections.Generic.List[object]
         foreach ($cell in $cells) {
           if ($cell.RowIndex -gt 2) { break }
-          if ($cell.ColumnIndex -eq 1) { $rows.Add((New-Object System.Collections.Generic.List[object])) }
+          if ($cell.RowIndex -ne $row) { $row = $cell.RowIndex; $rows.Add((New-Object System.Collections.Generic.List[object])) }
           if ($cell.Tables.Count) { $rows[$rows.Count - 1].Add($null); continue }
           # A character lower than the one before it starts a line.
           $lines = New-Object System.Collections.Generic.List[string]
@@ -337,8 +340,8 @@ try {
             page = [int]$first.Range.Information($INFO_PAGE)
             nesting = [int]$table.NestingLevel
             autofit = [bool]$table.AllowAutoFit
-            left = [math]::Round($start - $first.LeftPadding - $indent, 1)
-            columns = if ($table.Uniform) { @($cells | Where-Object { $_.RowIndex -eq 1 } | ForEach-Object { [math]::Round([double]$_.Width, 2) }) } else { $null }
+            left = $left
+            columns = if ($table.Uniform) { , @($cells | Where-Object { $_.RowIndex -eq 1 } | ForEach-Object { [math]::Round([double]$_.Width, 2) }) } else { $null }
             rows = $rows.ToArray()
           })
         foreach ($inner in $table.Tables) { Read-Table $inner }
