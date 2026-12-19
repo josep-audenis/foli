@@ -154,21 +154,7 @@ export function insertTable(rows: number, columns: number): Command {
     const valid = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
     if (!valid(rows, MAX_ROWS) || !valid(columns, MAX_COLUMNS)) return false;
     if (!state.selection.$from.parent.isTextblock) return false;
-    const each = Math.max(Math.floor(textWidthAt(state, state.selection.from) / columns), 1);
     const style = ensureStyle(context, "Table Grid", "table");
-    const cell = tableCell.create({ width: { value: each, type: "dxa" } }, paragraph.create());
-    const row = tableRow.create(
-      null,
-      Array.from({ length: columns }, () => cell),
-    );
-    const node = table.create(
-      {
-        style: style?.id ?? null,
-        grid: Array.from({ length: columns }, () => each),
-        look: { ...WORD_LOOK },
-      },
-      Array.from({ length: rows }, () => row),
-    );
     return apply(state, dispatch, (tr) => {
       if (!tr.selection.empty) deleteSelectionKeepingTables(tr);
       const $pos = tr.selection.$from;
@@ -185,6 +171,21 @@ export function insertTable(rows: number, columns: number): Command {
         if (before) tr.setNodeMarkup($pos.before(), $pos.parent.type, before);
         at = $pos.pos + 1;
       }
+      // The text width where it goes: after a section's last paragraph, the next section's.
+      const each = Math.max(Math.floor(textWidthAt(state, at, tr.doc) / columns), 1);
+      const cell = tableCell.create({ width: { value: each, type: "dxa" } }, paragraph.create());
+      const row = tableRow.create(
+        null,
+        Array.from({ length: columns }, () => cell),
+      );
+      const node = table.create(
+        {
+          style: style?.id ?? null,
+          grid: Array.from({ length: columns }, () => each),
+          look: { ...WORD_LOOK },
+        },
+        Array.from({ length: rows }, () => row),
+      );
       // A paragraph after it where nothing follows (a cell's last block, the body's end).
       const $at = tr.doc.resolve(at);
       const last = $at.index() === $at.parent.childCount;
@@ -1263,7 +1264,10 @@ export function autoFitTable(
       );
     if (mode === "window") {
       // The text width, shared as the columns share the table now.
-      const text = textWidthAt(state, pos);
+      const { indent, justification } = table.attrs;
+      const aligned = justification === "center" || justification === "right";
+      const aside = !aligned && indent?.type === "dxa" ? (indent.value as number) : 0;
+      const text = Math.max(textWidthAt(state, pos) - aside, 1);
       const scaled = grid.map((w) => Math.max(Math.round((w * text) / total), MIN_COLUMN));
       return rebuilt(
         state,

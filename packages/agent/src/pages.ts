@@ -34,7 +34,7 @@ import {
   type WatermarkJSON,
   watermarkOf,
 } from "@folijs/core";
-import { wordContext } from "@folijs/core/internal";
+import { wideTables, wordContext } from "@folijs/core/internal";
 import { base64, imageInfo } from "./inserts.js";
 import { type Changed, type Context, changed, resolve } from "./operations.js";
 import { readBlocks } from "./read.js";
@@ -510,7 +510,8 @@ const sectionAt0 = (context: Context): SectionJSON =>
 /** The handles of the tables wider than their text. */
 const wideHandles = (context: Context) =>
   new Set(
-    readBlocks(context.editor.state, context.handles)
+    // The document is read only when there are some.
+    (wideTables(context.editor.state).size ? readBlocks(context.editor.state, context.handles) : [])
       .filter((block) => block.wider)
       .map((block) => block.handle),
   );
@@ -796,8 +797,10 @@ export function pageSetup(
     return refuse("invalid", "Nothing was changed: the page setup is so already.");
   // The tables a narrower text no longer holds (47.3).
   const wide = [...wideHandles(context)].filter((table) => !wideBefore.has(table));
-  if (wide.length) said.push("Tables that no longer fit their page:");
-  const blocks = changed(context, [...(handle && setup.removeBreak ? [handle] : []), ...wide]);
+  if (wide.length)
+    said.push(`Tables that no longer fit their page:\n${changed(context, wide).text}`);
+  const blocks =
+    handle && setup.removeBreak ? changed(context, [handle]) : { blocks: [], text: "" };
   return {
     ok: true,
     ...withUntracked(

@@ -384,4 +384,57 @@ describe("a table wider than its page (47.3, #447)", () => {
     const grid = tableNode(s).attrs?.grid as number[];
     expect(grid.reduce((a, b) => a + b, 0)).toBeGreaterThan(12_900);
   });
+
+  it("an indented table, and one whose style fixes its columns", () => {
+    for (const fit of ["autofit", "width"] as const) {
+      const s = session([figures({ indent: { value: 720, type: "dxa" } }), p("End")]);
+      const handle = ok(s.read()).blocks[0]?.handle as string;
+      expect(tables(s)[0]).toContain("wider than the page by 10.2 in");
+      if (fit === "autofit") ok(s.autoFitTable(handle, "window"));
+      else ok(s.setTableProperties(handle, { width: "100%" }));
+      expect(tables(s)[0]).not.toContain("wider");
+    }
+    const document = createDocument({ type: "doc", content: [figures({ style: "F" }), p("End")] });
+    const styled = openSession(
+      {
+        ...document,
+        styles: [
+          ...document.styles,
+          { id: "F", type: "table", name: "Fixed", table: { layout: "fixed" } },
+        ],
+      },
+      { author: "Agent" },
+    );
+    expect(tables(styled)[0]).toMatch(/wider than the page by 9\.7 in$/);
+  });
+
+  it("a table inserted after a section's last paragraph fits the next section", () => {
+    const landscape = {
+      pageSize: { width: 15840, height: 12240, orientation: "landscape" },
+      margins: { left: 1440, right: 1440 },
+    };
+    const s = session([{ ...p("Landscape ends"), attrs: { section: landscape } }, p("End")]);
+    const handle = ok(s.read()).blocks[0]?.handle as string;
+    ok(s.insertTable(handle, [["a", "b"]]));
+    expect(tables(s)[0]).not.toContain("wider");
+    const grid = tableNode(s).attrs?.grid as number[];
+    expect(grid.reduce((a, b) => a + b, 0)).toBe(9026);
+  });
+
+  it("a section break removed: the tables that no longer fit are named apart", () => {
+    const landscape = {
+      pageSize: { width: 16838, height: 11906, orientation: "landscape" },
+      margins: { left: 1440, right: 1440 },
+    };
+    const s = session([
+      figures({}, 9),
+      { ...p("Landscape ends"), attrs: { section: landscape } },
+      p("End"),
+    ]);
+    const handle = ok(s.read()).blocks.find((b) => b.text === "Landscape ends")?.handle as string;
+    const { text } = ok(s.pageSetup(handle, { removeBreak: true }));
+    expect(text).toMatch(
+      /Tables that no longer fit their page:\n\[b\d+\] table, .*wider.*\n\[b\d+\]/,
+    );
+  });
 });

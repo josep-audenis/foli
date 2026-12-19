@@ -42,6 +42,10 @@ every tracked change accepted:
   grid columns; `merged down` / `merged up` a vertical merge, its text in the top cell), its
   paragraph style, its list number, `changed`
   when it holds tracked changes, how many comments are anchored in it.
+- A table's line says when its widths are wider than its page's text: `wider than the page by 2.1
+  in` (it runs past the margin), or with `its columns narrowed to fit` (it is drawn in the text,
+  words and figures breaking where they must). `session.autoFitTable("b11", "window")` fits it, or
+  tracked, `setTableProperties("b11", { width: "100%" })`.
 - After the colon, the text. A line break inside a paragraph shows as `↵`. What is not text
   stands in brackets: `[picture o1: Logo]` (an object, by its handle), `[note]`, `[page break]`, `[empty: Offer date]` (a content
   control not filled in yet). Deleted text, hidden text and field codes are left out.

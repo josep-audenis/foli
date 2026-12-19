@@ -513,9 +513,9 @@ export function documentSections(state: EditorState): { setup: SectionJSON; pos:
   return out;
 }
 
-/** The width of the text `pos` of the body is in: its section's (first) column. @internal */
-export function textWidthAt(state: EditorState, pos: number): number {
-  const holder = holderFrom(state.doc, pos);
+/** The width of the text `pos` of `doc`'s body is in: its section's (first) column. @internal */
+export function textWidthAt(state: EditorState, pos: number, doc: Node = state.doc): number {
+  const holder = holderFrom(doc, pos);
   const section = holder?.node.attrs.section ?? wordContext(state)?.envelope.section ?? {};
   return Math.floor(sectionColumns(section as SectionJSON).widths[0] ?? 1);
 }
@@ -543,25 +543,28 @@ const HANGING = 240;
  */
 export function wideTables(state: EditorState): Map<number, TableOverflow> {
   const out = new Map<number, TableOverflow>();
-  const last = wordContext(state)?.envelope.section;
-  if (!last || storyBody(state)) return out;
-  let columns = sectionColumns(last).widths;
+  const context = wordContext(state);
+  if (!context || storyBody(state)) return out;
+  let columns = sectionColumns(context.envelope.section).widths;
   let pos = state.doc.content.size;
   for (let i = state.doc.childCount - 1; i >= 0; i--) {
     const node = state.doc.child(i);
     pos -= node.nodeSize;
-    if (node.attrs.section) columns = sectionColumns(node.attrs.section as SectionJSON).widths;
+    // A section break deleted as a tracked change: its text is in the section after it.
+    if (node.attrs.section && !node.attrs.revision?.deletion)
+      columns = sectionColumns(node.attrs.section as SectionJSON).widths;
     if (node.type.name !== "table") continue;
-    const { layout, justification, grid } = node.attrs;
+    const format = context.resolver.table(node.attrs);
+    const { layout, justification } = format;
     const length = (value: unknown, whole: number) => {
       const { value: n = 0, type } = (value ?? {}) as Partial<MeasureJSON>;
       return type === "dxa" ? n : type === "pct" ? (n / 5000) * whole : 0;
     };
     const text = columns[0] as number;
-    const own = length(node.attrs.width, text);
     const placed = justification === "center" || justification === "right";
-    const indent = placed ? 0 : length(node.attrs.indent, text);
-    const width = own || ((grid as number[] | null) ?? []).reduce((a, b) => a + b, 0);
+    const indent = placed ? 0 : length(format.indent, text);
+    const own = length(format.width, text - indent);
+    const width = own || ((node.attrs.grid as number[] | null) ?? []).reduce((a, b) => a + b, 0);
     const by = Math.round(indent + width - text);
     if (by > HANGING)
       out.set(pos, { by, column: columns.length > 1, narrowed: layout !== "fixed" && !own });

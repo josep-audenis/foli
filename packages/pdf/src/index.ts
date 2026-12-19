@@ -93,7 +93,7 @@ export interface ExportedPdf {
   fields: FieldsReport;
   /**
    * The tables printed past their text's edge, perhaps cut off at the page's, as Word prints
-   * them: their place in the document's content, the page (0-based) and how far, in points.
+   * them: their place in the content of the document given, the page (0-based) and how far, in points.
    */
   wideTables: { index: number; page: number; by: number }[];
 }
