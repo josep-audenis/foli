@@ -273,6 +273,8 @@ export declare class EditorView {
      */
     private measures;
     private readonly stale;
+    /** The columns (twips) of the tables fitted to their page or cell (`fitTables`). */
+    private readonly fitted;
     /**
      * Set when a block resized without an edit: the CSS or a font changed, and may have rewrapped
      * other blocks without changing their height. The next render drops every cached line list
@@ -849,11 +851,8 @@ export declare class EditorView {
     private rowHeights;
     /**
      * The columns of the top-level table at `pos` fitted to their content (42.11, Word's AutoFit
-     * Contents), in twips: a copy of it, every part's rows, laid out by the browser's automatic
-     * table layout with no widths (each column between its widest word and its text unwrapped,
-     * cell margins included, within the text width: Word's algorithm, near enough), then read as
-     * `drawnColumns` reads a table. When even the widest words do not fit, words break as Word
-     * breaks them and the table takes the text width. Null when it is not drawn.
+     * Contents), in twips: a copy of it, every part's rows, laid out again without widths
+     * (`contentColumns`). Null when it is not drawn.
      */
     private fitColumns;
     /** The pointer over a table border or its corner shows that it can be dragged. */
@@ -1205,6 +1204,9 @@ export {};
 export {};
 
 // word/edit.d.ts
+export {};
+
+// word/fit.d.ts
 export {};
 
 // word/geometry.d.ts
