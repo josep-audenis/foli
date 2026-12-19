@@ -520,7 +520,7 @@ export function textWidthAt(state: EditorState, pos: number, doc: Node = state.d
   return Math.floor(sectionColumns(section as SectionJSON).widths[0] ?? 1);
 }
 
-/** How a table of the body does not fit its section's text (47.3). Twips. @internal */
+/** How a table of the body does not fit its section's text (47.3). Twips. */
 export interface TableOverflow {
   by: number;
   /** The text is a column of several on the page. */
@@ -539,7 +539,6 @@ const HANGING = 240;
  * The tables of the body wider than their section's text, by position, from the model alone:
  * the table's own width, or else its grid, and its indent. None in a story. Nested tables are
  * not looked at.
- * @internal
  */
 export function wideTables(state: EditorState): Map<number, TableOverflow> {
   const out = new Map<number, TableOverflow>();

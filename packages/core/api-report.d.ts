@@ -3062,6 +3062,20 @@ export declare function documentSections(state: EditorState): {
     setup: SectionJSON;
     pos: number | null;
 }[];
+/** How a table of the body does not fit its section's text (47.3). Twips. */
+export interface TableOverflow {
+    by: number;
+    /** The text is a column of several on the page. */
+    column: boolean;
+    /** Word (and Foli's view) lays it out in the text all the same, its columns narrowed. */
+    narrowed: boolean;
+}
+/**
+ * The tables of the body wider than their section's text, by position, from the model alone:
+ * the table's own width, or else its grid, and its indent. None in a story. Nested tables are
+ * not looked at.
+ */
+export declare function wideTables(state: EditorState): Map<number, TableOverflow>;
 /** A header or a footer. */
 export type StorySide = "header" | "footer";
 /** Which of a section's headers or footers (Word's `w:type`). */
