@@ -2113,6 +2113,14 @@ Details (what import keeps, what export writes, limits): the
   option for a document imported from that package. Raster images (PNG, JPEG, GIF, WebP, BMP)
   get object URLs; an SVG a `data:` URL (a `blob:` SVG opened on its own would run its scripts
   as the app's origin); EMF, WMF and TIFF none (their box is shown).
+- `embedImages(document, pkg, { perImage?, perDocument? }?): KeptImages` (46.1): the document with
+  its package's images in it, so its pictures show after a reload, for a collaborator and in an
+  export without the package. Each resource without a `url` or `data` gets its part's bytes as a
+  `data:` URL (EMF, WMF and TIFF too: browsers show their box, the export writes them). Over
+  `perImage` (default 3 000 000 bytes) or past `perDocument` (default 10 000 000, the image data
+  the document already has counted), or not in the package, a resource is left as it was and
+  listed in `skipped` (`SkippedImage`: `key`, `reason`: `too-large`, `over-budget`, `missing` or
+  `invalid`, `size`). The document given is not changed.
 - `readPackage(bytes, options?): Promise<DocxPackage>`: the zip, parts, content types and
   relationships (`ReadPackageOptions`: the zip limits `maxEntries` and `maxSize`, `ZipLimits`,
   and `maxDepth`); `DocxPackage`, `DocxPart`, `NewPart`, `Relationship`.

@@ -179,7 +179,7 @@ export type { EnvelopeKey, Story } from "./state/word.js";
 export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
-export { checkProperties, outerShadowOf } from "./v3/document.js";
+export { checkProperties, checkResource, IMAGE_BUDGET, imageDataSize, outerShadowOf, } from "./v3/document.js";
 export { type CellFormat, type CellPlace, CUSTOM_TYPE, checkControl, checkSection, foreignTextOf, formatNumber, type ListMarker, type ParagraphFormat, Resolver, RUN_PROPERTY_MARKS, type RunFormat, schema, schemaWith, type TableFormat, tableConditions, withForeignText, } from "./v3/index.js";
 export { GEOMETRIES } from "./v3/schema.js";
 
@@ -5502,6 +5502,20 @@ export declare function parseContent(value: unknown, options?: ContentOptions): 
  * one Foli does not draw (skewed, another color, in an `a:effectDag`): it stays in the kept XML.
  */
 export declare function outerShadowOf(spPr: string, colors?: Readonly<Record<string, string>>): Record<string, unknown> | undefined;
+/** Why a value is not a resource (undefined: it is). Exported by `core/internal`. */
+export declare const checkResource: Check;
+/**
+ * How much image data a document carries by default, in bytes: one image and all of them
+ * (`embedImages`, the collaboration authority).
+ */
+export declare const IMAGE_BUDGET: {
+    readonly perImage: 3000000;
+    readonly perDocument: 10000000;
+};
+/**
+ * The bytes a resource's `data:` URL holds, from its length (0 without one).
+ */
+export declare function imageDataSize(resource: ResourceJSON): number;
 /** A content control's properties. */
 export declare const checkControl: Check;
 /** The document's properties as `parseDocument` checks them (on `@folijs/core/internal`). */
