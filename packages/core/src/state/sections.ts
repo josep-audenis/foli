@@ -551,7 +551,8 @@ export function wideTables(state: EditorState): Map<number, TableOverflow> {
     const node = state.doc.child(i);
     pos -= node.nodeSize;
     // A section break deleted as a tracked change: its text is in the section after it.
-    if (node.attrs.section && !node.attrs.revision?.deletion)
+    const revision = node.attrs.revision as { deletion?: unknown } | null | undefined;
+    if (node.attrs.section && !revision?.deletion)
       columns = sectionColumns(node.attrs.section as SectionJSON).widths;
     if (node.type.name !== "table") continue;
     const format = context.resolver.table(node.attrs);

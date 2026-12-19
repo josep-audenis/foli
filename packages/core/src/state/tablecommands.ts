@@ -1264,9 +1264,10 @@ export function autoFitTable(
       );
     if (mode === "window") {
       // The text width, shared as the columns share the table now.
-      const { indent, justification } = table.attrs;
+      const { justification } = table.attrs;
+      const indent = table.attrs.indent as MeasureJSON | null | undefined;
       const aligned = justification === "center" || justification === "right";
-      const aside = !aligned && indent?.type === "dxa" ? (indent.value as number) : 0;
+      const aside = !aligned && indent?.type === "dxa" ? indent.value : 0;
       const text = Math.max(textWidthAt(state, pos) - aside, 1);
       const scaled = grid.map((w) => Math.max(Math.round((w * text) / total), MIN_COLUMN));
       return rebuilt(
