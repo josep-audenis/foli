@@ -6465,7 +6465,8 @@ URL's head and switched off by NaN; 46.2's Chrome handing the export's fetch the
 copy, refused for want of CORS, jsdom in Node taken for a browser, and any file of the app's own
 origin taken for an image; 46.3's an entry's key unchecked in a step, which made a document
 unreadable to who joined, deleted pictures using the images' budget up, and a message's default
-size under what the images' limits promise).
+size under what the images' limits promise; the close's a picture watermark not exported without
+its package, the guide sending 13 MB of JSON to `localStorage`, a race in the reload test).
 Acceptance: `07-picture-report.docx` opened in the playground shows its five pictures after a
 reload and to a second collaborator, with one added in the session, and exports with every
 picture without its package, in Chromium, Firefox and WebKit; over the budget its images are

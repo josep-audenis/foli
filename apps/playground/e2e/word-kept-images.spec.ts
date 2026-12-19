@@ -47,15 +47,9 @@ test("after a reload the pictures show, and export without the package", async (
   // Kept once the edit is: what the reload opens has both.
   await editor.locator("p").first().click();
   await page.keyboard.type("Kept ");
-  await expect
-    .poll(async () => {
-      await page.waitForTimeout(400);
-      await page.reload();
-      await page.waitForFunction(() => "foliEdit" in window);
-      await page.waitForTimeout(200);
-      return editor.innerText();
-    })
-    .toContain("Kept ");
+  await expect(page.locator("body[data-kept]")).toBeAttached();
+  await page.reload();
+  await expect(editor).toContainText("Kept ");
   await expect.poll(() => drawn(editor)).toBe(PICTURES);
   const saved = await page.evaluate(() => window.foliEdit.saveDocx());
   expect(await imagesOf(Buffer.from(saved, "base64"))).toEqual(await imagesOf(readFileSync(FILE)));

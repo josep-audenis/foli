@@ -401,9 +401,13 @@ function followKept(): void {
   if (!keeping) return;
   const save = () => {
     clearTimeout(keepSoon);
-    keepSoon = setTimeout(() => {
-      keepDocument(editor.getDocument()).catch((error) => console.error(error));
+    delete document.body.dataset.kept;
+    const timer = setTimeout(async () => {
+      await keepDocument(editor.getDocument());
+      // Said on the page (the e2e tests wait for it), unless something changed meanwhile.
+      if (keepSoon === timer) document.body.dataset.kept = "true";
     }, 300);
+    keepSoon = timer;
   };
   save();
   let { doc } = editor.state;
@@ -412,7 +416,7 @@ function followKept(): void {
     doc = state.doc;
   });
 }
-if (keeping) keptDocument().then((kept) => kept && load(kept));
+if (keeping) keptDocument().then((kept) => (kept ? load(kept) : followKept()));
 
 (document.getElementById("file") as HTMLInputElement).addEventListener("change", async (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];

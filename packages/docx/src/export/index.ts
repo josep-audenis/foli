@@ -1010,8 +1010,15 @@ function packageReference(doc: FoliDocument): string | undefined {
       return "a header or footer";
   }
   let found: string | undefined;
-  JSON.stringify([doc.content, doc.comments, doc.stories], (key, value) => {
-    if (!found && key === "xml" && typeof value === "string" && /\sr:[A-Za-z]+="/.test(value))
+  JSON.stringify([doc.content, doc.comments, doc.stories], function (this: unknown, key, value) {
+    // A watermark is modeled: without its package it is written anew (its image as a picture's).
+    if (
+      !found &&
+      key === "xml" &&
+      typeof value === "string" &&
+      !(this as { watermark?: unknown }).watermark &&
+      /\sr:[A-Za-z]+="/.test(value)
+    )
       found = "content kept verbatim";
     // A chart's or SmartArt's parts (Phase 40) are the package's.
     const graphic = value as { type?: string; attrs?: { kind?: unknown } } | null;

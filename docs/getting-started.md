@@ -133,9 +133,12 @@ session starts:
 
 | Helper                                                                                             | Images go                        | Use it for                                                             |
 | -------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------- |
-| `embedImages(document, pkg)`                                                                       | in the document, as `data:` URLs | small documents, no image storage: nothing else to save                |
+| `embedImages(document, pkg)`                                                                       | in the document, as `data:` URLs | small documents, without image storage                                 |
 | `uploadImages(document, pkg, upload)`                                                              | where your `upload` puts them    | large documents, collaboration: the document stays small               |
 | neither: the `.docx` bytes saved beside the document, `readPackage` and `packageImages` on loading | in the file, as they came        | one person's documents, with everything else the package holds at hand |
+
+Save the `.docx` bytes too when the document will be exported again: charts and content Foli keeps
+verbatim are only in the package, and a document with them cannot be exported without it.
 
 ```ts
 import { embedImages, importDocx, uploadImages } from "@folijs/docx";
@@ -160,6 +163,9 @@ const stored = await uploadImages(document, pkg, async (image, contentType) => {
 - `skipped` lists what stayed in the package (`key` and `reason`: over the budget, an upload that
   failed): tell the user, or call `uploadImages` with the document `embedImages` gave to store only
   what did not fit. Those images still show in this tab through `resource`.
+- A document with embedded images can be over 13 MB of JSON. Store it on your server or in
+  IndexedDB: the `localStorage` of the quick start holds about 5 MB and then throws. Or pass a
+  smaller `perDocument`.
 - Serve uploads with `X-Content-Type-Options: nosniff`, and SVGs from another origin than your
   app's: they are the file's bytes ([security](security.md)).
 - A picture pasted, dropped or inserted in the editor goes where the editor's `upload` option puts
@@ -174,8 +180,9 @@ from the package when you pass it, else the document's `data:` URL, else `Export
 else, in a browser, its `url` fetched: your image server must allow your page (CORS) and your
 Content Security Policy must allow it in `connect-src`. On a server nothing is fetched: give the
 bytes through `resource`. Export with the package whenever you have it: it holds more than the
-pictures (a document with charts cannot be exported without it). `@folijs/pdf`'s `exportPdf`
-takes images at a URL through its own `resources` option.
+pictures. `@folijs/pdf`'s `exportPdf` draws the document's `data:` images by itself and never
+fetches a URL: give it the bytes of any other image, at a URL or still in the package, through its
+`resources` option.
 
 EMF, WMF and TIFF images are drawn as broken pictures (browsers do not draw EMF or WMF, and most
 not TIFF); they are kept, uploaded and exported as the others are.
