@@ -9,7 +9,7 @@
 import type { FoliDocument, NodeJSON, ResourceJSON } from "@folijs/core";
 import { A, R } from "../import/ooxml.js";
 import { cropOf, floatOf, PIC, rotationOf, WP } from "../import/pictures.js";
-import type { DocxPackage } from "../package.js";
+import type { DocxPackage, DocxPart } from "../package.js";
 import { DocxError } from "../package.js";
 import type { XmlElement } from "../xml.js";
 import { ControlWriter } from "./controls.js";
@@ -74,10 +74,16 @@ function dataBytes(url: string, key: string): Uint8Array | undefined {
 /**
  * Whether the package's part is the resource's image: the part it names, an image of the size
  * import recorded (a part of that name in another package is another image).
+ * @internal
  */
-function ownPart(resource: ResourceJSON, pkg: DocxPackage | undefined): boolean {
+export function ownPart(
+  resource: ResourceJSON,
+  pkg: DocxPackage | undefined,
+): DocxPart | undefined {
   const part = resource.part ? pkg?.part(`/${resource.part}`) : undefined;
-  return !!part && part.contentType.startsWith("image/") && part.data.length === resource.size;
+  return part?.contentType.startsWith("image/") && part.data.length === resource.size
+    ? part
+    : undefined;
 }
 
 /**

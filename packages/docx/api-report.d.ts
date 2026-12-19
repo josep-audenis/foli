@@ -164,7 +164,7 @@ export {};
 export {};
 
 // images.d.ts
-import type { ResourceJSON } from "@folijs/core";
+import type { FoliDocument, ResourceJSON } from "@folijs/core";
 import type { DocxPackage } from "./package.js";
 /** URLs for the images of a package's pictures, for the view to show them. */
 export interface PackageImages {
@@ -184,6 +184,38 @@ export interface PackageImages {
  * object URLs (no DOM), none.
  */
 export declare function packageImages(pkg: DocxPackage): PackageImages;
+/** An image a helper left as it was: the document shows it only where its package is. */
+export interface SkippedImage {
+    /** Its key in the document's `resources`. */
+    key: string;
+    /**
+     * `too-large`: over the budget per image. `over-budget`: the document's would be passed.
+     * `missing`: the package does not hold it (another package, or a part taken out).
+     * `invalid`: its type is not one a document holds.
+     */
+    reason: "too-large" | "over-budget" | "missing" | "invalid";
+    /** Its bytes, when the package holds it. */
+    size?: number;
+}
+/** A document with its images in it, and the ones that are not. */
+export interface KeptImages {
+    document: FoliDocument;
+    skipped: SkippedImage[];
+}
+export interface EmbedImagesOptions {
+    /** The largest image embedded, in bytes. Default 3 000 000; at most 50 000 000. */
+    perImage?: number;
+    /** The most image data in the document, in bytes, what it already has counted. Default 10 000 000. */
+    perDocument?: number;
+}
+/**
+ * `document` with its package's images in it: each resource without a `url` or `data` gets its
+ * part's bytes as a `data:` URL, so the pictures show (and export) wherever the document goes
+ * without `pkg`. One over the budget is left as it was and reported in `skipped`
+ * (`packageImages` still shows it); smaller ones after it are still embedded. The document given
+ * is not changed.
+ */
+export declare function embedImages(document: FoliDocument, pkg: DocxPackage, options?: EmbedImagesOptions): KeptImages;
 
 // import/content.d.ts
 /**
@@ -296,7 +328,7 @@ export {};
 
 // index.d.ts
 export { type ExportOptions, exportDocx } from "./export/index.js";
-export { type PackageImages, packageImages } from "./images.js";
+export { type EmbedImagesOptions, embedImages, type KeptImages, type PackageImages, packageImages, type SkippedImage, } from "./images.js";
 export { type DocxImport, type ImportReport, importDocx, importPackage } from "./import/index.js";
 export { DocxError, DocxPackage, type DocxPart, type NewPart, type ReadPackageOptions, type Relationship, readPackage, } from "./package.js";
 export { type ParseXmlOptions, parseXml, type XmlAttribute, type XmlDocument, type XmlElement, XmlError, type XmlName, type XmlNode, type XmlOther, type XmlText, } from "./xml.js";

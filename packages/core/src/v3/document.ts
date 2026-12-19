@@ -1728,7 +1728,7 @@ function protocolOf(url: string): string {
 /** Pictures only: `image/png`, `image/svg+xml`… */
 const IMAGE_TYPE = /^image\/[A-Za-z0-9][\w.+-]{0,126}$/;
 
-/** @internal */
+/** Why a value is not a resource (undefined: it is). Exported by `core/internal`. */
 export const checkResource: Check = (v) => {
   const error = shape(
     {
@@ -1756,6 +1756,26 @@ export const checkResource: Check = (v) => {
     ? "needs part, url or data"
     : undefined;
 };
+
+/**
+ * How much image data a document carries by default, in bytes: one image and all of them
+ * (`embedImages`, the collaboration authority).
+ */
+export const IMAGE_BUDGET = { perImage: 3_000_000, perDocument: 10_000_000 } as const;
+
+/**
+ * The bytes a resource's `data:` URL holds, from its length (0 without one).
+ */
+export function imageDataSize(resource: ResourceJSON): number {
+  const data = resource.data ?? "";
+  const comma = data.indexOf(",");
+  const length = data.length - comma - 1;
+  // A head too long to be a media type's is weight too.
+  const head = Math.max(0, comma - 256);
+  if (!/;base64$/i.test(data.slice(0, comma))) return head + length;
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return head + Math.max(0, Math.floor((length * 3) / 4) - padding);
+}
 
 /** An object keyed by ids, every value passing `check`. */
 const recordOf =

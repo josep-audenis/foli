@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+import { type FoliDocument, parseDocument } from "@folijs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { packageImages, readPackage } from "./index.js";
+import { embedImages, exportDocx, importDocx, packageImages, readPackage } from "./index.js";
 import { deflateEntry, writeZip } from "./zip.js";
 
-/** Object URLs for a package's pictures (10.8b). */
+/** Object URLs for a package's pictures (10.8b), and its images kept with the document (46). */
 
 async function packageOf(parts: Record<string, [string, Uint8Array]>) {
   const types = Object.entries(parts)
@@ -68,5 +70,102 @@ describe("packageImages", () => {
     // A resource that names no part is not looked up by its key.
     expect(images.url("word/media/a.svg", { contentType: "image/svg+xml" })).toBeUndefined();
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+const corpus = (name: string) =>
+  readFileSync(new URL(`../../../corpus/word/${name}`, import.meta.url));
+
+/** A document naming images `sizes` (bytes) of a package, and the package. */
+async function withImages(sizes: Record<string, number>) {
+  const pkg = await packageOf(
+    Object.fromEntries(
+      Object.entries(sizes).map(([name, size]) => [
+        `word/media/${name}`,
+        ["image/png", new Uint8Array(size).fill(7)] as [string, Uint8Array],
+      ]),
+    ),
+  );
+  const { document } = await importDocx(corpus("05-business-letter.docx"));
+  const resources = Object.fromEntries(
+    Object.entries(sizes).map(([name, size]) => [
+      name,
+      { contentType: "image/png", size, part: `word/media/${name}` },
+    ]),
+  );
+  return { pkg, document: { ...document, resources } as FoliDocument };
+}
+
+describe("embedImages", () => {
+  it("puts each image of an imported document in it, its part's bytes unchanged", async () => {
+    const { document, package: pkg } = await importDocx(corpus("07-picture-report.docx"));
+    const before = JSON.stringify(document);
+    const { document: kept, skipped } = embedImages(document, pkg);
+    expect(skipped).toEqual([]);
+    expect(Object.keys(kept.resources ?? {}).length).toBeGreaterThan(0);
+    for (const resource of Object.values(kept.resources ?? {})) {
+      const [head, body] = (resource.data as string).split(",") as [string, string];
+      expect(head).toBe(`data:${resource.contentType};base64`);
+      const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+      expect(bytes).toEqual(new Uint8Array(pkg.part(`/${resource.part}`)?.data ?? []));
+    }
+    expect(JSON.stringify(document)).toBe(before);
+    // Saved and loaded again it is the same document; with its package the file is as without.
+    expect(parseDocument(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
+    expect(await exportDocx(kept, pkg)).toEqual(await exportDocx(document, pkg));
+    // Without it, every image is written from the document.
+    const again = await importDocx(await exportDocx(kept));
+    const images = (d: FoliDocument, p: typeof pkg) =>
+      Object.values(d.resources ?? {}).map((r) => [...(p.part(`/${r.part}`)?.data ?? [])]);
+    expect(images(again.document, again.package)).toEqual(images(document, pkg));
+  });
+
+  it("leaves and reports what is over the budget, and embeds the smaller ones after it", async () => {
+    const { pkg, document } = await withImages({ a: 60, b: 101, c: 60, d: 40 });
+    const { document: kept, skipped } = embedImages(document, pkg, {
+      perImage: 100,
+      perDocument: 100,
+    });
+    expect(skipped).toEqual([
+      { key: "b", reason: "too-large", size: 101 },
+      { key: "c", reason: "over-budget", size: 60 },
+    ]);
+    expect(kept.resources?.b).toEqual(document.resources?.b);
+    expect(kept.resources?.c).toEqual(document.resources?.c);
+    expect(kept.resources?.a?.data).toMatch(/^data:image\/png;base64,/);
+    expect(kept.resources?.d?.data).toBeDefined();
+    // What is in the document already counts.
+    expect(embedImages(kept, pkg, { perDocument: 159 }).skipped.map((s) => s.key)).toEqual([
+      "b",
+      "c",
+    ]);
+    expect(embedImages(kept, pkg, { perDocument: 160 }).skipped.map((s) => s.key)).toEqual(["b"]);
+    // A budget that is no number is none to spend; a `data:` URL's head weighs too.
+    for (const options of [{ perImage: Number.NaN }, { perDocument: Number.NaN }])
+      expect(embedImages(document, pkg, options).skipped).toHaveLength(4);
+    const data = `data:image/png;x=${"a".repeat(1000)};base64,AAAA`;
+    const heavy = { ...document.resources, heavy: { contentType: "image/png", data } };
+    expect(
+      embedImages({ ...document, resources: heavy }, pkg, { perDocument: 500 }).skipped,
+    ).toHaveLength(4);
+  });
+
+  it("leaves images with a place of their own, other packages' and types it cannot hold", async () => {
+    const { pkg, document } = await withImages({ a: 5, b: 5, c: 5, d: 5 });
+    const resources = {
+      a: { contentType: "image/png", part: "word/media/a", size: 5, url: "https://a.test/a.png" },
+      b: { contentType: "image/png", part: "word/media/b", size: 6 },
+      c: { contentType: "image/png", part: "word/document.xml", size: 5 },
+      d: { contentType: "text/html", part: "word/media/d", size: 5 },
+    };
+    const result = embedImages({ ...document, resources } as FoliDocument, pkg);
+    expect(result.document.resources).toEqual(resources);
+    expect(result.skipped).toEqual([
+      { key: "b", reason: "missing" },
+      { key: "c", reason: "missing" },
+      { key: "d", reason: "invalid", size: 5 },
+    ]);
+    const { resources: _, ...none } = document;
+    expect(embedImages(none as FoliDocument, pkg)).toEqual({ document: none, skipped: [] });
   });
 });
