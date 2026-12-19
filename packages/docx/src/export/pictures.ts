@@ -3,7 +3,8 @@
  * as read, with only what the model changed written into it (size, alt text, title, the image's
  * relationship): unchanged, it comes back byte for byte. A new one is a fresh inline drawing.
  * Its image is the package's part when the resource names one there, else a new media part
- * whose bytes come from the resource's `data:` URL or the app (`ExportOptions.resource`).
+ * whose bytes come from the resource's `data:` URL, the app (`ExportOptions.resource`) or, in a
+ * browser, the resource's `url`.
  */
 
 import type { FoliDocument, NodeJSON, ResourceJSON } from "@folijs/core";
@@ -86,6 +87,63 @@ export function ownPart(
     : undefined;
 }
 
+/** The most bytes fetched for one image (a document's `data:` URL holds no more), and the wait. */
+const FETCH_BYTES = 50_000_000;
+const FETCH_MS = 30_000;
+
+/**
+ * Whether this is a page or a worker of one: there CORS guards what `fetch` reads. Not Node, Deno
+ * or Bun, with a DOM put in them (jsdom) neither; an Electron page is one, Node in it or not.
+ */
+function inBrowser(): boolean {
+  const { process } = globalThis as {
+    process?: { type?: string; versions?: { node?: string } };
+  };
+  return (
+    typeof location !== "undefined" && (!process?.versions?.node || process.type === "renderer")
+  );
+}
+
+/**
+ * The image at a resource's web or `blob:` URL, fetched with no referrer, as the view shows it.
+ * Undefined where there is none to fetch, and outside a browser: a server that fetched what a
+ * document names could be made to read its own network.
+ */
+async function fetched(url: string | undefined, key: string): Promise<Uint8Array | undefined> {
+  if (!url || !/^(https?|blob):/i.test(url) || !inBrowser()) return undefined;
+  try {
+    const response = await fetch(url, {
+      referrerPolicy: "no-referrer",
+      // Chrome would give back the view's own copy, asked for without CORS: refused to `fetch`.
+      cache: "reload",
+      signal: AbortSignal.timeout(FETCH_MS),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    // A sign-in page, say, or a private file of the app's own origin a hostile document names.
+    const type = response.headers.get("content-type");
+    if (!/^\s*image\//i.test(type ?? ""))
+      throw new Error(`its type is ${type || "not given"}, not an image's`);
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    const reader = response.body?.getReader();
+    for (let read = await reader?.read(); read && !read.done; read = await reader?.read()) {
+      size += read.value.length;
+      if (size > FETCH_BYTES) {
+        await reader?.cancel();
+        throw new Error(`it is over ${FETCH_BYTES} bytes`);
+      }
+      chunks.push(read.value);
+    }
+    if (!size) throw new Error("it is empty");
+    return new Uint8Array(await new Blob(chunks).arrayBuffer());
+  } catch (error) {
+    throw new DocxError(
+      `The picture ${key} could not be fetched from its URL (${error instanceof Error ? error.message : error}): give its bytes through ExportOptions.resource`,
+      { cause: error },
+    );
+  }
+}
+
 /**
  * The bytes of each picture's image the package does not hold, before anything is written.
  * @internal
@@ -97,7 +155,7 @@ export async function pictureBytes(
     | ((
         key: string,
         resource: ResourceJSON,
-      ) => Promise<Uint8Array | undefined> | Uint8Array | undefined)
+      ) => Promise<Uint8Array | null | undefined> | Uint8Array | null | undefined)
     | undefined,
 ): Promise<Map<string, Uint8Array>> {
   const out = new Map<string, Uint8Array>();
@@ -108,8 +166,12 @@ export async function pictureBytes(
     if (!resource)
       throw new DocxError(`Picture resource ${key} is not in the document's resources`);
     if (ownPart(resource, pkg)) continue;
-    const bytes =
-      (resource.data ? dataBytes(resource.data, key) : undefined) ?? (await ask?.(key, resource));
+    let bytes: Uint8Array | null | undefined = resource.data
+      ? dataBytes(resource.data, key)
+      : undefined;
+    if (!bytes) bytes = await ask?.(key, resource);
+    // The app's answer stands, a refusal (null) included, as the view takes it.
+    if (bytes === undefined) bytes = await fetched(resource.url, key);
     if (!bytes) {
       throw new DocxError(
         resource.part

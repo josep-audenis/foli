@@ -6,6 +6,7 @@ export {
   type PackageImages,
   packageImages,
   type SkippedImage,
+  uploadImages,
 } from "./images.js";
 export { type DocxImport, type ImportReport, importDocx, importPackage } from "./import/index.js";
 export {
