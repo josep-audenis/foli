@@ -247,20 +247,38 @@ function getIn(value: unknown, path: readonly string[]): unknown {
   return current;
 }
 
-/** `value` with `next` at `path` (undefined: removed; a list's new entry goes last). */
-function setIn(value: unknown, path: readonly string[], next: unknown): unknown {
+/**
+ * `value` with `next` at `path` (undefined: removed; a list's new entry goes last). A record or
+ * list is copied at its first change and joins `own`, the run's copies, which are changed in
+ * place: a message of many steps must not copy a large document's records once for each.
+ */
+function setIn(value: unknown, path: readonly string[], next: unknown, own: Set<object>): unknown {
   const [segment, ...rest] = path;
   if (segment === undefined) return next;
+  const copied = <T extends object>(container: T, copy: () => T): T => {
+    if (own.has(container)) return container;
+    const made = copy();
+    own.add(made);
+    return made;
+  };
   if (Array.isArray(value)) {
     const at = value.findIndex((x) => isObject(x) && String(x.id) === segment);
-    const inner = setIn(at < 0 ? undefined : value[at], rest, next);
-    if (at < 0) return inner === undefined ? value : [...value, inner];
-    return inner === undefined
-      ? [...value.slice(0, at), ...value.slice(at + 1)]
-      : [...value.slice(0, at), inner, ...value.slice(at + 1)];
+    const inner = setIn(at < 0 ? undefined : value[at], rest, next, own);
+    if (at < 0 && inner === undefined) return value;
+    const list = copied<unknown[]>(value, () => [...value]);
+    if (at < 0) list.push(inner);
+    else if (inner === undefined) list.splice(at, 1);
+    else list[at] = inner;
+    return list;
   }
-  const record = isObject(value) ? value : {};
-  return withKey(record, segment, setIn(record[segment], rest, next));
+  const given = isObject(value) ? value : {};
+  const has = Object.hasOwn(given, segment);
+  const inner = setIn(has ? given[segment] : undefined, rest, next, own);
+  if (!has && inner === undefined) return given;
+  const record = copied(given, () => ({ ...given }));
+  if (inner === undefined) delete record[segment];
+  else record[segment] = inner;
+  return record;
 }
 
 /** `record` with `key` set to `value` (undefined: removed), keeping the order of its keys. */
@@ -275,22 +293,50 @@ function withKey<T extends object>(record: T, key: string, value: unknown): T {
   return out as T;
 }
 
-/** The envelope with `key` at `path` set to `value`. */
-function envelopeWith(
-  envelope: WordEnvelope,
-  key: EnvelopeKey,
-  path: readonly string[],
-  value: unknown,
-): WordEnvelope {
-  const next = setIn(envelope[key], path, value);
-  // Settings emptied by their last key going (an undone first setting) are none again, as they
-  // were: `{}` would write a settings part the package never had.
-  const none =
-    NONE_IF_EMPTY.has(key) &&
-    (value === undefined || !path.length) &&
-    isObject(next) &&
-    Object.keys(next).length === 0;
-  return withKey(envelope, key, none ? undefined : next);
+/** An envelope as a run of steps changes it, each record copied once (`setIn`). */
+class EnvelopeRun {
+  readonly #own = new Set<object>();
+  readonly #changed = new Set<EnvelopeKey>();
+  #envelope: WordEnvelope;
+
+  constructor(envelope: WordEnvelope) {
+    this.#envelope = envelope;
+  }
+
+  /**
+   * `key` as it stands. Emptied by their last entry going (an undone first setting), settings
+   * and resources are none again, as they were: `{}` would write a settings part the package
+   * never had.
+   */
+  #whole(key: EnvelopeKey): unknown {
+    const value = this.#envelope[key];
+    return this.#changed.has(key) &&
+      NONE_IF_EMPTY.has(key) &&
+      isObject(value) &&
+      Object.keys(value).length === 0
+      ? undefined
+      : value;
+  }
+
+  /** What `step` would replace. */
+  before(step: EnvelopeStep): unknown {
+    return step.path.length ? getIn(this.#envelope[step.key], step.path) : this.#whole(step.key);
+  }
+
+  apply({ key, path, after }: EnvelopeStep): void {
+    this.#changed.add(key);
+    const next = setIn(this.#envelope[key], path, after, this.#own);
+    if (next !== this.#envelope[key]) this.#envelope = withKey(this.#envelope, key, next);
+  }
+
+  /** The envelope after the run, which ends here. */
+  end(): WordEnvelope {
+    for (const key of this.#changed) {
+      const value = this.#whole(key);
+      if (value !== this.#envelope[key]) this.#envelope = withKey(this.#envelope, key, value);
+    }
+    return this.#envelope;
+  }
 }
 
 /** The changes from `before` to `after`, one per entry down to `depth` levels. */
@@ -332,9 +378,10 @@ export function merge3(base: unknown, mine: unknown, theirs: unknown): unknown {
         : null;
   if (!keys) return mine;
   let out: unknown = Array.isArray(theirs) ? [] : {};
+  const own = new Set<object>();
   for (const k of keys) {
     const value = merge3(getIn(base, [k]), getIn(mine, [k]), getIn(theirs, [k]));
-    if (value !== undefined) out = setIn(out, [k], value);
+    if (value !== undefined) out = setIn(out, [k], value, own);
   }
   return out;
 }
@@ -733,11 +780,9 @@ function storyJSON({ doc, ...rest }: Story): StoryJSON {
  * @internal
  */
 export function afterEnvelopeSteps(envelope: WordEnvelope, steps: readonly Step[]): WordEnvelope {
-  let current = envelope;
-  for (const step of steps)
-    if (step instanceof EnvelopeStep)
-      current = envelopeWith(current, step.key, step.path, step.after);
-  return current;
+  const run = new EnvelopeRun(envelope);
+  for (const step of steps) if (step instanceof EnvelopeStep) run.apply(step);
+  return run.end();
 }
 
 /**
@@ -770,18 +815,19 @@ function envelopeChanges(key: EnvelopeKey, now: unknown, value: unknown): Envelo
   if (from !== now && deepEqual(from, value)) return [];
   let changes = entries(from, value, DEPTH[key]);
   let check: unknown = now;
-  for (const c of changes) check = setIn(check, c.path, c.after);
+  const own = new Set<object>();
+  for (const c of changes) check = setIn(check, c.path, c.after, own);
   if (!deepEqual(check, value)) changes = [{ path: [], before: now, after: value }];
   return changes.map((c) => new EnvelopeStep(key, c.before, c.after, c.path));
 }
 
 /** Whether every envelope step of `steps` finds its `before`, given the ones before it. */
 function envelopeStepsHold(envelope: WordEnvelope, steps: readonly Step[]): boolean {
-  let current = envelope;
+  const run = new EnvelopeRun(envelope);
   for (const step of steps) {
     if (!(step instanceof EnvelopeStep)) continue;
-    if (!deepEqual(getIn(current[step.key], step.path), step.before)) return false;
-    current = envelopeWith(current, step.key, step.path, step.after);
+    if (!deepEqual(run.before(step), step.before)) return false;
+    run.apply(step);
   }
   return true;
 }
@@ -904,6 +950,9 @@ export function wordPlugin(envelope: WordEnvelope, context?: WordContext): Plugi
         const changed = afterEnvelopeSteps(value.envelope, tr.steps);
         let { stories } = value;
         let storiesJSON = value.envelope.stories;
+        let trees: Map<string, Story> | undefined;
+        let json: Record<string, StoryJSON> | undefined;
+        const changedStories = new Set<string>();
         for (const step of tr.steps) {
           let after: Story | null;
           if (step instanceof StoryStep) after = step.after;
@@ -914,17 +963,25 @@ export function wordPlugin(envelope: WordEnvelope, context?: WordContext): Plugi
             if (!story || !doc) continue;
             after = { ...story, doc };
           } else continue;
-          const trees = new Map(stories);
-          const json = { ...storiesJSON };
+          // Copied once, at the first step that changes them.
+          if (!trees || !json) {
+            trees = new Map(stories);
+            json = { ...storiesJSON };
+            stories = trees;
+            storiesJSON = json;
+          }
           if (after) {
             trees.set(step.id, after);
-            json[step.id] = storyJSON(after);
+            changedStories.add(step.id);
           } else {
             trees.delete(step.id);
             delete json[step.id];
           }
-          stories = trees;
-          storiesJSON = json;
+        }
+        // Written once each, as the steps leave them: not at every edit of a long story.
+        for (const id of changedStories) {
+          const story = trees?.get(id);
+          if (json && story) json[id] = storyJSON(story);
         }
         if (
           changed === value.envelope &&

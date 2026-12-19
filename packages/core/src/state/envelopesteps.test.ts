@@ -180,3 +180,54 @@ describe("the tracking switch is the document's (22.3)", () => {
     expect(() => parseDocument(doc)).toThrow(/trackRevisions: is of schema 7/);
   });
 });
+
+describe("a run of envelope steps", () => {
+  const image = (url: string) => ({ contentType: "image/png", url });
+  const run = (editor: Editor, ...steps: EnvelopeStep[]) => {
+    const tr = editor.state.tr;
+    for (const step of steps) tr.step(step);
+    editor.dispatch(tr);
+    return wordContext(editor.state)?.envelope.resources;
+  };
+  const one = (id: string, before: unknown, after: unknown) =>
+    new EnvelopeStep("resources", before, after, [id]);
+
+  it("changes neither the envelope it starts from nor the steps' own values", () => {
+    const resources = Object.freeze({ a: image("/a"), b: image("/b") });
+    const editor = createEditor({ document: { ...documentOf(), resources } });
+    const before = wordContext(editor.state)?.envelope.resources;
+    const held = structuredClone(before);
+    const whole = { x: image("/x") };
+    expect(run(editor, one("a", image("/a"), undefined), one("c", undefined, image("/c")))).toEqual(
+      { b: image("/b"), c: image("/c") },
+    );
+    expect(before).toEqual(held);
+    // A whole value, then an entry in it: the first step's own value stays as it was.
+    run(
+      editor,
+      new EnvelopeStep("resources", { b: image("/b"), c: image("/c") }, whole),
+      one("y", undefined, image("/y")),
+    );
+    expect(whole).toEqual({ x: image("/x") });
+    editor.commands.undo();
+    editor.commands.undo();
+    expect(wordContext(editor.state)?.envelope.resources).toEqual(held);
+  });
+
+  it("has none once emptied, midway too, and refuses a `before` that no longer holds", () => {
+    const editor = createEditor({ document: { ...documentOf(), resources: { a: image("/a") } } });
+    expect(
+      run(
+        editor,
+        one("a", image("/a"), undefined),
+        new EnvelopeStep("resources", undefined, { b: image("/b") }),
+      ),
+    ).toEqual({ b: image("/b") });
+    expect(run(editor, one("c", undefined, image("/c")), one("c", undefined, image("/d")))).toEqual(
+      {
+        b: image("/b"),
+      },
+    );
+    expect(run(editor, one("b", image("/b"), undefined))).toBeUndefined();
+  });
+});

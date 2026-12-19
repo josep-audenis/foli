@@ -283,16 +283,19 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Design's Edit Data (the grid of a chart's data, pasted cells, its title).
  * Agent raised in 45.5 (169.7 kB; 172.0 allowed): a chart's data in `read`, `object`'s `chart`
  * (core's chart commands with it).
+ * View and collab raised after Phase 46 (188.1 and 82.1 kB; 189.0 and 83.0 allowed), both at their
+ * limit: core's run of envelope steps that copies a record once (a security fix), and in collab
+ * the images' limits (46.3).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
-  { name: "@folijs/view", entry: dist("view"), budget: 192_512 },
+  { name: "@folijs/view", entry: dist("view"), budget: 193_536 },
   { name: "@folijs/react", entry: dist("react"), budget: 352_256 },
   { name: "FoliEditor only", entry: appEntry, budget: 344_064 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 176_128 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 83_968 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 84_992 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {
