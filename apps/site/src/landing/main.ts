@@ -2,10 +2,11 @@ import "../site.css";
 import "../landing.css";
 import { mountHero } from "./hero.js";
 import { mountReview } from "./review.js";
-import { mountCopy, mountKeystroke, mountRoundTrip, mountTable } from "./scenes.js";
+import { mountCopy, mountFilm, mountKeystroke, mountRoundTrip, mountTable } from "./scenes.js";
 
 const scenes: [string, (root: HTMLElement) => void][] = [
   ["#pages", mountHero],
+  ["[data-film]", mountFilm],
   ["#review", mountReview],
   ["#tables", mountTable],
   ["#docx", mountRoundTrip],
