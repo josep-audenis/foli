@@ -317,6 +317,23 @@ export function mountKeystroke(root: HTMLElement): void {
   );
 }
 
+/** The film plays, muted, while it is in view; one the reader paused stays paused. */
+export function mountFilm(film: HTMLElement): void {
+  if (!(film instanceof HTMLVideoElement)) return;
+  let playing = !reducedMotion();
+  whileInView(
+    film,
+    () => {
+      // Refused (a battery saver, say): the poster and the controls stay.
+      if (playing) film.play().catch(() => {});
+    },
+    () => {
+      playing = !film.paused;
+      film.pause();
+    },
+  );
+}
+
 export function mountCopy(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
     button.addEventListener("click", async () => {

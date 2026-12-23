@@ -3,6 +3,15 @@ import { expect, test } from "@playwright/test";
 // The built site (`vite build`, served by `vite preview`): a docs page, an API page and an example
 // load from the production bundle without errors.
 
+test("the landing page's film plays muted when it comes into view", async ({ page }) => {
+  await page.goto("/");
+  const film = page.locator("[data-film]");
+  await expect(film).toHaveJSProperty("paused", true);
+  await film.scrollIntoViewIfNeeded();
+  await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  await expect(film).toHaveJSProperty("muted", true);
+});
+
 for (const [path, check] of [
   ["/docs/", "main h1"],
   ["/docs/api/core/", "#createeditor"],

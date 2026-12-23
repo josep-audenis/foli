@@ -136,10 +136,10 @@ main,
 
 /* Hero */
 .hero {
-  padding-bottom: clamp(36px, 5vw, 64px);
+  padding-bottom: clamp(72px, 11vw, 160px);
 }
 
-/* Fills the first screen, leaving the masthead and the top of the editor window in view. */
+/* Fills the first screen, leaving the masthead and the top of what follows in view. */
 .hero-top {
   display: flex;
   flex-direction: column;
@@ -621,7 +621,19 @@ button.app-tool:not([aria-disabled="true"]):active {
 
 /* Why an engine */
 .why {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: center;
   padding-block: clamp(24px, 5vw, 72px) clamp(56px, 9vw, 128px);
+}
+
+.why-film {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: var(--shadow-lift);
 }
 
 .why-lead {
@@ -1448,6 +1460,7 @@ button.app-tool:not([aria-disabled="true"]):active {
     font-size: clamp(2.35rem, 10.4vw, 5.4rem);
   }
 
+  .why,
   .scene-head,
   .scene-tables,
   .closing {
