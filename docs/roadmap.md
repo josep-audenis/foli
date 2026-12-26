@@ -59,6 +59,22 @@ place that says what is in progress; check it before starting work.
 | 45 Chart data edited          | ✅ Done                  | —      | 45.1–45.5 merged (#455–#459, close); not released yet                                                                                                                                                                |
 | 46 Images kept with the doc   | ✅ Done                  | —      | 46.1–46.3 merged (#461–#463, close); not released yet                                                                                                                                                                |
 | 47 Wide tables fit the page   | ✅ Done                  | —      | 47.1–47.3 merged (#466–#468, close); not released yet                                                                                                                                                                |
+| 48 Everyday fixes             | Ready                    | —      | Planned 2026-12-26, next                                                                                                                                                                                             |
+| 49 Word's places              | Ready                    | —      | Planned 2026-12-26, after 48                                                                                                                                                                                         |
+| 50 Styles made and changed    | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 51 Lists as Word's            | Blocked by 50            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 52 Search, undo list, paste   | Blocked by 48, 49        | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 53 Tables: the rest           | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 54 Find and select            | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 55 Themes and style sets      | Blocked by 50            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 56 Review and protection      | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 57 Spelling                   | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 58 Objects and picture looks  | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 59 Charts inserted            | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 60 Insert: the rest           | Blocked by 50            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 61 Sources and index          | Blocked by 50            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 62 View: the rest             | Blocked by 49            | —      | Planned 2026-12-26                                                                                                                                                                                                   |
+| 63 Right-to-left text         | Ready                    | —      | Planned 2026-12-26; last in the order, waits for no phase                                                                                                                                                            |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
@@ -6570,6 +6586,506 @@ before the release.
 **Not in this phase:** a picture of a page for the agent to look at (an MCP tool rendering a page
 needs a browser on the server; worth its own decision if the reported widths are not enough).
 
+## Word's places, then what is missing: Phases 48 to 63
+
+Asked for by the owner on 2026-12-26: the editor should feel like Word in **where things are**, not
+in its exact colors and design, and then gain what people look for in Word and do not find. Written
+down after going through Foli's ribbon, dialogs and [limitations.md](limitations.md) with an
+everyday user's eyes. Nothing here is started. The order is the value from a user's chair: first
+what is broken every day (48), then the places (49), then what fills them. The task lists are
+orientative: each phase checks and re-plans its own when it is claimed ("Working on a phase").
+
+**What Foli takes from Word** is where a command is, what it is called, its keys and what it does to
+the document, checked in Word 16. The drawing, the icons, the galleries' content and the help texts
+are Foli's own work.
+
+| Phase | Name                                      | Size | Depends on |
+| ----- | ----------------------------------------- | ---- | ---------- |
+| 48    | Everyday fixes                            | M    | —          |
+| 49    | The top of the window, laid out as Word's | L    | —          |
+| 50    | Styles made and changed                   | L    | 49         |
+| 51    | Lists as Word's                           | M    | 49, 50     |
+| 52    | Faster to use: search, undo list, paste   | M    | 48, 49     |
+| 53    | Tables: the rest of Table Layout          | L    | 49         |
+| 54    | Find and select                           | M    | 49         |
+| 55    | Themes and style sets                     | M    | 50         |
+| 56    | Review and protection                     | L    | 49         |
+| 57    | Spelling of Foli's own                    | L    | 49         |
+| 58    | Several objects, and how pictures look    | L    | 49         |
+| 59    | Charts inserted                           | M    | 49         |
+| 60    | Insert: the rest                          | L    | 49, 50     |
+| 61    | References: sources and index             | L    | 49, 50     |
+| 62    | View: the rest                            | M    | 49         |
+| 63    | Right-to-left text                        | L    | —          |
+
+**In every phase from 50 on**, besides its tasks:
+
+- Each command goes to the place 49's map gives it, with its KeyTip, its key where Word has one, and
+  its strings in the six languages. No button is shown for something not built.
+- What changes the document is one undo step, says what it does while tracking (as Word records it,
+  or refused with a reason), and round-trips through `.docx` opened in Word 16.
+- The agent's side: a tool or option, or the reason there is none, in
+  [agent-parity.md](guides/agent-parity.md).
+- limitations.md, api.md, keyboard.md, a changeset, and the bench where typing or layout is touched.
+
+**Left out on purpose**, to be asked for before it is planned: mail merge, envelopes and labels;
+drawing with a pen; 3-D and artistic picture effects, background removal; dictation and reading
+aloud; translation; the table of authorities; macros. Sharing, cloud storage and a writing assistant
+are the app's, not the editor's.
+
+## Phase 48 — Everyday fixes · M → next minor
+
+What gets in the way today, before anything is moved or added.
+
+**Starts from** (checked 2026-12-26 on `main` at 57b8beaf, the try page in Chromium):
+
+- A table pasted from a web page or a spreadsheet becomes a paragraph per cell, and a picture in
+  pasted HTML is dropped (`packages/view/src/clipboard.ts`; limitations.md, Content).
+- `SUBSTITUTES` (`packages/view/src/word/blocks.ts`) has no entry for Aptos, Word's default font
+  since 2024: without it installed the text is drawn in the browser's sans-serif, and nothing says
+  so. The substitutes it names for other fonts are not shipped either.
+- The status bar counts the whole document's words at every key: about 9 of the 16 ms a key takes on
+  a 67 500-word, 61-page document (development build; `wordsOf` in `FoliStatusBar.tsx`).
+- With the comments open in a window about 1100 px wide, the page starts 11 px past the left edge,
+  where it cannot be scrolled to; at 1000 px (comments put away) and at 1211 px it fits, but at 1211
+  px the try page itself is 8 px wider than the window.
+- `11-text-box-flyer.docx` ends on page 1; Word puts its last paragraph on page 2.
+
+### Tasks
+
+- [ ] 48.1 Tables pasted as tables: rows, header cells, merged cells, column widths, cell shading,
+  borders and alignment where the HTML says them, within the text's width (47.2's rule). In a table,
+  as Foli's own rows paste today; while tracking, as an inserted table. No `innerHTML`; sizes
+  bounded.
+- [ ] 48.2 Pictures in pasted HTML: `data:` images kept with the document as an uploaded one is
+  (46.2), size and alt text read. A web address is never fetched without the app's say: a hook, else
+  a box with its alt text. The RTF side of a paste from desktop applications, whose pictures the
+  HTML only names as local files, looked into: built if small, else a known limit.
+- [ ] 48.3 Real pastes: clipboard captures from Word, a spreadsheet, a web page and a mail, made by
+  hand once, kept as fixtures beside the hand-written ones, without anything personal.
+- [ ] 48.4 Fonts: a substitute for Aptos (its widths compared with the free fonts', the nearest
+  taken), the line-height difference handled; an optional way for an app to load the substitutes
+  (licenses checked, entries in `THIRD_PARTY_NOTICES.md`; nothing loaded unasked). The font box says
+  when a font is replaced and by which. The try page loads them.
+- [ ] 48.5 Word count off the typing path: counted by paragraph and kept, or once typing pauses; the
+  selection's count too. The bench types with the ribbon and the status bar shown, not only the bare
+  editor, so this cannot come back.
+- [ ] 48.6 The page's left edge reachable at every width from 320 to 1600 px, comments shown or not.
+- [ ] 48.7 The flyer's last paragraph: found out why, fixed or written down.
+- [ ] 48.8 Close: e2e in three engines, docs, changesets.
+
+### Acceptance
+
+- A table and a picture copied from a web page arrive as a table and a picture, and open in Word.
+- A document in Aptos shows a named substitute, with the same pages as Word on the corpus documents
+  that use it, or the difference written down.
+- On the 61-page document the word count takes under 1 ms of a key, and the bench guards it.
+
+## Phase 49 — The top of the window, laid out as Word's · L → next minor
+
+Someone who knows Word finds a command where their hand goes. Same tabs, same groups in the same
+order, same commands in the same corner of the group; Foli's own look.
+
+**Starts from:** `wordRibbonTabs` (`packages/react/src/FoliToolbar.tsx`) has Word's tabs but Draw
+and Mailings, and Phase 25's captions, launchers, collapse, shrinking and KeyTips. What differs:
+
+- Home's Clipboard has only the Format Painter (cut, copy and paste are in the right-click menu);
+  Editing is one "Navigate" button in place of Find, Replace and Select.
+- Commands out of place: the horizontal line in Insert ▸ Pages (Word: Home ▸ Borders); content
+  controls in Insert ▸ Text (Word: the Developer tab); fields as a menu of its own (Word: Quick
+  Parts); field codes and ¶ in View (Word: a key, and Home); the list indents and line spacing again
+  in Layout ▸ Paragraph.
+- Commands Foli has and the ribbon does not show, or not where Word has them: Bookmark, New Comment
+  in Insert, Bring Forward, Send Backward, Align and Rotate in Layout ▸ Arrange, Word Count, the
+  delete, resolve, previous and next of comments (the first two are in the comments pane, the last
+  two nowhere), Compare (`compareDocuments` is in core), a cell's vertical alignment, alt text.
+- Accept and Reject are four buttons (Word: two, each with a menu); Table Layout has Delete as a
+  group of its own.
+- There is no title bar: quick access, the document's name and whether it is saved are the app's
+  work.
+- A narrow ribbon moves whole groups under More, where Word first shrinks them to one button each.
+- limitations.md still describes the ribbon of 1.9 (no Design tab, no icons).
+
+### The map
+
+Word's desktop ribbon, tab by tab, in its order. A number says which phase brings the commands
+before it that Foli does not have; without one, Foli has the command today and 49 puts it there.
+Written from knowledge of Word 16; 49.1 checks it in Word itself.
+
+| Tab            | Groups, left to right                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title bar      | Save, Undo, Redo and the quick access menu (list of undo steps: 52) · name and saved state · Search (52) · Comments, editing mode, Share (the app's)                                                                                                                                                                                                                                                                              |
+| File           | The backstage (37)                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Home           | **Undo** · **Clipboard**: Paste with its menu (options: 52), Cut, Copy, Format Painter · **Font**: as today; Text Effects (58) · **Paragraph**: Bullets, Numbering; Multilevel List (51); indents; Sort (53); ¶; alignment, spacing, shading, borders with the horizontal line · **Styles**: the gallery; its launcher the Styles pane (50) · **Editing**: Find, Replace, Select (its choices: 54)                                |
+| Insert         | **Pages** · **Tables** · **Illustrations**: Pictures, Shapes; Icons (60), Chart (59) · **Links**: Link, Bookmark, Cross-reference · **Comments** · **Header & Footer**: Header, Footer, Page Number, each its own · **Text**: Text Box; Quick Parts with today's fields (building blocks: 60); WordArt, Drop Cap (60); Date & Time; Object ▸ Text from File (60) · **Symbols**                                                    |
+| Design         | **Document Formatting**: Themes, style sets, Colors, Fonts, Paragraph Spacing, Set as Default (55) · **Page Background**                                                                                                                                                                                                                                                                                                          |
+| Layout         | **Page Setup** · **Paragraph**: indents and spacing only · **Arrange**: Position, Wrap Text, Bring Forward, Send Backward; Selection Pane (58); Align; Group (58); Rotate                                                                                                                                                                                                                                                         |
+| References     | **Table of Contents**: Table of Contents; Add Text (61); Update Table · **Footnotes** · **Citations & Bibliography** (61) · **Captions**: Insert Caption, Insert Table of Figures, Update Table, Cross-reference · **Index** (61)                                                                                                                                                                                                 |
+| Review         | **Proofing**: Spelling (Foli's own: 57), Word Count · **Accessibility** (56) · **Language** · **Comments**: New, Delete, Previous, Next, Resolve, Show Comments · **Tracking**: Track Changes, what is shown; Show Markup, Reviewing Pane (56) · **Changes**: Accept and Reject with their menus, Previous, Next · **Compare** · **Protect** (56)                                                                                 |
+| View           | **Views**: Read Mode, Print Layout, Web Layout, Outline; Draft (62) · **Immersive**: Focus, Full Screen · **Page Movement** (62) · **Show**: Ruler; Gridlines (62); Navigation Pane · **Zoom**: Zoom dialog (62), 100%, One Page, Multiple Pages, Page Width · **Window** (62)                                                                                                                                                    |
+| Developer      | Off unless the app turns it on, as in Word: **Controls** with their properties; field codes                                                                                                                                                                                                                                                                                                                                       |
+| Help           | Keyboard shortcuts                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Table Design   | **Table Style Options** · **Table Styles**: gallery, Shading · **Borders**                                                                                                                                                                                                                                                                                                                                                        |
+| Table Layout   | **Table**: Select, View Gridlines (53), Properties · **Draw** (53) · **Rows & Columns**: Delete with its menu, Insert Above, Below, Left, Right · **Merge**: Merge Cells, Split Cells; Split Table (53) · **Cell Size**: AutoFit; Height (53); Width; Distribute Rows, Distribute Columns · **Alignment**: the nine places, Text Direction, Cell Margins · **Data**: Sort (53), Repeat Header Rows, Convert to Text, Formula (53) |
+| Picture Format | **Adjust**: Change Picture; Corrections, Color, Transparency, Reset (58) · **Picture Styles** (58) · **Accessibility**: Alt Text · **Arrange** as Layout's · **Size**                                                                                                                                                                                                                                                             |
+| Shape Format   | **Insert Shapes** · **Shape Styles** · **WordArt Styles** (60) · **Text**: direction, alignment (58) · **Accessibility** · **Arrange** · **Size**                                                                                                                                                                                                                                                                                 |
+| Chart Design   | **Chart Styles** (59) · **Data**: Edit Data · **Type** (59)                                                                                                                                                                                                                                                                                                                                                                       |
+
+### Tasks
+
+- [ ] 49.1 The map checked in Word 16 on the owner's machine, tab by tab at a wide and a narrow
+  window: groups, order, which buttons are large, which have a menu, launchers, keys, KeyTips. Kept
+  as text in the map above; no screenshot or icon of Word's enters the repository.
+- [ ] 49.2 Buttons in two halves, as Word's Paste, Accept, Delete and Bring Forward: the button does
+  the usual thing, its arrow opens the rest. A toolbar item an app can use too; keyboard, KeyTips
+  and overflow included; the underline's style and the color buttons use it.
+- [ ] 49.3 Home: Clipboard complete (Paste through the Clipboard API, with what to press when the
+  browser refuses it), Find, Replace and Select. `navigate` stays an item for apps that use it.
+- [ ] 49.4 Insert, Layout and References as the map has them; what moves out goes to its place in
+  Word (the horizontal line under Borders, controls to Developer).
+- [ ] 49.5 Review and View: Word Count, the comments' commands, Accept and Reject with menus,
+  Compare (an app gives the other file; the options `compareDocuments` has), Immersive.
+- [ ] 49.6 The contextual tabs: Table Layout's groups, the nine alignments, Alt Text, Arrange the
+  same on Layout, Picture Format, Shape Format and Format.
+- [ ] 49.7 `FoliTitleBar`: quick access (chosen by the user, kept by the app), name and saved state,
+  places for the app's own buttons, narrow windows. Optional: an app with a header of its own leaves
+  it out. The try page uses it in place of its row.
+- [ ] 49.8 Narrow windows: groups shrink in Word's order (large to small, then one button per group)
+  and the everyday ones last; checked from 1600 down to 360 px.
+- [ ] 49.9 For those who upgrade: item keys unchanged, moved groups listed in the changeset, a
+  recipe for the old arrangement; the six languages, agent-parity.md's grouping, the toolbar's docs,
+  limitations.md's stale lines.
+- [ ] 49.10 Close: axe, keyboard and KeyTips e2e in three engines; docs; a list of thirty everyday
+  commands with their place in Word, each found in the same place in Foli.
+
+### Acceptance
+
+- The thirty commands are in the same tab and group, in the same order, as in Word 16.
+- No command of today's ribbon is lost; toolbars built with `items` or an app's own `tabs` do not
+  change.
+- axe finds no new violation; no keystroke is slower with the ribbon shown.
+
+**Not in this phase:** a menu bar with File, Edit, View…: Word on Windows has none, and two places
+for each command is what this phase takes away.
+
+## Phase 50 — Styles made and changed · L → next minor
+
+Word documents live by their styles; in Foli they can only be applied.
+
+**Starts from:** `setParagraphStyle`, `setStyleNamed` and the gallery apply what the document has or
+Word's built-in headings; the envelope holds the definitions and changes to it are undoable steps.
+Nothing creates, changes or deletes one ("Styles created and changed through the API" is in After
+1.0's backlog).
+
+### Tasks
+
+- [ ] 50.1 What Word does, on made documents: New Style's fields, based on, next style, linked
+  styles, automatic update, deleting a style in use, what a change does to direct formatting.
+- [ ] 50.2 Core: create, change, rename and delete a paragraph or character style, as undoable steps
+  that merge in collaboration; no loops in "based on"; built-in styles changed, never deleted.
+- [ ] 50.3 "Update to match selection" and "Create a style" from the selection's formatting.
+- [ ] 50.4 The Modify Style dialog: name, based on, next, the formatting through the Font,
+  Paragraph, Tabs, Borders and Language dialogs, a preview.
+- [ ] 50.5 The Styles pane (Alt+Ctrl+Shift+S): recommended, in use or all, the current one marked,
+  each one's menu, a style shown with its own look or not. The gallery's right-click menu.
+- [ ] 50.6 What is applied here: a pane telling what comes from the style and what is direct
+  (Shift+F1), with each cleared on its own.
+- [ ] 50.7 Pages after a style changes: only what uses it is laid out again; the bench.
+- [ ] 50.8 Agent, docs, close.
+
+### Acceptance
+
+- Heading 1 changed once changes every heading, the table of contents' levels stay, undo takes it
+  back in one step, and Word shows the same style.
+
+## Phase 51 — Lists as Word's · M → next minor
+
+**Starts from:** Word's numbering is modeled and drawn, all nine levels; the toolbar makes one kind
+of bulleted and one of numbered list, and indents.
+
+### Tasks
+
+- [ ] 51.1 The Bullets and Numbering menus: libraries, those used in the document, None; Change List
+  Level.
+- [ ] 51.2 Restart at 1, Continue Numbering, Set Numbering Value, from the right-click menu too, and
+  Adjust List Indents.
+- [ ] 51.3 Define New Bullet and New Number Format: character, font, color, format with its text,
+  alignment.
+- [ ] 51.4 Multilevel List: a gallery and its dialog (nine levels, the number's parts, start,
+  restart after, position, legal numbering), levels linked to styles (1, 1.1, 1.1.1 on headings).
+- [ ] 51.5 A press on a number selects its level, and formatting then goes to the numbers.
+- [ ] 51.6 Agent, docs, close.
+
+### Acceptance
+
+- A contract's clauses (1. / 1.1 / (a) / (i)) linked to headings are made from an empty document
+  with the mouse alone, and Word numbers them the same.
+
+## Phase 52 — Faster to use: search, undo list, paste · M → next minor
+
+### Tasks
+
+- [ ] 52.1 Search for a command (Alt+Q, in the title bar): every toolbar item and menu choice by its
+  name in the language shown, an app's own included, where it is, its key; the last used first;
+  "find in the document" as the last answer. Disabled ones say so.
+- [ ] 52.2 The list of undo steps, each with its name ("Typing", "Bold", "Insert table"), to undo
+  back to one: a name on transactions, given by commands, or by the toolbar item that ran.
+- [ ] 52.3 Repeat (F4, Ctrl+Y with nothing to redo): the last change on the new selection.
+- [ ] 52.4 Paste options: a button after a paste and Paste's menu: keep the source's formatting,
+  merge it, text only, switched in place as one undo step; Paste Special; the default kept by the
+  app.
+- [ ] 52.5 AutoCorrect's button: undo this change, stop doing it (left from 38.5).
+- [ ] 52.6 Docs, close.
+
+### Acceptance
+
+- "landscape" typed after Alt+Q, then Enter, turns the page; a paste is switched to text only
+  without undoing it.
+
+## Phase 53 — Tables: the rest of Table Layout · L → next minor
+
+**Starts from:** Phases 36 and 47. While tracking, columns, merges and widths are refused (Word
+records them in ways Foli does not model): the new commands follow the same rule.
+
+### Tasks
+
+- [ ] 53.1 Select cell, column, row or table; Height and Width boxes; View Gridlines (borderless
+  tables' edges on screen only).
+- [ ] 53.2 Sort: paragraphs, lists and table rows, three keys, text, number or date in the
+  document's language, a header row left out; refused with merged cells, as Word.
+- [ ] 53.3 Text to table and table to text, the separator guessed or given.
+- [ ] 53.4 Split Table; Split Cells into rows and columns; Insert and Delete Cells with their shift.
+- [ ] 53.5 Formula: `=SUM(ABOVE)` and Word's other functions, cell references, number formats,
+  updated with the fields; what is not followed keeps its result.
+- [ ] 53.6 Draw Table and Eraser.
+- [ ] 53.7 A "+" between rows and columns under the pointer, and the table moved by its corner.
+- [ ] 53.8 Floating tables placed from Table Properties (Positioning), cell spacing and default
+  margins (Options), if 53.1 to 53.7 leave room; else a phase of their own.
+- [ ] 53.9 Agent, docs, close.
+
+### Acceptance
+
+- A list typed with tabs becomes a table, is sorted by its second column and totalled by a formula;
+  Word updates the formula to the same figure.
+
+## Phase 54 — Find and select · M → next minor
+
+**Starts from:** find reads the body, headers, notes and text boxes, with case and whole words.
+
+### Tasks
+
+- [ ] 54.1 Special characters (`^p`, `^t`, `^s`…) in find and replace, across paragraphs where
+  asked.
+- [ ] 54.2 Word's wildcards, by a matcher of Foli's own with bounded work, so no pattern hangs the
+  page.
+- [ ] 54.3 Find and replace by formatting: font, paragraph, style, highlight; "No Formatting".
+- [ ] 54.4 Where to look: the selection, the body, headers, notes. Prefix, suffix, ignoring
+  punctuation and spaces.
+- [ ] 54.5 Select: all, objects, text with similar formatting. Text selected in several places at
+  once needs a new kind of selection: an ADR first, with what typing, copying and tracking do there;
+  if it is refused, the formatting goes to every match without selecting them.
+- [ ] 54.6 Agent, docs, close.
+
+### Acceptance
+
+- Every red word is made bold and black in one step; `^p^p` becomes `^p`.
+
+## Phase 55 — Themes and style sets · M → next minor
+
+**Starts from:** a file's theme is read and its colors resolved; many are kept as plain colors, so a
+new theme could not change them (limitations.md: table styles, shapes, covers).
+
+### Tasks
+
+- [ ] 55.1 Which colors and fonts keep their link to the theme in the model, and which lose it: a
+  table, and the links kept where they are lost now (a schema change with its migration if needed).
+- [ ] 55.2 Core: change the theme's colors and fonts as an undoable step; what draws from them is
+  drawn again.
+- [ ] 55.3 Themes, Colors and Fonts menus with sets of Foli's own, a preview while the pointer is on
+  one, custom colors and fonts.
+- [ ] 55.4 Style sets (Foli's own) and Paragraph Spacing over 50's styles; Set as Default through a
+  hook of the app's.
+- [ ] 55.5 Agent, docs, close.
+
+### Acceptance
+
+- A document's colors change with one choice, tables, shapes and charts with it, and Word shows the
+  same after a save.
+
+## Phase 56 — Review and protection · L → next minor
+
+**Starts from:** tracking, comments, a comment-only mode (26) and comparison (42.13) exist.
+`w:documentProtection` is kept in the file and not followed.
+
+### Tasks
+
+- [ ] 56.1 Show Markup: comments, insertions and deletions, formatting, by person; changes in
+  balloons or in the line.
+- [ ] 56.2 The Reviewing Pane: every change, headers' and notes' included, with accept and reject.
+- [ ] 56.3 Compare's dialog (the options of Word's, headers and notes compared too), then Combine.
+- [ ] 56.4 A document's protection followed when it is opened (read only, comments, tracked changes,
+  forms), and set: Restrict Editing with its password written as the format asks. It is a guard
+  against slips, not security, and says so.
+- [ ] 56.5 Filling in forms: only the content controls take input, Tab goes to the next.
+- [ ] 56.6 Check Accessibility: alt text missing, tables without a header row, headings skipped,
+  weak contrast, links that say nothing; each explained, gone to, fixed with a press where it can
+  be.
+- [ ] 56.7 Agent (a protected file is refused or edited as its protection allows), docs, close.
+
+### Acceptance
+
+- A form protected in Word opens in Foli with only its fields open to input, and the reverse.
+
+## Phase 57 — Spelling of Foli's own · L → next minor
+
+**Starts from:** the browser checks, in the languages its user set: an English document in a browser
+set to another language can be underlined whole, and Foli cannot offer suggestions in its menu.
+
+### Tasks
+
+- [ ] 57.1 An ADR: where dictionaries come from, their licenses and sizes, languages (English,
+  Spanish, Catalan, French, German, Italian, Portuguese), a checker that runs in a worker, and an
+  open door for an app's own service. Go or stay with the browser's is decided there.
+- [ ] 57.2 A package of its own, so an app that does not want it does not load it; the checker by
+  the text's own language, misspelled words marked without touching the DOM's text, only near the
+  window, never on the typing path.
+- [ ] 57.3 Suggestions in the right-click menu, Ignore, Ignore All, Add to Dictionary (kept by the
+  app); F7's pane, one word after another.
+- [ ] 57.4 `w:noProof` and the document's switches followed; the status bar's state.
+- [ ] 57.5 A hook for an app's grammar suggestions, drawn the same way. No grammar of Foli's own.
+- [ ] 57.6 Memory and speed measured on a long document; docs; close.
+
+### Acceptance
+
+- An English document is checked in English in a browser set to Spanish; typing is as fast with it
+  as without.
+
+## Phase 58 — Several objects, and how pictures look · L → next minor
+
+**Starts from:** Phase 44's handles and guides, for one object at a time; groups are kept opaque.
+
+### Tasks
+
+- [ ] 58.1 Several objects selected (Shift or Ctrl and a press): moved, sized, aligned, distributed
+  and deleted together.
+- [ ] 58.2 Groups read, drawn and written (`wpg`), with their children; Group and Ungroup. A schema
+  change with its migration.
+- [ ] 58.3 The Selection Pane: every object by name, hidden or shown, order by dragging.
+- [ ] 58.4 Pictures: brightness, contrast, recolor, transparency, border, shadow and rounded corners
+  as the format stores them, read and drawn first, then set; styles of Foli's own; Reset.
+- [ ] 58.5 Text in shapes: vertical place, insets, direction; text effects on letters (outline,
+  shadow) read, drawn and set.
+- [ ] 58.6 Text wrapped along a picture's outline (tight, through), in place of its square.
+- [ ] 58.7 Agent, docs, close.
+
+### Acceptance
+
+- Three shapes are aligned, spaced evenly and grouped, and Word moves them as one.
+
+## Phase 59 — Charts inserted · M → next minor
+
+**Starts from:** charts are drawn (40) and their data edited (45); none can be made.
+
+### Tasks
+
+- [ ] 59.1 A new chart's part and workbook written as Word expects them (45's writer).
+- [ ] 59.2 Insert ▸ Chart: the kinds Foli draws, with sample data, then the data grid.
+- [ ] 59.3 Change Chart Type among them; what a change of kind loses is said first.
+- [ ] 59.4 Chart elements: title, legend, axis titles, data labels, gridlines, on or off; the
+  theme's colors in a few arrangements.
+- [ ] 59.5 A table's cells as a new chart's data.
+- [ ] 59.6 Agent, docs, close.
+
+### Acceptance
+
+- A chart made in Foli opens in Word without a repair and its data opens for editing there.
+
+## Phase 60 — Insert: the rest · L → next minor
+
+### Tasks
+
+- [ ] 60.1 Drop caps: read, drawn, made and removed.
+- [ ] 60.2 Quick Parts: a selection saved and inserted again, kept by the app; the document's
+  properties as fields; a gallery for headers, footers, page numbers and text boxes with designs of
+  Foli's own.
+- [ ] 60.3 WordArt: a text box with letters filled and outlined (58.5), no bent text.
+- [ ] 60.4 Icons: a set with a free license, searched, colored, saved as SVG with a PNG copy.
+- [ ] 60.5 Text from a file: another `.docx` inserted with its styles and lists (`copiedDefinitions`
+  as a paste does), and plain text.
+- [ ] 60.6 HTML and Markdown opened as documents: headings, lists, tables, links, pictures under
+  48.2's rule; what was dropped is reported.
+- [ ] 60.7 Agent, docs, close.
+
+### Acceptance
+
+- A Markdown file with a table and nested lists opens as a document with Word's own styles.
+
+## Phase 61 — References: sources and index · L → next minor
+
+**Starts from:** citation, bibliography and index fields show their stored results and are never
+updated (limitations.md, Fields).
+
+### Tasks
+
+- [ ] 61.1 Sources read from and written to the file's own part (Word's format), by kind, with their
+  fields.
+- [ ] 61.2 Insert Citation, a source added or a placeholder left, pages, author or year left out;
+  Manage Sources.
+- [ ] 61.3 The bibliography and the citations in four or five common styles, by rules of Foli's own
+  written from the styles' published guides; changing the style changes them all.
+- [ ] 61.4 Index: mark an entry (Alt+Shift+X), all of a word, sub-entries and "see"; the index in
+  columns, updated with the pages.
+- [ ] 61.5 Tables of contents: options (levels, leader, styles by level), Add Text, Update page
+  numbers only; captions with chapter numbers and renumbered at once.
+- [ ] 61.6 Endnotes and footnotes by section; the continuation notice.
+- [ ] 61.7 Agent, docs, close.
+
+### Acceptance
+
+- A paper's citations change from one style to another in one step; Word reads its sources.
+
+## Phase 62 — View: the rest · M → next minor
+
+### Tasks
+
+- [ ] 62.1 Draft view: text without page furniture, breaks as named lines, the style beside each
+  paragraph if asked.
+- [ ] 62.2 Page Movement: side to side, and thumbnails in the navigation pane.
+- [ ] 62.3 The Zoom dialog (text width, many pages) and drawing gridlines.
+- [ ] 62.4 Split: a second view of the document under the first, both editing; New Window as the
+  app's choice.
+- [ ] 62.5 Headings dragged in the navigation pane, with a right-click menu (the Outline view's
+  moves).
+- [ ] 62.6 Docs, close.
+
+### Acceptance
+
+- Two places of a long document are seen and edited at once, and typing is no slower than with two
+  views today.
+
+## Phase 63 — Right-to-left text · L → next minor
+
+**Starts from:** the view handles left-to-right fully; `w:bidi` and `w:rtl` are kept and not
+followed (limitations.md: arrows, ruler, tab stops, columns). In After 1.0's backlog.
+
+### Tasks
+
+- [ ] 63.1 What Word does, on made documents in Arabic and Hebrew mixed with English: reference data
+  as the corpus has it.
+- [ ] 63.2 The model: paragraph and run direction, complex-script fonts and sizes; a schema change
+  with its migration.
+- [ ] 63.3 Drawn: direction, alignment (start and end), indents, lists, tabs, tables, columns,
+  notes, in both renderers.
+- [ ] 63.4 Caret, arrows, selection, deletion and clicks where directions meet, in three engines.
+- [ ] 63.5 The two direction buttons in Home ▸ Paragraph and Page Setup's; the ruler from the right.
+- [ ] 63.6 The interface itself from right to left, for a language that needs it.
+- [ ] 63.7 Agent, docs, close.
+
+### Acceptance
+
+- 63.1's documents have Word's lines and pages within the corpus's tolerance and are edited without
+  the caret jumping.
+
 ## After 1.0
 
 Not a phase yet: the backlog written down on 2026-11-21, from [limitations.md](limitations.md),
@@ -6580,6 +7096,7 @@ first group and from .docx files the corpus does not cover.
 **From the audit of 2026-11-22** (not in Phase 21; candidates for the next phases):
 
 - Word look, next: planned as Phases 30 to 41 (2026-11-26), above.
+- What Word has and Foli lacks, next: planned as Phases 48 to 63 (2026-12-26), above.
 - (Phase 29 takes superscript, subscript, clear formatting, change case, the status bar, zoom,
   format painter and ¶ marks from the two items below.)
 - Word commands: superscript and subscript (the `verticalAlign` mark exists), clear formatting,
@@ -6654,8 +7171,8 @@ supplies, so a server without a browser cannot make PDFs).
 - Pictures: no crop handles on the page (the dialog crops); resizing is refused while tracking.
 - Find does not look in text boxes (comments: 19.2).
 
-**Pictures:** crop handles on the page (a crop mode, as Word's), left from 19.5c; a rotation
-handle; a rotated picture's room in its line (Word's `effectExtent`).
+**Pictures** (Phase 58 may take them): crop handles on the page (a crop mode, as Word's), left from
+19.5c; a rotation handle; a rotated picture's room in its line (Word's `effectExtent`).
 
 **Hint: show a place for a few seconds** (wanted by the owner; built in Phase 18, 1.3.0). An app, or an agent
 citing what it changed, points at a range, a block or a bookmark; the editor scrolls there and
