@@ -7,6 +7,7 @@
 import { deepEqual } from "../model/attrs.js";
 import type { Mark, MarkJSON, Node } from "../model/index.js";
 import type { ParagraphPropertiesJSON, StyleJSON } from "../v3/document.js";
+import { Resolver, type RunFormat } from "../v3/resolve.js";
 import { PARAGRAPH_PROPERTY_KEYS, RUN_PROPERTY_MARKS, schema } from "../v3/schema.js";
 import { styleListing, wordStyle } from "../v3/stylenames.js";
 import { attempt } from "./attempt.js";
@@ -42,8 +43,11 @@ export interface StyleInfo {
   id: string;
   name: string;
   type: "paragraph" | "character";
-  /** A paragraph style that gives part of a paragraph its text formatting too (Word's linked). */
-  linked: boolean;
+  /**
+   * Of a paragraph style that text alone can be given too (Word's linked): the id of the
+   * character style that is its other half (`characterStyleAt`), which the list leaves out.
+   */
+  linked: string | null;
   basedOn: string | null;
   /** The style of the paragraph Enter makes at the end of one in this style; null: this one. */
   next: string | null;
@@ -254,13 +258,15 @@ function infoOf(envelope: WordEnvelope, style: StyleJSON, inDocument: boolean): 
     id: style.id,
     name: style.name ?? style.id,
     type,
-    linked: linkedText(envelope, style) !== undefined,
+    linked: linkedText(envelope, style)?.id ?? null,
     // Text that names no character style is in the default one: based on it is based on none.
     basedOn: base && !(type === "character" && base.id === font) ? base.id : null,
     next: style.next !== style.id && byId(envelope, style.next) ? (style.next as string) : null,
     builtIn: isWords(style),
     isDefault: type === "paragraph" && normal === style.id,
     ...styleListing(style),
+    // Word's own that it shows once they are used.
+    ...(!inDocument && /^(heading [4-9]|caption)$/.test(style.name ?? "") ? { hidden: true } : {}),
     inDocument,
   };
 }
@@ -925,7 +931,10 @@ export function clearFormattingOf(level: FormattingLevel): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context) return false;
-    if (level === "text") return clearFormatting()(state, dispatch);
+    if (level === "text")
+      return textMarks(state).some((m) => runOf(m.map((x) => x.toJSON() as MarkJSON)).length > 0)
+        ? clearFormatting()(state, dispatch)
+        : false;
     if (level === "characterStyle")
       return textMarks(state).some((m) => state.schema.marks.characterStyle?.isInSet(m))
         ? setCharacterStyle(null)(state, dispatch)
@@ -940,4 +949,21 @@ export function clearFormattingOf(level: FormattingLevel): Command {
           });
     });
   };
+}
+
+/**
+ * The text formatting style `id` shows in a list of styles, one of Word's the document lacks
+ * included; null when there is no such style.
+ * @internal
+ */
+export function styleLook(state: EditorState, id: string): RunFormat | null {
+  const context = wordContext(state);
+  const found = context && find(context.envelope, id);
+  if (!found) return null;
+  const resolver = found.added ? new Resolver(found.envelope) : context.resolver;
+  return found.style.type === "character"
+    ? resolver.run(resolver.paragraph({}).run, [
+        { type: "characterStyle", attrs: { id: found.style.id } },
+      ])
+    : resolver.run(resolver.paragraph({ style: found.style.id }).run, []);
 }

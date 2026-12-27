@@ -112,7 +112,9 @@ import {
   removeCoverPage,
   removeLink,
   removeSectionBreak,
+  openDialog as requestDialog,
   requestedDialog,
+  requestedStyle,
   requestsLinkEditor,
   resolveComment,
   rulerShown,
@@ -175,6 +177,7 @@ import {
   splitCell,
   stepFontSize,
   stopFormatPainter,
+  stylesPaneShown,
   type TextCase,
   tableStyleAt,
   tableStyleOptions,
@@ -189,6 +192,7 @@ import {
   toggleList,
   toggleMark,
   toggleRuler,
+  toggleStylesPane,
   toggleVerticalAlign,
   trackState,
   type UNDERLINE_STYLES,
@@ -279,6 +283,7 @@ import {
 } from "./ReviewDialogs.js";
 import { ShapeGallery } from "./ShapeGallery.js";
 import { ShortcutsDialog } from "./ShortcutsDialog.js";
+import { StyleDialog } from "./StyleDialog.js";
 import { StyleGallery, styleName } from "./StyleGallery.js";
 import { BorderPainterButton, TableOptionsDialog, TablePen, tablePen } from "./TableBorders.js";
 import { TablePropertiesDialog } from "./TableDialogs.js";
@@ -718,10 +723,12 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * `"tableOptions"` (its Table Options: the table's default cell margins and spacing),
  * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2) and
  * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4), and
- * `"clipboard"` (the keys to cut, copy and paste with, 49.3).
+ * `"clipboard"` (the keys to cut, copy and paste with, 49.3) and `"style"` (Word's Create New
+ * Style from the selection, 50.4; `openStyleDialog` asks for the one that changes a style).
  */
 export type ToolbarDialogName =
   | "clipboard"
+  | "style"
   | "shortcuts"
   | "chartData"
   | "language"
@@ -3550,6 +3557,14 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: hasTextblock,
     render: StyleGallery,
   },
+  // Word's Styles group's launcher, and its Style Inspector (Shift+F1), beside the pages.
+  {
+    key: "stylesPane",
+    label: "Styles pane",
+    enabled: isWord,
+    pressed: stylesPaneShown,
+    command: toggleStylesPane,
+  },
   // Table Design ▸ Table Styles (36.2): Word's gallery, each style drawn on a sample.
   {
     key: "tableStyleGallery",
@@ -4050,6 +4065,7 @@ export type ToolbarItemName =
   | "multiplePages"
   | "pageWidth"
   | "styleGallery"
+  | "stylesPane"
   | "tableStyleGallery"
   | "tablePen"
   | "cellBorders"
@@ -4188,6 +4204,7 @@ export const toolbarItems = Object.fromEntries(
           ? ToolbarDialog
           : Name extends
                 | "styleGallery"
+                | "stylesPane"
                 | "tableStyleGallery"
                 | "tablePen"
                 | "borderPainter"
@@ -4285,7 +4302,7 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "changeCase:7 clearFormatting:E bold:1 italic:2 underline:3 strike:4 subscript:5 " +
     "superscript:6 highlight:I textColor:FC fontSettings:FN bulletList:U orderedList:N " +
     "outdent:AO indent:AI formattingMarks:8 align-start:AL align-center:AC align-end:AR " +
-    "align-justify:AJ lineSpacing:K shading:H borders:B paragraphSettings:PG styleGallery:L " +
+    "align-justify:AJ lineSpacing:K shading:H borders:B paragraphSettings:PG styleGallery:L stylesPane:FY " +
     "find:FD replace:R selectMenu:SL",
   insert:
     "coverPage:V blankPage:NP pageBreak:B table:T picture:P shapes:SH link:I bookmark:K " +
@@ -4489,7 +4506,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
           wrapBefore: "align-start",
           launcher: t.paragraphSettings,
         },
-        group("Styles", t.styleGallery),
+        { ...group("Styles", t.styleGallery), launcher: t.stylesPane },
         group("Editing", split(t.find, { actions: FIND_ACTIONS }), t.replace, t.selectMenu),
       ],
     },
@@ -4764,6 +4781,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   // The keyboard shortcuts' help (39.2): always.
   shortcuts: () => true,
   clipboard: () => true,
+  style: (state) => requestDialog("style")(state),
   link: (state) => openLinkEditor(state),
   picture: (state) =>
     wordContext(state) !== null && (selectedPicture(state) !== null || hasTextblock(state)),
@@ -5612,7 +5630,11 @@ export function FoliToolbar({
           const owner =
             owners.find((o) => o.here) ?? owners.find((o) => o.holds(active)) ?? owners[0];
           if (owner === linkOwner.current)
-            openBuiltIn(asked, active instanceof HTMLElement ? active : null);
+            openBuiltIn(
+              asked,
+              active instanceof HTMLElement ? active : null,
+              transactions.map(requestedStyle).find((id) => id !== null) ?? null,
+            );
           return;
         }
         if (!transactions.some(requestsLinkEditor)) {
@@ -5656,6 +5678,8 @@ export function FoliToolbar({
             (current?.name === "symbol" && symbolInsert) ||
             // The clipboard's keys are not about the selection.
             (!replaced && current?.name === "clipboard") ||
+            // Nor is the change of a style: what others write meanwhile stays (`changeStyle`).
+            (!replaced && current?.name === "style" && typeof current.style === "string") ||
             (live && (current?.name === "font" || current?.name === "paragraph"))
               ? { ...current, selection: state.selection }
               : current &&
@@ -5774,6 +5798,7 @@ export function FoliToolbar({
     name:
       | "shortcuts"
       | "clipboard"
+      | "style"
       | "language"
       | "symbol"
       | "equation"
@@ -5795,6 +5820,8 @@ export function FoliToolbar({
       | "layoutSize";
     restore: HTMLElement | null;
     selection: EditorState["selection"];
+    /** The style the style dialog changes. */
+    style?: string | null;
   } | null>(null);
   useEffect(() => {
     if (disabled) setWordDialog(null);
@@ -5870,7 +5897,12 @@ export function FoliToolbar({
   // One dialog at a time: opening one closes the rest (`keep` reopens itself, counting requests).
   // A built-in dialog, from its menu entry or from an item that names it; the focus goes back
   // to `restore` when it closes.
-  function openBuiltIn(name: ToolbarDialogName, restore: HTMLElement | null) {
+  // `style`: the one to change (none: a new one).
+  function openBuiltIn(
+    name: ToolbarDialogName,
+    restore: HTMLElement | null,
+    style: string | null = null,
+  ) {
     const { selection } = editor.state;
     // The launchers' dialogs are cards under their launcher: pressed again, it closes them.
     const shownCard =
@@ -5913,6 +5945,7 @@ export function FoliToolbar({
       else if (
         name === "shortcuts" ||
         name === "clipboard" ||
+        name === "style" ||
         name === "language" ||
         name === "symbol" ||
         name === "equation" ||
@@ -5933,7 +5966,7 @@ export function FoliToolbar({
         name === "layoutWrapping" ||
         name === "layoutSize"
       )
-        setWordDialog({ name, restore, selection });
+        setWordDialog({ name, restore, selection, style });
       else if (name === "columnWidth") setColumnDialog({ restore });
       else if (name === "controlProperties") setControlDialog({ restore, selection });
       else if (name === "crossReference") setReferenceDialog({ restore, selection });
@@ -7289,6 +7322,28 @@ export function FoliToolbar({
                   const { restore } = wordDialog;
                   setWordDialog(null);
                   closed(false, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "style" && !disabled && (
+              <StyleDialog
+                // Asked for another style, it starts again.
+                key={wordDialog.style ?? ""}
+                editor={editor}
+                style={wordDialog.style ?? null}
+                unit={unit}
+                lists={{
+                  fonts: fontOptions(editor.state).map((option) => option.value),
+                  sizes: SIZES,
+                  colors: themeColors(editor.state).filter(
+                    (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
+                      c.shade === undefined && c.color !== null,
+                  ),
+                }}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
                 }}
               />
             )}

@@ -15,7 +15,7 @@ export {
   measureImageFile,
   textWidthEmu,
 } from "./view.js";
-export { EMU_PER_PX } from "./word/blocks.js";
+export { EMU_PER_PX, paragraphPreview } from "./word/blocks.js";
 export type { WideTable } from "./word/fit.js";
 export { loadSubstituteFonts, shownFont, substituteFontFaces } from "./word/fonts.js";
 export {

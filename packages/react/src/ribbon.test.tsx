@@ -311,7 +311,13 @@ describe("wordRibbonTabs", () => {
     const names = within(gallery)
       .getAllByRole("option")
       .map((o) => o.textContent);
-    expect(names.slice(0, 2)).toEqual(["Normal", "Heading 1"]);
+    expect(names.slice(0, 5)).toEqual([
+      "Normal",
+      "No Spacing",
+      "Heading 1",
+      "Heading 2",
+      "Heading 3",
+    ]);
     expect(
       within(gallery).getByRole("option", { name: "Normal" }).getAttribute("aria-selected"),
     ).toBe("true");
@@ -325,7 +331,7 @@ describe("wordRibbonTabs", () => {
     expect(editor.getDocument().content.content?.[0]?.attrs?.style).toBe("Heading2");
   });
 
-  it("orders the gallery as Word: the default style, Quick Styles by priority, then the rest", () => {
+  it("orders the gallery as Word: the default style, then the Quick Styles by priority", () => {
     const quick = (priority: number, quote = '"') =>
       `<w:style><w:qFormat/><w:uiPriority w:val=${quote}${priority}${quote}/></w:style>`;
     const editor = createEditor({
@@ -343,15 +349,17 @@ describe("wordRibbonTabs", () => {
     const names = within(screen.getByRole("listbox", { name: "Styles" }))
       .getAllByRole("option")
       .map((o) => o.textContent);
-    // Foli's Heading 1 to 3 (not in the document yet) come at Word's priority 9.
+    // Word's own that are not in the document yet come at Word's priorities; "Plain", which the
+    // file does not put in the gallery, is in the Styles pane alone.
     expect(names).toEqual([
       "Normal",
+      "No Spacing",
       "Early",
-      "Heading 1",
-      "Heading 2",
-      "Heading 3",
+      ...["Heading 1", "Heading 2", "Heading 3", "Title", "Subtitle"],
+      ...["Subtle Emphasis", "Emphasis", "Intense Emphasis", "Strong", "Quote"],
+      "Intense Quote",
       "Late",
-      "Plain",
+      ...["Subtle Reference", "Intense Reference", "Book Title", "List Paragraph"],
     ]);
   });
 

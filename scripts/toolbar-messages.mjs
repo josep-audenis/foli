@@ -18,6 +18,8 @@ const sources = [
   "packages/react/src/ChartDialog.tsx",
   "packages/react/src/ViewTab.tsx",
   "packages/react/src/StyleGallery.tsx",
+  "packages/react/src/StyleDialog.tsx",
+  "packages/react/src/FoliStyles.tsx",
   "packages/react/src/TableStyleGallery.tsx",
   "packages/react/src/ShapeGallery.tsx",
   "packages/react/src/FoliMiniToolbar.tsx",
@@ -54,7 +56,7 @@ const patterns = [
   // a letter for an icon (A for text color); symbols (•, №) are not words
   /\bicon:\s*"([A-Z])"/g,
   // [value, label] pairs (section starts, note formats)
-  new RegExp(`\\[\\s*"[^"]*",\\s*${string}\\s*\\]`, "g"),
+  new RegExp(`\\[\\s*"[^"]*",\\s*${string},?\\s*\\]`, "g"),
 ];
 const found = new Set();
 for (const pattern of patterns)

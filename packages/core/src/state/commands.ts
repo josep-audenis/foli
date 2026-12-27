@@ -46,6 +46,8 @@ import {
   setParagraphStyle,
   setStyleNamed,
   stepFontSize,
+  toggleFormattingPane,
+  toggleStylesPane,
   toggleVerticalAlign,
 } from "./wordformat.js";
 
@@ -702,6 +704,9 @@ export function baseKeymap(): Plugin {
       // The keyboard shortcuts' help (39.2): what the app's toolbar shows (Word's F1 is in
       // wordKeymap).
       "Mod-/": openDialog("shortcuts"),
+      // Word's Styles pane, and what is applied here (`FoliEditor` shows them).
+      "Mod-Alt-Shift-s": toggleStylesPane,
+      "Shift-F1": toggleFormattingPane,
       "Mod-a": selectAll,
       // Up/Down from a caret need the view's line geometry: it runs arrowAcrossLeaf(dir, "line").
       ArrowLeft: arrowAcrossLeaf(-1, "char"),

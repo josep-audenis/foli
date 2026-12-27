@@ -197,8 +197,8 @@ describe("changing a style (50.2)", () => {
     ];
     const editor = editorOf([p("One")], [...pair("A", normal), ...pair("B", "A")]);
     expect(documentStyles(editor.state).filter((s) => /^[AB]$/.test(s.id))).toMatchObject([
-      { id: "A", linked: true },
-      { id: "B", linked: true },
+      { id: "A", linked: "AChar" },
+      { id: "B", linked: "BChar" },
     ]);
     // By either name it is one style.
     editor.run(changeStyle("AChar", { run: [red] as never }));

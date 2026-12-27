@@ -2412,6 +2412,30 @@ export const commentsPaneShown = (state: EditorState): boolean => !noComments.sh
 /** Word's Review ▸ Show Comments: the pane shows, or is put away (`commentsPaneShown`). */
 export const toggleCommentsPane: Command = noComments.set(null);
 
+const stylesPane = viewSwitch("stylesPane");
+const formattingPane = viewSwitch("formattingPane");
+
+/** @internal Whether the styles pane and the applied formatting's show (a story asks its body's). */
+export const stylePanesPlugins = (): Plugin[] => [stylesPane.plugin(), formattingPane.plugin()];
+
+/**
+ * Whether the app shows Word's Styles pane (Home ▸ Styles' corner, Ctrl+Alt+Shift+S): the
+ * editor only keeps the switch; `FoliEditor` shows the pane.
+ */
+export const stylesPaneShown = stylesPane.shown;
+
+/** The Styles pane shows, or is put away (`stylesPaneShown`). */
+export const toggleStylesPane: Command = stylesPane.set(null);
+
+/**
+ * Whether the app shows what is applied where the selection is (Shift+F1): its styles, and the
+ * formatting of its own. As `stylesPaneShown`.
+ */
+export const formattingPaneShown = formattingPane.shown;
+
+/** What is applied where the selection is shows, or is put away (`formattingPaneShown`). */
+export const toggleFormattingPane: Command = formattingPane.set(null);
+
 const noGuides = viewSwitch("noAlignmentGuides");
 
 /** @internal Whether alignment guides are off (built in; a story asks its body's). */

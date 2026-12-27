@@ -101,6 +101,8 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Show KeyTips", keys: "Alt" },
       { label: "Collapse or pin the ribbon", keys: "Ctrl+F1" },
       { label: "Keyboard shortcuts", keys: "Ctrl+/ | Ctrl+Num /" },
+      { label: "Styles pane", keys: "Ctrl+Alt+Shift+S" },
+      { label: "Applied formatting", keys: "Shift+F1" },
     ],
   },
   {
