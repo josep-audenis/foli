@@ -249,9 +249,9 @@ function getIn(value: unknown, path: readonly string[]): unknown {
 }
 
 /**
- * `value` with `next` at `path` (undefined: removed; a list's new entry goes last, or at `at`). A record or
- * list is copied at its first change and joins `own`, the run's copies, which are changed in
- * place: a message of many steps must not copy a large document's records once for each.
+ * `value` with `next` at `path` (undefined: removed; a list's new entry goes last, or at `place`).
+ * A record or list is copied at its first change and joins `own`, the run's copies, which are
+ * changed in place: a message of many steps must not copy a large document's records once for each.
  */
 function setIn(
   value: unknown,

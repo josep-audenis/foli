@@ -294,6 +294,9 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * React, FoliEditor and a locale raised in 49.10 (361.7, 353.8 and 16.1 kB; 366.0, 358.0 and 17.0
  * allowed): Word's places on the ribbon (buttons in two halves, the commands that were only in
  * menus, their icons), the title bar, and the Compare, Alt Text, Word Count and clipboard dialogs.
+ * Agent, collab and pdf's renderer raised after Phase 49 (172.5, 83.8 and 139.1 kB; 173.0, 85.0
+ * and 140.0 allowed), all at their limit: in a shared document undo leaves the images, styles and
+ * lists others use, and pasted styles keep apart (about 1.5 kB of core, which each carries).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
@@ -302,8 +305,8 @@ const BUNDLES = [
   { name: "FoliEditor only", entry: appEntry, budget: 366_592 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 176_128 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 84_992 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 177_152 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 87_040 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {
@@ -317,7 +320,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 142_336,
+    budget: 143_360,
   },
 ];
 

@@ -713,6 +713,9 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
 - An image given back for a picture that undo or redo shows again counts for the authority's
   `limits` as a new one does: a client whose user added no image can be refused as `too-large`,
   which stops its sending.
+- A list's number that undo freed is not taken again by the editors open at the time. A person who
+  reloads under the same client id does not know of it: if they then paste a list, and someone
+  else's undo or redo brings back items of the first, those show as the new list's.
 - Ids of new changes, comments, notes, text boxes, pictures and controls are kept apart by the
   client id's class (`id ≡ clientID mod 256`); two live clients in one class can still take the
   same id. Give the live clients of a document distinct small integers.
