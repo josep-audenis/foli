@@ -21,6 +21,7 @@ import {
   CommentStep,
   changesDefinition,
   type Definitions,
+  deletedStyles,
   EnvelopeStep,
   missingDefinitions,
   removedDefinitions,
@@ -312,6 +313,11 @@ function received(
   }
   for (const step of theirs) tr.step(step);
   const context = wordContext(state);
+  // Styles that someone, or this editor, deleted while text uses them: they stay deleted.
+  const known = new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)]);
+  const deleted = count
+    ? [...deletedStyles(state, state.tr, known), ...deletedStyles(state, tr, known)]
+    : [];
   const rebased: Step[] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
     const end = ends[i] as number;
@@ -356,6 +362,7 @@ function received(
     // before the other's is here: it stays when this editor's undo took it, and is given again
     // when theirs did.
     const known = new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)]);
+    for (const name of deleted) known.delete(name);
     const missing = missingDefinitions(state, tr, known);
     if (
       [...missing.keys()].some((name) => !keep.has(name)) &&

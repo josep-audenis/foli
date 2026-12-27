@@ -16,6 +16,7 @@ import type {
   StyleJSON,
   TableConditionJSON,
 } from "@folijs/core";
+import { wordStyle } from "@folijs/core/internal";
 import { attr, child, integer, isW, W, W15 } from "../import/ooxml.js";
 import {
   abstractOf,
@@ -234,6 +235,7 @@ function styleXml(style: StyleJSON, ns: Namespaces): string {
     ["basedOn", val("basedOn", style.basedOn)],
     ["next", val("next", style.next)],
     ["link", val("link", style.link)],
+    ...listingXml(style),
     [
       "pPr",
       o && same(style.paragraph ?? {}, reread?.paragraph ?? {})
@@ -265,6 +267,9 @@ function styleXml(style: StyleJSON, ns: Namespaces): string {
     el("w:style", {
       "w:type": style.type,
       "w:default": style.isDefault,
+      // Word takes a style without it for one of its own (a table style added here is).
+      "w:customStyle":
+        (!o && style.type !== "table" && !wordStyle(style.name ?? style.id)) || undefined,
       "w:styleId": style.id,
     }).slice(0, -2) +
     otherAttributes(o?.element, o?.source ?? "", ["w:type", "w:default", "w:styleId"]);
@@ -282,6 +287,21 @@ function conditionXml(c: TableConditionJSON, ns: Namespaces): string {
 }
 
 /** A style as compared: run properties canonical, the verbatim element aside. */
+/**
+ * Whether Word's gallery shows the style, and its priority: one read from a file keeps its own
+ * unless it was put in the gallery or taken out of it here; one of Word's added here has Word's.
+ */
+function listingXml(style: StyleJSON): [string, string][] {
+  const word = style.ext === undefined ? wordStyle(style.name ?? style.id) : null;
+  const quick = style.quick ?? word?.quick;
+  return [
+    ...(word?.priority
+      ? [["uiPriority", val("uiPriority", word.priority)] as [string, string]]
+      : []),
+    ...(quick === undefined ? [] : [["qFormat", quick ? "<w:qFormat/>" : ""] as [string, string]]),
+  ];
+}
+
 function normalizeStyle(style: StyleJSON): Json {
   return { ...style, ext: undefined, paragraph: style.paragraph ?? {}, run: style.run ?? [] };
 }

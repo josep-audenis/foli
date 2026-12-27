@@ -401,8 +401,13 @@ function historyCommand(redo: boolean): Command {
         return remap;
       };
       let remap = replay();
-      // An image, style or list that someone else's content uses by now stays.
-      const kept = missingDefinitions(state, tr, stepDefinitions(state, tr.steps));
+      // An image, style or list that someone else's content uses by now stays. A redo that takes
+      // a style away deletes it again (`deleteStyle`), from text that uses it too.
+      const kept = new Map(
+        [...missingDefinitions(state, tr, stepDefinitions(state, tr.steps))].filter(
+          ([, { key }]) => !redo || key === "resources",
+        ),
+      );
       if (kept.size) {
         steps = steps.filter((step) => !changesDefinition(step, kept));
         tr = state.tr;

@@ -86,3 +86,4 @@ export {
 } from "./v3/index.js";
 // DrawingML's preset geometries (Phase 34's shapes, Phase 40's SmartArt shapes read).
 export { GEOMETRIES } from "./v3/schema.js";
+export { styleListing, wordStyle } from "./v3/stylenames.js";

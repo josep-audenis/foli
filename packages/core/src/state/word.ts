@@ -439,6 +439,25 @@ export function isBasedOnItself(styles: readonly StyleJSON[], style: StyleJSON):
   return at === style.id;
 }
 
+/** Whether a style of `styles` other than `id` is named `name`, whatever its case. */
+export function styleNameTaken(styles: readonly StyleJSON[], name: string, id?: string): boolean {
+  const lower = name.toLowerCase();
+  return styles.some((s) => s.id !== id && s.name?.toLowerCase() === lower);
+}
+
+/** `style`'s name when no other has it, else the name it had (`own`), or a number after it. */
+export function freeStyleName(
+  styles: readonly StyleJSON[],
+  { id, name }: StyleJSON,
+  own?: string,
+): string | undefined {
+  if (name === undefined || !styleNameTaken(styles, name, id)) return name;
+  if (own !== undefined) return own;
+  let n = 1;
+  while (styleNameTaken(styles, `${name} ${n}`, id)) n++;
+  return `${name} ${n}`;
+}
+
 /**
  * Changes one part of the envelope (`key`; at `path` inside it: one setting, one style by id,
  * one resource…) from `before` to `after` (undefined: none). A step, so undo and redo take it with
@@ -473,7 +492,8 @@ export class EnvelopeStep extends Step {
   /**
    * This step made from `envelope` instead: its change merged over what is there now. A style
    * taken away since stays away. One it would leave based on itself, through others' changes,
-   * keeps the base it has there: a document with such a style does not open.
+   * keeps the base it has there: a document with such a style does not open. A new name someone
+   * gave another style meanwhile is not given: the style keeps its own, or a new one a number.
    */
   rebase(envelope: WordEnvelope): EnvelopeStep {
     const { key, path } = this;
@@ -492,9 +512,13 @@ export class EnvelopeStep extends Step {
           path,
         );
     const after = step.after as StyleJSON | undefined;
-    if (!isStyle || !after || !isBasedOnItself(envelope.styles, after)) return step;
-    const base = (current as StyleJSON | undefined)?.basedOn;
-    return new EnvelopeStep(key, current, withKey(after, "basedOn", base), path);
+    if (!isStyle || !after) return step;
+    const now = current as StyleJSON | undefined;
+    let next = after;
+    if (isBasedOnItself(envelope.styles, after)) next = withKey(next, "basedOn", now?.basedOn);
+    if (after.name !== now?.name)
+      next = withKey(next, "name", freeStyleName(envelope.styles, after, now?.name));
+    return next === after ? step : new EnvelopeStep(key, current, next, path);
   }
 
   override toJSON(): StepJSON {
@@ -1048,6 +1072,19 @@ function namesOf(node: Node): ReadonlySet<string> {
   return names;
 }
 
+/**
+ * The ids of the styles that the document's text names: every tree's (headers, notes, boxes), its
+ * comments' and tracked changes' too, whether the document has them or not.
+ * @internal
+ */
+export function namedStyles(state: EditorState): Set<string> {
+  const used = namedIn(wordContext(state)?.envelope.comments ?? []);
+  for (const tree of [state.doc, ...otherTrees(state)])
+    for (const name of namesOf(tree)) used.add(name);
+  const prefix = "styles/";
+  return new Set([...used].flatMap((n) => (n.startsWith(prefix) ? n.slice(prefix.length) : [])));
+}
+
 /** The names of the definitions `parts` (anything with a JSON form) name. */
 function namedIn(parts: unknown): Set<string> {
   const used = new Set<string>();
@@ -1140,6 +1177,20 @@ export function missingDefinitions(
 }
 
 /**
+ * The names of those of `known` that are styles someone deleted: the text still names them after
+ * `tr`, which undo, unlike `deleteStyle`, does not leave.
+ * @internal
+ */
+export function deletedStyles(
+  state: EditorState,
+  tr: Transaction,
+  known: Definitions,
+): ReadonlySet<string> {
+  const missing = missingDefinitions(state, tr, known);
+  return new Set([...missing].flatMap(([name, d]) => (d.key === "styles" ? name : [])));
+}
+
+/**
  * `removed`, the definitions taken away that steps kept for later (`kept`: undo's, those not
  * sent) need, after `tr` too: such a step may show its picture or text again
  * (`missingDefinitions`).
@@ -1158,8 +1209,10 @@ export function removedDefinitions(
   const now = afterEnvelopeSteps(context.envelope, tr.steps);
   const gone = [...changed].filter(([, d]) => getIn(now[d.key], d.path) === undefined);
   if (!gone.length) return removed;
+  // A style deleted for good is not given back with the text that names it.
+  const deleted = deletedStyles(state, tr, new Map(gone));
   return neededOf(
-    new Map([...(removed ?? []), ...gone]),
+    new Map([...(removed ?? []), ...gone].filter(([name]) => !deleted.has(name))),
     namedIn([kept, now.styles, now.numbering]),
   );
 }
