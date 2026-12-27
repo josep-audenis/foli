@@ -5820,12 +5820,20 @@ export function FoliToolbar({
       | "layoutSize";
     restore: HTMLElement | null;
     selection: EditorState["selection"];
-    /** The style the style dialog changes. */
+    /** The style the style dialog changes, and its document. */
     style?: string | null;
+    document?: string | undefined;
   } | null>(null);
   useEffect(() => {
     if (disabled) setWordDialog(null);
   }, [disabled]);
+  // The style dialog is for the document it opened in, not for another editor's.
+  const documentId = wordContext(editor.state)?.id;
+  useEffect(() => {
+    setWordDialog((current) =>
+      current?.name === "style" && current.document !== documentId ? null : current,
+    );
+  }, [documentId]);
   // The note options dialog (from the notes menu).
   const [noteDialog, setNoteDialog] = useState<{ restore: HTMLElement | null } | null>(null);
   const [columnDialog, setColumnDialog] = useState<{ restore: HTMLElement | null } | null>(null);
@@ -5966,7 +5974,13 @@ export function FoliToolbar({
         name === "layoutWrapping" ||
         name === "layoutSize"
       )
-        setWordDialog({ name, restore, selection, style });
+        setWordDialog({
+          name,
+          restore,
+          selection,
+          style,
+          document: wordContext(editor.state)?.id,
+        });
       else if (name === "columnWidth") setColumnDialog({ restore });
       else if (name === "controlProperties") setControlDialog({ restore, selection });
       else if (name === "crossReference") setReferenceDialog({ restore, selection });

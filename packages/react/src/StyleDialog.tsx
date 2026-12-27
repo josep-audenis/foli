@@ -85,7 +85,9 @@ export function StyleDialog({
     style === null ? null : styleDefinition(editor.state, style),
   );
   const [info] = useState(() =>
-    style === null ? undefined : all.find((s) => s.name === from?.name),
+    style === null
+      ? undefined
+      : (all.find((s) => s.id === style) ?? all.find((s) => s.name === from?.name)),
   );
   const [kind, setKind] = useState<Kind>(
     info ? (info.type === "character" ? "character" : "paragraph") : "linked",

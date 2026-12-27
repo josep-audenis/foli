@@ -306,7 +306,6 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
       ...based,
       paragraph: { indent: { left: 720 }, contextualSpacing: true },
     };
-  // Word's Normal Table (42.17): what its tables sit on, the default one unless another is.
   const gallery = Object.hasOwn(GALLERY, name) ? GALLERY[name] : undefined;
   if (gallery) {
     const { paragraph, run, alone } = gallery;
@@ -320,6 +319,7 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
       ...structuredClone({ ...(paragraph && { paragraph }), ...(run && { run }) }),
     };
   }
+  // Word's Normal Table (42.17): what its tables sit on, the default one unless another is.
   if (name.toLowerCase() === "normal table") {
     const twips = (value: number) => ({ value, type: "dxa" as const });
     return {

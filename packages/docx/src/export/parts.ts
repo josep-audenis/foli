@@ -286,7 +286,6 @@ function conditionXml(c: TableConditionJSON, ns: Namespaces): string {
   return `<w:tblStylePr w:type="${c.type}">${pPr}${rPr}${tblPr}${trPr}${tcPr}</w:tblStylePr>`;
 }
 
-/** A style as compared: run properties canonical, the verbatim element aside. */
 /**
  * Whether Word's gallery shows the style, and its priority: one read from a file keeps its own
  * unless it was put in the gallery or taken out of it here; one of Word's added here has Word's.
@@ -302,6 +301,7 @@ function listingXml(style: StyleJSON): [string, string][] {
   ];
 }
 
+/** A style as compared: run properties canonical, the verbatim element aside. */
 function normalizeStyle(style: StyleJSON): Json {
   return { ...style, ext: undefined, paragraph: style.paragraph ?? {}, run: style.run ?? [] };
 }

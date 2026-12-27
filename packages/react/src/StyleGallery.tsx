@@ -302,7 +302,7 @@ export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
       >
         ▾
       </span>
-      {menu && !disabled && (
+      {menu && !disabled && all.some(({ info }) => info.id === menu.style.id) && (
         <FoliContextMenu
           editor={editor}
           label={t("Style options")}

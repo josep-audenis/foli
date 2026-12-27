@@ -111,6 +111,16 @@ describe("New Style and Modify Style (50.4)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("closes when the app shows another editor: it is not about that document's style", () => {
+    const [editor, other] = [editorOf(p("One", "A")), editorOf(p("Other", "A"))];
+    const { rerender } = ribbon(editor);
+    run(editor, openStyleDialog("A"));
+    fireEvent.change(field("Name"), { target: { value: "Beta" } });
+    rerender(<FoliToolbar editor={other} tabs={wordRibbonTabs} label="Tools" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(definition(other, "A")?.name).toBe("Alpha");
+  });
+
   it("makes a style from the selection and puts it there; a name must be free", () => {
     const editor = editorOf(p("One"), p("Two"));
     editor.select(1, 4);

@@ -239,7 +239,7 @@ function StyleList({
           {t("New Style…")}
         </button>
       )}
-      {menu && (
+      {menu && all.some((s) => s.id === menu.style.id && s.name === menu.style.name) && (
         <FoliContextMenu
           editor={editor}
           label={t("Style options")}
