@@ -1088,6 +1088,10 @@ export const ca: CompleteLocale = {
     "tOGGLE cASE": "iNVERTEIX mAJÚSCULES/mINÚSCULES",
     "{columns}x{rows} Table": "Taula de {columns}x{rows}",
     "{corner} row {n}": "{corner}, fila {n}",
+    "{font} is not on this device: shown in another font":
+      "{font} no és en aquest dispositiu: es mostra amb un altre tipus de lletra",
+    "{font} is not on this device: shown in {substitute}":
+      "{font} no és en aquest dispositiu: es mostra amb {substitute}",
     "{style} - Accent {accent}": "{style} - Èmfasi {accent}",
     "Status bar": "Barra d'estat",
     "Page {page} of {pages}": "Pàgina {page} de {pages}",

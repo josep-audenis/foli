@@ -29,6 +29,7 @@ import {
   versionsOf,
 } from "./store.js";
 import { webImage } from "./webImage.js";
+import "./fonts.js";
 import "./site.css";
 import "./test.css";
 

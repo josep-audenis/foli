@@ -6665,7 +6665,7 @@ What gets in the way today, before anything is moved or added.
   hand once, kept as fixtures beside the hand-written ones, without anything personal.
   - [ ] A copy out of a mail program: not made, as it would have meant opening someone's mailbox. An
     invented HTML mail copied from a browser stands in for it.
-- [ ] 48.4 Fonts: a substitute for Aptos (its widths compared with the free fonts', the nearest
+- [x] 48.4 Fonts: a substitute for Aptos (its widths compared with the free fonts', the nearest
   taken), the line-height difference handled; an optional way for an app to load the substitutes
   (licenses checked, entries in `THIRD_PARTY_NOTICES.md`; nothing loaded unasked). The font box says
   when a font is replaced and by which. The try page loads them.

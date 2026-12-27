@@ -315,7 +315,9 @@ Word's controls: paragraph style (with Word's Heading 1 to 3 when the document h
 them yet), font and size boxes (the font box: the document's theme fonts, about thirty common
 ones, and, in Chromium browsers, the fonts installed on the machine: opening the box the first
 time asks the browser's permission to read them, `queryLocalFonts`; once allowed they are
-listed at once on later visits; `localFonts={false}` never asks; `units` (1.11, `LengthUnit`:
+listed at once on later visits; `localFonts={false}` never asks; a font shown in another one has
+it in brackets, "Aptos (Roboto)", and the box's tooltip and description say that it is not on
+this device; `units` (1.11, `LengthUnit`:
 `"in"` or `"cm"`) is the unit of the dialogs' and Layout's boxes' lengths: Page setup, column
 width, Paragraph, Tabs, Indent; by default the locale's, as Word's: inches where
 `navigator.language` is in the United States, Liberia or Myanmar, centimetres elsewhere and on
@@ -1996,6 +1998,15 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   (`Mod-Alt-[`). With Mod, the =, period and comma keys are named by their place, as a US
   keyboard types them (`Mod-=`, `Mod-Shift-+`, `Mod-Shift->`, `Mod-Shift-<`), for Word's keys.
   Every built-in key: [keyboard.md](keyboard.md).
+- Fonts (48.4). Foli ships and loads none. `loadSubstituteFonts(url, doc?)`: adds the free fonts
+  that stand in for Word's to the page (Roboto for Aptos, Aptos Display and Aptos Narrow, scaled
+  to their widths and with their line height; Carlito for Calibri, Caladea for Cambria, Arimo for
+  Arial, Tinos for Times New Roman, Cousine for Courier New, Gelasio for Georgia) and returns what
+  takes them away. `url(file)` gives each file's address, or null to leave it out; `file` is named
+  as in the `@fontsource` packages, `@fontsource/roboto/files/roboto-latin-400-normal.woff2`. A
+  browser gets a file only when text needs it. `substituteFontFaces(url)`: the same as CSS text,
+  for an app's own style sheet or `exportPdf`'s `styles`. `shownFont(font, doc?)`: what a font is
+  drawn in on the page: its own name, the free font's, or null for one the browser chooses.
 - `measureImageFile(file, doc)`: an image file's natural size in CSS px from a local object URL
   (null when the browser cannot show it); `textWidthEmu(state)`: the widest a picture is
   inserted, in EMU (the last section's text width: shortcut, not the caret's section);

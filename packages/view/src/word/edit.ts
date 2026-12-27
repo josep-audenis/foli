@@ -42,7 +42,6 @@ import {
   type FloatGeometry,
   floatElements,
   floatGeometry,
-  fontStack,
   type ImageSource,
   imageSource,
   latin,
@@ -69,6 +68,7 @@ import {
   WORD_COLUMN_BREAK_ATTR,
   WORD_PAGE_BREAK_ATTR,
 } from "./blocks.js";
+import { fontStack } from "./fonts.js";
 import { graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { TAB_ATTR } from "./tabs.js";

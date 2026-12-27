@@ -6,6 +6,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { substituteFontFaces } from "@folijs/view";
 import type { Page } from "@playwright/test";
 
 const FONT_DIR =
@@ -38,6 +39,12 @@ function faceOf(bytes: Buffer): { weight: number; italic: boolean } | null {
   }
   return null;
 }
+
+/**
+ * `FOLI_FONTS=substitutes`: Office's fonts are left out and the free ones Foli shows in their
+ * place (48.4) loaded, as on a machine without Office; `FOLI_FONTS=none`: neither.
+ */
+export const SUBSTITUTES = process.env.FOLI_FONTS === "substitutes";
 
 /** The faces of the cloud font families found in the font cache. */
 export function cloudFaces(): Face[] {
@@ -82,6 +89,16 @@ export function inlineFontFaces(faces: Face[]): string {
 
 /** Serves `faces` to `page`, which is open, and waits until they are loaded. */
 export async function loadFonts(page: Page, faces: Face[]): Promise<void> {
+  if (SUBSTITUTES) {
+    const css = substituteFontFaces(
+      (file) =>
+        `data:font/woff2;base64,${readFileSync(join("node_modules", file)).toString("base64")}`,
+    );
+    await page.addStyleTag({ content: css });
+    await page.evaluate(() =>
+      Promise.all([...document.fonts].map((face) => face.load())).then(() => {}),
+    );
+  }
   if (!faces.length) return;
   await page.addStyleTag({ content: await fontFaces(page, faces) });
   await page.evaluate(

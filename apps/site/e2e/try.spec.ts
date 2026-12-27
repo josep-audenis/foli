@@ -43,6 +43,44 @@ test("the status bar counts the words and zooms the pages", async ({ page }) => 
   await expect(bar.getByText("125%")).toBeVisible();
 });
 
+// 48.4: Aptos, Word's default, drawn in the free font the site loads for it, and said so.
+test("a font that is not here is shown in a free one, and the font box says which", async ({
+  page,
+}) => {
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(request.url());
+  });
+  await open(page);
+  const installed = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    const width = (font: string) => {
+      context.font = `72px ${font}`;
+      return context.measureText("mmmmmmlliW").width;
+    };
+    return width('"Aptos", monospace') !== width("monospace");
+  });
+  test.skip(installed, "Aptos is installed here");
+  const box = page.getByRole("combobox", { name: "Font", exact: true });
+  await expect(box).toHaveValue(/^Aptos/);
+  await expect(box.locator("option:checked")).toHaveText(/^Aptos.* \(Roboto\)$/);
+  await expect(box).toHaveAttribute("title", /^Aptos.* is not on this device: shown in Roboto$/);
+  // The files the text needs, no others (the page's own look names Carlito, Caladea and Cousine).
+  expect(fonts.some((url) => url.includes("roboto-latin-400-normal"))).toBe(true);
+  expect(fonts.filter((url) => /-(?:greek|cyrillic|latin-ext)-|gelasio/.test(url))).toEqual([]);
+  // Scaled each to its own font's widths: Aptos Display is 0.935 as wide as Aptos.
+  const drawn = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    const width = (font: string) => {
+      context.font = `100px ${font}`;
+      return context.measureText("The quick brown fox jumps over the lazy dog").width;
+    };
+    return width('"Foli Aptos"') / width('"Foli Aptos Display"');
+  });
+  expect(drawn).toBeGreaterThan(1.05);
+  expect(drawn).toBeLessThan(1.09);
+});
+
 // Phase 37: the File tab (Save As in the formats Foli makes) and the View tab's Views and Zoom.
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const button = (page: Page, name: string) =>

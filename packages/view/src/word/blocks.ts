@@ -26,6 +26,7 @@ import {
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
 import { FIT_ATTR, type FitCell, fitAttr } from "./fit.js";
+import { fontStack } from "./fonts.js";
 import { effectMargins, GRAPHIC_ATTR, graphicElement } from "./graphics.js";
 import { isMath, MATH_FONT, mathElement } from "./math.js";
 import { shapeSvg, shapeTextRect } from "./shapes.js";
@@ -929,34 +930,6 @@ export interface WordBlock {
   pageBreakBefore: boolean;
   /** The page setup of the section this block ends (null: the section goes on). */
   section: SectionJSON | null;
-}
-
-/**
- * Metric-compatible open fonts for Word's common fonts: the same advance widths and line
- * heights, so text breaks into the same lines where the original is not installed.
- */
-const SUBSTITUTES: Record<string, string[]> = {
-  calibri: ["Carlito"],
-  cambria: ["Caladea"],
-  arial: ["Liberation Sans", "Arimo"],
-  "times new roman": ["Liberation Serif", "Tinos"],
-  "courier new": ["Liberation Mono", "Cousine"],
-  georgia: ["Gelasio"],
-};
-const SERIF = new Set(["cambria", "times new roman", "georgia", "garamond", "book antiqua"]);
-const MONOSPACE = new Set(["courier new", "consolas", "courier"]);
-
-/**
- * A CSS font-family list for a Word font name: the font, its substitutes, a generic family.
- * @internal
- */
-export function fontStack(name: string | null): string {
-  const font = name ?? "Times New Roman";
-  const key = font.toLowerCase();
-  const generic = SERIF.has(key) ? "serif" : MONOSPACE.has(key) ? "monospace" : "sans-serif";
-  const quote = (f: string) => `"${f.replace(/["\\]/g, "")}"`;
-  const substitutes = Object.hasOwn(SUBSTITUTES, key) ? (SUBSTITUTES[key] as string[]) : [];
-  return [font, ...substitutes].map(quote).concat(generic).join(", ");
 }
 
 /** Word's highlight colors (`w:highlight`). */

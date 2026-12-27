@@ -1030,9 +1030,13 @@ Word lays it out, read-only and without an editor (`EditorView` edits on the sam
   inline CSS, built with createElement and textContent only. Paragraphs with an outline level
   1-6 are `h1`-`h6`. List markers sit in the hanging indent. Fonts are listed with their
   metric-compatible substitutes (Calibri, Carlito; Cambria, Caladea; Arial, Liberation Sans;
-  Times New Roman, Liberation Serif; Courier New, Liberation Mono; Georgia, Gelasio); Foli
+  Times New Roman, Liberation Serif; Courier New, Liberation Mono; Georgia, Gelasio), and Aptos,
+  which has none, with Roboto (`fonts.ts`, 48.4): `loadSubstituteFonts` loads its faces scaled to
+  Aptos' widths (`size-adjust`, one scale a style) under a family of their own ("Foli Aptos"), so
+  an app's Roboto is not touched. Foli
   ships no font. Word's line spacing is a multiple of the font's own line height, measured in
-  the page (`line-height: normal` of each font) and set per run. Tracked changes show as
+  the page (`line-height: normal` of each font; Aptos' is known, as its stand-in's is another) and
+  set per run. Tracked changes show as
   `ins`/`del` (`markup`: in the author's color, titled "Inserted/Deleted by …, date") or are applied (`simple` and `final`: deletions left out, a paragraph whose mark was
   deleted merged into the next, numbered once; not into a table). Commented text is shaded. Content the model keeps opaque is
   read from its XML with the browser's XML parser (an inert document; text, table structure,

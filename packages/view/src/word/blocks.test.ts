@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { FoliDocument, MarkJSON, NodeJSON, StyleJSON } from "@folijs/core";
 import { describe, expect, it } from "vitest";
-import { fontStack, hyphenate, parseOpaque, renderBlocks, WORD_PAGE_BREAK_ATTR } from "./blocks.js";
+import { hyphenate, parseOpaque, renderBlocks, WORD_PAGE_BREAK_ATTR } from "./blocks.js";
 
 const text = (value: string, marks?: MarkJSON[]): NodeJSON => ({
   type: "text",
@@ -112,21 +112,6 @@ describe("fields", () => {
     expect(blocks[2]?.element.style.display).toBe("none");
     expect(blocks[2]?.after).toBe(0);
     expect(blocks[3]?.element.textContent).toBe("after");
-  });
-});
-
-describe("fontStack", () => {
-  it("names the font, its metric-compatible substitutes and a generic family", () => {
-    expect(fontStack("Calibri")).toBe('"Calibri", "Carlito", sans-serif');
-    expect(fontStack("Times New Roman")).toBe(
-      '"Times New Roman", "Liberation Serif", "Tinos", serif',
-    );
-    expect(fontStack("Courier New")).toBe('"Courier New", "Liberation Mono", "Cousine", monospace');
-    expect(fontStack("Aptos")).toBe('"Aptos", sans-serif');
-    expect(fontStack(null)).toBe('"Times New Roman", "Liberation Serif", "Tinos", serif');
-    expect(fontStack('Evil"Font\\')).toBe('"EvilFont", sans-serif');
-    expect(fontStack("constructor")).toBe('"constructor", sans-serif');
-    expect(fontStack("__proto__")).toBe('"__proto__", sans-serif');
   });
 });
 

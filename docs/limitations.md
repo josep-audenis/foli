@@ -994,6 +994,16 @@ Details in the [package README](../packages/docx/README.md).
 
 - Page breaks depend on the fonts the browser has: the same document can paginate differently
   on another machine, or before a web font loads (the editor re-flows when it does).
+- Foli ships no font. A font the page and the machine lack is drawn in a free one when Foli knows
+  one and it is there (installed, or loaded by the app: `loadSubstituteFonts`), else in the
+  browser's; the font box says which. Those for Calibri, Cambria, Arial, Times New Roman, Courier
+  New and Georgia have the same widths. Aptos, Word's default, has no such font (48.4): Roboto,
+  loaded, is scaled to its widths style by style, so a line comes out within about 1% of Aptos'
+  and may break a word sooner or later. On the corpus every document has Word's pages with it, as
+  with Aptos itself, and 138 of its 179 paragraphs start on Word's line (160 with Aptos;
+  [corpus](../corpus/README.md#the-free-fonts-484)). An installed Roboto the app does not load is
+  not scaled: 3% wider. Aptos Mono, Aptos Serif, Aptos Light and every other font have no
+  substitute, and other languages were not measured. Safari before 17 does not scale.
 - Line measurement assumes left-to-right text and no `vertical-align` offsets: right-to-left
   text may break across pages at the wrong line.
 - A split paragraph repeats its padding and border on both pages. Negative block margins are

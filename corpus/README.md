@@ -444,6 +444,33 @@ repeats on the second page as a line; Foli does not), and two empty paragraphs a
 of contents in 04 (a field Foli keeps opaque). Footnotes were not laid out, so not measured; headers
 and footers were not either until 11.7 (below).
 
+### The free fonts (48.4)
+
+`FOLI_FONTS=substitutes pnpm corpus:pages` leaves Office's fonts out and loads the free ones as
+`loadSubstituteFonts` does; `FOLI_FONTS=none` leaves both out. Aptos is the body font of all but
+15 (Arial). Measured on 2026-12-27 (Chromium, Word 16.0.20625), of the 179 paragraphs outside
+tables compared in 01 to 13, and the 280 in cells:
+
+| Fonts                       | On Word's page | On Word's line | Within a line | Cells on Word's page | Documents with Word's page count |
+| --------------------------- | -------------: | -------------: | ------------: | -------------------: | -------------------------------: |
+| Aptos                       |            179 |            160 |           161 |                  277 |                         13 of 13 |
+| Roboto, scaled (substitute) |            179 |            138 |           161 |                  277 |                         13 of 13 |
+| Neither (Arial, on Windows) |            178 |            129 |           147 |                  277 |                         13 of 13 |
+
+14 and 15 have Word's page counts (3 and 2) with Aptos and with the free fonts. 13 and 14 end in a
+failure of the run's own guard with any font: most of their paragraphs hold only an equation or a
+chart, whose text is not matched with Word's.
+
+Roboto was the nearest of 30 free fonts to Aptos, by the advance widths of the corpus's text in
+lines of 14 words. As they are, regular, bold and italic: Roboto 3.4% wider, 0.1% narrower, 0.8%
+wider; Source Sans 3 2.8%, 2.1% and 4.8% narrower; Carlito 4.4%, 7.2% and 4.8% narrower; Arimo
+4.0%, 5.8% and 4.3% wider; Open Sans 9.1%, 11.0% and 3.4% wider. Scaled to the same mean, a line's
+width is off by (one standard deviation) 0.5%, 0.9% and 0.5% in Roboto, 0.8%, 0.6% and 1.0% in
+Source Sans 3. Aptos' lines are 1.2207 em high (ascent 0.939, descent 0.2817), Roboto's 1.172:
+Foli sets Aptos' own whichever is drawn.
+
+### Later measurements
+
 Floating pictures (10.9, 2026-11-17, with Aptos): 07 has all 5 of its paragraphs on Word's page
 (2 pages, as Word), 4 on Word's line. 04 keeps its 35 on Word's page but has 25 on Word's line
 (33 before): its chart is now wrapped square and the 9 lines beside it, as Word's PDF shows them,
