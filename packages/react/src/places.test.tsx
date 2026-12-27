@@ -336,6 +336,7 @@ describe("Review (49.5)", () => {
     const before = JSON.stringify(editor.getDocument());
     await ok();
     expect(show).toHaveBeenCalledTimes(1);
+    expect(show.mock.calls[0]?.[1]).toBe("current");
     const made = show.mock.calls[0]?.[0] as FoliDocument;
     parseDocument(made);
     expect(JSON.stringify(made)).toContain('"author":"Reviewer"');

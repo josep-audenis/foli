@@ -745,6 +745,12 @@ const cell = (y: number, long: string, short: string): readonly Shape[] => [
 ];
 const bubble = line("M20 14a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z");
 const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
+  save: [
+    line("M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"),
+    line("M8 4v5h7V4"),
+    line("M8 20v-6h8v6"),
+  ],
+  quickAccessMenu: [line("M7 6h10"), line("m8 12 4 4 4-4")],
   paste: [
     line("M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"),
     ["rect", { x: "9", y: "2", width: "6", height: "4", rx: "1" }],

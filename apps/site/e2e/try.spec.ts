@@ -245,7 +245,7 @@ test("the page's left edge is reached at every width, comments shown or not (48.
 // Phase 39.4: the try page keeps its documents in this browser (IndexedDB), with a version at each
 // save; 39.3's saved state in the status bar.
 const page1 = (page: Page) => page.getByRole("textbox", { name: "Document" });
-const savedState = (page: Page) => page.locator(".foli-status-saved");
+const savedState = (page: Page) => page.locator(".foli-title-saved");
 
 /** Types `text` at the document's start. */
 async function typeAtStart(page: Page, text: string) {
@@ -282,7 +282,7 @@ test("a closed and reopened try page has the document as it was (39.4)", async (
   const again = await context.newPage();
   await open(again);
   await expect(page1(again)).toContainText("Kept here", { timeout: 20_000 });
-  await expect(again.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
+  await expect(again.locator(".foli-title-name")).toHaveText("services-agreement-redlined.docx");
 });
 
 test("Ctrl+S saves, keeps a version; a version shows read-only and comes back (39.3, 39.4)", async ({
@@ -347,9 +347,9 @@ test("the files opened here are listed, the latest first, and open again (39.4)"
   await open(page);
   await page.getByRole("button", { name: "File", exact: true }).click();
   await page.getByRole("dialog", { name: "File" }).getByRole("button", { name: "New" }).click();
-  await expect(page.locator(".try-file")).toHaveText("New document");
+  await expect(page.locator(".foli-title-name")).toHaveText("New document");
   const recent = page.getByLabel("Recent");
   await expect(recent.locator("option")).toHaveCount(2);
   await recent.selectOption({ index: 1 });
-  await expect(page.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
+  await expect(page.locator(".foli-title-name")).toHaveText("services-agreement-redlined.docx");
 });

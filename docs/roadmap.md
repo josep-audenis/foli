@@ -6806,10 +6806,10 @@ Bring Forward's neighbours, which did not answer; the narrow widths of the tabs 
   Compare (an app gives the other file; the options `compareDocuments` has), Immersive.
 - [x] 49.6 The contextual tabs: Table Layout's groups, the nine alignments, Alt Text, Arrange the
   same on Layout, Picture Format, Shape Format and Format.
-- [ ] 49.7 `FoliTitleBar`: quick access (chosen by the user, kept by the app), name and saved state,
+- [x] 49.7 `FoliTitleBar`: quick access (chosen by the user, kept by the app), name and saved state,
   places for the app's own buttons, narrow windows. Optional: an app with a header of its own leaves
   it out. The try page uses it in place of its row.
-- [ ] 49.8 Narrow windows: groups shrink in Word's order (large to small, then one button per group)
+- [x] 49.8 Narrow windows: groups shrink in Word's order (large to small, then one button per group)
   and the everyday ones last; checked from 1600 down to 360 px.
 - [ ] 49.9 For those who upgrade: item keys unchanged, moved groups listed in the changeset, a
   recipe for the old arrangement; the six languages, agent-parity.md's grouping, the toolbar's docs,

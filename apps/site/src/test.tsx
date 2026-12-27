@@ -1,17 +1,21 @@
 import {
   compareDocuments,
   createDocument,
+  type Editor,
   type EditorDocument,
   type ExportResult,
   wordKeymap,
 } from "@folijs/core";
 import type { DocxPackage, PackageImages } from "@folijs/docx";
 import {
+  developerTab,
   type FoliChange,
   FoliEditor,
   type FoliEditorHandle,
   type FoliEditorProps,
+  FoliTitleBar,
   type SaveFormat,
+  type ToolbarCompare,
   wordRibbonTabs,
 } from "@folijs/react";
 import "@folijs/react/styles.css";
@@ -92,9 +96,55 @@ function useTheme(): [Theme, (theme: Theme) => void] {
   return [theme, setTheme];
 }
 
+const QUICK_KEY = "foli-try-quick-access";
+
+/** What the reader chose for the title bar's quick access, kept in this browser. */
+function useQuickAccess(): [readonly string[] | undefined, (keys: readonly string[]) => void] {
+  const [keys, setKeys] = useState<readonly string[] | undefined>(() => {
+    try {
+      const kept: unknown = JSON.parse(localStorage.getItem(QUICK_KEY) ?? "null");
+      return Array.isArray(kept) ? kept.filter((key) => typeof key === "string") : undefined;
+    } catch {
+      return undefined;
+    }
+  });
+  return [
+    keys,
+    (next) => {
+      setKeys(next);
+      try {
+        localStorage.setItem(QUICK_KEY, JSON.stringify(next));
+      } catch {
+        // Not kept: the choice lasts while the page is open.
+      }
+    },
+  ];
+}
+
+/** Word's tabs, the Developer one before Help. */
+const TABS = wordRibbonTabs.flatMap((tab) => (tab.key === "help" ? [developerTab, tab] : [tab]));
+
+/** Asks for a file of this computer; null when none was chosen. */
+const askFile = () =>
+  new Promise<File | null>((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = `.docx,${DOCX_TYPE}`;
+    input.addEventListener("change", () => resolve(input.files?.[0] ?? null));
+    input.addEventListener("cancel", () => resolve(null));
+    input.click();
+  });
+
 function Try() {
   const host = useRef<HTMLDivElement>(null);
   const editorRef = useRef<FoliEditorHandle>(null);
+  // The title bar is over the document and over a version of it: outside `FoliEditor`.
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const editorHandle = useCallback((handle: FoliEditorHandle | null) => {
+    editorRef.current = handle;
+    setEditor(handle?.editor ?? null);
+  }, []);
+  const [quickAccess, setQuickAccess] = useQuickAccess();
   const fileRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   // The latest open or reset: an import that finishes after a newer one is dropped.
@@ -437,6 +487,40 @@ function Try() {
     versionsButton.current?.focus();
   }
 
+  /** The document Review ▸ Compare opened, until it is compared. */
+  const other = useRef<{ name: string; pkg: DocxPackage; source: Uint8Array } | null>(null);
+  /** Review ▸ Compare (49.5) with a file of this computer. */
+  const compare: ToolbarCompare = {
+    open: async () => {
+      const file = await askFile();
+      if (!file) return null;
+      const source = new Uint8Array(await file.arrayBuffer());
+      const read = await (await import("@folijs/docx")).importDocx(source);
+      other.current = { name: file.name, pkg: read.package, source };
+      return { name: file.name, document: read.document };
+    },
+    // Shown as a file of its own, with the revised document's pictures: the one open stays under
+    // Recent as it is.
+    show: async (compared, revised) => {
+      const now = openedRef.current;
+      const chosen = other.current;
+      if (!now || !chosen) return;
+      const from = revised === "other" ? chosen : now;
+      await show(
+        {
+          id: newId(),
+          name: `Compared ${from.name}`,
+          document: compared,
+          ...(from.source ? { source: from.source } : {}),
+          trackChanges: false,
+          changed: Date.now(),
+        },
+        from.pkg,
+      );
+      setMessage(`What changed between ${now.name} and ${chosen.name}, as tracked changes.`);
+    },
+  };
+
   // The panel takes the focus when it opens; a version shown, its way back.
   useEffect(() => {
     if (versions) versionsHeading.current?.focus();
@@ -445,92 +529,114 @@ function Try() {
     if (viewing) backButton.current?.focus();
   }, [viewing]);
 
+  const brand = (
+    <a className="brand" href="/" aria-label="Foli home">
+      <svg className="brand-mark" viewBox="0 0 28 32" aria-hidden="true">
+        <path className="brand-back" d="M7 1h15v24H7z" />
+        <path className="brand-front" d="M2 6h12l5 5v20H2z" />
+        <path className="brand-fold" d="M14 6v5h5" />
+      </svg>
+      <span className="brand-name">Foli</span>
+    </a>
+  );
+  const actions = (
+    <span className="try-actions">
+      {opened?.name === SAMPLE_NAME && (
+        <span className="try-guide">
+          Try this: accept both edits in clause 2.1, save, then open the file in Word.
+        </span>
+      )}
+      <label className="try-theme">
+        <span className="try-theme-label">Theme</span>
+        <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="system">System</option>
+        </select>
+      </label>
+      {recent.length > 1 && (
+        <label className="try-theme">
+          <span className="try-theme-label">Recent</span>
+          <select
+            value=""
+            onChange={(event) => {
+              const file = recent.find((f) => f.id === event.target.value);
+              if (file)
+                show(file).catch((cause) => {
+                  console.warn(cause);
+                  setMessage(`Could not open ${file.name} again.`);
+                });
+            }}
+          >
+            <option value="">Recent files…</option>
+            {recent
+              .filter((file) => file.id !== opened?.file)
+              .map((file) => (
+                <option key={file.id} value={file.id}>
+                  {`${file.name} · ${when(file.changed)}`}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      <button
+        ref={versionsButton}
+        type="button"
+        className="try-link"
+        aria-haspopup="dialog"
+        aria-expanded={versions !== null}
+        onClick={() => (versions ? setVersions(null) : void showVersions())}
+        disabled={!opened}
+      >
+        Versions
+      </button>
+      <button type="button" className="try-link" onClick={() => void openSample()}>
+        Reset
+      </button>
+      <button type="button" className="button" onClick={() => fileRef.current?.click()}>
+        Open .docx
+      </button>
+      <button
+        ref={saveRef}
+        type="button"
+        className="button button-primary"
+        onClick={save}
+        disabled={!opened || viewing !== null}
+      >
+        Save .docx
+      </button>
+    </span>
+  );
+
   return (
     <div className="try-app" ref={host}>
       <header className="try-bar">
-        <a className="brand" href="/" aria-label="Foli home">
-          <svg className="brand-mark" viewBox="0 0 28 32" aria-hidden="true">
-            <path className="brand-back" d="M7 1h15v24H7z" />
-            <path className="brand-front" d="M2 6h12l5 5v20H2z" />
-            <path className="brand-fold" d="M14 6v5h5" />
-          </svg>
-          <span className="brand-name">Foli</span>
-        </a>
-        <span className="try-file">{opened?.name ?? "Opening the sample…"}</span>
-        {opened?.name === SAMPLE_NAME && (
-          <span className="try-guide">
-            Try this: accept both edits in clause 2.1, save, then open the file in Word.
-          </span>
-        )}
-        <span className="try-actions">
-          <label className="try-theme">
-            <span className="try-theme-label">Theme</span>
-            <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="system">System</option>
-            </select>
-          </label>
-          {recent.length > 1 && (
-            <label className="try-theme">
-              <span className="try-theme-label">Recent</span>
-              <select
-                value=""
-                onChange={(event) => {
-                  const file = recent.find((f) => f.id === event.target.value);
-                  if (file)
-                    show(file).catch((cause) => {
-                      console.warn(cause);
-                      setMessage(`Could not open ${file.name} again.`);
-                    });
-                }}
-              >
-                <option value="">Recent files…</option>
-                {recent
-                  .filter((file) => file.id !== opened?.file)
-                  .map((file) => (
-                    <option key={file.id} value={file.id}>
-                      {`${file.name} · ${when(file.changed)}`}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          <button
-            ref={versionsButton}
-            type="button"
-            className="try-link"
-            aria-haspopup="dialog"
-            aria-expanded={versions !== null}
-            onClick={() => (versions ? setVersions(null) : void showVersions())}
-            disabled={!opened}
-          >
-            Versions
-          </button>
-          <button type="button" className="try-link" onClick={() => void openSample()}>
-            Reset
-          </button>
-          <button type="button" className="button" onClick={() => fileRef.current?.click()}>
-            Open .docx
-          </button>
-          <button
-            ref={saveRef}
-            type="button"
-            className="button button-primary"
-            onClick={save}
-            disabled={!opened || viewing !== null}
-          >
-            Save .docx
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            aria-label="Open a .docx file"
-            accept={`.docx,${DOCX_TYPE}`}
-            hidden
-            onChange={open}
+        {editor && opened ? (
+          <FoliTitleBar
+            editor={editor}
+            name={opened.name}
+            onSave={save}
+            quickAccess={quickAccess}
+            onQuickAccessChange={setQuickAccess}
+            disabled={viewing !== null}
+            onClickCommand={() => editorRef.current?.focus()}
+            start={brand}
+            end={actions}
           />
-        </span>
+        ) : (
+          <>
+            {brand}
+            <span>Opening the sample…</span>
+          </>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          aria-label="Open a .docx file"
+          accept={`.docx,${DOCX_TYPE}`}
+          hidden
+          onChange={open}
+        />
       </header>
       {saved && (
         <div className="try-result" role="status">
@@ -647,7 +753,7 @@ function Try() {
           <div className="try-current" hidden={viewing !== null}>
             <FoliEditor
               key={opened.id}
-              ref={editorRef}
+              ref={editorHandle}
               initialContent={opened.document}
               trackChanges={opened.trackChanges}
               onChange={onChange}
@@ -656,9 +762,10 @@ function Try() {
               resource={resource}
               webImage={webImage}
               className="try-canvas"
-              toolbar={wordRibbonTabs}
+              toolbar={TABS}
               toolbarProps={{
                 overflow: "menu",
+                compare,
                 // Word's File tab (37.3): no PDF here (it needs a headless browser, an app's server).
                 backstage: {
                   onNew: startNew,
@@ -670,7 +777,8 @@ function Try() {
                 },
               }}
               plugins={PLUGINS}
-              statusBar
+              // The title bar says whether it is saved.
+              statusBar={{ saved: false }}
               zoom={zoom}
               onZoomChange={setZoom}
               contextMenu

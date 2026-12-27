@@ -26,6 +26,7 @@ import {
 } from "@folijs/core";
 import { type DocxPackage, exportDocx, type PackageImages, packageImages } from "@folijs/docx";
 import {
+  developerTab,
   FoliComments,
   FoliContextMenu,
   FoliLayoutOptions,
@@ -43,6 +44,9 @@ import {
   useEditorState,
   wordRibbonTabs,
 } from "@folijs/react";
+
+/** Word's tabs, the Developer one before Help. */
+const RIBBON = wordRibbonTabs.flatMap((tab) => (tab.key === "help" ? [developerTab, tab] : [tab]));
 
 /** People a comment can tag after @ (an app gives its own directory). */
 const PEOPLE = [
@@ -338,7 +342,7 @@ const showToolbar = () => {
         upload={upload}
         onClickCommand={() => view.focus()}
         {...(ribbon
-          ? { tabs: wordRibbonTabs, overflow: "menu" as const, backstage: backstageProps() }
+          ? { tabs: RIBBON, overflow: "menu" as const, backstage: backstageProps() }
           : {})}
       />
       {/* Word's Layout Options beside a selected picture or text box (33.4). */}

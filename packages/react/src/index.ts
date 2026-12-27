@@ -81,6 +81,7 @@ export {
   type StatusBarMessages,
   statusBarMessages,
 } from "./FoliStatusBar.js";
+export { defaultQuickAccessItems, FoliTitleBar, type FoliTitleBarProps } from "./FoliTitleBar.js";
 export {
   defaultToolbarItems,
   defaultToolbarTabs,

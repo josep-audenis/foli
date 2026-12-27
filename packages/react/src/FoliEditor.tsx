@@ -45,6 +45,7 @@ import { FoliNavigation } from "./FoliNavigation.js";
 import { FoliOutline } from "./FoliOutline.js";
 import { FoliRuler, type FoliRulerProps } from "./FoliRuler.js";
 import { FoliStatusBar, type FoliStatusBarProps } from "./FoliStatusBar.js";
+import { FoliTitleBar, type FoliTitleBarProps } from "./FoliTitleBar.js";
 import {
   FoliToolbar,
   type FoliToolbarProps,
@@ -121,6 +122,15 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
         FoliToolbarProps,
         "editor" | "disabled" | "comments" | "upload" | "onClickCommand" | "items" | "tabs"
       >
+    | undefined;
+  /**
+   * Word's title bar over the toolbar (`FoliTitleBar`, 49.7): quick access, the document's name,
+   * whether it is saved (the status bar then does not say it too) and places for the app's own
+   * buttons. Its Save is `onSaveRequest` unless it has an `onSave`. Default false.
+   */
+  titleBar?:
+    | boolean
+    | Omit<FoliTitleBarProps, "editor" | "disabled" | "commentOnly" | "onClickCommand" | "hidden">
     | undefined;
   /**
    * Show the comments pane (`FoliComments`) beside the pages: `"auto"` (the default) while the
@@ -210,6 +220,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     onChange,
     toolbar = true,
     toolbarProps,
+    titleBar = false,
     comments = "auto",
     onlyOwnComments,
     commentOnly = false,
@@ -378,6 +389,17 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   return (
     <LocaleContext.Provider value={locale}>
       <FoliEditorProvider editor={editor}>
+        {titleBar && (
+          <FoliTitleBar
+            onSave={onSaveRequest}
+            {...(titleBar === true ? {} : titleBar)}
+            editor={editor}
+            disabled={readOnly}
+            commentOnly={commentOnly}
+            hidden={focusing}
+            onClickCommand={() => canvasRef.current?.focus()}
+          />
+        )}
         {toolbar && (
           <FoliToolbar
             // In Focus not shown, but there: its dialogs and the requests it answers go on.
@@ -529,7 +551,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         )}
         {statusBar !== false && !focusing && (
           <FoliStatusBar
-            saved={saving}
+            saved={saving && !titleBar}
             {...(statusBar === true ? {} : statusBar)}
             editor={editor}
             zoom={zoom}

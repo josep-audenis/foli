@@ -33,9 +33,10 @@ export interface ToolbarCompare {
   } | null>;
   /**
    * Shows what came out: the revised document, what changed since the original as tracked
-   * changes. The document open now is not touched: put it away (saved, or as a version) first.
+   * changes. `revised` says which of the two that is: its .docx package has the pictures. The
+   * document open now is not touched: put it away (saved, or as a version) first.
    */
-  readonly show: (compared: FoliDocument) => void | Promise<void>;
+  readonly show: (compared: FoliDocument, revised: "current" | "other") => void | Promise<void>;
 }
 
 /** What the built-in items' dialogs need of the toolbar beyond `ToolbarDialogProps`. */
@@ -169,7 +170,7 @@ export function CompareDialog({ close }: ToolbarDialogProps) {
       const mine = body.getDocument();
       const [original, revised] = older ? [other.document, mine] : [mine, other.document];
       const compared = compareDocuments(original, revised, { author: author.trim() });
-      await compare.show(compared);
+      await compare.show(compared, older ? "current" : "other");
       close(true);
     } catch (cause) {
       console.warn("Foli: the documents could not be compared", cause);

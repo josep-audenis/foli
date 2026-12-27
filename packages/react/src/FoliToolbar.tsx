@@ -213,11 +213,13 @@ import {
   unicodeMathToOmml,
 } from "@folijs/view";
 import {
+  createContext,
   type FormEvent,
   Fragment,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -496,6 +498,12 @@ export interface ToolbarGroup {
    * the items before it make the first row (1.11).
    */
   readonly wrapBefore?: string | undefined;
+  /**
+   * With `overflow="menu"`: its turn when the row is too narrow, 1 the first. Its large buttons
+   * are drawn small, then the group becomes one button, before the next one's turn. Groups
+   * without one come after, from the end of the row (49.8).
+   */
+  readonly shrink?: number | undefined;
 }
 
 /** A toolbar's groups, a separator between them: arrays of items, or groups with a caption. */
@@ -2470,6 +2478,18 @@ const ARROW_ICON = (
   </svg>
 );
 
+/** One step of a narrow toolbar's shrinking: group `g` drawn small, or as one button (`fold`). */
+interface ShrinkStep {
+  readonly g: number;
+  readonly fold: boolean;
+  /** Of the groups without a turn of their own. */
+  readonly last?: boolean;
+}
+const NOT_SHRUNK: { readonly tried: number; readonly skipped: ReadonlySet<number> } = {
+  tried: 0,
+  skipped: new Set(),
+};
+
 /** Word's dialog launcher: a small arrow out of a corner. */
 const LAUNCHER_ICON = (
   <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" focusable="false">
@@ -4185,6 +4205,8 @@ const launcherOf = (group: ToolbarGroups[number]): ToolbarItem | undefined =>
   Array.isArray(group) ? undefined : (group as ToolbarGroup).launcher;
 const wrapOf = (group: ToolbarGroups[number]): string | undefined =>
   Array.isArray(group) ? undefined : (group as ToolbarGroup).wrapBefore;
+const shrinkOf = (group: ToolbarGroups[number]): number | undefined =>
+  Array.isArray(group) ? undefined : (group as ToolbarGroup).shrink;
 
 /**
  * The built-in items in tabs, after Word's ribbon: Home, Insert, Layout, Review. For
@@ -4329,7 +4351,16 @@ const RIBBON: readonly ToolbarTab[] = (() => {
     const size = item.size ?? (iconOnly.has(item.key) ? undefined : "medium");
     return { ...item, icon, size } as ToolbarItem;
   };
+  // The turns of a tab's groups when the window narrows, the everyday ones last, as Word's (49.8).
+  const turns: Readonly<Record<string, readonly string[]>> = {
+    home: ["Editing", "Paragraph", "Font", "Clipboard"],
+    insert: ["Links", "Pages", "Text", "Symbols", "Illustrations", "Header & Footer", "Tables"],
+    layout: ["Arrange", "Paragraph", "Page Setup"],
+    review: ["Language", "Comments", "Compare", "Tracking", "Proofing"],
+    tableLayout: ["Data", "Table", "Cell Size", "Merge", "Alignment", "Rows & Columns"],
+  };
   const drawIcons = (tab: ToolbarTab): ToolbarTab => {
+    const order = turns[tab.key] ?? [];
     const tips = Object.fromEntries(
       (ITEM_TIPS[tab.key] ?? "").split(" ").map((tip) => tip.split(":") as [string, string]),
     );
@@ -4339,6 +4370,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
         "label" in group
           ? {
               ...group,
+              shrink: order.indexOf(group.label) + 1 || undefined,
               items: group.items.map((item) => withIcon(item, tips)),
               // A launcher is drawn as Word's corner arrow whatever its size.
               launcher: group.launcher && {
@@ -4754,6 +4786,9 @@ const COMMENT_ITEMS: ReadonlySet<string> = new Set(["newComment", "showComments"
 
 /** The built-in items a comment-only toolbar keeps: commenting, review navigation, the view. */
 const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
+  // The title bar's (49.7).
+  "quickSave",
+  "quickAccessMenu",
   "keyboardShortcuts",
   "newComment",
   "deleteComment",
@@ -4873,7 +4908,19 @@ const ribbons: { holds: (node: Node | null) => boolean }[] = [];
 
 /** The mounted, enabled toolbars of each editor, in order: one of them opens its link dialog. */
 const linkOwners = new WeakMap<Editor, LinkOwner[]>();
+/**
+ * Whether a toolbar is the title bar's quick access (49.7): with another toolbar on its editor, the
+ * dialogs its buttons ask for open there, where there is room for them. @internal
+ */
+export const QuickAccessContext = createContext(false);
+/** Who may open a dialog that was asked for: quick access only when it is alone. */
+const ownersOf = (editor: Editor): readonly LinkOwner[] => {
+  const all = (linkOwners.get(editor) ?? []).filter((owner) => !owner.disabled);
+  const others = all.filter((owner) => !owner.quick);
+  return others.length ? others : all;
+};
 type LinkOwner = {
+  readonly quick: boolean;
   holds: (node: Node | null) => boolean;
   disabled: boolean;
   /** Comment-only: it opens no formatting dialog (`openDialog`). */
@@ -4904,6 +4951,7 @@ const sameGroups = (a: ToolbarGroups | undefined, b: ToolbarGroups | undefined) 
         labelOf(group) === labelOf(other) &&
         launcherOf(group) === launcherOf(other) &&
         wrapOf(group) === wrapOf(other) &&
+        shrinkOf(group) === shrinkOf(other) &&
         sameItems(itemsOf(group), itemsOf(other))
       );
     }));
@@ -5034,6 +5082,7 @@ export function FoliToolbar({
         return {
           label: labelOf(group),
           wrapBefore: wrapOf(group),
+          shrink: shrinkOf(group),
           launcher: own.length > 0 && launcher ? launcher : null,
           items: [...own.flatMap(halves), ...(own.length > 0 && launcher ? [launcher] : [])],
         };
@@ -5071,9 +5120,6 @@ export function FoliToolbar({
   const morePanel = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<number | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  // Before groups go under More, Word's large buttons become small: this many of the groups that
-  // have one, from the end of the row.
-  const [small, setSmall] = useState(0);
   const largeGroups = useMemo(
     // Groups with a button whose small form is narrower: large, or medium with an icon.
     () =>
@@ -5088,10 +5134,6 @@ export function FoliToolbar({
       ),
     [groups],
   );
-  const smallGroups = new Set(largeGroups.slice(largeGroups.length - small));
-  // Still too wide with every large button small: Word's groups become one button that opens
-  // them (39.6), this many of the captioned groups of two items or more, from the end of the row.
-  const [folds, setFolds] = useState(0);
   // Groups of two items or more with one wider than an icon: a group of icons alone (Undo and
   // Redo) is about as narrow as its button would be, and Word does not fold it.
   const collapsible = useMemo(
@@ -5110,12 +5152,34 @@ export function FoliToolbar({
       }),
     [groups],
   );
-  /** Groups whose button did not narrow the row: left open, the ones before them still tried. */
-  const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
-  const foldable = collapsible.filter((g) => !skipped.has(g));
-  const collapsedGroups = new Set(foldable.slice(foldable.length - folds));
-  /** While measuring: the row's width before the last group collapsed. */
-  const collapsing = useRef<{ from: number | null }>({ from: null });
+  // Before groups go under More they shrink, a step at a time: a group's large buttons drawn
+  // small, a group as one button that opens it (39.6). First the groups with a `shrink`, both
+  // steps of one before the next's, as Word; then the others from the end of the row, all of them
+  // small before any is a button.
+  const steps = useMemo(() => {
+    const ofGroup = (g: number): ShrinkStep[] => [
+      ...(largeGroups.includes(g) ? [{ g, fold: false }] : []),
+      ...(collapsible.includes(g) ? [{ g, fold: true }] : []),
+    ];
+    const turn = (g: number) => groups[g]?.shrink ?? 0;
+    const all = groups.map((_group, g) => g).reverse();
+    const rest = all.filter((g) => !turn(g)).flatMap(ofGroup);
+    return [
+      ...all
+        .filter(turn)
+        .sort((a, b) => turn(a) - turn(b))
+        .flatMap(ofGroup),
+      ...rest.filter((step) => !step.fold).map((step) => ({ ...step, last: true })),
+      ...rest.filter((step) => step.fold),
+    ];
+  }, [groups, largeGroups, collapsible]);
+  /** How many steps were tried, and which of them did not narrow the row: not taken. */
+  const [shrunk, setShrunk] = useState(NOT_SHRUNK);
+  const taken = steps.slice(0, shrunk.tried).filter((_step, i) => !shrunk.skipped.has(i));
+  const smallGroups = new Set(taken.flatMap((step) => (step.fold ? [] : [step.g])));
+  const collapsedGroups = new Set(taken.flatMap((step) => (step.fold ? [step.g] : [])));
+  /** While measuring: the row's width before the last step. */
+  const shrinking = useRef<number | null>(null);
   /** Each group's first item, by group. */
   const groupStarts = useMemo(() => {
     let at = 0;
@@ -5131,8 +5195,6 @@ export function FoliToolbar({
     while (g + 1 < groupStarts.length && (groupStarts[g + 1] as number) <= i) g++;
     return g;
   };
-  /** While measuring: the row's width before the last group drawn small, and whether to stop. */
-  const shrinking = useRef<{ from: number | null; done: boolean }>({ from: null, done: false });
   /** The row's width when it was last measured: another width measures again. */
   const measuredWidth = useRef<number | null>(null);
   const rowGroups = overflowing && fit !== null ? Math.min(fit, groups.length) : groups.length;
@@ -5157,11 +5219,8 @@ export function FoliToolbar({
   useIsomorphicLayoutEffect(() => {
     if (!overflowing) return;
     measured.current = null;
-    setSmall(0);
-    shrinking.current = { from: null, done: false };
-    setFolds(0);
-    setSkipped(new Set());
-    collapsing.current = { from: null };
+    setShrunk(NOT_SHRUNK);
+    shrinking.current = null;
     setOpenGroup(null);
     setFit(null);
   }, [overflowing, groups, panelShown]);
@@ -5169,39 +5228,24 @@ export function FoliToolbar({
   useIsomorphicLayoutEffect(() => {
     const element = bar.current;
     if (!overflowing || fit !== null || !element) return;
-    // Too wide with large buttons left: the last group of them is drawn small first, kept so
-    // only if that narrowed the row (a large button with text only is often the narrower: its
-    // text wraps under the icon), else drawn large again and the shrinking stops.
+    // Too wide: the next step, kept only if it narrowed the row (a large button with text only is
+    // often the narrower: its text wraps under the icon), else taken back and the one after it
+    // tried. Of the groups without a turn, one drawn small in vain stops the others' trying.
     // (More is in the row while measuring, hidden: not counted, the groups may fit without it.)
     const more = moreButton.current?.getBoundingClientRect().width ?? 0;
-    const before = shrinking.current.from;
-    shrinking.current.from = null;
+    const before = shrinking.current;
+    shrinking.current = null;
+    const { tried, skipped } = shrunk;
     if (before !== null && element.scrollWidth >= before - 0.5) {
-      shrinking.current.done = true;
-      setSmall(small - 1);
+      const out = new Set([...skipped, tried - 1]);
+      let next = tried;
+      if (steps[tried - 1]?.last) while (steps[next]?.last) out.add(next++);
+      setShrunk({ tried: next, skipped: out });
       return;
     }
-    if (
-      !shrinking.current.done &&
-      small < largeGroups.length &&
-      element.scrollWidth - more > element.clientWidth + 0.5
-    ) {
-      shrinking.current.from = element.scrollWidth;
-      setSmall(small + 1);
-      return;
-    }
-    // Then a group at a time becomes its button, kept so only if that narrowed the row (else
-    // skipped, and the one before it tried).
-    const beforeCollapse = collapsing.current.from;
-    collapsing.current.from = null;
-    if (beforeCollapse !== null && element.scrollWidth >= beforeCollapse - 0.5) {
-      setSkipped(new Set([...skipped, foldable[foldable.length - folds] as number]));
-      setFolds(folds - 1);
-      return;
-    }
-    if (folds < foldable.length && element.scrollWidth - more > element.clientWidth + 0.5) {
-      collapsing.current.from = element.scrollWidth;
-      setFolds(folds + 1);
+    if (tried < steps.length && element.scrollWidth - more > element.clientWidth + 0.5) {
+      shrinking.current = element.scrollWidth;
+      setShrunk({ tried: tried + 1, skipped });
       return;
     }
     measuredWidth.current = element.clientWidth;
@@ -5234,7 +5278,7 @@ export function FoliToolbar({
       more: (moreButton.current?.getBoundingClientRect().width ?? 0) + 4,
     };
     setFit(fitNow(element));
-  }, [overflowing, fit, groups, small, folds, skipped]);
+  }, [overflowing, fit, groups, steps, shrunk]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fitNow` reads refs only.
   useEffect(() => {
     const element = bar.current;
@@ -5248,22 +5292,18 @@ export function FoliToolbar({
       // (a scrollbar coming) the groups stay where they are, as without large buttons.
       const width = element.clientWidth;
       const was = measuredWidth.current;
-      const { large, small: smallNow, collapsible: folding, folds: folded } = shrinkNow.current;
       if (
         measured.current !== null &&
         was !== null &&
-        ((width > was && (smallNow > 0 || folded > 0)) ||
+        ((width > was && shrinkNow.current.taken) ||
           (width < was &&
-            ((smallNow < large && !shrinking.current.done) || folded < folding) &&
+            shrinkNow.current.left &&
             next !== null &&
             next < measured.current.ends.length))
       ) {
         measured.current = null;
-        setSmall(0);
-        shrinking.current = { from: null, done: false };
-        setFolds(0);
-        setSkipped(new Set());
-        collapsing.current = { from: null };
+        setShrunk(NOT_SHRUNK);
+        shrinking.current = null;
         setOpenGroup(null);
         setFit(null);
         return;
@@ -5273,13 +5313,9 @@ export function FoliToolbar({
     observer.observe(element);
     return () => observer.disconnect();
   }, [overflowing]);
-  const shrinkNow = useRef({ large: 0, small: 0, collapsible: 0, folds: 0 });
-  shrinkNow.current = {
-    large: largeGroups.length,
-    small,
-    collapsible: foldable.length,
-    folds,
-  };
+  /** Whether anything is shrunk now, and whether anything is left to shrink. */
+  const shrinkNow = useRef({ taken: false, left: false });
+  shrinkNow.current = { taken: taken.length > 0, left: shrunk.tried < steps.length };
   /** Whether group `g` is drawn as its button now: collapsed and in the row (not under More). */
   const folded = (g: number) => collapsedGroups.has(g) && g < rowGroups;
   // The open group's panel closes with a press outside it, and when the group opens again.
@@ -5490,7 +5526,9 @@ export function FoliToolbar({
   const [dialog, setDialog] = useState<LinkDialogState | null>(null);
   // Several toolbars on one editor open one link dialog: the one already open, else the toolbar's
   // whose button asked, else the one that has the focus, else the first enabled one mounted's.
+  const quick = useContext(QuickAccessContext);
   const linkOwner = useRef<LinkOwner>({
+    quick,
     holds: (node: Node | null) => !!(ribbon.current ?? bar.current)?.contains(node),
     disabled,
     commentOnly,
@@ -5535,10 +5573,8 @@ export function FoliToolbar({
         if (asked) {
           const active = typeof document === "undefined" ? null : document.activeElement;
           // The help is for comment-only mode too (39.2).
-          const owners = (linkOwners.get(editor) ?? []).filter(
-            (owner) =>
-              !owner.disabled &&
-              (asked === "shortcuts" || asked === "clipboard" || !owner.commentOnly),
+          const owners = ownersOf(editor).filter(
+            (owner) => asked === "shortcuts" || asked === "clipboard" || !owner.commentOnly,
           );
           const owner =
             owners.find((o) => o.here) ?? owners.find((o) => o.holds(active)) ?? owners[0];
@@ -5585,6 +5621,8 @@ export function FoliToolbar({
           const live = transactions.some((tr) => tr.getMeta(LIVE_DIALOG));
           setWordDialog((current) =>
             (current?.name === "symbol" && symbolInsert) ||
+            // The clipboard's keys are not about the selection.
+            (!replaced && current?.name === "clipboard") ||
             (live && (current?.name === "font" || current?.name === "paragraph"))
               ? { ...current, selection: state.selection }
               : current &&
@@ -5623,7 +5661,7 @@ export function FoliToolbar({
           return;
         }
         const active = typeof document === "undefined" ? null : document.activeElement;
-        const owners = (linkOwners.get(editor) ?? []).filter((owner) => !owner.disabled);
+        const owners = ownersOf(editor);
         const owner =
           owners.find((o) => o.open) ??
           owners.find((o) => o.here) ??
@@ -6294,7 +6332,7 @@ export function FoliToolbar({
               ),
             ],
     );
-  }, [tips, typed, tab?.key, floating, items, fit, small, folds, openGroup]);
+  }, [tips, typed, tab?.key, floating, items, fit, shrunk, openGroup]);
   // With tabs, a ribbon: the tab list and the selected tab's panel, which holds the toolbar.
   const panel = (bar: ReactNode) =>
     tabs && tab ? (

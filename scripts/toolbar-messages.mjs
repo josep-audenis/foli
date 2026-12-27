@@ -21,6 +21,7 @@ const sources = [
   "packages/react/src/TableStyleGallery.tsx",
   "packages/react/src/ShapeGallery.tsx",
   "packages/react/src/FoliMiniToolbar.tsx",
+  "packages/react/src/FoliTitleBar.tsx",
   "packages/react/src/FoliLayoutOptions.tsx",
   "packages/react/src/ShortcutsDialog.tsx",
 ];

@@ -727,3 +727,78 @@ describe("wordRibbonTabs", () => {
     });
   });
 });
+
+describe("a toolbar too narrow, its groups with turns (49.8)", () => {
+  afterEach(cleanup);
+  // jsdom lays nothing out: 60 px a large button, 30 a small one, 40 a group as one button.
+  const widthOf = (bar: Element) =>
+    [...bar.querySelectorAll(".foli-toolbar-button")].reduce(
+      (sum, b) =>
+        sum +
+        (b.closest(".foli-toolbar-collapsed-panel") || b.classList.contains("foli-toolbar-more")
+          ? 0
+          : b.classList.contains("foli-toolbar-collapse")
+            ? 40
+            : b.classList.contains("foli-toolbar-large")
+              ? 60
+              : 30),
+      0,
+    );
+  const shape = (room: number, groups: readonly ToolbarGroup[]) => {
+    for (const [name, get] of [
+      ["scrollWidth", (e: Element) => widthOf(e)],
+      ["clientWidth", () => room],
+    ] as const) {
+      const before = Object.getOwnPropertyDescriptor(Element.prototype, name);
+      Object.defineProperty(Element.prototype, name, {
+        configurable: true,
+        get(this: Element) {
+          return this.classList.contains("foli-toolbar") ? get(this) : 0;
+        },
+      });
+      onTestFinished(() => {
+        if (before) Object.defineProperty(Element.prototype, name, before);
+      });
+    }
+    const editor = createEditor({ document: word });
+    render(<FoliToolbar editor={editor} items={groups} overflow="menu" />);
+    const made = groups.map(({ label }) => {
+      if (screen.queryByRole("button", { name: label })) return "button";
+      const box = screen.getByRole("group", { name: label });
+      return box.querySelector(".foli-toolbar-large") ? "large" : "small";
+    });
+    cleanup();
+    return made.join(" ");
+  };
+  const group = (label: string, shrink?: number): ToolbarGroup => ({
+    label,
+    shrink,
+    items: ["a", "b"].map((key) => ({
+      key: `${label}-${key}`,
+      label: `${label} ${key}`,
+      icon: <svg aria-hidden="true" />,
+      size: "large",
+      command: () => true,
+    })),
+  });
+
+  it("shrinks the first one's buttons, then folds it, before the next one's turn", () => {
+    const groups = [group("One", 3), group("Two", 1), group("Three", 2)];
+    expect(shape(360, groups)).toBe("large large large");
+    expect(shape(359, groups)).toBe("large small large");
+    expect(shape(299, groups)).toBe("large button large");
+    expect(shape(279, groups)).toBe("large button small");
+    expect(shape(219, groups)).toBe("large button button");
+    expect(shape(199, groups)).toBe("small button button");
+    expect(shape(139, groups)).toBe("button button button");
+  });
+
+  it("leaves groups without a turn for last, from the end: all small, then as buttons", () => {
+    const groups = [group("One"), group("Two", 1), group("Three")];
+    expect(shape(299, groups)).toBe("large button large");
+    expect(shape(279, groups)).toBe("large button small");
+    expect(shape(219, groups)).toBe("small button small");
+    expect(shape(159, groups)).toBe("small button button");
+    expect(shape(139, groups)).toBe("button button button");
+  });
+});

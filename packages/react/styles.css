@@ -1617,6 +1617,57 @@
 }
 
 /* Word's status bar (FoliStatusBar): page, words, tracking on the left; zoom on the right. */
+/* Word's title bar (FoliTitleBar, 49.7). */
+.foli-title-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px;
+  background: var(--foli-toolbar-background);
+  color: var(--foli-toolbar-color);
+  font-size: 13px;
+}
+.foli-title-bar[hidden] {
+  display: none;
+}
+.foli-title-start,
+.foli-title-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.foli-title-bar .foli-quick-access {
+  /* Its menus open over the ribbon. */
+  z-index: 3;
+  flex: none;
+  flex-wrap: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* Between quick access and the app's buttons; a narrow window cuts the name first. */
+.foli-title-document {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.foli-title-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.foli-title-saved {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .foli-status-bar {
   position: relative;
   display: flex;
@@ -1929,6 +1980,7 @@
 /* Not printed: the status bar, right-click menu and mini toolbar (after their own rules, which
    set the first two's display). */
 @media print {
+  .foli-title-bar,
   .foli-status-bar,
   .foli-context-menu,
   .foli-mini-toolbar {
