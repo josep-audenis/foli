@@ -1642,9 +1642,37 @@ function check(path: string, value: unknown, checker: Check): void {
 }
 
 /**
- * Following `next` from any item ends (no item reaches itself). Linear: each item is walked
- * once. Ids that occur twice resolve to the first, as Word does.
+ * An item that following `next` leads back to itself (its index); undefined when every item's
+ * way ends. Linear: each item is walked once. Ids that occur twice resolve to the first, as
+ * Word does.
+ * @internal
  */
+export function circleIn<T>(
+  items: readonly T[],
+  id: (item: T) => unknown,
+  next: (item: T) => unknown,
+): number | undefined {
+  const byId = new Map<unknown, number>();
+  items.forEach((item, i) => {
+    if (!byId.has(id(item))) byId.set(id(item), i);
+  });
+  const state = new Uint8Array(items.length); // 0 unseen, 1 on the current path, 2 ends
+  for (let start = 0; start < items.length; start++) {
+    const path: number[] = [];
+    let at: number | undefined = start;
+    while (at !== undefined && state[at] === 0) {
+      state[at] = 1;
+      path.push(at);
+      const target = next(items[at] as T);
+      at = target === undefined ? undefined : byId.get(target);
+    }
+    if (at !== undefined && state[at] === 1) return at;
+    for (const i of path) state[i] = 2;
+  }
+  return undefined;
+}
+
+/** Fails at an item that following `next` leads back to itself (`circleIn`). */
 function noCycles<T>(
   path: string,
   items: readonly T[],
@@ -1652,23 +1680,8 @@ function noCycles<T>(
   next: (item: T) => unknown,
   message: (item: T) => string,
 ): void {
-  const byId = new Map<unknown, number>();
-  items.forEach((item, i) => {
-    if (!byId.has(id(item))) byId.set(id(item), i);
-  });
-  const state = new Uint8Array(items.length); // 0 unseen, 1 on the current path, 2 ends
-  items.forEach((_, start) => {
-    const path_: number[] = [];
-    let at: number | undefined = start;
-    while (at !== undefined && state[at] === 0) {
-      state[at] = 1;
-      path_.push(at);
-      const target = next(items[at] as T);
-      at = target === undefined ? undefined : byId.get(target);
-    }
-    if (at !== undefined && state[at] === 1) fail(`${path}[${at}]`, message(items[at] as T));
-    for (const i of path_) state[i] = 2;
-  });
+  const at = circleIn(items, id, next);
+  if (at !== undefined) fail(`${path}[${at}]`, message(items[at] as T));
 }
 
 function blocks(content: NodeJSON[], path: string, schema: Schema): Node[] {

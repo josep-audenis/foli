@@ -16,6 +16,7 @@ import { text } from "../v3/check.js";
 import type { CommentJSON, FoliDocument, StoryJSON, StyleJSON } from "../v3/document.js";
 import {
   checkCommentJSON,
+  circleIn,
   envelopeValueError,
   parseContent,
   parseStory,
@@ -376,29 +377,52 @@ function entries(
   );
 }
 
+/** What tells a list's entries apart: an id, a mark's type, a tab stop's position, a level. */
+const ENTRY_KEYS = ["id", "type", "position", "level"];
+/** Properties whose parts only mean something together: one side's, never a part of each. */
+const WHOLE = new Set(["shading", "numbering"]);
+/** The marks whose attributes are formatting of their own (a font per script); others are one. */
+const MARKS_OF_PARTS = new Set(["font", "fontSize", "lang"]);
+
 /**
  * `mine` (changed from `base`) moved over `theirs` (changed from `base` by someone else): where
- * one side changed something, that side's; where both did, key by key (lists: entry by id), mine
- * winning a property both changed.
+ * one side changed something, that side's; where both did, key by key (lists: entry by entry),
+ * mine winning a property both changed.
  * @internal
  */
 export function merge3(base: unknown, mine: unknown, theirs: unknown): unknown {
   if (deepEqual(mine, base)) return theirs;
   if (deepEqual(theirs, base) || deepEqual(mine, theirs)) return mine;
-  const keys =
-    isObject(mine) && isObject(theirs)
-      ? [...new Set([...Object.keys(theirs), ...Object.keys(mine)])]
-      : hasIds(mine) && hasIds(theirs)
-        ? [...new Set([...theirs, ...mine].map((x) => String(x.id)))]
-        : null;
-  if (!keys) return mine;
-  let out: unknown = Array.isArray(theirs) ? [] : {};
-  const own = new Set<object>();
-  for (const k of keys) {
-    const value = merge3(getIn(base, [k]), getIn(mine, [k]), getIn(theirs, [k]));
-    if (value !== undefined) out = setIn(out, [k], value, own);
+  if (Array.isArray(mine) || Array.isArray(theirs)) {
+    // A list one side emptied has no entries: what the other side did not touch goes with it.
+    const [was = [], own = [], other = []] = [base, mine, theirs] as (unknown[] | undefined)[];
+    const lists = [was, own, other];
+    const by = ENTRY_KEYS.find((k) =>
+      lists.every(
+        (list) =>
+          Array.isArray(list) &&
+          list.every((x) => isObject(x) && x[k] !== undefined) &&
+          new Set(list.map((x) => (x as Record<string, unknown>)[k])).size === list.length,
+      ),
+    );
+    if (!by) return mine;
+    const entry = (list: unknown[], id: unknown) =>
+      list.find((x) => (x as Record<string, unknown>)[by] === id);
+    const ids = new Set([...other, ...own].map((x) => (x as Record<string, unknown>)[by]));
+    const out = [...ids]
+      .map((id) => merge3(entry(was, id), entry(own, id), entry(other, id)))
+      .filter((x) => x !== undefined);
+    return out.length || (mine && theirs) ? out : undefined;
   }
-  return out;
+  if (!isObject(mine) || !isObject(theirs)) return mine;
+  if (isObject(mine.attrs) && !MARKS_OF_PARTS.has(mine.type as string)) return mine;
+  const out: [string, unknown][] = [];
+  for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+    const [was, own, other] = [getIn(base, [k]), getIn(mine, [k]), getIn(theirs, [k])];
+    const value = WHOLE.has(k) && !deepEqual(own, was) ? own : merge3(was, own, other);
+    if (value !== undefined) out.push([k, value]);
+  }
+  return Object.fromEntries(out);
 }
 
 /**
@@ -447,13 +471,16 @@ export class EnvelopeStep extends Step {
   }
 
   /**
-   * This step made from `envelope` instead: its change merged over what is there now. A style it
-   * would leave based on itself, through others' changes, is based on none: a document with such
-   * a style does not open.
+   * This step made from `envelope` instead: its change merged over what is there now. A style
+   * taken away since stays away. One it would leave based on itself, through others' changes,
+   * keeps the base it has there: a document with such a style does not open.
    */
   rebase(envelope: WordEnvelope): EnvelopeStep {
     const { key, path } = this;
     const current = getIn(envelope[key], path);
+    const isStyle = key === "styles" && path.length === 1;
+    if (isStyle && current === undefined && this.before !== undefined)
+      return new EnvelopeStep(key, undefined, undefined, path);
     // A style both added is the one already there, whole, as when a paste finds its name in use.
     const theirs = key === "styles" && path.length > 0 && this.before === undefined;
     const step = deepEqual(current, this.before)
@@ -464,11 +491,10 @@ export class EnvelopeStep extends Step {
           theirs ? current : merge3(this.before, this.after, current),
           path,
         );
-    if (key !== "styles" || path.length !== 1 || !step.after) return step;
-    const { basedOn: _circle, ...rest } = step.after as StyleJSON;
-    return isBasedOnItself(envelope.styles, step.after as StyleJSON)
-      ? new EnvelopeStep(key, current, rest, path)
-      : step;
+    const after = step.after as StyleJSON | undefined;
+    if (!isStyle || !after || !isBasedOnItself(envelope.styles, after)) return step;
+    const base = (current as StyleJSON | undefined)?.basedOn;
+    return new EnvelopeStep(key, current, withKey(after, "basedOn", base), path);
   }
 
   override toJSON(): StepJSON {
@@ -899,6 +925,18 @@ function envelopeStepsHold(envelope: WordEnvelope, steps: readonly Step[]): bool
   return true;
 }
 
+/** Whether no style is based on itself after `steps`: a document with one does not open. */
+function stylesEnd(envelope: WordEnvelope, steps: readonly Step[]): boolean {
+  if (!steps.some((step) => step instanceof EnvelopeStep && step.key === "styles")) return true;
+  const { styles } = afterEnvelopeSteps(envelope, steps);
+  const circle = circleIn(
+    styles,
+    (s) => s.id,
+    (s) => s.basedOn,
+  );
+  return circle === undefined;
+}
+
 /**
  * Whether stored `steps` can apply to `context`: every `EnvelopeStep` and `StoryStep` finds what
  * it expects, given the ones before it. A change made outside history makes them stale.
@@ -937,7 +975,8 @@ const nameOf = ({ key, path }: Pick<Definition, "key" | "path">): string =>
  * Stored `steps` as they can be done now. Left out: a definition already added or taken away
  * (kept or given back since, `missingDefinitions`), one to add where someone else's has its place
  * (that one is used), and one to take away that is someone else's or that they changed (it
- * stays). A style is not added based on itself.
+ * stays). A style is not added based on itself. A style or list changed since by someone else
+ * keeps their change: only what is still as these steps left it goes back.
  * @internal
  */
 export function applicableSteps(state: EditorState, steps: readonly Step[]): readonly Step[] {
@@ -947,25 +986,30 @@ export function applicableSteps(state: EditorState, steps: readonly Step[]): rea
   return steps.flatMap((step) => {
     if (!(step instanceof EnvelopeStep)) return [step];
     let next = step;
-    if (isDefinition(state, step.key)) {
-      const now = run.before(step);
-      if (deepEqual(now, step.after)) return [];
-      if (step.key !== "resources" && step.path.length === DEPTH[step.key]) {
-        const holds = deepEqual(now, step.before);
-        if (!holds && (step.before === undefined || step.after === undefined)) return [];
-        if (holds) next = step.rebase(run.end());
-      }
+    const { key, path, before, after } = step;
+    const one = (key === "styles" || key === "numbering") && path.length === DEPTH[key];
+    const now = run.before(step);
+    if (one && before !== undefined && after !== undefined && !deepEqual(now, before)) {
+      const mine = now === undefined ? now : merge3(before, now, after);
+      if (deepEqual(mine, now)) return [];
+      next = new EnvelopeStep(key, now, mine, path).rebase(run.end());
+    } else if (isDefinition(state, key)) {
+      if (deepEqual(now, after)) return [];
+      if (one && !deepEqual(now, before)) return [];
+      if (one) next = step.rebase(run.end());
     }
     run.apply(next);
     return [next];
   });
 }
 
+/** The keys that name a style. A border's `style` is no style's id: it names one not there. */
+const STYLE_KEYS = ["style", "basedOn", "next", "link", "styleLink", "numStyleLink"];
+
 /** Adds to `used` the names of the definitions that `value`, an object in some JSON, names. */
 function addNamed(used: Set<string>, value: unknown): void {
   if (!isObject(value)) return;
-  // A border's `style` is no style's id: it only names one that is not there.
-  for (const key of ["style", "basedOn", "next", "link", "styleLink", "numStyleLink"])
+  for (const key of STYLE_KEYS)
     if (typeof value[key] === "string") used.add(`styles/${value[key]}`);
   const { attrs, numbering, watermark, abstract } = value;
   if (value.type === "characterStyle" && isObject(attrs)) used.add(`styles/${attrs.id}`);
@@ -979,7 +1023,29 @@ function addNamed(used: Set<string>, value: unknown): void {
 function addAllNamed(used: Set<string>, value: unknown): void {
   if (typeof value !== "object" || value === null) return;
   addNamed(used, value);
-  for (const inner of Object.values(value)) addAllNamed(used, inner);
+  for (const inner of Object.values(value)) if (inner !== null) addAllNamed(used, inner);
+}
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+/** Each node's `namesOf`: undo asks for the whole document's, whose blocks are mostly the same. */
+const nodeNames = new WeakMap<Node, ReadonlySet<string>>();
+
+/** The names of the definitions that `node`, its marks and all in it name. */
+function namesOf(node: Node): ReadonlySet<string> {
+  const known = nodeNames.get(node);
+  if (known) return known;
+  const used = new Set<string>();
+  addAllNamed(used, node.attrs);
+  for (const mark of node.marks) {
+    if (mark.type.name === "characterStyle") used.add(`styles/${mark.attrs.id}`);
+    addAllNamed(used, mark.attrs);
+  }
+  node.forEach((child) => {
+    for (const name of namesOf(child)) used.add(name);
+  });
+  const names = used.size ? used : NO_NAMES;
+  if (!node.isLeaf) nodeNames.set(node, names);
+  return names;
 }
 
 /** The names of the definitions `parts` (anything with a JSON form) name. */
@@ -1044,13 +1110,14 @@ export function stepDefinitions(state: EditorState, steps: readonly Step[]): Def
  * Those of `known` the document has no more after `tr`, though its text (every tree, tracked
  * deletions too), a style or a list still needs them: two people's pictures can share one image,
  * their text one style, so whoever takes it away with their own (undo) must leave it for the
- * other's.
+ * other's. With `brought`, only what `tr` itself brings: `known` were not needed before it.
  * @internal
  */
 export function missingDefinitions(
   state: EditorState,
   tr: Transaction,
   known: Definitions | undefined,
+  brought = false,
 ): Definitions {
   const context = wordContext(state);
   if (!context || !known?.size) return new Map();
@@ -1058,6 +1125,7 @@ export function missingDefinitions(
   const gone = new Map([...known].filter(([, d]) => getIn(now[d.key], d.path) === undefined));
   // The usual case: no tree is walked.
   if (!gone.size) return gone;
+  if (brought) return neededOf(gone, namedIn(tr.steps));
   const used = namedIn([
     applyCommentSteps(context.envelope.comments, tr.steps),
     now.controls,
@@ -1066,15 +1134,8 @@ export function missingDefinitions(
   ]);
   const ids = new Set(context.stories.keys());
   for (const step of tr.steps) if (step instanceof StoryStep) ids.add(step.id);
-  // Walked, not written as JSON: 5 ms against 270 for 40 000 paragraphs.
   for (const tree of [tr.doc, ...[...ids].map((id) => storyAfter(state, tr, id)?.doc)])
-    tree?.descendants((node) => {
-      addAllNamed(used, node.attrs);
-      for (const mark of node.marks) {
-        if (mark.type.name === "characterStyle") used.add(`styles/${mark.attrs.id}`);
-        addAllNamed(used, mark.attrs);
-      }
-    });
+    if (tree) for (const name of namesOf(tree)) used.add(name);
   return neededOf(gone, used);
 }
 
@@ -1216,6 +1277,7 @@ export function wordPlugin(envelope: WordEnvelope, context?: WordContext): Plugi
       return (
         !current ||
         (envelopeStepsHold(current.envelope, tr.steps) &&
+          stylesEnd(current.envelope, tr.steps) &&
           storyStepsApply(current.stories, tr.steps))
       );
     },

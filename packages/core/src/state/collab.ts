@@ -322,8 +322,11 @@ function received(
       // An envelope change made from what the others changed since: merged over it.
       if (mapped instanceof EnvelopeStep) {
         const step = mapped.rebase(afterEnvelopeSteps(context.envelope, tr.steps));
-        // An image someone else gave back first is not sent again.
-        const done = step.key === "resources" && deepEqual(step.before, step.after);
+        // An image someone else gave back first is not sent again, nor the change of a style they
+        // took away.
+        const done =
+          (step.key === "resources" || step.after === undefined) &&
+          deepEqual(step.before, step.after);
         mapped = done ? null : step;
       }
       // A comment changed since by someone else: this change goes on from theirs (undo then

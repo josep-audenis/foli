@@ -408,7 +408,7 @@ function historyCommand(redo: boolean): Command {
         tr = state.tr;
         remap = replay();
       }
-      addDefinitions(state, tr, missingDefinitions(state, tr, hist.removed));
+      addDefinitions(state, tr, missingDefinitions(state, tr, hist.removed, true));
       const selection = remap ? mapSelection(event.selection, remap) : event.selection;
       tr.setSelection(Selection.fromJSON(tr.doc, selection));
       // Story edits mapped on the way have no tree to invert against yet.
