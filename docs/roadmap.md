@@ -59,7 +59,7 @@ place that says what is in progress; check it before starting work.
 | 45 Chart data edited          | ✅ Done                  | —                         | 45.1–45.5 merged (#455–#459, close); not released yet                                                                                                                                                                |
 | 46 Images kept with the doc   | ✅ Done                  | —                         | 46.1–46.3 merged (#461–#463, close); not released yet                                                                                                                                                                |
 | 47 Wide tables fit the page   | ✅ Done                  | —                         | 47.1–47.3 merged (#466–#468, close); not released yet                                                                                                                                                                |
-| 48 Everyday fixes             | In progress              | `phase-48/everyday-fixes` | Claimed 2026-12-27                                                                                                                                                                                                   |
+| 48 Everyday fixes             | In review                | `phase-48/everyday-fixes` | Built 2026-12-27; PR open                                                                                                                                                                                            |
 | 49 Word's places              | Ready                    | —                         | Planned 2026-12-26, after 48                                                                                                                                                                                         |
 | 50 Styles made and changed    | Blocked by 49            | —                         | Planned 2026-12-26                                                                                                                                                                                                   |
 | 51 Lists as Word's            | Blocked by 50            | —                         | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -6677,7 +6677,7 @@ What gets in the way today, before anything is moved or added.
   on most machines: a line was as high as the font drawn instead, 18.2 px where Word's is 19.3, and
   the text ended above the page's foot. 48.4 lays Aptos's lines out at Word's height whatever font
   draws them, so the paragraph is on page 2 in the editor too, with Aptos and without.)
-- [ ] 48.8 Close: e2e in three engines, docs, changesets.
+- [x] 48.8 Close: e2e in three engines, docs, changesets.
 
 ### Acceptance
 
@@ -6685,6 +6685,15 @@ What gets in the way today, before anything is moved or added.
 - A document in Aptos shows a named substitute, with the same pages as Word on the corpus documents
   that use it, or the difference written down.
 - On the 61-page document the word count takes under 1 ms of a key, and the bench guards it.
+
+Checked on 2026-12-27. The real copies of a web page (Chromium's and Firefox's), a spreadsheet and
+Word, pasted and exported, open in Word 16 with their table (merged cells kept) and their pictures,
+sizes and alt texts read. Word's pages: all fifteen corpus documents have Word's page count with Aptos and
+with Roboto in its place, and the 179 paragraphs compared outside tables are on Word's page
+([corpus/README.md](../corpus/README.md#the-free-fonts-484) has the lines and the cells, which
+differ a little). The word count takes 0.14 to 0.27 ms a key in the three engines, 45.7 ms before for
+the same two counts ([benchmarks](benchmarks.md#typing-in-the-whole-editor-485)). Open: a copy out of
+a mail program (48.3), and what needs a person (an IME and a screen reader over a pasted table).
 
 ## Phase 49 — The top of the window, laid out as Word's · L → next minor
 
