@@ -48,7 +48,7 @@ import {
 import { migrateToV3 } from "../v3/migrate.js";
 import { Resolver } from "../v3/resolve.js";
 import { controlsIn, copiedControl, freshControlId } from "./controls.js";
-import { freshId, idsOf } from "./ids.js";
+import { freshId, idsOf, isShared } from "./ids.js";
 import { noteIds, noteKindOf } from "./notes.js";
 import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
@@ -576,14 +576,20 @@ function fit(
   let resources = target.resources;
   const resourceKeys = new Map<string, string>();
   const takenKeys = new Set<string>();
+  // Never the copy's key as it is in a shared document: someone else may be pasting another image
+  // under it now, and only one of the two would stay.
+  const shared = isShared(state);
   const freeKey = (key: string) => {
     let next = key;
     for (
       let i = freshId(state, 1);
-      (resources && Object.hasOwn(resources, next)) || takenKeys.has(next);
+      (shared && next === key) ||
+      (resources && Object.hasOwn(resources, next)) ||
+      takenKeys.has(next);
       i = freshId(state, i)
     )
-      next = `${key}-${i}`;
+      // Cut: a key has at most 255 characters.
+      next = `${key.slice(0, 200)}-${i}`;
     takenKeys.add(next);
     return next;
   };

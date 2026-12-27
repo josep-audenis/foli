@@ -697,9 +697,14 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   `authorize`.
 - Two people changing one property of one style at once: the last confirmed wins; other envelope
   entries (other styles, other properties) merge.
-- Ids of new changes, comments, notes and controls are kept apart by the client id's class
-  (`id ≡ clientID mod 256`); two live clients in one class can still take the same id. Give the
-  live clients of a document distinct small integers.
+- Two people pasting at once, before either has the other's edit: styles with one id and other
+  names become one style (Word gives ids as `a1` in some languages), and two bookmarks of one
+  name both stay.
+- Undoing a paste that brought a picture takes its image out of the document too, also when
+  someone else's picture uses it by then: theirs is a box with its alt text.
+- Ids of new changes, comments, notes, text boxes, pictures and controls are kept apart by the
+  client id's class (`id ≡ clientID mod 256`); two live clients in one class can still take the
+  same id. Give the live clients of a document distinct small integers.
 - Presence is drawn in the body only, not in an open header, footer or note; a presence message
   sent from an older version than the receiver's is dropped (the next one comes), and the hub drops
   one over 4000 characters.
