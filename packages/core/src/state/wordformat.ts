@@ -31,7 +31,7 @@ import {
 } from "../v3/schema.js";
 import { attempt } from "./attempt.js";
 import { chainCommands } from "./dialogs.js";
-import { idsOf } from "./ids.js";
+import { idsOf, textHash } from "./ids.js";
 import { marksAt, TextSelection } from "./selection.js";
 import { type Command, type EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
 import { galleryStyle } from "./tablestyles.js";
@@ -333,6 +333,26 @@ export function ensureStyle(
   let id = style.id;
   for (let i = 1; ids.has(id); i++) id = `${style.id}${i}`;
   return { id, envelope: { ...envelope, styles: [...envelope.styles, { ...style, id }] } };
+}
+
+/**
+ * The id a style brought to a document others edit gets there, if it is free: from its type and
+ * name alone (its id when it has no name), so what two people bring at once is one style when
+ * type and name are the same, whatever ids their documents gave it, and two when not. A
+ * built-in style's is the one `ensureStyle` gives it.
+ * @internal
+ */
+export function sharedStyleId(
+  context: HasEnvelope,
+  { id, type, name }: Pick<StyleJSON, "id" | "type" | "name">,
+): string {
+  // Names are the same without case, as `styleNamed` reads them.
+  const lower = (name || id).toLowerCase();
+  const titled = lower.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  const builtin = name && (builtinStyle(context, lower) ?? builtinStyle(context, titled));
+  if (builtin && builtin.type === type) return builtin.id;
+  const hash = textHash(`${type}:${name ? lower : `#${id}`}`).toString(36);
+  return `${lower.replace(/[^a-z0-9]/g, "").slice(0, 40) || type}-${hash}`;
 }
 
 /**

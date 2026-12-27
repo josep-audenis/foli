@@ -419,6 +419,10 @@ export class EnvelopeStep extends Step {
   rebase(envelope: WordEnvelope): EnvelopeStep {
     const current = getIn(envelope[this.key], this.path);
     if (deepEqual(current, this.before)) return this;
+    // A style both added is the one already there, whole, as when a paste finds its name in use:
+    // merged, two documents' styles could end up based on each other.
+    if (this.key === "styles" && this.path.length && this.before === undefined)
+      return new EnvelopeStep(this.key, current, current, this.path);
     return new EnvelopeStep(this.key, current, merge3(this.before, this.after, current), this.path);
   }
 
@@ -841,6 +845,23 @@ export function storedStepsApply(context: WordContext, steps: readonly Step[]): 
   return (
     envelopeStepsHold(context.envelope, steps) && storyStepsApply(context.stories, steps, true)
   );
+}
+
+/**
+ * Stored `steps` without the ones that take away a style someone else's took the place of since
+ * (one name brought by two people at once, `EnvelopeStep.rebase`): theirs stays, and the rest is
+ * undone.
+ * @internal
+ */
+export function withoutOthersStyles(context: WordContext, steps: readonly Step[]): readonly Step[] {
+  const run = new EnvelopeRun(context.envelope);
+  return steps.filter((step) => {
+    if (!(step instanceof EnvelopeStep)) return true;
+    const removed = step.key === "styles" && step.path.length === 1 && step.after === undefined;
+    if (removed && !deepEqual(run.before(step), step.before)) return false;
+    run.apply(step);
+    return true;
+  });
 }
 
 /**

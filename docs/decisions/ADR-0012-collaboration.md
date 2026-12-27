@@ -128,8 +128,12 @@ revisions, `track.ts`; generated bookmark names, `fieldupdate.ts`) step by 256 t
 up to 256 per allocation, far inside Word's 32-bit ids. Apps give the live clients of one
 document distinct small integers; two clients in one slot can still collide. Text boxes' story
 ids and the keys of pasted pictures end with such a number too (since 2026-12-27; before, two
-clients pasting at once under one key kept only one's image or text). Without the plugin
-nothing changes: a single editor's export is the same as before.
+clients pasting at once under one key kept only one's image or text). A pasted style is the
+exception: a number of the client's class would leave two styles of one name when two people
+paste the same one, so its id is made from its type and name (`sharedStyleId`; a built-in
+style's is the one Foli gives it). Two clients adding one style keep the one confirmed first,
+whole, not merged by property: two documents' styles, merged, could be based on each other.
+Without the plugin nothing changes: a single editor's export is the same as before.
 
 **Received transactions are applied as they are.** They carry the meta `remote`: kept out of
 history and of tracking, let through the clients' filters, and the plugins that append transactions (comments, controls, fields,

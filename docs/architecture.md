@@ -652,7 +652,9 @@ the document's id (`WordContext.id`, made when the document is loaded).
 
 Paste on v3 (8.7c, `state/wordclip.ts`) fits the content to the document as Word does with
 "use destination styles" (`fitPaste`): a style the document has by name is used, any other is
-added (a free id when its id is taken, never as the document's default); a list copied
+added (a free id when its id is taken, never as the document's default; in a shared document
+always under an id made from its type and name, `sharedStyleId`, so two people pasting at once
+get one style for one name and two for two); a list copied
 inside the same document (the copy carries its id) goes on numbering where the instance and
 definition are unchanged, any other gets an instance of its own (on the document's definition
 when one is the same): Foli makes equal ids and definitions in every document, so equality alone

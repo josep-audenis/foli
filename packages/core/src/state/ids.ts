@@ -21,18 +21,26 @@ export interface SlotState {
 export const collabKey = new PluginKey<SlotState>("collab");
 
 /**
+ * A 32-bit hash of `text` (FNV-1a over its code points).
+ * @internal
+ */
+export function textHash(text: string): number {
+  let hash = 0x811c9dc5;
+  for (const char of text) {
+    hash ^= char.codePointAt(0) as number;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
+}
+
+/**
  * The class of `clientID`'s ids: an integer's remainder, a string's hash.
  * @internal
  */
 export function idSlot(clientID: string | number): number {
   if (typeof clientID === "number" && Number.isSafeInteger(clientID))
     return ((clientID % ID_SPACE) + ID_SPACE) % ID_SPACE;
-  // FNV-1a.
-  let hash = 0x811c9dc5;
-  for (const char of String(clientID)) {
-    hash ^= char.codePointAt(0) as number;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
+  const hash = textHash(String(clientID));
   // Folded: every byte of the hash counts, not only the low one.
   return (hash ^ (hash >>> 8) ^ (hash >>> 16) ^ (hash >>> 24)) & (ID_SPACE - 1);
 }

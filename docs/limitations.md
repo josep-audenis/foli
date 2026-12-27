@@ -697,9 +697,11 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   `authorize`.
 - Two people changing one property of one style at once: the last confirmed wins; other envelope
   entries (other styles, other properties) merge.
-- Two people pasting at once, before either has the other's edit: styles with one id and other
-  names become one style (Word gives ids as `a1` in some languages), and two bookmarks of one
-  name both stay.
+- Two people pasting at once, before either has the other's edit: two bookmarks of one name both
+  stay. Styles of one name become one, as when a paste finds the name in use: the definition
+  confirmed first stays, for both texts.
+- Undoing a paste that brought a style takes the style out of the document too, also when someone
+  else's text uses it by then: theirs shows in the default style.
 - Undoing a paste that brought a picture takes its image out of the document too, also when
   someone else's picture uses it by then: theirs is a box with its alt text.
 - Ids of new changes, comments, notes, text boxes, pictures and controls are kept apart by the

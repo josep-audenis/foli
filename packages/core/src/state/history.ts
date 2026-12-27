@@ -2,6 +2,7 @@ import type { Node } from "../model/index.js";
 import { type Mappable, Mapping, type MapResult, type StepMap } from "../transform/stepmap.js";
 import { AddMarkStep, RemoveMarkStep, ReplaceStep, type Step } from "../transform/steps.js";
 import { TransformError } from "../transform/transform.js";
+import { isShared } from "./ids.js";
 import { Selection, type SelectionJSON } from "./selection.js";
 import {
   type Command,
@@ -17,6 +18,7 @@ import {
   storedStepsApply,
   storyBody,
   storyStepsApply,
+  withoutOthersStyles,
   wordContext,
 } from "./word.js";
 
@@ -360,7 +362,9 @@ function historyCommand(redo: boolean): Command {
       const tr = state.tr;
       // The envelope changed outside history: the event is dropped whole, never half applied.
       const context = wordContext(state);
-      if (context && !storedStepsApply(context, event.steps)) {
+      const steps =
+        context && isShared(state) ? withoutOthersStyles(context, event.steps) : event.steps;
+      if (context && !storedStepsApply(context, steps)) {
         const rest = source.slice(0, -1);
         tr.setMeta(historyKey, {
           done: redo ? hist.done : rest,
@@ -374,7 +378,7 @@ function historyCommand(redo: boolean): Command {
       // Rebasing keeps stored steps applicable; should one still fail, later steps are remapped
       // as if it never existed rather than applied at positions that assumed it.
       let remap: RebaseMapping | null = null;
-      for (const step of event.steps) {
+      for (const step of steps) {
         const mapped = remap ? step.map(remap) : step;
         const applied = mapped !== null && applyStored(tr, mapped);
         if (!applied && !remap) remap = new RebaseMapping(new Mapping());

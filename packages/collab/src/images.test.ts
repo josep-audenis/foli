@@ -8,6 +8,7 @@ import {
   insertPicture,
   insertTextBox,
   type NodeJSON,
+  setParagraphStyle,
 } from "@folijs/core";
 import {
   copiedDefinitions,
@@ -427,5 +428,232 @@ describe("text boxes in a session", () => {
     );
     expect(a.editor.getDocument()).toEqual(b.editor.getDocument());
     expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+});
+
+describe("styles in a session", () => {
+  type Style = FoliDocument["styles"][number];
+  const bold: Style["run"] = [{ type: "bold", attrs: { complexScript: true } }];
+  const italic: Style["run"] = [{ type: "italic", attrs: { complexScript: true } }];
+  const paragraph = (text: string, style?: string, run?: string): NodeJSON => ({
+    type: "paragraph",
+    ...(style ? { attrs: { style } } : {}),
+    content: [
+      {
+        type: "text",
+        text,
+        ...(run ? { marks: [{ type: "characterStyle", attrs: { id: run } }] } : {}),
+      },
+    ],
+  });
+  /** Another document: its `styles`, and `content` between two paragraphs that join the target's. */
+  const styled = (styles: Style[], content: NodeJSON) => {
+    const document = createDocument({
+      type: "doc",
+      content: [paragraph("start"), content, paragraph("end")],
+    });
+    return createEditor({ document: { ...document, styles: [...document.styles, ...styles] } });
+  };
+  /** `x` in A's paragraph and `y` in B's: pasted at once, before either has the other's. */
+  const together = (x: Editor, y: Editor, document = blank()) => {
+    const { authority, join, settle } = session(document);
+    const a = join(1);
+    const b = join(2);
+    a.editor.select(1);
+    b.editor.select(12);
+    pasteCopy(x, a.editor);
+    pasteCopy(y, b.editor);
+    settle();
+    expect([...a.errors, ...b.errors]).toEqual([]);
+    expect(b.editor.getDocument()).toEqual(a.editor.getDocument());
+    expect(authority.snapshot().document).toEqual(a.editor.getDocument());
+    return { a, b, settle, document: a.editor.getDocument() };
+  };
+  /** The style of the paragraph, table or text that holds `text`. */
+  const styleOf = (document: FoliDocument, text: string, kind = "paragraph") => {
+    let found: Style | undefined;
+    const visit = (node: NodeJSON) => {
+      if (!JSON.stringify(node).includes(text)) return;
+      const id =
+        kind === "character"
+          ? node.marks?.find((m) => m.type === "characterStyle")?.attrs?.id
+          : node.type === kind
+            ? node.attrs?.style
+            : undefined;
+      if (id) found = document.styles.find((s) => s.id === id);
+      node.content?.forEach(visit);
+    };
+    visit(document.content);
+    return found;
+  };
+  const named = (document: FoliDocument, name: string) =>
+    document.styles.filter((s) => s.name?.toLowerCase() === name.toLowerCase());
+  const distinctIds = (document: FoliDocument) =>
+    expect(new Set(document.styles.map((s) => s.id)).size).toBe(document.styles.length);
+
+  const one = (id = "a1", name = "My one") =>
+    styled([{ id, type: "paragraph", name, run: bold }], paragraph("From A", id));
+  const other = (id = "a1", name = "Other") =>
+    styled([{ id, type: "paragraph", name, run: italic }], paragraph("From B", id));
+
+  it("two pasted at once with one id and other names both stay, in the file too", async () => {
+    const { a, b, settle, document } = together(one(), other());
+    const check = (d: FoliDocument) => {
+      distinctIds(d);
+      expect(styleOf(d, "From A")).toMatchObject({ name: "My one", run: bold });
+      expect(styleOf(d, "From B")).toMatchObject({ name: "Other", run: italic });
+    };
+    check(document);
+    check((await importDocx(await exportDocx(document))).document);
+    // Each is undone alone, and redone.
+    a.editor.commands.undo();
+    settle();
+    expect(named(b.editor.getDocument(), "My one")).toEqual([]);
+    expect(styleOf(b.editor.getDocument(), "From B")).toMatchObject({ name: "Other", run: italic });
+    a.editor.commands.redo();
+    settle();
+    check(b.editor.getDocument());
+  });
+
+  it.each([
+    ["the same", "a1", "My one"],
+    ["another", "b7", "my One"],
+  ])("two pasted at once of one name are one style, their ids %s", async (_, id, name) => {
+    const { a, b, settle, document } = together(one(), one(id, name));
+    expect(named(document, "My one")).toHaveLength(1);
+    const again = (await importDocx(await exportDocx(document))).document;
+    expect(named(again, "My one")).toHaveLength(1);
+    // A later paste uses it.
+    pasteCopy(one("c3"), b.editor);
+    settle();
+    expect(named(a.editor.getDocument(), "My one")).toHaveLength(1);
+  });
+
+  it("one name with other definitions is the first one's, whole", () => {
+    const { a, b, settle, document } = together(one(), other("a1", "My one"));
+    expect(named(document, "My one")).toMatchObject([{ run: bold }]);
+    expect(styleOf(document, "From B")).toBe(named(document, "My one")[0]);
+    // The second one's paste is undone without it, and redone.
+    b.editor.commands.undo();
+    settle();
+    expect(JSON.stringify(a.editor.getDocument().content)).not.toContain("From B");
+    expect(styleOf(a.editor.getDocument(), "From A")).toMatchObject({ run: bold });
+    b.editor.commands.redo();
+    settle();
+    expect(a.editor.getDocument()).toEqual(document);
+  });
+
+  it("styles based on each other in the two documents make no circle", async () => {
+    const chain = (text: string, from: string, to: string) =>
+      styled(
+        [
+          { id: "a1", type: "paragraph", name: from, basedOn: "a2" },
+          { id: "a2", type: "paragraph", name: to, run: bold },
+        ],
+        paragraph(text, "a1"),
+      );
+    const { document } = together(chain("From A", "P", "Q"), chain("From B", "Q", "P"));
+    expect(styleOf(document, "From A")?.name).toBe("P");
+    expect(styleOf(document, "From B")?.name).toBe("Q");
+    // The document still opens, and exports.
+    createEditor({ document });
+    expect(named((await importDocx(await exportDocx(document))).document, "P")).toHaveLength(1);
+  });
+
+  it("the styles they are based on, link to and are followed by go with each", () => {
+    const family = (text: string, name: string, run: Style["run"]) =>
+      styled(
+        [
+          { id: "a1", type: "paragraph", name, basedOn: "a2", next: "a3", link: "a4" },
+          { id: "a2", type: "paragraph", name: `${name} base`, run },
+          { id: "a3", type: "paragraph", name: `${name} next` },
+          { id: "a4", type: "character", name: `${name} Char`, link: "a1", run },
+        ],
+        paragraph(text, "a1", "a4"),
+      );
+    const { document } = together(
+      family("From A", "My one", bold),
+      family("From B", "Other", italic),
+    );
+    distinctIds(document);
+    const nameOf = (id?: string) => document.styles.find((s) => s.id === id)?.name;
+    for (const [text, name] of [
+      ["From A", "My one"],
+      ["From B", "Other"],
+    ] as const) {
+      const style = styleOf(document, text);
+      expect(style?.name).toBe(name);
+      expect(nameOf(style?.basedOn)).toBe(`${name} base`);
+      expect(nameOf(style?.next)).toBe(`${name} next`);
+      expect(nameOf(style?.link)).toBe(`${name} Char`);
+      const char = styleOf(document, text, "character");
+      expect(char).toMatchObject({ name: `${name} Char`, link: style?.id });
+    }
+  });
+
+  it("table styles, and styles of other types under one id, both stay", () => {
+    const table = (text: string, name: string) =>
+      styled([{ id: "a1", type: "table", name }], {
+        type: "table",
+        attrs: { style: "a1", grid: [2000] },
+        content: [
+          { type: "tableRow", content: [{ type: "tableCell", content: [paragraph(text)] }] },
+        ],
+      });
+    const text = styled(
+      [{ id: "a1", type: "character", name: "Grid A", run: italic }],
+      paragraph("From B", undefined, "a1"),
+    );
+    const two = together(table("From A", "Grid A"), table("From B", "Grid B")).document;
+    expect(styleOf(two, "From A", "table")?.name).toBe("Grid A");
+    expect(styleOf(two, "From B", "table")?.name).toBe("Grid B");
+    const mixed = together(table("From A", "Grid A"), text).document;
+    distinctIds(mixed);
+    expect(styleOf(mixed, "From A", "table")).toMatchObject({ type: "table", name: "Grid A" });
+    expect(styleOf(mixed, "From B", "character")).toMatchObject({ type: "character", run: italic });
+  });
+
+  it.each([
+    ["its own id", "Heading7", "My heading", 2],
+    ["the same name", "Ttulo7", "Heading 7", 1],
+  ])("one pasted while someone takes a built-in style, with %s", (_, id, name, count) => {
+    const { join, settle } = session(blank());
+    const a = join(1);
+    const b = join(2);
+    a.editor.select(1);
+    b.editor.select(12);
+    pasteCopy(one(id, name), a.editor);
+    b.editor.run(setParagraphStyle("Heading7"));
+    settle();
+    const document = a.editor.getDocument();
+    expect(b.editor.getDocument()).toEqual(document);
+    expect(styleOf(document, "From A")?.name?.toLowerCase()).toBe(name.toLowerCase());
+    expect(named(document, "heading 7")).toHaveLength(1);
+    expect(document.styles.filter((s) => /heading$|heading 7/i.test(s.name ?? ""))).toHaveLength(
+      count,
+    );
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  it("styles without a name are told apart by id and type, and used again", () => {
+    const unnamed = (text: string, id: string, run: Style["run"]) =>
+      styled([{ id, type: "paragraph", run }], paragraph(text, id));
+    const { a, settle, document } = together(
+      unnamed("From A", "a1", bold),
+      unnamed("From B", "a2", italic),
+    );
+    expect(styleOf(document, "From A")?.run).toEqual(bold);
+    expect(styleOf(document, "From B")?.run).toEqual(italic);
+    pasteCopy(unnamed("Again", "a1", bold), a.editor);
+    settle();
+    expect(a.editor.getDocument().styles).toHaveLength(document.styles.length);
+  });
+
+  it("alone, a pasted style keeps its id when it is free", () => {
+    const editor = createEditor({ document: blank() });
+    pasteCopy(one(), editor);
+    expect(named(editor.getDocument(), "My one")).toMatchObject([{ id: "a1" }]);
+    pasteCopy(other(), editor);
+    expect(named(editor.getDocument(), "Other")).toMatchObject([{ id: "a11" }]);
   });
 });

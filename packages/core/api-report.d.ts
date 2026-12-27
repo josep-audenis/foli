@@ -4083,7 +4083,8 @@ export declare function wordContext(state: EditorState): WordContext | null;
  * Copy and paste of schema v3 content (8.7c). A copy carries the definitions its content
  * references (styles, numbering, comments); a paste fits them to the target document, as Word
  * does with its default "use destination styles":
- * - A style the target has by name is used; any other is added (a free id if its id is taken).
+ * - A style the target has by name is used; any other is added (a free id if its id is taken; in
+ *   a shared document an id made from its name, `sharedStyleId`).
  * - A list copied inside one document (the copy carries the document's id, `WordContext.id`)
  *   goes on; otherwise it gets an instance of its own (the target's definition when one is the
  *   same). Lists of different documents are never taken for each other: Foli makes equal ids
