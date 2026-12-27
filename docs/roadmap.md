@@ -6673,7 +6673,10 @@ What gets in the way today, before anything is moved or added.
   selection's count too. The bench types with the ribbon and the status bar shown, not only the bare
   editor, so this cannot come back.
 - [x] 48.6 The page's left edge reachable at every width from 320 to 1600 px, comments shown or not.
-- [ ] 48.7 The flyer's last paragraph: found out why, fixed or written down.
+- [x] 48.7 The flyer's last paragraph: found out why, fixed or written down. (Its font, Aptos, is not
+  on most machines: a line was as high as the font drawn instead, 18.2 px where Word's is 19.3, and
+  the text ended above the page's foot. 48.4 lays Aptos's lines out at Word's height whatever font
+  draws them, so the paragraph is on page 2 in the editor too, with Aptos and without.)
 - [ ] 48.8 Close: e2e in three engines, docs, changesets.
 
 ### Acceptance

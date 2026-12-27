@@ -249,3 +249,14 @@ test("a press in another box after typing in one opens that one", async ({ page 
   expect(textOf((await boxText(page, "textbox:2"))?.content)).toContain("Z");
   expect(textOf((await boxText(page, "textbox:1"))?.content)).toContain("Q");
 });
+
+// 48.7: without Aptos installed, its lines were as high as the font drawn instead (18.2 px, not
+// 19.3), and this paragraph fitted at the end of page 1. Word's line height is known now (48.4).
+test("the flyer's last paragraph is on page 2, as Word puts it, with or without its font", async ({
+  page,
+}) => {
+  await open(page);
+  const last = page.locator(".foli-page").nth(1).getByText("See you there.");
+  await expect(last).toBeVisible();
+  await expect(page.locator(".foli-page")).toHaveCount(2);
+});
