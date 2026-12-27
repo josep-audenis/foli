@@ -15,6 +15,7 @@ import {
   type RunEffects,
   removeLink,
   setCharacterSpacing,
+  setCharacterStyle,
   setFontFamily,
   setFontSize,
   setHighlight,
@@ -31,7 +32,15 @@ import {
   UNDERLINE_STYLES,
 } from "@folijs/core";
 import { LANGUAGE_TAG } from "@folijs/core/internal";
-import { type Changed, type Context, changed, paragraphAt, placesIn, quote } from "./operations.js";
+import {
+  type Changed,
+  type Context,
+  changed,
+  paragraphAt,
+  placesIn,
+  quote,
+  styleCalled,
+} from "./operations.js";
 import { type Result, refuse } from "./result.js";
 
 /** What to change of the text; what is left out stays as it is. */
@@ -54,6 +63,8 @@ export interface TextFormat {
   position?: number | null;
   /** Word's Change Case, tracked as a deletion and an insertion. */
   case?: Exclude<TextCase, "cycle">;
+  /** A character style, or a paragraph style that text can be put in, by name; null: none. */
+  style?: string | null;
   /** Takes the text's own character formatting off first (Ctrl+Space). */
   clear?: true;
   /** The proofing language, a BCP 47 tag ("en-GB", "fr-FR"); null: the style's. */
@@ -98,6 +109,7 @@ const KEYS = new Set<string>([
   "link",
   "case",
   "clear",
+  "style",
   "language",
   "noProof",
 ]);
@@ -180,6 +192,17 @@ export function formatText(
   if ("ok" in target) return target;
   const places = placesIn(context, handle, target, options.on, options.all === true);
   if (!Array.isArray(places)) return places;
+  let style: string | null = null;
+  if (format.style != null) {
+    const found = styleCalled(context, format.style);
+    if ("ok" in found) return found;
+    style = found.type === "character" ? found.id : found.linked;
+    if (style === null)
+      return refuse(
+        "invalid",
+        `${quote(format.style)} is a style of whole paragraphs: put the paragraph in it with set_style.`,
+      );
+  }
   const before = editor.state.doc;
   // From the last place: a link while tracking is the text deleted and inserted again, which
   // moves what comes after it.
@@ -189,6 +212,10 @@ export function formatText(
     if (format.clear) {
       select();
       editor.run(clearFormatting());
+    }
+    if (format.style !== undefined) {
+      select();
+      editor.run(setCharacterStyle(style));
     }
     for (const name of TOGGLES) {
       const value = format[name];

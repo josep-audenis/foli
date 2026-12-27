@@ -6,24 +6,17 @@
  */
 import {
   changeStyle,
-  createDocument,
-  createEditor,
   createStyle,
   documentStyles,
   type Editor,
-  type EditorState,
-  type FoliDocument,
-  formattingAt,
   type NewStyle,
-  SCHEMA_VERSION,
   type StyleDefinition,
-  type StyleJSON,
   type StyleProblem,
   styleDefinition,
   styleFromSelection,
   styleProblem,
 } from "@folijs/core";
-import { wordContext } from "@folijs/core/internal";
+import { DRAFT_STYLE, draftLook, styleDraft } from "@folijs/core/internal";
 import { paragraphPreview } from "@folijs/view";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { BordersShadingDialog } from "./DesignDialogs.js";
@@ -47,50 +40,8 @@ const PROBLEMS = new Map<StyleProblem, ToolbarMessage>([
   ["unknown", "The style is no longer in the document."],
 ]);
 
-/** The style of the dialog's own paragraph: empty, on the chosen base. */
-const DRAFT = "FoliDraftStyle";
-
 type Kind = NewStyle["type"];
 type Part = "font" | "paragraph" | "tabs" | "borders" | "language";
-
-/** The dialog's own editor: a paragraph (or, for a character style, its text) that looks so. */
-function draftEditor(state: EditorState, kind: Kind, from: Omit<StyleDefinition, "name">): Editor {
-  const envelope = wordContext(state)?.envelope;
-  const character = kind === "character";
-  const marks = [
-    ...(character ? [{ type: "characterStyle", attrs: { id: DRAFT } }] : []),
-    ...from.run,
-  ];
-  const blank = createDocument({
-    type: "doc",
-    content: [
-      {
-        type: "paragraph",
-        attrs: character ? {} : { ...from.paragraph, style: DRAFT },
-        content: [{ type: "text", text: "x", ...(marks.length ? { marks } : {}) }],
-      },
-    ],
-  });
-  const draft: StyleJSON = {
-    id: DRAFT,
-    type: character ? "character" : "paragraph",
-    name: DRAFT,
-    ...(from.basedOn ? { basedOn: from.basedOn } : {}),
-  };
-  const document: FoliDocument = envelope
-    ? {
-        ...blank,
-        schemaVersion: SCHEMA_VERSION,
-        styles: [...envelope.styles, draft],
-        numbering: envelope.numbering,
-        defaults: envelope.defaults,
-        ...(envelope.theme ? { theme: envelope.theme } : {}),
-      }
-    : blank;
-  const editor = createEditor({ document });
-  editor.select(1, 2);
-  return editor;
-}
 
 /** What a dialog offers the Font and Borders dialogs: the toolbar's own lists. */
 interface Lists {
@@ -146,9 +97,7 @@ export function StyleDialog({
       if (styleProblem(editor.state, null, { name: free }) !== "name-taken") return free;
     }
   });
-  const [draft, setDraft] = useState(() =>
-    draftEditor(editor.state, kind, from ?? start("linked")),
-  );
+  const [draft, setDraft] = useState(() => styleDraft(editor.state, kind, from ?? start("linked")));
   const [opened, setOpened] = useState(() => draft.state.doc);
   const [basedOn, setBasedOn] = useState(() => (from ?? start("linked")).basedOn);
   const [next, setNext] = useState(from?.next ?? null);
@@ -175,14 +124,14 @@ export function StyleDialog({
     setBasedOn(base);
     setProblem(null);
     // The formatting stays; what it does not say is the new base's.
-    draft.run(changeStyle(DRAFT, { basedOn: base }));
+    draft.run(changeStyle(DRAFT_STYLE, { basedOn: base }));
   };
   const pickKind = (kind: Kind) => {
     setKind(kind);
     setProblem(null);
     const made = start(kind);
-    const run = formattingAt(draft.state)?.text.direct ?? made.run;
-    const again = draftEditor(editor.state, kind, { ...made, run });
+    const { run } = draftLook(draft);
+    const again = styleDraft(editor.state, kind, { ...made, run });
     setDraft(again);
     setOpened(again.state.doc);
     setBasedOn(made.basedOn);
@@ -194,8 +143,7 @@ export function StyleDialog({
   };
   const apply = (event: FormEvent) => {
     event.preventDefault();
-    const own = formattingAt(draft.state);
-    const look = { paragraph: own?.paragraph.direct ?? {}, run: own?.text.direct ?? [] };
+    const look = draftLook(draft);
     if (style === null || !from) {
       const made: NewStyle = { type: kind, name, basedOn, next, quick, ...look };
       const why = styleProblem(editor.state, null, made);
