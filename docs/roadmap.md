@@ -61,7 +61,7 @@ place that says what is in progress; check it before starting work.
 | 47 Wide tables fit the page   | ✅ Done                  | —                 | 47.1–47.3 merged (#466–#468, close); not released yet                                                                                                                                                                |
 | 48 Everyday fixes             | ✅ Done                  | —                 | 48.1–48.8 merged (#473); a copy out of a mail program not made (48.3); not released yet                                                                                                                              |
 | 49 Word's places              | ✅ Done                  | —                 | 49.1–49.10 merged (#475); open for a person: screen readers, Firefox's and Safari's clipboard prompts; not released yet                                                                                              |
-| 50 Styles made and changed    | In progress              | `phase-50/styles` | Planned 2026-12-26                                                                                                                                                                                                   |
+| 50 Styles made and changed    | In review                | `phase-50/styles` | Planned 2026-12-26                                                                                                                                                                                                   |
 | 51 Lists as Word's            | Blocked by 50            | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 52 Search, undo list, paste   | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 53 Tables: the rest           | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -6883,10 +6883,29 @@ Nothing creates, changes or deletes one ("Styles created and changed through the
 - [x] 50.7 Pages after a style changes: only what uses it is laid out again; the bench.
 - [x] 50.8 Agent, docs, close.
 
+Decisions, and what Word does (50.1): [ADR-0026](decisions/ADR-0026-styles-edited.md).
+
+**Left out, each in limitations.md:** automatic update (kept in the file, not offered), a style's
+numbering (Phase 51), making or changing table and list styles, style sets and importing styles.
+
+**Open, for a person:** the panes and the dialog with NVDA, JAWS and VoiceOver; what only a visible
+Word shows (ADR-0026, its last bullet).
+
 ### Acceptance
 
 - Heading 1 changed once changes every heading, the table of contents' levels stay, undo takes it
   back in one step, and Word shows the same style.
+
+Checked on 2026-12-27:
+
+- Every heading, the contents and one undo: `styles.spec.ts` "Heading 1 changed once changes every
+  heading; one undo takes it back", from the gallery's right click through the Font and Paragraph
+  dialogs, in three engines; the headings' outline level stays (`styles.test.ts` in core).
+- Word 16 (hidden, a document made by Foli with Heading 1 at 30 pt, bold, purple, centered, 24 pt
+  before and 6 after): both headings in Heading 1 with those values, outline level 1, the style built
+  in; the table of contents Word makes has them at its first level and Heading 2 at its second.
+- A made style is Word's custom, linked, in its gallery. A deleted one is not in Word's list: its
+  paragraph is Normal, and the style that was based on it looks as it did.
 
 ## Phase 51 — Lists as Word's · M → next minor
 
