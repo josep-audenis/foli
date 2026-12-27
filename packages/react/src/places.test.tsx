@@ -240,8 +240,11 @@ describe("Review (49.5)", () => {
   it("goes from comment to comment, resolves and deletes the one there", () => {
     const editor = commented();
     review(editor);
+    const { from } = editor.state.selection;
+    act(() => editor.select(12, 12));
     // None at the caret: Delete is off, its menu has the whole document's.
     expect([off("Delete"), off("Delete comments")]).toEqual([true, false]);
+    act(() => editor.select(from, from));
     press("Next");
     // Tracking's Next has another name.
     expect(selected(editor)).toBe("Hello");
