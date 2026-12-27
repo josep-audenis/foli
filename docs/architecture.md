@@ -514,10 +514,9 @@ Known limits:
   `deleteContentBackward` runs as Backspace at a caret, and `readBack` reads an element the
   browser split off a block's last fragment, holding exactly the text the block lost, as the next
   block, replayed as Enter (`replaySplit`).
-- Paste maps HTML to schema v2 (7.8): tables become paragraphs and images are dropped. Word
-  and Google Docs list markup is read best effort. The fixture corpus is hand-written
-  approximations; real Word, Google Docs and LibreOffice captures are part of the open manual
-  checks (ADR-0003).
+- Paste maps HTML to schema v2 (7.8), its tables and pictures to the document's own form (48.1,
+  48.2, below). List markup is read best effort. The fixtures are real copies from Word, a
+  spreadsheet and a web page (48.3), and hand-written approximations of other editors'.
 - Content the schema cannot fit at the selection, neither as a slice nor as whole blocks, is
   not pasted (no case known: the T3 sweep pastes every fixture at every text position).
 - The placeholder stylesheet is added when a placeholder is first shown, to the host's shadow

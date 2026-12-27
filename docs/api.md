@@ -1973,7 +1973,7 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   host.
 - Clipboard: copy writes Foli JSON (`FOLI_MIME`), HTML and plain text; paste prefers Foli JSON,
   then HTML (`htmlToDoc`, read as schema v2 `DocJSON`, never `innerHTML`: lists at any depth,
-  Word and Google Docs lists, rules, safe links, colors, alignment; the paste itself also reads
+  Word's and other editors' lists, rules, safe links, colors, alignment; the paste itself also reads
   tables and pictures, which v2 has no node for; fitted with `fitPastedV2`),
   then text (`textToDoc`: one paragraph per line, fitted with `fitPaste`). Content with an
   opaque block at either end goes in as whole blocks at the caret (or replaces an empty
