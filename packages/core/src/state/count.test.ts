@@ -86,4 +86,35 @@ describe("countWords", () => {
     });
     expect(countWords(editor.state, { notes: true }).words).toBe(1);
   });
+
+  it("reads only what changed again (48.5), and counts as from the start", () => {
+    const cell = (value: string): NodeJSON => ({ type: "tableCell", content: [p(text(value))] });
+    const table: NodeJSON = {
+      type: "table",
+      attrs: { grid: [1000, 1000] },
+      content: [{ type: "tableRow", content: [cell("in a"), cell("cell here")] }],
+    };
+    const editor = editorOf([p(text("one two")), table, p(text("last words of it"))]);
+    expect(countWords(editor.state).words).toBe(10);
+    // The table and the last paragraph are not read by a count after a change of the first.
+    const { doc } = editor.state;
+    for (const i of [1, 2])
+      Object.defineProperty(doc.child(i), "forEach", {
+        value: () => {
+          throw new Error("read again");
+        },
+      });
+    editor.select(1);
+    editor.commands.insertText("zero ");
+    expect(countWords(editor.state)).toMatchObject({ words: 11, paragraphs: 4 });
+    editor.select(0, editor.state.doc.content.size);
+    expect(countWords(editor.state, { selection: true }).words).toBe(11);
+    // What is counted in part is counted by itself.
+    expect(countWords(editor.state, { from: 1, to: 7 }).words).toBe(2);
+    expect(countWords(editor.state, { from: 3, to: 5 })).toMatchObject({
+      words: 1,
+      characters: 2,
+      paragraphs: 1,
+    });
+  });
 });

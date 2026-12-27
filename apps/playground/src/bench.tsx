@@ -5,6 +5,7 @@
 import { createAuthority } from "@folijs/collab";
 import {
   collab,
+  countWords,
   createEditor,
   type Editor,
   type FoliDocument,
@@ -14,7 +15,7 @@ import {
   Step,
   sendableSteps,
 } from "@folijs/core";
-import { type FoliChange, FoliEditor, type FoliEditorHandle } from "@folijs/react";
+import { type FoliChange, FoliEditor, type FoliEditorHandle, wordRibbonTabs } from "@folijs/react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import "@folijs/react/styles.css";
@@ -131,11 +132,13 @@ function collaborate(document: FoliDocument, own: Editor, count: number): void {
 const bench = {
   /**
    * Mounts a stored document: time until it is laid out (synchronous), and until painted. With
-   * `remote`, that many others edit it at once (`collaborate`).
+   * `remote`, that many others edit it at once (`collaborate`); `whole`, with Word's ribbon and
+   * the status bar, which read the document after every change (48.5).
    */
   async mount(
     json: unknown,
     remote = 0,
+    whole = false,
   ): Promise<{ layoutMs: number; paintMs: number; pages: number }> {
     const document = parseDocument(json);
     root?.unmount();
@@ -152,6 +155,7 @@ const bench = {
           }}
           initialContent={document}
           onChange={readBack}
+          {...(whole ? { toolbar: wordRibbonTabs, statusBar: true } : {})}
           {...(remote ? { plugins: [collab({ clientID: 1 })] } : {})}
         />,
       ),
@@ -163,6 +167,24 @@ const bench = {
     measured = mounted?.editor ?? null;
     await painted();
     return { layoutMs, paintMs: performance.now() - start, pages: pages() };
+  },
+  /**
+   * What counting the words costs a key, in ms: the status bar's count of the document and of a
+   * selection of all of it, after each of `keys` characters typed at the caret.
+   */
+  wordCount(keys = 200): { ms: number; words: number } {
+    let state = (measured as Editor).state;
+    let ms = 0;
+    let words = 0;
+    for (let i = 0; i < keys; i++) {
+      state = state.apply(state.tr.insertText("x", state.selection.from, state.selection.from));
+      const all = { from: 0, to: state.doc.content.size };
+      const start = performance.now();
+      words = countWords(state).words;
+      countWords(state, all);
+      ms += performance.now() - start;
+    }
+    return { ms: ms / keys, words };
   },
   /** The authority's version the mounted editor has: how many steps reached it. */
   version(): number {

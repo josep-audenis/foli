@@ -90,6 +90,12 @@ describe("bench", () => {
       "enterHandlerP50 200",
       "reflow 200",
     ]);
+    const editor = { bench: "editor", typeHandlerP50: 6, typePaintP95: 20, wordCountMs: 0.1 };
+    expect(metricsOf({ ...editor, browser: "chromium" })).toEqual([
+      ["chromium", "typeHandlerP50 whole editor", 6],
+      ["chromium", "typePaintP95 whole editor", 20],
+    ]);
+    expect(metricsOf({ ...editor, browser: "webkit" })).toHaveLength(1);
     expect(metricsOf({ bench: "metrics", engine: "node", metrics: { "docx import": 7 } })).toEqual([
       ["node", "docx import", 7],
     ]);

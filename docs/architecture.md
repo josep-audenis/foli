@@ -1527,7 +1527,7 @@ since 1.0.0):
 
 ### Word's look (Phase 29)
 
-- `@folijs/core`: `countWords` (kept by document for the whole body), Word's Font group commands
+- `@folijs/core`: `countWords` (kept by paragraph and by what holds it, so a key counts one paragraph again: 48.5), Word's Font group commands
   (`toggleVerticalAlign`, `stepFontSize`, `clearFormatting`, `changeCase`, `setUnderline`), the
   format painter and formatting marks as built-in plugins' state (`copyFormat`, `pasteFormat`,
   `toggleFormattingMarks`: settings, not changes), and `wordKeymap()` for Word's meaning of keys

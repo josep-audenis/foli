@@ -1110,8 +1110,8 @@ Details in the [package README](../packages/docx/README.md).
   shared letters to the East Asian slot) and `w:rtl`/`w:cs` (not modeled) are not. The
   editor's `lang` for text mixing scripts in one run (formatted alike) is Latin text's: a run
   wholly East Asian or complex script says its own (42.8); so does HTML export's (42.7).
-  Markdown export writes no `lang` (CommonMark without raw HTML has no place for it). `countWords` counts no text boxes (they are opaque). A large selection is counted
-  again at each move.
+  Markdown export writes no `lang` (CommonMark without raw HTML has no place for it).
+  `countWords` counts no text boxes (they are opaque).
 - Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
   grammar, no custom dictionary of the document. Chromium checks text in the languages the user
   set in the browser, whatever its `lang`; Firefox in the dictionary that matches `lang` when

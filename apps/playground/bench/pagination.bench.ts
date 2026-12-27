@@ -4,8 +4,8 @@
  * run with `pnpm bench:layout` (`pnpm bench` runs the 100- and 200-section documents and compares
  * them with a baseline) and read docs/benchmarks.md for the method.
  */
-import { expect, test } from "@playwright/test";
-import { benchDocument, loadTestFont, routeTestFont } from "../e2e/fixtures.js";
+import { expect, type Page, test } from "@playwright/test";
+import { benchDocument, loadTestFont, routeTestFont, wordyDocument } from "../e2e/fixtures.js";
 
 const SIZES = [1, 10, 50, 100, 200];
 /** Every size with paragraphs; 100 sections also with each section's paragraphs as a list (7.4). */
@@ -29,6 +29,64 @@ function percentile(values: number[], p: number): number {
 const round = (value: number) => Math.round(value * 10) / 10;
 
 test.describe.configure({ mode: "serial" });
+
+/**
+ * Types `count` keys with `press` and gives each one's times.
+ */
+async function keysOf(page: Page, press: () => Promise<void>, count: number) {
+  let last: number | undefined;
+  const samples: { seq: number; handlerMs: number; paintMs: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    // Real keys arrive at any point of a frame; pressed right after a paint they would
+    // always wait a whole frame. 40-56 ms apart, about a fast typist's pace.
+    await page.waitForTimeout(40 + ((i * 7) % 17));
+    await press();
+    const sample = await page.evaluate(() => window.foliBench.lastKey());
+    // One keydown per press, read after it: not the previous key's sample again.
+    if (last !== undefined) expect(sample.seq).toBe(last + 1);
+    last = sample.seq;
+    samples.push(sample);
+  }
+  return samples;
+}
+
+// 48.5: typing with all that reads the document at each key on the screen: the ribbon and the
+// status bar, whose word count took 9 of a key's 16 ms on this document. It has 67 500 words.
+test("61-page document in the whole editor", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await routeTestFont(page);
+  await page.goto("/bench.html");
+  await loadTestFont(page);
+  const json = wordyDocument(67_500);
+  const mount = await page.evaluate((doc) => window.foliBench.mount(doc, 0, true), json);
+  await expect(page.getByRole("tab", { name: "Home", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^67[,.\s]?\d{3} words$/ })).toBeVisible();
+  await page
+    .locator('[role="textbox"] p')
+    .first()
+    .click({ position: { x: 2, y: 4 } });
+  let at = 0;
+  const typed = await keysOf(page, () => page.keyboard.type(TYPED[at++] ?? ""), TYPED.length);
+  const count = await page.evaluate(() => window.foliBench.wordCount());
+  const result = {
+    bench: "editor",
+    browser: browserName,
+    pages: mount.pages,
+    words: count.words,
+    typeHandlerP50: round(median(typed.map((s) => s.handlerMs))),
+    typePaintP50: round(median(typed.map((s) => s.paintMs))),
+    typePaintP95: round(
+      percentile(
+        typed.map((s) => s.paintMs),
+        95,
+      ),
+    ),
+    wordCountMs: Math.round(count.ms * 1000) / 1000,
+  };
+  console.log(`BENCH ${JSON.stringify(result)}`);
+  test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
+  expect(count.ms).toBeLessThan(1);
+});
 
 for (const { sections, lists, remote } of CASES) {
   const others = remote ? `, ${remote} others editing` : "";
@@ -58,25 +116,13 @@ for (const { sections, lists, remote } of CASES) {
       .locator('[role="textbox"] p')
       .first()
       .click({ position: { x: 2, y: 4 } });
-    let lastSeq: number | undefined;
-    const keys = async (press: () => Promise<void>, count: number) => {
-      const samples: { seq: number; handlerMs: number; paintMs: number }[] = [];
-      for (let i = 0; i < count; i++) {
-        // Real keys arrive at any point of a frame; pressed right after a paint they would
-        // always wait a whole frame. 40-56 ms apart, about a fast typist's pace.
-        await page.waitForTimeout(40 + ((i * 7) % 17));
-        await press();
-        const sample = await page.evaluate(() => window.foliBench.lastKey());
-        // One keydown per press, read after it: not the previous key's sample again.
-        if (lastSeq !== undefined) expect(sample.seq).toBe(lastSeq + 1);
-        lastSeq = sample.seq;
-        samples.push(sample);
-      }
-      return samples;
-    };
     let typedChars = 0;
-    const typed = await keys(() => page.keyboard.type(TYPED[typedChars++] ?? ""), TYPED.length);
-    const enters = await keys(() => page.keyboard.press("Enter"), ENTERS);
+    const typed = await keysOf(
+      page,
+      () => page.keyboard.type(TYPED[typedChars++] ?? ""),
+      TYPED.length,
+    );
+    const enters = await keysOf(page, () => page.keyboard.press("Enter"), ENTERS);
     // The others' steps did reach the editor while it typed (else this measured one user).
     if (remote) expect(await page.evaluate(() => window.foliBench.version())).toBeGreaterThan(100);
 
