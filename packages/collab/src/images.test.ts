@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import {
   collab,
   createDocument,
@@ -10,6 +11,7 @@ import {
   insertTextBox,
   type Node,
   type NodeJSON,
+  parseContent,
   ReplaceStep,
   Slice,
   sendableSteps,
@@ -57,12 +59,16 @@ function session(document: FoliDocument, limits: AuthorityLimits = {}) {
   const hub = createHub(authority);
   const peers: Peer[] = [];
   const queue: (() => void)[] = [];
+  /** Peers whose connection is down: what is sent to them, and by them, is lost. */
+  const away = new Set<Peer>();
   const route = (from: Peer, out: Outgoing[]) => {
     for (const { to, message } of out)
       for (const peer of peers)
         if (to === "everyone" || (to === "sender") === (peer === from)) {
           const text = JSON.stringify(message);
-          queue.push(() => peer.connection.receive(text));
+          queue.push(() => {
+            if (!away.has(peer)) peer.connection.receive(text);
+          });
         }
   };
   const join = (id: number): Peer => {
@@ -77,7 +83,7 @@ function session(document: FoliDocument, limits: AuthorityLimits = {}) {
     peer.connection = connect(editor, {
       send: (sent: ClientMessage) => {
         const text = JSON.stringify(sent);
-        queue.push(() => route(peer, hub.receive(text, id)));
+        if (!away.has(peer)) queue.push(() => route(peer, hub.receive(text, id)));
       },
       name: `Peer ${id}`,
       color: "#123456",
@@ -86,14 +92,14 @@ function session(document: FoliDocument, limits: AuthorityLimits = {}) {
     peers.push(peer);
     return peer;
   };
-  /** Delivers every message, or the next `most`. */
-  const settle = (most = Number.POSITIVE_INFINITY) => {
+  /** Delivers every message, or the next `most`; `pick` says which of those waiting is next. */
+  const settle = (most = Number.POSITIVE_INFINITY, pick = (_waiting: number) => 0) => {
     for (let n = 0; queue.length && n < most; n++) {
       if (n > 1000) throw new Error("did not settle");
-      queue.shift()?.();
+      queue.splice(pick(queue.length), 1)[0]?.();
     }
   };
-  return { authority, hub, join, settle };
+  return { authority, hub, join, settle, away };
 }
 
 const resourcesOf = (peer: Peer) => peer.editor.getDocument().resources ?? {};
@@ -905,4 +911,370 @@ describe("styles in a session", () => {
     pasteCopy(other(), editor);
     expect(named(editor.getDocument(), "Other")).toMatchObject([{ id: "a11" }]);
   });
+
+  const undo = (peer: Peer) => peer.editor.commands.undo();
+  const redo = (peer: Peer) => peer.editor.commands.redo();
+  /** Two people in a document, and what everyone has of it: it opens for one who joins now. */
+  const two = () => {
+    const made = session(blank());
+    const a = made.join(1);
+    const b = made.join(2);
+    a.editor.select(1);
+    b.editor.select(12);
+    let joined = 10;
+    const everyone = () => {
+      made.settle();
+      const { document } = made.authority.snapshot();
+      expect([...a.errors, ...b.errors]).toEqual([]);
+      expect(a.editor.getDocument()).toEqual(document);
+      expect(b.editor.getDocument()).toEqual(document);
+      expect(made.join(joined++).editor.getDocument()).toEqual(document);
+      expect(problems(document)).toEqual([]);
+      return document;
+    };
+    return { ...made, a, b, everyone };
+  };
+  /** What `document` names and does not have: styles and lists, of text and of other styles. */
+  const problems = (document: FoliDocument): string[] => {
+    const out: string[] = [];
+    const { abstracts, instances } = document.numbering;
+    const style = (id: unknown, by: string) => {
+      if (id && !document.styles.some((s) => s.id === id)) out.push(`${by}: no style ${id}`);
+    };
+    const list = (id: unknown, by: string) => {
+      const instance = instances.find((n) => n.id === id);
+      if (id && !abstracts.some((n) => n.id === instance?.abstract))
+        out.push(`${by}: no list ${id}`);
+    };
+    const visit = (node: NodeJSON) => {
+      const text = JSON.stringify(node.content ?? "").slice(0, 60);
+      style(node.attrs?.style, text);
+      list((node.attrs?.numbering as { id?: number } | undefined)?.id, text);
+      for (const mark of node.marks ?? [])
+        if (mark.type === "characterStyle") style(mark.attrs?.id, text);
+      node.content?.forEach(visit);
+    };
+    visit(document.content);
+    for (const story of Object.values(document.stories ?? {})) visit(story.content);
+    for (const s of document.styles) {
+      for (const id of [s.basedOn, s.next, s.link]) style(id, `style ${s.name}`);
+      list(s.paragraph?.numbering?.id, `style ${s.name}`);
+    }
+    return out;
+  };
+  /** A document with a paragraph in style `name`, based on style `base` when it is given. */
+  const based = (name: string, base?: string, run: Run = bold) =>
+    styled(
+      [
+        { id: "a1", type: "paragraph", name, run, ...(base ? { basedOn: "a2" } : {}) },
+        ...(base ? [{ id: "a2", type: "paragraph", name: base, run } as Style] : []),
+      ],
+      paragraph(`In ${name}`, "a1"),
+    );
+  /** A document with a paragraph in style `name` and in the list that the style numbers with. */
+  const numbered = (name: string) => {
+    const item = paragraph(`In ${name}`, "a1");
+    const { numbering, ...source } = styled(
+      [{ id: "a1", type: "paragraph", name, paragraph: { numbering: { id: 1, level: 0 } } }],
+      { ...item, attrs: { ...item.attrs, numbering: { id: 1, level: 0 } } },
+    ).getDocument();
+    const level = { level: 0, start: 1, format: "decimal", text: "%1." };
+    return createEditor({
+      document: {
+        ...source,
+        numbering: {
+          ...numbering,
+          abstracts: [{ id: 1, levels: [level] }],
+          instances: [{ id: 1, abstract: 1 }],
+        },
+      },
+    });
+  };
+  /** Changes the definition of the document's style `name`, as a dialog would. */
+  const edit = (peer: Peer, name: string, change: (style: Style) => Style) => {
+    const { envelope } = wordContext(peer.editor.state) as WordContext;
+    const styles = envelope.styles.map((s) => (s.name === name ? change(s) : s));
+    peer.editor.dispatch(withEnvelope(peer.editor.state.tr, { ...envelope, styles }));
+  };
+  const italicised = (style: Style): Style => ({ ...style, run: italic });
+
+  it("a style pasted after undo took its base away is not based on itself", () => {
+    const { a, b, join, everyone, settle } = two();
+    const c = join(3);
+    pasteCopy(based("Q"), a.editor);
+    settle();
+    pasteCopy(based("P", "Q"), b.editor);
+    settle();
+    undo(a);
+    settle();
+    c.editor.select(1);
+    pasteCopy(based("Q", "P"), c.editor);
+    const document = everyone();
+    expect(styleOf(document, "In Q")?.name).toBe("Q");
+    expect(styleOf(document, "In P")?.name).toBe("P");
+  });
+
+  it("a style based on one that someone changed and undo kept is not based on itself", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("P", "Q"), a.editor);
+    settle();
+    edit(b, "P", italicised);
+    settle();
+    undo(a);
+    settle();
+    pasteCopy(based("Q", "P"), b.editor);
+    expect(styleOf(everyone(), "In Q")?.name).toBe("Q");
+  });
+
+  it("a paste done again does not base a style on itself", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("P", "Q"), a.editor);
+    settle();
+    undo(a);
+    settle();
+    pasteCopy(based("Q", "P"), b.editor);
+    settle();
+    redo(a);
+    const document = everyone();
+    expect(styleOf(document, "In P")?.name).toBe("P");
+    expect(styleOf(document, "In Q")?.name).toBe("Q");
+  });
+
+  it("two styles given each other as base at once are not based on themselves", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("P"), a.editor);
+    pasteCopy(based("Q"), b.editor);
+    settle();
+    const id = (name: string) => named(a.editor.getDocument(), name)[0]?.id as string;
+    edit(a, "P", (style) => ({ ...style, basedOn: id("Q") }));
+    edit(b, "Q", (style) => ({ ...style, basedOn: id("P") }));
+    everyone();
+  });
+
+  it("undo keeps the base and the list of a style someone changed", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("P", "Q"), a.editor);
+    pasteCopy(numbered("L"), a.editor);
+    settle();
+    pasteCopy(based("P"), b.editor);
+    pasteCopy(numbered("L"), b.editor);
+    edit(b, "P", italicised);
+    edit(b, "L", italicised);
+    settle();
+    undo(a);
+    undo(a);
+    const document = everyone();
+    expect(named(document, "Q")).toHaveLength(1);
+    expect(styleOf(document, "In P")).toMatchObject({ run: italic });
+    expect(styleOf(document, "In L")?.paragraph?.numbering?.id).toBeTruthy();
+  });
+
+  it.each([
+    ["pasted before", true],
+    ["pasted at once", false],
+  ])("undo keeps a style someone else's text is in, %s", async (_, before) => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("Mine", "Base"), a.editor);
+    if (before) settle();
+    pasteCopy(based("Mine", "Base", italic), b.editor);
+    settle();
+    undo(a);
+    const document = everyone();
+    expect(styleOf(document, "In Mine")).toMatchObject({ name: "Mine", run: bold });
+    const again = (await importDocx(await exportDocx(document))).document;
+    expect(styleOf(again, "In Mine")).toMatchObject({ name: "Mine", run: bold });
+    redo(a);
+    expect(named(everyone(), "Mine")).toHaveLength(1);
+    // Neither one's text is left: both undone, and both done again.
+    for (const peer of [a, b, b, a]) {
+      if (peer === a && b.editor.state.doc.childCount === 1) redo(peer);
+      else undo(peer);
+      settle();
+    }
+    everyone();
+  });
+
+  it("redo brings back the style that the other's undo took since", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("Mine"), a.editor);
+    pasteCopy(based("Mine", "Base", italic), b.editor);
+    settle();
+    undo(b);
+    settle();
+    undo(a);
+    expect(named(everyone(), "Mine")).toEqual([]);
+    redo(b);
+    expect(styleOf(everyone(), "In Mine")).toMatchObject({ run: bold });
+    redo(a);
+    expect(named(everyone(), "Mine")).toHaveLength(1);
+  });
+
+  it("redo of a paste uses the style another brought under its name since", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("Mine"), a.editor);
+    settle();
+    undo(a);
+    settle();
+    pasteCopy(based("Mine", undefined, italic), b.editor);
+    settle();
+    redo(a);
+    const document = everyone();
+    expect(JSON.stringify(document.content).split("In Mine")).toHaveLength(3);
+    expect(named(document, "Mine")).toMatchObject([{ run: italic }]);
+  });
+
+  it("undo keeps a list someone went on with", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(numbered("L"), a.editor);
+    settle();
+    const { doc } = b.editor.state;
+    let at = 0;
+    doc.forEach((node, pos) => {
+      if (node.textContent === "In L") at = pos + node.nodeSize - 1;
+    });
+    b.editor.select(at);
+    b.editor.commands.splitBlock();
+    b.editor.commands.insertText("More");
+    settle();
+    undo(a);
+    everyone();
+  });
+
+  it("undo keeps a style that only a deleted text, a footnote or a table is in", () => {
+    const { a, b, everyone, settle } = two();
+    pasteCopy(based("Mine", "Base"), a.editor);
+    settle();
+    const id = named(b.editor.getDocument(), "Mine")[0]?.id as string;
+    const story: NodeJSON = { type: "doc", content: [paragraph("Note", id)] };
+    const { schema, tr } = b.editor.state;
+    b.editor.dispatch(
+      tr.step(
+        new StoryStep("footnote:9", null, {
+          kind: "footnote",
+          doc: parseContent(story, { schema }),
+        }),
+      ),
+    );
+    settle();
+    undo(a);
+    expect(named(everyone(), "Base")).toHaveLength(1);
+  });
+
+  it("a paste with a style and a picture is undone from under someone else's, and redone", async () => {
+    const both = () => {
+      const source = based("Mine", "Base");
+      source.select(source.state.doc.content.size - 1);
+      source.run(picture(png(4)));
+      return source;
+    };
+    const { a, b, everyone, settle } = two();
+    pasteCopy(both(), a.editor);
+    settle();
+    pasteCopy(both(), b.editor);
+    settle();
+    undo(a);
+    const document = everyone();
+    expect(shown(b)).toEqual([png(4)]);
+    expect(styleOf(document, "In Mine")?.name).toBe("Mine");
+    await expect(exportDocx(document)).resolves.toBeDefined();
+    redo(a);
+    everyone();
+    expect(shown(b)).toEqual([png(4), png(4)]);
+    undo(b);
+    undo(a);
+    everyone();
+    expect(shown(b)).toEqual([]);
+  });
+
+  /**
+   * What goes wrong in a session of three and one who joins late: pastes, styles changed, given
+   * and based on others, tracked and plain deletions, undo and redo, messages in any order,
+   * connections lost.
+   */
+  const wrongIn = (first: number): string[] => {
+    let seed = first + 1;
+    const random = (n: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % n;
+    };
+    const made = session(blank());
+    const peers = [1, 2, 3].map(made.join);
+    const sources = [
+      () => based("Mine"),
+      () => based("Mine", undefined, italic),
+      () => based("P", "Q"),
+      () => based("Q", "P"),
+      () => based("Q"),
+      () => based("Mine", "P"),
+      () => numbered("L"),
+      () => numbered("P"),
+      () => pictured("image1", png(1)),
+    ];
+    try {
+      for (let i = 0; i < 30; i++) {
+        const peer = peers[random(3)] as Peer;
+        const { editor } = peer;
+        editor.select(1 + random(editor.state.doc.content.size - 1));
+        const what = random(17);
+        if (what < 4) pasteCopy((sources[random(sources.length)] as () => Editor)(), editor);
+        else if (what < 7) undo(peer);
+        else if (what < 9) redo(peer);
+        else if (what === 9) {
+          const name = ["Mine", "P", "Q", "L"][random(4)] as string;
+          const run = [bold, italic, [...bold, ...italic]][random(3)] as Run;
+          edit(peer, name, (style) => ({ ...style, run }));
+        } else if (what === 10) editor.commands.splitBlock();
+        else if (what === 11) editor.commands.setTrackChanges(random(2) === 0);
+        else if (what === 12) {
+          const size = editor.state.doc.content.size - 1;
+          const from = 1 + random(size);
+          editor.select(from, Math.min(size, from + random(30)));
+          editor.commands.deleteSelection();
+        } else if (what === 13 && editor.state.doc.childCount < 12) pasteCopy(editor, editor);
+        else if (what < 16) {
+          const { envelope } = wordContext(editor.state) as WordContext;
+          const own = envelope.styles.filter((s) => /^(Mine|P|Q|L)$/.test(s.name ?? ""));
+          const [one, other] = [own[random(own.length)], own[random(own.length)]];
+          if (!one || !other) continue;
+          if (what === 14) editor.run(setParagraphStyle(one.id));
+          else {
+            // As a dialog lets one: not on a style that is based on this one.
+            const chain = [other.id];
+            for (let at = other.basedOn; at; at = own.find((s) => s.id === at)?.basedOn)
+              chain.push(at);
+            if (!chain.includes(one.id))
+              edit(peer, one.name as string, (s) => ({ ...s, basedOn: other.id }));
+          }
+        } else if (made.away.has(peer)) {
+          made.away.delete(peer);
+          peer.connection.resume();
+        } else made.away.add(peer);
+        made.settle(random(6), random);
+      }
+      for (const peer of made.away) {
+        made.away.delete(peer);
+        peer.connection.resume();
+      }
+      made.settle(undefined, random);
+      for (const peer of peers) peer.connection.resume();
+      made.settle();
+      const { document } = made.authority.snapshot();
+      const late = made.join(4).editor.getDocument();
+      const text = JSON.stringify(document);
+      const apart = [late, ...peers.map((peer) => peer.editor.getDocument())].filter(
+        (d) => !isDeepStrictEqual(d, document),
+      );
+      return [
+        ...peers.flatMap((peer) => peer.errors),
+        ...apart.map(() => `apart: ${text.length}`),
+        ...problems(document),
+      ];
+    } catch (error) {
+      return [String(error)];
+    }
+  };
+
+  it("leaves no text without its style or list, whatever is done in whatever order", () => {
+    for (let seed = 0; seed < 25; seed++) expect(wrongIn(seed), `seed ${seed}`).toEqual([]);
+  }, 30_000);
 });

@@ -15,18 +15,20 @@ import { collabKey, idSlot } from "./ids.js";
 import type { SelectionJSON } from "./selection.js";
 import { type EditorState, isRemote, Plugin, remote, type Transaction } from "./state.js";
 import {
-  addResources,
+  addDefinitions,
   afterEnvelopeSteps,
   applyCommentSteps,
   CommentStep,
-  changesResource,
+  changesDefinition,
+  type Definitions,
   EnvelopeStep,
-  missingResources,
-  type Resources,
-  removedResources,
+  missingDefinitions,
+  removedDefinitions,
+  removedPlaces,
   StoryEditStep,
-  stepResources,
+  stepDefinitions,
   storyStepsApply,
+  type WordEnvelope,
   wordContext,
 } from "./word.js";
 
@@ -52,8 +54,11 @@ interface CollabState {
   readonly version: number;
   readonly clientID: string | number;
   readonly unconfirmed: readonly Unconfirmed[];
-  /** @internal The images others took away that an unconfirmed step names (`removedResources`). */
-  readonly removed?: Resources | undefined;
+  /**
+   * @internal The images, styles and lists others took away that an unconfirmed step needs
+   * (`removedDefinitions`).
+   */
+  readonly removed?: Definitions | undefined;
   /** The others' presence, their selections mapped through every change since. */
   readonly peers: ReadonlyMap<string | number, Presence>;
   /** Presence sent from a version this editor has not reached yet, shown once it does. */
@@ -92,12 +97,20 @@ export interface SendableSteps {
  * inline node lost are added back and those it gained removed, node by node (mark steps move no
  * position, so these map like the step).
  */
-function inverseOf(step: Step, before: Node, comments: readonly CommentJSON[] = []): Step[] {
+function inverseOf(
+  step: Step,
+  before: Node,
+  comments: readonly CommentJSON[],
+  place: number | undefined,
+): Step[] {
   // A comment removed goes back where it was in the list, not where it was first added.
   if (step instanceof CommentStep && step.previous && !step.comment) {
     const at = comments.findIndex((c) => c.id === step.id);
     return [new CommentStep(step.id, step.previous, null, at < 0 ? step.index : at)];
   }
+  // A style or list too: this editor's lists stay in the authority's order.
+  if (step instanceof EnvelopeStep && place !== undefined)
+    return [new EnvelopeStep(step.key, undefined, step.before, step.path, place)];
   const inverted = step.invert(before);
   if (!(step instanceof AddMarkStep || step instanceof RemoveMarkStep)) return [inverted];
   const after = step.apply(before).doc;
@@ -123,23 +136,21 @@ function inverseOf(step: Step, before: Node, comments: readonly CommentJSON[] = 
 
 /**
  * The inverse of each step of `tr`, in order (each against the document it was applied to, and
- * the comments as the steps before it left them, from `comments`).
+ * the comments and styles as the steps before it left them, from `envelope`).
  */
 function inversesOf(
   steps: readonly Step[],
   docs: readonly Node[],
-  comments: readonly CommentJSON[],
+  envelope: WordEnvelope | undefined,
 ): Unconfirmed[] {
-  let list = comments;
+  let list: readonly CommentJSON[] = envelope?.comments ?? [];
+  const places = envelope ? removedPlaces(envelope, steps) : [];
   return steps.map((step, i) => {
-    const inverted = inverseOf(step, docs[i] as Node, list);
+    const inverted = inverseOf(step, docs[i] as Node, list, places[i]);
     list = applyCommentSteps(list, [step]);
     return { step, inverted };
   });
 }
-
-const commentsOf = (state: EditorState): readonly CommentJSON[] =>
-  wordContext(state)?.envelope.comments ?? [];
 
 /**
  * The collaboration plugin: give it to `createEditor` (`plugins`) with the version the document
@@ -206,7 +217,10 @@ export function collab({ version = 0, clientID }: CollabOptions): Plugin<CollabS
           ...value,
           peers,
           early,
-          unconfirmed: [...value.unconfirmed, ...inversesOf(tr.steps, tr.docs, commentsOf(before))],
+          unconfirmed: [
+            ...value.unconfirmed,
+            ...inversesOf(tr.steps, tr.docs, wordContext(before)?.envelope),
+          ],
         };
       },
     },
@@ -249,16 +263,16 @@ export function receiveTransaction(
   clientIDs: readonly (string | number)[],
   from?: number,
 ): Transaction {
-  return received(state, steps, clientIDs, from, {});
+  return received(state, steps, clientIDs, from, new Map());
 }
 
-/** `receiveTransaction`, this editor's unconfirmed changes of the resources in `keep` left out. */
+/** `receiveTransaction`, this editor's unconfirmed changes of the definitions in `keep` left out. */
 function received(
   state: EditorState,
   steps: readonly Step[],
   clientIDs: readonly (string | number)[],
   from: number | undefined,
-  keep: Resources,
+  keep: Definitions,
 ): Transaction {
   const current = stateOf(state);
   if (from !== undefined && from !== current.version)
@@ -287,7 +301,9 @@ function received(
   const rebased: Step[] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
     const end = ends[i] as number;
-    let mapped: Step | null = changesResource(step, keep) ? null : step.map(tr.mapping.slice(end));
+    let mapped: Step | null = changesDefinition(step, keep)
+      ? null
+      : step.map(tr.mapping.slice(end));
     if (context) {
       // An envelope change made from what the others changed since: merged over it.
       if (mapped instanceof EnvelopeStep) {
@@ -319,26 +335,28 @@ function received(
   });
   const start = tr.steps.length - rebased.length;
   if (context && count) {
-    // Two people's pictures can use one image, and one of them undo theirs before the other's is
-    // here: it stays when this editor's undo took it, and is given again when theirs did.
-    const missing = missingResources(state, tr, {
-      ...current.removed,
-      ...stepResources(unconfirmed.map(({ step }) => step)),
-      ...context.envelope.resources,
-    });
+    // Two people's pictures can use one image, their text one style, and one of them undo theirs
+    // before the other's is here: it stays when this editor's undo took it, and is given again
+    // when theirs did.
+    const known = new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)]);
+    const missing = missingDefinitions(state, tr, known);
     if (
-      Object.keys(missing).some((key) => !Object.hasOwn(keep, key)) &&
-      unconfirmed.some(({ step }) => changesResource(step, missing))
+      [...missing.keys()].some((name) => !keep.has(name)) &&
+      unconfirmed.some(({ step }) => changesDefinition(step, missing))
     )
-      return received(state, steps, clientIDs, from, { ...keep, ...missing });
-    addResources(tr, missing);
+      return received(state, steps, clientIDs, from, new Map([...keep, ...missing]));
+    addDefinitions(state, tr, missing);
     rebased.push(...tr.steps.slice(start + rebased.length));
   }
   // Story edits learn the trees they apply to, so they can be inverted.
   if (context) storyStepsApply(context.stories, tr.steps);
-  const comments = applyCommentSteps(commentsOf(state), tr.steps.slice(0, start));
-  unconfirmed = inversesOf(rebased, tr.docs.slice(start), comments);
-  const removed = count ? removedResources(state, tr, current.removed, unconfirmed) : undefined;
+  const earlier = tr.steps.slice(0, start);
+  const envelope = context && {
+    ...afterEnvelopeSteps(context.envelope, earlier),
+    comments: [...applyCommentSteps(context.envelope.comments, earlier)],
+  };
+  unconfirmed = inversesOf(rebased, tr.docs.slice(start), envelope ?? undefined);
+  const removed = count ? removedDefinitions(state, tr, current.removed, unconfirmed) : undefined;
   return tr.setMeta(collabKey, { ...current, version, unconfirmed, removed });
 }
 

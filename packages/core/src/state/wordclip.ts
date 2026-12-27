@@ -54,6 +54,7 @@ import { noteIds, noteKindOf } from "./notes.js";
 import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
 import {
+  isBasedOnItself,
   otherTrees,
   type Story,
   storyBody,
@@ -784,6 +785,9 @@ function fit(
       ),
     ];
   }
+  // One the target has can be based on a style it lacks, which this paste adds.
+  for (const style of styles.slice(target.styles.length))
+    if (isBasedOnItself(styles, style)) delete style.basedOn;
   const changed =
     styles !== target.styles ||
     abstracts !== target.numbering.abstracts ||
