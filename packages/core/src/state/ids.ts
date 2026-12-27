@@ -66,6 +66,15 @@ export function freshId(state: EditorState, after: number): number {
 }
 
 /**
+ * The number a new resource's key ends with, the first after `after`; in a shared document a
+ * random one of the editor's class. A key that undo freed must not name another image: someone
+ * else's picture, or a later undo, may still give the first one back under it.
+ * @internal
+ */
+export const resourceNumber = (state: EditorState, after: number): number =>
+  freshId(state, isShared(state) ? Math.floor(Math.random() * 2 ** 40) : after);
+
+/**
  * `freshId` for `state`, for code that allocates without a state at hand.
  * @internal
  */

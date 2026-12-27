@@ -22,6 +22,7 @@ import {
   IMAGE_BUDGET,
   imageDataSize,
   keepTablesApart,
+  usedResources,
   wordContext,
 } from "@folijs/core/internal";
 
@@ -174,19 +175,6 @@ function changedResources(steps: readonly Step[]): { before: Resources; after: R
   });
 }
 
-/** The keys of the resources `document`'s pictures and watermarks use. */
-function usedResources({ content, comments, stories }: FoliDocument): Set<string> {
-  const used = new Set<string>();
-  JSON.stringify([content, comments, stories], (_key, value) => {
-    const attrs = (value as { attrs?: { resource?: unknown; watermark?: { picture?: unknown } } })
-      ?.attrs;
-    for (const key of [attrs?.resource, attrs?.watermark?.picture])
-      if (typeof key === "string") used.add(key);
-    return value;
-  });
-  return used;
-}
-
 /** The authority of one document. */
 export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Authority<P> {
   const limits = { ...DEFAULTS, ...options.limits };
@@ -230,7 +218,8 @@ export function createAuthority<P = unknown>(options: AuthorityOptions<P>): Auth
     const all = wordContext(editor.state)?.envelope.resources ?? {};
     const total = weigh(all) + added;
     if (added <= 0 || total <= limits.imagesSize) return undefined;
-    const used = usedResources(editor.getDocument());
+    const { content, comments, stories } = editor.getDocument();
+    const used = usedResources([content, comments, stories]);
     const shown = Object.fromEntries(Object.entries(all).filter(([key]) => used.has(key)));
     return weigh(shown) + added <= limits.imagesSize && total <= 4 * limits.imagesSize
       ? undefined

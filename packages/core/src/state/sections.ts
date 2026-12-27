@@ -23,7 +23,7 @@ import type {
 import { checkResource, parseContent } from "../v3/document.js";
 import { checkSection, checkWatermark } from "../v3/schema.js";
 import { closeHistory } from "./history.js";
-import { freshId } from "./ids.js";
+import { freshId, resourceNumber } from "./ids.js";
 import { keepLastMark } from "./mark.js";
 import { TextSelection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
@@ -851,7 +851,7 @@ export function setWatermark(given: WatermarkJSON | null, image?: ResourceJSON):
     let key: string | undefined;
     if (image && given?.kind === "picture") {
       if (checkResource(image) !== undefined) return false;
-      let n = freshId(state, Object.keys(resources).length);
+      let n = resourceNumber(state, Object.keys(resources).length);
       while (Object.hasOwn(resources, `foli-picture-${n}`)) n = freshId(state, n);
       key = `foli-picture-${n}`;
     }

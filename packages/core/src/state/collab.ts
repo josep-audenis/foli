@@ -6,6 +6,7 @@
  * applied again over them (mapped, with mirrored maps, so positions inside them come back).
  * Headless: the app moves the messages.
  */
+import { deepEqual } from "../model/attrs.js";
 import type { Node } from "../model/index.js";
 import type { Mappable } from "../transform/stepmap.js";
 import { AddMarkStep, RemoveMarkStep, Step, type StepJSON } from "../transform/steps.js";
@@ -14,11 +15,17 @@ import { collabKey, idSlot } from "./ids.js";
 import type { SelectionJSON } from "./selection.js";
 import { type EditorState, isRemote, Plugin, remote, type Transaction } from "./state.js";
 import {
+  addResources,
   afterEnvelopeSteps,
   applyCommentSteps,
   CommentStep,
+  changesResource,
   EnvelopeStep,
+  missingResources,
+  type Resources,
+  removedResources,
   StoryEditStep,
+  stepResources,
   storyStepsApply,
   wordContext,
 } from "./word.js";
@@ -45,6 +52,8 @@ interface CollabState {
   readonly version: number;
   readonly clientID: string | number;
   readonly unconfirmed: readonly Unconfirmed[];
+  /** @internal The images others took away that an unconfirmed step names (`removedResources`). */
+  readonly removed?: Resources | undefined;
   /** The others' presence, their selections mapped through every change since. */
   readonly peers: ReadonlyMap<string | number, Presence>;
   /** Presence sent from a version this editor has not reached yet, shown once it does. */
@@ -240,6 +249,17 @@ export function receiveTransaction(
   clientIDs: readonly (string | number)[],
   from?: number,
 ): Transaction {
+  return received(state, steps, clientIDs, from, {});
+}
+
+/** `receiveTransaction`, this editor's unconfirmed changes of the resources in `keep` left out. */
+function received(
+  state: EditorState,
+  steps: readonly Step[],
+  clientIDs: readonly (string | number)[],
+  from: number | undefined,
+  keep: Resources,
+): Transaction {
   const current = stateOf(state);
   if (from !== undefined && from !== current.version)
     throw new RangeError(
@@ -267,11 +287,15 @@ export function receiveTransaction(
   const rebased: Step[] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
     const end = ends[i] as number;
-    let mapped: Step | null = step.map(tr.mapping.slice(end));
+    let mapped: Step | null = changesResource(step, keep) ? null : step.map(tr.mapping.slice(end));
     if (context) {
       // An envelope change made from what the others changed since: merged over it.
-      if (mapped instanceof EnvelopeStep)
-        mapped = mapped.rebase(afterEnvelopeSteps(context.envelope, tr.steps));
+      if (mapped instanceof EnvelopeStep) {
+        const step = mapped.rebase(afterEnvelopeSteps(context.envelope, tr.steps));
+        // An image someone else gave back first is not sent again.
+        const done = step.key === "resources" && deepEqual(step.before, step.after);
+        mapped = done ? null : step;
+      }
       // A comment changed since by someone else: this change goes on from theirs (undo then
       // gives theirs back, not what this editor saw).
       if (mapped instanceof CommentStep && mapped.comment) {
@@ -293,12 +317,29 @@ export function receiveTransaction(
       rebased.push(mapped);
     }
   });
+  const start = tr.steps.length - rebased.length;
+  if (context && count) {
+    // Two people's pictures can use one image, and one of them undo theirs before the other's is
+    // here: it stays when this editor's undo took it, and is given again when theirs did.
+    const missing = missingResources(state, tr, {
+      ...current.removed,
+      ...stepResources(unconfirmed.map(({ step }) => step)),
+      ...context.envelope.resources,
+    });
+    if (
+      Object.keys(missing).some((key) => !Object.hasOwn(keep, key)) &&
+      unconfirmed.some(({ step }) => changesResource(step, missing))
+    )
+      return received(state, steps, clientIDs, from, { ...keep, ...missing });
+    addResources(tr, missing);
+    rebased.push(...tr.steps.slice(start + rebased.length));
+  }
   // Story edits learn the trees they apply to, so they can be inverted.
   if (context) storyStepsApply(context.stories, tr.steps);
-  const start = tr.steps.length - rebased.length;
   const comments = applyCommentSteps(commentsOf(state), tr.steps.slice(0, start));
   unconfirmed = inversesOf(rebased, tr.docs.slice(start), comments);
-  return tr.setMeta(collabKey, { ...current, version, unconfirmed });
+  const removed = count ? removedResources(state, tr, current.removed, unconfirmed) : undefined;
+  return tr.setMeta(collabKey, { ...current, version, unconfirmed, removed });
 }
 
 /** A broadcast as an authority sends it: steps from `version` (the version before them). */

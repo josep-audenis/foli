@@ -146,7 +146,15 @@ enforce locks against a hostile client checks the steps in `authorize`.)
 existing rebase, which drops steps that no longer apply one by one). Undo of an event whose
 envelope step's `before` no longer holds, after someone else changed the same entry, drops the
 event whole, as an envelope changed outside history does today (`storedStepsApply`); 22.7 adds
-the story steps' check.
+the story steps' check. A resource is the exception (since 2026-12-27), because two people's
+pictures can share one: undo leaves an image that a picture in any tree still names, redo does
+not mind finding it there, and undo or redo that brings back a picture whose image someone else
+took away brings the image too. When the two happen at once, the collab plugin settles it as it
+rebases: it leaves out its own unconfirmed removal, or adds the image again for its own
+unconfirmed picture (`missingResources`). For this a key names one image for good: in a shared
+document a new one ends with a random number of the client's class, so one that undo freed is not
+taken again. The authority does not check this: a client that
+removes an image in use is not refused.
 
 **What a snapshot holds.** `{ version, document, package? }`: the document as JSON (content,
 envelope, comments, stories and resources), and the package it was imported from, which the

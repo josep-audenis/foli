@@ -48,7 +48,7 @@ export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { untracked, withTrackState } from "./state/track.js";
 // …and their linear form's brackets, which the view's writer of it reads.
 export { CLOSE, OPEN } from "./state/unicodemath.js";
-export type { EnvelopeKey, Story } from "./state/word.js";
+export { type EnvelopeKey, type Story, usedResources } from "./state/word.js";
 // The `lang` a run's text is in, for the view's DOM (42.8).
 export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
 

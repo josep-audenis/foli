@@ -176,7 +176,7 @@ export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { untracked, withTrackState } from "./state/track.js";
 export { CLOSE, OPEN } from "./state/unicodemath.js";
-export type { EnvelopeKey, Story } from "./state/word.js";
+export { type EnvelopeKey, type Story, usedResources } from "./state/word.js";
 export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";
@@ -4087,6 +4087,11 @@ export declare class StoryEditStep extends Step {
     merge(next: StoryEditStep): StoryEditStep | null;
     toJSON(): StepJSON;
 }
+/**
+ * The keys of the resources that the pictures and watermarks in `parts` (anything with a JSON
+ * form: a document's content, comments, steps) name.
+ */
+export declare function usedResources(parts: unknown): Set<string>;
 /**
  * Makes `tr` change the document's envelope to `envelope` (styles, numbering…): an
  * `EnvelopeStep` for each entry that differs from what it holds after `tr` so far. Its comments
