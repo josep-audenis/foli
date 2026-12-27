@@ -13,7 +13,7 @@ import { type Mappable, Mapping, StepMap } from "../transform/stepmap.js";
 import { natural, record, Step, type StepJSON, StepResult } from "../transform/steps.js";
 import type { Transform } from "../transform/transform.js";
 import { text } from "../v3/check.js";
-import type { CommentJSON, FoliDocument, ResourceJSON, StoryJSON } from "../v3/document.js";
+import type { CommentJSON, FoliDocument, StoryJSON, StyleJSON } from "../v3/document.js";
 import {
   checkCommentJSON,
   envelopeValueError,
@@ -23,6 +23,7 @@ import {
 } from "../v3/document.js";
 import { writeCustom } from "../v3/extensions.js";
 import { Resolver, type RunFormat } from "../v3/resolve.js";
+import { isShared } from "./ids.js";
 import { MARK_ATTRS } from "./mark.js";
 import { NodeSelection, type SelectionJSON, TextSelection } from "./selection.js";
 import {
@@ -248,11 +249,17 @@ function getIn(value: unknown, path: readonly string[]): unknown {
 }
 
 /**
- * `value` with `next` at `path` (undefined: removed; a list's new entry goes last). A record or
- * list is copied at its first change and joins `own`, the run's copies, which are changed in
- * place: a message of many steps must not copy a large document's records once for each.
+ * `value` with `next` at `path` (undefined: removed; a list's new entry goes last, or at `place`).
+ * A record or list is copied at its first change and joins `own`, the run's copies, which are
+ * changed in place: a message of many steps must not copy a large document's records once for each.
  */
-function setIn(value: unknown, path: readonly string[], next: unknown, own: Set<object>): unknown {
+function setIn(
+  value: unknown,
+  path: readonly string[],
+  next: unknown,
+  own: Set<object>,
+  place?: number,
+): unknown {
   const [segment, ...rest] = path;
   if (segment === undefined) return next;
   const copied = <T extends object>(container: T, copy: () => T): T => {
@@ -263,17 +270,17 @@ function setIn(value: unknown, path: readonly string[], next: unknown, own: Set<
   };
   if (Array.isArray(value)) {
     const at = value.findIndex((x) => isObject(x) && String(x.id) === segment);
-    const inner = setIn(at < 0 ? undefined : value[at], rest, next, own);
+    const inner = setIn(at < 0 ? undefined : value[at], rest, next, own, place);
     if (at < 0 && inner === undefined) return value;
     const list = copied<unknown[]>(value, () => [...value]);
-    if (at < 0) list.push(inner);
+    if (at < 0) list.splice(place ?? list.length, 0, inner);
     else if (inner === undefined) list.splice(at, 1);
     else list[at] = inner;
     return list;
   }
   const given = isObject(value) ? value : {};
   const has = Object.hasOwn(given, segment);
-  const inner = setIn(has ? given[segment] : undefined, rest, next, own);
+  const inner = setIn(has ? given[segment] : undefined, rest, next, own, place);
   if (!has && inner === undefined) return given;
   const record = copied(given, () => ({ ...given }));
   if (inner === undefined) delete record[segment];
@@ -318,14 +325,22 @@ class EnvelopeRun {
       : value;
   }
 
+  /** Where in its list the entry is that `step` takes away; undefined when it takes none away. */
+  indexOf({ key, path, after }: EnvelopeStep): number | undefined {
+    if (after !== undefined || !path.length) return undefined;
+    const list = getIn(this.#envelope[key], path.slice(0, -1));
+    const at = hasIds(list) ? list.findIndex((x) => String(x.id) === path.at(-1)) : -1;
+    return at < 0 ? undefined : at;
+  }
+
   /** What `step` would replace. */
   before(step: EnvelopeStep): unknown {
     return step.path.length ? getIn(this.#envelope[step.key], step.path) : this.#whole(step.key);
   }
 
-  apply({ key, path, after }: EnvelopeStep): void {
+  apply({ key, path, after, index }: EnvelopeStep): void {
     this.#changed.add(key);
-    const next = setIn(this.#envelope[key], path, after, this.#own);
+    const next = setIn(this.#envelope[key], path, after, this.#own, index);
     if (next !== this.#envelope[key]) this.#envelope = withKey(this.#envelope, key, next);
   }
 
@@ -387,6 +402,20 @@ export function merge3(base: unknown, mine: unknown, theirs: unknown): unknown {
 }
 
 /**
+ * Whether `style`, in a document of `styles`, would be based on itself, through others or not.
+ * @internal
+ */
+export function isBasedOnItself(styles: readonly StyleJSON[], style: StyleJSON): boolean {
+  const seen = new Set<string>();
+  let at = style.basedOn;
+  while (at !== undefined && at !== style.id && !seen.has(at)) {
+    seen.add(at);
+    at = styles.find((s) => s.id === at)?.basedOn;
+  }
+  return at === style.id;
+}
+
+/**
  * Changes one part of the envelope (`key`; at `path` inside it: one setting, one style by id,
  * one resource…) from `before` to `after` (undefined: none). A step, so undo and redo take it with
  * the edit it belongs to and other editors receive it. It leaves the tree as it is; a transaction
@@ -399,6 +428,8 @@ export class EnvelopeStep extends Step {
     readonly before: unknown,
     readonly after: unknown,
     readonly path: readonly string[] = [],
+    /** @internal Where a list's new entry goes, not last (`removedPlaces`): never sent. */
+    readonly index?: number | undefined,
   ) {
     super();
   }
@@ -415,11 +446,29 @@ export class EnvelopeStep extends Step {
     return this;
   }
 
-  /** This step made from `envelope` instead: its change merged over what is there now. */
+  /**
+   * This step made from `envelope` instead: its change merged over what is there now. A style it
+   * would leave based on itself, through others' changes, is based on none: a document with such
+   * a style does not open.
+   */
   rebase(envelope: WordEnvelope): EnvelopeStep {
-    const current = getIn(envelope[this.key], this.path);
-    if (deepEqual(current, this.before)) return this;
-    return new EnvelopeStep(this.key, current, merge3(this.before, this.after, current), this.path);
+    const { key, path } = this;
+    const current = getIn(envelope[key], path);
+    // A style both added is the one already there, whole, as when a paste finds its name in use.
+    const theirs = key === "styles" && path.length > 0 && this.before === undefined;
+    const step = deepEqual(current, this.before)
+      ? this
+      : new EnvelopeStep(
+          key,
+          current,
+          theirs ? current : merge3(this.before, this.after, current),
+          path,
+        );
+    if (key !== "styles" || path.length !== 1 || !step.after) return step;
+    const { basedOn: _circle, ...rest } = step.after as StyleJSON;
+    return isBasedOnItself(envelope.styles, step.after as StyleJSON)
+      ? new EnvelopeStep(key, current, rest, path)
+      : step;
   }
 
   override toJSON(): StepJSON {
@@ -786,6 +835,24 @@ export function afterEnvelopeSteps(envelope: WordEnvelope, steps: readonly Step[
 }
 
 /**
+ * For each of `steps` (from `envelope`), where in its list the style or list is that it takes
+ * away; undefined for any other step.
+ * @internal
+ */
+export function removedPlaces(
+  envelope: WordEnvelope,
+  steps: readonly Step[],
+): (number | undefined)[] {
+  const run = new EnvelopeRun(envelope);
+  return steps.map((step) => {
+    if (!(step instanceof EnvelopeStep)) return undefined;
+    const index = run.indexOf(step);
+    run.apply(step);
+    return index;
+  });
+}
+
+/**
  * Makes `tr` set the envelope's `key` to `value`, from what it holds after `tr` so far.
  * @internal
  */
@@ -843,29 +910,87 @@ export function storedStepsApply(context: WordContext, steps: readonly Step[]): 
   );
 }
 
+/** What text and other definitions name by an id: an image, a style, a list or its definition. */
+interface Definition {
+  readonly key: EnvelopeKey;
+  readonly path: readonly string[];
+  readonly value: unknown;
+}
+
 /**
- * `steps` without the resource changes already made: an image kept or given back since
- * (`missingResources`) is there when redo comes to add it.
+ * Definitions by name (`resources/image1`, `styles/Mine`, `numbering/instances/3`).
  * @internal
  */
-export function withoutDoneResources(envelope: WordEnvelope, steps: readonly Step[]): Step[] {
-  const run = new EnvelopeRun(envelope);
-  return steps.filter((step) => {
-    if (!(step instanceof EnvelopeStep)) return true;
-    if (step.key === "resources" && deepEqual(run.before(step), step.after)) return false;
-    run.apply(step);
-    return true;
+export type Definitions = ReadonlyMap<string, Definition>;
+
+/**
+ * Whether undo leaves `key`'s definitions to those who still use them. Styles and lists only in a
+ * shared document: one person's undo takes back the uses before the definition.
+ */
+const isDefinition = (state: EditorState, key: EnvelopeKey): boolean =>
+  key === "resources" || ((key === "styles" || key === "numbering") && isShared(state));
+
+const nameOf = ({ key, path }: Pick<Definition, "key" | "path">): string =>
+  [key, ...path].join("/");
+
+/**
+ * Stored `steps` as they can be done now. Left out: a definition already added or taken away
+ * (kept or given back since, `missingDefinitions`), one to add where someone else's has its place
+ * (that one is used), and one to take away that is someone else's or that they changed (it
+ * stays). A style is not added based on itself.
+ * @internal
+ */
+export function applicableSteps(state: EditorState, steps: readonly Step[]): readonly Step[] {
+  const context = wordContext(state);
+  if (!context) return steps;
+  const run = new EnvelopeRun(context.envelope);
+  return steps.flatMap((step) => {
+    if (!(step instanceof EnvelopeStep)) return [step];
+    let next = step;
+    if (isDefinition(state, step.key)) {
+      const now = run.before(step);
+      if (deepEqual(now, step.after)) return [];
+      if (step.key !== "resources" && step.path.length === DEPTH[step.key]) {
+        const holds = deepEqual(now, step.before);
+        if (!holds && (step.before === undefined || step.after === undefined)) return [];
+        if (holds) next = step.rebase(run.end());
+      }
+    }
+    run.apply(next);
+    return [next];
   });
 }
 
-/** @internal */
-export type Resources = Readonly<Record<string, ResourceJSON>>;
+/** Adds to `used` the names of the definitions that `value`, an object in some JSON, names. */
+function addNamed(used: Set<string>, value: unknown): void {
+  if (!isObject(value)) return;
+  // A border's `style` is no style's id: it only names one that is not there.
+  for (const key of ["style", "basedOn", "next", "link", "styleLink", "numStyleLink"])
+    if (typeof value[key] === "string") used.add(`styles/${value[key]}`);
+  const { attrs, numbering, watermark, abstract } = value;
+  if (value.type === "characterStyle" && isObject(attrs)) used.add(`styles/${attrs.id}`);
+  if (isObject(numbering)) used.add(`numbering/instances/${numbering.id}`);
+  if (typeof abstract === "number") used.add(`numbering/abstracts/${abstract}`);
+  for (const key of [value.resource, isObject(watermark) ? watermark.picture : null])
+    if (typeof key === "string") used.add(`resources/${key}`);
+}
 
-/** Adds to `used` the resources a node with `attrs` names: a picture's, a watermark's. */
-function addUsed(used: Set<string>, attrs: Attrs | undefined): void {
-  const watermark = attrs?.watermark as { picture?: unknown } | null | undefined;
-  for (const key of [attrs?.resource, watermark?.picture])
-    if (typeof key === "string") used.add(key);
+/** `addNamed` for `value` and all in it. */
+function addAllNamed(used: Set<string>, value: unknown): void {
+  if (typeof value !== "object" || value === null) return;
+  addNamed(used, value);
+  for (const inner of Object.values(value)) addAllNamed(used, inner);
+}
+
+/** The names of the definitions `parts` (anything with a JSON form) name. */
+function namedIn(parts: unknown): Set<string> {
+  const used = new Set<string>();
+  JSON.stringify(parts, (_key, value) => {
+    addNamed(used, value);
+    // Not written: an image's data can be megabytes.
+    return typeof value === "string" ? undefined : value;
+  });
+  return used;
 }
 
 /**
@@ -873,93 +998,133 @@ function addUsed(used: Set<string>, attrs: Attrs | undefined): void {
  * form: a document's content, comments, steps) name.
  */
 export function usedResources(parts: unknown): Set<string> {
-  const used = new Set<string>();
-  JSON.stringify(parts, (_key, value) => {
-    addUsed(used, (value as { attrs?: Attrs } | null)?.attrs);
-    return value;
-  });
-  return used;
+  const prefix = "resources/";
+  const names = [...namedIn(parts)].filter((name) => name.startsWith(prefix));
+  return new Set(names.map((name) => name.slice(prefix.length)));
 }
 
-/**
- * Those of `known` the document has no more after `tr`, though a picture in one of its trees
- * still names them: two people's pictures can share one image, so whoever takes it away with
- * their own picture (undo) must leave it for the other's.
- * @internal
- */
-export function missingResources(
-  state: EditorState,
-  tr: Transaction,
-  known: Resources | null | undefined,
-): Resources {
-  const context = wordContext(state);
-  if (!context || !known) return {};
-  const now = afterEnvelopeSteps(context.envelope, tr.steps).resources ?? {};
-  const gone = Object.entries(known).filter(([key]) => !Object.hasOwn(now, key));
-  // The usual case: no tree is walked.
-  if (!gone.length) return {};
-  const ids = new Set(context.stories.keys());
-  for (const step of tr.steps) if (step instanceof StoryStep) ids.add(step.id);
-  const used = usedResources(applyCommentSteps(context.envelope.comments, tr.steps));
-  // Walked, not written as JSON: 5 ms against 270 for 40 000 paragraphs.
-  for (const tree of [tr.doc, ...[...ids].map((id) => storyAfter(state, tr, id)?.doc)])
-    tree?.descendants((node) => addUsed(used, node.attrs));
-  return Object.fromEntries(gone.filter(([key]) => used.has(key)));
-}
-
-/**
- * `removed`, the resources taken away that steps kept for later (`kept`: undo's, those not sent)
- * name, after `tr` too: such a step may show its picture again (`missingResources`).
- * @internal
- */
-export function removedResources(
-  state: EditorState,
-  tr: Transaction,
-  removed: Resources | undefined,
-  kept: unknown,
-): Resources | undefined {
-  const envelope = wordContext(state)?.envelope;
-  if (!envelope?.resources) return removed;
-  const now = afterEnvelopeSteps(envelope, tr.steps).resources ?? {};
-  const gone = Object.entries(envelope.resources).filter(([key]) => !Object.hasOwn(now, key));
-  if (!gone.length) return removed;
-  const used = usedResources(kept);
-  return Object.fromEntries(
-    [...Object.entries(removed ?? {}), ...gone].filter(([key]) => used.has(key)),
-  );
-}
-
-/**
- * Whether `step` changes one of `resources`.
- * @internal
- */
-export const changesResource = (step: Step, resources: Resources): boolean =>
-  step instanceof EnvelopeStep &&
-  step.key === "resources" &&
-  Object.hasOwn(resources, step.path[0] ?? "");
-
-/**
- * The resources that `steps` add or take away.
- * @internal
- */
-export function stepResources(steps: readonly Step[]): Resources {
-  const out: Record<string, ResourceJSON> = {};
-  for (const step of steps) {
-    if (!(step instanceof EnvelopeStep) || step.key !== "resources") continue;
-    const [key] = step.path;
-    for (const side of [step.before, step.after])
-      if (side !== undefined) Object.assign(out, key === undefined ? side : { [key]: side });
+/** Those of `definitions` in `used`, and what they name among them in turn (a style's base). */
+function neededOf(definitions: Definitions, used: Set<string>): Definitions {
+  const needed = new Map<string, Definition>();
+  for (let found = true; found; ) {
+    found = false;
+    for (const [name, definition] of definitions) {
+      if (needed.has(name) || !used.has(name)) continue;
+      needed.set(name, definition);
+      addAllNamed(used, definition.value);
+      found = true;
+    }
   }
+  return needed;
+}
+
+/**
+ * The definitions that `steps` add, change or take away, as `state` has them, else as the steps
+ * do.
+ * @internal
+ */
+export function stepDefinitions(state: EditorState, steps: readonly Step[]): Definitions {
+  const out = new Map<string, Definition>();
+  const envelope = wordContext(state)?.envelope;
+  const add = (key: EnvelopeKey, path: readonly string[], value: unknown): void => {
+    if (value === undefined) return;
+    if (path.length === DEPTH[key]) {
+      const now = getIn(envelope?.[key], path);
+      out.set(nameOf({ key, path }), { key, path, value: now ?? value });
+    } else if (hasIds(value)) for (const x of value) add(key, [...path, String(x.id)], x);
+    else if (isObject(value)) for (const k of Object.keys(value)) add(key, [...path, k], value[k]);
+  };
+  for (const step of steps)
+    if (step instanceof EnvelopeStep && isDefinition(state, step.key))
+      for (const side of [step.before, step.after]) add(step.key, step.path, side);
   return out;
 }
 
 /**
- * Makes `tr` add `resources` to the document, which has none under their keys.
+ * Those of `known` the document has no more after `tr`, though its text (every tree, tracked
+ * deletions too), a style or a list still needs them: two people's pictures can share one image,
+ * their text one style, so whoever takes it away with their own (undo) must leave it for the
+ * other's.
  * @internal
  */
-export function addResources(tr: Transaction, resources: Resources): void {
-  for (const [key, resource] of Object.entries(resources))
-    tr.step(new EnvelopeStep("resources", undefined, resource, [key]));
+export function missingDefinitions(
+  state: EditorState,
+  tr: Transaction,
+  known: Definitions | undefined,
+): Definitions {
+  const context = wordContext(state);
+  if (!context || !known?.size) return new Map();
+  const now = afterEnvelopeSteps(context.envelope, tr.steps);
+  const gone = new Map([...known].filter(([, d]) => getIn(now[d.key], d.path) === undefined));
+  // The usual case: no tree is walked.
+  if (!gone.size) return gone;
+  const used = namedIn([
+    applyCommentSteps(context.envelope.comments, tr.steps),
+    now.controls,
+    now.styles,
+    now.numbering,
+  ]);
+  const ids = new Set(context.stories.keys());
+  for (const step of tr.steps) if (step instanceof StoryStep) ids.add(step.id);
+  // Walked, not written as JSON: 5 ms against 270 for 40 000 paragraphs.
+  for (const tree of [tr.doc, ...[...ids].map((id) => storyAfter(state, tr, id)?.doc)])
+    tree?.descendants((node) => {
+      addAllNamed(used, node.attrs);
+      for (const mark of node.marks) {
+        if (mark.type.name === "characterStyle") used.add(`styles/${mark.attrs.id}`);
+        addAllNamed(used, mark.attrs);
+      }
+    });
+  return neededOf(gone, used);
+}
+
+/**
+ * `removed`, the definitions taken away that steps kept for later (`kept`: undo's, those not
+ * sent) need, after `tr` too: such a step may show its picture or text again
+ * (`missingDefinitions`).
+ * @internal
+ */
+export function removedDefinitions(
+  state: EditorState,
+  tr: Transaction,
+  removed: Definitions | undefined,
+  kept: unknown,
+): Definitions | undefined {
+  const context = wordContext(state);
+  if (!context) return removed;
+  const changed = stepDefinitions(state, tr.steps);
+  if (!changed.size) return removed;
+  const now = afterEnvelopeSteps(context.envelope, tr.steps);
+  const gone = [...changed].filter(([, d]) => getIn(now[d.key], d.path) === undefined);
+  if (!gone.length) return removed;
+  return neededOf(
+    new Map([...(removed ?? []), ...gone]),
+    namedIn([kept, now.styles, now.numbering]),
+  );
+}
+
+/**
+ * Whether `step` changes one of `definitions`.
+ * @internal
+ */
+export const changesDefinition = (step: Step, definitions: Definitions): boolean =>
+  step instanceof EnvelopeStep && definitions.has(nameOf(step));
+
+/**
+ * Makes `tr` (from `state`) add `definitions` to the document, which has none of them.
+ * @internal
+ */
+export function addDefinitions(
+  state: EditorState,
+  tr: Transaction,
+  definitions: Definitions,
+): void {
+  const envelope = wordContext(state)?.envelope;
+  if (!envelope) return;
+  for (const { key, path, value } of definitions.values())
+    tr.step(
+      new EnvelopeStep(key, undefined, value, path).rebase(afterEnvelopeSteps(envelope, tr.steps)),
+    );
 }
 
 /**

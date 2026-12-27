@@ -94,7 +94,8 @@ stale value is refused: `EnvelopeStep.apply` sees only the tree, so the word plu
 transaction (the authority's `invalid`). A client rebasing its own envelope step over another
 person's change of the same entry merges the two property by property, its own change winning
 where both changed one property: the collab plugin does it when it applies its own steps again,
-where the envelope is known (`Step.map` has none). Undo now takes a style or numbering change back
+where the envelope is known (`Step.map` has none). A style that would then be based on itself
+loses its base: `parseDocument` refuses such a document, so nobody could join or open it again. Undo now takes a style or numbering change back
 with the edit it came with (it stayed before): a change of behaviour the changeset and
 limitations.md state.
 
@@ -128,8 +129,15 @@ revisions, `track.ts`; generated bookmark names, `fieldupdate.ts`) step by 256 t
 up to 256 per allocation, far inside Word's 32-bit ids. Apps give the live clients of one
 document distinct small integers; two clients in one slot can still collide. Text boxes' story
 ids and the keys of pasted pictures end with such a number too (since 2026-12-27; before, two
-clients pasting at once under one key kept only one's image or text). Without the plugin
-nothing changes: a single editor's export is the same as before.
+clients pasting at once under one key kept only one's image or text). A pasted style is the
+exception: a number of the client's class would leave two styles of one name when two people
+paste the same one, so its id is made from its type and name (`sharedStyleId`; a built-in
+style's is the one Foli gives it). Two clients adding one style keep the one confirmed first,
+whole, not merged by property: two documents' styles, merged, could be based on each other.
+A number that undo freed is not given to another list (`listNumber`): someone else may still
+use, or bring back, the first. Without the plugin nothing changes and a single editor's export is
+the same as before, but for one thing: a resource key over 200 characters is cut before a number
+is put after it (a key has at most 255).
 
 **Received transactions are applied as they are.** They carry the meta `remote`: kept out of
 history and of tracking, let through the clients' filters, and the plugins that append transactions (comments, controls, fields,
@@ -146,12 +154,15 @@ enforce locks against a hostile client checks the steps in `authorize`.)
 existing rebase, which drops steps that no longer apply one by one). Undo of an event whose
 envelope step's `before` no longer holds, after someone else changed the same entry, drops the
 event whole, as an envelope changed outside history does today (`storedStepsApply`); 22.7 adds
-the story steps' check. A resource is the exception (since 2026-12-27), because two people's
-pictures can share one: undo leaves an image that a picture in any tree still names, redo does
-not mind finding it there, and undo or redo that brings back a picture whose image someone else
-took away brings the image too. When the two happen at once, the collab plugin settles it as it
+the story steps' check. Resources, styles and lists are the exception (since 2026-12-27),
+because two people's pictures can share an image, and their text a style: undo leaves an image,
+style or list that any tree, or a style or list that stays, still names, with what it needs in
+turn (a style's base and numbering, a list's definition); redo does not mind finding it there;
+and undo or redo that brings back a picture or text whose image, style or list someone else took
+away brings that too. A style someone else changed, or whose place their own took, is left as it
+is. Styles and lists only with the collab plugin. When the two happen at once, the collab plugin settles it as it
 rebases: it leaves out its own unconfirmed removal, or adds the image again for its own
-unconfirmed picture (`missingResources`). For this a key names one image for good: in a shared
+unconfirmed picture or text (`missingDefinitions`). For this a key names one image for good: in a shared
 document a new one ends with a random number of the client's class, so one that undo freed is not
 taken again. The authority does not check this: a client that
 removes an image in use is not refused.

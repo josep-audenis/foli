@@ -703,11 +703,19 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   `authorize`.
 - Two people changing one property of one style at once: the last confirmed wins; other envelope
   entries (other styles, other properties) merge.
-- Two people pasting at once, before either has the other's edit: styles with one id and other
-  names become one style (Word gives ids as `a1` in some languages), and two bookmarks of one
-  name both stay.
-- An image kept at undo because someone else's picture uses it stays in the document when that
-  picture goes too, as a deleted picture's does.
+- Two people pasting at once, before either has the other's edit: two bookmarks of one name both
+  stay. Styles of one name become one, as when a paste finds the name in use: the definition
+  confirmed first stays, for both texts.
+- An image, style or list kept at undo because someone else's content uses it stays in the
+  document when that content goes too, as a deleted picture's does.
+- A style that others' changes would leave based on itself is based on none instead, and loses
+  what its base gave it (two documents pasted together where Q is based on P, and P on Q).
+- An image given back for a picture that undo or redo shows again counts for the authority's
+  `limits` as a new one does: a client whose user added no image can be refused as `too-large`,
+  which stops its sending.
+- A list's number that undo freed is not taken again by the editors open at the time. A person who
+  reloads under the same client id does not know of it: if they then paste a list, and someone
+  else's undo or redo brings back items of the first, those show as the new list's.
 - Ids of new changes, comments, notes, text boxes, pictures and controls are kept apart by the
   client id's class (`id ≡ clientID mod 256`); two live clients in one class can still take the
   same id. Give the live clients of a document distinct small integers.

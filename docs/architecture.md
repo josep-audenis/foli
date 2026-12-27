@@ -126,8 +126,9 @@ The code is Foli's own.
   - An undo or redo whose steps no longer apply (their effect was already reverted outside
     history) is discarded instead of leaving an empty reverse event.
   - An undo that would take away an image a picture still names (another editor's copy of it)
-    leaves the image; one that brings back a picture brings its image if it has gone since
-    (ADR-0012).
+    leaves the image; one that brings back a picture brings its image if it has gone since. In a
+    shared document so do styles and lists, with what they need in turn (`missingDefinitions`,
+    ADR-0012).
   - Undo/redo replays mark steps through addMark/removeMark, so redo is exact even when marks
     were changed outside history.
 - **Commands** have the shape `(state, dispatch?) => boolean`:
@@ -655,7 +656,9 @@ the document's id (`WordContext.id`, made when the document is loaded).
 
 Paste on v3 (8.7c, `state/wordclip.ts`) fits the content to the document as Word does with
 "use destination styles" (`fitPaste`): a style the document has by name is used, any other is
-added (a free id when its id is taken, never as the document's default); a list copied
+added (a free id when its id is taken, never as the document's default; in a shared document
+always under an id made from its type and name, `sharedStyleId`, so two people pasting at once
+get one style for one name and two for two); a list copied
 inside the same document (the copy carries its id) goes on numbering where the instance and
 definition are unchanged, any other gets an instance of its own (on the document's definition
 when one is the same): Foli makes equal ids and definitions in every document, so equality alone

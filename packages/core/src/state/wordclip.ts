@@ -2,7 +2,8 @@
  * Copy and paste of schema v3 content (8.7c). A copy carries the definitions its content
  * references (styles, numbering, comments); a paste fits them to the target document, as Word
  * does with its default "use destination styles":
- * - A style the target has by name is used; any other is added (a free id if its id is taken).
+ * - A style the target has by name is used; any other is added (a free id if its id is taken; in
+ *   a shared document an id made from its name, `sharedStyleId`).
  * - A list copied inside one document (the copy carries the document's id, `WordContext.id`)
  *   goes on; otherwise it gets an instance of its own (the target's definition when one is the
  *   same). Lists of different documents are never taken for each other: Foli makes equal ids
@@ -48,11 +49,12 @@ import {
 import { migrateToV3 } from "../v3/migrate.js";
 import { Resolver } from "../v3/resolve.js";
 import { controlsIn, copiedControl, freshControlId } from "./controls.js";
-import { freshId, idsOf, isShared, resourceNumber } from "./ids.js";
+import { freshId, idsOf, isShared, listNumber, resourceNumber } from "./ids.js";
 import { noteIds, noteKindOf } from "./notes.js";
 import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
 import {
+  isBasedOnItself,
   otherTrees,
   type Story,
   storyBody,
@@ -60,7 +62,7 @@ import {
   type WordEnvelope,
   wordContext,
 } from "./word.js";
-import { builtinStyle, levels } from "./wordformat.js";
+import { builtinStyle, levels, sharedStyleId } from "./wordformat.js";
 
 /** What a v3 copy carries beside its content: the definitions the content references. */
 export interface WordDefinitions {
@@ -412,23 +414,29 @@ function fit(
   const styleIds = new Map<string, string>();
   const numberingIds = new Map<number, number>();
 
+  // Others may be adding definitions under the same ids and keys now, and only one would stay.
+  const shared = isShared(state);
+
   const mapStyle = (id: string): string | null => {
     const known = styleIds.get(id);
     if (known !== undefined) return known;
     const style = source.styles.find((s) => s.id === id);
     if (!style) return same ? id : null;
+    const own = shared ? sharedStyleId({ envelope: target }, style) : id;
     const name = style.name?.toLowerCase();
     const found = styles.find(
       (s) =>
-        s.type === style.type && (name ? s.name?.toLowerCase() === name : !s.name && s.id === id),
+        s.type === style.type &&
+        (name ? s.name?.toLowerCase() === name : !s.name && (s.id === id || s.id === own)),
     );
     if (found) {
       styleIds.set(id, found.id);
       return found.id;
     }
     const ids = new Set(styles.map((s) => s.id));
-    let next = id;
-    for (let i = freshId(state, 0); ids.has(next); i = freshId(state, i)) next = `${id}${i}`;
+    let next = own;
+    // Counted alike by everyone, as in `ensureStyle`: one name pasted twice at once is one style.
+    for (let i = 1; ids.has(next); i++) next = `${own}${i}`;
     // Reserved first: styles name each other (a paragraph style and its linked character style).
     styleIds.set(id, next);
     const copy: StyleJSON = { ...style, id: next };
@@ -472,7 +480,7 @@ function fit(
     // Reserved first: a level's style may be numbered by this list.
     const copy: NumberingInstanceJSON = {
       ...instance,
-      id: freshId(state, Math.max(0, ...instances.map((n) => n.id))),
+      id: listNumber(state, Math.max(0, ...instances.map((n) => n.id))),
     };
     numberingIds.set(id, copy.id);
     instances = [...instances, copy];
@@ -488,7 +496,7 @@ function fit(
     }
     let existing = abstracts.find((a) => equal({ ...a, id: 0 }, { ...mapped, id: 0 }));
     if (!existing) {
-      existing = { ...mapped, id: freshId(state, Math.max(-1, ...abstracts.map((a) => a.id))) };
+      existing = { ...mapped, id: listNumber(state, Math.max(-1, ...abstracts.map((a) => a.id))) };
       abstracts = [...abstracts, existing];
     }
     copy.abstract = existing.id;
@@ -576,9 +584,7 @@ function fit(
   let resources = target.resources;
   const resourceKeys = new Map<string, string>();
   const takenKeys = new Set<string>();
-  // Never the copy's key as it is in a shared document: someone else may be pasting another image
-  // under it now, and only one of the two would stay.
-  const shared = isShared(state);
+  // Never the copy's key as it is in a shared document.
   const freeKey = (key: string) => {
     let next = key;
     for (
@@ -779,6 +785,11 @@ function fit(
       ),
     ];
   }
+  // One the target has can be based on a style it lacks, which this paste adds.
+  const added = styles.slice(target.styles.length);
+  const addedIds = new Set(added.map((s) => s.id));
+  if (target.styles.some((s) => s.basedOn && addedIds.has(s.basedOn)))
+    for (const style of added) if (isBasedOnItself(styles, style)) delete style.basedOn;
   const changed =
     styles !== target.styles ||
     abstracts !== target.numbering.abstracts ||

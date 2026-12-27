@@ -12,17 +12,18 @@ import {
   type Transaction,
 } from "./state.js";
 import {
-  addResources,
-  changesResource,
-  missingResources,
-  type Resources,
-  removedResources,
+  addDefinitions,
+  applicableSteps,
+  changesDefinition,
+  type Definitions,
+  missingDefinitions,
+  removedDefinitions,
   StoryEditStep,
   StoryStep,
+  stepDefinitions,
   storedStepsApply,
   storyBody,
   storyStepsApply,
-  withoutDoneResources,
   wordContext,
 } from "./word.js";
 
@@ -46,10 +47,10 @@ interface HistoryState {
   /** The selection-only transaction whose appended change opened the last event. */
   readonly prevRoot?: Transaction;
   /**
-   * The images taken out of the document outside this history (another editor's undo) that a
-   * picture in a stored event names: undo or redo gives them back with it.
+   * The images, styles and lists taken out of the document outside this history (another editor's
+   * undo) that a stored event's content needs: undo or redo gives them back with it.
    */
-  readonly removed?: Resources | undefined;
+  readonly removed?: Definitions | undefined;
 }
 
 export interface HistoryOptions {
@@ -123,7 +124,7 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
         if (!tr.addToHistory || (root && !root.addToHistory)) {
           const done = rebase(hist.done, tr.mapping, tr.doc);
           const undone = rebase(hist.undone, tr.mapping, tr.doc);
-          const removed = removedResources(oldState, tr, hist.removed, [hist.done, hist.undone]);
+          const removed = removedDefinitions(oldState, tr, hist.removed, [hist.done, hist.undone]);
           // Another editor's steps between two keys: the typing goes on as one undo step.
           if (isRemote(tr)) {
             const story = hist.prevStory ?? null;
@@ -373,7 +374,7 @@ function historyCommand(redo: boolean): Command {
     if (dispatch) {
       let tr = state.tr;
       const context = wordContext(state);
-      let steps = context ? withoutDoneResources(context.envelope, event.steps) : event.steps;
+      let steps = applicableSteps(state, event.steps);
       // The envelope changed outside history: the event is dropped whole, never half applied.
       if (context && !storedStepsApply(context, steps)) {
         const rest = source.slice(0, -1);
@@ -400,14 +401,14 @@ function historyCommand(redo: boolean): Command {
         return remap;
       };
       let remap = replay();
-      // An image someone else's picture uses by now stays.
-      const kept = missingResources(state, tr, context?.envelope.resources);
-      if (Object.keys(kept).length) {
-        steps = steps.filter((step) => !changesResource(step, kept));
+      // An image, style or list that someone else's content uses by now stays.
+      const kept = missingDefinitions(state, tr, stepDefinitions(state, tr.steps));
+      if (kept.size) {
+        steps = steps.filter((step) => !changesDefinition(step, kept));
         tr = state.tr;
         remap = replay();
       }
-      addResources(tr, missingResources(state, tr, hist.removed));
+      addDefinitions(state, tr, missingDefinitions(state, tr, hist.removed));
       const selection = remap ? mapSelection(event.selection, remap) : event.selection;
       tr.setSelection(Selection.fromJSON(tr.doc, selection));
       // Story edits mapped on the way have no tree to invert against yet.
