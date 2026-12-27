@@ -314,10 +314,10 @@ function received(
   for (const step of theirs) tr.step(step);
   const context = wordContext(state);
   // Styles that someone, or this editor, deleted while text uses them: they stay deleted.
-  const known = new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)]);
-  const deleted = count
-    ? [...deletedStyles(state, state.tr, known), ...deletedStyles(state, tr, known)]
-    : [];
+  const taken = count
+    ? new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)])
+    : new Map();
+  const deleted = [...deletedStyles(state, state.tr, taken), ...deletedStyles(state, tr, taken)];
   const rebased: Step[] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
     const end = ends[i] as number;

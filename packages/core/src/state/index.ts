@@ -378,6 +378,28 @@ export {
   Transaction,
 } from "./state.js";
 export {
+  type AppliedFormatting,
+  applyStyle,
+  changeStyle,
+  characterStyleAt,
+  clearFormattingOf,
+  createStyle,
+  deleteStyle,
+  documentStyles,
+  type FormattingLevel,
+  formattingAt,
+  type NewStyle,
+  type StyleDefinition,
+  type StyleInfo,
+  type StyleProblem,
+  setCharacterStyle,
+  styleDefinition,
+  styleFromSelection,
+  styleProblem,
+  updateStyleToSelection,
+  usedStyles,
+} from "./styles.js";
+export {
   autoFitTable,
   type CellBorderPreset,
   type CellTextDirection,

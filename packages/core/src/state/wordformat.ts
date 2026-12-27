@@ -19,6 +19,7 @@ import type {
   BorderJSON,
   NumberingInstanceJSON,
   NumberingLevelJSON,
+  ParagraphPropertiesJSON,
   StyleJSON,
   WordSettingsJSON,
 } from "../v3/document.js";
@@ -56,7 +57,7 @@ import {
 const json = (value: unknown) => JSON.stringify(value ?? null);
 
 /** The paragraphs the selection touches, with their positions. */
-function paragraphsIn(state: EditorState): { node: Node; pos: number }[] {
+export function paragraphsIn(state: EditorState): { node: Node; pos: number }[] {
   const found: { node: Node; pos: number }[] = [];
   for (const { from, to } of state.selection.ranges)
     state.doc.nodesBetween(from, to, (node, pos) => {
@@ -71,7 +72,7 @@ function paragraphsIn(state: EditorState): { node: Node; pos: number }[] {
  * Changes the attributes of every selected paragraph (`change` gives the new ones, or null to
  * leave it) in one step. Does not apply when nothing changes.
  */
-function updateParagraphs(
+export function updateParagraphs(
   state: EditorState,
   dispatch: ((tr: Transaction) => void) | undefined,
   change: (node: Node) => Attrs | null,
@@ -130,13 +131,91 @@ export function defaultParagraphStyleOf(
   return id;
 }
 
+const complex = (type: string): MarkJSON => ({ type, attrs: { complexScript: true } });
+const colored = (value: string, themeColor: string, themeTint?: string): MarkJSON => ({
+  type: "color",
+  attrs: { value, themeColor, ...(themeTint ? { themeTint } : {}) },
+});
+const letterSpacing = (value: number): MarkJSON => ({ type: "characterSpacing", attrs: { value } });
+const smallCaps: MarkJSON = { type: "smallCaps" };
+/** Word's fonts of headings and titles. */
+const headingFont: MarkJSON = {
+  type: "font",
+  attrs: {
+    asciiTheme: "majorHAnsi",
+    eastAsiaTheme: "majorEastAsia",
+    hAnsiTheme: "majorHAnsi",
+    csTheme: "majorBidi",
+  },
+};
+const quoted = { left: 864, right: 864 };
+const quoteLine: BorderJSON = {
+  style: "single",
+  size: 4,
+  space: 10,
+  color: "4472C4",
+  themeColor: "accent1",
+};
+
+/** Word's definitions of its gallery's other styles, paragraph and character, by their names. */
+const GALLERY: Readonly<
+  Record<string, { paragraph?: ParagraphPropertiesJSON; run?: MarkJSON[]; alone?: true }>
+> = {
+  // Based on no other style, as Word's.
+  "No Spacing": { paragraph: { spacing: { after: 0, line: 240, lineRule: "auto" } }, alone: true },
+  Title: {
+    paragraph: { contextualSpacing: true },
+    run: [
+      headingFont,
+      letterSpacing(-10),
+      { type: "fontSize", attrs: { value: 56, complexScript: 56 } },
+    ],
+  },
+  Subtitle: {
+    paragraph: { spacing: { after: 160 } },
+    run: [colored("5A5A5A", "text1", "A5"), letterSpacing(15)],
+  },
+  Quote: {
+    paragraph: { spacing: { before: 200, after: 160 }, indent: quoted, justification: "center" },
+    run: [complex("italic"), colored("404040", "text1", "BF")],
+  },
+  "Intense Quote": {
+    paragraph: {
+      borders: { top: quoteLine, bottom: quoteLine },
+      spacing: { before: 360, after: 360 },
+      indent: quoted,
+      justification: "center",
+    },
+    run: [complex("italic"), colored("4472C4", "accent1")],
+  },
+  "Subtle Emphasis": { run: [complex("italic"), colored("404040", "text1", "BF")] },
+  Emphasis: { run: [complex("italic")] },
+  "Intense Emphasis": { run: [complex("italic"), colored("4472C4", "accent1")] },
+  Strong: { run: [complex("bold")] },
+  "Subtle Reference": { run: [smallCaps, colored("5A5A5A", "text1", "A5")] },
+  "Intense Reference": {
+    run: [complex("bold"), smallCaps, colored("4472C4", "accent1"), letterSpacing(5)],
+  },
+  "Book Title": { run: [complex("bold"), complex("italic"), letterSpacing(5)] },
+};
+
+/**
+ * The built-in styles a document can be given by name, in Word's words: what the Styles pane
+ * offers beside the document's own.
+ * @internal
+ */
+export const OFFERED_STYLES: readonly string[] = [
+  ...Array.from({ length: 9 }, (_, i) => `heading ${i + 1}`),
+  ...Object.keys(GALLERY),
+  "List Paragraph",
+  "caption",
+];
+
 /** The built-in style a style id names (`Heading2`: "heading 2"), for a document without it. */
-const builtinName = (id: string) =>
-  /^Heading[1-9]$/.test(id)
-    ? `heading ${id.slice(7)}`
-    : id === "ListParagraph"
-      ? "List Paragraph"
-      : null;
+export const builtinName = (id: string): string | null =>
+  OFFERED_STYLES.find(
+    (name) => name.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replaceAll(" ", "") === id,
+  ) ?? null;
 
 /**
  * Word's definition of built-in style `name` ("heading 1"–"heading 9", "List Paragraph",
@@ -173,15 +252,7 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
         outlineLevel: n - 1,
       },
       run: [
-        {
-          type: "font",
-          attrs: {
-            asciiTheme: "majorHAnsi",
-            eastAsiaTheme: "majorEastAsia",
-            hAnsiTheme: "majorHAnsi",
-            csTheme: "majorBidi",
-          },
-        },
+        headingFont,
         ...([4, 7, 9].includes(n) ? [{ type: "italic", attrs: { complexScript: true } }] : []),
         { type: "color", attrs: color },
         ...(size ? [{ type: "fontSize", attrs: { value: size, complexScript: size } }] : []),
@@ -235,6 +306,19 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
       paragraph: { indent: { left: 720 }, contextualSpacing: true },
     };
   // Word's Normal Table (42.17): what its tables sit on, the default one unless another is.
+  const gallery = Object.hasOwn(GALLERY, name) ? GALLERY[name] : undefined;
+  if (gallery) {
+    const { paragraph, run, alone } = gallery;
+    const font = defaultParagraphStyleOf(context, "character");
+    return {
+      id: name.replaceAll(" ", ""),
+      type: paragraph ? "paragraph" : "character",
+      name,
+      ...(!paragraph && font ? { basedOn: font } : {}),
+      ...(paragraph && !alone ? { ...based, ...(normal ? { next: normal } : {}) } : {}),
+      ...structuredClone({ ...(paragraph && { paragraph }), ...(run && { run }) }),
+    };
+  }
   if (name.toLowerCase() === "normal table") {
     const twips = (value: number) => ({ value, type: "dxa" as const });
     return {
@@ -444,7 +528,7 @@ function applyStyle(
 // ---------- run properties ----------
 
 /** The inline nodes of the selection a run property applies to (markers have no text to format). */
-function runsIn(state: EditorState, type: MarkType) {
+export function runsIn(state: EditorState, type: MarkType) {
   const context = wordContext(state);
   const found: { node: Node; pos: number; parent: Node }[] = [];
   for (const { from, to } of state.selection.ranges)
@@ -475,7 +559,7 @@ function runFormat(
  * the mark of `name` for text that has `existing` and shows `inherited` without it, or null
  * for none.
  */
-function setRunMark(
+export function setRunMark(
   name: string,
   build: (existing: Mark | undefined, inherited: RunFormat, type: MarkType) => Mark | null,
 ): Command {

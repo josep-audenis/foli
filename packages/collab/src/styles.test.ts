@@ -1,7 +1,12 @@
 import {
+  applyStyle,
+  changeStyle,
   collab,
   createDocument,
   createEditor,
+  createStyle,
+  deleteStyle,
+  documentStyles,
   type Editor,
   type FoliDocument,
   type NodeJSON,
@@ -211,6 +216,105 @@ describe("one style changed by two people at once", () => {
     const document = settle();
     expect(styleIn(document, "P")?.basedOn).toBe("Q");
     expect(styleIn(document, "Q")?.basedOn).toBe("Normal");
+  });
+});
+
+describe("a style deleted on purpose", () => {
+  const type = (editor: Editor, at: number) => {
+    editor.select(at);
+    editor.commands.insertText("x");
+  };
+
+  it("stays deleted while the other types, in its text or elsewhere", () => {
+    for (const at of [2, 12])
+      eitherOrder(
+        (e) => e.run(deleteStyle("P")),
+        (e) => type(e, at),
+        (document) => {
+          expect(styleIn(document, "P")).toBeUndefined();
+          expect(JSON.stringify(document.content)).toContain("x");
+        },
+      );
+  });
+
+  it("stays deleted when the other puts text in it at that moment, and after more typing", () => {
+    eitherOrder(
+      (e) => e.run(deleteStyle("P")),
+      (e) => {
+        e.select(12);
+        e.run(applyStyle("P"));
+      },
+      (document) => expect(styleIn(document, "P")).toBeUndefined(),
+    );
+    const { a, b, settle } = session();
+    a.run(deleteStyle("P"));
+    settle();
+    type(b, 2);
+    type(a, 12);
+    expect(styleIn(settle(), "P")).toBeUndefined();
+  });
+
+  it("undo gives it back with its text, also after the other's edits, and redo deletes it", () => {
+    const { a, b, settle } = session();
+    const before = styleIn(settle(), "P");
+    a.run(deleteStyle("P"));
+    settle();
+    type(b, 2);
+    settle();
+    a.commands.undo();
+    expect(styleIn(settle(), "P")).toEqual(before);
+    a.commands.redo();
+    expect(styleIn(settle(), "P")).toBeUndefined();
+    a.commands.undo();
+    expect(styleIn(settle(), "P")).toEqual(before);
+  });
+
+  it("two styles made at once under one name are two styles with two names", () => {
+    const { a, b, settle } = session();
+    a.run(createStyle({ name: "Mine", type: "paragraph" }, { apply: true }));
+    b.run(createStyle({ name: "Mine", type: "paragraph" }, { apply: true }));
+    const document = settle();
+    const made = document.styles.filter((s) => /^Mine/.test(s.name ?? ""));
+    expect(new Set(made.map((s) => s.id)).size).toBe(2);
+    expect(new Set(made.map((s) => s.name)).size).toBe(2);
+    // One made after a delete is another style too.
+    a.run(deleteStyle(made[0]?.id as string));
+    settle();
+    b.run(createStyle({ name: "Mine", type: "paragraph" }));
+    expect(settle().styles.filter((s) => s.id === made[0]?.id)).toEqual([]);
+  });
+
+  it("whatever two people do with styles, they end with the same document, and it opens", () => {
+    // A fixed sequence of numbers: a failure comes back.
+    let seed = 7;
+    const random = (n: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % n;
+    };
+    for (let round = 0; round < 25; round++) {
+      const { a, b, settle } = session();
+      for (let n = 0; n < 20; n++) {
+        const e = random(2) ? a : b;
+        const own = documentStyles(e.state).filter((s) => s.inDocument);
+        const id = () => own[random(own.length)]?.id as string;
+        e.select(1 + random(e.state.doc.content.size - 2));
+        const acts = [
+          () => e.run(createStyle({ name: `S${random(4)}`, type: "linked" }, { apply: true })),
+          () => e.run(deleteStyle(id())),
+          () => e.run(deleteStyle(id())),
+          () => e.run(changeStyle(id(), { basedOn: id() })),
+          () => e.run(changeStyle(id(), { name: `S${random(4)}` })),
+          () => e.run(changeStyle(id(), { next: id(), quick: random(2) === 0 })),
+          () => e.run(applyStyle(id())),
+          () => e.commands.undo(),
+          () => e.commands.redo(),
+          () => type(e, e.state.selection.from),
+        ];
+        acts[random(acts.length)]?.();
+        if (random(4) === 0) settle();
+      }
+      settle();
+    }
   });
 });
 
