@@ -9,7 +9,7 @@ import {
   type Plugin,
   type ReviewView,
 } from "@folijs/core";
-import { editorCommand } from "@folijs/core/internal";
+import { editorCommand, wordContext } from "@folijs/core/internal";
 import {
   createContext,
   type ReactNode,
@@ -183,11 +183,25 @@ export function useEditorState<T>(
   // The last selected value, kept across renders so an equal one keeps its identity (an inline
   // selector is a new function every render: it runs again, the result stays the same object).
   const last = useRef<{ state: EditorState; selector: unknown; value: T } | null>(null);
-  const subscribe = useCallback((notify: () => void) => editor.subscribe(notify), [editor]);
+  // Told of something else than a new state (saved, the navigation pane there): it runs again.
+  const told = useRef(false);
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      // What changed between the render and this effect, too.
+      told.current = true;
+      return editor.subscribe(() => {
+        told.current = true;
+        notify();
+      });
+    },
+    [editor],
+  );
   const getSnapshot = () => {
     const state = editor.state;
     const previous = last.current;
-    if (previous?.state === state && previous.selector === selector) return previous.value;
+    if (!told.current && previous?.state === state && previous.selector === selector)
+      return previous.value;
+    told.current = false;
     const value = selector(state, editor);
     const kept = previous && isEqual(previous.value, value) ? previous.value : value;
     last.current = { state, selector, value: kept };
@@ -273,10 +287,19 @@ export type SaveResult = void | boolean | Promise<void | boolean>;
 
 /**
  * Runs the app's save (39.3) and marks the document saved as it was when saving began, unless
- * the save answered false; a save that throws or rejects marks nothing (the error goes on).
+ * the save answered false; a save that throws or rejects marks nothing (the error goes on). Nor
+ * does one that answers once another document is open, or after a save begun later has marked.
  * @internal
  */
 export async function saveWith(editor: Editor, save: (editor: Editor) => SaveResult) {
   const began = editor.state;
-  if ((await save(editor)) !== false) editor.markSaved(began);
+  const nth = ++saves;
+  if ((await save(editor)) === false) return;
+  if (wordContext(began)?.id !== wordContext(editor.state)?.id) return;
+  if (nth < (lastSaved.get(editor) ?? 0)) return;
+  lastSaved.set(editor, nth);
+  editor.markSaved(began);
 }
+let saves = 0;
+/** The latest begun of each editor's saves that marked it. */
+const lastSaved = new WeakMap<Editor, number>();

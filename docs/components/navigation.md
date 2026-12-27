@@ -35,7 +35,8 @@ page Ctrl+F stays the browser's. Without a `FoliNavigation` mounted, it is the b
 everywhere.
 
 The toolbar opens the same parts. `toolbarItems.navigate` is a Navigate menu (Find, Replace,
-Go to, Bookmarks, Outline), on the Home tab of `defaultToolbarTabs`.
+Go to, Bookmarks, Outline), on the Home tab of `defaultToolbarTabs`. `wordRibbonTabs` has them in
+Word's places: Home ▸ Find (Go to in its menu) and Replace, Insert ▸ Bookmark.
 `toolbarItems.navigationPane` turns the navigation pane on and off, in the View tab of
 `wordRibbonTabs`. Both do nothing without a `FoliNavigation` for the editor.
 

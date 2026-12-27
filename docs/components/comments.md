@@ -30,7 +30,10 @@ comment on a document without comments still opens the pane, with the new commen
 `author` is read once, on mount. It is the name new comments and replies get, and the name
 `onlyOwnComments` compares against. Without it every comment is by "Author".
 
-The pane is not shown in Focus mode (View ▸ Focus) and is not printed.
+The pane is not shown in Focus mode (View ▸ Focus) and is not printed. Review ▸ Show Comments
+(`toolbarItems.showComments`; core's `toggleCommentsPane`) puts it away and back, and a new comment
+brings it back. The Review tab of `wordRibbonTabs` also has Delete (with all comments in its menu),
+Previous, Next and Resolve for the thread at the caret.
 
 ### Props that reach the pane
 
@@ -274,7 +277,8 @@ and reviewed with the toolbar or with commands. A typical review:
 
 The toolbar items for this are `trackChanges`, `reviewView`, `previousChange`, `nextChange`,
 `acceptChange`, `rejectChange`, `acceptAll` and `rejectAll` in `toolbarItems`; the Review tab of
-`defaultToolbarTabs` and `wordRibbonTabs` has them. The same as commands:
+`defaultToolbarTabs` has them; in `wordRibbonTabs` Accept all and Reject all are in Accept's and
+Reject's menus. The same as commands:
 
 ```tsx
 import { acceptChangeAndNext, rejectChangeAndNext } from "@folijs/core";

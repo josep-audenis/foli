@@ -733,6 +733,92 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
   ],
 };
 
+/** Foli's own drawings, on the same grid (49). */
+const page: Shape = ["rect", { x: "4", y: "2", width: "16", height: "20", rx: "2" }];
+const box: Shape = ["rect", { x: "3", y: "3", width: "18", height: "18", rx: "1" }];
+const line = (d: string): Shape => ["path", { d }];
+/** Two lines of text in a cell: `x` where they start and end, `y` the first one's height. */
+const cell = (y: number, long: string, short: string): readonly Shape[] => [
+  box,
+  line(`M${long.replace("-", ` ${y}H`)}`),
+  line(`M${short.replace("-", ` ${y + 3.5}H`)}`),
+];
+const bubble = line("M20 14a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z");
+const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
+  save: [
+    line("M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"),
+    line("M8 4v5h7V4"),
+    line("M8 20v-6h8v6"),
+  ],
+  quickAccessMenu: [line("M7 6h10"), line("m8 12 4 4 4-4")],
+  paste: [
+    line("M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"),
+    ["rect", { x: "9", y: "2", width: "6", height: "4", rx: "1" }],
+    line("M9 11h6"),
+    line("M9 15h6"),
+  ],
+  cut: [
+    ["circle", { cx: "6", cy: "18", r: "3" }],
+    ["circle", { cx: "18", cy: "18", r: "3" }],
+    line("M8 15.8 17 3"),
+    line("M16 15.8 7 3"),
+  ],
+  copy: [
+    ["rect", { x: "8", y: "8", width: "13", height: "13", rx: "2" }],
+    line("M16 4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1"),
+  ],
+  find: [["circle", { cx: "10.5", cy: "10.5", r: "6.5" }], line("m20 20-4.6-4.6")],
+  replace: [line("M3 8h13"), line("m12 4 4 4-4 4"), line("M21 16H8"), line("m12 12-4 4 4 4")],
+  selectMenu: [line("M5 3l14 8-6 2-3 6z")],
+  bookmark: [line("M6 3v18"), line("M6 4h12l-4 4 4 4H6")],
+  header: [page, line("M8 6h8"), line("M4 10h16")],
+  footer: [page, line("M8 18h8"), line("M4 14h16")],
+  updateTable: [
+    line("M4 5h9"),
+    line("M4 10h6"),
+    line("M4 15h4"),
+    line("M20 13a4.5 4.5 0 1 1-1.5-2.6"),
+    line("M20 7v4h-4"),
+  ],
+  wordCount: [
+    line("M5 4 4 20"),
+    line("M12 4l-1 16"),
+    line("M2 9h12"),
+    line("M1.5 15h12"),
+    line("M18 7v10"),
+    line("M16 9l2-2"),
+  ],
+  deleteComment: [bubble, line("m9.5 7.5 5 5"), line("m14.5 7.5-5 5")],
+  previousComment: [bubble, line("M15 10H9"), line("m11.5 7.5-2.5 2.5 2.5 2.5")],
+  nextComment: [bubble, line("M9 10h6"), line("m12.5 7.5 2.5 2.5-2.5 2.5")],
+  resolveComment: [bubble, line("m9 10 2 2 4-4")],
+  showComments: [bubble, line("M8.5 8.500h7"), line("M8.5 11.500h5")],
+  compare: [
+    ["rect", { x: "2", y: "4", width: "8", height: "16", rx: "1" }],
+    ["rect", { x: "14", y: "4", width: "8", height: "16", rx: "1" }],
+    line("M5 9h2"),
+    line("M17 9h2"),
+    line("M17 13h2"),
+  ],
+  tableDelete: [box, line("M3 9h18"), line("M9 3v18"), line("m13 13 5 5"), line("m18 13-5 5")],
+  altText: [
+    ["rect", { x: "3", y: "3", width: "18", height: "11", rx: "1" }],
+    line("m6 11 4-4 3 3 2-2 3 3"),
+    line("M3 18h18"),
+    line("M3 21.500h10"),
+  ],
+  rotate: [line("M4 20h12L4 10z"), line("M10 6a8 8 0 0 1 9 9"), line("m22 12-3 3-3-3")],
+  cellTopLeft: cell(7, "6-15", "6-12"),
+  cellCenterLeft: cell(10.25, "6-15", "6-12"),
+  cellBottomLeft: cell(13.5, "6-15", "6-12"),
+  cellTopCenter: cell(7, "7.5-16.5", "9-15"),
+  cellCenter: cell(10.25, "7.5-16.5", "9-15"),
+  cellBottomCenter: cell(13.5, "7.5-16.5", "9-15"),
+  cellTopRight: cell(7, "9-18", "12-18"),
+  cellCenterRight: cell(10.25, "9-18", "12-18"),
+  cellBottomRight: cell(13.5, "9-18", "12-18"),
+};
+
 const icon = (shapes: readonly Shape[]): ReactElement =>
   createElement(
     "svg",
@@ -764,9 +850,11 @@ const ALIASES: Readonly<Record<string, string>> = {
   webLayout: "headerFooter",
   outlineView: "bulletList",
   focusMode: "cellMargins",
+  updateFigures: "updateTable",
 };
 
 export const toolbarIcons: Readonly<Record<string, ReactElement>> = Object.fromEntries([
   ...Object.entries(SHAPES).map(([key, shapes]) => [key, icon(shapes)]),
-  ...Object.entries(ALIASES).map(([key, of]) => [key, icon(SHAPES[of] ?? [])]),
+  ...Object.entries(DRAWN).map(([key, shapes]) => [key, icon(shapes)]),
+  ...Object.entries(ALIASES).map(([key, of]) => [key, icon(SHAPES[of] ?? DRAWN[of] ?? [])]),
 ]);

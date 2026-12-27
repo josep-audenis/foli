@@ -33,9 +33,17 @@ import { attempt } from "./attempt.js";
 import { chainCommands } from "./dialogs.js";
 import { listNumber, textHash } from "./ids.js";
 import { marksAt, TextSelection } from "./selection.js";
-import { type Command, type EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
+import {
+  type Command,
+  type EditorState,
+  isRemote,
+  Plugin,
+  PluginKey,
+  type Transaction,
+} from "./state.js";
 import { galleryStyle } from "./tablestyles.js";
 import {
+  CommentStep,
   isMarker,
   setEnvelopeValue,
   storyBody,
@@ -2244,18 +2252,20 @@ export const pasteFormat: Command = (state, dispatch) => {
 
 // ---------- formatting marks ----------
 
+const same = (_tr: Transaction, value: boolean) => value;
+
 /**
  * A switch of what shows, kept in the body's state (a story asks its body's): formatting marks,
  * the ruler. Nothing of it is in the document, and switching it is no undo step.
  */
-function viewSwitch(name: string) {
+function viewSwitch(name: string, next: (tr: Transaction, value: boolean) => boolean = same) {
   const key = new PluginKey<boolean>(name);
   const plugin = (): Plugin<boolean> =>
     new Plugin<boolean>({
       key,
       state: {
         init: () => false,
-        apply: (tr, value) => (tr.getMeta(key) as boolean | undefined) ?? value,
+        apply: (tr, value) => (tr.getMeta(key) as boolean | undefined) ?? next(tr, value),
       },
     });
   const shown = (state: EditorState): boolean =>
@@ -2296,6 +2306,27 @@ export const toggleRuler: Command = ruler.set(null);
 
 /** Shows (true) or hides the rulers (`rulerShown`). */
 export const setRulerShown = (on: boolean): Command => ruler.set(on);
+
+// A comment made here shows the pane again: it is written there.
+const noComments = viewSwitch(
+  "noCommentsPane",
+  (tr, value) =>
+    value &&
+    (isRemote(tr) ||
+      !tr.steps.some((s) => s instanceof CommentStep && s.comment !== null && s.previous === null)),
+);
+
+/** @internal Whether the comments pane is put away (built in; a story asks its body's). */
+export const commentsPanePlugin = noComments.plugin;
+
+/**
+ * Whether the app shows its comments pane: Word's Review ▸ Show Comments (`toggleCommentsPane`),
+ * on by default. The editor only keeps the switch; `FoliEditor` shows and hides `FoliComments`.
+ */
+export const commentsPaneShown = (state: EditorState): boolean => !noComments.shown(state);
+
+/** Word's Review ▸ Show Comments: the pane shows, or is put away (`commentsPaneShown`). */
+export const toggleCommentsPane: Command = noComments.set(null);
 
 const noGuides = viewSwitch("noAlignmentGuides");
 

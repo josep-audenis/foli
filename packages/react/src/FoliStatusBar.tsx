@@ -281,18 +281,38 @@ export function FoliStatusBar({
  * Word's Word Count dialog: pages, words, characters with and without spaces, paragraphs. A
  * popover, not modal: Escape (with the focus in it) or Close puts it away.
  */
-function WordCountDialog({
-  editor,
-  t,
-  onClose,
-}: {
+function WordCountDialog(props: WordCountProps) {
+  const id = useId();
+  return (
+    <div
+      role="dialog"
+      aria-labelledby={`${id}-title`}
+      className="foli-status-dialog"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        props.onClose();
+      }}
+    >
+      <h2 id={`${id}-title`}>{props.t("Word count")}</h2>
+      <WordCount {...props} />
+    </div>
+  );
+}
+
+interface WordCountProps {
   editor: Editor;
   t: (message: (typeof statusBarMessages)[number]) => string;
   onClose: () => void;
-}) {
+}
+
+/**
+ * What the Word Count dialog holds, here and in the ribbon's (Review ▸ Word Count).
+ * @internal
+ */
+export function WordCount({ editor, t, onClose }: WordCountProps) {
   const [notes, setNotes] = useState(false);
   const lang = useLang();
-  const id = useId();
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus(), []);
   const { state } = editor;
@@ -306,17 +326,7 @@ function WordCountDialog({
     ["Paragraphs", count.paragraphs],
   ];
   return (
-    <div
-      role="dialog"
-      aria-labelledby={`${id}-title`}
-      className="foli-status-dialog"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        onClose();
-      }}
-    >
-      <h2 id={`${id}-title`}>{t("Word count")}</h2>
+    <>
       <table>
         <caption>{t("Statistics")}</caption>
         <tbody>
@@ -337,6 +347,6 @@ function WordCountDialog({
       <button ref={close} type="button" onClick={onClose}>
         {t("Close")}
       </button>
-    </div>
+    </>
   );
 }

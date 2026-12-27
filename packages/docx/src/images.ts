@@ -6,8 +6,8 @@ import { DocxError, type DocxPackage } from "./package.js";
 /** URLs for the images of a package's pictures, for the view to show them. */
 export interface PackageImages {
   /**
-   * An object URL for the image of resource `key` when it is a part of the package (made once,
-   * then reused); undefined otherwise. Fits `EditorViewOptions.resource`.
+   * An object URL for the image of resource `key` when it is a part of the package, by its name and
+   * the `size` import recorded (made once, then reused); undefined otherwise. Fits `EditorViewOptions.resource`.
    */
   url(key: string, resource?: ResourceJSON): string | undefined;
   /** Frees every URL made (they stop working). */
@@ -47,7 +47,8 @@ export function packageImages(pkg: DocxPackage): PackageImages {
     url(key, resource) {
       const known = urls.get(key);
       if (known) return known;
-      const part = resource?.part ? pkg.part(`/${resource.part}`) : undefined;
+      // Not a part of the same name of another package's (a comparison keeps the original's).
+      const part = resource && ownPart(resource, pkg);
       if (!part) return undefined;
       let url: string;
       if (part.contentType === "image/svg+xml") {

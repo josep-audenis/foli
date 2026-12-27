@@ -1,5 +1,6 @@
 import {
   commentOnly as commentOnlyPlugin,
+  commentsPaneShown,
   type DocumentTarget,
   type Editor,
   type EditorDocument,
@@ -44,6 +45,7 @@ import { FoliNavigation } from "./FoliNavigation.js";
 import { FoliOutline } from "./FoliOutline.js";
 import { FoliRuler, type FoliRulerProps } from "./FoliRuler.js";
 import { FoliStatusBar, type FoliStatusBarProps } from "./FoliStatusBar.js";
+import { FoliTitleBar, type FoliTitleBarProps } from "./FoliTitleBar.js";
 import {
   FoliToolbar,
   type FoliToolbarProps,
@@ -119,6 +121,26 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
     | Omit<
         FoliToolbarProps,
         "editor" | "disabled" | "comments" | "upload" | "onClickCommand" | "items" | "tabs"
+      >
+    | undefined;
+  /**
+   * Word's title bar over the toolbar (`FoliTitleBar`, 49.7): quick access, the document's name,
+   * whether it is saved (the status bar then does not say it too) and places for the app's own
+   * buttons. Its Save is `onSaveRequest` unless it has an `onSave`, its Compare `toolbarProps`'
+   * unless it has a `compare`. Default false.
+   */
+  titleBar?:
+    | boolean
+    | Omit<
+        FoliTitleBarProps,
+        | "editor"
+        | "disabled"
+        | "commentOnly"
+        | "comments"
+        | "onlyOwnComments"
+        | "upload"
+        | "onClickCommand"
+        | "hidden"
       >
     | undefined;
   /**
@@ -209,6 +231,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     onChange,
     toolbar = true,
     toolbarProps,
+    titleBar = false,
     comments = "auto",
     onlyOwnComments,
     commentOnly = false,
@@ -268,6 +291,8 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     (state) => (wordContext(state)?.envelope.comments.length ?? 0) > 0,
     { editor },
   );
+  // Review ▸ Show Comments (49.5).
+  const commentsShown = useEditorState(commentsPaneShown, { editor });
   const onChangeRef = useRef(onChange);
   const canvasRef = useRef<FoliCanvasHandle>(null);
   const editorLayout = useEditorState(viewLayout, { editor });
@@ -375,6 +400,21 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
   return (
     <LocaleContext.Provider value={locale}>
       <FoliEditorProvider editor={editor}>
+        {titleBar && (
+          <FoliTitleBar
+            onSave={onSaveRequest}
+            compare={toolbarProps?.compare}
+            {...(titleBar === true ? {} : titleBar)}
+            editor={editor}
+            disabled={readOnly}
+            commentOnly={commentOnly}
+            comments={comments !== false}
+            onlyOwnComments={onlyOwnComments}
+            upload={canvas.upload}
+            hidden={focusing}
+            onClickCommand={() => canvasRef.current?.focus()}
+          />
+        )}
         {toolbar && (
           <FoliToolbar
             // In Focus not shown, but there: its dialogs and the requests it answers go on.
@@ -393,6 +433,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             disabled={readOnly}
             commentOnly={commentOnly}
             comments={comments !== false}
+            onlyOwnComments={onlyOwnComments}
             upload={canvas.upload}
             // Groups are arrays of items, tabs are objects; an empty array is no items (as in 1.0).
             items={toolbar === true || tabbed ? undefined : (toolbar as ToolbarGroups)}
@@ -485,7 +526,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             <FoliComments
               editor={editor}
               readOnly={readOnly}
-              hidden={comments === "auto" && !hasComments}
+              hidden={(comments === "auto" && !hasComments) || !commentsShown}
               onlyOwnComments={onlyOwnComments ?? commentOnly}
               mentions={mentions}
               onMention={onMention}
@@ -525,7 +566,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         )}
         {statusBar !== false && !focusing && (
           <FoliStatusBar
-            saved={saving}
+            saved={saving && !titleBar}
             {...(statusBar === true ? {} : statusBar)}
             editor={editor}
             zoom={zoom}

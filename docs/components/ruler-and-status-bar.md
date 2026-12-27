@@ -307,7 +307,7 @@ export function App() {
 ### The View tab's Zoom group
 
 `wordRibbonTabs` has a View tab with a Zoom group: 100%, One Page, Multiple Pages and Page
-Width, plus Full Screen in the Views group. `FoliEditor` wires them up when it has a zoom. In
+Width, plus Full Screen in the Immersive group. `FoliEditor` wires them up when it has a zoom. In
 your own layout, give `FoliToolbar` a `zoom` prop of type `ToolbarZoom`:
 
 ```tsx

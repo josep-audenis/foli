@@ -13,6 +13,7 @@ import { ReplaceStep, type Step } from "../transform/steps.js";
 import type { CommentJSON } from "../v3/document.js";
 import { closeHistory } from "./history.js";
 import { freshId } from "./ids.js";
+import { revealSelection } from "./review.js";
 import { AllSelection, Selection, TextSelection } from "./selection.js";
 import {
   type Command,
@@ -136,10 +137,24 @@ function rootOf(comments: readonly CommentJSON[], id: number): CommentJSON | und
   return root;
 }
 
+type Anchors = Map<number, { start?: number; end?: number; reference?: number }>;
+/** One scan per document: the comments pane and the ribbon both ask after every change. */
+const anchorsOfDoc = new WeakMap<Node, Anchors>();
+
 /** Where each comment's anchors are: start, end (after which the reference goes) and reference. */
 export function commentAnchors(
   doc: Node,
 ): Map<number, { start?: number; end?: number; reference?: number }> {
+  let anchors = anchorsOfDoc.get(doc);
+  if (!anchors) {
+    anchors = scanAnchors(doc);
+    anchorsOfDoc.set(doc, anchors);
+  }
+  // The caller's own map, to change as it likes.
+  return new Map([...anchors].map(([id, at]) => [id, { ...at }]));
+}
+
+function scanAnchors(doc: Node): Anchors {
   const anchors = new Map<number, { start?: number; end?: number; reference?: number }>();
   doc.descendants((node, pos) => {
     if (!ANCHORS.has(node.type.name)) return node.isBlock;
@@ -313,6 +328,80 @@ function thread(comments: readonly CommentJSON[], id: number): Set<number> {
   }
   return ids;
 }
+
+interface ThreadRange {
+  comment: CommentJSON;
+  from: number;
+  to: number;
+}
+
+/** The threads (their first comments) with their text's range, in the order of the text. */
+function threadRanges(state: EditorState): ThreadRange[] {
+  const comments = wordContext(state)?.envelope.comments ?? [];
+  if (!comments.length) return [];
+  const anchors = commentAnchors(state.doc);
+  return comments
+    .filter((c) => rootOf(comments, c.id) === c)
+    .flatMap((comment) => {
+      const at = anchors.get(comment.id);
+      const from = at?.start ?? at?.reference;
+      return from === undefined ? [] : [{ comment, from, to: at?.end ?? at?.reference ?? from }];
+    })
+    .sort((a, b) => a.from - b.from || a.comment.id - b.comment.id);
+}
+
+/**
+ * The thread whose text is selected (as `nextComment` leaves it), else the one at the caret or
+ * where the selection starts: its first comment's id (of several one in another, the shortest; of
+ * two on the same text, the open one), or null. What Word's Delete acts on.
+ */
+export function commentAt(state: EditorState): number | null {
+  const at = storyBody(state)?.state ?? state;
+  const { from, to } = at.selection;
+  const selected = (t: ThreadRange) => Number(t.from === from && t.to === to);
+  const [found] = threadRanges(at)
+    .filter((t) => t.from <= from && from <= t.to + 1)
+    .sort(
+      (a, b) =>
+        selected(b) - selected(a) ||
+        a.to - a.from - (b.to - b.from) ||
+        Number(!!a.comment.done) - Number(!!b.comment.done),
+    );
+  return found?.comment.id ?? null;
+}
+
+/** Selects the text of the next (previous) open thread, going on from the other end. */
+function goToComment(forward: boolean): Command {
+  const command: Command = (state, dispatch) => {
+    const body = storyBody(state);
+    if (body) return dispatch ? body.run(command) : body.can(command);
+    const open = threadRanges(state).filter((t) => !t.comment.done);
+    if (!forward) open.reverse();
+    const { from, to } = state.selection;
+    // The one selected now is not the next one, though it starts where the selection does; nor is
+    // another on the same text.
+    const here = open.map((t) => t.from === from && t.to === to).lastIndexOf(true);
+    const target =
+      here >= 0
+        ? open[(here + 1) % open.length]
+        : (open.find((t) => (forward ? t.from >= from : t.from < from)) ?? open[0]);
+    if (!target) return false;
+    dispatch?.(
+      state.tr
+        .setSelection(
+          TextSelection.between(state.doc.resolve(target.from), state.doc.resolve(target.to)),
+        )
+        .setMeta(revealSelection, true),
+    );
+    return true;
+  };
+  return command;
+}
+
+/** Word's Review ▸ Next: the next open comment's text selected, the first after the last. */
+export const nextComment: Command = goToComment(true);
+/** Word's Review ▸ Previous: the previous open comment's text, the last before the first. */
+export const previousComment: Command = goToComment(false);
 
 /** Removes the comments `ids` and their anchors. */
 function removeComments(tr: Transaction, comments: readonly CommentJSON[], ids: Set<number>): void {

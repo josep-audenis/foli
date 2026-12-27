@@ -2345,6 +2345,7 @@ export class EditorView {
     focus: () => view.focus(),
     rulerGeometry: () => view.rulerGeometry(),
     print: () => view.print(),
+    paste: (data, plain) => (view.mount?.view ?? view).pasteData(data, plain),
   }))(this);
 
   /** Read Mode's flow, the width of a screen of its columns and its direction (1, or -1 RTL). */
@@ -7512,7 +7513,12 @@ export class EditorView {
     // The browser owns the DOM during a composition; a model change now would be overwritten.
     if (this.composing) return;
     this.syncSelection();
-    const data = event.clipboardData;
+    this.pasteData(event.clipboardData, plain);
+  };
+
+  /** A paste event's data where the selection is (`StoryView.paste`); `plain`: its text only. */
+  private pasteData(data: DataTransfer, plain = false): void {
+    if (this.composing || !this.editable) return;
     // An image alone (a screenshot, an image copied from a page): a picture.
     const files = plain ? [] : this.imageFiles(data);
     if (files.length && !data.getData(FOLI_MIME) && !data.getData("text/plain").trim()) {
@@ -7523,7 +7529,7 @@ export class EditorView {
       plain ? { getData: (type) => (type === "text/plain" ? data.getData(type) : "") } : data,
       !plain,
     );
-  };
+  }
 
   /**
    * Replaces the selection with clipboard content (Foli JSON, else HTML, else plain text). The

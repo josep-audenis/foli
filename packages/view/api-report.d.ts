@@ -1166,6 +1166,8 @@ export declare class EditorView {
     private dropText;
     private onCut;
     private onPaste;
+    /** A paste event's data where the selection is (`StoryView.paste`); `plain`: its text only. */
+    private pasteData;
     /**
      * Replaces the selection with clipboard content (Foli JSON, else HTML, else plain text). The
      * paste starts a new undo step (typing right after it joins that step). Closed content (whole
