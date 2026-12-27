@@ -93,6 +93,7 @@ import {
 import type { TabStop } from "./wordformat.js";
 import {
   alignmentGuidesPlugin,
+  commentsPanePlugin,
   formatPainterPlugin,
   formattingMarksPlugin,
   type ListKind,
@@ -303,6 +304,13 @@ export interface StoryView {
    * has none.
    */
   print?(): void;
+  /**
+   * Pastes `data` where the selection is, in the open story or the body, as a paste event would
+   * (49.3: the Clipboard API's, a ribbon's Paste); `plain`: its text only, as Ctrl+Shift+V.
+   * Nothing in a read-only document or during a composition. Optional: a view made before Phase
+   * 49 has none.
+   */
+  paste?(data: DataTransfer, plain?: boolean): void;
 }
 
 /** The built-in commands on `editor.commands`. */
@@ -671,7 +679,10 @@ function makeEditor(parts: EditorParts): Editor {
       return parts.views.navigation;
     },
     set navigation(handler) {
+      if (parts.views.navigation === handler) return;
       parts.views.navigation = handler;
+      // The buttons that ask it (Find) are on or off now.
+      parts.storyChanged();
     },
   };
   commandFactories.set(self, () => current().factories);
@@ -771,6 +782,7 @@ export function createEditor({
     formattingMarksPlugin(),
     rulerPlugin(),
     alignmentGuidesPlugin(),
+    commentsPanePlugin(),
     viewLayoutPlugin(),
     focusModePlugin(),
     sideBySidePlugin(),
@@ -848,6 +860,7 @@ export function createEditor({
         formattingMarksPlugin(),
         rulerPlugin(),
         alignmentGuidesPlugin(),
+        commentsPanePlugin(),
         viewLayoutPlugin(),
         focusModePlugin(),
         sideBySidePlugin(),

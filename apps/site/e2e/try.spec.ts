@@ -1,4 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { FoliDocument } from "@folijs/core";
+import { exportDocx } from "@folijs/docx";
 import { expect, type Page, test } from "@playwright/test";
 
 // The try page (29.11): Word's look, light by default with a theme switch, the status bar, the
@@ -245,7 +247,7 @@ test("the page's left edge is reached at every width, comments shown or not (48.
 // Phase 39.4: the try page keeps its documents in this browser (IndexedDB), with a version at each
 // save; 39.3's saved state in the status bar.
 const page1 = (page: Page) => page.getByRole("textbox", { name: "Document" });
-const savedState = (page: Page) => page.locator(".foli-status-saved");
+const savedState = (page: Page) => page.locator(".foli-title-saved");
 
 /** Types `text` at the document's start. */
 async function typeAtStart(page: Page, text: string) {
@@ -282,7 +284,7 @@ test("a closed and reopened try page has the document as it was (39.4)", async (
   const again = await context.newPage();
   await open(again);
   await expect(page1(again)).toContainText("Kept here", { timeout: 20_000 });
-  await expect(again.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
+  await expect(again.locator(".foli-title-name")).toHaveText("services-agreement-redlined.docx");
 });
 
 test("Ctrl+S saves, keeps a version; a version shows read-only and comes back (39.3, 39.4)", async ({
@@ -347,9 +349,133 @@ test("the files opened here are listed, the latest first, and open again (39.4)"
   await open(page);
   await page.getByRole("button", { name: "File", exact: true }).click();
   await page.getByRole("dialog", { name: "File" }).getByRole("button", { name: "New" }).click();
-  await expect(page.locator(".try-file")).toHaveText("New document");
+  await expect(page.locator(".foli-title-name")).toHaveText("New document");
   const recent = page.getByLabel("Recent");
   await expect(recent.locator("option")).toHaveCount(2);
   await recent.selectOption({ index: 1 });
-  await expect(page.locator(".try-file")).toHaveText("services-agreement-redlined.docx");
+  await expect(page.locator(".foli-title-name")).toHaveText("services-agreement-redlined.docx");
+});
+
+// Phase 49.7: the title bar in place of the page's own row.
+test("the title bar: undo from it, a choice kept in this browser, axe-clean at 360 px", async ({
+  page,
+}) => {
+  test.slow();
+  await open(page);
+  const bar = page.getByRole("group", { name: "Title bar" });
+  const quick = bar.getByRole("toolbar", { name: "Quick access" });
+  await expect(savedState(page)).toHaveText("Saved");
+  await typeAtStart(page, "Quick ");
+  await expect(savedState(page)).toHaveText("Unsaved changes");
+  await quick.getByRole("button", { name: "Undo" }).click();
+  await expect(page1(page)).not.toContainText("Quick ");
+  await quick.getByRole("button", { name: "Customize quick access" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Track changes" }).click();
+  await expect(quick.getByRole("button", { name: "Track changes" })).toBeVisible();
+  await page.reload();
+  await expect(quick.getByRole("button", { name: "Track changes" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await quick.getByRole("button", { name: "Save" }).click();
+  await download;
+  await expect(savedState(page)).toHaveText("Saved");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(bar.getByRole("button", { name: "Open .docx" })).toBeVisible();
+  await axe(page);
+});
+
+// Phase 49.5: Review ▸ Compare with a file of this computer.
+test("Compare shows what changed since a chosen file, as tracked changes, in a file of its own", async ({
+  page,
+}) => {
+  await open(page);
+  await typeAtStart(page, "Added ");
+  await page.getByRole("tab", { name: "Review" }).click();
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Compare" });
+  const chosen = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choose a document…" }).click();
+  await (await chosen).setFiles("corpus/word/02-services-agreement-redlined.docx");
+  await expect(dialog).toContainText("02-services-agreement-redlined.docx");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.locator(".foli-title-name")).toHaveText(
+    "Compared services-agreement-redlined.docx",
+  );
+  await expect(page1(page).locator("ins", { hasText: "Added" })).toBeVisible();
+  // The document as it was is under Recent.
+  await expect(page.getByLabel("Recent").locator("option")).toHaveCount(2);
+});
+
+test("Compare shows each file's own picture where both have one of the same part name", async ({
+  page,
+}) => {
+  await open(page);
+  // Two files with a picture in word/media/foli-image1.png: 30 px wide, and 60.
+  const files: { name: string; mimeType: string; buffer: Buffer }[] = [];
+  for (const [name, width] of [
+    ["signature", 30],
+    ["logo", 60],
+  ] as const) {
+    const data = await page.evaluate((size) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = 20;
+      canvas.getContext("2d")?.fillRect(0, 0, size, 10);
+      return canvas.toDataURL("image/png");
+    }, width);
+    const document: FoliDocument = {
+      schemaVersion: 5,
+      section: {},
+      defaults: {},
+      styles: [{ id: "Normal", type: "paragraph", name: "Normal", isDefault: true }],
+      numbering: { abstracts: [], instances: [] },
+      comments: [],
+      resources: { image: { contentType: "image/png", data } },
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Signed" }] },
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "picture",
+                attrs: { resource: "image", width: width * 9525, height: 190500, alt: name },
+              },
+            ],
+          },
+        ],
+      },
+    };
+    files.push({
+      name: `${name}.docx`,
+      mimeType: "",
+      buffer: Buffer.from(await exportDocx(document)),
+    });
+  }
+  const [signature, logo] = files as [(typeof files)[0], (typeof files)[0]];
+  /** The pictures drawn, by alt text: how many pixels wide each image is. */
+  const pictures = () =>
+    page1(page)
+      .locator("img[data-foli-picture]")
+      .evaluateAll((all) =>
+        (all as HTMLImageElement[]).map((img) => `${img.alt} ${img.naturalWidth}`).sort(),
+      );
+  for (const [mine, other, role] of [
+    [logo, signature, "The original"],
+    [signature, logo, "The revised one"],
+  ] as const) {
+    await page.locator('input[type="file"]').setInputFiles(mine);
+    await expect(page.locator(".foli-title-name")).toHaveText(mine.name);
+    await page.getByRole("tab", { name: "Review" }).click();
+    await page.getByRole("button", { name: "Compare", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Compare" });
+    const chosen = page.waitForEvent("filechooser");
+    await dialog.getByRole("button", { name: "Choose a document…" }).click();
+    await (await chosen).setFiles(other);
+    await expect(dialog).toContainText(other.name);
+    await dialog.getByRole("radio", { name: role }).check();
+    await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+    await expect(page.locator(".foli-title-name")).toHaveText("Compared logo.docx");
+    await expect.poll(pictures).toEqual(["logo 60", "signature 30"]);
+  }
 });

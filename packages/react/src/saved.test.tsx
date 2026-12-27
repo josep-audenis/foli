@@ -2,6 +2,7 @@
 import { createEditor, type Editor, insertText, openDialog } from "@folijs/core";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { saveWith } from "./editor.js";
 import { FoliBackstage, FoliEditor, type FoliEditorHandle, FoliToolbar } from "./index.js";
 
 afterEach(cleanup);
@@ -107,5 +108,40 @@ describe("saved state (39.3)", () => {
     // Another document closes it, as before.
     act(() => editor.setDocument(editor.getDocument()));
     expect(screen.queryByRole("dialog", { name: "Paragraph" })).toBeNull();
+  });
+});
+
+describe("a save that answers late (49.7)", () => {
+  const make = () => {
+    const answers: (() => void)[] = [];
+    const editor = createEditor({});
+    const save = () => saveWith(editor, () => new Promise<void>((done) => answers.push(done)));
+    const type = () => editor.run(insertText("a"));
+    return { answers, editor, save, type };
+  };
+
+  it("does not mark another document opened meanwhile", async () => {
+    const { answers, editor, save, type } = make();
+    type();
+    const saving = save();
+    editor.setDocument(createEditor({}).getDocument());
+    expect(editor.dirty).toBe(false);
+    answers[0]?.();
+    await saving;
+    expect(editor.dirty).toBe(false);
+  });
+
+  it("does not undo the mark of a newer save", async () => {
+    const { answers, editor, save, type } = make();
+    type();
+    const first = save();
+    type();
+    const second = save();
+    answers[1]?.();
+    await second;
+    expect(editor.dirty).toBe(false);
+    answers[0]?.();
+    await first;
+    expect(editor.dirty).toBe(false);
   });
 });

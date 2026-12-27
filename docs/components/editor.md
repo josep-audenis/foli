@@ -185,7 +185,9 @@ export function App() {
 - Return nothing, `true`, or a promise of them: the document is marked saved.
 - Return `false`, or reject: nothing is marked. A rejection is not caught for you.
 - Edits made while the save runs stay unsaved: the mark is for the state at the key press.
-- With `statusBar`, the status bar shows "Saved" or "Unsaved changes" (`editor.dirty`).
+- With `statusBar`, the status bar shows "Saved" or "Unsaved changes" (`editor.dirty`). With
+  `titleBar`, the title bar shows it, and has a Save button that asks the same
+  ([Title bar](toolbar.md#title-bar)).
 
 `onSaveRequest` does not save by itself on a timer. Combine it with `onChange` if you want both.
 Saving to `.docx` instead of JSON is `exportDocx(editor.getDocument(), pkg)` from
@@ -287,6 +289,7 @@ the document has comments, and the Layout Options button on a selected picture:
 | --------------- | -------- | --------------------------------------------------------------------- | ----------------------------------------------- |
 | `toolbar`       | `true`   | Word's toolbar above the pages                                        | [Toolbar](toolbar.md)                           |
 | `comments`      | `"auto"` | The comments pane: `"auto"` while there are comments, `true`, `false` | [Comments](comments.md)                         |
+| `titleBar`      | `false`  | Quick access, the document's name, whether it is saved, your buttons  | [Toolbar](toolbar.md#title-bar)                 |
 | `statusBar`     | `false`  | Page, word count, language, tracking and zoom under the pages         | [Ruler and status bar](ruler-and-status-bar.md) |
 | `ruler`         | not set  | The rulers, while the View tab's Ruler is on                          | [Ruler and status bar](ruler-and-status-bar.md) |
 | `contextMenu`   | `false`  | Word's right-click menu on the document                               | [Menus](menus.md)                               |

@@ -37,6 +37,8 @@ test("shows Word's tabs in captioned groups, without axe violations", async ({ p
     "References",
     "Review",
     "View",
+    // The playground's: Foli's recipe for the Developer tab (49.4).
+    "Developer",
     "Help",
   ]);
   await expect(toolbar(page).getByRole("group", { name: "Font" })).toBeVisible();
@@ -188,8 +190,8 @@ test("KeyTips: Alt, a tab's letter, an item's letter", async ({ page }) => {
   await editor(page).click();
   const text = await editor(page).innerText();
   await page.keyboard.press("Alt");
-  // File's (37.3) and the eight tabs' (Help's, 39.2).
-  await expect(page.locator(".foli-keytip")).toHaveCount(9);
+  // File's (37.3) and the nine tabs' (Help's, 39.2; Developer's, 49.4).
+  await expect(page.locator(".foli-keytip")).toHaveCount(10);
   await page.keyboard.press("n");
   await expect(tab(page, "Insert")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".foli-keytip").first()).toBeVisible();

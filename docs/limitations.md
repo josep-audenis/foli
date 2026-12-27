@@ -196,19 +196,25 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   measured again. A tab that comes with the
   selection (`visible`) is not selected for the user, as Word's is not.
   People cannot change the toolbar themselves: an app does it over `items` or `tabs`.
-- The Word ribbon (`wordRibbonTabs`, 1.9) has no File tab or backstage (open, save and print
-  are the app's), no Quick Access Toolbar, and only the tabs Foli has commands for (no Design,
-  Mailings or Draw). Its buttons show text, not Word's icons; a large one wraps its text, so
-  drawn small it would be wider and stays large while groups go under More (Word's further
-  steps, icon only and a group as one button, are not built). Launchers exist only where Foli
-  has a dialog (Page setup, Note options): no Font or Paragraph dialog yet. Picture Format is the
-  picture dialog and a quarter turn. KeyTips are one letter or digit each (35 per tab at most: A to Z, 1 to 9);
-  they show on Alt released alone with the focus in the ribbon or an editable element, not
-  checked with NVDA or JAWS. Ctrl+F1 may be the system's on macOS (the collapse button works
+- The Word ribbon (`wordRibbonTabs`) has the commands Foli has, in Word's places (Phase 49); Word's
+  others have no button (Mailings and Draw no tab). The map in [roadmap.md](roadmap.md) says which
+  phase brings which. Home keeps Undo and Redo, which Word shows in the title bar; Previous and
+  Next go round the document's open comments; Resolve is a button, not only in the comment; Alt Text
+  is for pictures, not shapes; Shape Format has no Text group.
+- KeyTips are letters and digits, up to three each. They show on Alt released alone with the focus
+  in the ribbon or an editable element, not checked with NVDA or JAWS; the title bar's quick access
+  has none (Word's Alt+1, 2…). Ctrl+F1 may be the system's on macOS (the collapse button works
   there).
-- The toolbar's strings are English unless an app gives `messages`; `FoliNavigation`,
-  `FoliComments` and the canvas's own strings cannot be translated yet. One English text is one
-  message wherever it is shown.
+- Paste from the ribbon, quick access or the right-click menu reads the clipboard through the
+  Clipboard API: HTML, plain text and pictures, not Word's RTF, so pictures copied in Word with
+  text come with Ctrl+V only. Firefox and Safari ask the person each time; checked with a stand-in
+  for the clipboard in those two, the real one in Chromium.
+- What is pasted from there goes where it was asked: with another document opened, or the header, footer
+  or note opened or closed, while the browser asks, nothing is pasted.
+- Quick access holds buttons and menus; the app keeps the choice. Its order is the order they were
+  chosen in; there is no list of undo steps.
+- One English text is one message wherever the toolbar shows it: a language that would say it in
+  two ways has to choose one.
 - Toolbar items of an app are buttons, menus of `ToolbarAction`s, boxes, color menus, buttons
   opening the app's dialog and the app's own controls. An app's dialog does not close when the
   document or the selection changes (the built-in ones do), and the toolbar takes
@@ -1145,11 +1151,9 @@ Details in the [package README](../packages/docx/README.md).
   language for some, as « » in French with its option on). A quote typed through a dead key
   (US-International's `'` then a space) comes as a composition, which AutoFormat leaves alone:
   it stays straight (Word curls it).
-- The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
-  that ignores a synthetic paste event's data pastes nothing (not seen; not checked in WebKit).
-  Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell
+- Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell
   where the browser saw a misspelling. In read-only and comment-only documents an app's own
-  entries are hidden with the editing ones.
+  entries of the right-click menu are hidden with the editing ones.
 - The mini toolbar is for the pointer, as Word's: the keyboard does not reach it (the ribbon
   has the same commands). It shows after a drag that ends in the editor's body, not outside it.
 - The Styles gallery draws Word's built-in headings the document does not have yet in the
@@ -1396,8 +1400,13 @@ Details in the [package README](../packages/docx/README.md).
   dirty.
 - The try page keeps documents in the browser only (IndexedDB), ten files and twenty versions
   each. Its Compare with current makes the comparison the document (the document as it was kept
-  as a version), as Word opens a new one; there is no ribbon Compare (Word's asks for two
-  files) and no side-by-side panes of the original and revised.
+  as a version), as Word opens a new one. Review ▸ Compare (49.5) compares the open document with one
+  file (Word asks for two) and opens the result as a file of its own; there are no side-by-side
+  panes of the original and revised. The result has the revised document's package: a picture that only
+  the original's package has is a gray box, unless the app gives both documents with their images in
+  them (`embedImages`), as the try page does up to its budget (3 MB an image, 10 MB a document). A
+  picture replaced by another under the same part name, with the same size on the page, alt text and
+  other properties, is not marked as a change: the revised one shows.
 - Compare (`compareDocuments`, 42.13) compares the body only: the result's headers, footers,
   notes, comments, styles, numbering and section setups are the revised document's, unmarked.
   Word's options are fixed at its defaults (word level, formatting on); moves are a deletion

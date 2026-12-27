@@ -176,7 +176,7 @@ describe("Home ▸ Borders and Shading (32.4)", () => {
     expect(attrs(editor).borders).toEqual({
       bottom: { style: "single", size: 4, space: 1, color: "auto" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^Shading/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Shading, more options" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Accent 1" }));
     expect(attrs(editor).shading).toMatchObject({ pattern: "clear", color: "auto" });
   });

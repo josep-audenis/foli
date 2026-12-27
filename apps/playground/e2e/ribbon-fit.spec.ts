@@ -153,7 +153,9 @@ for (const locale of ["", "de"]) {
       });
     await page.keyboard.press("Alt");
     const tab = page.getByRole("tab", { name: t("Table Design") });
-    await page.keyboard.press(((await tipOf(tab)) ?? "?").toLowerCase());
+    // Of two letters (Word's JT): one after the other.
+    for (const letter of ((await tipOf(tab)) ?? "?").toLowerCase())
+      await page.keyboard.press(letter);
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(button).toBeVisible();
     // The group's button has a letter of its own, none of the tab's others.

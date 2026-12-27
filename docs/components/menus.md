@@ -86,7 +86,8 @@ The context menu is a WAI-ARIA menu at the pointer (`.foli-menu.foli-context-men
 are `defaultContextMenuItems`:
 
 - Cut, Copy and Paste. Cut and Copy need a selection. Paste goes through the Clipboard API, so
-  the browser may ask the user first.
+  the browser may ask the user first. When it refuses any of them, the toolbar's dialog says which
+  keys do it.
 - Font… and Paragraph…: the toolbar's dialogs.
 - Link…: the toolbar's link dialog. New comment.
 - In a table: insert a row above or below, a column left or right, delete rows, columns or the

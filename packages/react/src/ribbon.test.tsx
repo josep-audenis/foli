@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { createEditor, type FoliDocument, fieldCodesShown, insertTable } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   defaultToolbarTabs,
+  developerTab,
   FoliToolbar,
   selectionInTable,
+  type ToolbarGroup,
+  type ToolbarItem,
   toolbarIcons,
   toolbarItems,
   wordRibbonTabs,
@@ -53,23 +56,105 @@ describe("wordRibbonTabs", () => {
       "items" in g
         ? [...g.items, ...(g.launcher ? [g.launcher] : [])].map((i) => i.key)
         : g.map((i) => i.key);
-    const all = new Set(groups.flatMap(keysOf));
-    // The Styles gallery stands for the style box there, as in Word; Layout's Breaks, Margins…
-    // and Page setup for the Section menu; Layout Options is the button beside a selected object;
-    // the Table Styles gallery stands for the table style box.
-    for (const item of Object.values(toolbarItems))
-      expect(
-        all.has(item.key) ||
-          item.key === "style" ||
-          item.key === "tableStyle" ||
-          item.key === "section" ||
-          item.key === "layoutOptions",
-        item.key,
-      ).toBe(true);
     // An item twice in one tab would share a key.
     for (const tab of wordRibbonTabs) {
       const keys = tab.items.flatMap(keysOf);
       expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it("keeps every command the ribbon had before Phase 49, as a button or in a menu", () => {
+    const before =
+      "undo redo formatPainter font size growFont shrinkFont changeCase clearFormatting bold italic " +
+      "underline underlineStyle strike subscript superscript textColor highlight fontSettings " +
+      "bulletList orderedList outdent indent formattingMarks align-start align-center align-end " +
+      "align-justify lineSpacing shading borders paragraphSettings styleGallery navigate coverPage " +
+      "blankPage pageBreak horizontalRule table picture shapes link crossReference headerFooter " +
+      "pageNumber date textBox controls controlProperties fields dateTime equation symbol watermark " +
+      "pageColor pageBorders margins orientation pageSize columns breaks lineNumbers hyphenation " +
+      "pageSetup indentLeft indentRight spaceBefore spaceAfter position wrapText tableOfContents " +
+      "updateFields footnote endnote goToNote notes noteOptions caption tableOfFigures spelling " +
+      "language newComment trackChanges reviewView acceptChange rejectChange acceptAll rejectAll " +
+      "previousChange nextChange readMode printLayout webLayout outlineView focusMode fullScreen " +
+      "ruler navigationPane fieldCodes zoom100 onePage multiplePages pageWidth keyboardShortcuts " +
+      "styleHeaderRow firstColumn totalRow lastColumn bandedRows bandedColumns tableStyleGallery " +
+      "cellShading tablePen cellBorders borderPainter tableProperties deleteRows deleteColumns " +
+      "deleteTable rowAbove rowBelow columnLeft columnRight mergeCells splitCell autoFit columnWidth " +
+      "distributeRows distributeColumns textDirection cellMargins headerRow bringForward " +
+      "sendBackward alignObject rotateLeft rotateRight crop objectHeight objectWidth objectSize " +
+      "shapeStyles shapeFill shapeGradient shapeOutline outlineWeight outlineDashes outlineArrows " +
+      "shapeEffects editChartData";
+    const editor = createEditor({ document: word });
+    const entries = (item: ToolbarItem) => {
+      const actions = item.actions ?? item.menu?.actions ?? [];
+      return (typeof actions === "function" ? actions(editor) : actions).map((a) => a.key);
+    };
+    const items = [...wordRibbonTabs, developerTab].flatMap((tab) =>
+      tab.items.flatMap((g) =>
+        "items" in g ? [...g.items, ...(g.launcher ? [g.launcher] : [])] : g,
+      ),
+    );
+    const now = new Set(items.flatMap((item) => [item.key, ...entries(item)]));
+    // What a menu's entries, or an entry of another name, stand for.
+    const moved: Record<string, readonly string[]> = {
+      horizontalRule: ["borderLine"],
+      updateFields: ["updateAll"],
+      rotateLeft: ["turnLeft"],
+      rotateRight: ["turnRight"],
+      underlineStyle: entries(toolbarItems.underlineStyle),
+      headerFooter: entries(toolbarItems.headerFooter),
+      // Bookmarks… and Outline are Insert ▸ Bookmark and View ▸ Navigation pane.
+      navigate: ["find", "replace", "goTo", "bookmark", "navigationPane"],
+    };
+    for (const key of before.split(" "))
+      for (const command of moved[key] ?? [key])
+        expect(now, `${key}: ${command}`).toContain(command);
+    // And every built-in item there is, but the ones another stands for: the Styles galleries for
+    // the style boxes, Layout's menus for the Section menu, the button beside an object for its
+    // Layout Options.
+    const other = new Set(["style", "tableStyle", "section", "layoutOptions"]);
+    for (const { key } of Object.values(toolbarItems))
+      if (!other.has(key))
+        for (const command of moved[key] ?? [key]) expect(now, key).toContain(command);
+  });
+
+  it("puts everyday commands in Word's tab and group", () => {
+    const place = (tab: string, group: string) => {
+      const found = wordRibbonTabs
+        .find((t) => t.label === tab)
+        ?.items.find((g) => "label" in g && g.label === group) as ToolbarGroup | undefined;
+      return found?.items.map((item) => item.key).join(" ");
+    };
+    expect(place("Home", "Clipboard")).toBe("paste cut copy formatPainter");
+    expect(place("Home", "Editing")).toBe("find replace selectMenu");
+    expect(place("Insert", "Links")).toBe("link bookmark crossReference");
+    expect(place("Insert", "Header & Footer")).toBe("header footer pageNumber");
+    expect(place("References", "Captions")).toBe(
+      "caption tableOfFigures updateFigures crossReference",
+    );
+    expect(place("Review", "Tracking")).toBe(
+      "trackChanges acceptChange rejectChange previousChange nextChange",
+    );
+    expect(place("Table Layout", "Rows & Columns")).toBe(
+      "tableDelete rowAbove rowBelow columnLeft columnRight",
+    );
+    const arrange = "position wrapText bringForward sendBackward alignObject rotate";
+    for (const tab of ["Layout", "Picture Format", "Shape Format", "Format"])
+      expect(place(tab, "Arrange"), tab).toBe(arrange);
+  });
+
+  it("has one KeyTip for each item, none the start of another", () => {
+    for (const tab of [...wordRibbonTabs, developerTab]) {
+      const tips = tab.items.flatMap((g) =>
+        "items" in g
+          ? [...g.items, ...(g.launcher ? [g.launcher] : [])].flatMap((i) => i.keyTip ?? [])
+          : [],
+      );
+      for (const tip of tips)
+        expect(
+          tips.filter((other) => other.startsWith(tip)),
+          `${tab.key} ${tip}`,
+        ).toEqual([tip]);
     }
   });
 
@@ -110,7 +195,9 @@ describe("wordRibbonTabs", () => {
       within(panel).getByRole("button", { name }).getAttribute("aria-disabled");
     expect(off("Merge cells")).toBe("true");
     expect(off("Split cell")).toBe("true");
-    expect(off("Delete rows")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Delete" }), { detail: 1 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete rows" }), { detail: 1 });
+    expect(table()?.content).toHaveLength(2);
   });
 
   it("enables an entry's button as its menu would: no note where none can go", () => {
@@ -128,11 +215,17 @@ describe("wordRibbonTabs", () => {
 
   it("runs a menu's entry from its own button: a footnote, the field codes", () => {
     const editor = createEditor({ document: word });
-    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} defaultTab="references" />);
+    render(
+      <FoliToolbar
+        editor={editor}
+        tabs={[...wordRibbonTabs, developerTab]}
+        defaultTab="references"
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Footnote" }), { detail: 1 });
     const text = JSON.stringify(editor.getDocument());
     expect(text).toContain("noteReference");
-    fireEvent.click(screen.getByRole("tab", { name: "View" }), { detail: 1 });
+    fireEvent.click(screen.getByRole("tab", { name: "Developer" }), { detail: 1 });
     const codes = screen.getByRole("button", { name: "Field codes" });
     expect(codes.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(codes, { detail: 1 });
@@ -375,9 +468,9 @@ describe("wordRibbonTabs", () => {
     alt();
     fireEvent.keyDown(document.body, { key: "n" });
     expect(screen.getByRole("tab", { name: "Insert" }).getAttribute("aria-selected")).toBe("true");
-    // Page break is Insert's first item: P is its first letter, free in this tab.
+    // Word's letter for Page break (Alt N B).
     const before = JSON.stringify(editor.getDocument()).split('"pageBreak"').length;
-    fireEvent.keyDown(document.body, { key: "p" });
+    fireEvent.keyDown(document.body, { key: "b" });
     expect(JSON.stringify(editor.getDocument()).split('"pageBreak"').length).toBe(before + 1);
     // The letters are gone after the press; Escape with none shown does nothing.
     expect(tips()).toEqual([]);
@@ -385,6 +478,12 @@ describe("wordRibbonTabs", () => {
     fireEvent.keyDown(document.body, { key: "Escape" });
     fireEvent.keyDown(document.body, { key: "h" });
     expect(screen.getByRole("tab", { name: "Insert" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("gives Web Layout the map's L1, not its item's own L", () => {
+    const view = wordRibbonTabs.find((tab) => tab.key === "view");
+    const items = view?.items.flatMap((g) => ("items" in g ? g.items : g)) ?? [];
+    expect(items.find((item) => item.key === "webLayout")?.keyTip).toBe("L1");
   });
 
   it("leaves Alt alone with keyTips={false}", () => {
@@ -632,5 +731,95 @@ describe("wordRibbonTabs", () => {
       const { container } = render(<FoliToolbar editor={editor} tabs={tabs} overflow="menu" />);
       expect(container.querySelectorAll(".foli-toolbar-large")).toHaveLength(3);
     });
+  });
+});
+
+describe("a toolbar too narrow, its groups with turns (49.8)", () => {
+  afterEach(cleanup);
+  // jsdom lays nothing out: 60 px a large button, 30 a small one, 40 a group as one button.
+  const widthOf = (bar: Element) =>
+    [...bar.querySelectorAll(".foli-toolbar-button")].reduce(
+      (sum, b) =>
+        sum +
+        (b.closest(".foli-toolbar-collapsed-panel") || b.classList.contains("foli-toolbar-more")
+          ? 0
+          : b.classList.contains("foli-toolbar-collapse")
+            ? 40
+            : b.classList.contains("foli-toolbar-large")
+              ? 60
+              : 30),
+      0,
+    );
+  const drawn = (room: number, groups: readonly ToolbarGroup[], width = widthOf) => {
+    for (const [name, get] of [
+      ["scrollWidth", (e: Element) => width(e)],
+      ["clientWidth", () => room],
+    ] as const) {
+      const before = Object.getOwnPropertyDescriptor(Element.prototype, name);
+      Object.defineProperty(Element.prototype, name, {
+        configurable: true,
+        get(this: Element) {
+          return this.classList.contains("foli-toolbar") ? get(this) : 0;
+        },
+      });
+      onTestFinished(() => {
+        if (before) Object.defineProperty(Element.prototype, name, before);
+      });
+    }
+    const editor = createEditor({ document: word });
+    return render(<FoliToolbar editor={editor} items={groups} overflow="menu" />).container;
+  };
+  const shape = (room: number, groups: readonly ToolbarGroup[]) => {
+    drawn(room, groups);
+    const made = groups.map(({ label }) => {
+      if (screen.queryByRole("button", { name: label })) return "button";
+      const box = screen.getByRole("group", { name: label });
+      return box.querySelector(".foli-toolbar-large") ? "large" : "small";
+    });
+    cleanup();
+    return made.join(" ");
+  };
+  const group = (label: string, shrink?: number): ToolbarGroup => ({
+    label,
+    shrink,
+    items: ["a", "b"].map((key) => ({
+      key: `${label}-${key}`,
+      label: `${label} ${key}`,
+      icon: <svg aria-hidden="true" />,
+      size: "large",
+      command: () => true,
+    })),
+  });
+
+  it("stops trying where nothing narrows the row, however many the groups", () => {
+    const groups = Array.from({ length: 26 }, (_, i) => group(`G${i}`, i + 1));
+    const stuck = vi.spyOn(console, "error").mockImplementation(() => {});
+    const row = drawn(100, groups, () => 5000);
+    expect(row.querySelectorAll(".foli-toolbar-large")).toHaveLength(52);
+    cleanup();
+    // Each step narrows it, and there are more of them than React takes updates in a row.
+    expect(drawn(100, groups).querySelector(".foli-toolbar-collapse")).not.toBeNull();
+    expect(stuck).not.toHaveBeenCalled();
+    stuck.mockRestore();
+  });
+
+  it("shrinks the first one's buttons, then folds it, before the next one's turn", () => {
+    const groups = [group("One", 3), group("Two", 1), group("Three", 2)];
+    expect(shape(360, groups)).toBe("large large large");
+    expect(shape(359, groups)).toBe("large small large");
+    expect(shape(299, groups)).toBe("large button large");
+    expect(shape(279, groups)).toBe("large button small");
+    expect(shape(219, groups)).toBe("large button button");
+    expect(shape(199, groups)).toBe("small button button");
+    expect(shape(139, groups)).toBe("button button button");
+  });
+
+  it("leaves groups without a turn for last, from the end: all small, then as buttons", () => {
+    const groups = [group("One"), group("Two", 1), group("Three")];
+    expect(shape(299, groups)).toBe("large button large");
+    expect(shape(279, groups)).toBe("large button small");
+    expect(shape(219, groups)).toBe("small button small");
+    expect(shape(159, groups)).toBe("small button button");
+    expect(shape(139, groups)).toBe("button button button");
   });
 });

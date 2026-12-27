@@ -26,7 +26,7 @@ for (const name of ["04-board-report.docx", "08-newsletter.docx"])
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       buffer: readFileSync(new URL(name, CORPUS)),
     });
-    await page.locator(".try-file", { hasText: name }).waitFor();
+    await page.locator(".foli-title-name", { hasText: name }).waitFor();
     const pages = page.locator(".try-current .foli-page");
     // The pages laid out: the count stops changing.
     let count = 0;

@@ -188,7 +188,7 @@ test("Layout ▸ Hyphenation ▸ Automatic hyphenates in each paragraph's langua
   // The Layout tab keeps its groups at Word's widths.
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect(toolbar.getByRole("button", { name: "More" })).toBeHidden();
+    await expect(toolbar.getByRole("button", { name: "More", exact: true })).toBeHidden();
   }
   await toolbar.getByRole("button", { name: "Hyphenation" }).click();
   const height = () =>

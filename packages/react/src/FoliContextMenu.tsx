@@ -17,6 +17,7 @@ import {
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { cutOrCopy, pasteClipboard } from "./clipboard.js";
 import { useLang, useMessages } from "./messages.js";
 
 /** One entry of the right-click menu. */
@@ -67,27 +68,6 @@ const inTable = (state: EditorState) => {
 const command = (run: Command) => (editor: Editor) => {
   editor.run(run);
 };
-/** The browser's own clipboard commands: the document has the focus and the selection. */
-const clipboard = (name: "cut" | "copy") => () => {
-  document.execCommand(name);
-};
-/**
- * Paste through the Clipboard API (the browser may ask first): what it holds is pasted as the
- * keyboard's paste is, by a paste event on the document.
- */
-const paste = async () => {
-  const target = document.activeElement;
-  if (!target || !navigator.clipboard?.read) return;
-  const data = new DataTransfer();
-  for (const item of await navigator.clipboard.read())
-    for (const type of item.types)
-      if (type === "text/html" || type === "text/plain")
-        data.setData(type, await (await item.getType(type)).text());
-  target.dispatchEvent(
-    new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-  );
-};
-
 /**
  * Word's right-click entries that Foli has: the clipboard, Font… and Paragraph… (the toolbar's
  * dialogs, so they open only with a toolbar), a link and a comment; in a table its
@@ -95,12 +75,22 @@ const paste = async () => {
  * `FoliContextMenu`'s `items` to add, drop or reorder them.
  */
 export const defaultContextMenuItems: readonly ContextMenuItem[] = [
-  { key: "cut", label: "Cut", run: clipboard("cut"), enabled: (s) => !s.selection.empty },
-  { key: "copy", label: "Copy", run: clipboard("copy"), enabled: (s) => !s.selection.empty },
+  {
+    key: "cut",
+    label: "Cut",
+    run: (editor) => cutOrCopy(editor, "cut"),
+    enabled: (s) => !s.selection.empty,
+  },
+  {
+    key: "copy",
+    label: "Copy",
+    run: (editor) => cutOrCopy(editor, "copy"),
+    enabled: (s) => !s.selection.empty,
+  },
   {
     key: "paste",
     label: "Paste",
-    run: () => void paste().catch(() => undefined),
+    run: (editor) => void pasteClipboard(editor),
     enabled: () => typeof navigator !== "undefined" && !!navigator.clipboard?.read,
   },
   {

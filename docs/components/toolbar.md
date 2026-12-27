@@ -137,6 +137,8 @@ export const Editor = () => <FoliEditor toolbar={groups} />;
 - `wrapBefore` is an item's key: the items before it make the first row, the rest the second.
 - `launcher` is an item shown as a small button in the caption's corner, named by its `label`.
   It is usually a dialog item (`toolbarItems.pageSetup`, `paragraphSettings`, `fontSettings`).
+- `shrink` is the group's turn when the window narrows, 1 the first
+  ([Too many items](#too-many-items)).
 
 `ToolbarGroups` is the type of a list of groups, plain or captioned, in `items` and in a tab's
 `items` alike.
@@ -150,10 +152,8 @@ Two sets of tabs ship:
 
 - `defaultToolbarTabs`: every item of the default toolbar once, in Home, Insert, Layout and
   Review. Its groups are plain arrays, so you can filter them.
-- `wordRibbonTabs`: Word's ribbon. Home, Insert, Layout, References, Review, View and Help, with
-  captioned groups, icons and large buttons, then tabs that come with the selection: Table
-  Design and Table Layout in a table, Picture Format on a picture, Shape Format on a text box or
-  shape, Format on a chart. Every built-in item is in it. See [Word ribbon](../api.md#word-ribbon).
+- `wordRibbonTabs`: Word's ribbon, in captioned groups with icons and large buttons. See
+  [Word's ribbon](#words-ribbon).
 
 ```tsx
 import { defaultToolbarTabs, FoliEditor, type ToolbarTab, toolbarItems } from "@folijs/react";
@@ -324,6 +324,30 @@ export const myFields: ToolbarItem = {
   actions: (editor) => [...fields(editor), mine],
 };
 ```
+
+### A button in two halves
+
+Word's split button: a press does the usual thing, an arrow beside it (under it when large) opens a
+menu. Give a button or a dialog item a `menu`; the arrow is a button of its own for the arrow keys
+and for screen readers:
+
+```tsx
+import { acceptAllChanges, acceptChangeAndNext } from "@folijs/core";
+import type { ToolbarItem } from "@folijs/react";
+
+export const accept: ToolbarItem = {
+  key: "accept",
+  label: "Accept",
+  command: acceptChangeAndNext,
+  menu: {
+    label: "Accept changes",
+    actions: [{ key: "acceptAll", label: "Accept all changes", command: acceptAllChanges() }],
+  },
+};
+```
+
+A color menu is in two halves with `colors.press`, the color a press gives until the user picks
+another from the palette.
 
 ### A box
 
@@ -553,6 +577,182 @@ An icon is any `ReactNode`: your own SVG, a symbol, or an icon from your app's s
 - `size: "medium"` draws the icon beside the text.
 - When a row is too narrow, both are drawn small (the icon alone, else the text).
 
+## Word's ribbon
+
+`wordRibbonTabs` has the commands Foli has in the tab, the group and the order Word 16 has them
+in, with Foli's own icons and texts. A command Foli does not have is left out: no button stands in
+for it.
+
+| Tab            | Groups                                                                        |
+| -------------- | ----------------------------------------------------------------------------- |
+| Home           | Undo, Clipboard, Font, Paragraph, Styles, Editing                             |
+| Insert         | Pages, Tables, Illustrations, Links, Comments, Header & Footer, Text, Symbols |
+| Design         | Page Background                                                               |
+| Layout         | Page Setup, Paragraph, Arrange                                                |
+| References     | Table of Contents, Footnotes, Captions                                        |
+| Review         | Proofing, Language, Comments, Markup, Tracking, Compare                       |
+| View           | Views, Immersive, Show, Zoom                                                  |
+| Help           | Help                                                                          |
+| Table Design   | In a table: Table Style Options, Table Styles, Borders                        |
+| Table Layout   | In a table: Table, Rows & Columns, Merge, Cell Size, Alignment, Data          |
+| Picture Format | On a picture: Adjust, Accessibility, Arrange, Size                            |
+| Shape Format   | On a text box or a shape: Insert Shapes, Shape Styles, Arrange, Size          |
+| Chart Design   | On a chart: Data                                                              |
+| Format         | On a chart or a SmartArt graphic: Arrange, Size                               |
+
+Thirty everyday commands, each in the same tab and group in Word 16 and in Foli, and in the same
+order there (`apps/playground/e2e/places.spec.ts` checks Foli's side):
+
+| Tab ▸ group                    | Commands, in order                               |
+| ------------------------------ | ------------------------------------------------ |
+| Home ▸ Clipboard               | Paste, Cut, Copy, Format Painter                 |
+| Home ▸ Font                    | Bold, Italic, Underline, Font Color (Text color) |
+| Home ▸ Paragraph               | Bullets, Numbering, Center                       |
+| Home ▸ Editing                 | Find, Replace, Select                            |
+| Insert ▸ Pages                 | Page Break                                       |
+| Insert ▸ Tables                | Table                                            |
+| Insert ▸ Illustrations         | Pictures                                         |
+| Insert ▸ Links                 | Link                                             |
+| Insert ▸ Header & Footer       | Header, Footer, Page Number                      |
+| Layout ▸ Page Setup            | Margins, Orientation                             |
+| References ▸ Table of Contents | Table of Contents                                |
+| References ▸ Footnotes         | Insert Footnote                                  |
+| References ▸ Captions          | Insert Caption                                   |
+| Review ▸ Proofing              | Word Count                                       |
+| Review ▸ Comments              | New Comment                                      |
+| Review ▸ Tracking              | Track Changes, Accept                            |
+
+Some things are not where Word has them: Undo and Redo are also in Home (Word shows them in the
+title bar only), and Resolve is in Review ▸ Comments (Word has it in the comment).
+
+### The Developer tab
+
+Content controls and field codes are in Word's Developer tab, which Word does not show until it is
+turned on. So does Foli: `developerTab` is not among `wordRibbonTabs`. Add it before Help:
+
+```tsx
+import { developerTab, FoliEditor, wordRibbonTabs } from "@folijs/react";
+
+const tabs = wordRibbonTabs.flatMap((tab) => (tab.key === "help" ? [developerTab, tab] : [tab]));
+
+export const Editor = () => <FoliEditor toolbar={tabs} />;
+```
+
+### Cut, copy and paste
+
+A page cannot always reach the clipboard. Cut and Copy ask the browser as Ctrl+X and Ctrl+C do.
+Paste reads it through the Clipboard API, which needs a secure page (https or localhost) and may
+ask the user first. When the browser refuses, a small dialog says which keys do it: the keys
+always work. Paste's menu has Keep text only.
+
+### Compare
+
+Review ▸ Compare shows only when the app gives the toolbar a `compare`, since only the app can open
+another document and show a new one:
+
+```tsx
+<FoliEditor
+  toolbar={wordRibbonTabs}
+  toolbarProps={{
+    compare: {
+      // Ask for the other document: null when none is chosen.
+      open: async () => {
+        const file = await pickFile();
+        if (!file) return null;
+        const read = await importDocx(await file.bytes());
+        return { name: file.name, document: embedImages(read.document, read.package).document };
+      },
+      // The open document as it is to be compared: with its images in it too.
+      current: (document) => embedImages(document, pkg).document,
+      // `compared`: the revised document with what changed since the original as tracked changes.
+      show: (compared, revised) => openInANewTab(compared),
+    },
+  }}
+/>;
+```
+
+The dialog asks for the document, which of the two is the original, and whose name the changes
+take. `revised` is `"current"` or `"other"`: `compared` belongs with that one's `.docx` package.
+
+Two files often have different pictures under one part name (`word/media/image1.png`). `embedImages`
+on both, as above, keeps each picture with its document; without it, one that only the original's
+package has is a gray box. A picture replaced under the same part name, with the same size on the
+page, alt text and other properties, is not marked as a change.
+
+### Groups before Phase 49
+
+Phase 49 moved groups to Word's places; no item's `key` changed and none is gone. To put a group
+back as it was, replace its items:
+
+```tsx
+import { type ToolbarItem, toolbarIcons, toolbarItems as t, wordRibbonTabs } from "@folijs/react";
+
+/** `tabs` with a group's items replaced. */
+const withGroup = (tabs: typeof wordRibbonTabs, tab: string, label: string, items: ToolbarItem[]) =>
+  tabs.map((one) =>
+    one.key !== tab
+      ? one
+      : {
+          ...one,
+          items: one.items.map((group) =>
+            "label" in group && group.label === label
+              ? {
+                  ...group,
+                  items: items.map(
+                    (item) =>
+                      ({ size: "medium", ...item, icon: toolbarIcons[item.key] }) as ToolbarItem,
+                  ),
+                }
+              : group,
+          ),
+        },
+  );
+
+// Insert ▸ Text with the content controls, as it was.
+const tabs = withGroup(wordRibbonTabs, "insert", "Text", [
+  { ...t.textBox, size: "large" },
+  t.controls,
+  t.controlProperties,
+  t.fields,
+  t.dateTime,
+]);
+```
+
+## Title bar
+
+`FoliTitleBar` is Word's title bar, over the ribbon: quick access, the document's name, whether it
+is saved, and places for your own buttons. In `FoliEditor` it is the `titleBar` prop:
+
+```tsx
+<FoliEditor
+  toolbar={wordRibbonTabs}
+  onSaveRequest={save}
+  titleBar={{
+    name: "Offer.docx",
+    start: <a href="/">Acme</a>,
+    end: <button type="button">Share</button>,
+    quickAccess: keys, // the user's choice, from your storage
+    onQuickAccessChange: setKeys,
+  }}
+/>;
+```
+
+- Quick access has Save, Undo and Redo, and a menu where the user chooses what is in it. The choice
+  is a list of item keys (`"save"`, `"undo"`…); anything else in your storage counts as none. Without `quickAccess` the bar keeps it while it is
+  mounted (`defaultQuickAccess` is the first one); with it, your app keeps it.
+- `quickAccessItems` is what the menu offers: built-in items or your own buttons and menus, drawn
+  with their icons. The default is `defaultQuickAccessItems`. A key that is not in it is left out,
+  and so are New comment without `comments` and Compare without `compare`.
+- Save calls `onSave` (in `FoliEditor`, `onSaveRequest`). Without it there is no Save and nothing
+  is said about it. The bar says Saved, Unsaved changes or Saving…, from `editor.dirty`; in
+  `FoliEditor` the status bar then does not say it too.
+- In a narrow window the name is cut first, then `end` goes to a second row.
+- Outside `FoliEditor` give it an `editor`, or put it in a `FoliEditorProvider`. Pass `disabled`
+  when the document is read-only, and `commentOnly`, `comments`, `onlyOwnComments`, `compare` and
+  `upload` as to the toolbar (`FoliEditor` does it for you).
+
+An app with a header of its own leaves it out.
+
 ## Too many items
 
 `overflow` says what happens to items that do not fit the toolbar's width:
@@ -563,6 +763,9 @@ An icon is any `ReactNode`: your own SVG, a symbol, or an icon from your app's s
 
 With `"menu"`, the toolbar first draws large and medium buttons small, then folds captioned
 groups into one button each (Word's group shrinking), and only then moves groups under More.
+Groups shrink from the end of the row, unless they have a `shrink`: those go first, 1 before 2,
+each one small and then folded before the next one's turn. `wordRibbonTabs` has Word's turns: on
+Home, Editing goes first and Clipboard last.
 The arrow keys go through every item as before: moving to one in the panel opens it, moving back
 out closes it. See [Toolbar overflow](../api.md#toolbar-overflow).
 
@@ -599,7 +802,7 @@ export const Editor = () => <FoliEditor locale={ca} toolbarProps={{ messages: wo
 ```
 
 - A message not given stays English. Keep `{name}` placeholders in a translation.
-- `toolbarMessages` lists every message (about 920).
+- `toolbarMessages` lists every message (about 1100).
 - A label that is a message is translated wherever it is: a built-in item, a copy of one, a tab
   of `defaultToolbarTabs`. Your own labels are yours: translate them before you build the item.
 - The entries of the style, font, size, line spacing and table style boxes are not translated.
@@ -633,8 +836,10 @@ box also takes a length typed with its unit: `2 cm`, `1"`, `12 pt`.
 - `disabled`: every item is off. Pass it whenever the canvas is `readOnly`. `FoliEditor` does
   this from its `readOnly`. Buttons stay focusable (`aria-disabled`), and a toolbar dialog
   closes.
-- `commentOnly`: every item is off but New comment, undo and redo, Show changes as, previous and
-  next change, Navigate, the navigation pane, the ruler, field codes and keyboard shortcuts.
+- `commentOnly`: every item is off but the comments' own, undo and redo, Copy, Find, Select,
+  Bookmark, Word Count, Show changes as, previous and next change, Navigate, the navigation pane,
+  the ruler, field codes and keyboard shortcuts. Delete comment is on for the user's own comments
+  only, as with `onlyOwnComments`.
   `FoliEditor` passes its own `commentOnly`.
 - `hidden`: the toolbar is not shown, but its dialogs and the requests it answers still work.
   `FoliEditor` uses it in Word's Focus mode.
@@ -654,9 +859,9 @@ The toolbar is a WAI-ARIA toolbar with one tab stop:
 - In a menu, the arrow keys, Home and End move, Enter picks, Escape closes back to the button.
 - With tabs, the tab list is one more tab stop: ArrowLeft, ArrowRight, Home and End move between
   tabs and show each; Tab goes on into the toolbar.
-- With tabs, Alt pressed and released alone shows Word's KeyTips: a letter for each tab, then for
-  each item. `keyTips={false}` leaves Alt to the browser. A tab or item takes its letter from
-  `keyTip`, else from its name.
+- With tabs, Alt pressed and released alone shows Word's KeyTips: a letter or two for each tab,
+  then for each item (Alt, H, F, P is the Format Painter). `keyTips={false}` leaves Alt to the
+  browser. A tab or item takes its letters (one to three) from `keyTip`, else from its name.
 - Ctrl+F1 collapses or pins a ribbon.
 
 A click on a button keeps the document's focus and selection. See [keyboard.md](../keyboard.md)

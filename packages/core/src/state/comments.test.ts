@@ -4,10 +4,16 @@ import { Fragment, type Mark, type MarkType, type NodeType, Slice } from "../mod
 import { ReplaceStep, type Step } from "../transform/steps.js";
 import type { CommentJSON, FoliDocument } from "../v3/document.js";
 import {
+  addComment,
+  commentAnchors,
+  commentAt,
   commentMentions,
   commentOnly,
   mentionText,
+  nextComment,
   onlyCommentSteps,
+  previousComment,
+  resolveComment,
   resolvedCommentIds,
 } from "./comments.js";
 import { createEditor, type Editor } from "./editor.js";
@@ -424,5 +430,88 @@ describe("commentMentions", () => {
       },
     ];
     expect(commentMentions({ content })).toEqual([ana, { name: "Odd", email: "o%zz@x" }]);
+  });
+});
+
+describe("Between comments (49.5)", () => {
+  const editor = () => {
+    const made = editorOf([p(text("one two three"))]);
+    // From the end, so the positions before stay.
+    made.select(9, 14);
+    made.run(addComment("c3"));
+    made.select(1, 4);
+    made.run(addComment("c1"));
+    return made;
+  };
+  const selected = (e: Editor) =>
+    e.state.doc.textBetween(e.state.selection.from, e.state.selection.to);
+
+  it("goes round the open ones both ways, and knows the one at the caret", () => {
+    const e = editor();
+    e.select(0, 0);
+    expect(commentAt(e.state)).not.toBeNull();
+    e.run(nextComment);
+    e.run(nextComment);
+    expect(selected(e)).toBe("three");
+    const three = commentAt(e.state) as number;
+    e.run(nextComment);
+    expect(selected(e)).toBe("one");
+    e.run(previousComment);
+    expect(selected(e)).toBe("three");
+    e.run(resolveComment(three));
+    e.run(nextComment);
+    e.run(nextComment);
+    expect(selected(e)).toBe("one");
+  });
+
+  it("acts on the thread Next selected, not on a shorter one it starts in", () => {
+    const e = editorOf([p(text("one two three four"))]);
+    e.select(1, 4);
+    e.run(addComment("short"));
+    const short = commentAt(e.state) as number;
+    // "one two three", from inside the marked text.
+    e.select(2, 16);
+    e.run(addComment("long"));
+    const long = Math.max(...e.getDocument().comments.map((c) => c.id));
+    expect(long).not.toBe(short);
+    const seen: (number | null)[] = [];
+    for (let i = 0; i < 2; i++) {
+      e.run(nextComment);
+      seen.push(commentAt(e.state));
+    }
+    expect(seen.sort()).toEqual([short, long].sort());
+    // At a caret in both, the shortest.
+    e.select(3, 3);
+    expect(commentAt(e.state)).toBe(short);
+  });
+
+  it("goes past two threads on the same text, and takes the open one there", () => {
+    const e = editor();
+    e.select(2, 5);
+    const first = commentAt(e.state) as number;
+    e.run(addComment("again"));
+    const seen = Array.from({ length: 4 }, () => {
+      e.run(nextComment);
+      return selected(e);
+    });
+    expect(new Set(seen.slice(2))).toEqual(new Set(["one", "three"]));
+    e.run(resolveComment(first));
+    e.run(nextComment);
+    if (selected(e) !== "one") e.run(nextComment);
+    expect(selected(e)).toBe("one");
+    expect(commentAt(e.state)).not.toBe(first);
+  });
+
+  it("does not apply without an open comment, nor where there is none at the caret", () => {
+    const e = editor();
+    e.commands.deleteAllComments();
+    expect(e.can(nextComment)).toBe(false);
+    expect(commentAt(e.state)).toBeNull();
+  });
+
+  it("gives each caller of commentAnchors a map of its own", () => {
+    const e = editor();
+    commentAnchors(e.state.doc).clear();
+    expect(commentAnchors(e.state.doc).size).toBe(2);
   });
 });

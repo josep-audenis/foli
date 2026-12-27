@@ -81,9 +81,11 @@ export {
   type StatusBarMessages,
   statusBarMessages,
 } from "./FoliStatusBar.js";
+export { defaultQuickAccessItems, FoliTitleBar, type FoliTitleBarProps } from "./FoliTitleBar.js";
 export {
   defaultToolbarItems,
   defaultToolbarTabs,
+  developerTab,
   FoliToolbar,
   type FoliToolbarProps,
   selectionInTable,
@@ -103,6 +105,7 @@ export {
   type ToolbarMenu,
   type ToolbarOption,
   type ToolbarSelect,
+  type ToolbarSplitMenu,
   type ToolbarTab,
   toolbarItems,
   wordRibbonTabs,
@@ -116,5 +119,6 @@ export {
   type ToolbarMessages,
   toolbarMessages,
 } from "./messages.js";
+export type { ToolbarCompare } from "./ReviewDialogs.js";
 export type { LengthUnit } from "./units.js";
 export type { ToolbarZoom } from "./ViewTab.js";

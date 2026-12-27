@@ -291,12 +291,15 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * View, React and FoliEditor raised in 48.8 (198.4, 350.8 and 343.2 kB; 202.0, 356.0 and 348.0
  * allowed): tables and pictures read from pasted HTML and RTF (Word's borders, units and named
  * colors), and the free fonts shown for Word's with Aptos's widths.
+ * React, FoliEditor and a locale raised in 49.10 (361.7, 353.8 and 16.1 kB; 366.0, 358.0 and 17.0
+ * allowed): Word's places on the ribbon (buttons in two halves, the commands that were only in
+ * menus, their icons), the title bar, and the Compare, Alt Text, Word Count and clipboard dialogs.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
   { name: "@folijs/view", entry: dist("view"), budget: 206_848 },
-  { name: "@folijs/react", entry: dist("react"), budget: 364_544 },
-  { name: "FoliEditor only", entry: appEntry, budget: 356_352 },
+  { name: "@folijs/react", entry: dist("react"), budget: 374_784 },
+  { name: "FoliEditor only", entry: appEntry, budget: 366_592 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 176_128 },
@@ -306,7 +309,7 @@ const BUNDLES = [
   {
     name: "a locale (@folijs/react/locales/de)",
     entry: join(root, "packages", "react", "dist", "locales", "de.js").replaceAll("\\", "/"),
-    budget: 16_384,
+    budget: 17_408,
   },
 ];
 /** Bundles built as they ship (minified scripts): their gzipped bytes, with their budget. */
