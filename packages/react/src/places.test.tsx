@@ -15,6 +15,9 @@ import {
   FoliNavigation,
   FoliToolbar,
   type ToolbarCompare,
+  type ToolbarItem,
+  toolbarItems as t,
+  toolbarIcons,
   wordRibbonTabs,
 } from "./index.js";
 
@@ -370,6 +373,53 @@ describe("Review (49.5)", () => {
     expect(JSON.stringify(editor.getDocument())).toBe(before);
     expect(screen.queryByRole("dialog")).toBeNull();
     warn.mockRestore();
+  });
+});
+
+describe("the arrangement before (49.9)", () => {
+  it("comes back a group at a time, as docs/components/toolbar.md says", () => {
+    const withGroup = (
+      tabs: typeof wordRibbonTabs,
+      tab: string,
+      label: string,
+      items: ToolbarItem[],
+    ) =>
+      tabs.map((one) =>
+        one.key !== tab
+          ? one
+          : {
+              ...one,
+              items: one.items.map((group) =>
+                "label" in group && group.label === label
+                  ? {
+                      ...group,
+                      items: items.map(
+                        (item) =>
+                          ({
+                            size: "medium",
+                            ...item,
+                            icon: toolbarIcons[item.key],
+                          }) as ToolbarItem,
+                      ),
+                    }
+                  : group,
+              ),
+            },
+      );
+    const tabs = withGroup(wordRibbonTabs, "insert", "Text", [
+      { ...t.textBox, size: "large" },
+      t.controls,
+      t.controlProperties,
+      t.fields,
+      t.dateTime,
+    ]);
+    render(
+      <FoliToolbar editor={createEditor({ document: hello() })} tabs={tabs} defaultTab="insert" />,
+    );
+    const names = within(screen.getByRole("group", { name: "Text" }))
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(names).toEqual(["Text Box", "Controls", "Properties…", "Fields", "Date & Time"]);
   });
 });
 

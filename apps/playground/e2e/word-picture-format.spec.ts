@@ -51,7 +51,7 @@ test("a selected picture brings Picture Format: its size in the boxes, Arrange's
   await expect
     .poll(async () => ((await selected(page)) as { height: number }).height)
     .toBeLessThan(before.height * 0.6);
-  await page.getByRole("button", { name: "Bring Forward" }).click();
+  await page.getByRole("button", { name: "Bring Forward, more options" }).click();
   await page.getByRole("menuitem", { name: "Bring to Front" }).click();
   await expect
     .poll(async () => ((await selected(page))?.float as { zOrder?: number })?.zOrder ?? 0)
@@ -79,7 +79,7 @@ test("a selected text box brings Shape Format with Arrange and Size", async ({ p
     .toBe(914_400);
   // A box's width stays when its height changes.
   expect(((await selected(page)) as { width: number }).width).toBe(4_572_000);
-  await page.getByRole("button", { name: "Send Backward" }).click();
+  await page.getByRole("button", { name: "Send Backward, more options" }).click();
   await page.getByRole("menuitem", { name: "Send Behind Text" }).click();
   await expect
     .poll(async () => ((await selected(page))?.float as { wrap?: string })?.wrap)

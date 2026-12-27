@@ -30,7 +30,8 @@ exactly its own version (since 1.0.0). Stylesheet: `@folijs/react/styles.css`
 `ToolbarColorMenu`, `ToolbarColor`, `ToolbarDialog`, `ToolbarDialogName`, `ToolbarDialogProps`, `ToolbarCustom`,
 `ToolbarCustomProps`, `ToolbarItemName`, `toolbarItems`,
 `defaultToolbarItems`, `ToolbarGroup`, `ToolbarGroups`, `ToolbarTab`, `defaultToolbarTabs`,
-`wordRibbonTabs`, `selectionInTable`,
+`wordRibbonTabs`, `developerTab`, `ToolbarSplitMenu`, `ToolbarCompare`, `FoliTitleBar`,
+`FoliTitleBarProps`, `defaultQuickAccessItems`, `selectionInTable`,
 `toolbarMessages`, `ToolbarMessage`, `ToolbarMessages`), the languages (39.1: `FoliLocale`,
 `CompleteLocale`, `FoliLocaleProvider`, `foliMessages`, `FoliMessage`, each component's message
 list and type, and the shipped `@folijs/react/locales/<lang>`), the
@@ -44,37 +45,38 @@ An editable document on pages, with a toolbar. Creates its own editor and provid
 Word's toolbar; schema v5 since 0.6.0): a document saved by 0.1.0 to 0.5.0 given to it is
 migrated (`parseDocument`), and what it reports is v5.
 
-| Prop              | Type                                                                                                     | Default       | Notes                                                                                                                                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `initialContent`  | `EditorDocument`                                                                                         | empty A4      | Read once, on mount; any version (migrated). Later: `editor.setDocument()` or a new `key`.                                                                                                                   |
-| `plugins`         | `readonly Plugin[]`                                                                                      | `[]`          | Other plugins later replace them in place (`editor.reconfigure`): document and undo stay.                                                                                                                    |
-| `extensions`      | `readonly Extension[]`                                                                                   | `[]`          | Read once, on mount: other extensions later are ignored, with a dev warning; use a new `key`.                                                                                                                |
-| `author`          | `string`                                                                                                 | `"Author"`    | Read once: who edits (tracked changes are made in this name).                                                                                                                                                |
-| `trackChanges`    | `boolean`                                                                                                | `false`       | Read once: record edits as tracked changes (the toolbar turns it on and off).                                                                                                                                |
-| `reviewView`      | `ReviewView`                                                                                             | `"markup"`    | Read once: how tracked changes show (the toolbar changes it).                                                                                                                                                |
-| `onChange`        | `(change: FoliChange) => void`                                                                           | —             | After every content change made through transactions. Not for selection changes or `setDocument`.                                                                                                            |
-| `onSaveRequest`   | `(editor) => SaveResult`                                                                                 | —             | Ctrl+S (Cmd+S) in the document (39.3): the app saves; then `editor.markSaved` as it was at the key, unless it answers `false` or rejects. Without it Ctrl+S is the browser's. Shows Saved in the status bar. |
-| `toolbar`         | `boolean \| ToolbarGroups \| readonly ToolbarTab[]`                                                      | `true`        | Show `FoliToolbar` above the pages; groups of items in place of the default ones (its `items`), or tabs (its `tabs`, e.g. `defaultToolbarTabs` or `wordRibbonTabs`).                                         |
-| `toolbarProps`    | `FoliToolbarProps` without `editor`, `disabled`, `comments`, `upload`, `onClickCommand`, `items`, `tabs` | —             | More props for that toolbar: `tab`, `onTabChange`, `defaultTab`, `overflow`, `messages`, `label`, `className`, `units`.                                                                                      |
-| `comments`        | `boolean \| "auto"`                                                                                      | `"auto"`      | The comments pane beside the pages: while the document has comments (`"auto"`), always, never.                                                                                                               |
-| `statusBar`       | `boolean \| FoliStatusBarProps`                                                                          | `false`       | Word's status bar under the pages (1.11, `FoliStatusBar`); the zoom is then the editor's own unless `zoom` is given.                                                                                         |
-| `ruler`           | `boolean \| Pick<FoliRulerProps, "units" \| "messages">`                                                 | —             | Word's rulers (`FoliRuler`) above and beside the pages while the View tab's Ruler is on (`rulerShown`, off at first); `true` also turns it on when the editor is made, `false` never draws them.             |
-| `contextMenu`     | `boolean \| { items?, messages? }`                                                                       | `false`       | Word's right-click menu on the document (1.11, `FoliContextMenu`); Shift+right-click keeps the browser's.                                                                                                    |
-| `miniToolbar`     | `boolean \| { items?, messages? }`                                                                       | `false`       | Word's mini toolbar above a selection made with the pointer (1.11, `FoliMiniToolbar`).                                                                                                                       |
-| `locale`          | `FoliLocale`                                                                                             | English       | The language of every component it shows and of its `children` ([Languages](#languages)); a new one changes them all at once. A component's own `messages` win over it.                                      |
-| `layoutOptions`   | `boolean`                                                                                                | `true`        | Word's Layout Options button beside a selected picture or text box (33.4, `FoliLayoutOptions`): its wrapping, moving with text or fixed.                                                                     |
-| `onlyOwnComments` | `boolean`                                                                                                | `commentOnly` | The comments pane edits and deletes only `author`'s comments (`FoliComments`).                                                                                                                               |
-| `readOnly`        | `boolean`                                                                                                | `false`       | Read, select, copy; no editing. Disables the toolbar.                                                                                                                                                        |
-| `commentOnly`     | `boolean`                                                                                                | `false`       | Select, copy, find and comment; no other change. Read-only canvas, a toolbar of comment and review items, core's `commentOnly()` plugin. 1.10.                                                               |
-| `placeholder`     | `string`                                                                                                 | `""`          | Shown while the document is empty.                                                                                                                                                                           |
-| `label`           | `string`                                                                                                 | `"Document"`  | Accessible name of the editable area.                                                                                                                                                                        |
-| `upload`          | `(file) => Promise<…>`                                                                                   | —             | Where pasted, dropped and inserted image files go (the view's `upload`); the toolbar's Picture too.                                                                                                          |
-| `webImage`        | `(url) => Promise<…>`                                                                                    | —             | What an image pasted HTML names by a web address is shown from (the view's `webImage`); without it, a box with its alt text: the address is never fetched.                                                   |
-| `resource`        | `(key, resource) => string \| null \| undefined`                                                         | —             | The URL to show a picture's image from (`packageImages` for a .docx package); `null` shows the broken picture.                                                                                               |
-| `zoom`            | `number`                                                                                                 | `1`           | How large the pages are drawn (1.11): 0.1 to 5, Word's 10% to 500%; CSS `zoom`, the layout is not flowed again.                                                                                              |
-| `onZoomChange`    | `(zoom) => void`                                                                                         | —             | Ctrl+wheel (Cmd+wheel) over the document asks for the next zoom, 10% a notch; without it the wheel is the browser's.                                                                                         |
-| `className`       | `string`                                                                                                 | —             | Added to the `.foli-canvas` element.                                                                                                                                                                         |
-| `children`        | `ReactNode`                                                                                              | —             | Rendered between the toolbar and the pages, inside the editor's context.                                                                                                                                     |
+| Prop              | Type                                                                                                     | Default       | Notes                                                                                                                                                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialContent`  | `EditorDocument`                                                                                         | empty A4      | Read once, on mount; any version (migrated). Later: `editor.setDocument()` or a new `key`.                                                                                                                                        |
+| `plugins`         | `readonly Plugin[]`                                                                                      | `[]`          | Other plugins later replace them in place (`editor.reconfigure`): document and undo stay.                                                                                                                                         |
+| `extensions`      | `readonly Extension[]`                                                                                   | `[]`          | Read once, on mount: other extensions later are ignored, with a dev warning; use a new `key`.                                                                                                                                     |
+| `author`          | `string`                                                                                                 | `"Author"`    | Read once: who edits (tracked changes are made in this name).                                                                                                                                                                     |
+| `trackChanges`    | `boolean`                                                                                                | `false`       | Read once: record edits as tracked changes (the toolbar turns it on and off).                                                                                                                                                     |
+| `reviewView`      | `ReviewView`                                                                                             | `"markup"`    | Read once: how tracked changes show (the toolbar changes it).                                                                                                                                                                     |
+| `onChange`        | `(change: FoliChange) => void`                                                                           | —             | After every content change made through transactions. Not for selection changes or `setDocument`.                                                                                                                                 |
+| `onSaveRequest`   | `(editor) => SaveResult`                                                                                 | —             | Ctrl+S (Cmd+S) in the document (39.3): the app saves; then `editor.markSaved` as it was at the key, unless it answers `false` or rejects. Without it Ctrl+S is the browser's. Shows Saved in the status bar, or in the title bar. |
+| `toolbar`         | `boolean \| ToolbarGroups \| readonly ToolbarTab[]`                                                      | `true`        | Show `FoliToolbar` above the pages; groups of items in place of the default ones (its `items`), or tabs (its `tabs`, e.g. `defaultToolbarTabs` or `wordRibbonTabs`).                                                              |
+| `toolbarProps`    | `FoliToolbarProps` without `editor`, `disabled`, `comments`, `upload`, `onClickCommand`, `items`, `tabs` | —             | More props for that toolbar: `tab`, `onTabChange`, `defaultTab`, `overflow`, `messages`, `label`, `className`, `units`.                                                                                                           |
+| `titleBar`        | `boolean \| FoliTitleBarProps`                                                                           | `false`       | Word's title bar over the toolbar (49.7, `FoliTitleBar`): quick access, the name, the saved state, the app's buttons. Its Save is `onSaveRequest` unless it has an `onSave`; the status bar then does not say Saved.              |
+| `comments`        | `boolean \| "auto"`                                                                                      | `"auto"`      | The comments pane beside the pages: while the document has comments (`"auto"`), always, never.                                                                                                                                    |
+| `statusBar`       | `boolean \| FoliStatusBarProps`                                                                          | `false`       | Word's status bar under the pages (1.11, `FoliStatusBar`); the zoom is then the editor's own unless `zoom` is given.                                                                                                              |
+| `ruler`           | `boolean \| Pick<FoliRulerProps, "units" \| "messages">`                                                 | —             | Word's rulers (`FoliRuler`) above and beside the pages while the View tab's Ruler is on (`rulerShown`, off at first); `true` also turns it on when the editor is made, `false` never draws them.                                  |
+| `contextMenu`     | `boolean \| { items?, messages? }`                                                                       | `false`       | Word's right-click menu on the document (1.11, `FoliContextMenu`); Shift+right-click keeps the browser's.                                                                                                                         |
+| `miniToolbar`     | `boolean \| { items?, messages? }`                                                                       | `false`       | Word's mini toolbar above a selection made with the pointer (1.11, `FoliMiniToolbar`).                                                                                                                                            |
+| `locale`          | `FoliLocale`                                                                                             | English       | The language of every component it shows and of its `children` ([Languages](#languages)); a new one changes them all at once. A component's own `messages` win over it.                                                           |
+| `layoutOptions`   | `boolean`                                                                                                | `true`        | Word's Layout Options button beside a selected picture or text box (33.4, `FoliLayoutOptions`): its wrapping, moving with text or fixed.                                                                                          |
+| `onlyOwnComments` | `boolean`                                                                                                | `commentOnly` | The comments pane edits and deletes only `author`'s comments (`FoliComments`).                                                                                                                                                    |
+| `readOnly`        | `boolean`                                                                                                | `false`       | Read, select, copy; no editing. Disables the toolbar.                                                                                                                                                                             |
+| `commentOnly`     | `boolean`                                                                                                | `false`       | Select, copy, find and comment; no other change. Read-only canvas, a toolbar of comment and review items, core's `commentOnly()` plugin. 1.10.                                                                                    |
+| `placeholder`     | `string`                                                                                                 | `""`          | Shown while the document is empty.                                                                                                                                                                                                |
+| `label`           | `string`                                                                                                 | `"Document"`  | Accessible name of the editable area.                                                                                                                                                                                             |
+| `upload`          | `(file) => Promise<…>`                                                                                   | —             | Where pasted, dropped and inserted image files go (the view's `upload`); the toolbar's Picture too.                                                                                                                               |
+| `webImage`        | `(url) => Promise<…>`                                                                                    | —             | What an image pasted HTML names by a web address is shown from (the view's `webImage`); without it, a box with its alt text: the address is never fetched.                                                                        |
+| `resource`        | `(key, resource) => string \| null \| undefined`                                                         | —             | The URL to show a picture's image from (`packageImages` for a .docx package); `null` shows the broken picture.                                                                                                                    |
+| `zoom`            | `number`                                                                                                 | `1`           | How large the pages are drawn (1.11): 0.1 to 5, Word's 10% to 500%; CSS `zoom`, the layout is not flowed again.                                                                                                                   |
+| `onZoomChange`    | `(zoom) => void`                                                                                         | —             | Ctrl+wheel (Cmd+wheel) over the document asks for the next zoom, 10% a notch; without it the wheel is the browser's.                                                                                                              |
+| `className`       | `string`                                                                                                 | —             | Added to the `.foli-canvas` element.                                                                                                                                                                                              |
+| `children`        | `ReactNode`                                                                                              | —             | Rendered between the toolbar and the pages, inside the editor's context.                                                                                                                                                          |
 
 `ref` → `FoliEditorHandle`: `{ editor: Editor; focus(): void; hint(target, options?): boolean }`
 (`hint`, 1.3: core's `hint` on its editor) (`editor.setDocument` takes
@@ -173,6 +175,20 @@ handle a `slider` with its value in the unit (`aria-valuetext` `0.5"`, `1.27 cm`
 `.foli-editor-ruler`, sticky at the top while the page scrolls; its `ruler` turns the switch on
 at first, `ruler={false}` draws none).
 
+### `<FoliTitleBar>`
+
+Word's title bar (49.7), a `role="group"` named "Title bar" (`.foli-title-bar`): quick access, a
+toolbar of its own (`.foli-quick-access`) with Save, Undo, Redo and a menu of checked entries where
+the user chooses its buttons; the document's `name` (`.foli-title-name`); Saved, Unsaved changes or
+Saving… (`.foli-title-saved`, `role="status"`, from `editor.dirty`), with an `onSave` only; and the
+app's `start` and `end`. Props: `editor` (else the provider's), `name`, `onSave` (as
+`onSaveRequest`: unless it answers `false` or rejects, what it was asked to save counts as saved),
+`quickAccess` (item keys, the app's to keep), `defaultQuickAccess` (default `save`, `undo`, `redo`),
+`onQuickAccessChange(keys)`, `quickAccessItems` (what the menu offers besides Save, default
+`defaultQuickAccessItems`; drawn with `toolbarIcons` when they have no `icon`), `start`, `end`,
+`disabled`, `commentOnly`, `onClickCommand`, `messages`, `className`, `hidden`. The dialogs its
+buttons ask for open in the editor's other toolbar when there is one.
+
 ### `<FoliStatusBar>`
 
 Word's status bar (1.11): `Page X of Y` at the caret (from the view's pages,
@@ -188,7 +204,7 @@ through Word's steps (10, 25, 50, 75, 100, 125, 150, 200, 300, 400, 500%), a sli
 percentage. Props: `editor`, `page`, `words`, `language`, `trackChanges` (each part shown by
 default), `saved` (39.3, default false: "Saved", or "Unsaved changes" while `editor.dirty`, a
 `role="status"` that speaks when it changes; a document never saved yet shows Saved: nothing to
-save; `FoliEditor` turns it on with `onSaveRequest`),
+save; `FoliEditor` turns it on with `onSaveRequest`, unless its title bar says it),
 `zoom`, `onZoomChange`, `fitZoom` (`FoliCanvasHandle.fitZoom`), `messages` (by the English
 text, `statusBarMessages`), `className`. `FoliEditor`'s `statusBar` puts it under the pages.
 It is a `role="group"` named "Status bar", not a live region: the count is not announced at
@@ -395,22 +411,24 @@ closes it and calls `onClickCommand` (the focus goes to the document, where the 
 Cancel returns the focus to the Table button. A change to the document or the selection closes
 it, and only one of the link and insert table dialogs is open at a time.
 
-| Prop                | Type                    | Default               | Notes                                                                                                                     |
-| ------------------- | ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `editor`            | `Editor`                | context               |                                                                                                                           |
-| `disabled`          | `boolean`               | `false`               | Pass it whenever the canvas is `readOnly`.                                                                                |
-| `commentOnly`       | `boolean`               | `false`               | Every item off but New comment, Show changes as, previous and next change, Navigate, the navigation pane and field codes. |
-| `onClickCommand`    | `() => void`            | —                     | After a click ran a command (`FoliEditor` focuses its canvas here).                                                       |
-| `label`             | `string`                | `"Formatting"`        | Accessible name.                                                                                                          |
-| `comments`          | `boolean`               | `false`               | Show New comment (only with a comments pane; `FoliEditor` passes it).                                                     |
-| `upload`            | `(file) => Promise<…>`  | —                     | Where Picture… puts an inserted image file (`FoliEditor` passes its own).                                                 |
-| `items`             | `ToolbarGroups`         | `defaultToolbarItems` | The items, in groups (a separator between groups).                                                                        |
-| `tabs`              | `readonly ToolbarTab[]` | —                     | Tabs over the toolbar, each with its groups of items, in place of `items` ([Toolbar tabs](#toolbar-tabs)).                |
-| `tab`, `defaultTab` | `string`                | the first tab         | The tab shown, by key: `tab` when the app decides, `defaultTab` only at first.                                            |
-| `onTabChange`       | `(key: string) => void` | —                     | Someone picked another tab.                                                                                               |
-| `overflow`          | `"wrap" \| "menu"`      | `"wrap"`              | What happens to items that do not fit: more rows, or one row and a More panel ([Overflow](#toolbar-overflow)).            |
-| `messages`          | `ToolbarMessages`       | English               | The toolbar's strings in another language, each by its English text ([Toolbar messages](#toolbar-messages)).              |
-| `className`         | `string`                | —                     | Added to `.foli-toolbar`.                                                                                                 |
+| Prop                | Type                    | Default               | Notes                                                                                                                                                                                |
+| ------------------- | ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `editor`            | `Editor`                | context               |                                                                                                                                                                                      |
+| `disabled`          | `boolean`               | `false`               | Pass it whenever the canvas is `readOnly`.                                                                                                                                           |
+| `commentOnly`       | `boolean`               | `false`               | Every item off but the comments' own, Copy, Find, Select, Bookmark, Word Count, Show changes as, previous and next change, Navigate, the navigation pane, the ruler and field codes. |
+| `onlyOwnComments`   | `boolean`               | `false`               | Delete comment is on for the comments of the editor's `author` only (always so with `commentOnly`; `FoliEditor` passes its own).                                                     |
+| `compare`           | `ToolbarCompare`        | —                     | Opens the other document for Review ▸ Compare and shows the result (49.5); without it there is no Compare.                                                                           |
+| `onClickCommand`    | `() => void`            | —                     | After a click ran a command (`FoliEditor` focuses its canvas here).                                                                                                                  |
+| `label`             | `string`                | `"Formatting"`        | Accessible name.                                                                                                                                                                     |
+| `comments`          | `boolean`               | `false`               | Show New comment (only with a comments pane; `FoliEditor` passes it).                                                                                                                |
+| `upload`            | `(file) => Promise<…>`  | —                     | Where Picture… puts an inserted image file (`FoliEditor` passes its own).                                                                                                            |
+| `items`             | `ToolbarGroups`         | `defaultToolbarItems` | The items, in groups (a separator between groups).                                                                                                                                   |
+| `tabs`              | `readonly ToolbarTab[]` | —                     | Tabs over the toolbar, each with its groups of items, in place of `items` ([Toolbar tabs](#toolbar-tabs)).                                                                           |
+| `tab`, `defaultTab` | `string`                | the first tab         | The tab shown, by key: `tab` when the app decides, `defaultTab` only at first.                                                                                                       |
+| `onTabChange`       | `(key: string) => void` | —                     | Someone picked another tab.                                                                                                                                                          |
+| `overflow`          | `"wrap" \| "menu"`      | `"wrap"`              | What happens to items that do not fit: more rows, or one row and a More panel ([Overflow](#toolbar-overflow)).                                                                       |
+| `messages`          | `ToolbarMessages`       | English               | The toolbar's strings in another language, each by its English text ([Toolbar messages](#toolbar-messages)).                                                                         |
+| `className`         | `string`                | —                     | Added to `.foli-toolbar`.                                                                                                                                                            |
 
 #### Toolbar items
 
@@ -462,7 +480,13 @@ Word's Printed Watermark dialog: none, a picture with its scale and washout thro
 a text with its font, size, color, transparency and layout; Remove watermark), which
 `wordRibbonTabs`' Design tab has in its Page Background group; `navigationPane` (the outline of
 `FoliNavigation`); `rotateLeft` and `rotateRight` (a selected picture, a quarter turn; not while
-tracking). Those the toolbar runs with the pages or a story (`footnote`, `endnote`, `goToNote`,
+tracking). Since Phase 49: `paste` (through the Clipboard API; its menu in the ribbon, Keep text
+only), `cut`, `copy`, `find`, `replace`, `selectMenu` (Select all), `bookmark` (Go to's Bookmarks),
+`header`, `footer` (each its own menu), `updateTable` (the tables of contents), `updateFigures`,
+`wordCount` (the status bar's dialog), `deleteComment`, `previousComment`, `nextComment`,
+`resolveComment` (a toggle), `showComments` (a toggle: `toggleCommentsPane`), `compare`,
+`cellTopLeft` … `cellBottomRight` (the nine places of a cell's text, toggles), `tableDelete` (a menu),
+`altText` (a picture's, a dialog) and `rotate` (a menu). Those the toolbar runs with the pages or a story (`footnote`, `endnote`, `goToNote`,
 `tableOfContents`, `updateFields`, `pageNumber`, `navigationPane`) do so only from the toolbar,
 a copy included: their `command` is what applies without it. `items` (or
 `FoliEditor`'s `toolbar`) takes groups of items to add, remove, reorder and regroup them; an
@@ -478,7 +502,9 @@ other built-ins `ToolbarButton`.
 An app's item is a `ToolbarItem`: a `ToolbarButton` (with `command`), a `ToolbarMenu` (with
 `actions`), a `ToolbarSelect` (a box, with `select`), a `ToolbarColorMenu` (with `colors`), a
 `ToolbarDialog` (with `dialog`) or a `ToolbarCustom` (with `render`). An item has one of these
-fields, not two.
+fields, not two. A button or a dialog item with a `menu` (`ToolbarSplitMenu`: `label?`, `actions`,
+`enabled?`), or a color menu with `colors.press`, is drawn in two halves, as Word's split buttons:
+the arrow is a button of its own (key `<key>-menu`).
 
 - `key`: unique in the toolbar. `label`: the tooltip, and the accessible name when `icon` is
   given. `text`: the visible text and accessible name (default `label`). `icon`: a `ReactNode`
@@ -612,13 +638,15 @@ An empty `tabs` shows `items`.
 
 #### Word ribbon
 
-`wordRibbonTabs` (1.9) is Word's ribbon made of the built-in items, every one of them in it:
-Home (Undo, Font, Paragraph, Styles, Editing), Insert (Pages, Tables, Illustrations, Links,
-Header & Footer, Text), Layout (Page Setup, Paragraph), References (Table of Contents,
-Footnotes, Captions), Review (Comments, Tracking, Changes) and View (Views: `readMode`,
-`printLayout`, `webLayout`, `outlineView`, toggles of the editor's `viewLayout`, `focusMode`,
-`fullScreen`, the browser's full screen; Show; Zoom: `zoom100`, `onePage`, `multiplePages`, the
-pages side by side, `pageWidth`, which set the toolbar's `zoom`: 37.6) and Help
+`wordRibbonTabs` (1.9) is Word's ribbon made of the built-in items, since Phase 49 in Word's tabs,
+groups and order ([the list](components/toolbar.md#words-ribbon)):
+Home (Undo, Clipboard, Font, Paragraph, Styles, Editing), Insert (Pages, Tables, Illustrations,
+Links, Comments, Header & Footer, Text, Symbols), Design (Page Background), Layout (Page Setup,
+Paragraph, Arrange), References (Table of Contents, Footnotes, Captions), Review (Proofing, Language,
+Comments, Markup, Tracking, Compare: with `compare` only), View (Views: `readMode`,
+`printLayout`, `webLayout`, `outlineView`, toggles of the editor's `viewLayout`; Immersive:
+`focusMode`, `fullScreen`, the browser's full screen; Show; Zoom: `zoom100`, `onePage`,
+`multiplePages`, the pages side by side, `pageWidth`, which set the toolbar's `zoom`: 37.6) and Help
 (`keyboardShortcuts`, 39.2), each group captioned; then the tabs of the selection: Table Design (Table Style Options: six toggles,
 `toolbarItems.styleHeaderRow`, `totalRow`, `bandedRows`, `firstColumn`, `lastColumn`,
 `bandedColumns`; Borders: `toolbarItems.tablePen`, Word's Line Style, Line Weight and Pen
@@ -628,14 +656,16 @@ table styles and Word's 105, each drawn on a five by five sample with the table'
 as Word names it, "Grid Table 4 - Accent 1", Up and Down to move, Enter or a click to apply,
 Alt+Down or its arrow to show them all; Shading) and Table Layout (Properties, the toolbar's
 `"tableProperties"` dialog: Word's Table Properties, its Table, Row, Column and Cell tabs, a value
-out of range marked and said with the focus on it; Cell Size: `toolbarItems.autoFit`, a menu of
+out of range marked and said with the focus on it; Rows & Columns: Delete's menu, then the
+inserts; Cell Size: `toolbarItems.autoFit`, a menu of
 AutoFit Contents, AutoFit Window and Fixed Column Width, `distributeRows`, `distributeColumns`;
-Alignment: `textDirection`, Word's three directions in turn, and `cellMargins`, the
+Alignment: the nine places, `textDirection`, Word's three directions in turn, and `cellMargins`, the
 `"tableOptions"` dialog: default cell margins, spacing between cells, automatic resizing;
 Repeat Header Rows in its Data group) while it is in a table
 (`selectionInTable(state)`), Picture Format while a picture is selected (`selectedPicture` of
-`@folijs/core`). An item is in more than one tab where Word has it so (indents, line spacing,
-cross-reference).
+`@folijs/core`). An item is in more than one tab where Word has it so (New comment,
+cross-reference, the Arrange group). `developerTab` (content controls and their properties, field
+codes) is apart, off as Word's is: an app adds it before Help.
 
 ```tsx
 import { FoliEditor, wordRibbonTabs } from "@folijs/react";
@@ -687,7 +717,8 @@ import { FoliEditor, wordRibbonTabs } from "@folijs/react";
   Without tabs these do nothing.
 - With `overflow: "menu"`, a row too narrow first draws its large and medium buttons small (the
   icon alone, named by its `label`), a group at a time from the end of the row, while that
-  narrows the row, then puts whole groups under More; a wider row draws them as they were again
+  narrows the row, then puts whole groups under More (groups with a `shrink` first, by its number:
+  each small and then folded before the next one's turn, 49.8; `wordRibbonTabs` has Word's turns); a wider row draws them as they were again
   (measured again at each width, not while typing). A large button with text and no icon is
   often narrower than its small form (its text wraps): it then stays large.
 - `keyTips` (default true; with tabs): Word's KeyTips. Alt pressed and released alone, with the
@@ -698,9 +729,11 @@ import { FoliEditor, wordRibbonTabs } from "@folijs/react";
   (over the document when collapsed) with a letter under each of its items; an item's letter
   presses it (a box takes the focus; an item in the More panel opens it first). Escape steps
   back; any other key, a press, or the window losing the focus puts them away. A tab's letter is
-  its `keyTip`, else Word's (Home H, Insert N, Layout P, References S, Review R, View W), else
+  its `keyTip` (one to three letters or digits), else Word's (Home H, Insert N, Layout P,
+  References S, Review R, View W, Developer L, Table Design JT…), else
   the first free letter of its name; an item's is its `keyTip`, else the first free letter of
-  its text (translated), else any free letter or digit. The keys are caught before the
+  its text (translated), else any free letter or digit. Of two letters, the first leaves only what
+  starts with it (Alt H F P). A button in two halves opens its menu. The keys are caught before the
   document's, so the letter is not typed. `keyTips={false}` leaves Alt to the browser.
 - `contextual: true` on a `ToolbarTab` draws it as a tab of the selection
   (`.foli-ribbon-tab-contextual`, in `--foli-ribbon-contextual`, apart from the tabs before
@@ -709,7 +742,7 @@ import { FoliEditor, wordRibbonTabs } from "@folijs/react";
 #### Toolbar messages
 
 `messages` gives the toolbar's strings in another language. A message's key is its English text,
-as gettext does, and `toolbarMessages` lists them all (about 920: items' names, tooltips and
+as gettext does, and `toolbarMessages` lists them all (about 1100: items' names, tooltips and
 letters, menu entries, colors, tabs, More, the dialogs' labels, buttons and messages, the
 default `label` "Formatting", and the names Word shows in its own language: the built-in
 paragraph styles, the table style gallery's styles and the shapes). `ToolbarMessages` types the object, so a key that is not a message
@@ -1179,6 +1212,10 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `closeHistory` an event of its own). It reacts to transactions carrying `typedText` (the
   typed text, or `"\n"` for Enter), which the view sets on what the keyboard types through
   `beforeinput`; never on composition, paste or remote steps.
+- The comments pane's switch (49.5, built in): `toggleCommentsPane` and `commentsPaneShown(state)`,
+  shown at first and again with a comment made here; `FoliEditor` follows it. `commentAt(state)` is
+  the id of the thread at the caret; `nextComment` and `previousComment` select the next open
+  thread's text and go round.
 - The ruler's switch (31.6, built in): `toggleRuler`, `setRulerShown(on)` and
   `rulerShown(state)`, Word's View tab's Ruler, a setting of the editor as formatting marks are
   (no change, no undo step). The editor only keeps it: `FoliEditor` draws the rulers while it is on
@@ -1255,6 +1292,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `UpdateFieldsOptions.locale` says), and `insertDate(picture, { locale })` marks the field as
   in `locale` where its text shows another; Insert ▸ Date & Time's language box starts at the
   selection's language.
+  `openDialog("clipboard")` (49.3) asks the toolbar for the keys that cut, copy and paste: what the
+  ribbon and the right-click menu show when the browser refuses the clipboard.
   `openDialog("shortcuts")` (39.2; Ctrl+/ in the base keymap, Ctrl+Num / where / is shifted,
   F1 in `wordKeymap()`) asks the
   toolbar for its keyboard shortcuts' help (also Help ▸ Keyboard Shortcuts,

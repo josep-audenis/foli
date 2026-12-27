@@ -1506,7 +1506,9 @@ since 1.0.0):
   roving index and the More panel count it), collapsing (a `floating` panel over the document)
   and KeyTips (capture-phase document listeners, one owner among mounted ribbons). Shrinking
   with `overflow="menu"` runs in the measuring layout effect: a group's large buttons drawn small
-  while that narrows the row, then the group count that fits; measured again per width.
+  while that narrows the row, then the group count that fits; measured again per width. Since
+  Phase 49 its groups and order are Word's (roadmap.md, "The map"), a button may have two halves
+  (`menu`: two items inside, the arrow's key `<key>-menu`) and a KeyTip up to three letters.
   One tab stop (`role="toolbar"`, roving `tabindex`: arrows, Home, End, wrapping; with Alt, Ctrl
   or Meta the keys are the browser's; the last button reached by keyboard keeps the stop);
   disabled buttons stay focusable (`aria-disabled`, not `disabled`). `mousedown` is prevented,
@@ -1669,7 +1671,8 @@ CSS framework.
   type error. KeyTips of a translated name come from the translation.
 - The ribbon (`overflow="menu"`) fits its row in Word's steps: large buttons drawn small, then
   captioned groups folded into one button that opens them (`.foli-toolbar-collapsed-panel`),
-  then More; each step measured and kept only if it narrows the row.
+  then More; each step measured and kept only if it narrows the row. One list of steps
+  (49.8): groups with a `shrink` in turn, small then folded, then the rest from the end.
 - `@folijs/core`: `openDialog("shortcuts")` (Ctrl+/, F1 in `wordKeymap()`) asks the toolbar for
   the keyboard shortcuts' help, whose data a test keeps equal to `docs/keyboard.md`.
   `editor.dirty` compares the body and the Word envelope with the ones last marked saved

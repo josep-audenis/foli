@@ -68,8 +68,8 @@ const command = (run: Command) => (editor: Editor) => {
   editor.run(run);
 };
 /** The browser's own clipboard commands: the document has the focus and the selection. */
-const clipboard = (name: "cut" | "copy") => () => {
-  document.execCommand(name);
+const clipboard = (name: "cut" | "copy") => (editor: Editor) => {
+  if (!document.execCommand(name)) editor.run(openDialog("clipboard"));
 };
 /**
  * Paste through the Clipboard API (the browser may ask first): what it holds is pasted as the

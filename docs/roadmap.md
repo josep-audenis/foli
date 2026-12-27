@@ -6811,11 +6811,25 @@ Bring Forward's neighbours, which did not answer; the narrow widths of the tabs 
   it out. The try page uses it in place of its row.
 - [x] 49.8 Narrow windows: groups shrink in Word's order (large to small, then one button per group)
   and the everyday ones last; checked from 1600 down to 360 px.
-- [ ] 49.9 For those who upgrade: item keys unchanged, moved groups listed in the changeset, a
+- [x] 49.9 For those who upgrade: item keys unchanged, moved groups listed in the changeset, a
   recipe for the old arrangement; the six languages, agent-parity.md's grouping, the toolbar's docs,
   limitations.md's stale lines.
 - [ ] 49.10 Close: axe, keyboard and KeyTips e2e in three engines; docs; a list of thirty everyday
   commands with their place in Word, each found in the same place in Foli.
+
+**As built** (2026-12-27), where it is not what the map or the tasks say word for word:
+
+- Home keeps its Undo group: an app without the title bar has nowhere else for it.
+- Table Design, Design and View have no turns of their own when the window narrows: Word's were not
+  read (above), so their groups shrink from the end.
+- Quick access has no KeyTips (Word's Alt+1, 2…) and keeps the order in which its buttons were
+  chosen.
+- The thirty commands are listed in [toolbar.md](components/toolbar.md#words-ribbon); the recipe for
+  a group as it was is there too.
+- Compare opens one file, against the document that is open; Word asks for both.
+
+**Open, for a person:** KeyTips, the title bar and the clipboard's dialog with NVDA, JAWS and
+VoiceOver; the real prompts of Firefox and Safari when Paste reads the clipboard.
 
 ### Acceptance
 
