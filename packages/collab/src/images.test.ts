@@ -433,8 +433,9 @@ describe("text boxes in a session", () => {
 
 describe("styles in a session", () => {
   type Style = FoliDocument["styles"][number];
-  const bold: Style["run"] = [{ type: "bold", attrs: { complexScript: true } }];
-  const italic: Style["run"] = [{ type: "italic", attrs: { complexScript: true } }];
+  type Run = NonNullable<Style["run"]>;
+  const bold: Run = [{ type: "bold", attrs: { complexScript: true } }];
+  const italic: Run = [{ type: "italic", attrs: { complexScript: true } }];
   const paragraph = (text: string, style?: string, run?: string): NodeJSON => ({
     type: "paragraph",
     ...(style ? { attrs: { style } } : {}),
@@ -561,7 +562,7 @@ describe("styles in a session", () => {
   });
 
   it("the styles they are based on, link to and are followed by go with each", () => {
-    const family = (text: string, name: string, run: Style["run"]) =>
+    const family = (text: string, name: string, run: Run) =>
       styled(
         [
           { id: "a1", type: "paragraph", name, basedOn: "a2", next: "a3", link: "a4" },
@@ -636,7 +637,7 @@ describe("styles in a session", () => {
   });
 
   it("styles without a name are told apart by id and type, and used again", () => {
-    const unnamed = (text: string, id: string, run: Style["run"]) =>
+    const unnamed = (text: string, id: string, run: Run) =>
       styled([{ id, type: "paragraph", run }], paragraph(text, id));
     const { a, settle, document } = together(
       unnamed("From A", "a1", bold),
