@@ -2281,9 +2281,10 @@ export declare function redoDepth(state: EditorState): number;
 /**
  * Ids unique across clients (22.5, ADR-0012). New revision, comment, note, control and numbering
  * ids and the numbers of generated bookmark names are the next free number after the largest in
- * the document; with an id slot (the collab plugin's, from its client id) only numbers of the
- * client's own class are taken, `id ≡ slot (mod ID_SPACE)`, so two editors of one document never
- * give two changes one id. Without a slot nothing changes.
+ * the document, those of text boxes and pictures' keys a free one; with an id slot (the collab
+ * plugin's, from its client id) only numbers of the client's own class are taken,
+ * `id ≡ slot (mod ID_SPACE)`, so two editors of one document never give two changes one id.
+ * Without a slot nothing changes.
  */
 import { Plugin } from "./state.js";
 /** How many id classes there are: the live clients of one document each take one. */

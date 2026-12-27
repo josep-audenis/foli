@@ -7,6 +7,7 @@
 import type { Node } from "../model/index.js";
 import { parseContent } from "../v3/document.js";
 import { closeHistory } from "./history.js";
+import { freshId } from "./ids.js";
 import { NodeSelection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
 import { isRemote, Plugin } from "./state.js";
@@ -60,8 +61,8 @@ function allBoxes(state: EditorState): Set<string> {
  */
 export function freshTextBoxId(state: EditorState, taken: ReadonlySet<string> = new Set()) {
   const stories = wordContext(state)?.stories;
-  let n = 1;
-  while (stories?.has(`textbox:${n}`) || taken.has(`textbox:${n}`)) n++;
+  let n = freshId(state, 0);
+  while (stories?.has(`textbox:${n}`) || taken.has(`textbox:${n}`)) n = freshId(state, n);
   return `textbox:${n}`;
 }
 

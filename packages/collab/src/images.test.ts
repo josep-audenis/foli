@@ -6,12 +6,14 @@ import {
   type Editor,
   type FoliDocument,
   insertPicture,
+  insertTextBox,
   type NodeJSON,
 } from "@folijs/core";
 import {
   copiedDefinitions,
   EnvelopeStep,
   fitPaste,
+  StoryStep,
   type WordContext,
   withEnvelope,
   wordContext,
@@ -102,6 +104,41 @@ const pictures = (document: FoliDocument) => {
   return keys;
 };
 
+/** A copy of all of `source` pasted in `to`, as the view pastes a Foli copy. */
+function pasteCopy(source: Editor, to: Editor) {
+  const context = wordContext(source.state) as WordContext;
+  const { content, word } = JSON.parse(
+    JSON.stringify({
+      content: source.state.doc.toJSON(),
+      word: copiedDefinitions(context, source.state.doc),
+    }),
+  );
+  const pasted = fitPaste(to.state, content, word);
+  const tr = to.state.tr.replaceSelection(pasted.doc.slice(1, pasted.doc.content.size - 1));
+  withEnvelope(tr, pasted.envelope);
+  for (const { id, story } of pasted.notes ?? []) tr.step(new StoryStep(id, null, story));
+  to.dispatch(tr);
+}
+/** Another document: one picture, its image under `key`. */
+const pictured = (key: string, data: string) =>
+  createEditor({
+    document: {
+      ...createDocument({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "picture", attrs: { resource: key, width: 9525, height: 9525 } }],
+          },
+        ],
+      }),
+      resources: { [key]: { contentType: "image/png", data } },
+    },
+  });
+/** The image each picture of `peer`'s document shows. */
+const shown = (peer: Peer) =>
+  pictures(peer.editor.getDocument()).map((key) => resourcesOf(peer)[key]?.data);
+
 describe("images in a session (46.3)", () => {
   it("an imported document's reach who joins, and an inserted one everyone", async () => {
     const file = readFileSync(
@@ -141,16 +178,57 @@ describe("images in a session (46.3)", () => {
     const { join, settle } = session(blank());
     const a = join(1);
     const b = join(2);
-    // As the view pastes a Foli copy.
-    const copied = copiedDefinitions(wordContext(source.state) as WordContext, source.state.doc);
-    const { state } = a.editor;
-    const pasted = fitPaste(state, source.state.doc.toJSON(), copied);
-    const tr = state.tr.replaceSelection(pasted.doc.slice(1, pasted.doc.content.size - 1));
-    a.editor.dispatch(withEnvelope(tr, pasted.envelope as never));
+    pasteCopy(source, a.editor);
     settle();
     const [key] = pictures(b.editor.getDocument());
     expect(resourcesOf(b)[key as string]?.data).toBe(png(5));
     expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  // The longest key a document holds: the one made from it is one too.
+  it.each(["image1", "foli-picture-2", "k".repeat(255)])(
+    "two copies pasted at once with other images under one key both stay: %s",
+    async (key) => {
+      const { authority, join, settle } = session(blank());
+      const a = join(1);
+      const b = join(2);
+      a.editor.select(1);
+      b.editor.select(12);
+      pasteCopy(pictured(key, png(1)), a.editor);
+      pasteCopy(pictured(key, png(2)), b.editor);
+      settle();
+      expect([...a.errors, ...b.errors]).toEqual([]);
+      expect(b.editor.getDocument()).toEqual(a.editor.getDocument());
+      expect(authority.snapshot().document).toEqual(a.editor.getDocument());
+      expect(shown(a)).toEqual([png(1), png(2)]);
+      const again = await importDocx(await exportDocx(a.editor.getDocument()));
+      const sizes = pictures(again.document).map((k) => again.document.resources?.[k]?.size);
+      expect(sizes).toEqual([1, 2]);
+      // Each is undone alone, and redone.
+      a.editor.commands.undo();
+      settle();
+      expect(shown(b)).toEqual([png(2)]);
+      a.editor.commands.redo();
+      settle();
+      expect(shown(b)).toEqual([png(1), png(2)]);
+    },
+  );
+
+  it("a copy pasted again, or in its own document, keeps no second image", () => {
+    const { join, settle } = session(blank());
+    const a = join(1);
+    const b = join(2);
+    const source = pictured("image1", png(1));
+    pasteCopy(source, a.editor);
+    settle();
+    pasteCopy(source, a.editor);
+    pasteCopy(a.editor, a.editor);
+    pasteCopy(source, b.editor);
+    settle();
+    expect(shown(b)).toEqual(pictures(b.editor.getDocument()).map(() => png(1)));
+    expect(shown(b).length).toBeGreaterThan(3);
+    expect(Object.keys(resourcesOf(b))).toHaveLength(1);
+    expect(b.editor.getDocument()).toEqual(a.editor.getDocument());
   });
 
   it("two people's first pictures at once both stay, and each is undone alone", () => {
@@ -300,5 +378,54 @@ describe("images in a session (46.3)", () => {
     const heavy = { contentType: "image/png", data: png(20) };
     const steps = [new EnvelopeStep("resources", { y: heavy }, { x: heavy, z: heavy }).toJSON()];
     expect(authority.receive({ version: 0, clientID: 1, steps })).toMatchObject({ ok: false });
+  });
+});
+
+describe("text boxes in a session", () => {
+  const boxed = (text: string) =>
+    createEditor({
+      document: {
+        ...createDocument({
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "textBox", attrs: { story: "textbox:1", width: 1, height: 1 } }],
+            },
+          ],
+        }),
+        stories: {
+          "textbox:1": {
+            kind: "textBox",
+            content: {
+              type: "doc",
+              content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+            },
+          },
+        },
+      },
+    });
+
+  it.each([
+    ["pasted", (peer: Peer) => pasteCopy(boxed(`From ${peer.id}`), peer.editor)],
+    ["inserted", (peer: Peer) => peer.editor.run(insertTextBox())],
+  ])("two %s at once each keep a text of their own", (how, add) => {
+    const { join, settle } = session(blank());
+    const a = join(1);
+    const b = join(2);
+    a.editor.select(1);
+    b.editor.select(12);
+    add(a);
+    add(b);
+    settle();
+    const { stories, content } = b.editor.getDocument();
+    const boxes = content.content?.[0]?.content?.filter((n) => n.type === "textBox") ?? [];
+    const texts = boxes.map((box) => JSON.stringify(stories?.[String(box.attrs?.story)]));
+    expect(new Set(boxes.map((box) => box.attrs?.story)).size).toBe(2);
+    expect(texts.map((t) => /From \d/.exec(t)?.[0])).toEqual(
+      how === "pasted" ? ["From 1", "From 2"] : [undefined, undefined],
+    );
+    expect(a.editor.getDocument()).toEqual(b.editor.getDocument());
+    expect([...a.errors, ...b.errors]).toEqual([]);
   });
 });

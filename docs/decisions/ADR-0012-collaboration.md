@@ -126,8 +126,10 @@ document, but with the collab plugin on, only numbers of the client's own class 
 or a hash of it (a string). Allocators that take several ids at once (a tracked edit's
 revisions, `track.ts`; generated bookmark names, `fieldupdate.ts`) step by 256 too. Ids grow by
 up to 256 per allocation, far inside Word's 32-bit ids. Apps give the live clients of one
-document distinct small integers; two clients in one slot can still collide. Without the plugin nothing changes: a single editor's
-export is the same as before.
+document distinct small integers; two clients in one slot can still collide. Text boxes' story
+ids and the keys of pasted pictures end with such a number too (since 2026-12-27; before, two
+clients pasting at once under one key kept only one's image or text). Without the plugin
+nothing changes: a single editor's export is the same as before.
 
 **Received transactions are applied as they are.** They carry the meta `remote`: kept out of
 history and of tracking, let through the clients' filters, and the plugins that append transactions (comments, controls, fields,

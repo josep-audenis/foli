@@ -1,9 +1,10 @@
 /**
  * Ids unique across clients (22.5, ADR-0012). New revision, comment, note, control and numbering
  * ids and the numbers of generated bookmark names are the next free number after the largest in
- * the document; with an id slot (the collab plugin's, from its client id) only numbers of the
- * client's own class are taken, `id ≡ slot (mod ID_SPACE)`, so two editors of one document never
- * give two changes one id. Without a slot nothing changes.
+ * the document, those of text boxes and pictures' keys a free one; with an id slot (the collab
+ * plugin's, from its client id) only numbers of the client's own class are taken,
+ * `id ≡ slot (mod ID_SPACE)`, so two editors of one document never give two changes one id.
+ * Without a slot nothing changes.
  */
 import { type EditorState, Plugin, PluginKey } from "./state.js";
 import { storyBody } from "./word.js";
@@ -43,12 +44,23 @@ export const idSlotPlugin = (clientID: string | number): Plugin<{ readonly slot:
     state: { init: () => ({ slot: idSlot(clientID) }), apply: (_tr, value) => value },
   });
 
+/** The class of an editor of `state` (a story's: its body's), if it has one. */
+const slotOf = (state: EditorState): number | undefined =>
+  collabKey.getState(storyBody(state)?.state ?? state)?.slot;
+
+/**
+ * Whether others edit the document of `state`: a name free here may be one they are taking now,
+ * so a new one ends with a `freshId`.
+ * @internal
+ */
+export const isShared = (state: EditorState): boolean => slotOf(state) !== undefined;
+
 /**
  * The next id after `after` an editor of `state` may take (a story's: its body's class).
  * @internal
  */
 export function freshId(state: EditorState, after: number): number {
-  const slot = collabKey.getState(storyBody(state)?.state ?? state)?.slot;
+  const slot = slotOf(state);
   const next = Math.floor(after) + 1;
   return slot === undefined ? next : next + ((slot - (next % ID_SPACE) + ID_SPACE) % ID_SPACE);
 }

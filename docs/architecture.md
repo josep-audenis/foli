@@ -661,7 +661,10 @@ document, a style or list the copy does not define is none (default style, not n
 the target's of that id; comments are copied with new ids (as Word duplicates them), a reply
 whose comment was not copied becoming a comment of its own, an anchor without its comment left
 out; a bookmark whose name the document uses outside the replaced selection is left out, others
-get new ids; paragraph ids (`w14:paraId`, `w14:textId`) are left for export to make. The definitions are
+get new ids; a picture from another document uses the same image already here, else brings
+its own under the key it had when that is free, and in a shared document always under a new key,
+since someone else may be pasting another image under the old one (`isShared`, `ids.ts`);
+paragraph ids (`w14:paraId`, `w14:textId`) are left for export to make. The definitions are
 validated as a document's envelope first (`parseDocument`): invalid ones fall through to the
 HTML. HTML is read as schema v2 (with tables and pictures in the document's own form, which v2
 lacks: 48.1) and structured by `migrateToV3` (`fitPastedV2`),
