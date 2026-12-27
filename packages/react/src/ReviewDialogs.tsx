@@ -39,13 +39,13 @@ export interface ToolbarCompare {
   readonly show: (compared: FoliDocument, revised: "current" | "other") => void | Promise<void>;
 }
 
-/** What the built-in items' dialogs need of the toolbar beyond `ToolbarDialogProps`. */
+/** @internal What the built-in items' dialogs need of the toolbar beyond `ToolbarDialogProps`. */
 export const ToolbarContext = createContext<{
   body: Editor | null;
   compare: ToolbarCompare | null;
 }>({ body: null, compare: null });
 
-/** Review ▸ Word Count: the status bar's dialog, of the whole document (or what is selected). */
+/** @internal Review ▸ Word Count: the status bar's dialog, of the whole document (or what is selected). */
 export function WordCountDialog({ editor, close }: ToolbarDialogProps) {
   const t = useT();
   const { body } = useContext(ToolbarContext);
@@ -59,7 +59,7 @@ export function WordCountDialog({ editor, close }: ToolbarDialogProps) {
   );
 }
 
-/** Picture Format ▸ Alt Text: the selected picture's description, or that it is decorative. */
+/** @internal Picture Format ▸ Alt Text: the selected picture's description, or that it is decorative. */
 export function AltTextDialog({ editor, close }: ToolbarDialogProps) {
   const t = useT();
   const id = useId();
@@ -126,7 +126,7 @@ export function AltTextDialog({ editor, close }: ToolbarDialogProps) {
   );
 }
 
-/** Review ▸ Compare: the other document, which one is the original, and the changes' author. */
+/** @internal Review ▸ Compare: the other document, which one is the original, and the changes' author. */
 export function CompareDialog({ close }: ToolbarDialogProps) {
   const t = useT();
   const id = useId();
@@ -231,7 +231,7 @@ export function CompareDialog({ close }: ToolbarDialogProps) {
   );
 }
 
-/** What to press when the browser keeps its clipboard from the page (`openDialog("clipboard")`). */
+/** @internal What to press when the browser keeps its clipboard from the page (`openDialog("clipboard")`). */
 export function ClipboardDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const id = useId();

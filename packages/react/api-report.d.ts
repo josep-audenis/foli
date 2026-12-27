@@ -251,6 +251,7 @@ import { type FoliContextMenuProps } from "./FoliContextMenu.js";
 import { type FoliMiniToolbarProps } from "./FoliMiniToolbar.js";
 import { type FoliRulerProps } from "./FoliRuler.js";
 import { type FoliStatusBarProps } from "./FoliStatusBar.js";
+import { type FoliTitleBarProps } from "./FoliTitleBar.js";
 import { type FoliToolbarProps, type ToolbarGroups, type ToolbarTab } from "./FoliToolbar.js";
 import { type FoliLocale } from "./messages.js";
 /**
@@ -315,6 +316,12 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
      * `FoliEditor`'s; `items` and `tabs` come from `toolbar`.
      */
     toolbarProps?: Omit<FoliToolbarProps, "editor" | "disabled" | "comments" | "upload" | "onClickCommand" | "items" | "tabs"> | undefined;
+    /**
+     * Word's title bar over the toolbar (`FoliTitleBar`, 49.7): quick access, the document's name,
+     * whether it is saved (the status bar then does not say it too) and places for the app's own
+     * buttons. Its Save is `onSaveRequest` unless it has an `onSave`. Default false.
+     */
+    titleBar?: boolean | Omit<FoliTitleBarProps, "editor" | "disabled" | "commentOnly" | "onClickCommand" | "hidden"> | undefined;
     /**
      * Show the comments pane (`FoliComments`) beside the pages: `"auto"` (the default) while the
      * document has comments, `true` always, `false` never.
@@ -606,12 +613,71 @@ export interface FoliStatusBarProps {
  */
 export declare function FoliStatusBar({ editor: given, page, words, language, trackChanges, saved, zoom, onZoomChange, fitZoom, messages: ownMessages, className, }: FoliStatusBarProps): import("react").JSX.Element;
 
+// FoliTitleBar.d.ts
+import type { Editor } from "@folijs/core";
+import { type ReactNode } from "react";
+import { type SaveResult } from "./editor.js";
+import { type ToolbarItem } from "./FoliToolbar.js";
+import { type ToolbarMessage } from "./messages.js";
+export interface FoliTitleBarProps {
+    /** Default: the editor of the nearest `FoliEditorProvider`. */
+    editor?: Editor | undefined;
+    /** The document's name, in the middle. */
+    name?: string | undefined;
+    /**
+     * Saves the document (the app's): with it the bar has Save and says whether it is saved
+     * (`editor.dirty`). As `FoliEditor`'s `onSaveRequest`, which it is there by default: unless it
+     * answers false, what it was asked to save counts as saved.
+     */
+    onSave?: ((editor: Editor) => SaveResult) | undefined;
+    /**
+     * The quick access buttons, by their items' keys, in order: with it the app keeps the choice
+     * (change it in `onQuickAccessChange`: a setting of the user's, in the app's storage).
+     */
+    quickAccess?: readonly string[] | undefined;
+    /** The ones at first, while the app does not pass `quickAccess` (default: Save, Undo, Redo). */
+    defaultQuickAccess?: readonly string[] | undefined;
+    /** The user chose what is in quick access (its menu). */
+    onQuickAccessChange?: ((keys: readonly string[]) => void) | undefined;
+    /**
+     * What the user can choose from: built-in items (`toolbarItems`), drawn with their icons, and
+     * the app's own buttons and menus. Default: `defaultQuickAccessItems`.
+     */
+    quickAccessItems?: readonly ToolbarItem[] | undefined;
+    /** The app's own, before quick access (its logo) and at the end (Share, the account). */
+    start?: ReactNode;
+    end?: ReactNode;
+    /** Nothing can be pressed in quick access (a read-only document). */
+    disabled?: boolean | undefined;
+    /** As the toolbar's: quick access keeps what does not change the text. */
+    commentOnly?: boolean | undefined;
+    /** After a click ran a command (`FoliEditor` focuses the document). */
+    onClickCommand?: (() => void) | undefined;
+    /** Its strings in another language, by their English text (`toolbarMessages`). */
+    messages?: Partial<Readonly<Record<ToolbarMessage, string>>> | undefined;
+    className?: string | undefined;
+    /** Not shown, but kept: what the user chose stays (Focus). */
+    hidden?: boolean | undefined;
+}
+/**
+ * What the quick access menu offers besides Save, unless the app says (`quickAccessItems`): Undo,
+ * Redo and the everyday commands Word's own list has, where Foli has them.
+ */
+export declare const defaultQuickAccessItems: readonly ToolbarItem[];
+/**
+ * Word's title bar (49.7), over the ribbon: quick access with a menu to choose what is in it, the
+ * document's name and whether it is saved, and places for the app's own buttons. Optional: an app
+ * with a header of its own leaves it out. In `FoliEditor`: `titleBar={{ name, … }}`.
+ */
+export declare function FoliTitleBar({ editor: given, name, onSave, quickAccess, defaultQuickAccess, onQuickAccessChange, quickAccessItems, start, end, disabled, commentOnly, onClickCommand, messages: ownMessages, className, hidden, }: FoliTitleBarProps): import("react").JSX.Element;
+
 // FoliToolbar.d.ts
 import { type Command, type Editor, type EditorState } from "@folijs/core";
 import { type EditorViewOptions } from "@folijs/view";
 import { type ReactNode } from "react";
 import { type FoliBackstageProps } from "./FoliBackstage.js";
 import { type ToolbarMessages } from "./messages.js";
+import { type ToolbarCompare } from "./ReviewDialogs.js";
 import { type LengthUnit } from "./units.js";
 import { type ToolbarZoom } from "./ViewTab.js";
 export interface FoliToolbarProps {
@@ -640,6 +706,16 @@ export interface FoliToolbarProps {
      * (`FoliEditor` passes it). Default false.
      */
     comments?: boolean | undefined;
+    /**
+     * Delete only the editor's author's comments (Review ▸ Delete, 49.5), as the pane's
+     * `onlyOwnComments` (`FoliEditor` passes it). Default false; always so when `commentOnly`.
+     */
+    onlyOwnComments?: boolean | undefined;
+    /**
+     * Word's Review ▸ Compare (49.5): the app opens the other document and shows the result.
+     * Without it, no Compare button.
+     */
+    compare?: ToolbarCompare | undefined;
     /**
      * The Font box also lists the fonts installed on the machine (Chromium browsers): opening it
      * the first time asks the browser's permission. Default true; false never asks.
@@ -748,6 +824,12 @@ export interface ToolbarGroup {
      * the items before it make the first row (1.11).
      */
     readonly wrapBefore?: string | undefined;
+    /**
+     * With `overflow="menu"`: its turn when the row is too narrow, 1 the first. Its large buttons
+     * are drawn small, then the group becomes one button, before the next one's turn. Groups
+     * without one come after, from the end of the row (49.8).
+     */
+    readonly shrink?: number | undefined;
 }
 /** A toolbar's groups, a separator between them: arrays of items, or groups with a caption. */
 export type ToolbarGroups = readonly (readonly ToolbarItem[] | ToolbarGroup)[];
@@ -773,8 +855,8 @@ export interface ToolbarTab {
      */
     readonly contextual?: boolean | undefined;
     /**
-     * Its KeyTip, a letter or digit (default: Word's for its key, else one from its label; with
-     * its label translated, one from the translation).
+     * Its KeyTip, a letter or digit, or up to three (Word's "JT") (default: Word's for its key,
+     * else one from its label; with its label translated, one from the translation).
      */
     readonly keyTip?: string | undefined;
 }
@@ -797,8 +879,9 @@ interface ToolbarItemBase {
      */
     readonly size?: "large" | "medium" | undefined;
     /**
-     * Its KeyTip, a letter or digit (default: one from its label that its tab has free). Ignored
-     * when `messages` translate its label: the translation gives one (39.1).
+     * Its KeyTip, a letter or digit, or up to three typed one after another (Word's "FP") (default:
+     * one from its label that its tab has free). Ignored when `messages` translate its label: the
+     * translation gives one (39.1).
      */
     readonly keyTip?: string | undefined;
     /**
@@ -806,6 +889,19 @@ interface ToolbarItemBase {
      * a menu, whether it has entries; any other kind, always (a box's `pick` is not dry-run).
      * Runs after every transaction: keep it cheap.
      */
+    readonly enabled?: ((state: EditorState, editor: Editor) => boolean) | undefined;
+}
+/**
+ * The other half of a button in two halves, as Word's Paste or Accept: the menu its arrow opens.
+ * The two are one stop each for the arrow keys; ArrowDown on either opens the menu, and so does
+ * the button's KeyTip, unless it is a toggle (Word's).
+ */
+export interface ToolbarSplitMenu {
+    /** The arrow's name and the menu's (default: the button's, with "more options"). */
+    readonly label?: string | undefined;
+    /** Its entries, as a `ToolbarMenu`'s `actions`. */
+    readonly actions: readonly ToolbarAction[] | ((editor: Editor) => readonly ToolbarAction[]);
+    /** Whether the menu can be opened now (default: the button's `enabled`, else always). */
     readonly enabled?: ((state: EditorState, editor: Editor) => boolean) | undefined;
 }
 /** A toolbar button that runs a command. */
@@ -817,6 +913,8 @@ export interface ToolbarButton extends ToolbarItemBase {
     readonly command: Command;
     /** A toggle: whether it shows as pressed (`aria-pressed`). Runs after every transaction. */
     readonly pressed?: ((state: EditorState, editor: Editor) => boolean) | undefined;
+    /** A button in two halves: a press runs `command`, its arrow opens this menu (Word's Paste). */
+    readonly menu?: ToolbarSplitMenu | undefined;
     readonly actions?: undefined;
     readonly select?: undefined;
     readonly colors?: undefined;
@@ -836,6 +934,7 @@ export interface ToolbarMenu extends ToolbarItemBase {
     readonly dialog?: undefined;
     readonly render?: undefined;
     readonly pressed?: undefined;
+    readonly menu?: undefined;
 }
 /** An entry of a toolbar box. */
 export interface ToolbarOption {
@@ -866,6 +965,7 @@ export interface ToolbarSelect extends ToolbarItemBase {
     readonly dialog?: undefined;
     readonly render?: undefined;
     readonly pressed?: undefined;
+    readonly menu?: undefined;
 }
 /** A color of a toolbar color menu. */
 export interface ToolbarColor {
@@ -902,6 +1002,11 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
          * `#rrggbb`. Default false: the palette only.
          */
         readonly custom?: boolean | undefined;
+        /**
+         * With it the button is in two halves, as Word's: a press picks the color last picked here
+         * (shown on the button; this one until then), its arrow opens the palette.
+         */
+        readonly press?: string | null | undefined;
     };
     readonly command?: undefined;
     readonly actions?: undefined;
@@ -909,6 +1014,7 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
     readonly dialog?: undefined;
     readonly render?: undefined;
     readonly pressed?: undefined;
+    readonly menu?: undefined;
 }
 /**
  * The toolbar's own dialogs, for `ToolbarDialog.dialog`: `"link"` (as Mod-K), `"picture"`
@@ -926,9 +1032,10 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells),
  * `"tableOptions"` (its Table Options: the table's default cell margins and spacing),
  * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2) and
- * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4).
+ * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4), and
+ * `"clipboard"` (the keys to cut, copy and paste with, 49.3).
  */
-export type ToolbarDialogName = "shortcuts" | "chartData" | "language" | "tableProperties" | "tableOptions" | "symbol" | "equation" | "caption" | "tableOfFigures" | "dateTime" | "layout" | "layoutWrapping" | "layoutSize" | "bordersShading" | "lineNumbers" | "pageBorders" | "watermark" | "paragraph" | "font" | "tabs" | "link" | "picture" | "insertTable" | "pageSetup" | "crossReference" | "controlProperties" | "noteOptions" | "columnWidth";
+export type ToolbarDialogName = "clipboard" | "shortcuts" | "chartData" | "language" | "tableProperties" | "tableOptions" | "symbol" | "equation" | "caption" | "tableOfFigures" | "dateTime" | "layout" | "layoutWrapping" | "layoutSize" | "bordersShading" | "lineNumbers" | "pageBorders" | "watermark" | "paragraph" | "font" | "tabs" | "link" | "picture" | "insertTable" | "pageSetup" | "crossReference" | "controlProperties" | "noteOptions" | "columnWidth";
 /** What an app's dialog gets. */
 export interface ToolbarDialogProps {
     /** Where the toolbar's commands go: the header, footer or note open on its page, else the body. */
@@ -954,6 +1061,8 @@ export interface ToolbarDialog extends ToolbarItemBase {
     readonly dialog: ((props: ToolbarDialogProps) => ReactNode) | ToolbarDialogName;
     /** A toggle: whether the button shows as pressed. Runs after every transaction. */
     readonly pressed?: ((state: EditorState, editor: Editor) => boolean) | undefined;
+    /** A button in two halves: a press opens the dialog, its arrow this menu (Word's Link). */
+    readonly menu?: ToolbarSplitMenu | undefined;
     readonly command?: undefined;
     readonly actions?: undefined;
     readonly select?: undefined;
@@ -994,6 +1103,7 @@ export interface ToolbarCustom extends ToolbarItemBase {
     readonly colors?: undefined;
     readonly dialog?: undefined;
     readonly pressed?: undefined;
+    readonly menu?: undefined;
 }
 /**
  * A toolbar item, built-in (`toolbarItems`) or the app's own: a button running a command, a
@@ -1015,12 +1125,12 @@ export interface ToolbarAction {
     readonly checked?: ((state: EditorState, editor: Editor) => boolean) | undefined;
 }
 /** The names of the built-in items in `toolbarItems`. */
-export type ToolbarItemName = "style" | "font" | "size" | "bold" | "italic" | "underline" | "strike" | "link" | "textColor" | "highlight" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "lineSpacing" | "bulletList" | "orderedList" | "outdent" | "indent" | "newComment" | "spelling" | "language" | "keyboardShortcuts" | "trackChanges" | "reviewView" | "previousChange" | "nextChange" | "acceptChange" | "rejectChange" | "acceptAll" | "rejectAll" | "undo" | "redo" | "table" | "tableStyle" | "cellShading" | "picture" | "pageBreak" | "horizontalRule" | "section" | "headerFooter" | "fields" | "navigate" | "notes" | "controls" | "rowAbove" | "rowBelow" | "columnLeft" | "columnRight" | "deleteRows" | "deleteColumns" | "deleteTable" | "mergeCells" | "splitCell" | "columnWidth" | "tableProperties" | "headerRow" | "pageSetup" | "controlProperties" | "textBox" | "shapes" | "shapeStyles" | "shapeFill" | "shapeGradient" | "shapeOutline" | "outlineWeight" | "outlineDashes" | "outlineArrows" | "shapeEffects" | "footnote" | "endnote" | "goToNote" | "noteOptions" | "tableOfContents" | "updateFields" | "pageNumber" | "date" | "coverPage" | "blankPage" | "equation" | "dateTime" | "caption" | "tableOfFigures" | "symbol" | "crossReference" | "fieldCodes" | "navigationPane" | "crop" | "objectSize" | "editChartData" | "objectHeight" | "objectWidth" | "bringForward" | "sendBackward" | "alignObject" | "wrapText" | "layoutOptions" | "position" | "rotateLeft" | "rotateRight" | "superscript" | "subscript" | "growFont" | "shrinkFont" | "clearFormatting" | "changeCase" | "underlineStyle" | "formatPainter" | "formattingMarks" | "ruler" | "readMode" | "printLayout" | "webLayout" | "outlineView" | "focusMode" | "fullScreen" | "zoom100" | "onePage" | "multiplePages" | "pageWidth" | "styleGallery" | "tableStyleGallery" | "tablePen" | "cellBorders" | "borderPainter" | "textDirection" | "cellMargins" | "autoFit" | "distributeRows" | "distributeColumns" | "styleHeaderRow" | "totalRow" | "bandedRows" | "firstColumn" | "lastColumn" | "bandedColumns" | "paragraphSettings" | "fontSettings" | "margins" | "orientation" | "pageSize" | "columns" | "breaks" | "indentLeft" | "indentRight" | "spaceBefore" | "spaceAfter" | "pageColor" | "pageBorders" | "watermark" | "shading" | "borders" | "lineNumbers" | "hyphenation";
+export type ToolbarItemName = "style" | "font" | "size" | "bold" | "italic" | "underline" | "strike" | "link" | "textColor" | "highlight" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "lineSpacing" | "bulletList" | "orderedList" | "outdent" | "indent" | "newComment" | "spelling" | "language" | "keyboardShortcuts" | "trackChanges" | "reviewView" | "previousChange" | "nextChange" | "acceptChange" | "rejectChange" | "acceptAll" | "rejectAll" | "undo" | "redo" | "table" | "tableStyle" | "cellShading" | "picture" | "pageBreak" | "horizontalRule" | "section" | "headerFooter" | "fields" | "navigate" | "notes" | "controls" | "rowAbove" | "rowBelow" | "columnLeft" | "columnRight" | "deleteRows" | "deleteColumns" | "deleteTable" | "mergeCells" | "splitCell" | "columnWidth" | "tableProperties" | "headerRow" | "pageSetup" | "controlProperties" | "textBox" | "shapes" | "shapeStyles" | "shapeFill" | "shapeGradient" | "shapeOutline" | "outlineWeight" | "outlineDashes" | "outlineArrows" | "shapeEffects" | "footnote" | "endnote" | "goToNote" | "noteOptions" | "tableOfContents" | "updateFields" | "pageNumber" | "date" | "coverPage" | "blankPage" | "equation" | "dateTime" | "caption" | "tableOfFigures" | "symbol" | "crossReference" | "fieldCodes" | "navigationPane" | "crop" | "objectSize" | "editChartData" | "objectHeight" | "objectWidth" | "bringForward" | "sendBackward" | "alignObject" | "wrapText" | "layoutOptions" | "position" | "rotateLeft" | "rotateRight" | "superscript" | "subscript" | "growFont" | "shrinkFont" | "clearFormatting" | "changeCase" | "underlineStyle" | "formatPainter" | "formattingMarks" | "ruler" | "readMode" | "printLayout" | "webLayout" | "outlineView" | "focusMode" | "fullScreen" | "zoom100" | "onePage" | "multiplePages" | "pageWidth" | "styleGallery" | "tableStyleGallery" | "tablePen" | "cellBorders" | "borderPainter" | "textDirection" | "cellMargins" | "autoFit" | "distributeRows" | "distributeColumns" | "styleHeaderRow" | "totalRow" | "bandedRows" | "firstColumn" | "lastColumn" | "bandedColumns" | "paragraphSettings" | "fontSettings" | "margins" | "orientation" | "pageSize" | "columns" | "breaks" | "indentLeft" | "indentRight" | "spaceBefore" | "spaceAfter" | "pageColor" | "pageBorders" | "watermark" | "shading" | "borders" | "lineNumbers" | "hyphenation" | "paste" | "cut" | "copy" | "find" | "replace" | "selectMenu" | "bookmark" | "header" | "footer" | "updateTable" | "updateFigures" | "wordCount" | "deleteComment" | "previousComment" | "nextComment" | "resolveComment" | "showComments" | "compare" | "cellTopLeft" | "cellCenterLeft" | "cellBottomLeft" | "cellTopCenter" | "cellCenter" | "cellBottomCenter" | "cellTopRight" | "cellCenterRight" | "cellBottomRight" | "tableDelete" | "altText" | "rotate";
 /** The built-in menu buttons of `actions`. */
-type ToolbarMenuName = "hyphenation" | "autoFit" | "cellBorders" | "coverPage" | "equation" | "symbol" | "lineNumbers" | "watermark" | "borders" | "margins" | "orientation" | "pageSize" | "columns" | "breaks" | "changeCase" | "underlineStyle" | "table" | "section" | "headerFooter" | "fields" | "navigate" | "notes" | "controls";
+type ToolbarMenuName = "selectMenu" | "header" | "footer" | "tableDelete" | "rotate" | "hyphenation" | "autoFit" | "cellBorders" | "coverPage" | "equation" | "symbol" | "lineNumbers" | "watermark" | "borders" | "margins" | "orientation" | "pageSize" | "columns" | "breaks" | "changeCase" | "underlineStyle" | "table" | "section" | "headerFooter" | "fields" | "navigate" | "notes" | "controls";
 type ToolbarSelectName = "style" | "font" | "size" | "lineSpacing" | "reviewView" | "tableStyle";
 type ToolbarColorName = "textColor" | "highlight" | "cellShading" | "pageColor" | "shading";
-type ToolbarDialogItemName = "language" | "keyboardShortcuts" | "dateTime" | "caption" | "tableOfFigures" | "pageBorders" | "paragraphSettings" | "fontSettings" | "columnWidth" | "tableProperties" | "cellMargins" | "editChartData" | "pageSetup" | "controlProperties" | "noteOptions" | "crossReference";
+type ToolbarDialogItemName = "wordCount" | "compare" | "altText" | "language" | "keyboardShortcuts" | "dateTime" | "caption" | "tableOfFigures" | "pageBorders" | "paragraphSettings" | "fontSettings" | "columnWidth" | "tableProperties" | "cellMargins" | "editChartData" | "pageSetup" | "controlProperties" | "noteOptions" | "crossReference";
 /**
  * The built-in items by name, to place in `FoliToolbarProps.items` (an item's `key` is its name,
  * except the alignments: `align-start`, `align-center`, `align-end`, `align-justify`). A copy
@@ -1040,13 +1150,19 @@ export declare const defaultToolbarTabs: readonly (ToolbarTab & {
 /** Whether the selection is in a table (a cell selection included): Word's Table tabs show then. */
 export declare const selectionInTable: (state: EditorState) => boolean;
 /**
- * Word's ribbon: Home, Insert, Layout, References, Review and View in captioned groups, then the
+ * Word's Developer tab (49.4): content controls with their properties, and field codes. Off
+ * unless the app shows it, as in Word, where Word has it, before Help:
+ * `wordRibbonTabs.flatMap((tab) => (tab.key === "help" ? [developerTab, tab] : [tab]))`.
+ */
+export declare const developerTab: ToolbarTab;
+/**
+ * Word's ribbon: its tabs, their groups and the commands in them in Word's order (49), then the
  * Table Design and Table Layout tabs while the selection is in a table and Picture Format while
- * a picture is selected. Every built-in item is in it. For `FoliToolbarProps.tabs` (or
+ * a picture is selected. Content controls are in `developerTab`. For `FoliToolbarProps.tabs` (or
  * `FoliEditor`'s `toolbar`); a tab, a group or an item is left out or added as with any tabs.
  */
 export declare const wordRibbonTabs: readonly ToolbarTab[];
-export declare function FoliToolbar({ editor: given, disabled, commentOnly, onClickCommand: givenClickCommand, label: givenLabel, className, comments, localFonts, units, upload, items: givenGroups, tabs: allTabs, tab: givenTab, defaultTab, onTabChange, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, keyTips, backstage, zoom, hidden, overflow, messages: ownMessages, }: FoliToolbarProps): import("react").JSX.Element;
+export declare function FoliToolbar({ editor: given, disabled, commentOnly, onClickCommand: givenClickCommand, label: givenLabel, className, comments, onlyOwnComments, compare, localFonts, units, upload, items: givenGroups, tabs: allTabs, tab: givenTab, defaultTab, onTabChange, collapsed: givenCollapsed, defaultCollapsed, onCollapsedChange, keyTips, backstage, zoom, hidden, overflow, messages: ownMessages, }: FoliToolbarProps): import("react").JSX.Element;
 export {};
 
 // InsertDialogs.d.ts
@@ -1055,6 +1171,27 @@ export {};
  * each inserts at the selection it opened on, in one undo step.
  */
 export {};
+
+// ReviewDialogs.d.ts
+import { type EditorDocument, type FoliDocument } from "@folijs/core";
+/**
+ * Word's Review ▸ Compare (49.5): the app gives the other document and shows the result, the
+ * toolbar asks which of the two is the original and whose the changes are, and compares them
+ * (`compareDocuments`).
+ */
+export interface ToolbarCompare {
+    /** Asks the user for the other document (a file, a version): null when they chose none. */
+    readonly open: () => Promise<{
+        readonly name: string;
+        readonly document: EditorDocument;
+    } | null>;
+    /**
+     * Shows what came out: the revised document, what changed since the original as tracked
+     * changes. `revised` says which of the two that is: its .docx package has the pictures. The
+     * document open now is not touched: put it away (saved, or as a version) first.
+     */
+    readonly show: (compared: FoliDocument, revised: "current" | "other") => void | Promise<void>;
+}
 
 // ShapeGallery.d.ts
 export {};
@@ -1092,6 +1229,9 @@ export interface ToolbarZoom {
  * and OK applies only what was changed, in one transaction (one undo step). Font and Paragraph
  * apply each change as it is made (`useLiveApply`): all of them one undo step, Revert undoes it.
  */
+export {};
+
+// clipboard.d.ts
 export {};
 
 // editor.d.ts
@@ -1196,10 +1336,12 @@ export { FoliOutline, type FoliOutlineProps, type OutlineMessages, outlineMessag
 export { FoliPrintPreview, type FoliPrintPreviewProps, type PrintPreviewMessages, printPreviewMessages, } from "./FoliPrintPreview.js";
 export { FoliRuler, type FoliRulerProps, type RulerMessages, rulerMessages, } from "./FoliRuler.js";
 export { FoliStatusBar, type FoliStatusBarProps, type StatusBarMessages, statusBarMessages, } from "./FoliStatusBar.js";
-export { defaultToolbarItems, defaultToolbarTabs, FoliToolbar, type FoliToolbarProps, selectionInTable, type ToolbarAction, type ToolbarButton, type ToolbarColor, type ToolbarColorMenu, type ToolbarCustom, type ToolbarCustomProps, type ToolbarDialog, type ToolbarDialogName, type ToolbarDialogProps, type ToolbarGroup, type ToolbarGroups, type ToolbarItem, type ToolbarItemName, type ToolbarMenu, type ToolbarOption, type ToolbarSelect, type ToolbarTab, toolbarItems, wordRibbonTabs, } from "./FoliToolbar.js";
+export { defaultQuickAccessItems, FoliTitleBar, type FoliTitleBarProps } from "./FoliTitleBar.js";
+export { defaultToolbarItems, defaultToolbarTabs, developerTab, FoliToolbar, type FoliToolbarProps, selectionInTable, type ToolbarAction, type ToolbarButton, type ToolbarColor, type ToolbarColorMenu, type ToolbarCustom, type ToolbarCustomProps, type ToolbarDialog, type ToolbarDialogName, type ToolbarDialogProps, type ToolbarGroup, type ToolbarGroups, type ToolbarItem, type ToolbarItemName, type ToolbarMenu, type ToolbarOption, type ToolbarSelect, type ToolbarSplitMenu, type ToolbarTab, toolbarItems, wordRibbonTabs, } from "./FoliToolbar.js";
 export { toolbarIcons } from "./icons.js";
 export { type CompleteLocale, type FoliMessage, foliMessages } from "./locale.js";
 export { type FoliLocale, FoliLocaleProvider, type ToolbarMessage, type ToolbarMessages, toolbarMessages, } from "./messages.js";
+export type { ToolbarCompare } from "./ReviewDialogs.js";
 export type { LengthUnit } from "./units.js";
 export type { ToolbarZoom } from "./ViewTab.js";
 
@@ -1296,7 +1438,7 @@ import { type ReactNode } from "react";
  * a value filled in (keep it in the translation). A string added or reworded is listed in the
  * changelog.
  */
-export declare const toolbarMessages: readonly ["(normal text)", "*, †, ‡", "0.25 pt", "0.5 pt", "0.75 pt", "1 pt", "1, 2, 3", "1, 2, 3, …", "1.5 lines", "1.5 pt", "1/4 Em Space", "10%", "100%", "2.25 pt", "20%", "25%", "3 pt", "4.5 pt", "5%", "50%", "6 pt", "75%", "A", "A chart takes at most 4096 categories and 255 series; a pie chart one series.", "A cross-reference cannot be inserted here.", "A table cannot be inserted here: put the caret in a paragraph.", "A, B, C", "A, B, C, …", "A3", "A4", "A5", "ASAP", "Above selected item", "Absolute position", "Accent 1", "Accent 2", "Accent 3", "Accent 4", "Accent 5", "Accent 6", "Accept", "Accept all", "Accept all changes", "Accept the change here, or the changes selected", "Action", "Add label", "Add line numbering", "Add link", "Add repeating item", "Advanced", "After", "Align", "Align Bottom", "Align Center", "Align Left", "Align Middle", "Align Right", "Align Top", "Align left", "Align right", "Aligned", "Alignment", "All Borders", "All borders", "All caps", "All markup", "Allow line breaks", "Allow overlap", "Allow row to break across pages", "Allow spacing between cells", "Alt", "Alt text", "Apply", "Apply to", "Arabic", "Area of Circle", "Around", "Arrange", "Arrow at End", "Arrow at Start", "Arrow: Chevron", "Arrow: Down", "Arrow: Left", "Arrow: Left-Right", "Arrow: Notched Right", "Arrow: Pentagon", "Arrow: Quad", "Arrow: Right", "Arrow: Striped Right", "Arrow: Up", "Arrow: Up-Down", "Arrows", "Arrows at Both Ends", "At", "At least", "Auto", "AutoFit", "AutoFit Contents", "AutoFit Window", "Automatic", "Automatically resize to fit contents", "Available formats", "B", "Background 1", "Background 2", "Banded", "Banded Columns", "Banded Rows", "Bar", "Basic Latin", "Basic Shapes", "Before", "Behind Text", "Behind text", "Below", "Below selected item", "Below text", "Between a note and its reference", "Binomial Theorem", "Black", "Blank Page", "Blank page", "Block Arrows", "Block Elements", "Blue", "Body Text", "Bold", "Bold Italic", "Book Title", "Bookmark: {name}", "Bookmarks", "Bookmarks…", "Border Painter", "Border between paragraphs", "Borders", "Borders and Shading", "Borders and Shading…", "Both sides", "Bottom", "Bottom Border", "Bottom Margin", "Bottom border", "Bottom center", "Bottom left", "Bottom margin", "Bottom of page", "Bottom right", "Box", "Box Drawing", "Breaks", "Bright green", "Bring Forward", "Bring in Front of Text", "Bring to Front", "Bulleted list", "By", "Callouts", "Cancel", "Capitalize Each Word", "Caption", "Caption label", "Captions", "Catalan", "Categories", "Cell", "Cell Margins", "Cell Size", "Cell borders", "Cell margins", "Cell shading", "Cell width", "Center", "Centered", "Centimeters", "Change case", "Changes", "Character", "Character Spacing", "Character code (Unicode, hex)", "Chart Design", "Chart data", "Chart title", "Check box", "Check spelling as you type", "Check this value: {field}.", "Choose an image file.", "Circle: Hollow", "Clear", "Clear All", "Clear all formatting", "Clear character formatting", "Clipboard", "Close", "Close header and footer", "Cmd", "Collapse or pin the ribbon", "Collapse the ribbon", "Color", "Colored Fill - Accent 1", "Colored Fill - Accent 2", "Colored Fill - Accent 3", "Colored Fill - Accent 4", "Colored Fill - Accent 5", "Colored Fill - Accent 6", "Colored Fill - Black, Dark 1", "Colored Outline - Accent 1", "Colored Outline - Accent 2", "Colored Outline - Accent 3", "Colored Outline - Accent 4", "Colored Outline - Accent 5", "Colored Outline - Accent 6", "Colored Outline - Black, Dark 1", "Column", "Column break", "Column width", "Column widths do not change while changes are tracked.", "Column width…", "Columns", "Combo box", "Comments", "Condensed", "Confidential", "Connector: Curved", "Connector: Elbow", "Content control properties", "Content controls", "Continuous", "Control properties…", "Controls", "Convert endnotes to footnotes", "Convert footnotes to endnotes", "Copy formatting", "Copyright", "Copyright symbol", "Count by", "Cover Page", "Cover page", "Crop", "Crop (%)", "Cross", "Cross-reference…", "Ctrl", "Cube", "Currency Symbols", "Custom", "Custom margins…", "Custom watermark…", "Cylinder", "Cyrillic", "Dark Variations", "Dark blue", "Dark horizontal", "Dark red", "Dark vertical", "Dark yellow", "Darker {percent}%", "Dash", "Dash Dot", "Dashed", "Dashed, small gaps", "Dashes", "Data", "Date", "Date & Time", "Date and Time", "Date and time", "Date format", "Date picker", "Decimal", "Decorative (no alt text)", "Decrease font size", "Decrease indent", "Decrease list level", "Default cell margins", "Default cell spacing", "Default tab stops", "Delete", "Delete columns", "Delete row", "Delete rows", "Delete series", "Delete table", "Describe the picture, or mark it as decorative.", "Design", "Diagonal", "Diagonal Down Border", "Diagonal Up Border", "Diamond", "Different first page", "Different odd and even pages", "Dingbats", "Display (on its own line)", "Distance (pt)", "Distance from text", "Distribute Columns", "Distribute Rows", "Distribute columns", "Distribute rows", "Do not check spelling or grammar", "Do not copy", "Don't add space between paragraphs of the same style", "Don't hyphenate", "Dot dash", "Dot-dash", "Dot-dot-dash", "Dots", "Dotted", "Double", "Double Closing Quote", "Double Opening Quote", "Double line", "Double strikethrough", "Down", "Draft", "Drop-down list", "Dutch (Netherlands)", "Each series needs a name of its own.", "Each series needs a name.", "Edge of page", "Edit", "Edit Data", "Edit Equation…", "Edit data…", "Edit footer", "Edit header", "Edit link", "Edit picture", "Editing", "Effects", "Ellipsis", "Em Dash", "Em Space", "Em dash", "Emphasis", "En Dash", "En Space", "Enclosed Alphanumerics", "End", "End of document", "End of section", "End of the document", "Endnote", "Endnote Text", "Endnotes", "English (United Kingdom)", "English (United States)", "Enter", "Enter a number of columns from 1 to {max}.", "Enter a number of rows from 1 to {max}.", "Enter a rotation in degrees.", "Enter a web or email address, or a link starting with http, https, mailto or tel.", "Enter a width and height in pixels, from 1 to {max}.", "Enter a width from {min} to {max}.", "Enter what to crop in percent, leaving some of the picture.", "Equation", "Esc", "Even page", "Exactly", "Exclude label from caption", "Executive", "Expanded", "Expansion of a Sum", "Field codes", "Fields", "Figure", "File", "Fill", "Find", "Find and go to", "Find…", "First Column", "First line", "Fix Position on Page", "Fixed Column Width", "Flowchart", "Flowchart: Alternate Process", "Flowchart: Connector", "Flowchart: Decision", "Flowchart: Process", "Flowchart: Terminator", "Focus", "Foli does not draw this kind of chart: only its title is edited here.", "Font", "Font color", "Font dialog", "Font settings", "Font size", "Font style", "Footer", "Footnote", "Footnote Text", "Footnotes", "Footnotes and endnotes", "Format", "Format painter", "Format text", "Formatting", "Formatting exceptions", "Fourier Series", "Frame", "French (France)", "From Center", "From text", "Full Screen", "General", "General Punctuation", "Geometric Shapes", "German (Germany)", "Go to", "Go to and find", "Go to note or reference", "Go to…", "Gradient", "Gray 25%", "Gray 50%", "Greek and Coptic", "Green", "Grid Table 1 Light", "Grid Table 2", "Grid Table 3", "Grid Table 4", "Grid Table 5 Dark", "Grid Table 6 Colorful", "Grid Table 7 Colorful", "Grid Table Light", "Grow font", "H", "Hanging", "Header", "Header & Footer", "Header Row", "Header and footer", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Heading 5", "Heading 6", "Heading 7", "Heading 8", "Heading 9", "Heart", "Hebrew", "Height", "Height (px)", "Help", "Hexagon", "Hidden", "Highlight", "Home", "Home key", "Horizontal", "Horizontal line", "Hyphenation", "I", "I, II, III", "I, II, III, …", "IPA Extensions", "Illustrations", "Image", "In Front of Text", "In Line with Text", "In front of text", "In line with text", "Inches", "Increase font size", "Increase indent", "Increase list level", "Indent from left", "Indent left", "Indent right", "Indentation", "Indents and Spacing", "Insert", "Insert Caption", "Insert New Equation…", "Insert Shapes", "Insert Table", "Insert Table of Figures", "Insert a link", "Insert a picture, or edit the selected one", "Insert above", "Insert below", "Insert caption", "Insert column left", "Insert column right", "Insert cross-reference", "Insert endnote", "Insert footnote", "Insert left", "Insert picture", "Insert right", "Insert row", "Insert row above", "Insert row below", "Insert series", "Insert table", "Insert table of figures", "Insert table…", "Insert text box", "Inserting the picture…", "Inside", "Inside Borders", "Inside Horizontal Border", "Inside Margin", "Inside Vertical Border", "Inside horizontal border", "Inside margin", "Intense Emphasis", "Intense Quote", "Intense Reference", "Isosceles Triangle", "Italian (Italy)", "Italic", "Its page number", "Its paragraph number", "Its text", "Justified", "Justify", "Keep lines together", "Keep proportions", "Keep with next", "Keyboard Shortcuts", "Keyboard shortcuts", "Keys", "Label", "Landscape", "Language", "Largest only", "Last Column", "Latin Extended-A", "Latin Extended-B", "Latin-1 Supplement", "Layout", "Layout Options", "Layout in table cell", "Leader", "Leave Focus", "Leave the document", "Left", "Left Border", "Left Margin", "Left arrow", "Left border", "Left margin", "Left only", "Legal", "Letter", "Letterlike Symbols", "Level {n}", "Light Variations", "Light blue", "Light green", "Lighter {percent}%", "Lightning Bolt", "Line", "Line Arrow", "Line Numbers", "Line Style", "Line Weight", "Line and Page Breaks", "Line between columns", "Line break", "Line numbering options…", "Line numbers", "Line spacing", "Linear Diagonal - Bottom Left to Top Right", "Linear Diagonal - Bottom Right to Top Left", "Linear Diagonal - Top Left to Bottom Right", "Linear Diagonal - Top Right to Bottom Left", "Linear Down", "Linear Left", "Linear Right", "Linear Up", "Linear form", "Lines", "Link", "Link to it", "Link to previous", "Links", "List Paragraph", "List Table 1 Light", "List Table 2", "List Table 3", "List Table 4", "List Table 5 Dark", "List Table 6 Colorful", "List Table 7 Colorful", "List items, one per line (shown | value)", "Lock aspect ratio", "Long Dash", "Long Dash Dot", "Long Dash Dot Dot", "Lowered", "Margin", "Margins", "Mark selected text as:", "Mathematical Operators", "Measure from", "Measure in", "Merge", "Merge cells", "Middle center", "Middle left", "Middle right", "Mini toolbar", "Mirror margins", "Mirrored", "Miscellaneous Symbols", "Miscellaneous Technical", "Moderate", "More", "More Layout Options…", "More Symbols…", "More colors…", "More columns…", "More paper sizes…", "Move object with text", "Move with Text", "Multiple", "Multiple Pages", "Multiple pages", "Narrow", "Navigate", "Navigation pane", "New Label…", "New comment", "New comment on the selection", "New label", "Next cell", "Next change", "Next column", "Next page", "Next result", "No Arrows", "No Border", "No Color", "No Fill", "No Gradient", "No Outline", "No Shadow", "No Spacing", "No border", "No markup", "No shortcut matches.", "No underline", "No watermark", "No-Width Non Break", "No-Width Optional Break", "Nonbreaking Hyphen", "Nonbreaking Space", "Nonbreaking hyphen", "Nonbreaking space", "None", "Normal", "Note options", "Note options…", "Notes", "Num -", "Number Forms", "Number format", "Numbered list", "Numbering", "OK", "Octagon", "Odd page", "Offset: Bottom", "Offset: Bottom Left", "Offset: Bottom Right", "Offset: Center", "Offset: Left", "Offset: Right", "Offset: Top", "Offset: Top Left", "Offset: Top Right", "One", "One Page", "Open a content control's list", "Open the file again to edit this chart's data: only its title is edited here.", "Option", "Optional Hyphen", "Options", "Orange", "Orientation", "Other color {color}", "Outer", "Outline", "Outline dashes", "Outline level", "Outline weight", "Outside", "Outside Borders", "Outside Margin", "Outside borders", "Outside margin", "Oval", "Page", "Page Background", "Page Borders", "Page Color", "Page Setup", "Page Width", "Page borders", "Page break", "Page break before", "Page color", "Page height", "Page number", "Page setup", "Page setup…", "Page width", "Pages", "Pagination", "Paragraph", "Paragraph settings", "Paragraph style", "Parallelogram", "Paste as plain text", "Paste formatting", "Pattern color", "Pattern style", "Pen", "Pen Color", "Percent", "Picture", "Picture (selected)", "Picture Format", "Picture watermark", "Picture…", "Pin the ribbon", "Pink", "Plain Table 1", "Plain Table 2", "Plain Table 3", "Plain Table 4", "Plain Table 5", "Plain text", "Plaque", "Portrait", "Portuguese (Brazil)", "Position", "Preferred width", "Preview", "Previous cell", "Previous change", "Previous result", "Print Layout", "Proofing", "Properties", "Properties…", "Purple", "Pythagorean Theorem", "Quadratic Formula", "Quote", "Raised", "Read Mode", "Recently used symbols", "Rectangle", "Rectangle: Folded Corner", "Rectangle: Rounded Corners", "Rectangle: Single Corner Rounded", "Rectangle: Single Corner Snipped", "Rectangle: Top Corners Rounded", "Rectangle: Top Corners Snipped", "Rectangles", "Red", "Redo", "Refer to", "References", "References and fields", "Registered", "Registered symbol", "Regular", "Regular Pentagon", "Reject", "Reject all", "Reject all changes", "Reject the change here, or the changes selected", "Relative to", "Remove Current Cover Page", "Remove link", "Remove section break", "Remove watermark", "Repeat Header Rows", "Repeat as header row", "Repeat as header row at the top of each page", "Repeating section", "Replace", "Replace…", "Restart each page", "Restart each section", "Return", "Revert", "Review", "Ribbon and help", "Rich text", "Right", "Right Border", "Right Margin", "Right Triangle", "Right arrow", "Right border", "Right margin", "Right only", "Rotate left 90°", "Rotate right 90°", "Rotation", "Rotation (degrees)", "Round Dot", "Row", "Row height is", "Rows", "Rows & Columns", "Ruler", "S", "Same as the whole table", "Sample", "Scale", "Scale height (%)", "Scale width (%)", "Search shortcuts", "Section", "Section break: continuous", "Section break: even page", "Section break: next page", "Section break: odd page", "Section starts", "Select all", "Select cells", "Select picture…", "Semitransparent", "Send Backward", "Send Behind Text", "Send to Back", "Sentence case.", "Series {n} name", "Set", "Set column widths (separated by ;)", "Set proofing language", "Setting", "Shading", "Shadow", "Shape Effects", "Shape Fill", "Shape Format", "Shape Outline", "Shape Styles", "Shape effects", "Shape fill", "Shape height", "Shape outline", "Shape styles", "Shape width", "Shapes", "Shift", "Shortcuts found: {count}", "Show", "Show KeyTips", "Show changes as", "Show field codes", "Show formatting marks", "Show notes", "Show the title", "Shrink font", "Sidebar", "Sides", "Simple", "Simple markup", "Single", "Single Closing Quote", "Single Opening Quote", "Single line", "Size", "Size…", "Small caps", "Smiley Face", "Solid", "Solid (100%)", "Space", "Space between columns", "Spacing", "Spacing Modifier Letters", "Spacing after", "Spacing before", "Spacing between cells", "Spanish (Spain)", "Special", "Special Characters", "Special characters", "Specify height", "Speech Bubble: Oval", "Speech Bubble: Rectangle", "Speech Bubble: Rectangle with Corners Rounded", "Spelling", "Split cell", "Square", "Square Dot", "Star: 4 Points", "Star: 5 Points", "Star: 6 Points", "Stars and Banners", "Start at", "Start of the document", "Stops", "Strikethrough", "Strong", "Style", "Styles", "Subscript", "Subset", "Subtitle", "Subtle Emphasis", "Subtle Reference", "Superscript", "Superscripts and Subscripts", "Suppress for current paragraph", "Suppress line numbers", "Symbol", "Symbols", "TOC Heading", "Tab", "Tab stop position", "Tab stops", "Tab stops to be cleared: all", "Tab stops to be cleared: {stops}", "Table", "Table Design", "Table Grid", "Table Layout", "Table Options", "Table Properties", "Table Style Options", "Table Styles", "Table of Contents", "Table of Figures", "Table of contents", "Table properties…", "Table style", "Tables", "Tabs", "Tabs…", "Tag", "Taylor Expansion", "Teal", "Text", "Text 1", "Text 2", "Text Box", "Text Direction", "Text Wrapping", "Text color", "Text direction", "Text watermark", "Text wrapping", "The chart cannot take this data.", "The contents cannot be edited", "The control cannot be deleted", "The equation cannot be written here.", "The number of columns differs from the set widths: list one width per column, or clear them for equal columns.", "The picture could not be inserted: the file could not be read or uploaded here.", "The size, rotation and crop do not change while changes are tracked.", "The start must be a whole number from 1.", "Thick", "Thick line", "This chart has no workbook of its own: only its title is edited here.", "This chart's data is in a linked workbook: only its title is edited here.", "This chart's data is not laid out as Word lays it out: only its title is edited here.", "This column cannot be made wider or narrower.", "This picture's crop or rotation is the file's: import it again to change it.", "This section", "This section - All except first page", "This section - First page only", "This setup leaves no room for text, or its columns do not fit the page.", "Three", "Through", "Tight", "Title", "To the right of", "Top", "Top Border", "Top Margin", "Top and Bottom", "Top and bottom", "Top border", "Top center", "Top left", "Top margin", "Top right", "Total Row", "Track changes", "Tracking", "Trademark", "Trademark symbol", "Trapezoid", "Trig Identity 1", "Trig Identity 2", "Triple line", "Turquoise", "Two", "Type a number in each category: a scatter chart's categories are its x values.", "Type a number or a date (2024-01-31) in each category.", "Type a number.", "Type a title.", "U", "UPPERCASE", "URL", "Underline", "Underline color", "Underline style", "Undo", "Up", "Update all fields", "Update automatically", "Update fields", "Update selected fields", "Urgent", "Use Alignment Guides", "Use hyperlinks instead of page numbers", "Vertical", "Vertical alignment", "View", "Views", "Violet", "Washout", "Watermark", "Wave", "Web Layout", "Weight", "Whole document", "Wide", "Widow/Orphan control", "Width", "Width (px)", "Word's keys", "Words only", "Wrap Text", "Wrap text", "Wrapping style", "X values", "Yellow", "Zoom", "a, b, c", "a, b, c, …", "i, ii, iii", "i, ii, iii, …", "lowercase", "tOGGLE cASE", "{columns}x{rows} Table", "{corner} row {n}", "{font} is not on this device: shown in another font", "{font} is not on this device: shown in {substitute}", "{style} - Accent {accent}"];
+export declare const toolbarMessages: readonly ["(normal text)", "*, †, ‡", "0.25 pt", "0.5 pt", "0.75 pt", "1 pt", "1, 2, 3", "1, 2, 3, …", "1.5 lines", "1.5 pt", "1/4 Em Space", "10%", "100%", "2.25 pt", "20%", "25%", "3 pt", "4.5 pt", "5%", "50%", "6 pt", "75%", "A", "A chart takes at most 4096 categories and 255 series; a pie chart one series.", "A cross-reference cannot be inserted here.", "A table cannot be inserted here: put the caret in a paragraph.", "A, B, C", "A, B, C, …", "A3", "A4", "A5", "ASAP", "Above selected item", "Absolute position", "Accent 1", "Accent 2", "Accent 3", "Accent 4", "Accent 5", "Accent 6", "Accept", "Accept all", "Accept all changes", "Accept and move to next", "Accept change", "Accept changes", "Accept the change here, or the changes selected", "Accessibility", "Action", "Add label", "Add line numbering", "Add link", "Add repeating item", "Adjust", "Advanced", "After", "Align", "Align Bottom", "Align Center", "Align Left", "Align Middle", "Align Right", "Align Top", "Align bottom center", "Align bottom left", "Align bottom right", "Align center", "Align center left", "Align center right", "Align left", "Align right", "Align top center", "Align top left", "Align top right", "Aligned", "Alignment", "All Borders", "All borders", "All caps", "All markup", "Allow line breaks", "Allow overlap", "Allow row to break across pages", "Allow spacing between cells", "Alt", "Alt Text", "Alt text", "Apply", "Apply to", "Arabic", "Area of Circle", "Around", "Arrange", "Arrow at End", "Arrow at Start", "Arrow: Chevron", "Arrow: Down", "Arrow: Left", "Arrow: Left-Right", "Arrow: Notched Right", "Arrow: Pentagon", "Arrow: Quad", "Arrow: Right", "Arrow: Striped Right", "Arrow: Up", "Arrow: Up-Down", "Arrows", "Arrows at Both Ends", "At", "At least", "Auto", "AutoFit", "AutoFit Contents", "AutoFit Window", "Automatic", "Automatically resize to fit contents", "Available formats", "B", "Background 1", "Background 2", "Banded", "Banded Columns", "Banded Rows", "Bar", "Basic Latin", "Basic Shapes", "Before", "Behind Text", "Behind text", "Below", "Below selected item", "Below text", "Between a note and its reference", "Binomial Theorem", "Black", "Blank Page", "Blank page", "Block Arrows", "Block Elements", "Blue", "Body Text", "Bold", "Bold Italic", "Book Title", "Bookmark", "Bookmark: {name}", "Bookmarks", "Bookmarks…", "Border Painter", "Border between paragraphs", "Borders", "Borders and Shading", "Borders and Shading…", "Both sides", "Bottom", "Bottom Border", "Bottom Margin", "Bottom border", "Bottom center", "Bottom left", "Bottom margin", "Bottom of page", "Bottom right", "Box", "Box Drawing", "Breaks", "Bright green", "Bring Forward", "Bring in Front of Text", "Bring to Front", "Bulleted list", "By", "Callouts", "Cancel", "Capitalize Each Word", "Caption", "Caption label", "Captions", "Catalan", "Categories", "Cell", "Cell Margins", "Cell Size", "Cell borders", "Cell margins", "Cell shading", "Cell width", "Center", "Centered", "Centimeters", "Change case", "Changes", "Character", "Character Spacing", "Character code (Unicode, hex)", "Chart Design", "Chart data", "Chart title", "Check box", "Check spelling as you type", "Check this value: {field}.", "Choose a document…", "Choose an image file.", "Choose the other document.", "Circle: Hollow", "Clear", "Clear All", "Clear all formatting", "Clear character formatting", "Clipboard", "Close", "Close header and footer", "Cmd", "Collapse or pin the ribbon", "Collapse the ribbon", "Color", "Colored Fill - Accent 1", "Colored Fill - Accent 2", "Colored Fill - Accent 3", "Colored Fill - Accent 4", "Colored Fill - Accent 5", "Colored Fill - Accent 6", "Colored Fill - Black, Dark 1", "Colored Outline - Accent 1", "Colored Outline - Accent 2", "Colored Outline - Accent 3", "Colored Outline - Accent 4", "Colored Outline - Accent 5", "Colored Outline - Accent 6", "Colored Outline - Black, Dark 1", "Column", "Column break", "Column width", "Column widths do not change while changes are tracked.", "Column width…", "Columns", "Combo box", "Comments", "Compare", "Condensed", "Confidential", "Connector: Curved", "Connector: Elbow", "Content control properties", "Content controls", "Continuous", "Control properties…", "Controls", "Convert endnotes to footnotes", "Convert footnotes to endnotes", "Copy", "Copy formatting", "Copyright", "Copyright symbol", "Count by", "Cover Page", "Cover page", "Crop", "Crop (%)", "Cross", "Cross-reference…", "Ctrl", "Cube", "Currency Symbols", "Custom", "Custom margins…", "Custom watermark…", "Customize quick access", "Cut", "Cut, copy and paste", "Cylinder", "Cyrillic", "Dark Variations", "Dark blue", "Dark horizontal", "Dark red", "Dark vertical", "Dark yellow", "Darker {percent}%", "Dash", "Dash Dot", "Dashed", "Dashed, small gaps", "Dashes", "Data", "Date", "Date & Time", "Date and Time", "Date and time", "Date format", "Date picker", "Decimal", "Decorative", "Decorative (no alt text)", "Decrease font size", "Decrease indent", "Decrease list level", "Default cell margins", "Default cell spacing", "Default tab stops", "Delete", "Delete all comments in the document", "Delete columns", "Delete comment", "Delete comments", "Delete row", "Delete rows", "Delete series", "Delete table", "Describe the picture, or mark it as decorative.", "Design", "Developer", "Diagonal", "Diagonal Down Border", "Diagonal Up Border", "Diamond", "Different first page", "Different odd and even pages", "Dingbats", "Display (on its own line)", "Distance (pt)", "Distance from text", "Distribute Columns", "Distribute Rows", "Distribute columns", "Distribute rows", "Do not check spelling or grammar", "Do not copy", "Don't add space between paragraphs of the same style", "Don't hyphenate", "Dot dash", "Dot-dash", "Dot-dot-dash", "Dots", "Dotted", "Double", "Double Closing Quote", "Double Opening Quote", "Double line", "Double strikethrough", "Down", "Draft", "Drop-down list", "Dutch (Netherlands)", "Each series needs a name of its own.", "Each series needs a name.", "Edge of page", "Edit", "Edit Data", "Edit Equation…", "Edit data…", "Edit footer", "Edit header", "Edit link", "Edit picture", "Editing", "Effects", "Ellipsis", "Em Dash", "Em Space", "Em dash", "Emphasis", "En Dash", "En Space", "Enclosed Alphanumerics", "End", "End of document", "End of section", "End of the document", "Endnote", "Endnote Text", "Endnotes", "English (United Kingdom)", "English (United States)", "Enter", "Enter a number of columns from 1 to {max}.", "Enter a number of rows from 1 to {max}.", "Enter a rotation in degrees.", "Enter a web or email address, or a link starting with http, https, mailto or tel.", "Enter a width and height in pixels, from 1 to {max}.", "Enter a width from {min} to {max}.", "Enter what to crop in percent, leaving some of the picture.", "Enter whose the changes are.", "Equation", "Esc", "Even page", "Exactly", "Exclude label from caption", "Executive", "Expanded", "Expansion of a Sum", "Field codes", "Fields", "Figure", "File", "Fill", "Find", "Find and go to", "Find…", "First Column", "First line", "Fix Position on Page", "Fixed Column Width", "Flowchart", "Flowchart: Alternate Process", "Flowchart: Connector", "Flowchart: Decision", "Flowchart: Process", "Flowchart: Terminator", "Focus", "Foli does not draw this kind of chart: only its title is edited here.", "Font", "Font color", "Font dialog", "Font settings", "Font size", "Font style", "Footer", "Footnote", "Footnote Text", "Footnotes", "Footnotes and endnotes", "Format", "Format painter", "Format text", "Formatting", "Formatting exceptions", "Fourier Series", "Frame", "French (France)", "From Center", "From text", "Full Screen", "General", "General Punctuation", "Geometric Shapes", "German (Germany)", "Go to", "Go to and find", "Go to note or reference", "Go to…", "Gradient", "Gray 25%", "Gray 50%", "Greek and Coptic", "Green", "Grid Table 1 Light", "Grid Table 2", "Grid Table 3", "Grid Table 4", "Grid Table 5 Dark", "Grid Table 6 Colorful", "Grid Table 7 Colorful", "Grid Table Light", "Grow font", "H", "Hanging", "Header", "Header & Footer", "Header Row", "Header and footer", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Heading 5", "Heading 6", "Heading 7", "Heading 8", "Heading 9", "Heart", "Hebrew", "Height", "Height (px)", "Help", "Hexagon", "Hidden", "Highlight", "Home", "Home key", "Horizontal", "Horizontal line", "Hyphenation", "I", "I, II, III", "I, II, III, …", "IPA Extensions", "Illustrations", "Image", "Immersive", "In Front of Text", "In Line with Text", "In front of text", "In line with text", "Inches", "Increase font size", "Increase indent", "Increase list level", "Indent from left", "Indent left", "Indent right", "Indentation", "Indents and Spacing", "Insert", "Insert Caption", "Insert New Equation…", "Insert Shapes", "Insert Table", "Insert Table of Figures", "Insert a link", "Insert a picture, or edit the selected one", "Insert above", "Insert below", "Insert caption", "Insert column left", "Insert column right", "Insert cross-reference", "Insert endnote", "Insert footnote", "Insert left", "Insert picture", "Insert right", "Insert row", "Insert row above", "Insert row below", "Insert series", "Insert table", "Insert table of figures", "Insert table…", "Insert text box", "Inserting the picture…", "Inside", "Inside Borders", "Inside Horizontal Border", "Inside Margin", "Inside Vertical Border", "Inside horizontal border", "Inside margin", "Intense Emphasis", "Intense Quote", "Intense Reference", "Isosceles Triangle", "Italian (Italy)", "Italic", "Its page number", "Its paragraph number", "Its text", "Justified", "Justify", "Keep lines together", "Keep proportions", "Keep text only", "Keep with next", "Keyboard Shortcuts", "Keyboard shortcuts", "Keys", "Label", "Label changes with", "Landscape", "Language", "Largest only", "Last Column", "Latin Extended-A", "Latin Extended-B", "Latin-1 Supplement", "Layout", "Layout Options", "Layout in table cell", "Leader", "Leave Focus", "Leave the document", "Left", "Left Border", "Left Margin", "Left arrow", "Left border", "Left margin", "Left only", "Legal", "Letter", "Letterlike Symbols", "Level {n}", "Light Variations", "Light blue", "Light green", "Lighter {percent}%", "Lightning Bolt", "Line", "Line Arrow", "Line Numbers", "Line Style", "Line Weight", "Line and Page Breaks", "Line between columns", "Line break", "Line numbering options…", "Line numbers", "Line spacing", "Linear Diagonal - Bottom Left to Top Right", "Linear Diagonal - Bottom Right to Top Left", "Linear Diagonal - Top Left to Bottom Right", "Linear Diagonal - Top Right to Bottom Left", "Linear Down", "Linear Left", "Linear Right", "Linear Up", "Linear form", "Lines", "Link", "Link to it", "Link to previous", "Links", "List Paragraph", "List Table 1 Light", "List Table 2", "List Table 3", "List Table 4", "List Table 5 Dark", "List Table 6 Colorful", "List Table 7 Colorful", "List items, one per line (shown | value)", "Lock aspect ratio", "Long Dash", "Long Dash Dot", "Long Dash Dot Dot", "Lowered", "Margin", "Margins", "Mark selected text as:", "Markup", "Mathematical Operators", "Measure from", "Measure in", "Merge", "Merge cells", "Middle center", "Middle left", "Middle right", "Mini toolbar", "Mirror margins", "Mirrored", "Miscellaneous Symbols", "Miscellaneous Technical", "Moderate", "More", "More Layout Options…", "More Symbols…", "More colors…", "More columns…", "More paper sizes…", "Move object with text", "Move with Text", "Multiple", "Multiple Pages", "Multiple pages", "Narrow", "Navigate", "Navigation pane", "New Label…", "New comment", "New comment on the selection", "New label", "Next", "Next cell", "Next change", "Next column", "Next comment", "Next page", "Next result", "No Arrows", "No Border", "No Color", "No Fill", "No Gradient", "No Outline", "No Shadow", "No Spacing", "No border", "No markup", "No shortcut matches.", "No underline", "No watermark", "No-Width Non Break", "No-Width Optional Break", "Nonbreaking Hyphen", "Nonbreaking Space", "Nonbreaking hyphen", "Nonbreaking space", "None", "Normal", "Note options", "Note options…", "Notes", "Num -", "Number Forms", "Number format", "Numbered list", "Numbering", "OK", "Octagon", "Odd page", "Offset: Bottom", "Offset: Bottom Left", "Offset: Bottom Right", "Offset: Center", "Offset: Left", "Offset: Right", "Offset: Top", "Offset: Top Left", "Offset: Top Right", "One", "One Page", "Open a content control's list", "Open the file again to edit this chart's data: only its title is edited here.", "Option", "Optional Hyphen", "Options", "Orange", "Orientation", "Other color {color}", "Outer", "Outline", "Outline dashes", "Outline level", "Outline weight", "Outside", "Outside Borders", "Outside Margin", "Outside borders", "Outside margin", "Oval", "Page", "Page Background", "Page Borders", "Page Color", "Page Setup", "Page Width", "Page borders", "Page break", "Page break before", "Page color", "Page height", "Page number", "Page setup", "Page setup…", "Page width", "Pages", "Pagination", "Paragraph", "Paragraph settings", "Paragraph style", "Parallelogram", "Paste", "Paste as plain text", "Paste formatting", "Paste options", "Pattern color", "Pattern style", "Pen", "Pen Color", "Percent", "Picture", "Picture (selected)", "Picture Format", "Picture watermark", "Picture…", "Pin the ribbon", "Pink", "Plain Table 1", "Plain Table 2", "Plain Table 3", "Plain Table 4", "Plain Table 5", "Plain text", "Plaque", "Portrait", "Portuguese (Brazil)", "Position", "Preferred width", "Preview", "Previous", "Previous cell", "Previous change", "Previous comment", "Previous result", "Print Layout", "Proofing", "Properties", "Properties…", "Purple", "Pythagorean Theorem", "Quadratic Formula", "Quick Parts", "Quick access", "Quote", "Raised", "Read Mode", "Recently used symbols", "Rectangle", "Rectangle: Folded Corner", "Rectangle: Rounded Corners", "Rectangle: Single Corner Rounded", "Rectangle: Single Corner Snipped", "Rectangle: Top Corners Rounded", "Rectangle: Top Corners Snipped", "Rectangles", "Red", "Redo", "Refer to", "References", "References and fields", "Registered", "Registered symbol", "Regular", "Regular Pentagon", "Reject", "Reject all", "Reject all changes", "Reject and move to next", "Reject change", "Reject changes", "Reject the change here, or the changes selected", "Relative to", "Remove Current Cover Page", "Remove link", "Remove section break", "Remove watermark", "Repeat Header Rows", "Repeat as header row", "Repeat as header row at the top of each page", "Repeating section", "Replace", "Replace…", "Resolve", "Resolve comment", "Restart each page", "Restart each section", "Return", "Revert", "Review", "Ribbon and help", "Rich text", "Right", "Right Border", "Right Margin", "Right Triangle", "Right arrow", "Right border", "Right margin", "Right only", "Rotate", "Rotate left 90°", "Rotate right 90°", "Rotation", "Rotation (degrees)", "Round Dot", "Row", "Row height is", "Rows", "Rows & Columns", "Ruler", "S", "Same as the whole table", "Sample", "Save", "Saved", "Saving…", "Scale", "Scale height (%)", "Scale width (%)", "Search shortcuts", "Section", "Section break: continuous", "Section break: even page", "Section break: next page", "Section break: odd page", "Section starts", "Select", "Select all", "Select cells", "Select picture…", "Semitransparent", "Send Backward", "Send Behind Text", "Send to Back", "Sentence case.", "Series {n} name", "Set", "Set column widths (separated by ;)", "Set proofing language", "Setting", "Shading", "Shadow", "Shape Effects", "Shape Fill", "Shape Format", "Shape Outline", "Shape Styles", "Shape effects", "Shape fill", "Shape height", "Shape outline", "Shape styles", "Shape width", "Shapes", "Shift", "Shortcuts found: {count}", "Show", "Show Comments", "Show KeyTips", "Show changes as", "Show comments", "Show field codes", "Show formatting marks", "Show notes", "Show the title", "Shrink font", "Sidebar", "Sides", "Simple", "Simple markup", "Single", "Single Closing Quote", "Single Opening Quote", "Single line", "Size", "Size…", "Small caps", "Smiley Face", "Solid", "Solid (100%)", "Space", "Space between columns", "Spacing", "Spacing Modifier Letters", "Spacing after", "Spacing before", "Spacing between cells", "Spanish (Spain)", "Special", "Special Characters", "Special characters", "Specify height", "Speech Bubble: Oval", "Speech Bubble: Rectangle", "Speech Bubble: Rectangle with Corners Rounded", "Spelling", "Split cell", "Square", "Square Dot", "Star: 4 Points", "Star: 5 Points", "Star: 6 Points", "Stars and Banners", "Start at", "Start of the document", "Stops", "Strikethrough", "Strong", "Style", "Styles", "Subscript", "Subset", "Subtitle", "Subtle Emphasis", "Subtle Reference", "Superscript", "Superscripts and Subscripts", "Suppress for current paragraph", "Suppress line numbers", "Symbol", "Symbols", "TOC Heading", "Tab", "Tab stop position", "Tab stops", "Tab stops to be cleared: all", "Tab stops to be cleared: {stops}", "Table", "Table Design", "Table Grid", "Table Layout", "Table Options", "Table Properties", "Table Style Options", "Table Styles", "Table of Contents", "Table of Figures", "Table of contents", "Table properties…", "Table style", "Tables", "Tabs", "Tabs…", "Tag", "Taylor Expansion", "Teal", "Text", "Text 1", "Text 2", "Text Box", "Text Direction", "Text Wrapping", "Text color", "Text direction", "Text watermark", "Text wrapping", "That document could not be opened.", "The browser did not let this page use the clipboard. These keys always work:", "The chart cannot take this data.", "The contents cannot be edited", "The control cannot be deleted", "The document chosen is", "The equation cannot be written here.", "The number of columns differs from the set widths: list one width per column, or clear them for equal columns.", "The original", "The picture could not be inserted: the file could not be read or uploaded here.", "The revised one", "The size, rotation and crop do not change while changes are tracked.", "The start must be a whole number from 1.", "These documents could not be compared.", "Thick", "Thick line", "This chart has no workbook of its own: only its title is edited here.", "This chart's data is in a linked workbook: only its title is edited here.", "This chart's data is not laid out as Word lays it out: only its title is edited here.", "This column cannot be made wider or narrower.", "This picture's crop or rotation is the file's: import it again to change it.", "This section", "This section - All except first page", "This section - First page only", "This setup leaves no room for text, or its columns do not fit the page.", "Three", "Through", "Tight", "Title", "Title bar", "To the right of", "Top", "Top Border", "Top Margin", "Top and Bottom", "Top and bottom", "Top border", "Top center", "Top left", "Top margin", "Top right", "Total Row", "Track changes", "Tracking", "Trademark", "Trademark symbol", "Trapezoid", "Trig Identity 1", "Trig Identity 2", "Triple line", "Turquoise", "Two", "Type a number in each category: a scatter chart's categories are its x values.", "Type a number or a date (2024-01-31) in each category.", "Type a number.", "Type a title.", "U", "UPPERCASE", "URL", "Underline", "Underline color", "Underline style", "Undo", "Unsaved changes", "Up", "Update Table", "Update all fields", "Update automatically", "Update fields", "Update selected fields", "Update table of contents", "Update tables of figures", "Urgent", "Use Alignment Guides", "Use hyperlinks instead of page numbers", "Vertical", "Vertical alignment", "View", "Views", "Violet", "Washout", "Watermark", "Wave", "Web Layout", "Weight", "Whole document", "Wide", "Widow/Orphan control", "Width", "Width (px)", "Word Count", "Word count", "Word's keys", "Words only", "Wrap Text", "Wrap text", "Wrapping style", "X values", "Yellow", "Zoom", "a, b, c", "a, b, c, …", "i, ii, iii", "i, ii, iii, …", "lowercase", "tOGGLE cASE", "{columns}x{rows} Table", "{corner} row {n}", "{font} is not on this device: shown in another font", "{font} is not on this device: shown in {substitute}", "{name}, more options", "{style} - Accent {accent}"];
 /** One of `toolbarMessages`. */
 export type ToolbarMessage = (typeof toolbarMessages)[number];
 /** Translations of the toolbar's strings, each by its English text (`toolbarMessages`). */

@@ -12,13 +12,13 @@ const refused = (body: Editor) => {
   active(body).run(openDialog("clipboard"));
 };
 
-/** Cut or Copy as its key does: the document takes the focus, the browser gives the event. */
+/** @internal Cut or Copy as its key does: the document takes the focus, the browser gives the event. */
 export function cutOrCopy(body: Editor, name: "cut" | "copy"): void {
   body.storyView?.focus();
   if (!document.execCommand?.(name)) refused(body);
 }
 
-/**
+/** @internal
  * Paste through the Clipboard API (the browser may ask first): what it holds goes where the
  * selection is once it answers, as a paste of the keyboard's. Nothing when the document was
  * replaced or its view went meanwhile.
