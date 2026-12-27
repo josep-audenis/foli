@@ -329,8 +329,14 @@ function thread(comments: readonly CommentJSON[], id: number): Set<number> {
   return ids;
 }
 
+interface ThreadRange {
+  comment: CommentJSON;
+  from: number;
+  to: number;
+}
+
 /** The threads (their first comments) with their text's range, in the order of the text. */
-function threadRanges(state: EditorState): { comment: CommentJSON; from: number; to: number }[] {
+function threadRanges(state: EditorState): ThreadRange[] {
   const comments = wordContext(state)?.envelope.comments ?? [];
   if (!comments.length) return [];
   const anchors = commentAnchors(state.doc);
@@ -345,15 +351,22 @@ function threadRanges(state: EditorState): { comment: CommentJSON; from: number;
 }
 
 /**
- * The thread at the caret, or where the selection starts: its first comment's id (of several one
- * in another, the shortest), or null. What Word's Delete acts on.
+ * The thread whose text is selected (as `nextComment` leaves it), else the one at the caret or
+ * where the selection starts: its first comment's id (of several one in another, the shortest; of
+ * two on the same text, the open one), or null. What Word's Delete acts on.
  */
 export function commentAt(state: EditorState): number | null {
   const at = storyBody(state)?.state ?? state;
-  const { from } = at.selection;
+  const { from, to } = at.selection;
+  const selected = (t: ThreadRange) => Number(t.from === from && t.to === to);
   const [found] = threadRanges(at)
     .filter((t) => t.from <= from && from <= t.to + 1)
-    .sort((a, b) => a.to - a.from - (b.to - b.from));
+    .sort(
+      (a, b) =>
+        selected(b) - selected(a) ||
+        a.to - a.from - (b.to - b.from) ||
+        Number(!!a.comment.done) - Number(!!b.comment.done),
+    );
   return found?.comment.id ?? null;
 }
 
@@ -365,8 +378,9 @@ function goToComment(forward: boolean): Command {
     const open = threadRanges(state).filter((t) => !t.comment.done);
     if (!forward) open.reverse();
     const { from, to } = state.selection;
-    // The one selected now is not the next one, though it starts where the selection does.
-    const here = open.findIndex((t) => t.from === from && t.to === to);
+    // The one selected now is not the next one, though it starts where the selection does; nor is
+    // another on the same text.
+    const here = open.map((t) => t.from === from && t.to === to).lastIndexOf(true);
     const target =
       here >= 0
         ? open[(here + 1) % open.length]

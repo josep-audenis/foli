@@ -11,6 +11,8 @@ import {
 import { type SaveResult, saveWith, useEditorOrContext } from "./editor.js";
 import {
   FoliToolbar,
+  type FoliToolbarProps,
+  itemShown,
   QuickAccessContext,
   type ToolbarItem,
   type ToolbarMenu,
@@ -18,6 +20,7 @@ import {
 } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
 import { type ToolbarMessage, translator, useLang, useMessages } from "./messages.js";
+import type { ToolbarCompare } from "./ReviewDialogs.js";
 
 export interface FoliTitleBarProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
@@ -51,6 +54,11 @@ export interface FoliTitleBarProps {
   disabled?: boolean | undefined;
   /** As the toolbar's: quick access keeps what does not change the text. */
   commentOnly?: boolean | undefined;
+  /** As the toolbar's, for the items that need them (`newComment`, `compare`, a picture…). */
+  comments?: boolean | undefined;
+  onlyOwnComments?: boolean | undefined;
+  compare?: ToolbarCompare | undefined;
+  upload?: FoliToolbarProps["upload"];
   /** After a click ran a command (`FoliEditor` focuses the document). */
   onClickCommand?: (() => void) | undefined;
   /** Its strings in another language, by their English text (`toolbarMessages`). */
@@ -104,6 +112,10 @@ export function FoliTitleBar({
   end,
   disabled = false,
   commentOnly = false,
+  comments = false,
+  onlyOwnComments = false,
+  compare,
+  upload,
   onClickCommand,
   messages: ownMessages,
   className,
@@ -119,7 +131,12 @@ export function FoliTitleBar({
     () => false,
   );
   const [chosen, setChosen] = useState(defaultQuickAccess);
-  const keys = quickAccess ?? chosen;
+  const wanted = Array.isArray(quickAccess) ? quickAccess : chosen;
+  // From the app's storage: whatever is no list of keys is as none given.
+  const keys = useMemo<readonly string[]>(
+    () => (Array.isArray(wanted) ? wanted : DEFAULT_KEYS).filter((key) => typeof key === "string"),
+    [wanted],
+  );
   // Being saved: how many saves of this editor's have not answered yet.
   const [saving, setSaving] = useState<{ editor: Editor; count: number }>({ editor, count: 0 });
   const busy = saving.editor === editor && saving.count > 0;
@@ -128,6 +145,7 @@ export function FoliTitleBar({
     latest.current = { onSave, keys, onQuickAccessChange };
   });
   const canSave = onSave !== undefined;
+  const comparable = compare !== undefined;
   const groups = useMemo(() => {
     const save: ToolbarItem = {
       key: SAVE,
@@ -153,7 +171,10 @@ export function FoliTitleBar({
       },
     };
     // The app's keys are the user's choice: ones it does not know, or no longer, are left out.
-    const offered = [...(canSave ? [save] : []), ...quickAccessItems.map(drawn)];
+    const offered = [
+      ...(canSave ? [save] : []),
+      ...quickAccessItems.filter((item) => itemShown(item.key, comments, comparable)).map(drawn),
+    ];
     const is = (item: ToolbarItem, key: string) =>
       item.key === key || (item.key === SAVE && key === "save");
     const menu: ToolbarMenu = {
@@ -177,9 +198,9 @@ export function FoliTitleBar({
         },
       })),
     };
-    const shown = [...new Set(keys)].flatMap((key) => offered.find((item) => is(item, key)) ?? []);
+    const shown = new Set(keys.flatMap((key) => offered.find((item) => is(item, key)) ?? []));
     return [[...shown, menu]];
-  }, [editor, canSave, quickAccessItems, keys]);
+  }, [editor, canSave, comments, comparable, quickAccessItems, keys]);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of controls, no form's fieldset.
     <div
@@ -198,6 +219,10 @@ export function FoliTitleBar({
           className="foli-quick-access"
           disabled={disabled}
           commentOnly={commentOnly}
+          comments={comments}
+          onlyOwnComments={onlyOwnComments}
+          compare={compare}
+          upload={upload}
           onClickCommand={onClickCommand}
           messages={ownMessages}
         />

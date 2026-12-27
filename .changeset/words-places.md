@@ -1,6 +1,7 @@
 ---
 "@folijs/core": minor
 "@folijs/view": minor
+"@folijs/docx": patch
 "@folijs/react": minor
 ---
 
@@ -26,3 +27,6 @@ The top of the window, laid out as Word's (Phase 49).
 - When the browser refuses the clipboard, a dialog says which keys cut, copy and paste, from the right-click menu too (`openDialog("clipboard")`).
 - Core: `commentAt`, `nextComment`, `previousComment`, `toggleCommentsPane` and `commentsPaneShown`. `StoryView.paste` pastes a `DataTransfer` where the caret is.
 - Find and the navigation pane's button are on as soon as `FoliNavigation` is there, not after the next change.
+- A save that answers after another document was opened, or after a later save, no longer changes what counts as saved.
+- The right-click menu's Paste takes pictures too, as the ribbon's.
+- docx: `packageImages` shows a part for a picture only when it has the size import recorded, as `exportDocx` and `embedImages` do: after a comparison, no other file's picture under the same part name.

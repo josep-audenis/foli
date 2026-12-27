@@ -1171,8 +1171,9 @@ export declare function resolveComment(id: number, done?: boolean): Command;
  */
 export declare function resolvedCommentIds(comments: readonly CommentJSON[]): Set<number>;
 /**
- * The thread at the caret, or where the selection starts: its first comment's id (of several one
- * in another, the shortest), or null. What Word's Delete acts on.
+ * The thread whose text is selected (as `nextComment` leaves it), else the one at the caret or
+ * where the selection starts: its first comment's id (of several one in another, the shortest; of
+ * two on the same text, the open one), or null. What Word's Delete acts on.
  */
 export declare function commentAt(state: EditorState): number | null;
 /** Word's Review ▸ Next: the next open comment's text selected, the first after the last. */

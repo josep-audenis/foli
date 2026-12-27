@@ -146,6 +146,23 @@ describe("Home ▸ Clipboard (49.3)", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("puts a collapsed ribbon's panel away: Cut, Copy, Paste and a menu's entry", () => {
+    clipboard(async () => []);
+    Object.defineProperty(document, "execCommand", { configurable: true, value: () => true });
+    const editor = createEditor({ document: hello() });
+    viewOf(editor);
+    editor.select(1, 6);
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} defaultCollapsed />);
+    const panel = () => !document.querySelector<HTMLElement>(".foli-ribbon-panel")?.hidden;
+    for (const name of ["Cut", "Copy", "Paste", "Paste options"]) {
+      fireEvent.click(screen.getByRole("tab", { name: "Home" }), { detail: 1 });
+      expect(panel()).toBe(true);
+      press(name);
+      if (name === "Paste options") pick("Keep text only");
+      expect(panel(), name).toBe(false);
+    }
+  });
+
   it("selects all, and leaves Copy, Find and Select to who only comments", () => {
     const editor = createEditor({ document: hello() });
     const { rerender } = render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
@@ -223,6 +240,8 @@ describe("Review (49.5)", () => {
   it("goes from comment to comment, resolves and deletes the one there", () => {
     const editor = commented();
     review(editor);
+    // None at the caret: Delete is off, its menu has the whole document's.
+    expect([off("Delete"), off("Delete comments")]).toEqual([true, false]);
     press("Next");
     // Tracking's Next has another name.
     expect(selected(editor)).toBe("Hello");
@@ -321,6 +340,36 @@ describe("Review (49.5)", () => {
     expect(editor.state.doc.textContent).toBe("AHello worldSecond");
   });
 
+  it("says it is comparing before the work, with the document as the app gives it", async () => {
+    const editor = createEditor({ document: hello(), author: "Ana" });
+    const show = vi.fn();
+    const current = vi.fn(async (document: FoliDocument) => ({
+      ...document,
+      content: word(p("Given")).content,
+    }));
+    const open = async () => ({ name: "old.docx", document: word(p("Given")) });
+    review(editor, { compare: { open, show, current } });
+    press("Compare");
+    const inside = within(screen.getByRole("dialog", { name: "Compare" }));
+    await act(async () => press("Choose a document…"));
+    const submit = () => fireEvent.click(inside.getByRole("button", { name: "Compare" }));
+    submit();
+    inside.getByText("Comparing…");
+    expect(current).not.toHaveBeenCalled();
+    // Pressed twice, once.
+    submit();
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(show.mock.calls[0]?.[0])).not.toContain('"insertion"');
+    // Left meanwhile: nothing is shown.
+    press("Compare");
+    const again = within(screen.getByRole("dialog", { name: "Compare" }));
+    await act(async () => press("Choose a document…"));
+    fireEvent.click(again.getByRole("button", { name: "Compare" }));
+    fireEvent.click(again.getByRole("button", { name: "Cancel" }));
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
   it("compares with the document the app opens; no button without one", async () => {
     const editor = createEditor({ document: hello(), author: "Ana" });
     const { unmount } = review(editor);
@@ -364,7 +413,7 @@ describe("Review (49.5)", () => {
     fireEvent.change(author, { target: { value: "Reviewer" } });
     const before = JSON.stringify(editor.getDocument());
     await ok();
-    expect(show).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
     expect(show.mock.calls[0]?.[1]).toBe("current");
     const made = show.mock.calls[0]?.[0] as FoliDocument;
     parseDocument(made);

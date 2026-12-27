@@ -2490,6 +2490,9 @@ const NOT_SHRUNK: { readonly tried: number; readonly skipped: ReadonlySet<number
   skipped: new Set(),
 };
 
+/** Each step is a render in a row, and React stops at 50 of them: what is too wide then goes under More. */
+const MOST_SHRINKS = 40;
+
 /** Word's dialog launcher: a small arrow out of a corner. */
 const LAUNCHER_ICON = (
   <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" focusable="false">
@@ -3160,11 +3163,15 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: isWord,
     dialog: (props: ToolbarDialogProps) => <WordCountDialog {...props} />,
   },
-  bodyEntry(commentActions, "deleteComment", {
-    key: "deleteComment",
-    label: "Delete comment",
-    text: "Delete",
-  }),
+  {
+    ...bodyEntry(commentActions, "deleteComment", {
+      key: "deleteComment",
+      label: "Delete comment",
+      text: "Delete",
+    }),
+    // Not its dry run, which reads the whole document, after every key.
+    enabled: (state) => commentAt(state) !== null,
+  },
   bodyEntry(commentActions, "previousComment", {
     key: "previousComment",
     label: "Previous comment",
@@ -4347,7 +4354,8 @@ const RIBBON: readonly ToolbarTab[] = (() => {
     ...["bulletList", "orderedList", "outdent", "indent"],
   ]);
   const withIcon = (given: ToolbarItem, tips: Readonly<Record<string, string>>): ToolbarItem => {
-    const keyTip = given.keyTip ?? tips[given.key];
+    // The tab's first: the item's own is for a tab without the map's.
+    const keyTip = tips[given.key] ?? given.keyTip;
     const item = keyTip === given.keyTip ? given : { ...given, keyTip };
     const icon = toolbarIcons[item.key];
     if (!icon || item.select || item.render) return item;
@@ -4558,7 +4566,11 @@ const RIBBON: readonly ToolbarTab[] = (() => {
         group(
           "Comments",
           large(t.newComment),
-          split(t.deleteComment, { label: "Delete comments", actions: DELETE_COMMENT_ACTIONS }),
+          split(t.deleteComment, {
+            label: "Delete comments",
+            actions: DELETE_COMMENT_ACTIONS,
+            enabled: (_state, body) => body.can(deleteAllComments),
+          }),
           t.previousComment,
           t.nextComment,
           t.resolveComment,
@@ -4786,6 +4798,10 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
 
 /** What there is only with a comments pane. */
 const COMMENT_ITEMS: ReadonlySet<string> = new Set(["newComment", "showComments"]);
+
+/** Whether a toolbar has what the item of `key` needs: a comments pane, the app's `compare`. @internal */
+export const itemShown = (key: string, comments: boolean, comparable: boolean) =>
+  (comments || !COMMENT_ITEMS.has(key)) && (comparable || key !== "compare");
 
 /** The built-in items a comment-only toolbar keeps: commenting, review navigation, the view. */
 const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
@@ -5077,9 +5093,8 @@ export function FoliToolbar({
     const groups = ((stableGroups ?? GROUPS) as ToolbarGroups)
       .map((group) => {
         const launcher = launcherOf(group) as Item | undefined;
-        const own = (itemsOf(group) as readonly Item[]).filter(
-          (item) =>
-            (comments || !COMMENT_ITEMS.has(item.key)) && (comparable || item.key !== "compare"),
+        const own = (itemsOf(group) as readonly Item[]).filter((item) =>
+          itemShown(item.key, comments, comparable),
         );
         // The launcher is the group's last item, for the arrow keys and the More panel.
         return {
@@ -5183,6 +5198,8 @@ export function FoliToolbar({
   const collapsedGroups = new Set(taken.flatMap((step) => (step.fold ? [step.g] : [])));
   /** While measuring: the row's width before the last step. */
   const shrinking = useRef<number | null>(null);
+  /** While measuring: the renders it took so far. */
+  const shrinks = useRef(0);
   /** Each group's first item, by group. */
   const groupStarts = useMemo(() => {
     let at = 0;
@@ -5240,17 +5257,24 @@ export function FoliToolbar({
     shrinking.current = null;
     const { tried, skipped } = shrunk;
     if (before !== null && element.scrollWidth >= before - 0.5) {
+      shrinks.current++;
       const out = new Set([...skipped, tried - 1]);
       let next = tried;
       if (steps[tried - 1]?.last) while (steps[next]?.last) out.add(next++);
       setShrunk({ tried: next, skipped: out });
       return;
     }
-    if (tried < steps.length && element.scrollWidth - more > element.clientWidth + 0.5) {
+    if (
+      tried < steps.length &&
+      shrinks.current < MOST_SHRINKS &&
+      element.scrollWidth - more > element.clientWidth + 0.5
+    ) {
+      shrinks.current++;
       shrinking.current = element.scrollWidth;
       setShrunk({ tried: tried + 1, skipped });
       return;
     }
+    shrinks.current = 0;
     measuredWidth.current = element.clientWidth;
     // Every group is in the row now: where each ends, from where the row starts.
     const box = element.getBoundingClientRect();
@@ -5476,6 +5500,11 @@ export function FoliToolbar({
     if (item.half) setLastColors((colors) => ({ ...colors, [givenKey(item)]: color }));
   };
 
+  /** A command took the focus elsewhere: what is shown over the document goes, as after a click. */
+  const putAway = () => {
+    setFloating(false);
+    setOpenGroup(null);
+  };
   const run = (index: number, event: MouseEvent) => {
     const item = items[index];
     if (!item || disabled || !states[index]?.enabled) return;
@@ -5500,7 +5529,8 @@ export function FoliToolbar({
         return;
       }
       runHere(action.command);
-      if (!action.movesFocus && event.detail > 0) onClickCommand?.();
+      if (action.movesFocus) putAway();
+      else if (event.detail > 0) onClickCommand?.();
       return;
     }
     if (item.actions && !actionsOf(item, body).length) return;
@@ -6849,8 +6879,8 @@ export function FoliToolbar({
                                     return;
                                   }
                                   editor.run(action.command);
-                                  if (action.movesFocus) return;
-                                  if (pointer) onClickCommand?.();
+                                  if (action.movesFocus) putAway();
+                                  else if (pointer) onClickCommand?.();
                                   else buttons.current[i]?.focus();
                                 }}
                                 onClose={(refocus) => {

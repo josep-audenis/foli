@@ -1149,11 +1149,6 @@ Details in the [package README](../packages/docx/README.md).
   language for some, as « » in French with its option on). A quote typed through a dead key
   (US-International's `'` then a space) comes as a composition, which AutoFormat leaves alone:
   it stays straight (Word curls it).
-- The right-click menu's Paste goes through the Clipboard API, which the browser may refuse or ask about first; a browser
-  that ignores a synthetic paste event's data pastes nothing (not seen; not checked in WebKit).
-  Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell
-  where the browser saw a misspelling. In read-only and comment-only documents an app's own
-  entries are hidden with the editing ones.
 - The mini toolbar is for the pointer, as Word's: the keyboard does not reach it (the ribbon
   has the same commands). It shows after a drag that ends in the editor's body, not outside it.
 - The Styles gallery draws Word's built-in headings the document does not have yet in the
@@ -1402,8 +1397,11 @@ Details in the [package README](../packages/docx/README.md).
   each. Its Compare with current makes the comparison the document (the document as it was kept
   as a version), as Word opens a new one. Review ▸ Compare (49.5) compares the open document with one
   file (Word asks for two) and opens the result as a file of its own; there are no side-by-side
-  panes of the original and revised. The result has the revised document's package: a picture only
-  the original has is a gray box, or the wrong one if both packages have a part of that name.
+  panes of the original and revised. The result has the revised document's package: a picture that only
+  the original's package has is a gray box, unless the app gives both documents with their images in
+  them (`embedImages`), as the try page does up to its budget (3 MB an image, 10 MB a document). A
+  picture replaced by another under the same part name, with the same size on the page, alt text and
+  other properties, is not marked as a change: the revised one shows.
 - Compare (`compareDocuments`, 42.13) compares the body only: the result's headers, footers,
   notes, comments, styles, numbering and section setups are the revised document's, unmarked.
   Word's options are fixed at its defaults (word level, formatting on); moves are a deletion

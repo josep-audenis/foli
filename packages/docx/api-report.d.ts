@@ -173,8 +173,8 @@ import { type DocxPackage } from "./package.js";
 /** URLs for the images of a package's pictures, for the view to show them. */
 export interface PackageImages {
     /**
-     * An object URL for the image of resource `key` when it is a part of the package (made once,
-     * then reused); undefined otherwise. Fits `EditorViewOptions.resource`.
+     * An object URL for the image of resource `key` when it is a part of the package, by its name and
+     * the `size` import recorded (made once, then reused); undefined otherwise. Fits `EditorViewOptions.resource`.
      */
     url(key: string, resource?: ResourceJSON): string | undefined;
     /** Frees every URL made (they stop working). */

@@ -6822,6 +6822,10 @@ Bring Forward's neighbours, which did not answer; the narrow widths of the tabs 
 - Home keeps its Undo group: an app without the title bar has nowhere else for it.
 - Table Design, Design and View have no turns of their own when the window narrows: Word's were not
   read (above), so their groups shrink from the end.
+- When Home narrows, Editing's buttons are drawn small first, but the group never becomes one button:
+  three icons are about as narrow.
+- Rotate's menu has the two quarter turns, not Word's two flips: Foli draws and keeps flips but has
+  no command for them.
 - Quick access has no KeyTips (Word's Alt+1, 2…) and keeps the order in which its buttons were
   chosen.
 - The thirty commands are listed in [toolbar.md](components/toolbar.md#words-ribbon); the recipe for

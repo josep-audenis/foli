@@ -81,6 +81,7 @@ export const es: CompleteLocale = {
     "Choose a document…": "Elegir un documento…",
     "Choose the other document.": "Elige el otro documento.",
     Compare: "Comparar",
+    "Comparing…": "Comparando…",
     "Customize quick access": "Personalizar acceso rápido",
     "Cut, copy and paste": "Cortar, copiar y pegar",
     Decorative: "Decorativa",

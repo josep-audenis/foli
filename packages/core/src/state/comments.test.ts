@@ -464,6 +464,44 @@ describe("Between comments (49.5)", () => {
     expect(selected(e)).toBe("one");
   });
 
+  it("acts on the thread Next selected, not on a shorter one it starts in", () => {
+    const e = editorOf([p(text("one two three four"))]);
+    e.select(1, 4);
+    e.run(addComment("short"));
+    const short = commentAt(e.state) as number;
+    // "one two three", from inside the marked text.
+    e.select(2, 16);
+    e.run(addComment("long"));
+    const long = Math.max(...e.getDocument().comments.map((c) => c.id));
+    expect(long).not.toBe(short);
+    const seen: (number | null)[] = [];
+    for (let i = 0; i < 2; i++) {
+      e.run(nextComment);
+      seen.push(commentAt(e.state));
+    }
+    expect(seen.sort()).toEqual([short, long].sort());
+    // At a caret in both, the shortest.
+    e.select(3, 3);
+    expect(commentAt(e.state)).toBe(short);
+  });
+
+  it("goes past two threads on the same text, and takes the open one there", () => {
+    const e = editor();
+    e.select(2, 5);
+    const first = commentAt(e.state) as number;
+    e.run(addComment("again"));
+    const seen = Array.from({ length: 4 }, () => {
+      e.run(nextComment);
+      return selected(e);
+    });
+    expect(new Set(seen.slice(2))).toEqual(new Set(["one", "three"]));
+    e.run(resolveComment(first));
+    e.run(nextComment);
+    if (selected(e) !== "one") e.run(nextComment);
+    expect(selected(e)).toBe("one");
+    expect(commentAt(e.state)).not.toBe(first);
+  });
+
   it("does not apply without an open comment, nor where there is none at the caret", () => {
     const e = editor();
     e.commands.deleteAllComments();

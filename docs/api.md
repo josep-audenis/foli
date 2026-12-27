@@ -186,7 +186,9 @@ app's `start` and `end`. Props: `editor` (else the provider's), `name`, `onSave`
 `quickAccess` (item keys, the app's to keep), `defaultQuickAccess` (default `save`, `undo`, `redo`),
 `onQuickAccessChange(keys)`, `quickAccessItems` (what the menu offers besides Save, default
 `defaultQuickAccessItems`; drawn with `toolbarIcons` when they have no `icon`), `start`, `end`,
-`disabled`, `commentOnly`, `onClickCommand`, `messages`, `className`, `hidden`. The dialogs its
+`disabled`, `commentOnly`, `comments`, `onlyOwnComments`, `compare`, `upload` (as the toolbar's, for
+the items that need them; what cannot be shown is not in the menu either), `onClickCommand`,
+`messages`, `className`, `hidden`. The dialogs its
 buttons ask for open in the editor's other toolbar when there is one.
 
 ### `<FoliStatusBar>`
@@ -1214,7 +1216,7 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `beforeinput`; never on composition, paste or remote steps.
 - The comments pane's switch (49.5, built in): `toggleCommentsPane` and `commentsPaneShown(state)`,
   shown at first and again with a comment made here; `FoliEditor` follows it. `commentAt(state)` is
-  the id of the thread at the caret; `nextComment` and `previousComment` select the next open
+  the id of the thread selected, else at the caret; `nextComment` and `previousComment` select the next open
   thread's text and go round.
 - The ruler's switch (31.6, built in): `toggleRuler`, `setRulerShown(on)` and
   `rulerShown(state)`, Word's View tab's Ruler, a setting of the editor as formatting marks are
@@ -2179,7 +2181,7 @@ Details (what import keeps, what export writes, limits): the
   A node read without its extension keeps the control's text for the next export while in
   memory; one loaded from JSON writes `[type]`.
 - `packageImages(pkg): PackageImages`: URLs for the pictures' images in a package
-  (`url(key, resource?)`, made once each; `revoke()` frees them): `EditorView`'s `resource`
+  (`url(key, resource?)`, of the part `resource` names when it has its recorded `size`, made once each; `revoke()` frees them): `EditorView`'s `resource`
   option for a document imported from that package. Raster images (PNG, JPEG, GIF, WebP, BMP)
   get object URLs; an SVG a `data:` URL (a `blob:` SVG opened on its own would run its scripts
   as the app's origin); EMF, WMF and TIFF none (their box is shown).

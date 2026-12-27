@@ -32,8 +32,14 @@ export interface ToolbarCompare {
     readonly document: EditorDocument;
   } | null>;
   /**
+   * The document open now as it is to be compared: with its images in it (`embedImages`), so the
+   * result can show the pictures of both. Default: as it is.
+   */
+  readonly current?: ((document: FoliDocument) => FoliDocument | Promise<FoliDocument>) | undefined;
+  /**
    * Shows what came out: the revised document, what changed since the original as tracked
-   * changes. `revised` says which of the two that is: its .docx package has the pictures. The
+   * changes. `revised` says which of the two that is: its .docx package has the pictures that are
+   * not in the documents themselves (one only the original's package has is a gray box). The
    * document open now is not touched: put it away (saved, or as a version) first.
    */
   readonly show: (compared: FoliDocument, revised: "current" | "other") => void | Promise<void>;
@@ -136,6 +142,15 @@ export function CompareDialog({ close }: ToolbarDialogProps) {
   const [author, setAuthor] = useState(() => (body && trackState(body.state)?.author) || "");
   const [error, setError] = useState<"other" | "author" | "open" | "failed" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  // Left while it worked: nothing is shown.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   const choose = useRef<HTMLButtonElement>(null);
   const authorField = useRef<HTMLInputElement>(null);
   const names = { original: t("The original"), revised: t("The revised one") };
@@ -159,15 +174,19 @@ export function CompareDialog({ close }: ToolbarDialogProps) {
   };
   const apply = async (event: FormEvent) => {
     event.preventDefault();
-    if (!body || !compare || busy) return;
+    if (!body || !compare || busy || comparing) return;
     if (!other || !author.trim()) {
       setError(other ? "author" : "other");
       (other ? authorField : choose).current?.focus();
       return;
     }
-    setBusy(true);
+    setComparing(true);
     try {
-      const mine = body.getDocument();
+      // The work holds the page: what says so is drawn first.
+      await new Promise((drawn) => setTimeout(drawn, 50));
+      const now = body.getDocument();
+      const mine = compare.current ? await compare.current(now) : now;
+      if (left.current) return;
       const [original, revised] = older ? [other.document, mine] : [mine, other.document];
       const compared = compareDocuments(original, revised, { author: author.trim() });
       await compare.show(compared, older ? "current" : "other");
@@ -175,7 +194,7 @@ export function CompareDialog({ close }: ToolbarDialogProps) {
     } catch (cause) {
       console.warn("Foli: the documents could not be compared", cause);
       setError("failed");
-      setBusy(false);
+      setComparing(false);
     }
   };
   return (
@@ -221,7 +240,8 @@ export function CompareDialog({ close }: ToolbarDialogProps) {
           {messages[error]}
         </p>
       )}
-      <button type="submit" aria-disabled={busy || undefined}>
+      <p role="status">{comparing ? t("Comparing…") : ""}</p>
+      <button type="submit" aria-disabled={busy || comparing || undefined}>
         {t("Compare")}
       </button>
       <button type="button" onClick={() => close()}>

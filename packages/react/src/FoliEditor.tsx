@@ -126,11 +126,22 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
   /**
    * Word's title bar over the toolbar (`FoliTitleBar`, 49.7): quick access, the document's name,
    * whether it is saved (the status bar then does not say it too) and places for the app's own
-   * buttons. Its Save is `onSaveRequest` unless it has an `onSave`. Default false.
+   * buttons. Its Save is `onSaveRequest` unless it has an `onSave`, its Compare `toolbarProps`'
+   * unless it has a `compare`. Default false.
    */
   titleBar?:
     | boolean
-    | Omit<FoliTitleBarProps, "editor" | "disabled" | "commentOnly" | "onClickCommand" | "hidden">
+    | Omit<
+        FoliTitleBarProps,
+        | "editor"
+        | "disabled"
+        | "commentOnly"
+        | "comments"
+        | "onlyOwnComments"
+        | "upload"
+        | "onClickCommand"
+        | "hidden"
+      >
     | undefined;
   /**
    * Show the comments pane (`FoliComments`) beside the pages: `"auto"` (the default) while the
@@ -392,10 +403,14 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         {titleBar && (
           <FoliTitleBar
             onSave={onSaveRequest}
+            compare={toolbarProps?.compare}
             {...(titleBar === true ? {} : titleBar)}
             editor={editor}
             disabled={readOnly}
             commentOnly={commentOnly}
+            comments={comments !== false}
+            onlyOwnComments={onlyOwnComments}
+            upload={canvas.upload}
             hidden={focusing}
             onClickCommand={() => canvasRef.current?.focus()}
           />

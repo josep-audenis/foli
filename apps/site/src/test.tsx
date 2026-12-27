@@ -223,7 +223,10 @@ function Try() {
 
   // An opened file shows only images it contains: one linked from the web stays a box, unfetched.
   const resource = useCallback<NonNullable<FoliEditorProps["resource"]>>(
-    (key, entry) => (images.current ? (images.current.url(key, entry) ?? null) : undefined),
+    (key, entry) =>
+      images.current
+        ? (images.current.url(key, entry) ?? (entry.data ? undefined : null))
+        : undefined,
     [],
   );
 
@@ -495,9 +498,18 @@ function Try() {
       const file = await askFile();
       if (!file) return null;
       const source = new Uint8Array(await file.arrayBuffer());
-      const read = await (await import("@folijs/docx")).importDocx(source);
+      const docx = await import("@folijs/docx");
+      const read = await docx.importDocx(source);
       other.current = { name: file.name, pkg: read.package, source };
-      return { name: file.name, document: read.document };
+      // Each document's pictures in it: two files may have different ones under one part name.
+      return {
+        name: file.name,
+        document: docx.embedImages(read.document, read.package).document,
+      };
+    },
+    current: async (document) => {
+      const pkg = openedRef.current?.pkg;
+      return pkg ? (await import("@folijs/docx")).embedImages(document, pkg).document : document;
     },
     // Shown as a file of its own, with the revised document's pictures: the one open stays under
     // Recent as it is.

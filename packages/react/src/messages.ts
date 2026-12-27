@@ -248,6 +248,7 @@ export const toolbarMessages = [
   "Combo box",
   "Comments",
   "Compare",
+  "Comparing…",
   "Condensed",
   "Confidential",
   "Connector: Curved",

@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { createEditor, type Editor, insertText, openDialog, setFocusMode } from "@folijs/core";
+import {
+  addComment,
+  createEditor,
+  type Editor,
+  insertText,
+  openDialog,
+  setFocusMode,
+} from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +15,7 @@ import {
   type FoliEditorHandle,
   FoliTitleBar,
   FoliToolbar,
+  toolbarItems as t,
   toolbarItems,
   wordRibbonTabs,
 } from "./index.js";
@@ -148,6 +156,79 @@ describe("FoliTitleBar (49.7)", () => {
     render(<FoliTitleBar editor={editor} />);
     ask();
     expect(bar().contains(screen.getByRole("dialog"))).toBe(true);
+  });
+
+  it("passes on what its items need, and offers none it cannot show", async () => {
+    const items = [t.undo, t.newComment, t.compare, t.deleteComment];
+    const keys = ["undo", "newComment", "compare", "deleteComment"];
+    const editor = createEditor({ author: "Ben" });
+    type(editor, "Hello");
+    editor.select(1, 6);
+    editor.run(addComment("One", { author: "Ana" }));
+    const compare = { open: vi.fn(), show: vi.fn() };
+    const { rerender } = render(
+      <FoliTitleBar editor={editor} quickAccess={keys} quickAccessItems={items} />,
+    );
+    const offered = () => {
+      press("Customize quick access");
+      const all = screen.getAllByRole("menuitemcheckbox").map((entry) => entry.textContent);
+      press("Customize quick access");
+      return all;
+    };
+    expect(names()).toEqual(["Undo", "Delete comment", "Customize quick access"]);
+    expect(offered()).toEqual(["Undo", "Delete comment"]);
+    const off = () =>
+      quick().getByRole("button", { name: "Delete comment" }).getAttribute("aria-disabled");
+    expect(off()).not.toBe("true");
+    rerender(
+      <FoliTitleBar
+        editor={editor}
+        quickAccess={keys}
+        quickAccessItems={items}
+        comments
+        onlyOwnComments
+        compare={compare}
+      />,
+    );
+    expect(names()).toEqual([
+      "Undo",
+      "New comment on the selection",
+      "Compare",
+      "Delete comment",
+      "Customize quick access",
+    ]);
+    expect(offered()).toHaveLength(4);
+    expect(off()).toBe("true");
+  });
+
+  it("gets them from FoliEditor", () => {
+    render(
+      <FoliEditor
+        comments
+        onlyOwnComments
+        titleBar={{
+          quickAccess: ["newComment", "compare"],
+          quickAccessItems: [t.newComment, t.compare],
+        }}
+        toolbar={wordRibbonTabs}
+        toolbarProps={{ compare: { open: vi.fn(), show: vi.fn() } }}
+      />,
+    );
+    expect(names()).toEqual(["New comment on the selection", "Compare", "Customize quick access"]);
+  });
+
+  it.each([{}, 5, "save", null])("takes %j, a stored choice gone bad, as none", (bad) => {
+    const editor = createEditor({});
+    render(<FoliTitleBar editor={editor} quickAccess={bad as unknown as string[]} />);
+    expect(names()).toEqual(["Undo", "Redo", "Customize quick access"]);
+    choose("Undo");
+    expect(names()).toEqual(["Redo", "Customize quick access"]);
+  });
+
+  it("draws a key given twice once", () => {
+    const keys = ["save", "quickSave", 7, "undo", "undo"] as string[];
+    render(<FoliTitleBar editor={createEditor({})} onSave={() => {}} quickAccess={keys} />);
+    expect(names()).toEqual(["Save", "Undo", "Customize quick access"]);
   });
 
   it("is FoliEditor's with titleBar: its save, the saved state said once, kept in Focus", async () => {

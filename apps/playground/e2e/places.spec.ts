@@ -248,6 +248,48 @@ test.describe("Home ▸ Clipboard", () => {
     await expect(target).toContainText(copied.trim());
   });
 
+  test("a picture on the clipboard pastes from the right-click menu too", async ({ page }) => {
+    await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 20;
+      const png = new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { read: async () => [{ types: ["image/png"], getType: () => png }] },
+      });
+    });
+    const first = editor(page).locator("p").first();
+    await first.click();
+    await first.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Paste" }).click();
+    await expect(editor(page).locator("[data-foli-picture]")).toHaveCount(1);
+  });
+
+  test("a panel shown over the document goes with Cut, Copy and Find", async ({ page }) => {
+    // A folded group's.
+    await page.setViewportSize({ width: 420, height: 900 });
+    await select(page, 7, 11);
+    const group = toolbar(page).locator(".foli-toolbar-collapse", { hasText: "Clipboard" });
+    await group.click();
+    await expect(group).toHaveAttribute("aria-expanded", "true");
+    await button(page, "Copy").click();
+    await expect(group).toHaveAttribute("aria-expanded", "false");
+    // The collapsed ribbon's.
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.keyboard.press("ControlOrMeta+F1");
+    const panel = page.locator(".foli-ribbon-panel");
+    await expect(panel).toBeHidden();
+    await tab(page, "Home").click();
+    await expect(panel).toBeVisible();
+    await button(page, "Cut").click();
+    await expect(panel).toBeHidden();
+    await expect.poll(() => lines(page)).toEqual(["Alpha ", "End"]);
+    await tab(page, "Home").click();
+    await button(page, "Find").click();
+    await expect(panel).toBeHidden();
+    await expect(page.locator(".foli-navigation input").first()).toBeFocused();
+  });
+
   test("refused, says which keys paste", async ({ page }) => {
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {

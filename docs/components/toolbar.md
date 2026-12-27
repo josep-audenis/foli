@@ -658,10 +658,12 @@ another document and show a new one:
       // Ask for the other document: null when none is chosen.
       open: async () => {
         const file = await pickFile();
-        return (
-          file && { name: file.name, document: (await importDocx(await file.bytes())).document }
-        );
+        if (!file) return null;
+        const read = await importDocx(await file.bytes());
+        return { name: file.name, document: embedImages(read.document, read.package).document };
       },
+      // The open document as it is to be compared: with its images in it too.
+      current: (document) => embedImages(document, pkg).document,
       // `compared`: the revised document with what changed since the original as tracked changes.
       show: (compared, revised) => openInANewTab(compared),
     },
@@ -670,8 +672,12 @@ another document and show a new one:
 ```
 
 The dialog asks for the document, which of the two is the original, and whose name the changes
-take. `revised` is `"current"` or `"other"`: the pictures of `compared` are in that one's `.docx`
-package.
+take. `revised` is `"current"` or `"other"`: `compared` belongs with that one's `.docx` package.
+
+Two files often have different pictures under one part name (`word/media/image1.png`). `embedImages`
+on both, as above, keeps each picture with its document; without it, one that only the original's
+package has is a gray box. A picture replaced under the same part name, with the same size on the
+page, alt text and other properties, is not marked as a change.
 
 ### Groups before Phase 49
 
@@ -732,16 +738,18 @@ is saved, and places for your own buttons. In `FoliEditor` it is the `titleBar` 
 ```
 
 - Quick access has Save, Undo and Redo, and a menu where the user chooses what is in it. The choice
-  is a list of item keys (`"save"`, `"undo"`…). Without `quickAccess` the bar keeps it while it is
+  is a list of item keys (`"save"`, `"undo"`…); anything else in your storage counts as none. Without `quickAccess` the bar keeps it while it is
   mounted (`defaultQuickAccess` is the first one); with it, your app keeps it.
 - `quickAccessItems` is what the menu offers: built-in items or your own buttons and menus, drawn
-  with their icons. The default is `defaultQuickAccessItems`. A key that is not in it is left out.
+  with their icons. The default is `defaultQuickAccessItems`. A key that is not in it is left out,
+  and so are New comment without `comments` and Compare without `compare`.
 - Save calls `onSave` (in `FoliEditor`, `onSaveRequest`). Without it there is no Save and nothing
   is said about it. The bar says Saved, Unsaved changes or Saving…, from `editor.dirty`; in
   `FoliEditor` the status bar then does not say it too.
 - In a narrow window the name is cut first, then `end` goes to a second row.
 - Outside `FoliEditor` give it an `editor`, or put it in a `FoliEditorProvider`. Pass `disabled`
-  when the document is read-only and `commentOnly` as to the toolbar.
+  when the document is read-only, and `commentOnly`, `comments`, `onlyOwnComments`, `compare` and
+  `upload` as to the toolbar (`FoliEditor` does it for you).
 
 An app with a header of its own leaves it out.
 

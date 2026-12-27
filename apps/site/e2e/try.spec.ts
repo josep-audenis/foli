@@ -1,4 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { FoliDocument } from "@folijs/core";
+import { exportDocx } from "@folijs/docx";
 import { expect, type Page, test } from "@playwright/test";
 
 // The try page (29.11): Word's look, light by default with a theme switch, the status bar, the
@@ -401,4 +403,79 @@ test("Compare shows what changed since a chosen file, as tracked changes, in a f
   await expect(page1(page).locator("ins", { hasText: "Added" })).toBeVisible();
   // The document as it was is under Recent.
   await expect(page.getByLabel("Recent").locator("option")).toHaveCount(2);
+});
+
+test("Compare shows each file's own picture where both have one of the same part name", async ({
+  page,
+}) => {
+  await open(page);
+  // Two files with a picture in word/media/foli-image1.png: 30 px wide, and 60.
+  const files: { name: string; mimeType: string; buffer: Buffer }[] = [];
+  for (const [name, width] of [
+    ["signature", 30],
+    ["logo", 60],
+  ] as const) {
+    const data = await page.evaluate((size) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = 20;
+      canvas.getContext("2d")?.fillRect(0, 0, size, 10);
+      return canvas.toDataURL("image/png");
+    }, width);
+    const document: FoliDocument = {
+      schemaVersion: 5,
+      section: {},
+      defaults: {},
+      styles: [{ id: "Normal", type: "paragraph", name: "Normal", isDefault: true }],
+      numbering: { abstracts: [], instances: [] },
+      comments: [],
+      resources: { image: { contentType: "image/png", data } },
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Signed" }] },
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "picture",
+                attrs: { resource: "image", width: width * 9525, height: 190500, alt: name },
+              },
+            ],
+          },
+        ],
+      },
+    };
+    files.push({
+      name: `${name}.docx`,
+      mimeType: "",
+      buffer: Buffer.from(await exportDocx(document)),
+    });
+  }
+  const [signature, logo] = files as [(typeof files)[0], (typeof files)[0]];
+  /** The pictures drawn, by alt text: how many pixels wide each image is. */
+  const pictures = () =>
+    page1(page)
+      .locator("img[data-foli-picture]")
+      .evaluateAll((all) =>
+        (all as HTMLImageElement[]).map((img) => `${img.alt} ${img.naturalWidth}`).sort(),
+      );
+  for (const [mine, other, role] of [
+    [logo, signature, "The original"],
+    [signature, logo, "The revised one"],
+  ] as const) {
+    await page.locator('input[type="file"]').setInputFiles(mine);
+    await expect(page.locator(".foli-title-name")).toHaveText(mine.name);
+    await page.getByRole("tab", { name: "Review" }).click();
+    await page.getByRole("button", { name: "Compare", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Compare" });
+    const chosen = page.waitForEvent("filechooser");
+    await dialog.getByRole("button", { name: "Choose a document…" }).click();
+    await (await chosen).setFiles(other);
+    await expect(dialog).toContainText(other.name);
+    await dialog.getByRole("radio", { name: role }).check();
+    await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+    await expect(page.locator(".foli-title-name")).toHaveText("Compared logo.docx");
+    await expect.poll(pictures).toEqual(["logo 60", "signature 30"]);
+  }
 });

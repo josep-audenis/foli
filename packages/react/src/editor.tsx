@@ -9,7 +9,7 @@ import {
   type Plugin,
   type ReviewView,
 } from "@folijs/core";
-import { editorCommand } from "@folijs/core/internal";
+import { editorCommand, wordContext } from "@folijs/core/internal";
 import {
   createContext,
   type ReactNode,
@@ -287,10 +287,19 @@ export type SaveResult = void | boolean | Promise<void | boolean>;
 
 /**
  * Runs the app's save (39.3) and marks the document saved as it was when saving began, unless
- * the save answered false; a save that throws or rejects marks nothing (the error goes on).
+ * the save answered false; a save that throws or rejects marks nothing (the error goes on). Nor
+ * does one that answers once another document is open, or after a save begun later has marked.
  * @internal
  */
 export async function saveWith(editor: Editor, save: (editor: Editor) => SaveResult) {
   const began = editor.state;
-  if ((await save(editor)) !== false) editor.markSaved(began);
+  const nth = ++saves;
+  if ((await save(editor)) === false) return;
+  if (wordContext(began)?.id !== wordContext(editor.state)?.id) return;
+  if (nth < (lastSaved.get(editor) ?? 0)) return;
+  lastSaved.set(editor, nth);
+  editor.markSaved(began);
 }
+let saves = 0;
+/** The latest begun of each editor's saves that marked it. */
+const lastSaved = new WeakMap<Editor, number>();

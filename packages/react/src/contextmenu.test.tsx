@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { createEditor, type FoliDocument, insertTable, setTrackChanges } from "@folijs/core";
+import {
+  createEditor,
+  type Editor,
+  type FoliDocument,
+  insertTable,
+  setTrackChanges,
+} from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultContextMenuItems, FoliContextMenu, FoliEditor } from "./index.js";
@@ -107,6 +113,33 @@ describe("FoliContextMenu", () => {
     act(() => vi.runAllTimers());
     expect(screen.getByRole("menu", { name: "Document menu" })).toBeTruthy();
     vi.useRealTimers();
+  });
+
+  it("pastes what the ribbon's Paste does, a picture too (49.3)", async () => {
+    const files: File[] = [];
+    vi.stubGlobal(
+      "DataTransfer",
+      class {
+        items = { add: (file: File) => files.push(file) };
+        setData() {}
+      },
+    );
+    const read = async () => [
+      { types: ["image/png"], getType: async () => new Blob(["x"], { type: "image/png" }) },
+    ];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { read } });
+    try {
+      const editor = createEditor({ document: doc });
+      const paste = vi.fn();
+      editor.storyView = { open: null, focus: vi.fn(), paste } as unknown as Editor["storyView"];
+      render(<FoliContextMenu editor={editor} at={{ x: 0, y: 0 }} onClose={() => {}} />);
+      await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Paste" })));
+      await vi.waitFor(() => expect(paste).toHaveBeenCalledTimes(1));
+      expect(files.map((file) => file.type)).toEqual(["image/png"]);
+    } finally {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("offers only Copy in a read-only document, and New comment in a comment-only one", () => {

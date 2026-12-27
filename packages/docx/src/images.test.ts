@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { type FoliDocument, parseDocument } from "@folijs/core";
+import { compareDocuments, type FoliDocument, parseDocument } from "@folijs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   embedImages,
@@ -52,7 +52,7 @@ describe("packageImages", () => {
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const pkg = await packageOf({ "word/media/a.png": ["image/png", new Uint8Array([1])] });
     const images = packageImages(pkg);
-    const resource = { contentType: "image/png", part: "word/media/a.png" };
+    const resource = { contentType: "image/png", size: 1, part: "word/media/a.png" };
     expect(images.url("a", resource)).toBe("blob:1");
     expect(images.url("a", resource)).toBe("blob:1");
     expect(create).toHaveBeenCalledTimes(1);
@@ -68,15 +68,43 @@ describe("packageImages", () => {
       "word/media/b.emf": ["image/x-emf", new Uint8Array([1])],
     });
     const images = packageImages(pkg);
-    const url = images.url("a", { contentType: "image/svg+xml", part: "word/media/a.svg" });
+    const url = images.url("a", {
+      contentType: "image/svg+xml",
+      size: svg.length,
+      part: "word/media/a.svg",
+    });
     expect(url?.startsWith("data:image/svg+xml;base64,")).toBe(true);
     expect(atob((url as string).split(",")[1] as string)).toBe(new TextDecoder().decode(svg));
     expect(
-      images.url("b", { contentType: "image/x-emf", part: "word/media/b.emf" }),
+      images.url("b", { contentType: "image/x-emf", size: 1, part: "word/media/b.emf" }),
     ).toBeUndefined();
     // A resource that names no part is not looked up by its key.
     expect(images.url("word/media/a.svg", { contentType: "image/svg+xml" })).toBeUndefined();
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe("packageImages of a comparison (49.5)", () => {
+  it("shows no other picture for one of the original's: none, as its part is not in the package", async () => {
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:logo");
+    const image = "word/media/image1.png";
+    const pkg = await packageOf({ [image]: ["image/png", new Uint8Array(5)] });
+    const { document } = await importDocx(corpus("05-business-letter.docx"));
+    const paragraph = (key: string, alt: string) => ({
+      type: "paragraph",
+      content: [{ type: "picture", attrs: { resource: key, width: 914400, height: 914400, alt } }],
+    });
+    const of = (size: number, alt: string) =>
+      parseDocument({
+        ...document,
+        resources: { [image]: { contentType: "image/png", size, part: image } },
+        content: { type: "doc", content: [paragraph(image, alt)] },
+      } as FoliDocument) as FoliDocument;
+    const compared = compareDocuments(of(9, "signature"), of(5, "logo"), { author: "Ana" });
+    const images = packageImages(pkg);
+    const shown = Object.entries(compared.resources ?? {}).map(([key, r]) => images.url(key, r));
+    expect(shown).toHaveLength(2);
+    expect(shown.filter(Boolean)).toEqual(["blob:logo"]);
   });
 });
 

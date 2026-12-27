@@ -80,6 +80,7 @@ export const ca: CompleteLocale = {
     "Choose a document…": "Tria un document…",
     "Choose the other document.": "Tria l'altre document.",
     Compare: "Compara",
+    "Comparing…": "S'està comparant…",
     "Customize quick access": "Personalitza l'accés ràpid",
     "Cut, copy and paste": "Retalla, copia i enganxa",
     Decorative: "Decorativa",

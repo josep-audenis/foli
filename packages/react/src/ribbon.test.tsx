@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createEditor, type FoliDocument, fieldCodesShown, insertTable } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   defaultToolbarTabs,
   developerTab,
@@ -480,6 +480,12 @@ describe("wordRibbonTabs", () => {
     expect(screen.getByRole("tab", { name: "Insert" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("gives Web Layout the map's L1, not its item's own L", () => {
+    const view = wordRibbonTabs.find((tab) => tab.key === "view");
+    const items = view?.items.flatMap((g) => ("items" in g ? g.items : g)) ?? [];
+    expect(items.find((item) => item.key === "webLayout")?.keyTip).toBe("L1");
+  });
+
   it("leaves Alt alone with keyTips={false}", () => {
     const editor = createEditor({ document: word });
     render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} keyTips={false} />);
@@ -744,9 +750,9 @@ describe("a toolbar too narrow, its groups with turns (49.8)", () => {
               : 30),
       0,
     );
-  const shape = (room: number, groups: readonly ToolbarGroup[]) => {
+  const drawn = (room: number, groups: readonly ToolbarGroup[], width = widthOf) => {
     for (const [name, get] of [
-      ["scrollWidth", (e: Element) => widthOf(e)],
+      ["scrollWidth", (e: Element) => width(e)],
       ["clientWidth", () => room],
     ] as const) {
       const before = Object.getOwnPropertyDescriptor(Element.prototype, name);
@@ -761,7 +767,10 @@ describe("a toolbar too narrow, its groups with turns (49.8)", () => {
       });
     }
     const editor = createEditor({ document: word });
-    render(<FoliToolbar editor={editor} items={groups} overflow="menu" />);
+    return render(<FoliToolbar editor={editor} items={groups} overflow="menu" />).container;
+  };
+  const shape = (room: number, groups: readonly ToolbarGroup[]) => {
+    drawn(room, groups);
     const made = groups.map(({ label }) => {
       if (screen.queryByRole("button", { name: label })) return "button";
       const box = screen.getByRole("group", { name: label });
@@ -780,6 +789,18 @@ describe("a toolbar too narrow, its groups with turns (49.8)", () => {
       size: "large",
       command: () => true,
     })),
+  });
+
+  it("stops trying where nothing narrows the row, however many the groups", () => {
+    const groups = Array.from({ length: 26 }, (_, i) => group(`G${i}`, i + 1));
+    const stuck = vi.spyOn(console, "error").mockImplementation(() => {});
+    const row = drawn(100, groups, () => 5000);
+    expect(row.querySelectorAll(".foli-toolbar-large")).toHaveLength(52);
+    cleanup();
+    // Each step narrows it, and there are more of them than React takes updates in a row.
+    expect(drawn(100, groups).querySelector(".foli-toolbar-collapse")).not.toBeNull();
+    expect(stuck).not.toHaveBeenCalled();
+    stuck.mockRestore();
   });
 
   it("shrinks the first one's buttons, then folds it, before the next one's turn", () => {

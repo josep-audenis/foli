@@ -80,6 +80,7 @@ export const fr: CompleteLocale = {
     "Choose a document…": "Choisir un document…",
     "Choose the other document.": "Choisissez l'autre document.",
     Compare: "Comparer",
+    "Comparing…": "Comparaison en cours…",
     "Customize quick access": "Personnaliser l'accès rapide",
     "Cut, copy and paste": "Couper, copier et coller",
     Decorative: "Décorative",
