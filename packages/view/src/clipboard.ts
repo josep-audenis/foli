@@ -796,7 +796,9 @@ function readHTML(
   /** An `<img>`: a picture in the line, its image to be found by the view. */
   const addPicture = (element: Element, marks: Marks) => {
     if (!rich) return;
-    const picture = pictureOf(element, `pasted-${pictures.length + 1}`);
+    // A name of its own wherever it goes: another editor's paste of the same moment, or one
+    // undone here, must not have it (its image comes later, and is given by this name).
+    const picture = pictureOf(element, `pasted-${Math.random().toString(36).slice(2, 12)}`);
     if (!picture) return;
     pictures.push(picture);
     if (!inline) {

@@ -172,11 +172,13 @@ export function rtfPictures(rtf: string): (string | null)[] {
   for (let at = rtf.indexOf(open); at >= 0; at = rtf.indexOf(open, at)) {
     const end = groupEnd(rtf, at);
     if (end < 0) break;
-    const start = rtf.indexOf("{\\pict", at);
+    // In its own group only: a search on to the next would read the rest again for each.
+    const own = rtf.slice(at, end);
     at = end;
-    if (start < 0 || start > end) continue;
+    const start = own.indexOf("{\\pict");
+    if (start < 0) continue;
     // Its settings are groups before the bytes: what follows the last of them is the image.
-    const group = rtf.slice(start + 6, groupEnd(rtf, start) - 1);
+    const group = own.slice(start + 6, groupEnd(own, start) - 1);
     const type = /\\(png|jpeg)blip/.exec(group)?.[1];
     const digits = group
       .slice(group.lastIndexOf("}") + 1)

@@ -178,7 +178,10 @@ test("T3 on v3: pasted HTML never runs scripts or loads images", async ({ page }
       '<h1>safe<img src="/should-not-load.png" onerror="window.pwned=true"><script>window.pwned=true</script></h1>',
   });
   // The picture is a box of Foli's own, not fetched (48.2: this page gives no `webImage`).
-  const box = { type: "picture", attrs: { height: 914400, width: 914400, resource: "pasted-1" } };
+  const box = {
+    type: "picture",
+    attrs: { height: 914400, width: 914400, resource: expect.stringMatching(/^pasted-\w+$/) },
+  };
   await expect
     .poll(() => content(page))
     .toEqual([paragraph({ style: "Heading1" }, text("safe"), box)]);

@@ -332,8 +332,8 @@ export interface EditorViewOptions {
    * Where pasted and dropped image files go (ADR-0006's upload hook): the URL the app stores the
    * file at (or a `data:` URL, opting in), and the alt text if it has asked for it. Without it,
    * image files are not pasted or dropped. A picture inserted without alt text is marked, as an
-   * imported one is. The images pasted HTML holds (`data:`) go here too; without it they are kept
-   * in the document, up to 3 MB each and 10 MB in all.
+   * imported one is. The images pasted HTML holds (`data:`) go here too; without it, or when it
+   * fails, they are kept in the document, up to 3 MB each and 10 MB in all.
    */
   upload?:
     | ((file: File) => Promise<string | { src: string; alt?: string; decorative?: boolean }>)
@@ -342,7 +342,7 @@ export interface EditorViewOptions {
    * An image pasted HTML names by a web address (`http:`, `https:`): the URL to show it from (one
    * the app stored it at, a `data:` URL, or `url` itself, which the document then links to and
    * every reader fetches), or null for none. The view never fetches such an address on its own:
-   * without this, or for null, the picture is a box with its alt text.
+   * without this, or for null, the picture is a box with its alt text. Asked once a paste for each.
    */
   webImage?:
     | ((
@@ -7571,8 +7571,7 @@ export class EditorView {
           resources,
           apart: new Set(waiting.map((picture) => picture.key)),
         });
-        if (waiting.length)
-          settle = () => this.settleImages(waiting, resources, fitted.resourceKeys, width);
+        if (waiting.length) settle = () => this.settleImages(waiting, fitted.resourceKeys, width);
         return fitted;
       },
       width,
@@ -7676,17 +7675,15 @@ export class EditorView {
       };
       if (own || (/^https?:/i.test(src) && this.webImage)) waiting.push(picture);
     }
-    if (left)
-      console.warn(
-        `Foli: ${left} pasted image(s) too large to keep in the document (3 MB each, 10 MB in all) are shown as boxes: give the view an \`upload\` to store them.`,
-      );
+    if (left) warnTooLarge(left);
     return { resources, waiting };
   }
 
   /**
    * Gives the pictures of a paste their images as they come, each in the place of its box
    * whatever happened to the document meanwhile: not an undo step (undoing the paste takes the
-   * picture, redoing it brings it with its image). One that fails stays a box (reported).
+   * picture, redoing it brings it with its image). One that fails stays a box (reported). Given to
+   * the editor, not through this view: a header's is closed by then, or one is open in the body's.
    *
    * shortcut: the box's image stays among the document's resources, a kilobyte or two (undo
    * takes back the entry the paste added only as it was); one whose paste is undone when its
@@ -7694,46 +7691,62 @@ export class EditorView {
    */
   private settleImages(
     waiting: readonly PastedPicture[],
-    boxes: Readonly<Record<string, ResourceJSON>>,
     keys: ReadonlyMap<string, string> | undefined,
     width: number,
   ): void {
     const doc = this.host.ownerDocument;
-    let ready: { key: string; from: ResourceJSON; to: ResourceJSON; attrs: Attrs }[] = [];
+    let ready: { key: string; to: ResourceJSON; attrs: Attrs }[] = [];
     let timer: ReturnType<typeof setTimeout> | null = null;
     const flush = () => {
       timer = null;
-      if (this.destroyed) return;
       // The browser owns the DOM during a composition.
-      if (this.composing) {
+      if (this.composing && !this.destroyed) {
         timer = setTimeout(flush, 50);
         return;
       }
       const { envelope } = wordContext(this.state) as WordContext;
       const resources = { ...envelope.resources };
       const tr = this.state.tr;
-      const settled = new Map<string, Attrs>();
-      for (const { key, from, to, attrs } of ready) {
-        // Another document opened meanwhile: not for it.
-        if (resources[key]?.data !== from.data) continue;
-        // The paste's keys are this editor's own (`fitPastedV2`), so these are.
-        settled.set(key, { ...attrs, resource: `${key}-image` });
-        resources[`${key}-image`] = to;
-      }
+      let total = Object.values(resources).reduce((sum, r) => sum + imageDataSize(r), 0);
+      const names = new Map(Object.entries(resources).map(([name, r]) => [r, name]));
+      const settled = new Map(ready.map((image) => [image.key, image]));
       ready = [];
+      let left = 0;
+      // The boxes still here: a key is one paste's own, in no other document.
       this.state.doc.descendants((node, pos) => {
-        const attrs = node.type.name === "picture" && settled.get(String(node.attrs.resource));
-        if (attrs) tr.setNodeMarkup(pos, node.type, { ...node.attrs, ...attrs });
+        const image =
+          node.type.name === "picture" ? settled.get(String(node.attrs.resource)) : undefined;
+        if (!image) return;
+        const { key, to, attrs } = image;
+        // An image shown many times is kept once.
+        let resource = names.get(to);
+        if (!resource) {
+          const size = imageDataSize(to);
+          if (size && total + size > IMAGE_BUDGET.perDocument) {
+            left++;
+            return;
+          }
+          total += size;
+          resource = `${key}-image`;
+          resources[resource] = to;
+          names.set(to, resource);
+        }
+        tr.setNodeMarkup(pos, node.type, { ...node.attrs, ...attrs, resource });
       });
+      if (left) warnTooLarge(left);
       if (!tr.docChanged) return;
       withEnvelope(tr, { ...envelope, resources });
-      this.dispatch(tr.setMeta("addToHistory", false).setMeta(untracked, true));
+      this.editor.dispatch(tr.setMeta("addToHistory", false).setMeta(untracked, true));
     };
+    // Asked for once each, however many pictures show it.
+    const images = new Map<string, ReturnType<EditorView["pastedImage"]>>();
     for (const picture of waiting) {
       const key = keys?.get(picture.key);
-      const from = boxes[picture.key];
-      if (!key || !from) continue;
-      this.pastedImage(picture, doc).then(
+      const src = picture.src as string;
+      if (!key) continue;
+      const image = images.get(src) ?? this.pastedImage(src, doc);
+      images.set(src, image);
+      image.then(
         (image) => {
           if (!image) return;
           const { resource, natural, alt, decorative } = image;
@@ -7742,7 +7755,7 @@ export class EditorView {
             ...(!picture.alt && alt ? { alt, decorative: null } : {}),
             ...(!picture.alt && decorative ? { alt: null, decorative: true } : {}),
           };
-          ready.push({ key, from, to: resource, attrs });
+          ready.push({ key, to: resource, attrs });
           // Those that come together change the document once: it is drawn again for them.
           timer ??= setTimeout(flush, 30);
         },
@@ -7752,13 +7765,21 @@ export class EditorView {
   }
 
   /** A pasted picture's image: uploaded, answered by the app, or as the HTML holds it. */
-  private async pastedImage(picture: PastedPicture, doc: Document) {
-    let src = picture.src as string;
+  private async pastedImage(address: string, doc: Document) {
+    let src = address;
     let answer: { src: string; alt?: string; decorative?: boolean } | string | null = src;
     if (!src.startsWith("data:")) answer = (await this.webImage?.(src)) ?? null;
     else {
       if (!WORD_IMAGES.has(dataType(src))) src = answer = await asPng(src, doc);
-      if (this.upload) answer = await this.upload(fileOf(src));
+      if (this.upload) {
+        try {
+          answer = await this.upload(fileOf(src));
+        } catch (error) {
+          // Kept in the document instead, where it takes one so large.
+          if (imageDataSize({ contentType: "", data: src }) > IMAGE_BUDGET.perImage) throw error;
+          console.warn("Foli: the upload of a pasted image failed: kept in the document", error);
+        }
+      }
     }
     const given = typeof answer === "string" ? { src: answer } : answer && { ...answer };
     if (!given?.src) return null;
@@ -7781,6 +7802,11 @@ export class EditorView {
   };
 }
 
+const warnTooLarge = (count: number) =>
+  console.warn(
+    `Foli: ${count} pasted image(s) too large to keep in the document (3 MB each, 10 MB in all) are shown as boxes: give the view an \`upload\` to store them.`,
+  );
+
 /** Copied cells as text, as spreadsheets read it: a tab between cells, a line per row. */
 function cellsText(table: ModelNode): string {
   const rows: string[] = [];
@@ -7796,7 +7822,8 @@ function cellsText(table: ModelNode): string {
 
 /**
  * Pastes whole blocks at the caret (after deleting the selection): before or after the caret's
- * paragraph, else between its two halves (an empty one is replaced as a slice first).
+ * paragraph, else between its two halves (an empty one is replaced as a slice first). A cell ends
+ * with a paragraph: one follows a table put last in it.
  */
 function insertBlocks(tr: Transaction, doc: ModelNode): void {
   const $pos = tr.selection.$from;
@@ -7810,6 +7837,10 @@ function insertBlocks(tr: Transaction, doc: ModelNode): void {
     tr.split($pos.pos);
     at = $pos.pos + 1;
   }
+  const $at = tr.doc.resolve(at);
+  const { paragraph } = doc.type.schema.nodes;
+  const ends = $at.parent.type.name === "tableCell" && $at.index() === $at.parent.childCount;
+  if (ends && paragraph && doc.lastChild?.type !== paragraph) tr.insert(at, paragraph.create());
   tr.insert(at, doc.content);
   tr.setSelection(Selection.near(tr.doc.resolve(at + doc.content.size), -1));
 }

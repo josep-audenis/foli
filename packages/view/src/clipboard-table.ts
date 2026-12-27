@@ -16,8 +16,10 @@ export interface BlockNode {
 
 /** Word's limit; a wider table is read as its cells' paragraphs. */
 const MAX_COLUMNS = 63;
-/** Past these a table is read as its cells' paragraphs too: laying it out would freeze the page. */
+/** Past these, as written, a table is read as its cells' paragraphs too: laying it out would freeze the page. */
 const MAX_CELLS = 5000;
+/** What `inlineSheet` writes at most, in characters: 5000 cells of a spreadsheet take a tenth. */
+const MAX_INLINED = 10_000_000;
 /** A page wider than Word's widest (22 inches) is not one. */
 const MAX_TWIPS = 31_680;
 /** Word's narrowest column when dragged: 0.1 inch. */
@@ -44,7 +46,7 @@ const UNITS: Readonly<Record<string, number>> = {
 
 /** A CSS length or an HTML dimension (`120`, `50%`, `1.5in`) in twips, or in fiftieths of a percent. @internal */
 export function lengthOf(value: string | null | undefined): Measured | null {
-  const match = /^\s*(\d{0,9}(?:\.\d{1,9})?)([a-z]{0,3}|%)\s*$/i.exec(value ?? "");
+  const match = /^(\d{0,9}(?:\.\d{1,9})?)([a-z]{0,3}|%)$/i.exec((value ?? "").trim());
   if (!match) return null;
   const number = Number(match[1]);
   const unit = (match[2] as string).toLowerCase();
@@ -63,7 +65,7 @@ const widthOf = (element: Element) =>
 /**
  * Writes the rules spreadsheets give their cells by class (`<style>`: `.xl65 {…}`, `td {…}`) in
  * the elements' own styles, before what those say. Only such selectors: a page's own sheet is not
- * read.
+ * read. Past `MAX_INLINED` the elements left keep only their own.
  * @internal
  */
 export function inlineSheet(parsed: Document): void {
@@ -79,12 +81,15 @@ export function inlineSheet(parsed: Document): void {
     }
   }
   if (!rules.size) return;
+  let left = MAX_INLINED;
   for (const element of parsed.body.querySelectorAll("[class], td, tr")) {
     const given = [element.localName, ...[...element.classList].map((name) => `.${name}`)].flatMap(
       (name) => rules.get(name) ?? [],
     );
-    if (given.length)
-      element.setAttribute("style", given.join("") + (element.getAttribute("style") ?? ""));
+    if (!given.length) continue;
+    left -= given.reduce((sum, rule) => sum + rule.length, 0);
+    if (left < 0) return;
+    element.setAttribute("style", given.join("") + (element.getAttribute("style") ?? ""));
   }
 }
 
@@ -194,13 +199,19 @@ function rowsOf(table: Element, hidden: (element: Element) => boolean): Element[
 }
 
 /**
- * Places the cells as the HTML table model does: spans clamped to the table, a cell put after
- * the ones that reach down into its row, never over one.
+ * Places the cells as the HTML table model does: spans clamped to their section (`<tbody>`…), a
+ * cell put after the ones that reach down into its row, never over one. Null past the limits.
  */
 function place(rows: readonly Element[], hidden: (element: Element) => boolean): Placed[] | null {
   const cells: Placed[] = [];
+  let covered = 0;
   // The first row each column is free in.
   const free: number[] = [];
+  // Past each row, the end of its section.
+  const ends: number[] = [];
+  for (let r = rows.length - 1; r >= 0; r--)
+    ends[r] =
+      rows[r + 1]?.parentElement === rows[r]?.parentElement ? (ends[r + 1] as number) : r + 1;
   for (const [r, row] of rows.entries()) {
     let column = 0;
     for (const element of row.children) {
@@ -209,17 +220,38 @@ function place(rows: readonly Element[], hidden: (element: Element) => boolean):
       const wanted = Math.min(Math.max((element as HTMLTableCellElement).colSpan || 1, 1), 1000);
       let span = 1;
       while (span < wanted && (free[column + span] ?? 0) <= r) span++;
-      // `rowspan=0`: to the end.
+      // `rowspan=0`: to the section's end.
       const down = Number.parseInt(element.getAttribute("rowspan") ?? "1", 10);
-      const rest = rows.length - r;
+      const rest = (ends[r] as number) - r;
       const count = down === 0 ? rest : Math.min(Math.max(down || 1, 1), rest);
-      if (cells.length >= MAX_CELLS || column + span > 10_000) return null;
+      covered += count;
+      if (covered > MAX_CELLS || column + span > 10_000) return null;
       cells.push({ element, row: r, column, span, rows: count });
       for (let c = column; c < column + span; c++) free[c] = r + count;
       column += span;
     }
   }
   return cells;
+}
+
+/** `placed` without the rows no cell starts in, which show nothing: `rows` of them stay. */
+function withoutEmptyRows(placed: readonly Placed[]): { cells: Placed[]; rows: Element[] } {
+  const kept = [...new Set(placed.map((cell) => cell.row))].sort((a, b) => a - b);
+  // How many rows stay before each row.
+  const before: number[] = [];
+  let next = 0;
+  const end = placed.reduce((most, cell) => Math.max(most, cell.row + cell.rows), 0);
+  for (let r = 0; r <= end; r++) {
+    before[r] = next;
+    if (kept[next] === r) next++;
+  }
+  const rows: Element[] = [];
+  const cells = placed.map((cell) => {
+    const row = before[cell.row] as number;
+    rows[row] = cell.element.parentElement as Element;
+    return { ...cell, row, rows: (before[cell.row + cell.rows] as number) - row };
+  });
+  return { cells, rows };
 }
 
 /** How wide a cell's text is on one line, roughly, in twips: 5.5 pt a letter, twice for East Asian ones. */
@@ -327,6 +359,21 @@ function isWrapper(cells: readonly Placed[], table: Element): boolean {
   );
 }
 
+/** The cells of the table written: those that are there, and empty ones before a row's last. */
+function writtenCells(
+  cells: readonly (Placed & { at: number; over: number })[],
+  rows: number,
+): number {
+  const filled = Array.from({ length: rows }, () => ({ cells: 0, columns: 0, end: 0 }));
+  for (const { row, rows: down, at, over } of cells)
+    for (const reached of filled.slice(row, row + down)) {
+      reached.cells++;
+      reached.columns += over;
+      reached.end = Math.max(reached.end, at + over);
+    }
+  return filled.reduce((sum, row) => sum + row.cells + row.end - row.columns, 0);
+}
+
 /**
  * `table` as a table of the document in `text` twips, its cells' blocks read by `content`; null
  * for one to read as its cells' paragraphs: with no cells, more columns than Word's 63 or too
@@ -339,12 +386,9 @@ export function readTable(
   hidden: (element: Element) => boolean,
   content: (cell: Element, context: CellContext) => BlockNode[],
 ): BlockNode | null {
-  // Rows with no cells are not drawn.
-  const rows = rowsOf(table, hidden).filter((row) =>
-    [...row.children].some((c) => (c.localName === "td" || c.localName === "th") && !hidden(c)),
-  );
-  const placed = place(rows, hidden);
-  if (!placed?.length || isWrapper(placed, table)) return null;
+  const all = place(rowsOf(table, hidden), hidden);
+  if (!all?.length || isWrapper(all, table)) return null;
+  const { cells: placed, rows } = withoutEmptyRows(all);
   // Only where a cell starts is there a column: `colspan=100` over three columns spans three.
   const starts = [...new Set(placed.map((cell) => cell.column))].sort((a, b) => a - b);
   if (starts.length > MAX_COLUMNS) return null;
@@ -356,6 +400,7 @@ export function readTable(
       over++;
     return { ...cell, at, over };
   });
+  if (writtenCells(cells, rows.length) > MAX_CELLS) return null;
   const { grid, widths } = columnsOf(table, cells, starts, text, hidden);
 
   const ruled = Number.parseInt(table.getAttribute("border") ?? "0", 10) > 0;

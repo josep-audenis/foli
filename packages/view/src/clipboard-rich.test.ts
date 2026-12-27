@@ -1,6 +1,18 @@
 // @vitest-environment jsdom
 /** Tables (48.1) and pictures (48.2) in pasted HTML. */
-import { createEditor, type NodeJSON, parseDocument, setTrackChanges, undo } from "@folijs/core";
+import {
+  collab,
+  createEditor,
+  type EditorOptions,
+  type FoliDocument,
+  type NodeJSON,
+  parseDocument,
+  receiveTransaction,
+  Step,
+  sendableSteps,
+  setTrackChanges,
+  undo,
+} from "@folijs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mailChromium from "../fixtures/clipboard/mail-page-chromium-capture.html?raw";
 import mailFirefox from "../fixtures/clipboard/mail-page-firefox-capture.html?raw";
@@ -10,18 +22,25 @@ import webFirefox from "../fixtures/clipboard/web-page-firefox-capture.html?raw"
 import wordHtml from "../fixtures/clipboard/word-capture.html?raw";
 import wordRtf from "../fixtures/clipboard/word-capture-picture.rtf?raw";
 import { dataType, pictureSize, rtfPictures } from "./clipboard-pictures.js";
-import { lengthOf } from "./clipboard-table.js";
+import { inlineSheet, lengthOf } from "./clipboard-table.js";
 import { EditorView, type EditorViewOptions } from "./view.js";
 
 let view: EditorView | undefined;
+const views: EditorView[] = [];
 afterEach(() => {
-  view?.destroy();
-  view?.host.remove();
+  for (const made of views.splice(0)) {
+    made.destroy();
+    made.host.remove();
+  }
   view = undefined;
 });
 
 /** An editor of one paragraph (`text`), Letter pages with 1 inch margins: 9360 twips of text. */
-function mount(content: NodeJSON[] = [{ type: "paragraph" }], options: EditorViewOptions = {}) {
+function mount(
+  content: NodeJSON[] = [{ type: "paragraph" }],
+  options: EditorViewOptions = {},
+  more: Partial<EditorOptions> = {},
+) {
   const host = document.createElement("div");
   document.body.append(host);
   const editor = createEditor({
@@ -38,15 +57,18 @@ function mount(content: NodeJSON[] = [{ type: "paragraph" }], options: EditorVie
       content: { type: "doc", content },
     }),
     author: "Ada",
+    ...more,
   });
-  view = new EditorView(host, editor, options);
-  view.focus();
-  const paste = (html: string, types: Record<string, string> = {}) =>
-    (view as EditorView).paste({
+  const made = new EditorView(host, editor, options);
+  view = made;
+  views.push(made);
+  made.focus();
+  const paste = (html: string, types: Record<string, string> = {}, into = made) =>
+    into.paste({
       getData: (type) => (type === "text/html" ? html : (types[type] ?? "")),
     });
   const blocks = () => editor.getDocument().content.content as NodeJSON[];
-  return { editor, paste, blocks };
+  return { editor, view: made, paste, blocks };
 }
 
 const textOf = (node: NodeJSON): string => node.text ?? (node.content ?? []).map(textOf).join("");
@@ -56,6 +78,24 @@ const texts = (table: NodeJSON | undefined) =>
 const cell = (table: NodeJSON | undefined, row: number, column: number) =>
   table?.content?.[row]?.content?.[column] as NodeJSON;
 const table = (blocks: NodeJSON[]) => blocks.find((block) => block.type === "table") as NodeJSON;
+
+/** jsdom loads no images: every one loads, at 40 by 20. Returns what undoes it. */
+function loadImages(): () => void {
+  vi.stubGlobal("Image", undefined);
+  const src = vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+    this: HTMLImageElement,
+    value: string,
+  ) {
+    this.setAttribute("src", value);
+    Object.defineProperty(this, "naturalWidth", { value: 40, configurable: true });
+    Object.defineProperty(this, "naturalHeight", { value: 20, configurable: true });
+    queueMicrotask(() => this.onload?.(new Event("load")));
+  });
+  return () => {
+    src.mockRestore();
+    vi.unstubAllGlobals();
+  };
+}
 
 const PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP4DwABAQEAG7buVgAAAABJRU5ErkJggg==";
@@ -232,6 +272,97 @@ describe("tables in pasted HTML", () => {
     expect(tables[1]?.content?.[1]?.attrs).toEqual({ gridAfter: 1 });
   });
 
+  it("are placed as a browser does: empty rows counted, spans ended with their section", () => {
+    const read = (html: string) => {
+      const { paste, blocks } = mount();
+      paste(html);
+      return table(blocks());
+    };
+    const empty = read(
+      "<table border=1><tr><td rowspan=2>A<td rowspan=2>B</tr><tr></tr><tr><td>C<td>D</tr></table>",
+    );
+    expect(empty.attrs?.grid).toHaveLength(2);
+    expect(texts(empty)).toEqual([
+      ["A", "B"],
+      ["C", "D"],
+    ]);
+    for (const down of ["5", "0"]) {
+      const sections = read(
+        `<table border=1><thead><tr><th rowspan=${down}>H<th>I</tr></thead><tbody><tr><td rowspan=${down}>A<td>B</tr><tr><td>C</tr></tbody><tfoot><tr><td>D<td>E</tr></tfoot></table>`,
+      );
+      expect(sections.attrs?.grid).toHaveLength(2);
+      expect(texts(sections)).toEqual([
+        ["H", "I"],
+        ["A", "B"],
+        ["", "C"],
+        ["D", "E"],
+      ]);
+      expect(cell(sections, 0, 0).attrs?.vMerge).toBeUndefined();
+      expect(cell(sections, 2, 0).attrs?.vMerge).toBe("continue");
+    }
+  });
+
+  it("are their cells' text past 5000 cells written, however few the HTML has", () => {
+    const rows = "<tr><td>x</tr>".repeat(2000);
+    const tall = "<td rowspan=65000>a".repeat(62);
+    // Covered by the first row's cells; and left empty between the first column and the last.
+    for (const first of [tall, `${"<td>a".repeat(62)}<td rowspan=65000>b`]) {
+      const { paste, blocks } = mount();
+      const started = performance.now();
+      paste(`<table border=1><tr>${first}</tr>${rows}</table>`);
+      expect(performance.now() - started).toBeLessThan(4000);
+      expect(blocks().some((b) => b.type === "table")).toBe(false);
+      expect(blocks().length).toBeGreaterThan(2000);
+    }
+  });
+
+  it("go in after, between and before a cell's text, with what is around them", () => {
+    const grid = "<tr><td>NEW1</td><td>NEW2</td></tr>";
+    const paragraph = (value: string): NodeJSON => ({
+      type: "paragraph",
+      content: [{ type: "text", text: value }],
+    });
+    for (const [html, before] of [
+      [`<p>pre</p><table border=1>${grid}</table>`, "pre"],
+      [`<table border=1><caption>Cap</caption>${grid}</table>`, "Cap"],
+    ] as const)
+      for (const tracked of [false, true])
+        for (const [offset, around] of [
+          [0, ["", "text"]],
+          [2, ["te", "xt"]],
+          [4, ["text", ""]],
+        ] as const) {
+          const { editor, paste, blocks } = mount([
+            {
+              type: "table",
+              attrs: { grid: [9000] },
+              content: [
+                {
+                  type: "tableRow",
+                  content: [{ type: "tableCell", content: [paragraph("text")] }],
+                },
+              ],
+            },
+            { type: "paragraph" },
+          ]);
+          if (tracked) editor.run(setTrackChanges(true));
+          // Past the table, its row, its cell and the paragraph's start.
+          editor.select(4 + offset);
+          const at = `${before}, ${offset}, ${tracked}`;
+          expect(paste(html), at).toBe(true);
+          const content = cell(table(blocks()), 0, 0).content ?? [];
+          expect(texts(content.find((b) => b.type === "table")), at).toEqual([["NEW1", "NEW2"]]);
+          expect(content.map(textOf).join("|"), at).toBe(
+            [around[0], before, "NEW1NEW2", around[1]].filter((t, i) => t || i === 3).join("|"),
+          );
+          expect(content.at(-1)?.type, at).toBe("paragraph");
+          const pasted = editor.getDocument();
+          editor.run(undo);
+          expect(textOf(cell(table(blocks()), 0, 0)), at).toBe("text");
+          expect(() => parseDocument(pasted), at).not.toThrow();
+        }
+  });
+
   it("fill a table's cells when pasted in one, and are one undo step", () => {
     const { editor, paste, blocks } = mount();
     paste("<table border=1><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>");
@@ -306,17 +437,7 @@ describe("pictures in pasted HTML", () => {
   });
 
   it("ask the app for a web image and swap its box, outside the undo steps", async () => {
-    // jsdom loads no images: every one loads, at 40 by 20.
-    vi.stubGlobal("Image", undefined);
-    const src = vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
-      this: HTMLImageElement,
-      value: string,
-    ) {
-      this.setAttribute("src", value);
-      Object.defineProperty(this, "naturalWidth", { value: 40, configurable: true });
-      Object.defineProperty(this, "naturalHeight", { value: 20, configurable: true });
-      queueMicrotask(() => this.onload?.(new Event("load")));
-    });
+    const restore = loadImages();
     try {
       const webImage = vi.fn(async (url: string) =>
         url.endsWith("no.png") ? null : { src: `${url}?stored`, alt: "From the app" },
@@ -354,8 +475,151 @@ describe("pictures in pasted HTML", () => {
       editor.run(redo);
       expect(urls()).toEqual(stored);
     } finally {
-      src.mockRestore();
-      vi.unstubAllGlobals();
+      restore();
+    }
+  });
+
+  /** An answer of the app's given when the test says so, by URL. */
+  const pending = () => {
+    const answers = new Map<string, (src: string | null) => void>();
+    const webImage = vi.fn(
+      (url: string) => new Promise<string | null>((resolve) => answers.set(url, resolve)),
+    );
+    return { webImage, answer: (url: string, src: string | null) => answers.get(url)?.(src) };
+  };
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 80));
+  const img = (name: string) =>
+    `<p>x<img src="https://example.com/${name}" width=20 height=10></p>`;
+  /** What each picture of a document shows: its URL, else its data. */
+  const shown = (doc: FoliDocument, blocks = doc.content.content as NodeJSON[]) =>
+    pictures(blocks).map((p) => {
+      const resource = doc.resources?.[String(p.attrs?.resource)];
+      return resource?.url ?? resource?.data;
+    });
+
+  it("stay each editor's own when two paste at once", () => {
+    const other = PNG.replace("G7buVg", "G7buWg");
+    const make = (clientID: number) =>
+      mount(
+        [{ type: "paragraph" }, { type: "paragraph" }],
+        {},
+        { plugins: [collab({ clientID })] },
+      );
+    const [a, b] = [make(1), make(2)];
+    a.paste(`<p>a<img src="${PNG}" width=20 height=10></p>`);
+    b.editor.select(3);
+    b.paste(`<p>b<img src="${other}" width=20 height=10></p>`);
+    const send = (from: typeof a, to: typeof a, id: number) => {
+      const steps = (sendableSteps(from.editor.state)?.steps ?? []).map((step) =>
+        Step.fromJSON(to.editor.state.schema, step.toJSON()),
+      );
+      const ids = steps.map(() => id);
+      // Confirmed to the one that sent them, applied by the other under its own.
+      from.editor.dispatch(receiveTransaction(from.editor.state, steps, ids));
+      to.editor.dispatch(receiveTransaction(to.editor.state, steps, ids));
+    };
+    send(a, b, 1);
+    send(b, a, 2);
+    for (const { editor } of [a, b]) expect(shown(editor.getDocument())).toEqual([PNG, other]);
+  });
+
+  it("take no other paste's image: undone and pasted again, or in another document", async () => {
+    const restore = loadImages();
+    try {
+      const { webImage, answer } = pending();
+      const { editor, paste } = mount(undefined, { webImage });
+      paste(img("one.png"));
+      editor.run(undo);
+      paste(img("two.png"));
+      const [box] = shown(editor.getDocument());
+      answer("https://example.com/one.png", "https://app.test/one");
+      await settled();
+      expect(shown(editor.getDocument())).toEqual([box]);
+      expect(JSON.stringify(editor.getDocument())).not.toContain("app.test/one");
+      answer("https://example.com/two.png", "https://app.test/two");
+      await vi.waitFor(() => expect(shown(editor.getDocument())).toEqual(["https://app.test/two"]));
+
+      // Another document with a box of its own, opened while an image is on its way.
+      const elsewhere = mount();
+      elsewhere.paste(img("three.png"));
+      const open = elsewhere.editor.getDocument();
+      const swap = mount(undefined, { webImage });
+      swap.paste(img("four.png"));
+      swap.editor.setDocument(open);
+      answer("https://example.com/four.png", "https://app.test/four");
+      await settled();
+      expect(swap.editor.getDocument()).toEqual(open);
+    } finally {
+      restore();
+    }
+  });
+
+  it("get their image in a header closed meanwhile, and in the body while a header is open", async () => {
+    const restore = loadImages();
+    try {
+      const { webImage, answer } = pending();
+      const { editor, view, paste } = mount(undefined, { webImage });
+      paste(img("body.png"));
+      expect(view.openStory("header", 0, true)).toBe(true);
+      answer("https://example.com/body.png", "https://app.test/body");
+      await vi.waitFor(() =>
+        expect(shown(editor.getDocument())).toEqual(["https://app.test/body"]),
+      );
+      const story = (view as unknown as { mount: { view: EditorView } }).mount.view;
+      expect(paste(img("header.png"), {}, story)).toBe(true);
+      view.closeStory();
+      answer("https://example.com/header.png", "https://app.test/header");
+      await vi.waitFor(() => {
+        const doc = editor.getDocument();
+        const [header] = Object.values(doc.stories ?? {});
+        expect(shown(doc, header?.content.content)).toEqual(["https://app.test/header"]);
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it("ask the app once for an image shown many times, and keep it once", async () => {
+    const restore = loadImages();
+    try {
+      // Not the pixel a box is where there is no canvas.
+      const image = PNG.replace("G7buVg", "G7buWg");
+      const webImage = vi.fn(async (_url: string) => image);
+      const { editor, paste } = mount(undefined, { webImage });
+      paste(img("same.png").repeat(3) + img("other.png"));
+      expect(webImage).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(shown(editor.getDocument())).toEqual(Array(4).fill(image)));
+      const keys = pictures(editor.getDocument().content.content as NodeJSON[]).map((p) =>
+        String(p.attrs?.resource),
+      );
+      expect(new Set(keys.slice(0, 3)).size).toBe(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it("are kept in the document when `upload` fails, as far as it takes them", async () => {
+    const restore = loadImages();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const upload = vi.fn(async () => {
+        throw new Error("offline");
+      });
+      const { editor, paste } = mount(undefined, { upload });
+      // Not the pixel a box is where there is no canvas.
+      const image = PNG.replace("G7buVg", "G7buWg");
+      const large = `data:image/png;base64,${"A".repeat(4_100_000)}`;
+      paste(
+        `<p>x<img src="${image}" width=20 height=10><img src="${large}" width=20 height=10></p>`,
+      );
+      const [, box] = shown(editor.getDocument());
+      await vi.waitFor(() => expect(shown(editor.getDocument())[0]).toBe(image));
+      await settled();
+      expect(shown(editor.getDocument())).toEqual([image, box]);
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      restore();
     }
   });
 
@@ -388,6 +652,36 @@ describe("pictures in pasted HTML", () => {
     expect(JSON.stringify(editor.getDocument()).length).toBeLessThan(20_000);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("1 pasted image"));
     warn.mockRestore();
+  });
+});
+
+describe("hostile clipboard content is read in time in proportion to its size", () => {
+  const within = (limit: number, run: () => void) => {
+    const started = performance.now();
+    run();
+    expect(performance.now() - started).toBeLessThan(limit);
+  };
+
+  it("many rules for one selector, and many cells they are for", () => {
+    const html = `<style>${"td{color:red}".repeat(12_000)}</style><table>${"<tr><td>x".repeat(12_000)}</table>`;
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    within(3000, () => inlineSheet(parsed));
+    const cells = [...parsed.querySelectorAll("td")];
+    const written = cells.reduce((sum, c) => sum + (c.getAttribute("style")?.length ?? 0), 0);
+    expect(written).toBeLessThan(11_000_000);
+  });
+
+  it("many RTF pictures without an image", () => {
+    within(2000, () =>
+      expect(rtfPictures(`{\\rtf1 ${"{\\*\\shppict}".repeat(100_000)}}`)).toEqual([]),
+    );
+  });
+
+  it("a length of many spaces", () => {
+    within(500, () =>
+      expect(lengthOf(`${" ".repeat(200_000)}x${" ".repeat(200_000)}y`)).toBe(null),
+    );
+    expect(lengthOf("  120px  ")).toEqual({ value: 1800, type: "dxa" });
   });
 });
 
