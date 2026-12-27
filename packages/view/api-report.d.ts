@@ -173,8 +173,8 @@ export interface EditorViewOptions {
      * Where pasted and dropped image files go (ADR-0006's upload hook): the URL the app stores the
      * file at (or a `data:` URL, opting in), and the alt text if it has asked for it. Without it,
      * image files are not pasted or dropped. A picture inserted without alt text is marked, as an
-     * imported one is. The images pasted HTML holds (`data:`) go here too; without it they are kept
-     * in the document, up to 3 MB each and 10 MB in all.
+     * imported one is. The images pasted HTML holds (`data:`) go here too; without it, or when it
+     * fails, they are kept in the document, up to 3 MB each and 10 MB in all.
      */
     upload?: ((file: File) => Promise<string | {
         src: string;
@@ -185,7 +185,7 @@ export interface EditorViewOptions {
      * An image pasted HTML names by a web address (`http:`, `https:`): the URL to show it from (one
      * the app stored it at, a `data:` URL, or `url` itself, which the document then links to and
      * every reader fetches), or null for none. The view never fetches such an address on its own:
-     * without this, or for null, the picture is a box with its alt text.
+     * without this, or for null, the picture is a box with its alt text. Asked once a paste for each.
      */
     webImage?: ((url: string) => Promise<string | {
         src: string;
@@ -1185,7 +1185,8 @@ export declare class EditorView {
     /**
      * Gives the pictures of a paste their images as they come, each in the place of its box
      * whatever happened to the document meanwhile: not an undo step (undoing the paste takes the
-     * picture, redoing it brings it with its image). One that fails stays a box (reported).
+     * picture, redoing it brings it with its image). One that fails stays a box (reported). Given to
+     * the editor, not through this view: a header's is closed by then, or one is open in the body's.
      *
      * shortcut: the box's image stays among the document's resources, a kilobyte or two (undo
      * takes back the entry the paste added only as it was); one whose paste is undone when its
