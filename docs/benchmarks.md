@@ -544,6 +544,20 @@ With the count as it was before (one run, Chromium, the same words on 89 pages) 
 45.7 ms and a key's handler 50 ms, against 0.15 and 29 ms. The rest of the handler is the document's
 own: the change read back as JSON (`onChange`, as in the other benchmarks), the layout and React.
 
+## A style changed (50.7)
+
+"a style changed" in the bench suite: a document of 100 sections (1,414 blocks) in the development
+build, Chromium, 2026-12-27; the time from the command to the pages laid out again.
+
+| Changed   | Blocks drawn again |     Time |
+| --------- | -----------------: | -------: |
+| Heading 2 |                100 |  34.3 ms |
+| Normal    |      1,414 (every) | 187.5 ms |
+
+Before, the change of a style alone drew nothing until the next edit, and that edit drew every
+block. Normal is what all the rest is based on: there nothing is gained. Not measured in Firefox and
+WebKit, and not in the tracked baseline.
+
 ## Bundle size (Phase 6.4)
 
 **Run:** `pnpm size` (after `pnpm build`; part of `pnpm check`; source: `scripts/size.mjs`).

@@ -123,6 +123,11 @@ An option whose values say it all (an enum of a kind named in the description) g
 description. With 43.5 and 43.7 merged: 24,431, and 29,158 with `--code` (25,667 with
 `--untracked`), about 1,150 past the trim point, for 43.9 to weigh.
 
+Phase 50 adds `edit_style`, one tool for a style made, changed, renamed or deleted, its formatting
+the objects `format_text` and `format_paragraph` already describe, and only where untracked edits
+are allowed; elsewhere the words grow by `list_styles`' `details` and `format_text`'s `style`: about
+25,700, and 29,900 with `--code`.
+
 `run`'s summary of `doc` grows with each method (23.3's eight added about 800 characters): the
 later tasks keep their method lines short. With `--code` the 15,000 aim was passed in 23.4, and without it in 23.6: it
 is raised to about 22,000 for the phase. At its end: 18 tools and 16,960 characters with schemas; 19 and 21,258 with `--code`; 19 and 17,976 with `--review`; 20 and 22,488 with both, the instructions 1,631 (the four areas still to come cost about 1,500 each),

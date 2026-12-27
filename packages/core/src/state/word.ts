@@ -439,13 +439,13 @@ export function isBasedOnItself(styles: readonly StyleJSON[], style: StyleJSON):
   return at === style.id;
 }
 
-/** Whether a style of `styles` other than `id` is named `name`, whatever its case. */
+/** Whether a style of `styles` other than `id` is named `name`, whatever its case. @internal */
 export function styleNameTaken(styles: readonly StyleJSON[], name: string, id?: string): boolean {
   const lower = name.toLowerCase();
   return styles.some((s) => s.id !== id && s.name?.toLowerCase() === lower);
 }
 
-/** `style`'s name when no other has it, else the name it had (`own`), or a number after it. */
+/** `style`'s name when no other has it, else the name it had (`own`), or a number after it. @internal */
 export function freeStyleName(
   styles: readonly StyleJSON[],
   { id, name }: StyleJSON,

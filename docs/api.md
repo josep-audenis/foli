@@ -25,7 +25,7 @@ Peer dependencies: `react` and `react-dom` 18.2+ or 19, and `@folijs/core` and `
 exactly its own version (since 1.0.0). Stylesheet: `@folijs/react/styles.css`
 ([styling.md](styling.md)). Stable with the components: their props and handles
 (`FoliEditorProps`, `FoliEditorHandle`, `FoliChange`, `FoliCanvasProps`, `FoliCanvasHandle`,
-`FoliCommentsProps`, `FoliNavigationProps`, `FoliToolbarProps`), the toolbar's items
+`FoliCommentsProps`, `FoliNavigationProps`, `FoliStylesProps`, `FoliToolbarProps`), the toolbar's items
 (`ToolbarItem`, `ToolbarButton`, `ToolbarMenu`, `ToolbarAction`, `ToolbarSelect`, `ToolbarOption`,
 `ToolbarColorMenu`, `ToolbarColor`, `ToolbarDialog`, `ToolbarDialogName`, `ToolbarDialogProps`, `ToolbarCustom`,
 `ToolbarCustomProps`, `ToolbarItemName`, `toolbarItems`,
@@ -326,6 +326,23 @@ no changing bookmarks), `messages` (by the English text, `navigationMessages`).
 **The keys are taken only while the focus is in the document or in these panels.** Elsewhere on the
 page Ctrl+F is the browser's, and so it is everywhere when no `FoliNavigation` is mounted. The
 toolbar's Navigate menu opens the same panels.
+
+### `<FoliStyles>`
+
+Word's Styles pane and what is applied where the selection is (Phase 50), a column beside the pages
+(`FoliEditor` includes it; alone, render it next to the view of the same editor). It renders nothing
+until one of the two is shown. Props: `editor` (default: the nearest provider's), `readOnly` (nothing
+shows), `dialogs` (default `true`: a toolbar on the editor opens New Style and Modify Style; `false`
+leaves them out), `messages` (the toolbar's), `onClickCommand` (after a press applied something).
+
+- **Styles** (`.foli-styles-list`): Ctrl+Alt+Shift+S, the small button of Home's Styles group, or
+  `toggleStylesPane`. Recommended styles, those in use or all, each in its own look or not, the
+  selection's marked `aria-current`; a press applies one (a linked one to the text, with part of a
+  paragraph selected). Its menu, also the gallery's right click: update it to match the selection,
+  Modify, in the gallery or not, delete. Up, Down, Home and End move, Right goes to a style's menu
+  button, Escape closes the pane.
+- **Applied formatting** (`.foli-styles-applied`): Shift+F1 or `toggleFormattingPane`. The paragraph's
+  style and its own formatting, the text's style and its own, each with a Clear button of its own.
 
 ### `<FoliToolbar>`
 
@@ -676,8 +693,8 @@ import { FoliEditor, wordRibbonTabs } from "@folijs/react";
 ```
 
 - Styles gallery (1.11): Home's Styles group is `toolbarItems.styleGallery`, Word's gallery: a
-  `listbox` of the paragraph styles, each drawn in its own font, size (9 to 16 pt), color,
-  weight and slant, Word's Quick Styles first; Up, Down, Home and End move, Enter or a click
+  `listbox` of the document's Quick Styles, paragraphs' and text's, each drawn in its own font, size
+  (9 to 16 pt), color, weight and slant; a right click or Shift+F10 opens a style's menu; Up, Down, Home and End move, Enter or a click
   applies, Alt+Down or the arrow at its end shows them all (Escape folds it). The style box
   (`toolbarItems.style`) stays for the one-row toolbar. Home's Font and Paragraph groups are in
   two rows, as Word's: `wrapBefore` on a `ToolbarGroup` (an item's key) starts the second row.
@@ -1174,6 +1191,26 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   the document has, or `Heading1`–`Heading9`, `ListParagraph`). `setBlockType("heading",
   { level })` uses the document's "heading N" style, `setBlockType("paragraph")` the default
   style.
+- Styles themselves (Phase 50, ADR-0026), each command one undo step, none a tracked change (as in
+  Word), refused in comment-only: `documentStyles(state)` lists the paragraph and character styles, Word's
+  own that the document lacks included, as `StyleInfo` (`id`, `name`, `type`, `linked`, `basedOn`,
+  `next`, `builtIn`, `isDefault`, `quick`, `priority`, `hidden`, `inDocument`); `usedStyles(state)`
+  the ids that text names, stories included; `styleDefinition(state, id)` what one says itself
+  (`StyleDefinition`: `name`, `basedOn`, `next`, `quick`, `paragraph`, `run`).
+  `createStyle({ type: "paragraph" | "character" | "linked", name, … }, { apply? })`,
+  `changeStyle(id, change, { from? })` (with `from`, the definition a dialog opened with, only what
+  differs is written; a new `name` renames, the id stays), `deleteStyle(id)`.
+  `styleProblem(state, id | null, change)` says why one of these would do nothing: `name-missing`,
+  `name-invalid`, `name-taken`, `built-in`, `loop`, `wrong-base`, `unknown`, or null.
+  From the selection: `styleFromSelection(state, type)` (what `createStyle` takes) and
+  `updateStyleToSelection(id?)`. Applying: `applyStyle(id)` as Word does by the style's type and the
+  selection, `setCharacterStyle(id | null)`, `characterStyleAt(state)`. What is applied:
+  `formattingAt(state)` (`{ paragraph: { style, direct }, text: { style, direct } }`) and
+  `clearFormattingOf("paragraphStyle" | "paragraph" | "characterStyle" | "text")`.
+  `openStyleDialog(id)` and `openDialog("style")` ask the toolbar for Modify Style and New Style
+  (`requestedStyle(tr)` reads which); `toggleStylesPane`, `stylesPaneShown(state)`,
+  `toggleFormattingPane` and `formattingPaneShown(state)` are the panes'. `@folijs/view`'s
+  `paragraphPreview(state, text)` draws `text` as the first paragraph of `state` looks.
 - Counting: `countWords(state, { from?, to?, selection?, notes? })` is Word's Word Count without what only
   the pages know: `{ words, characters, charactersWithSpaces, paragraphs }` of the body (a range
   of it, the selection's ranges, or with its footnotes and endnotes, separators left out);

@@ -308,6 +308,10 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   `name`, `values` and `x`, and `title` (untracked, one undo step); `@folijs/docx` writes them
   into the chart part and its workbook. A chart read before Phase 45 has no `data`: read-only
   until its `.docx` is imported again.
+- **A style in the gallery** (v19, ADR-0026): a style's `quick` says whether Word's Styles gallery
+  shows it, only where someone changed that: otherwise the file's `w:qFormat` (in `ext`) or, for one
+  of Word's own that no file gave, Word's list says. Text may name a style that is not there (one that
+  was deleted): it shows in the default style, and no later style takes that id.
 - **Links:** `href` keeps the target as the file has it (`file:` and network paths included):
   whether a link may be opened is decided where it is opened (`isSafeHref`, at rendering), so
   real documents load and keep their links.
@@ -612,7 +616,8 @@ Migrations never drop content. A published version never changes in place.
 | 15      | next minor  | v15 → v16: only the version changes (a chart or SmartArt kept opaque stays so until its `.docx` is imported again)    |
 | 16      | next minor  | v16 → v17: what `ext` kept is adopted (`w:suppressAutoHyphens`, `w:position`; the settings stay in the package)       |
 | 17      | next minor  | v17 → v18: only the version changes (a chart read before stays read-only until its `.docx` is imported again)         |
-| 18      | next minor  | — (the current version: a chart's data edited, ADR-0025)                                                              |
+| 18      | next minor  | v18 → v19: only the version changes (v19 only adds a style's `quick`)                                                 |
+| 19      | next minor  | — (the current version: styles edited, ADR-0026)                                                                      |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
 picture is rotated or cropped, so 1.0 to 1.3 keep reading what 1.4 saves without those; one that
@@ -632,7 +637,7 @@ theme tint or shade 13, from Phase 37 the document's properties (`properties`) 1
 38 a language or do-not-check mark 15, from Phase 40 a chart or SmartArt (`graphic`) 16, and
 from Phase 42 Don't hyphenate, a run's `position`, a paragraph mark's tracked `move`, a shape's
 `shadow`, `settings.defaultTabStop` or `settings.mirrorMargins` 17, and from Phase 45 a chart's
-`data`, `format`, `categoryValues` or `categoryFormat` 18, each refused in a document that says less.
+`data`, `format`, `categoryValues` or `categoryFormat` 18, and from Phase 50 a style's `quick` 19, each refused in a document that says less.
 A document whose kept XML (an `ext`, a `runExt`) holds what an adoption reads (9: `w:pgBorders`,
 `w:lnNumType`, `w:suppressLineNumbers`; 15: `w:lang`, `w:noProof`; 17: `w:position`,
 `w:suppressAutoHyphens`, `a:outerShdw`) is saved with that schema at least (42.12), so a value

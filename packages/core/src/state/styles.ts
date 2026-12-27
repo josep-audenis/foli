@@ -954,7 +954,6 @@ export function clearFormattingOf(level: FormattingLevel): Command {
 /**
  * The text formatting style `id` shows in a list of styles, one of Word's the document lacks
  * included; null when there is no such style.
- * @internal
  */
 export function styleLook(state: EditorState, id: string): RunFormat | null {
   const context = wordContext(state);

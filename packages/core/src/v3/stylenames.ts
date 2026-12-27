@@ -47,7 +47,6 @@ const OTHERS = new Set(
  * Word's built-in paragraph or character style named `name`, whatever its case: its priority
  * (its place in the gallery and the pane, lowest first) and whether the gallery shows it; null
  * for any other name.
- * @internal
  */
 export function wordStyle(name: string): { priority: number; quick: boolean } | null {
   const lower = name.toLowerCase();
@@ -70,7 +69,6 @@ const flag = (ext: string, name: string): boolean => {
  * How Word lists `style`: whether its gallery shows it, its priority and whether it is hidden. A
  * style read from a file says so in its kept XML (a missing priority is 0), one made here by its
  * name; `quick` (schema 19), once changed here, over both.
- * @internal
  */
 export function styleListing(style: StyleJSON): {
   quick: boolean;

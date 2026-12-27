@@ -129,7 +129,7 @@ export {};
 export { FOLI_MIME, htmlToDoc, textToDoc } from "./clipboard.js";
 export type { Decoration, DecorationAttrs, MarkView, NodeView, NodeViewDOM, PluginView, ViewExtension, } from "./extension.js";
 export { EditorView, type EditorViewOptions, keyName, measureImageFile, textWidthEmu, } from "./view.js";
-export { EMU_PER_PX } from "./word/blocks.js";
+export { EMU_PER_PX, paragraphPreview } from "./word/blocks.js";
 export type { WideTable } from "./word/fit.js";
 export { loadSubstituteFonts, shownFont, substituteFontFaces } from "./word/fonts.js";
 export { type DocumentPages, type RenderDocumentOptions, type ReviewView, renderDocument, WORD_PAGE_CLASS, } from "./word/pages.js";
@@ -712,6 +712,7 @@ export declare class EditorView {
     private applyPrintStyles;
     /** Forgets every measurement: the next flow measures the whole document again. */
     private invalidateLayout;
+    private forgetRegions;
     /** Re-flows the pages once web fonts have loaded: line heights and wrapping change. */
     private onFontsLoaded;
     /** Observes the size of every rendered block element (and only those). */
@@ -1221,11 +1222,23 @@ export declare function measureImageFile(file: File, doc: Document): Promise<{
 export {};
 
 // word/blocks.d.ts
+/**
+ * Schema v3 blocks as DOM, formatted as Word formats them (8.6b): every paragraph's and run's
+ * effective formatting from `Resolver` as inline CSS, list markers, tracked changes, comment
+ * anchors, and content the model keeps opaque shown as text. Read-only: built with
+ * createElement/textContent only (never innerHTML); the page layout is in `pages.ts`.
+ */
+import { type EditorState } from "@folijs/core";
 /** EMU (DrawingML's unit: 914 400 per inch) per CSS px. */
 export declare const EMU_PER_PX: number;
 /** Which version of tracked changes to show. */
 /** How tracked changes show (`@folijs/core`'s, for `renderDocument` too). */
 export type { ReviewView } from "@folijs/core";
+/**
+ * The first paragraph of `state` as the pages draw it, with `text` in it (a style's preview,
+ * 50.4): its style's formatting and its own, on an element of the caller's to place.
+ */
+export declare function paragraphPreview(state: EditorState, text: string): HTMLElement | null;
 
 // word/charts.d.ts
 /**
@@ -1470,6 +1483,9 @@ export {};
  * A story is always drawn from the model here, by the read-only blocks renderer; `PAGE`, `NUMPAGES`
  * and `SECTIONPAGES` are filled in the copy drawn, never in the document.
  */
+export {};
+
+// word/restyle.d.ts
 export {};
 
 // word/shapes.d.ts

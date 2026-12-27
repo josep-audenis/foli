@@ -88,7 +88,7 @@ const storySerial = (tree: object | undefined): number => {
 
 const boxesOf = new WeakMap<ModelNode, string[]>();
 
-/** The stories of the text boxes in a block, in order (read once per node). */
+/** The stories of the text boxes in a block, in order (read once per node). @internal */
 export function textBoxesIn(node: ModelNode): string[] {
   let ids = boxesOf.get(node);
   if (!ids) {

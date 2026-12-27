@@ -87,8 +87,8 @@ command that applies wins.
 | Ctrl+Alt+.                 | Cmd+Option+.             | `Mod-Alt-.`                  | `insertText("…")`: an ellipsis                                                                                   |
 | Ctrl+K                     | Cmd+K                    | `Mod-k`                      | `openLinkEditor` (the app's link dialog: `FoliToolbar` answers it)                                               |
 | Ctrl+/, Ctrl+Num /         | Cmd+/                    | `Mod-/`                      | `openDialog("shortcuts")`: the keyboard shortcuts' help (39.2): Ctrl+/ where / is unshifted, Ctrl+Num / anywhere |
-| Ctrl+Alt+Shift+S | Cmd+Option+Shift+S | `Mod-Alt-Shift-s` | `toggleStylesPane`: Word's Styles pane (50.5), where AltGr+Shift+S types no character |
-| Shift+F1 | Shift+Fn+F1 | `Shift-F1` | `toggleFormattingPane`: what is applied where the selection is (50.6) |
+| Ctrl+Alt+Shift+S           | Cmd+Option+Shift+S       | `Mod-Alt-Shift-s`            | `toggleStylesPane`: Word's Styles pane (50.5), where AltGr+Shift+S types no character                            |
+| Shift+F1                   | Shift+Fn+F1              | `Shift-F1`                   | `toggleFormattingPane`: what is applied where the selection is (50.6)                                            |
 | Ctrl+A                     | Cmd+A                    | `Mod-a`                      | `selectAll`                                                                                                      |
 | Left, Right                | the same                 | `ArrowLeft`, `ArrowRight`    | `arrowAcrossLeaf(±1, "char")`: over a picture or an opaque leaf                                                  |
 | Up, Down                   | the same                 | `ArrowUp`, `ArrowDown`       | `arrowAcrossLeaf(±1, "none")`                                                                                    |

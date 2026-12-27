@@ -28,6 +28,7 @@ export const NAV: Group[] = [
       { md: "docs/components/menus.md" },
       { md: "docs/components/comments.md" },
       { md: "docs/components/navigation.md" },
+      { md: "docs/components/styles.md" },
       { md: "docs/components/ruler-and-status-bar.md" },
       { md: "docs/components/backstage-and-print.md" },
     ],

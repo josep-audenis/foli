@@ -56,7 +56,7 @@ import {
 
 const json = (value: unknown) => JSON.stringify(value ?? null);
 
-/** The paragraphs the selection touches, with their positions. */
+/** The paragraphs the selection touches, with their positions. @internal */
 export function paragraphsIn(state: EditorState): { node: Node; pos: number }[] {
   const found: { node: Node; pos: number }[] = [];
   for (const { from, to } of state.selection.ranges)
@@ -71,6 +71,7 @@ export function paragraphsIn(state: EditorState): { node: Node; pos: number }[] 
 /**
  * Changes the attributes of every selected paragraph (`change` gives the new ones, or null to
  * leave it) in one step. Does not apply when nothing changes.
+ * @internal
  */
 export function updateParagraphs(
   state: EditorState,
@@ -211,7 +212,7 @@ export const OFFERED_STYLES: readonly string[] = [
   "caption",
 ];
 
-/** The built-in style a style id names (`Heading2`: "heading 2"), for a document without it. */
+/** The built-in style a style id names (`Heading2`: "heading 2"), for a document without it. @internal */
 export const builtinName = (id: string): string | null =>
   OFFERED_STYLES.find(
     (name) => name.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replaceAll(" ", "") === id,
@@ -527,7 +528,7 @@ function applyStyle(
 
 // ---------- run properties ----------
 
-/** The inline nodes of the selection a run property applies to (markers have no text to format). */
+/** The inline nodes of the selection a run property applies to (markers have no text to format). @internal */
 export function runsIn(state: EditorState, type: MarkType) {
   const context = wordContext(state);
   const found: { node: Node; pos: number; parent: Node }[] = [];
@@ -558,6 +559,7 @@ function runFormat(
  * Sets a run property on the selected text (at a caret, for the text typed next): `build` gives
  * the mark of `name` for text that has `existing` and shows `inherited` without it, or null
  * for none.
+ * @internal
  */
 export function setRunMark(
   name: string,

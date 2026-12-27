@@ -94,8 +94,10 @@ stale value is refused: `EnvelopeStep.apply` sees only the tree, so the word plu
 transaction (the authority's `invalid`). A client rebasing its own envelope step over another
 person's change of the same entry merges the two property by property, its own change winning
 where both changed one property: the collab plugin does it when it applies its own steps again,
-where the envelope is known (`Step.map` has none). A style that would then be based on itself
-loses its base: `parseDocument` refuses such a document, so nobody could join or open it again. Undo now takes a style or numbering change back
+where the envelope is known (`Step.map` has none). In a style, formatting merges by its kind and tab
+stops by position; one that someone deleted stays deleted; a base that would close a loop is not taken
+([ADR-0026](ADR-0026-styles-edited.md)): `parseDocument` refuses such a document, so nobody could
+join or open it again. Undo now takes a style or numbering change back
 with the edit it came with (it stayed before): a change of behaviour the changeset and
 limitations.md state.
 
@@ -152,9 +154,9 @@ enforce locks against a hostile client checks the steps in `authorize`.)
 
 **History.** Received steps are not undoable. The user's own events are mapped over them (the
 existing rebase, which drops steps that no longer apply one by one). Undo of an event whose
-envelope step's `before` no longer holds, after someone else changed the same entry, drops the
-event whole, as an envelope changed outside history does today (`storedStepsApply`); 22.7 adds
-the story steps' check. Resources, styles and lists are the exception (since 2026-12-27),
+envelope step's `before` no longer holds, after someone else changed the same entry, takes back
+only what the person gave it and is still so (since Phase 50; it dropped the event whole);
+22.7 adds the story steps' check. Resources, styles and lists are the exception (since 2026-12-27),
 because two people's pictures can share an image, and their text a style: undo leaves an image,
 style or list that any tree, or a style or list that stays, still names, with what it needs in
 turn (a style's base and numbering, a list's definition); redo does not mind finding it there;

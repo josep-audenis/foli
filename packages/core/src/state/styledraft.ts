@@ -11,7 +11,6 @@ export const DRAFT_STYLE = "FoliDraftStyle";
  * A small editor to set a style's formatting in, as a dialog and the agent do with the commands
  * the text has: one paragraph (or, for a character style, its text) in an empty style on `from`'s
  * base, `from`'s formatting as its own. It has `state`'s styles, lists, defaults and theme.
- * @internal
  */
 export function styleDraft(
   state: EditorState,
@@ -56,7 +55,7 @@ export function styleDraft(
   return editor;
 }
 
-/** The formatting set in a draft, as a style's own. @internal */
+/** The formatting set in a draft, as a style's own. */
 export function draftLook(draft: Editor): Pick<StyleDefinition, "paragraph" | "run"> {
   const own = formattingAt(draft.state);
   return { paragraph: own?.paragraph.direct ?? {}, run: own?.text.direct ?? [] };
