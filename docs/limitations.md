@@ -701,8 +701,8 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   longer find what they change); it does not run the locked content controls' rules again, which
   depend on the command that made the edit: an app whose clients may be hostile checks locks in
   `authorize`.
-- Two people changing one property of one style at once (its font size, one tab stop): the last
-  confirmed wins; other envelope entries (other styles, other properties) merge.
+- Two people changing one property of one style at once (its font size, line spacing, one border, one
+  tab stop): the last confirmed wins; other envelope entries (other styles, other properties) merge.
 - Two people pasting at once, before either has the other's edit: two bookmarks of one name both
   stay. Styles of one name become one, as when a paste finds the name in use: the definition
   confirmed first stays, for both texts.
@@ -710,6 +710,13 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   document when that content goes too, as a deleted picture's does.
 - A style that others' changes would leave based on itself keeps the base it had, or has none when it
   is new (two documents pasted together where Q is based on P, and P on Q).
+- Two people changing one level of a list at once keep a part of each: a bullet from one can show the
+  other's `%1)`.
+- A style deleted by one while another puts the first text in it comes back.
+- Undo of a style's change goes by the value: a property that someone else has since set to that same
+  value is taken back too.
+- Putting a style in the Styles gallery, or taking it out, writes schema 19: in a session, a client of
+  a release before it stops there (`unknown key quick`). Making, changing and deleting styles does not.
 - A style based on one that someone else deletes at the same moment loses what that one gave it.
 - An image given back for a picture that undo or redo shows again counts for the authority's
   `limits` as a new one does: a client whose user added no image can be refused as `too-large`,
@@ -1186,8 +1193,10 @@ order of the pane and the words of its menu are Foli's reading.
   formatting, style sets and importing styles from another document.
 - Deleting a style asks nothing: one undo gives it back, with its text. Its paragraphs go on naming it
   and show in the default style, in Word too (which drops the name when it saves).
-- A deleted style whose id was one of Word's own (a file may call its own style `Title`): applying
-  Word's of that id later puts those paragraphs in it.
+- Update to match the selection leaves the style's numbering, and its outline level unless the
+  selected paragraphs have one of their own.
+- The applied-formatting pane is about the word a caret is in; between words, about the text typed next.
+  It names formatting for complex-script or East Asian text only as Other formatting.
 - One of Word's own added by Foli says no kerning (`w:kern`), which Foli does not model: Title is the
   one that has it.
 - TOC Heading is not among the styles offered before the document has it.

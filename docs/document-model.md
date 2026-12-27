@@ -309,9 +309,10 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   into the chart part and its workbook. A chart read before Phase 45 has no `data`: read-only
   until its `.docx` is imported again.
 - **A style in the gallery** (v19, ADR-0026): a style's `quick` says whether Word's Styles gallery
-  shows it, only where someone changed that: otherwise the file's `w:qFormat` (in `ext`) or, for one
-  of Word's own that no file gave, Word's list says. Text may name a style that is not there (one that
-  was deleted): it shows in the default style, and no later style takes that id.
+  shows it, only where someone changed that: otherwise the file's `w:qFormat` (in `ext`) says; of
+  those no file gave, Word's own are as Word's list says and the others are in it (but for the character
+  half of a linked style). Text may name a style that is not there (one that was deleted): it shows in
+  the default style, and no later style takes that id, one of Word's added when it is applied included.
 - **Links:** `href` keeps the target as the file has it (`file:` and network paths included):
   whether a link may be opened is decided where it is opened (`isSafeHref`, at rendering), so
   real documents load and keep their links.

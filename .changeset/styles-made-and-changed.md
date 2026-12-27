@@ -16,7 +16,7 @@ Styles made, changed, renamed and deleted (Phase 50, ADR-0026).
 **Core.**
 
 - `documentStyles`, `usedStyles`, `styleDefinition`, `styleProblem`, `createStyle`, `changeStyle`, `deleteStyle`; `styleFromSelection`, `updateStyleToSelection`; `applyStyle`, `setCharacterStyle`, `characterStyleAt`; `formattingAt`, `clearFormattingOf`; the switches `toggleStylesPane` and `toggleFormattingPane`, and `openStyleDialog`.
-- Schema 19: a style's `quick`, written only once someone changes whether the gallery shows it. Other documents keep their version.
+- Schema 19: a style's `quick`, written only once someone changes whether the gallery shows it. Other documents keep their version; a style made here is in the gallery without it, and so is one of your own given in a document's JSON.
 - Two people changing one style at once: each one's changes stay, by kind of formatting and by tab stop. Undo takes back one's own change after others changed the same style (it did nothing). Two people can no longer base two styles on each other.
 
 **View.** A change of the styles alone is drawn at once (the page kept the old look until the next edit), and lays out only the blocks that use the style. `paragraphPreview` draws a sample in a state's formatting.

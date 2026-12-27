@@ -19,6 +19,14 @@
 - Each style has a menu (▾, or a right click): Update to match the selection, Modify, add to the
   Styles gallery or remove from it, Delete. The ribbon's Styles gallery has the same menu.
 - New Style starts from the selection: its style as the base and the formatting it has on top.
+- Update to match the selection takes how the selected text looks. Where the selected paragraphs
+  differ the style keeps what it says, and its numbering stays.
+
+## Applied formatting
+
+Four rows: the paragraph's style and its own formatting, the text's style and its own formatting. At a
+caret the text is the word it is in. Off is formatting a style gives and the text takes away, (several)
+what only some of the selection has. Clear takes one row's off and leaves the others.
 
 Changing a style changes all the text in it, and in the styles based on it. Formatting put on the text
 directly stays. Each change is one undo step, and Track Changes does not record it, as in Word. Word's
@@ -27,7 +35,8 @@ style; undo gives the style back with its text.
 
 ## In your own layout
 
-Put it in the same flex row as the pages, after them. New Style and Modify Style are the toolbar's
+Put it in the same flex row as the pages, after them. The ribbon's Styles pane button and the two
+shortcuts only switch the panes on: without `FoliStyles` nothing shows. New Style and Modify Style are the toolbar's
 dialogs: without a `FoliToolbar` on the editor pass `dialogs={false}`, which leaves the two out.
 
 ```tsx

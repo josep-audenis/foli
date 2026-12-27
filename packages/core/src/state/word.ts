@@ -395,7 +395,7 @@ export const partOf = (key: string): string =>
     ? "line"
     : key === "hanging"
       ? "firstLine"
-      : key.replace(/(?<=.)(Theme|Autospacing)$/, "");
+      : key.replace(/(.)(Theme|Autospacing)$/, "$1");
 /** The marks whose attributes are formatting of their own (a font per script); others are one. */
 const MARKS_OF_PARTS = new Set(["font", "fontSize", "lang"]);
 

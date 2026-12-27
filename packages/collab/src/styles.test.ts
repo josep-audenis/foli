@@ -318,6 +318,20 @@ describe("a style deleted on purpose", () => {
     expect(styleIn(settle(), "P")).toBeUndefined();
   });
 
+  it("comes back when the other puts the first text in it at that moment", () => {
+    for (const deleteFirst of [true, false]) {
+      const { a, b, settle } = session();
+      a.select(1);
+      a.run(setParagraphStyle("Normal"));
+      settle();
+      b.select(12);
+      if (deleteFirst) a.run(deleteStyle("P"));
+      expect(b.run(applyStyle("P"))).toBe(true);
+      if (!deleteFirst) a.run(deleteStyle("P"));
+      expect(styleIn(settle(), "P")).toBeDefined();
+    }
+  });
+
   it("undo gives it back with its text, also after the other's edits, and redo deletes it", () => {
     const { a, b, settle } = session();
     const before = styleIn(settle(), "P");

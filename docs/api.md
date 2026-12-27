@@ -1205,7 +1205,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   From the selection: `styleFromSelection(state, type)` (what `createStyle` takes) and
   `updateStyleToSelection(id?)`. Applying: `applyStyle(id)` as Word does by the style's type and the
   selection, `setCharacterStyle(id | null)`, `characterStyleAt(state)`. What is applied:
-  `formattingAt(state)` (`{ paragraph: { style, direct }, text: { style, direct } }`) and
+  `formattingAt(state)` (`{ paragraph: { style, direct, several }, text: { style, direct, several } }`:
+  `several` names what only some of the selection has; at a caret the text is its word) and
   `clearFormattingOf("paragraphStyle" | "paragraph" | "characterStyle" | "text")`.
   `openStyleDialog(id)` and `openDialog("style")` ask the toolbar for Modify Style and New Style
   (`requestedStyle(tr)` reads which); `toggleStylesPane`, `stylesPaneShown(state)`,

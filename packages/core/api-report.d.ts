@@ -3608,18 +3608,29 @@ export declare function deleteStyle(id: string): Command;
 export declare function characterStyleAt(state: EditorState): string | null;
 /** What is applied where the selection is, and by what (Word's Style Inspector). */
 export interface AppliedFormatting {
-    /** The paragraphs' style (null: several), and the formatting of their own they all have. */
+    /**
+     * The paragraphs' style (null: several), the formatting of their own they all have, and the
+     * names of the properties only some of them have, or have otherwise.
+     */
     paragraph: {
         style: string | null;
         direct: ParagraphPropertiesJSON;
+        several: string[];
     };
-    /** The text's character style (null: none, or several), and the formatting of its own it all has. */
+    /**
+     * The text's character style (null: none, or several), the formatting of its own it all has,
+     * and the names of the marks only some of it has, or has otherwise (`characterStyle` too).
+     */
     text: {
         style: string | null;
         direct: MarkJSON[];
+        several: string[];
     };
 }
-/** What the selection has from its styles and what is its own; null outside a document's text. */
+/**
+ * What the selection has from its styles and what is its own; null outside a document's text. At a
+ * caret the text is the word it is in, and between words the text typed next.
+ */
 export declare function formattingAt(state: EditorState): AppliedFormatting | null;
 /**
  * A new style as the selection looks (Word's New Style): based on its paragraph's style, or for
@@ -3647,7 +3658,8 @@ export type FormattingLevel = "paragraphStyle" | "paragraph" | "characterStyle" 
 /**
  * Takes one of the four things off the selection and leaves the others (Word's Style Inspector):
  * the paragraphs' style (they are then in the default one), the paragraphs' own formatting, the
- * text's character style, the text's own formatting. Applies when there is any.
+ * text's character style, the text's own formatting. At a caret the text is the word it is in,
+ * and between words the text typed next. Applies when there is any.
  */
 export declare function clearFormattingOf(level: FormattingLevel): Command;
 /**
@@ -6120,8 +6132,9 @@ export declare function wordStyle(name: string): {
 } | null;
 /**
  * How Word lists `style`: whether its gallery shows it, its priority and whether it is hidden. A
- * style read from a file says so in its kept XML (a missing priority is 0), one made here by its
- * name; `quick` (schema 19), once changed here, over both.
+ * style read from a file says so in its kept XML (a missing priority is 0); of one without it, Word's
+ * own are as Word says and any other is in the gallery, but for the half of a linked style that is
+ * its text's. `quick` (schema 19), once changed here, goes over all that.
  */
 export declare function styleListing(style: StyleJSON): {
     quick: boolean;
