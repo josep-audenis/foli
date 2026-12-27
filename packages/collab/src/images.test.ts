@@ -1150,7 +1150,7 @@ describe("styles in a session", () => {
     const document = everyone();
     const formatOf = (text: string) => {
       const item = document.content.content?.find((n) => JSON.stringify(n).includes(text));
-      const { id } = item?.attrs?.numbering as { id: number };
+      const id = (item?.attrs?.numbering as { id: number } | undefined)?.id;
       const { abstracts, instances } = document.numbering;
       const of = instances.find((n) => n.id === id)?.abstract;
       return abstracts.find((n) => n.id === of)?.levels[0]?.format;
