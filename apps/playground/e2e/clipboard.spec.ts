@@ -127,7 +127,63 @@ test("pasted HTML never runs scripts or loads images", async ({ page }) => {
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => (window as unknown as { pwned: boolean }).pwned)).toBe(false);
   expect(requests.filter((url) => url.includes("should-not-load"))).toEqual([]);
-  await expect(editor(page).locator("img, script")).toHaveCount(0);
+  await expect(editor(page).locator("script")).toHaveCount(0);
+  // The picture is a box of Foli's own (48.2), not the page's image.
+  await expect(editor(page).locator("img")).toHaveCount(1);
+  await expect(editor(page).locator("img")).toHaveAttribute("src", /^data:image\/png/);
+});
+
+test("a table and a picture copied from a web page arrive as a table and a picture", async ({
+  page,
+}) => {
+  await openEmpty(page);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  // A 40 by 20 PNG, its size not in the HTML; and a WebP, which Word does not open.
+  const [png, webp] = await page.evaluate(() =>
+    ["image/png", "image/webp"].map((type) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 40;
+      canvas.height = 20;
+      canvas.getContext("2d")?.fillRect(0, 0, 40, 20);
+      return canvas.toDataURL(type);
+    }),
+  );
+  await paste(page, {
+    "text/html": `<h2>Prices</h2><table style="width:1400px"><thead><tr><th>Item</th><th>Price</th></tr></thead>
+      <tbody><tr><td rowspan="2" style="background-color:rgb(217, 234, 211);border:1px solid #38761d">Coffee</td><td align="right">2.50</td></tr>
+      <tr><td align="right">3.10</td></tr></tbody></table>
+      <p>Map: <img src="${png}" alt="The map"><img src="${webp}" alt="A photo" width="60" height="30"></p>`,
+    "text/plain": "Prices",
+  });
+  const table = editor(page).locator("table");
+  await expect(table).toHaveCount(1);
+  await expect(table.locator("tr")).toHaveCount(3);
+  const coffee = table.locator("td", { hasText: "Coffee" });
+  await expect(coffee).toHaveCSS("background-color", "rgb(217, 234, 211)");
+  await expect(coffee).toHaveAttribute("rowspan", "2");
+  // Within the page's text, though the HTML asks for 1400 px.
+  const fits = () =>
+    table.evaluate((element) => {
+      const text = element.closest(".foli-page > *")?.parentElement?.querySelector("h2, p");
+      return (
+        element.getBoundingClientRect().right <=
+        (text as HTMLElement).getBoundingClientRect().right + 2
+      );
+    });
+  await expect.poll(fits).toBe(true);
+  // At its own size once it is known, and as a PNG.
+  await expect(page.getByRole("img", { name: "The map" })).toHaveCSS("width", "40px");
+  await expect(page.getByRole("img", { name: "The map" })).toHaveCSS("height", "20px");
+  await expect(page.getByRole("img", { name: "A photo" })).toHaveAttribute(
+    "src",
+    /^data:image\/png/,
+  );
+  await page.keyboard.press(`${MOD}+z`);
+  await expect.poll(() => texts(page)).toEqual([""]);
+  await page.keyboard.press(`${MOD}+Shift+z`);
+  await expect(page.getByRole("img", { name: "The map" })).toHaveCSS("width", "40px");
+  expect(errors).toEqual([]);
 });
 
 test("pasting Google Docs lists keeps nesting, numbering, links, colors, rules and alignment", async ({

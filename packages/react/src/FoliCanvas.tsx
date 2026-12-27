@@ -22,6 +22,11 @@ export interface FoliCanvasProps {
    */
   upload?: EditorViewOptions["upload"] | undefined;
   /**
+   * What an image pasted HTML names by a web address is shown from (`EditorViewOptions.webImage`);
+   * without it such a picture is a box with its alt text: the address is not fetched.
+   */
+  webImage?: EditorViewOptions["webImage"] | undefined;
+  /**
    * The URL to show a picture's image from (`packageImages` for a .docx package's images). A new
    * function draws every picture again: keep it the same between renders (`useMemo`,
    * `useCallback`) and give a new one only with new images.
@@ -65,6 +70,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     label: givenLabel,
     className,
     upload = null,
+    webImage = null,
     resource = null,
     zoom = 1,
     onZoomChange,
@@ -105,6 +111,12 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     (file) => latestUpload.current?.(file) ?? Promise.reject(new Error("No upload")),
   ).current;
   const uploadOption = upload ? stableUpload : null;
+  const latestWebImage = useRef(webImage);
+  latestWebImage.current = webImage;
+  const stableWebImage = useRef<NonNullable<FoliCanvasProps["webImage"]>>(
+    async (url) => latestWebImage.current?.(url) ?? null,
+  ).current;
+  const webImageOption = webImage ? stableWebImage : null;
   const resourceOption = resource;
 
   // The options at the moment the view is made: its first render already uses them (no web
@@ -113,6 +125,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     editable: !readOnly,
     placeholder,
     upload: uploadOption,
+    webImage: webImageOption,
     resource: resourceOption,
     zoom,
     onZoom: wheel.current,
@@ -144,11 +157,22 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
       editable: !readOnly,
       placeholder,
       upload: uploadOption,
+      webImage: webImageOption,
       resource: resourceOption,
       zoom,
       onZoom: wheel.current,
     });
-  }, [editor, layout, readOnly, placeholder, uploadOption, resourceOption, zoom, wheel.current]);
+  }, [
+    editor,
+    layout,
+    readOnly,
+    placeholder,
+    uploadOption,
+    webImageOption,
+    resourceOption,
+    zoom,
+    wheel.current,
+  ]);
 
   return (
     <div

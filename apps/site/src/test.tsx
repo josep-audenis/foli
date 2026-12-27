@@ -28,6 +28,7 @@ import {
   type StoredVersion,
   versionsOf,
 } from "./store.js";
+import { webImage } from "./webImage.js";
 import "./site.css";
 import "./test.css";
 
@@ -652,6 +653,7 @@ function Try() {
               onSaveRequest={save}
               author="You"
               resource={resource}
+              webImage={webImage}
               className="try-canvas"
               toolbar={wordRibbonTabs}
               toolbarProps={{

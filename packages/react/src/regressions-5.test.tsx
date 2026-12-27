@@ -25,18 +25,26 @@ const doc = (): FoliDocument => ({
 });
 
 describe("21.9", () => {
-  it("FoliCanvas keeps one upload for an inline upload function", () => {
+  it("FoliCanvas keeps one upload and one webImage for inline functions", async () => {
     const editor = createEditor({ document: doc() });
     const given: unknown[] = [];
     const setOptions = vi.spyOn(EditorView.prototype, "setOptions");
     try {
       const view = (n: number) => (
-        <FoliCanvas editor={editor} upload={async () => `data:image/png;base64,${n}`} />
+        <FoliCanvas
+          editor={editor}
+          upload={async () => `data:image/png;base64,${n}`}
+          webImage={async (url) => `${url}?${n}`}
+        />
       );
       const { rerender } = render(view(1));
       rerender(view(2));
       rerender(view(3));
       for (const call of setOptions.mock.calls) given.push(call[0].upload);
+      const images = setOptions.mock.calls.map((call) => call[0].webImage);
+      expect(new Set(images).size).toBe(1);
+      // The latest one is asked.
+      expect(await images[0]?.("https://a.test/")).toBe("https://a.test/?3");
     } finally {
       setOptions.mockRestore();
     }

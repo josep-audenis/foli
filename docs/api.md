@@ -69,6 +69,7 @@ migrated (`parseDocument`), and what it reports is v5.
 | `placeholder`     | `string`                                                                                                 | `""`          | Shown while the document is empty.                                                                                                                                                                           |
 | `label`           | `string`                                                                                                 | `"Document"`  | Accessible name of the editable area.                                                                                                                                                                        |
 | `upload`          | `(file) => Promise<…>`                                                                                   | —             | Where pasted, dropped and inserted image files go (the view's `upload`); the toolbar's Picture too.                                                                                                          |
+| `webImage`        | `(url) => Promise<…>`                                                                                    | —             | What an image pasted HTML names by a web address is shown from (the view's `webImage`); without it, a box with its alt text: the address is never fetched.                                                   |
 | `resource`        | `(key, resource) => string \| null \| undefined`                                                         | —             | The URL to show a picture's image from (`packageImages` for a .docx package); `null` shows the broken picture.                                                                                               |
 | `zoom`            | `number`                                                                                                 | `1`           | How large the pages are drawn (1.11): 0.1 to 5, Word's 10% to 500%; CSS `zoom`, the layout is not flowed again.                                                                                              |
 | `onZoomChange`    | `(zoom) => void`                                                                                         | —             | Ctrl+wheel (Cmd+wheel) over the document asks for the next zoom, 10% a notch; without it the wheel is the browser's.                                                                                         |
@@ -92,8 +93,8 @@ a document of any version too).
 ### `<FoliCanvas>`
 
 The pages alone, for your own layout. Props: `editor` (default: the nearest
-`FoliEditorProvider`'s), `readOnly`, `placeholder`, `label`, `className`, `upload`, `resource`,
-`zoom`, `onZoomChange`, as above (`upload` and `resource` are the view's options, in place from its first render; give
+`FoliEditorProvider`'s), `readOnly`, `placeholder`, `label`, `className`, `upload`, `webImage`,
+`resource`, `zoom`, `onZoomChange`, as above (`upload`, `webImage` and `resource` are the view's options, in place from its first render; give
 `resource` a stable function: a new one draws every picture again), `layout` (Word's view,
 37.4: `"print"` the pages, `"web"` Web Layout, `"read"` Read Mode; default the editor's
 `viewLayout`, which `setViewLayout` and the View tab set; another layout makes another view on
@@ -1306,7 +1307,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   validates pasted v3 content and definitions (none: the document's own, but unsafe links are
   dropped) and returns
   `{ doc, envelope }`, the content fitted to the document and its envelope with what it added;
-  `fitPastedV2(state, content)` does the same for schema v2 content (pasted HTML). Apply the
+  `fitPastedV2(state, content, images?)` does the same for schema v2 content (pasted HTML, its
+  tables and pictures in the document's own form, `images.resources` the pictures'). Apply the
   envelope with `withEnvelope(tr, envelope)` and its comments with
   `setComments(tr, current.comments, envelope.comments)` (`withEnvelope` makes an `EnvelopeStep`
   for each entry that differs, which undo takes back, and ignores comments: they change only
@@ -1847,7 +1849,7 @@ list or date picker, Space or a click changes a check box, Left and Right stop a
 const view = new EditorView(host, editor, { editable: true, placeholder: "" });
 ```
 
-`EditorViewOptions`: `editable`, `placeholder`, `resource`, `upload`, `paged`, `noteMark`.
+`EditorViewOptions`: `editable`, `placeholder`, `resource`, `upload`, `webImage`, `paged`, `noteMark`.
 
 - Makes `host` a `contenteditable` textbox (`role="textbox"`, `aria-multiline`) and renders the
   editor's state into it as `section.foli-page` elements sized from their section's page setup.
@@ -1860,7 +1862,7 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   uses; paste fits Foli JSON, HTML and text to the document (`fitPaste`, `fitPastedV2`: its own
   styles by name, others added, lists of another document as lists of their own, comments
   copied, bookmarks whose names it has left out).
-- `view.setOptions({ editable?, placeholder?, resource?, upload?, zoom?, onZoom? })`: changes the
+- `view.setOptions({ editable?, placeholder?, resource?, upload?, webImage?, zoom?, onZoom? })`: changes the
   given options. `zoom` (1.11; 0.1 to 5, default 1) draws the pages larger or smaller with CSS
   `zoom` on the view's element (positions, the selection, pointer gestures, comments and
   formatting marks follow; nothing is flowed again; printed at 100%; gone with `destroy`);
@@ -1893,7 +1895,13 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   where the selection is now through it (that place mapped through changes made during the
   upload), at their natural size no wider than the page's text, and resolves to how many it
   inserted (never rejects: a failed upload is skipped, reported on the console); a picture
-  inserted without alt text is marked.
+  inserted without alt text is marked. The images pasted HTML holds (`data:`) go through it too;
+  without it they are kept in the document, up to 3 MB each and 10 MB in all.
+  `webImage(url)`: an image pasted HTML names by a web address: resolves to the URL to show it from
+  (one the app stored it at, a `data:` URL, or `url` itself: the document then links to it, every
+  reader fetches it, and `.docx` export too), to `{ src, alt?, decorative? }`, or to null for none.
+  Without it, or for null or a failure, the picture is a box with its alt text; the view never
+  fetches the address itself.
   `resource(key, resource)`: the URL to show a picture's image from (`key` in the document's
   `resources`); undefined for a key: the resource's own image `data:` URL or web/`blob:` URL,
   else a box of the picture's size with its alt text; `null` (or "") for a key: that box. A web
@@ -1963,7 +1971,8 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   host.
 - Clipboard: copy writes Foli JSON (`FOLI_MIME`), HTML and plain text; paste prefers Foli JSON,
   then HTML (`htmlToDoc`, read as schema v2 `DocJSON`, never `innerHTML`: lists at any depth,
-  Word and Google Docs lists, rules, safe links, colors, alignment; fitted with `fitPastedV2`),
+  Word and Google Docs lists, rules, safe links, colors, alignment; the paste itself also reads
+  tables and pictures, which v2 has no node for; fitted with `fitPastedV2`),
   then text (`textToDoc`: one paragraph per line, fitted with `fitPaste`). Content with an
   opaque block at either end goes in as whole blocks at the caret (or replaces an empty
   paragraph). A copy holding custom nodes or marks also carries its Foli JSON in the HTML (a
