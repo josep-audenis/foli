@@ -102,6 +102,8 @@ export interface FittedPaste {
   envelope: WordEnvelope;
   /** The stories of the notes and text boxes `doc` now names, to add with it. */
   notes?: { id: string; story: Story }[];
+  /** The key each of the copy's resources has in the envelope. */
+  resourceKeys?: ReadonlyMap<string, string>;
 }
 
 type Json = Record<string, unknown>;
@@ -220,26 +222,40 @@ export function copiedDefinitions(
 }
 
 /**
- * Pasted HTML, read as schema v2 content (`htmlToDoc`, validated), fitted to the v3 document in
+ * Pasted HTML, read as schema v2 content (`htmlToDoc`), with tables and pictures in the
+ * document's own form (48.1; `images`: the pictures' resources), fitted to the v3 document in
  * `state` like `fitPaste`: structured by `migrateToV3`, with Word's built-in heading, List
  * Paragraph and Hyperlink styles where the document lacks them, and the list levels the list
- * buttons make (the document's definition where it has one). Each list is a new one.
+ * buttons make (the document's definition where it has one). Each list is a new one. The result
+ * is validated as any content; what the reader cannot have written throws.
  */
 export function fitPastedV2(
   state: EditorState,
-  content: Node,
-): { doc: Node; envelope: WordEnvelope } {
+  content: Node | NodeJSON,
+  images: {
+    resources?: Record<string, ResourceJSON>;
+    /** The ones that get a key of their own though the document has the same image. */
+    apart?: ReadonlySet<string>;
+  } = {},
+): FittedPaste {
+  const given = "toJSON" in content ? (content as Node).toJSON() : content;
   const migrated = migrateToV5(
     migrateToV4(
       migrateToV3({
         schemaVersion: 2,
         settings: DEFAULT_SETTINGS,
-        content: content.toJSON() as DocJSON,
+        content: given as DocJSON,
       }),
     ),
   );
+  const tables = hasTable(given);
   const definitions: WordDefinitions = {
-    styles: migrated.styles.map((style) => {
+    ...(images.resources ? { resources: images.resources } : {}),
+    styles: [
+      ...migrated.styles,
+      // What Word's tables sit on (their cells' margins).
+      ...(tables ? [builtinStyle({ envelope: migrated }, "Normal Table") as StyleJSON] : []),
+    ].map((style) => {
       // Based on the paste's Normal, which is the target's by name.
       const builtin = style.name ? builtinStyle({ envelope: migrated }, style.name) : null;
       return builtin ? { ...builtin, id: style.id } : style;
@@ -255,12 +271,13 @@ export function fitPastedV2(
     },
     comments: [],
   };
-  const fitted = fit(state, definitions, migrated.content, false);
+  const fitted = fit(state, definitions, migrated.content, false, false, images.apart);
   // Bold, italic, underline and strike the paragraph's style already gives (HTML writes a
   // heading's bold on its text) are not the text's own, so a style change still applies.
   const resolver = new Resolver(fitted.envelope);
   const json = fitted.doc.toJSON();
-  for (const block of json.content ?? []) {
+  visit(json.content ?? [], (block) => {
+    if (block.type !== "paragraph") return;
     const { run } = resolver.paragraph(block.attrs ?? {});
     const given: Record<string, boolean> = {
       bold: run.bold,
@@ -273,9 +290,12 @@ export function fitPastedV2(
       if (marks?.length) child.marks = marks;
       else delete child.marks;
     }
-  }
-  return { doc: parseContent(json, { schema: state.schema }), envelope: fitted.envelope };
+  });
+  return { ...fitted, doc: parseContent(json, { fragment: true, schema: state.schema }) };
 }
+
+const hasTable = (node: NodeJSON): boolean =>
+  node.type === "table" || (node.content?.some(hasTable) ?? false);
 
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const PARAGRAPH_IDS = ["w14:paraId", "w14:textId"];
@@ -383,6 +403,8 @@ function fit(
   same: boolean,
   /** Copied from a story: its charts and SmartArt name that story's parts. */
   fromStory = false,
+  /** Resources given a key of their own, whatever the document has. */
+  apart: ReadonlySet<string> = new Set(),
 ): FittedPaste {
   const target = (wordContext(state) as WordContext).envelope;
   let styles = target.styles;
@@ -582,7 +604,9 @@ function fit(
         ...(web === undefined ? {} : { url: web }),
         ...(rest.data === undefined && size !== undefined ? { size } : {}),
       };
-      const existing = Object.entries(resources ?? {}).find(([, r]) => equal(r, resource))?.[0];
+      const existing = apart.has(key)
+        ? undefined
+        : Object.entries(resources ?? {}).find(([, r]) => equal(r, resource))?.[0];
       next = existing ?? freeKey(key);
       if (!existing) resources = { ...resources, [next]: resource };
     }
@@ -767,5 +791,6 @@ function fit(
         }
       : target,
     ...(notes.length ? { notes } : {}),
+    ...(resourceKeys.size ? { resourceKeys } : {}),
   };
 }

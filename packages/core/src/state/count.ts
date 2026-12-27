@@ -24,49 +24,76 @@ export interface CountOptions {
   notes?: boolean | undefined;
 }
 
-/** The whole body's count, by document: a selection moving does not count it again. */
-const counted = new WeakMap<Node, WordCount>();
+/**
+ * The count of a paragraph, or of all that a node holds, by node: an edit makes new nodes of its
+ * paragraph and what holds it only, so the rest is not read again (48.5).
+ */
+const counted = new WeakMap<Node, Readonly<WordCount>>();
+
+const none = (): WordCount => ({
+  words: 0,
+  characters: 0,
+  charactersWithSpaces: 0,
+  paragraphs: 0,
+});
+function add(count: WordCount, more: Readonly<WordCount>): void {
+  count.words += more.words;
+  count.characters += more.characters;
+  count.charactersWithSpaces += more.charactersWithSpaces;
+  count.paragraphs += more.paragraphs;
+}
+function countText(count: WordCount, text: string): void {
+  if (!text.trim()) return;
+  count.paragraphs++;
+  count.words += text.split(/\s+/u).filter(Boolean).length;
+  count.characters += [...text.replace(/\s+/gu, "")].length;
+  count.charactersWithSpaces += [...text.replace(/[\r\n]/gu, "")].length;
+}
+const deleted = (marks: readonly { type: { name: string } | string }[] | undefined) =>
+  marks?.some((m) => (typeof m.type === "string" ? m.type : m.type.name) === "deletion") ?? false;
+/** What a leaf that is not text adds: a line break splits words, a tab is a character. */
+const leaf = (type: string) => (type === "hardBreak" ? "\n" : type === "tab" ? "\t" : "");
+
+/** The count of `node`'s content between `from` and `to`, positions in it; kept when it is all. */
+function countIn(node: Node, from: number, to: number): Readonly<WordCount> {
+  const whole = from <= 0 && to >= node.content.size;
+  const known = whole ? counted.get(node) : undefined;
+  if (known) return known;
+  const count = none();
+  let text = "";
+  node.forEach((child, start) => {
+    if (start + child.nodeSize <= from || start >= to) return;
+    if (!node.isTextblock) add(count, countIn(child, from - start - 1, to - start - 1));
+    else if (!child.isText) text += leaf(child.type.name);
+    else if (!deleted(child.marks))
+      text += (child.text ?? "").slice(Math.max(0, from - start), to - start);
+  });
+  countText(count, text);
+  if (whole) counted.set(node, Object.freeze(count));
+  return count;
+}
 
 /**
  * Counts the document's words, characters and paragraphs as Word's Word Count does: the body (or
  * a range of it, or the selection), its notes on request; text of tracked deletions is not
  * counted, insertions are (Word's count with changes shown). Field codes, bookmarks, comment and
  * control ends are not text; a line break separates words, a tab is a character with spaces.
+ * Each paragraph is counted once and kept until it changes: cheap to call after every change.
  */
 export function countWords(state: EditorState, options: CountOptions = {}): WordCount {
-  const whole =
-    options.from === undefined && options.to === undefined && !options.selection && !options.notes;
-  const known = whole ? counted.get(state.doc) : undefined;
-  if (known) return known;
-  const count: WordCount = { words: 0, characters: 0, charactersWithSpaces: 0, paragraphs: 0 };
-  const paragraph = (text: string) => {
-    if (!text.trim()) return;
-    count.paragraphs++;
-    count.words += text.split(/\s+/u).filter(Boolean).length;
-    count.characters += [...text.replace(/\s+/gu, "")].length;
-    count.charactersWithSpaces += [...text.replace(/[\r\n]/gu, "")].length;
-  };
-  const deleted = (marks: readonly { type: { name: string } | string }[] | undefined) =>
-    marks?.some((m) => (typeof m.type === "string" ? m.type : m.type.name) === "deletion") ?? false;
-  /** What a leaf that is not text adds: a line break splits words, a tab is a character. */
-  const leaf = (type: string) => (type === "hardBreak" ? "\n" : type === "tab" ? "\t" : "");
+  const { doc } = state;
+  if (
+    options.from === undefined &&
+    options.to === undefined &&
+    !options.selection &&
+    !options.notes
+  )
+    return countIn(doc, 0, doc.content.size);
+  const count = none();
   const ranges = options.selection
     ? state.selection.ranges
-    : [{ from: options.from ?? 0, to: options.to ?? state.doc.content.size }];
-  for (const { from, to } of ranges)
-    state.doc.nodesBetween(from, to, (node, pos) => {
-      if (!node.isTextblock) return true;
-      let text = "";
-      node.forEach((child, offset) => {
-        const start = pos + 1 + offset;
-        if (start + child.nodeSize <= from || start >= to) return;
-        if (!child.isText) text += leaf(child.type.name);
-        else if (!deleted(child.marks))
-          text += (child.text ?? "").slice(Math.max(0, from - start), to - start);
-      });
-      paragraph(text);
-      return false;
-    });
+    : [{ from: options.from ?? 0, to: options.to ?? doc.content.size }];
+  for (const { from, to } of ranges) add(count, countIn(doc, from, to));
   if (options.notes) {
     const stories = wordContext(state)?.envelope.stories ?? {};
     const walk = (node: NodeJSON): string => {
@@ -74,7 +101,7 @@ export function countWords(state: EditorState, options: CountOptions = {}): Word
       if (!node.content) return leaf(node.type);
       const inner = node.content.map(walk).join("");
       if (node.type !== "paragraph") return inner;
-      paragraph(inner);
+      countText(count, inner);
       return "";
     };
     // The body's boxes, not one deleted as a tracked change (a header's counts with the header,
@@ -93,6 +120,5 @@ export function countWords(state: EditorState, options: CountOptions = {}): Word
       )
         walk(story.content);
   }
-  if (whole) counted.set(state.doc, Object.freeze(count));
   return count;
 }

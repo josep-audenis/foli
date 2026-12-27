@@ -110,6 +110,11 @@ export function metricsOf(record) {
       record[field],
     ]);
   }
+  // Typing with the ribbon and the status bar shown (48.5).
+  if (record.bench === "editor")
+    return ["typeHandlerP50", "typePaintP95"]
+      .filter((field) => record.browser !== "webkit" || !field.includes("Paint"))
+      .map((field) => [record.browser, `${field} whole editor`, record[field]]);
   if (record.bench === "find")
     return FIND_QUERIES.map((query) => [record.browser, `find "${query}"`, record.times[query]]);
   if (record.bench === "metrics")
@@ -375,7 +380,7 @@ async function main() {
       "--config",
       "playwright.bench.config.ts",
       "--grep",
-      " (100|200)-section document$|50-section document, 3 others editing$|find on a hundred pages",
+      " (100|200)-section document$|50-section document, 3 others editing$|in the whole editor$|find on a hundred pages",
       "--repeat-each",
       String(options.runs),
       ...browsers.map((engine) => `--project=${engine}`),

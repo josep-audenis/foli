@@ -38,13 +38,14 @@ export {
   withEnvelope,
   wordContext,
 } from "./state/index.js";
-// How far a body's tables are from fitting their text (47.3), for the agent's read.
-export { type TableOverflow, wideTables } from "./state/sections.js";
+// How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
+// the text at a place, which pasted tables and pictures fit in (48.1).
+export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 // A cell around a position (36.5: the Border Painter finds the cell it paints).
 export { cellDepth } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
 export { galleryStyle, tinted } from "./state/tablestyles.js";
-export { withTrackState } from "./state/track.js";
+export { untracked, withTrackState } from "./state/track.js";
 // …and their linear form's brackets, which the view's writer of it reads.
 export { CLOSE, OPEN } from "./state/unicodemath.js";
 export type { EnvelopeKey, Story } from "./state/word.js";

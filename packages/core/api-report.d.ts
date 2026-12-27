@@ -171,10 +171,10 @@ export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 export { equationText } from "./state/find.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
 export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, noteKindOf, onBody, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
-export { type TableOverflow, wideTables } from "./state/sections.js";
+export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 export { cellDepth } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
-export { withTrackState } from "./state/track.js";
+export { untracked, withTrackState } from "./state/track.js";
 export { CLOSE, OPEN } from "./state/unicodemath.js";
 export type { EnvelopeKey, Story } from "./state/word.js";
 export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
@@ -1359,6 +1359,7 @@ export interface CountOptions {
  * a range of it, or the selection), its notes on request; text of tracked deletions is not
  * counted, insertions are (Word's count with changes shown). Field codes, bookmarks, comment and
  * control ends are not text; a line break separates words, a tab is a character with spaces.
+ * Each paragraph is counted once and kept until it changes: cheap to call after every change.
  */
 export declare function countWords(state: EditorState, options?: CountOptions): WordCount;
 
@@ -2992,6 +2993,7 @@ export declare const acceptChangeAndNext: Command;
 export declare const rejectChangeAndNext: Command;
 
 // state/sections.d.ts
+import type { Node } from "../model/index.js";
 import type { PageBordersJSON, ResourceJSON, SectionJSON, WatermarkJSON } from "../v3/document.js";
 import type { Command, EditorState } from "./state.js";
 export interface SectionColumns {
@@ -3062,6 +3064,8 @@ export declare function documentSections(state: EditorState): {
     setup: SectionJSON;
     pos: number | null;
 }[];
+/** The width of the text `pos` of `doc`'s body is in: its section's (first) column. */
+export declare function textWidthAt(state: EditorState, pos: number, doc?: Node): number;
 /** How a table of the body does not fit its section's text (47.3). Twips. */
 export interface TableOverflow {
     by: number;
@@ -4101,7 +4105,7 @@ export declare function wordContext(state: EditorState): WordContext | null;
  * shortcut: ids inside opaque content (a table's bookmarks and paragraph ids) and tracked-change
  * ids are pasted as they are; Word tolerates repeats of both. Map them when a file shows otherwise.
  */
-import type { Node } from "../model/index.js";
+import type { Node, NodeJSON } from "../model/index.js";
 import { type AbstractNumberingJSON, type CommentJSON, type NumberingInstanceJSON, type ResourceJSON, type StoryJSON, type StyleJSON } from "../v3/document.js";
 import type { Command, EditorState } from "./state.js";
 import { type Story, type WordContext, type WordEnvelope } from "./word.js";
@@ -4142,6 +4146,8 @@ export interface FittedPaste {
         id: string;
         story: Story;
     }[];
+    /** The key each of the copy's resources has in the envelope. */
+    resourceKeys?: ReadonlyMap<string, string>;
 }
 /**
  * The definitions `content` (copied from the document of `context`) references: its paragraphs'
@@ -4153,15 +4159,18 @@ export declare function copiedDefinitions(context: WordContext, content: Node,
 /** Copied from a story (`storyBody`): its charts and SmartArt go nowhere else. */
 story?: boolean): WordDefinitions;
 /**
- * Pasted HTML, read as schema v2 content (`htmlToDoc`, validated), fitted to the v3 document in
+ * Pasted HTML, read as schema v2 content (`htmlToDoc`), with tables and pictures in the
+ * document's own form (48.1; `images`: the pictures' resources), fitted to the v3 document in
  * `state` like `fitPaste`: structured by `migrateToV3`, with Word's built-in heading, List
  * Paragraph and Hyperlink styles where the document lacks them, and the list levels the list
- * buttons make (the document's definition where it has one). Each list is a new one.
+ * buttons make (the document's definition where it has one). Each list is a new one. The result
+ * is validated as any content; what the reader cannot have written throws.
  */
-export declare function fitPastedV2(state: EditorState, content: Node): {
-    doc: Node;
-    envelope: WordEnvelope;
-};
+export declare function fitPastedV2(state: EditorState, content: Node | NodeJSON, images?: {
+    resources?: Record<string, ResourceJSON>;
+    /** The ones that get a key of their own though the document has the same image. */
+    apart?: ReadonlySet<string>;
+}): FittedPaste;
 /**
  * Fits pasted v3 `content` (untrusted) to the document in `state`: `definitions` are the ones
  * the copy carried (`copiedDefinitions`, untrusted), or none for content of this document (plain
@@ -5616,6 +5625,9 @@ import type { FoliDocumentV3 } from "./document.js";
  * - Alignment becomes justification; text color `color`; highlight (any color) `shading`, as
  *   Word records a background color that is not one of its highlight colors. Linked text gets
  *   Word's "Hyperlink" character style (blue, underlined), the look links had.
+ * - A table or a picture, which v2 never had, comes from pasted HTML in the document's own form
+ *   (48.1): kept as it is, a cell's blocks structured as the body's and set as Word sets the
+ *   text of a table (single lines, no space after).
  * - `settings` becomes the section, in twips (rounded to the twip: under 0.02 mm).
  * The styles and numbering definitions the result references are added.
  */

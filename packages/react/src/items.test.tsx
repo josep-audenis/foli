@@ -1108,6 +1108,13 @@ describe("toolbar items", () => {
     act(() => resize?.());
     expect(panel.contains(screen.getByRole("button", { name: "Redo", hidden: true }))).toBe(true);
 
+    // All of them fit: More takes no room, or it would make the page wider (48.6).
+    width = 200;
+    act(() => resize?.());
+    expect((container.querySelector(".foli-toolbar-more") as HTMLElement).style.display).toBe(
+      "none",
+    );
+
     // The default, `"wrap"`: no More, no panel, the toolbar as before.
     rerender(<FoliToolbar editor={editor} items={items} />);
     expect(container.querySelector(".foli-toolbar-more")).toBeNull();

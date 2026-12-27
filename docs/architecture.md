@@ -514,12 +514,12 @@ Known limits:
   `deleteContentBackward` runs as Backspace at a caret, and `readBack` reads an element the
   browser split off a block's last fragment, holding exactly the text the block lost, as the next
   block, replayed as Enter (`replaySplit`).
-- Paste maps HTML to schema v2 (7.8): tables become paragraphs and images are dropped. Word
-  and Google Docs list markup is read best effort. The fixture corpus is hand-written
-  approximations; real Word, Google Docs and LibreOffice captures are part of the open manual
-  checks (ADR-0003).
+- Paste maps HTML to schema v2 (7.8), its tables and pictures to the document's own form (48.1,
+  48.2, below). List markup is read best effort. The fixtures are real copies from Word, a
+  spreadsheet and a web page (48.3), and hand-written approximations of other editors'.
 - Content the schema cannot fit at the selection, neither as a slice nor as whole blocks, is
-  not pasted (no case known: the T3 sweep pastes every fixture at every text position).
+  not pasted, without a message. The T3 sweep pastes every fixture at every text position of a
+  body, and `clipboard-rich.test.ts` text and a table at the start, middle and end of a cell.
 - The placeholder stylesheet is added when a placeholder is first shown, to the host's shadow
   root or the document head; a host moved into a shadow root after that keeps no styles there.
 - The placeholder stylesheet is an inline `<style>`: a Content Security Policy without
@@ -663,7 +663,8 @@ whose comment was not copied becoming a comment of its own, an anchor without it
 out; a bookmark whose name the document uses outside the replaced selection is left out, others
 get new ids; paragraph ids (`w14:paraId`, `w14:textId`) are left for export to make. The definitions are
 validated as a document's envelope first (`parseDocument`): invalid ones fall through to the
-HTML. HTML is read as schema v2 (`htmlToDoc`) and structured by `migrateToV3` (`fitPastedV2`),
+HTML. HTML is read as schema v2 (with tables and pictures in the document's own form, which v2
+lacks: 48.1) and structured by `migrateToV3` (`fitPastedV2`),
 with Word's built-in heading, List Paragraph and Hyperlink styles where the document lacks
 them, the list levels the list buttons make, each list a new one, and without bold, italic,
 underline or strike the paragraph's style already gives (HTML writes a heading's bold on its
@@ -800,7 +801,7 @@ higher), and pictures pasted from another document lose their resources (10.8). 
 Other content over selected cells goes into the anchor cell. Clipboard JSON is validated as
 schema 4 content to paste (`parseContent(…, fragment)`: a table may end it); after a paste a
 paragraph is put after a table that would end the body or touch another (`keepTablesApart`).
-HTML tables from other applications still paste as paragraphs. Known: in Firefox, Shift+Home
+HTML tables from other applications are tables too (48.1, see Clipboard). Known: in Firefox, Shift+Home
 right after typing in a cell does not extend the selection (Shift+arrows do).
 
 Up and Down from a cell's first or last line (or with a cell's content
@@ -1029,9 +1030,13 @@ Word lays it out, read-only and without an editor (`EditorView` edits on the sam
   inline CSS, built with createElement and textContent only. Paragraphs with an outline level
   1-6 are `h1`-`h6`. List markers sit in the hanging indent. Fonts are listed with their
   metric-compatible substitutes (Calibri, Carlito; Cambria, Caladea; Arial, Liberation Sans;
-  Times New Roman, Liberation Serif; Courier New, Liberation Mono; Georgia, Gelasio); Foli
+  Times New Roman, Liberation Serif; Courier New, Liberation Mono; Georgia, Gelasio), and Aptos,
+  which has none, with Roboto (`fonts.ts`, 48.4): `loadSubstituteFonts` loads its faces scaled to
+  Aptos' widths (`size-adjust`, one scale a style) under a family of their own ("Foli Aptos"), so
+  an app's Roboto is not touched. Foli
   ships no font. Word's line spacing is a multiple of the font's own line height, measured in
-  the page (`line-height: normal` of each font) and set per run. Tracked changes show as
+  the page (`line-height: normal` of each font; Aptos' is known, as its stand-in's is another) and
+  set per run. Tracked changes show as
   `ins`/`del` (`markup`: in the author's color, titled "Inserted/Deleted by …, date") or are applied (`simple` and `final`: deletions left out, a paragraph whose mark was
   deleted merged into the next, numbered once; not into a table). Commented text is shaded. Content the model keeps opaque is
   read from its XML with the browser's XML parser (an inert document; text, table structure,
@@ -1150,7 +1155,8 @@ must have loaded, and the container must not be scaled (`transform`, `zoom`).
     selection; text after the selection then ends up in the last pasted block (open-slice
     behaviour). An opaque block at either end has no inside to join, so then the
     blocks go in whole (`insertBlocks`): before or after the caret's paragraph, else between
-    its two halves.
+    its two halves. A table put last in a cell gets an empty paragraph after it (a cell ends with
+    one).
   - A paste starts a new undo step; typing right after it (within the 500 ms grouping window)
     joins that step.
 - **HTML reader** (`htmlToDoc`): the HTML is parsed with `DOMParser` into an inert document and
@@ -1180,6 +1186,27 @@ must have loaded, and the container must not be scaled (`transform`, `zoom`).
   and alignment; fonts, sizes and spacing are not read, and a rule (a paragraph's bottom
   border) does not read back as a rule. Between Foli editors the Foli JSON is read first.
   Fixtures: `packages/view/fixtures/clipboard/`.
+- **Tables in HTML** (48.1, `clipboard-table.ts`): cells are placed as the HTML table model does
+  (spans end with their `thead`, `tbody` or `tfoot`; a column or a row only where some cell starts), then written as Word's grid
+  (`gridSpan`, `vMerge`, `gridAfter`). Each cell's content is read by the same reader on a stack of
+  its own. Widths, shading, borders (Word's `mso-border-alt` first) and alignment come from inline
+  styles and the old attributes; a spreadsheet's cell classes are written into the elements' styles
+  first (`inlineSheet`: only `td`, `tr`, `.xl…`, `.font…` selectors). The table is an autofit one on
+  Normal Table, without a width of its own past the text's, so the page fits it (47.2). Its
+  paragraphs are single-spaced, as Word sets them. A table alone fills cells as Foli's rows do;
+  while tracking its rows are inserted ones. `htmlToDoc` (public, schema v2) still gives a table's
+  cells as paragraphs.
+- **Pictures in HTML** (48.2, `clipboard-pictures.ts`): the content goes in at once, each picture
+  with its `data:` image or a box (a PNG drawn on a canvas, with the alt text). What needs time
+  (the app's `upload` or `webImage`, a PNG made for Word, a size only the image tells) settles
+  after (`settleImages`): one transaction for those that come together, outside the undo history
+  and tracking, that gives the pictures still in the document a new resource and their size. A box is found by its
+  resource's key, random for each picture, so neither another client's paste, a paste undone nor
+  another document has it; the change goes to the editor, not through the view, which for a header
+  or a note may be closed by then (or read-only: the paste was allowed). An image kept from the start
+  that only waited for its size keeps its key. The same address is asked for, and its image kept, once a paste.
+  Nothing on the web is fetched by the view. Word's HTML names `file:` images: `rtfPictures` takes
+  their bytes from the clipboard's RTF, matched by order when the counts agree.
 
 ## Collaboration (Phase 22, ADR-0012)
 
@@ -1505,7 +1532,7 @@ since 1.0.0):
 
 ### Word's look (Phase 29)
 
-- `@folijs/core`: `countWords` (kept by document for the whole body), Word's Font group commands
+- `@folijs/core`: `countWords` (kept by paragraph and by what holds it, so a key counts one paragraph again: 48.5), Word's Font group commands
   (`toggleVerticalAlign`, `stepFontSize`, `clearFormatting`, `changeCase`, `setUnderline`), the
   format painter and formatting marks as built-in plugins' state (`copyFormat`, `pasteFormat`,
   `toggleFormattingMarks`: settings, not changes), and `wordKeymap()` for Word's meaning of keys

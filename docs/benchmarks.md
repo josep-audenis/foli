@@ -28,15 +28,16 @@ run fails, saying how to record one (`pnpm bench --update`).
 
 **Metrics** (milliseconds; engine `node` is Node.js):
 
-| Engine                    | Metric                                                      | Benchmark                                                                                                                                                 |
-| ------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chromium, Firefox, WebKit | `layout`, `reflow` at 100 and 200 sections                  | [Pagination](#pagination-layout-keystrokes-and-re-flow-phase-5), the paragraph document (104 and 208 pages today)                                         |
-| Chromium, Firefox, WebKit | `typeHandlerP50`, `enterHandlerP50` at 100 and 200 sections | the same keystrokes                                                                                                                                       |
-| Chromium, Firefox         | `typePaintP95`, `enterPaintP95` at 100 and 200 sections     | the same keystrokes; not WebKit's (software painting on Windows, 2× apart between runs)                                                                   |
-| Chromium, Firefox, WebKit | `find "th"`, `"the "`, `"the la"`, `"zebra"`                | the [find](#find-on-a-long-document-1111) panel (`apps/playground/bench/find.bench.ts`) on the 1,640-paragraph document, each query typed 5 times, median |
-| Node                      | `findAll "th" x20`, `"the "`, `"the la"`, `"zebra"`         | `findAll` on the same document's editor (built packages), 20 calls per sample, median of 30 samples after 3 warm-up ones                                  |
-| Node                      | `docx import (corpus)`, `docx export (corpus)`              | `importDocx`, and `exportDocx(document, package)`, of the 9 `corpus/word` files: the sum of each file's median of 10 (after 2 warm-up calls)              |
-| Chromium                  | `pdf (corpus)`                                              | `exportPdf` of the 9 imported corpus files through Playwright's Chromium, tracked changes accepted, no added fonts: the sum of each file's median of 3    |
+| Engine                    | Metric                                                       | Benchmark                                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chromium, Firefox, WebKit | `layout`, `reflow` at 100 and 200 sections                   | [Pagination](#pagination-layout-keystrokes-and-re-flow-phase-5), the paragraph document (104 and 208 pages today)                                         |
+| Chromium, Firefox, WebKit | `typeHandlerP50`, `enterHandlerP50` at 100 and 200 sections  | the same keystrokes                                                                                                                                       |
+| Chromium, Firefox         | `typePaintP95`, `enterPaintP95` at 100 and 200 sections      | the same keystrokes; not WebKit's (software painting on Windows, 2× apart between runs)                                                                   |
+| Chromium, Firefox, WebKit | `typeHandlerP50 whole editor`, `typePaintP95` (not WebKit's) | [Typing in the whole editor](#typing-in-the-whole-editor-485): the ribbon and the status bar shown, 61 pages                                              |
+| Chromium, Firefox, WebKit | `find "th"`, `"the "`, `"the la"`, `"zebra"`                 | the [find](#find-on-a-long-document-1111) panel (`apps/playground/bench/find.bench.ts`) on the 1,640-paragraph document, each query typed 5 times, median |
+| Node                      | `findAll "th" x20`, `"the "`, `"the la"`, `"zebra"`          | `findAll` on the same document's editor (built packages), 20 calls per sample, median of 30 samples after 3 warm-up ones                                  |
+| Node                      | `docx import (corpus)`, `docx export (corpus)`               | `importDocx`, and `exportDocx(document, package)`, of the 9 `corpus/word` files: the sum of each file's median of 10 (after 2 warm-up calls)              |
+| Chromium                  | `pdf (corpus)`                                               | `exportPdf` of the 9 imported corpus files through Playwright's Chromium, tracked changes accepted, no added fonts: the sum of each file's median of 3    |
 
 The browser benchmarks run on the Vite dev server (unminified source, React's development build)
 as `pnpm bench:layout` always has, on a port of their own (5177) and never on a server already
@@ -518,6 +519,30 @@ receiving several broadcasts as one transaction (one redraw), drawing remote cha
 key's frame, and not reading the document back on remote changes (an app saves from the
 authority's snapshot, not from each client). 60 remote steps a second is a heavy load: three
 people typing without pause.
+
+## Typing in the whole editor (48.5)
+
+**Run:** part of `pnpm bench`; alone, `pnpm bench:layout -g "whole editor"`
+(`apps/playground/bench/pagination.bench.ts`).
+
+The other keystroke benchmarks mount the plain toolbar without a status bar, so what the ribbon and
+the status bar read at every key did not show: the status bar's word count read the whole document
+again. This one mounts `FoliEditor` with `wordRibbonTabs` and `statusBar` on a document of 67 518
+words in 61 pages, and types 88 characters in its first paragraph. It then times the count alone:
+`countWords` of the document and of a selection of all of it, after each of 200 more characters.
+**It fails when that takes 1 ms a key or more**, whatever the baseline.
+
+2026-12-27, the owner's laptop (above), development build, medians of 3 runs, ms:
+
+| Engine   | word count a key | type handler p50 | type paint p50 | type paint p95 |
+| -------- | ---------------: | ---------------: | -------------: | -------------: |
+| Chromium |             0.14 |             25.7 |             34 |             45 |
+| Firefox  |             0.27 |               32 |             57 |             85 |
+| WebKit   |             0.20 |               37 |            122 |            150 |
+
+With the count as it was before (one run, Chromium, the same words on 89 pages) the two counts took
+45.7 ms and a key's handler 50 ms, against 0.15 and 29 ms. The rest of the handler is the document's
+own: the change read back as JSON (`onChange`, as in the other benchmarks), the layout and React.
 
 ## Bundle size (Phase 6.4)
 

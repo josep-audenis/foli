@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { cloudFaces, loadFonts } from "./fonts.js";
+import { cloudFaces, loadFonts, SUBSTITUTES } from "./fonts.js";
 
 const ROOT = new URL("../../../", import.meta.url);
 const CORPUS = new URL("corpus/word/", ROOT);
@@ -208,7 +208,7 @@ for (const name of names) {
       pages: [pages, reference.pages],
     };
     console.log(
-      `${name}: of ${compared} paragraphs (${expected.length} outside tables), ${agreed} on Word's page, ${sameLine} on its line, ${nearLine} within a line; of ${cellsCompared} cell paragraphs (${wordCells.length} in Word), ${cellsAgreed} on Word's page; ${pages} pages (Word ${reference.pages})${faces.length ? "" : ", without Office cloud fonts"}`,
+      `${name}: of ${compared} paragraphs (${expected.length} outside tables), ${agreed} on Word's page, ${sameLine} on its line, ${nearLine} within a line; of ${cellsCompared} cell paragraphs (${wordCells.length} in Word), ${cellsAgreed} on Word's page; ${pages} pages (Word ${reference.pages})${faces.length ? "" : SUBSTITUTES ? ", with the free fonts" : ", without Office cloud fonts"}`,
     );
     for (const line of disagreements) console.log(`  ${line}`);
     const pdf = PDF_DIR && join(PDF_DIR, name.replace(/\.docx$/, ".pdf"));

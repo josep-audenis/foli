@@ -50,6 +50,7 @@ import {
   watermarkElement,
 } from "./decoration.js";
 import { FIT_ATTR, fitTables, pastText, type WideTable } from "./fit.js";
+import { knownLineRatio } from "./fonts.js";
 import { lineBottoms, type NoteGroup, PageNotes } from "./notes.js";
 import { PageRegions } from "./regions.js";
 import { withOwnIds } from "./shapes.js";
@@ -165,6 +166,8 @@ function createPage(doc: Document, g: Geometry): { page: HTMLElement; body: HTML
  */
 export function measureLineRatio(container: HTMLElement): (family: string) => number {
   return (family) => {
+    const known = knownLineRatio(family);
+    if (known) return known;
     const probe = container.ownerDocument.createElement("div");
     const { style } = probe;
     style.position = "absolute";

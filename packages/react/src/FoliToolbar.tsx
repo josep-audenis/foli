@@ -195,6 +195,7 @@ import {
   type EditorViewOptions,
   EMU_PER_PX,
   measureImageFile,
+  shownFont,
   textWidthEmu,
   unicodeMathToOmml,
 } from "@folijs/view";
@@ -2350,13 +2351,22 @@ const fontOptions = (state: EditorState) => {
   const families = localFontFamilies();
   // Read after every transaction: built again only when its inputs change (hundreds of fonts).
   const last = fontCache;
-  if (last && last.minor === minor && last.major === major && last.families === families)
+  if (
+    last &&
+    last.minor === minor &&
+    last.major === major &&
+    last.families === families &&
+    last.shown === shownFonts
+  )
     return last.options;
   const names = [minor, major, ...FONTS, ...families];
   const options = [...new Set(names.filter((n): n is string => !!n))]
     .sort(collator.compare)
-    .map((name) => ({ value: name, label: name }));
-  fontCache = { minor, major, families, options };
+    .map((name) => {
+      const shown = shownIn(name);
+      return { value: name, label: shown && shown !== name ? `${name} (${shown})` : name };
+    });
+  fontCache = { minor, major, families, shown: shownFonts, options };
   return options;
 };
 const collator = new Intl.Collator();
@@ -2364,8 +2374,35 @@ let fontCache: {
   minor: string | undefined;
   major: string | undefined;
   families: readonly string[];
+  shown: typeof shownFonts;
   options: { value: string; label: string }[];
 } | null = null;
+
+/**
+ * What each font is shown in on this page (`shownFont`), until its fonts change; null until a
+ * toolbar is there (a server renders the names alone, and the first render matches it).
+ */
+let shownFonts: Map<string, string | null> | null = null;
+/** The font `name` is shown in: itself, another, or null for one the browser chooses. */
+function shownIn(name: string): string | null {
+  if (!shownFonts) return name;
+  let shown = shownFonts.get(name);
+  if (shown === undefined) {
+    shown = shownFont(name);
+    shownFonts.set(name, shown);
+  }
+  return shown;
+}
+function subscribeShownFonts(listener: () => void): () => void {
+  shownFonts ??= new Map();
+  const changed = () => {
+    shownFonts = new Map();
+    listener();
+  };
+  const fonts = globalThis.document?.fonts;
+  fonts?.addEventListener?.("loadingdone", changed);
+  return () => fonts?.removeEventListener?.("loadingdone", changed);
+}
 /** Keys that open a box's list (not the arrows that step its value on Windows). */
 const OPEN_KEYS = new Set([" ", "Enter", "F4"]);
 const NO_FONTS: readonly string[] = [];
@@ -4476,6 +4513,12 @@ export function FoliToolbar({
   // The Font box lists the machine's fonts once read: at once when already allowed.
   // The server renders none (hydration matches); the client re-renders when they come.
   useSyncExternalStore(subscribeLocalFonts, localFontFamilies, () => NO_FONTS);
+  // And says which are shown in another, again as the page's fonts load.
+  useSyncExternalStore(
+    subscribeShownFonts,
+    () => shownFonts,
+    () => null,
+  );
   useEffect(() => {
     if (localFonts) void loadLocalFonts(false);
   }, [localFonts]);
@@ -5876,8 +5919,9 @@ export function FoliToolbar({
         aria-controls={`${id}-more`}
         // The items in the panel are reached with the arrow keys: this is the pointer's way.
         tabIndex={-1}
-        // While it measures, and when everything fits: there for its width only.
-        style={inMore && fit !== null ? undefined : { visibility: "hidden" }}
+        // While it measures: there for its width only. When everything fits: not there, or its
+        // width would push the page wider than the window (48.6).
+        style={fit === null ? { visibility: "hidden" } : inMore ? undefined : { display: "none" }}
         aria-hidden={inMore && fit !== null ? undefined : true}
         onMouseDown={(event) => event.preventDefault()}
         // Also on a disabled toolbar, whose items stay there to be found.
@@ -5976,6 +6020,8 @@ export function FoliToolbar({
                       // Read now: the list may come from outside the editor (the state's copy of it
                       // only makes the toolbar render again when it changes with the document).
                       const options = select.options(editor.state);
+                      const drawn =
+                        select.options === fontOptions && value ? shownIn(value) : value;
                       return (
                         <select
                           key={item.key}
@@ -5984,7 +6030,18 @@ export function FoliToolbar({
                           }}
                           className={`foli-toolbar-select foli-toolbar-${item.key}`}
                           aria-label={trLabel(item.label)}
-                          title={trLabel(item.label)}
+                          title={
+                            drawn === value
+                              ? trLabel(item.label)
+                              : drawn === null
+                                ? tr("{font} is not on this device: shown in another font", {
+                                    font: value,
+                                  })
+                                : tr("{font} is not on this device: shown in {substitute}", {
+                                    font: value,
+                                    substitute: drawn,
+                                  })
+                          }
                           // Still focusable when it cannot apply, like the buttons.
                           aria-disabled={off || undefined}
                           tabIndex={i === active ? 0 : -1}
@@ -6040,7 +6097,9 @@ export function FoliToolbar({
                           {/* Mixed (or nothing to show): a blank entry; a value not offered: itself. */}
                           {value === "" && <option value="" />}
                           {value !== "" && !options.some((o) => o.value === value) && (
-                            <option value={value}>{value}</option>
+                            <option value={value}>
+                              {drawn && drawn !== value ? `${value} (${drawn})` : value}
+                            </option>
                           )}
                           {options.map((o) => (
                             <option key={o.value} value={o.value}>

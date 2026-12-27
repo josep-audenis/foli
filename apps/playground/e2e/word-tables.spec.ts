@@ -619,3 +619,85 @@ test("a fixed table keeps its grid; an autofit one widens a column for a word th
   expect(after[1]?.cells.some((w, i) => w > (before[1]?.cells[i] ?? 0) + 20)).toBe(true);
   near([after[0] as (typeof after)[number]], [after[1] as (typeof after)[number]]);
 });
+
+test("a row at a page's end is on the same page in the editor and in renderDocument (48.8)", async ({
+  page,
+}) => {
+  // One line a row, 8 pt after it: the line can fit where the space after it does not.
+  const row = (value: string) => ({
+    type: "tableRow",
+    content: [
+      {
+        type: "tableCell",
+        content: [
+          {
+            type: "paragraph",
+            attrs: { spacing: { before: 0, after: 160, line: 300, lineRule: "exact" } },
+            content: [{ type: "text", text: value }],
+          },
+        ],
+      },
+    ],
+  });
+  /** `above` twips of an empty line before the table. */
+  const documentOf = (above: number) => ({
+    schemaVersion: 5,
+    section: {
+      pageSize: { width: 8391, height: 6000 },
+      margins: { top: 1000, right: 1000, bottom: 1000, left: 1000 },
+    },
+    defaults: {},
+    styles: [{ id: "Normal", type: "paragraph", name: "Normal", isDefault: true }],
+    numbering: { abstracts: [], instances: [] },
+    comments: [],
+    content: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { spacing: { before: 0, after: 0, line: above, lineRule: "exact" } },
+        },
+        {
+          type: "table",
+          attrs: { grid: [6000] },
+          content: Array.from({ length: 12 }, (_, i) => row(`Row ${i + 1}`)),
+        },
+        { type: "paragraph" },
+      ],
+    },
+  });
+  // Every 2 pt over a row's height: the page's end falls everywhere in a row.
+  const heights = Array.from({ length: 13 }, (_, i) => 240 + i * 40);
+
+  await page.goto("/word.html");
+  await page.waitForFunction(() => "foliWord" in window);
+  const rendered = await page.evaluate(
+    (documents) =>
+      documents.map((json) =>
+        window.foliWord
+          .show(json, "final")
+          .filter((shown) => shown.type === "cell" && shown.page === 0)
+          .map((shown) => shown.text),
+      ),
+    heights.map(documentOf),
+  );
+
+  await page.goto("/edit.html?toolbar");
+  await page.waitForFunction(() => "foliEdit" in window);
+  const edited: string[][] = [];
+  for (const above of heights) {
+    await page.evaluate((json) => window.foliEdit.load(json), documentOf(above) as never);
+    await expect(page.locator("section.foli-page")).toHaveCount(2);
+    await page.waitForTimeout(150);
+    edited.push(
+      await page
+        .locator("section.foli-page")
+        .first()
+        .locator("td")
+        .evaluateAll((cells) => cells.map((td) => (td.textContent ?? "").trim()).filter(Boolean)),
+    );
+  }
+  expect(rendered).toEqual(edited);
+  // The page's end did fall in different rows.
+  expect(new Set(edited.map((rows) => rows.length)).size).toBeGreaterThan(1);
+});

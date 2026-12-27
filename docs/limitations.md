@@ -28,8 +28,9 @@ checklist in [testing/ime.md](testing/ime.md)):
   as [keyboard.md](keyboard.md) maps them there (Cmd for Ctrl, Option for Alt): some are the
   system's or the browser's before the page sees them (Cmd+H, Cmd+Option+D, F3).
 - **Spellcheck and autocorrect** replacing a word at the end or start of a page.
-- **Pastes from real Word, Google Docs and LibreOffice**: the test fixtures are hand-written
-  approximations.
+- **Pastes from other editors and mail programs**: the test fixtures are hand-written
+  approximations (a mail's: an invented one, copied from a browser). Word's, a spreadsheet's and a
+  web page's are real copies of invented content (48.3), on Windows.
 - **Safari**: tests run on Playwright's WebKit on Windows, not Safari on macOS or iOS.
 
 ## Content
@@ -118,10 +119,27 @@ checklist in [testing/ime.md](testing/ime.md)):
     one editor, each opens its own dialog.
   - Relative links include `//host/path`, which goes to another site over the page's own
     protocol (allowed by the format; the protocol is still http or https).
-- HTML paste keeps paragraphs, headings, lists, rules, links, colors and alignment; tables from
-  other applications become paragraphs, images in pasted HTML are dropped (an image file pasted
-  or dropped alone goes to the upload hook). Word and Google Docs lists are read best effort, from
-  hand-written fixtures, not real captures. Pasted text colors equal to black or white and
+- HTML paste keeps paragraphs, headings, lists, rules, links, colors, alignment, tables and
+  pictures; fonts, sizes and spacing are not read. Tables (48.1): rows, header rows, merged cells,
+  column widths, shading, borders and vertical alignment where the HTML (or a spreadsheet's own
+  sheet) says them; not row heights, cell margins, rotated text or a number's format. A column
+  without a width gets its text's, estimated, not measured. A table of more than 63 columns (Word's
+  limit) or 5000 cells (those merged cells cover included), one more than 8 tables deep, and a
+  plain box around a single cell are read as their text, a paragraph a cell. A spreadsheet's own
+  sheet is read for 4 million characters of formatting, more than 5000 cells take: past that, cells
+  keep their text but not what the sheet gives their classes. A table pasted alone with the caret in
+  a table fills its cells from there: columns past the table's last are left out.
+- Pictures in pasted HTML (48.2): an image the HTML holds (`data:`) goes to the app's `upload`;
+  without one, or when it fails, it is kept in the document up to 3 MB (10 MB in all); one in a format Word does not open
+  (WebP, AVIF, SVG) is kept as a PNG. One named by a web address is never fetched: the app's
+  `webImage` gives it, else it is a gray box with its alt text, an image like any other (it is
+  saved, and Word shows it). An image still on its way when the paste is undone stays a box after
+  redo; one that arrives after the view was made read-only still takes its box's place (the paste
+  was made while editing was allowed). Word's own HTML holds its pictures or names them as files: those are read from the RTF beside
+  it where the browser gives a page that (Chromium; not Firefox) and only when both hold as many
+  pictures, all others being boxes; a picture Word gives only as EMF or WMF is a box.
+- Word's and other editors' lists are read best effort: nested and numbered ones from hand-written
+  fixtures, one bullet list from a real copy of Word's. Pasted text colors equal to black or white and
   highlights equal to white are dropped (defaults, or text from a dark page); colors on block
   containers (a web page's colored sections) and a link's own underline and color are not
   kept. A pasted
@@ -227,7 +245,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   print; `renderDocument` and `exportPdf` break it, as Word does) holding a nested table, moves whole
   to the next page.
 - Rows pasted into a table fill its cells from the selected one; columns beyond the table's are
-  dropped (not reported). Tables pasted from other applications become paragraphs.
+  dropped (not reported).
 - A column's width is set by dragging its border with a mouse (not by touch) or from the keyboard (Table, Column width…: the
   selection's last column, the next one giving the difference and keeping 0.1 inch, so the
   dialog's range depends on it; a merged cell sets only its last column); a nested table's column
@@ -548,8 +566,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   does not show, or an object URL not drawn yet) comes without its image: a box with its alt
   text, as Word shows a missing image, which `.docx` export refuses until an image is given; a
   paste never takes another package's part name or a page's object URL. Copying in WebKit is not
-  automated (as every clipboard test). Word's
-  picture-and-text paste brings the text only. The clipboard writes a floating picture inline.
+  automated (as every clipboard test). The clipboard writes a floating picture inline.
 - `renderDocument` measures blocks on one long page: the lines after a floating picture may
   wrap a little differently than on the editing view's pages.
 - Word's line numbers count the lines beside a floating picture differently from its own
@@ -627,7 +644,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - Comments: the pane (`FoliComments`) is React only (the view marks commented text); a comment
   with formatting other than its paragraph style is not editable there, only replied to,
   resolved or deleted. A comment anchored inside content Foli keeps verbatim (an opaque block)
-  stays: its anchors there cannot be removed.
+  stays: its anchors there cannot be removed. In `FoliEditor`, a page wider than its room beside the
+  pane starts at the left edge and runs on under the pane (48.6): zoom out, or put the pane below
+  the pages in your own CSS as the try page does under 1000 px.
 - Mentions (27.3): Foli sends nothing; `onMention` fires only for saves in the pane, so a server
   that must tell people about comments from agents or collab peers reads them with
   `commentMentions`. Word's people part (`people.xml`) is not written, so Word shows a mention
@@ -981,6 +1000,16 @@ Details in the [package README](../packages/docx/README.md).
 
 - Page breaks depend on the fonts the browser has: the same document can paginate differently
   on another machine, or before a web font loads (the editor re-flows when it does).
+- Foli ships no font. A font the page and the machine lack is drawn in a free one when Foli knows
+  one and it is there (installed, or loaded by the app: `loadSubstituteFonts`), else in the
+  browser's; the font box says which. Those for Calibri, Cambria, Arial, Times New Roman, Courier
+  New and Georgia have the same widths. Aptos, Word's default, has no such font (48.4): Roboto,
+  loaded, is scaled to its widths style by style, so a line comes out within about 1% of Aptos'
+  and may break a word sooner or later. On the corpus every document has Word's pages with it, as
+  with Aptos itself, and 138 of its 179 paragraphs start on Word's line (160 with Aptos;
+  [corpus](../corpus/README.md#the-free-fonts-484)). An installed Roboto the app does not load is
+  not scaled: 3% wider. Aptos Mono, Aptos Serif, Aptos Light and every other font have no
+  substitute, and other languages were not measured. Safari before 17 does not scale.
 - Line measurement assumes left-to-right text and no `vertical-align` offsets: right-to-left
   text may break across pages at the wrong line.
 - A split paragraph repeats its padding and border on both pages. Negative block margins are
@@ -1087,8 +1116,8 @@ Details in the [package README](../packages/docx/README.md).
   shared letters to the East Asian slot) and `w:rtl`/`w:cs` (not modeled) are not. The
   editor's `lang` for text mixing scripts in one run (formatted alike) is Latin text's: a run
   wholly East Asian or complex script says its own (42.8); so does HTML export's (42.7).
-  Markdown export writes no `lang` (CommonMark without raw HTML has no place for it). `countWords` counts no text boxes (they are opaque). A large selection is counted
-  again at each move.
+  Markdown export writes no `lang` (CommonMark without raw HTML has no place for it).
+  `countWords` counts no text boxes (they are opaque).
 - Spelling is the browser's (38.3): no Spelling & Grammar pass (F7, Word's Editor pane), no
   grammar, no custom dictionary of the document. Chromium checks text in the languages the user
   set in the browser, whatever its `lang`; Firefox in the dictionary that matches `lang` when

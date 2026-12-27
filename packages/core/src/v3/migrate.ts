@@ -22,6 +22,9 @@ import { mmToTwips } from "./units.js";
  * - Alignment becomes justification; text color `color`; highlight (any color) `shading`, as
  *   Word records a background color that is not one of its highlight colors. Linked text gets
  *   Word's "Hyperlink" character style (blue, underlined), the look links had.
+ * - A table or a picture, which v2 never had, comes from pasted HTML in the document's own form
+ *   (48.1): kept as it is, a cell's blocks structured as the body's and set as Word sets the
+ *   text of a table (single lines, no space after).
  * - `settings` becomes the section, in twips (rounded to the twip: under 0.02 mm).
  * The styles and numbering definitions the result references are added.
  */
@@ -85,11 +88,42 @@ function blocks(list: readonly BlockJSON[], context: Context): NodeJSON[] {
   for (const block of list) {
     if (block.type === "bulletList" || block.type === "orderedList") {
       listBlocks(block, 0, undefined, context, out);
+    } else if (isTable(block)) {
+      out.push(
+        ...(out.at(-1)?.type === "table" ? [{ type: "paragraph" }] : []),
+        table(block, context),
+      );
     } else {
       out.push(paragraph(block, {}));
     }
   }
   return out;
+}
+
+const isTable = (block: { type: string }) => block.type === "table";
+
+const SINGLE = { after: 0, line: 240, lineRule: "auto" } as const;
+
+/** A pasted table: its rows and cells as they are, each cell's blocks structured. */
+function table(node: NodeJSON, context: Context): NodeJSON {
+  const cell = (json: NodeJSON): NodeJSON => {
+    const content = blocks((json.content ?? []) as BlockJSON[], context).map((block) =>
+      block.type === "table" || /^Heading/.test(String(block.attrs?.style ?? ""))
+        ? block
+        : { ...block, attrs: { ...block.attrs, spacing: SINGLE } },
+    );
+    // A cell ends with a paragraph.
+    if (content.at(-1)?.type !== "paragraph")
+      content.push({ type: "paragraph", attrs: { spacing: SINGLE } });
+    return { ...json, content };
+  };
+  return {
+    ...node,
+    content: (node.content ?? []).map((row) => ({
+      ...row,
+      content: (row.content ?? []).map(cell),
+    })),
+  };
 }
 
 /** A v2 list's items as numbered paragraphs, appended to `out`. */
@@ -134,6 +168,8 @@ function listBlocks(
     for (const block of rest) {
       if (block.type === "bulletList" || block.type === "orderedList") {
         listBlocks(block, depth + 1, { id, kind, item: state }, context, out);
+      } else if (isTable(block)) {
+        out.push(table(block, context));
       } else {
         // More of the item: aligned with its text.
         const style =
@@ -173,8 +209,10 @@ function paragraph(
 const JUSTIFY = { center: "center", end: "right", justify: "both" } as const;
 
 function inline(node: InlineJSON): NodeJSON {
+  // A pasted picture's link has no text to look like one.
+  const picture = (node as NodeJSON).type === "picture";
   const marks = node.marks?.flatMap((m) =>
-    m.type === "link"
+    m.type === "link" && !picture
       ? [mark(m), { type: "characterStyle", attrs: { id: "Hyperlink" } }]
       : [mark(m)],
   );

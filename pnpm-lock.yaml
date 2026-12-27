@@ -17,6 +17,24 @@ importers:
       '@changesets/cli':
         specifier: ^3.0.3
         version: 3.0.3
+      '@fontsource/arimo':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/caladea':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/carlito':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/cousine':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/gelasio':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/roboto':
+        specifier: 6.0.1
+        version: 6.0.1
       '@fontsource/tinos':
         specifier: 5.3.0
         version: 5.3.0
@@ -460,6 +478,24 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource/arimo@6.0.1':
+    resolution: {integrity: sha512-amdV7GQ1ZLjElj2iWHZb7l3o5tgg/RnhsvHd8XJZlBKl2UfFg4tlcsG5ug7Rl/0HvwQ0GgLW6Om5+jxDpjZqww==}
+
+  '@fontsource/caladea@6.0.1':
+    resolution: {integrity: sha512-JjaS9JnIvA+7kalSemK2/pQenfIQTDbjPHK9OJ2APYxUI55NzAjiDCTIntwbA9TxVKrvEWNLyUW8oN9WUffuJg==}
+
+  '@fontsource/carlito@6.0.1':
+    resolution: {integrity: sha512-RMbWW/qWhjxFJ1chcFU3MdtJLrKucaTmI6TPe9TAprLm1Gj8uLYwARb2fZ3kn6Qpg+EGm49pwI6FPDz6pLtj2Q==}
+
+  '@fontsource/cousine@6.0.1':
+    resolution: {integrity: sha512-T3WjgjSmfXiJvXXTLNMqUBcmWNuXb8rgUxyP+eLx4gy9kCljS74piq4KOGlTbSvAFnKdRMfVMNrNyUCoefXPWA==}
+
+  '@fontsource/gelasio@6.0.1':
+    resolution: {integrity: sha512-9sjO2BzmpnIu6+ulspG2lFm2t/cuKxYeROWJHBhWfQYK9SYr2qCAvaPOlr077bBOjskc9T6tEvpsPoowAD4FXA==}
+
+  '@fontsource/roboto@6.0.1':
+    resolution: {integrity: sha512-vdcvuq21Y9QqxGDDIbS/vMvTO/XtuaTmDawxeHVno6xX2gTKclNu6JFJZchD+PIgaja1Gh+LUezJVy9A0xLAZA==}
 
   '@fontsource/tinos@5.3.0':
     resolution: {integrity: sha512-VVDyyZdbcsLKxo/W7rClAvacD/7DsGc7J5xzzp51Tndib8kDkEe/0bqbb3Xb3iH6+IUjt07aRsvtQ9MGeGGi4w==}
@@ -1915,6 +1951,18 @@ snapshots:
   '@csstools/css-tokenizer@4.0.2': {}
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource/arimo@6.0.1': {}
+
+  '@fontsource/caladea@6.0.1': {}
+
+  '@fontsource/carlito@6.0.1': {}
+
+  '@fontsource/cousine@6.0.1': {}
+
+  '@fontsource/gelasio@6.0.1': {}
+
+  '@fontsource/roboto@6.0.1': {}
 
   '@fontsource/tinos@5.3.0': {}
 

@@ -43,6 +43,44 @@ test("the status bar counts the words and zooms the pages", async ({ page }) => 
   await expect(bar.getByText("125%")).toBeVisible();
 });
 
+// 48.4: Aptos, Word's default, drawn in the free font the site loads for it, and said so.
+test("a font that is not here is shown in a free one, and the font box says which", async ({
+  page,
+}) => {
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(request.url());
+  });
+  await open(page);
+  const installed = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    const width = (font: string) => {
+      context.font = `72px ${font}`;
+      return context.measureText("mmmmmmlliW").width;
+    };
+    return width('"Aptos", monospace') !== width("monospace");
+  });
+  test.skip(installed, "Aptos is installed here");
+  const box = page.getByRole("combobox", { name: "Font", exact: true });
+  await expect(box).toHaveValue(/^Aptos/);
+  await expect(box.locator("option:checked")).toHaveText(/^Aptos.* \(Roboto\)$/);
+  await expect(box).toHaveAttribute("title", /^Aptos.* is not on this device: shown in Roboto$/);
+  // The files the text needs, no others (the page's own look names Carlito, Caladea and Cousine).
+  expect(fonts.some((url) => url.includes("roboto-latin-400-normal"))).toBe(true);
+  expect(fonts.filter((url) => /-(?:greek|cyrillic|latin-ext)-|gelasio/.test(url))).toEqual([]);
+  // Scaled each to its own font's widths: Aptos Display is 0.935 as wide as Aptos.
+  const drawn = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    const width = (font: string) => {
+      context.font = `100px ${font}`;
+      return context.measureText("The quick brown fox jumps over the lazy dog").width;
+    };
+    return width('"Foli Aptos"') / width('"Foli Aptos Display"');
+  });
+  expect(drawn).toBeGreaterThan(1.05);
+  expect(drawn).toBeLessThan(1.09);
+});
+
 // Phase 37: the File tab (Save As in the formats Foli makes) and the View tab's Views and Zoom.
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 const button = (page: Page, name: string) =>
@@ -154,6 +192,54 @@ test("a narrow window starts smaller, by the editor's own zoom, and Page Width f
     return sheet.getBoundingClientRect().width <= canvas.clientWidth;
   });
   expect(fits).toBe(true);
+});
+
+/** Each width from 320 to 1600 px whose page cannot be scrolled to its left edge, or whose window is wider. */
+async function cutOff(page: Page): Promise<string[]> {
+  const bad: string[] = [];
+  for (let width = 1600; width >= 320; width -= 40) {
+    await page.setViewportSize({ width, height: 800 });
+    // The toolbar has counted its groups for the new width.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    const at = await page.evaluate(() => {
+      const sheet = document.querySelector(".foli-page") as HTMLElement;
+      const desk = document.querySelector(".foli-editor-body") as HTMLElement;
+      desk.scrollLeft = 0;
+      const { left, top } = sheet.getBoundingClientRect();
+      const y = Math.max(top, desk.getBoundingClientRect().top) + 20;
+      return {
+        // On the desk and on top there: nothing covers it.
+        left: left >= 0 && sheet.contains(document.elementFromPoint(left + 1, y)),
+        wide: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    if (!at.left || at.wide > 0) bad.push(`${width}: left ${at.left}, ${at.wide} px too wide`);
+  }
+  return bad;
+}
+
+test("the page's left edge is reached at every width, comments shown or not (48.6)", async ({
+  page,
+}) => {
+  test.slow();
+  // Opened wide, so at 100%: the page is wider than every window under 850 px.
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await open(page);
+  await expect(page.locator(".foli-comments")).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
+  await page.addStyleTag({ content: ".foli-comments { display: none; }" });
+  expect(await cutOff(page)).toEqual([]);
+  // Multiple Pages (View ▸ Zoom): the pages side by side.
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  await page
+    .getByRole("toolbar", { name: "Formatting" })
+    .getByRole("button", { name: "Multiple Pages", exact: true })
+    .click();
+  await page.getByRole("group", { name: "Status bar" }).getByRole("slider").fill("100");
+  expect(await cutOff(page)).toEqual([]);
 });
 
 // Phase 39.4: the try page keeps its documents in this browser (IndexedDB), with a version at each

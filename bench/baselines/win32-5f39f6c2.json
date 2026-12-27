@@ -1,6 +1,6 @@
 {
   "machine": "win32-5f39f6c2",
-  "note": "Recorded on the owner's laptop on mains power (Windows Balanced power plan). On battery the same code measured 1.5-2x slower and drifted as the charge fell: compare on mains.",
+  "note": "Recorded on the owner's laptop on mains power (Windows Balanced power plan). On battery the same code measured 1.5-2x slower and drifted as the charge fell: compare on mains. The \"whole editor\" metrics were added on 2026-12-27 (48.5), 3 runs of that benchmark alone.",
   "hardware": {
     "cpu": "13th Gen Intel(R) Core(TM) i7-13700H",
     "cores": 20,
@@ -149,6 +149,16 @@
         "median": 294.8,
         "threshold": 0.4,
         "floor": 5
+      },
+      "typeHandlerP50 whole editor": {
+        "median": 25.7,
+        "threshold": 0.5,
+        "floor": 1.5
+      },
+      "typePaintP95 whole editor": {
+        "median": 45.4,
+        "threshold": 0.5,
+        "floor": 8
       }
     },
     "firefox": {
@@ -231,6 +241,16 @@
         "median": 330.4,
         "threshold": 0.4,
         "floor": 5
+      },
+      "typeHandlerP50 whole editor": {
+        "median": 32,
+        "threshold": 0.5,
+        "floor": 1.5
+      },
+      "typePaintP95 whole editor": {
+        "median": 85,
+        "threshold": 0.5,
+        "floor": 8
       }
     },
     "webkit": {
@@ -293,6 +313,11 @@
         "median": 436,
         "threshold": 0.4,
         "floor": 5
+      },
+      "typeHandlerP50 whole editor": {
+        "median": 37,
+        "threshold": 0.5,
+        "floor": 1.5
       }
     }
   }

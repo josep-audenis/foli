@@ -170,6 +170,18 @@ const stored = await uploadImages(document, pkg, async (image, contentType) => {
   app's: they are the file's bytes ([security](security.md)).
 - A picture pasted, dropped or inserted in the editor goes where the editor's `upload` option puts
   it: return your storage's URL (or a `data:` URL). An object URL (`blob:`) ends with the tab.
+- Content copied from a web page names most of its pictures by their address. Foli never fetches
+  one on its own: the picture arrives as a gray box with its alt text. Pass `webImage` to show it:
+
+  ```tsx
+  <FoliEditor
+    webImage={async (url) => {
+      // Your server fetches and stores it; the page itself mostly may not (CORS).
+      const response = await fetch(`/images/from?url=${encodeURIComponent(url)}`, { method: "POST" });
+      return response.ok ? (await response.json()).url : null;
+    }}
+  />
+  ```
 - In a collaborative session a picture's image travels with its step, and who joins gets the
   images with the document. A `data:` image over the authority's limits (3 MB each, 10 MB in
   all) is refused and stops that client's sending, so prefer an `upload` that
@@ -462,7 +474,8 @@ await browser.close();
 ```
 
 The machine that prints needs the document's fonts (or `@font-face` rules with `data:` URLs in
-`styles`: the page loads nothing from the network), and the
+`styles`: the page loads nothing from the network; `substituteFontFaces` of `@folijs/view` writes
+those of the free ones), and the
 pictures' images come through `resources`: see the
 [package README](../packages/pdf/README.md).
 

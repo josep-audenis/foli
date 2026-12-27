@@ -42,7 +42,8 @@ export const NOTES_CLASS = "foli-notes";
 /**
  * The bottom of each line of a rendered block, from its top. Lines are the vertical clusters of
  * its contents' client rects; a boundary is halfway between one line's content and the next's,
- * the last line ends at the block's bottom.
+ * the last line ends at the block's bottom, and a cell paragraph's last line at the paragraph's (as
+ * in the editor: the space after it and the next row's top are not its own).
  *
  * shortcut: line boxes are inferred from content rects (exact for even line heights); a
  * superscript or a much larger run on a line moves that line's boundaries slightly.
@@ -53,7 +54,9 @@ export function lineBottoms(element: HTMLElement): number[] {
   const box = element.getBoundingClientRect();
   const doc = element.ownerDocument;
   const range = doc.createRange();
-  const rects: { rect: DOMRect; text: boolean }[] = [];
+  const rects: { rect: DOMRect; text: boolean; cell?: Element | null | undefined }[] = [];
+  /** The paragraph of a cell `node` is in. */
+  const cellOf = (node: Node) => node.parentElement?.closest("[data-foli-cell]");
   // Text and line breaks only: a range over the whole block also has the boxes of the
   // elements inside it (a table's), which span many lines. A text box's text is its own: the
   // box in line is one item of its line, a floating one none. A chart's or SmartArt's words are
@@ -80,16 +83,21 @@ export function lineBottoms(element: HTMLElement): number[] {
       // A raised number says nothing about where its line is.
       if ((node.parentElement as HTMLElement | null)?.style.verticalAlign === "super") continue;
       range.selectNodeContents(node);
-      for (const rect of range.getClientRects()) rects.push({ rect, text: true });
+      const cell = cellOf(node);
+      for (const rect of range.getClientRects()) rects.push({ rect, text: true, cell });
     } else if (node.nodeName === "BR")
-      rects.push({ rect: (node as Element).getBoundingClientRect(), text: false });
+      rects.push({
+        rect: (node as Element).getBoundingClientRect(),
+        text: false,
+        cell: cellOf(node),
+      });
   }
   rects.sort((a, b) => a.rect.top - b.rect.top);
-  type Line = { top: number; bottom: number; text: boolean };
+  type Line = { top: number; bottom: number; text: boolean; cells: Set<Element> };
   const lines: Line[] = [];
-  for (const { rect, text } of rects) {
+  for (const { rect, text, cell } of rects) {
     if (rect.height <= 0) continue;
-    const last = lines[lines.length - 1];
+    let last = lines[lines.length - 1];
     // Same line: it starts above the middle of the line so far.
     if (last && rect.top < (last.top + last.bottom) / 2) {
       // A line's text says where it is; a <br> only for a line without text (engines size
@@ -99,11 +107,18 @@ export function lineBottoms(element: HTMLElement): number[] {
         last.top = Math.min(last.top, rect.top);
         last.bottom = Math.max(last.bottom, rect.bottom);
       }
-    } else lines.push({ top: rect.top, bottom: rect.bottom, text });
+    } else {
+      last = { top: rect.top, bottom: rect.bottom, text, cells: new Set() };
+      lines.push(last);
+    }
+    if (cell) last.cells.add(cell);
   }
   const bottoms = lines.slice(1).map((line, i) => {
-    const above = lines[i] as { bottom: number };
-    return (above.bottom + line.top) / 2 - box.top;
+    const above = lines[i] as Line;
+    const between = (above.bottom + line.top) / 2;
+    // Lower than halfway where a paragraph of a cell goes on: nothing changes then.
+    const ends = [...above.cells].map((cell) => cell.getBoundingClientRect().bottom);
+    return Math.min(between, ends.length ? Math.max(...ends) : between) - box.top;
   });
   bottoms.push(box.height);
   return bottoms;

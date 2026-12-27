@@ -1058,6 +1058,8 @@ export const toolbarMessages = [
   "tOGGLE cASE",
   "{columns}x{rows} Table",
   "{corner} row {n}",
+  "{font} is not on this device: shown in another font",
+  "{font} is not on this device: shown in {substitute}",
   "{style} - Accent {accent}",
 ] as const;
 

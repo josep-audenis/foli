@@ -1089,6 +1089,10 @@ export const es: CompleteLocale = {
     "tOGGLE cASE": "iNVERTIR mAYÚSCULAS",
     "{columns}x{rows} Table": "Tabla de {columns}x{rows}",
     "{corner} row {n}": "{corner}, fila {n}",
+    "{font} is not on this device: shown in another font":
+      "{font} no está en este dispositivo: se muestra con otra fuente",
+    "{font} is not on this device: shown in {substitute}":
+      "{font} no está en este dispositivo: se muestra con {substitute}",
     "{style} - Accent {accent}": "{style} - Énfasis {accent}",
     "Status bar": "Barra de estado",
     "Page {page} of {pages}": "Página {page} de {pages}",

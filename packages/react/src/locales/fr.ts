@@ -1087,6 +1087,10 @@ export const fr: CompleteLocale = {
     "tOGGLE cASE": "iNVERSER lA cASSE",
     "{columns}x{rows} Table": "Tableau {columns}x{rows}",
     "{corner} row {n}": "{corner}, ligne {n}",
+    "{font} is not on this device: shown in another font":
+      "{font} n'est pas sur cet appareil : affichée dans une autre police",
+    "{font} is not on this device: shown in {substitute}":
+      "{font} n'est pas sur cet appareil : affichée en {substitute}",
     "{style} - Accent {accent}": "{style} - Accentuation {accent}",
     "Status bar": "Barre d'état",
     "Page {page} of {pages}": "Page {page} sur {pages}",

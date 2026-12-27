@@ -113,11 +113,11 @@ test("lines go around a square box, not beside a top-and-bottom one", async ({ p
   expect(badge.wrap).toBe("inFront");
 });
 
-test("the header's box shows on the page, and the boxes pass axe", async ({ page }) => {
+test("the header's box shows on each page, and the boxes pass axe", async ({ page }) => {
   await open(page);
   const header = page.locator(".foli-region [data-foli-text-box]");
-  await expect(header).toHaveCount(1);
-  await expect(header).toHaveText("Saturday 14 March");
+  // On each of the two pages.
+  await expect(header).toHaveText(["Saturday 14 March", "Saturday 14 March"]);
   const results = await new AxeBuilder({ page }).include("section.foli-page").analyze();
   expect(results.violations).toEqual([]);
 });
@@ -141,6 +141,8 @@ test("renderDocument draws the boxes too (print, exportPdf)", async ({ page }) =
       "ProgrammeWorkshops, talks and a lunch for every visitor.",
       "Everyone is welcome: bring a friend.",
       "Free entry",
+      // The header's, on each of the two pages.
+      "Saturday 14 March",
       "Saturday 14 March",
     ].sort(),
   );
@@ -248,4 +250,15 @@ test("a press in another box after typing in one opens that one", async ({ page 
   await page.keyboard.press("Escape");
   expect(textOf((await boxText(page, "textbox:2"))?.content)).toContain("Z");
   expect(textOf((await boxText(page, "textbox:1"))?.content)).toContain("Q");
+});
+
+// 48.7: without Aptos installed, its lines were as high as the font drawn instead (18.2 px, not
+// 19.3), and this paragraph fitted at the end of page 1. Word's line height is known now (48.4).
+test("the flyer's last paragraph is on page 2, as Word puts it, with or without its font", async ({
+  page,
+}) => {
+  await open(page);
+  const last = page.locator(".foli-page").nth(1).getByText("See you there.");
+  await expect(last).toBeVisible();
+  await expect(page.locator(".foli-page")).toHaveCount(2);
 });

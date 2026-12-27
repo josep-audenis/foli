@@ -16,6 +16,8 @@ import {
   type WordContext,
   type WordEnvelope,
 } from "@folijs/core/internal";
+import { type PastedPicture, pictureOf, pictureSize, rtfPictures } from "./clipboard-pictures.js";
+import { type BlockNode, inlineSheet, readTable } from "./clipboard-table.js";
 import { PAGE_BREAK_ATTR } from "./render.js";
 import { opaqueParagraphsText, parseOpaque } from "./word/blocks.js";
 import { clipboardBlocks } from "./word/edit.js";
@@ -65,8 +67,12 @@ function foliJSON(json: string): Found | null {
 export interface Found {
   content: unknown;
   open: boolean;
-  /** Read from HTML: schema v2 content as `htmlToDoc` reads it. */
+  /**
+   * Read from HTML: schema v2 content as `htmlToDoc` reads it, with tables and pictures in the
+   * document's own form (`fitPastedV2`), and the images those pictures name.
+   */
   html?: boolean;
+  pictures?: PastedPicture[];
   /** The definitions (styles, numbering, comments) a copy carries. */
   word?: unknown;
 }
@@ -193,6 +199,8 @@ export function docFromClipboard(
   data: Pick<DataTransfer, "getData">,
   marks: readonly MarkJSON[],
   parse: (found: Found) => Omit<Pasted, "open">,
+  /** The width of the text where it goes, in twips: what tables and pictures fit in. */
+  textWidth = 9360,
 ): Pasted | null {
   const json = data.getData(FOLI_MIME);
   const html = data.getData("text/html");
@@ -218,8 +226,14 @@ export function docFromClipboard(
       return carried ? foliJSON(carried) : null;
     },
     () => {
-      const read = html ? readHTML(html) : null;
-      return read && { ...read, html: true };
+      const read = html ? readHTML(html, { width: textWidth }) : null;
+      if (!read) return null;
+      // Word's HTML names its pictures as files; the RTF beside it has them, in the same order.
+      const files = read.pictures.filter((picture) => picture.file);
+      const held = files.length ? rtfPictures(data.getData("text/rtf")) : [];
+      if (held.length === files.length)
+        for (const [i, picture] of files.entries()) if (held[i]) picture.src = held[i];
+      return { ...read, html: true };
     },
     () => (text ? { content: textToDoc(text, marks), open: true } : null),
   ];
@@ -348,28 +362,41 @@ const TAG_MARKS: ReadonlyMap<string, SimpleMarkName> = new Map([
 /** Marks by type: one of each (a link, a text color and a highlight carry attributes). */
 type Marks = ReadonlyMap<string, MarkJSON>;
 
-const NAMED_COLORS: Readonly<Record<string, string>> = {
-  black: "#000000",
-  white: "#ffffff",
-  red: "#ff0000",
-  green: "#008000",
-  blue: "#0000ff",
-  yellow: "#ffff00",
-  gray: "#808080",
-  grey: "#808080",
-  silver: "#c0c0c0",
-  maroon: "#800000",
-  navy: "#000080",
-  purple: "#800080",
-  teal: "#008080",
-  olive: "#808000",
-  orange: "#ffa500",
-  lime: "#00ff00",
-  aqua: "#00ffff",
-  cyan: "#00ffff",
-  fuchsia: "#ff00ff",
-  magenta: "#ff00ff",
-};
+/** CSS's named colors: Word and spreadsheets write a color that has a name by it. */
+const NAMED_COLORS: ReadonlyMap<string, string> = new Map(
+  `aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc
+    bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff blueviolet:8a2be2 brown:a52a2a
+    burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50
+    cornflowerblue:6495ed cornsilk:fff8dc crimson:dc143c cyan:00ffff darkblue:00008b
+    darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9
+    darkkhaki:bdb76b darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00
+    darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b
+    darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3
+    deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 dodgerblue:1e90ff
+    firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc
+    ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 gray:808080 green:008000 greenyellow:adff2f
+    grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0
+    khaki:f0e68c lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd
+    lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2
+    lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a
+    lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 lightslategrey:778899
+    lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6
+    magenta:ff00ff maroon:800000 mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3
+    mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a
+    mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa
+    mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 oldlace:fdf5e6 olive:808000
+    olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa
+    palegreen:98fb98 paleturquoise:afeeee palevioletred:db7093 papayawhip:ffefd5
+    peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080
+    rebeccapurple:663399 red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513
+    salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d silver:c0c0c0
+    skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa
+    springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 thistle:d8bfd8 tomato:ff6347
+    turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00
+    yellowgreen:9acd32`
+    .split(/\s+/)
+    .map((color) => color.split(":") as [string, string]),
+);
 
 const hex2 = (n: number) =>
   Math.max(0, Math.min(255, Math.round(n)))
@@ -379,13 +406,13 @@ const hex2 = (n: number) =>
 /**
  * A CSS color as the schema stores it (lowercase `#rrggbb`), or null: transparent, unknown
  * (system colors such as Word's `windowtext`) or empty. Hex (3 or 6 digits), `rgb()`/`rgba()`
- * and the basic named colors.
+ * and CSS's named colors.
  * @internal
  */
 export function parseColor(value: string): string | null {
   const color = value.trim().toLowerCase();
-  const named = NAMED_COLORS[color];
-  if (named) return named;
+  const named = NAMED_COLORS.get(color);
+  if (named) return `#${named}`;
   const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(color);
   if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
   if (/^#[0-9a-f]{6}$/.test(color)) return color;
@@ -405,9 +432,10 @@ export function parseColor(value: string): string | null {
  * Marks of an element on top of the inherited ones: tags first, then inline styles; a link
  * from `a[href]` when the href is safe (`isSafeHref`; links inside the source page, `#…`, are
  * dropped); text color and highlight from inline elements only (a page's colored containers
- * are layout, not formatting), black text and white highlight being the defaults.
+ * are layout, not formatting) and a table's cells, black text and white highlight being the
+ * defaults. In a `shaded` cell white text is read on its color.
  */
-function marksOf(element: Element, inherited: Marks): Map<string, MarkJSON> {
+function marksOf(element: Element, inherited: Marks, shaded = false): Map<string, MarkJSON> {
   const marks = new Map(inherited);
   const tag = element.localName;
   const tagMark = TAG_MARKS.get(tag);
@@ -430,14 +458,15 @@ function marksOf(element: Element, inherited: Marks): Map<string, MarkJSON> {
   if (decoration.includes("underline")) marks.set("underline", { type: "underline" });
   if (decoration.includes("line-through")) marks.set("strike", { type: "strike" });
   // `text-decoration: none` on a child does not remove a parent's line in CSS: keep it.
-  if (!BLOCK_TAGS.has(tag)) {
+  const cell = shaded && (tag === "td" || tag === "th" || tag === "tr");
+  if (!BLOCK_TAGS.has(tag) || cell) {
     const color = parseColor(
       style.color || (tag === "font" ? (element.getAttribute("color") ?? "") : ""),
     );
     // Black is the default; white text comes from dark pages and would be invisible.
-    if (color === "#000000" || color === "#ffffff") marks.delete("textColor");
+    if (color === "#000000" || (color === "#ffffff" && !shaded)) marks.delete("textColor");
     else if (color) marks.set("textColor", { type: "textColor", attrs: { color } } as MarkJSON);
-    const background = parseColor(style.backgroundColor);
+    const background = cell ? null : parseColor(style.backgroundColor);
     if (background === "#ffffff") marks.delete("highlight");
     else if (background) {
       marks.set("highlight", { type: "highlight", attrs: { color: background } } as MarkJSON);
@@ -514,13 +543,6 @@ function wordListItem(
   };
 }
 
-/** Loose block JSON while reading (validated by the schema afterwards). */
-interface BlockNode {
-  type: string;
-  attrs?: Record<string, unknown>;
-  content?: (BlockNode | InlineJSON)[];
-}
-
 interface Container {
   node: BlockNode;
   kind: "doc" | "list" | "item";
@@ -550,15 +572,30 @@ function finishItem(item: BlockNode): void {
 /**
  * Own HTML reader: maps known tags and inline styles to the schema (paragraphs, headings,
  * lists, rules; bold, italic, underline, strike, links, colors; alignment), drops everything
- * else. The HTML is parsed into an inert document and never inserted.
+ * else. The HTML is parsed into an inert document and never inserted. Schema v2 has no tables
+ * nor pictures: here a table's cells are paragraphs and images are left out (a paste into an
+ * editor keeps both).
  */
 export function htmlToDoc(html: string): DocJSON | null {
   return readHTML(html)?.content ?? null;
 }
 
-/** `htmlToDoc`, plus whether the HTML had no block elements (`Pasted.open`). */
-function readHTML(html: string): { content: DocJSON; open: boolean } | null {
+/** Tables inside tables past this are read as their cells' paragraphs. */
+const MAX_NESTING = 8;
+
+/**
+ * `htmlToDoc`, plus whether the HTML had no block elements (`Pasted.open`). With `rich`, its
+ * tables as tables and its images as pictures, in the document's own form, `width` twips wide at
+ * most, and what is known of those images.
+ */
+function readHTML(
+  html: string,
+  rich?: { width: number },
+): { content: DocJSON; open: boolean; pictures: PastedPicture[] } | null {
   const parsed = new DOMParser().parseFromString(html, "text/html");
+  if (rich) inlineSheet(parsed);
+  const pictures: PastedPicture[] = [];
+  let nesting = 0;
   const doc: BlockNode = { type: "doc", content: [] };
   const stack: Container[] = [{ node: doc, kind: "doc" }];
   let inline: InlineJSON[] | null = null;
@@ -756,8 +793,57 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
     while (stack.some((entry) => entry.word)) pop();
   };
 
+  /** An `<img>`: a picture in the line, its image to be found by the view. */
+  const addPicture = (element: Element, marks: Marks) => {
+    if (!rich) return;
+    // A name of its own wherever it goes: another editor's paste of the same moment, or one
+    // undone here, must not have it (its image comes later, and is given by this name).
+    const picture = pictureOf(element, `pasted-${Math.random().toString(36).slice(2, 12)}`);
+    if (!picture) return;
+    pictures.push(picture);
+    if (!inline) {
+      if (stack.some((entry) => entry.word)) closeWordLists();
+      open("paragraph");
+    }
+    const link = marks.get("link");
+    (inline as unknown as BlockNode[]).push({
+      type: "picture",
+      attrs: {
+        resource: picture.key,
+        ...pictureSize(picture, rich.width),
+        ...(picture.alt ? { alt: picture.alt } : picture.alt === "" ? { decorative: true } : {}),
+      },
+      ...(link ? { marks: [link] } : {}),
+    });
+    afterSpace = false;
+  };
+  /** A table's cell, read apart: nothing opened in it is seen outside, nor what is outside in it. */
+  const readCell = (cell: Element, row: Element, shaded: boolean, context: Context) => {
+    const read: BlockNode = { type: "tableCell", content: [] };
+    const outer = stack.splice(0, stack.length, { node: read, kind: "doc" });
+    const marks = marksOf(cell, marksOf(row, context.marks, shaded), shaded);
+    const bold = /^(normal|[1-5]00)$/.test((cell as HTMLElement).style?.fontWeight ?? "");
+    const header = cell.localName === "th";
+    if (header && !bold) marks.set("bold", { type: "bold" });
+    const child: Context = {
+      marks,
+      pre: /^pre/.test((cell as HTMLElement).style?.whiteSpace ?? ""),
+      align: alignOf(cell) ?? alignOf(row) ?? (header ? "center" : undefined),
+      shaded,
+    };
+    open("paragraph", 1, child.pre, child.align);
+    let hasBlock = false;
+    for (const node of cell.childNodes) hasBlock = walk(node, child) || hasBlock;
+    close(!hasBlock);
+    while (stack.length > 1) pop();
+    stack.splice(0, stack.length, ...outer);
+    return read.content as BlockNode[];
+  };
+
   interface Context {
     marks: Marks;
+    /** In a table's cell with a color of its own. */
+    shaded?: boolean | undefined;
     pre: boolean;
     align: Alignment | undefined;
   }
@@ -773,9 +859,11 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
     const tag = element.localName;
     // Before the noise check: Google Docs hides its page-break <hr> (display: none).
     if (isPageBreak(element)) {
-      addPageBreak();
+      // Word has no page break in a table's cell.
+      if (!nesting) addPageBreak();
       return false;
     }
+    if (tag === "img" && !isNoise(element)) addPicture(element, context.marks);
     if (SKIPPED_TAGS.has(tag) || isNoise(element)) return false;
     if (tag === "br") {
       // Chrome marks "the copied range ended with a line break" this way; it is not content.
@@ -784,9 +872,10 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
     }
     const whiteSpace = (element as HTMLElement).style?.whiteSpace ?? "";
     const child: Context = {
-      marks: marksOf(element, context.marks),
+      marks: marksOf(element, context.marks, context.shaded),
       pre: context.pre || tag === "pre" || whiteSpace.startsWith("pre"),
       align: BLOCK_TAGS.has(tag) ? (alignOf(element) ?? context.align) : context.align,
+      shaded: context.shaded,
     };
     const children = () => {
       let hasBlock = false;
@@ -832,6 +921,20 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
       closeTo(height);
       return true;
     }
+    if (tag === "table" && rich && nesting < MAX_NESTING) {
+      close(false);
+      nesting++;
+      const table = readTable(element, rich.width, isNoise, (cell, { row, shaded }) =>
+        readCell(cell, row, shaded, child),
+      );
+      nesting--;
+      if (table) {
+        for (const caption of element.children)
+          if (caption.localName === "caption") walk(caption, child);
+        container().push(table);
+        return true;
+      }
+    }
     if (tag === "hr") {
       close(false);
       container().push({ type: "horizontalRule" });
@@ -856,6 +959,6 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
   while (stack.length > 1) pop();
   const content = doc.content as BlockNode[];
   return content.length
-    ? { content: { type: "doc", content } as unknown as DocJSON, open: !sawBlock }
+    ? { content: { type: "doc", content } as unknown as DocJSON, open: !sawBlock, pictures }
     : null;
 }

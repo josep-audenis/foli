@@ -260,6 +260,19 @@ export async function openFixture(page: Page, fixture: Fixture): Promise<void> {
   await settled(page);
 }
 
+/** A document of some `count` words in paragraphs of 20 to 140, some 1100 a page (A3). */
+export function wordyDocument(count: number) {
+  const blocks: Block[] = [];
+  let left = count;
+  for (let i = 0; left > 0; i++) {
+    const length = Math.min(left, 20 + ((i * 37) % 121));
+    blocks.push(paragraph(text(words(length, i))));
+    left -= length;
+  }
+  const margins = { top: 32, right: 32, bottom: 32, left: 32 };
+  return stored({ pageSize: { width: 297, height: 420 }, margins }, blocks);
+}
+
 /**
  * A document of `sections` sections, each a heading and thirteen paragraphs of one to five lines
  * (some split across pages): about one A4 page per section with the test font. With `lists`,

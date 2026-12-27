@@ -1082,6 +1082,10 @@ export const de: CompleteLocale = {
     "tOGGLE cASE": "gROSS-/kLEINSCHREIBUNG umkehren",
     "{columns}x{rows} Table": "Tabelle {columns}x{rows}",
     "{corner} row {n}": "{corner}, Zeile {n}",
+    "{font} is not on this device: shown in another font":
+      "{font} ist auf diesem Gerät nicht vorhanden: in einer anderen Schriftart dargestellt",
+    "{font} is not on this device: shown in {substitute}":
+      "{font} ist auf diesem Gerät nicht vorhanden: in {substitute} dargestellt",
     "{style} - Accent {accent}": "{style} – Akzent {accent}",
     "Status bar": "Statusleiste",
     "Page {page} of {pages}": "Seite {page} von {pages}",
