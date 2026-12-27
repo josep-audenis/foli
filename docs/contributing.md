@@ -185,6 +185,8 @@ of one of these alone is noise; anything else is a real failure.
 
 - `toolbar.spec.ts` "a click while the document is not focused focuses it and shows the change"
   (Chromium, about 1 run in 6).
+- `visual.spec.ts` "lists" (WebKit, about 1 run in 2, 2026-12-27): exactly 164 pixels differ.
+  Not a reason to update its snapshot.
 - Under a full three-engine run's load (4 workers): `word-tables.spec.ts` "the table menu
   inserts a row from the keyboard; the menu, dialog and table pass axe" (Chromium) and
   `lists.spec.ts` "a click on a link does not navigate" (WebKit) failed once each on
