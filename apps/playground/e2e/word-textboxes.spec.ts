@@ -113,11 +113,11 @@ test("lines go around a square box, not beside a top-and-bottom one", async ({ p
   expect(badge.wrap).toBe("inFront");
 });
 
-test("the header's box shows on the page, and the boxes pass axe", async ({ page }) => {
+test("the header's box shows on each page, and the boxes pass axe", async ({ page }) => {
   await open(page);
   const header = page.locator(".foli-region [data-foli-text-box]");
-  await expect(header).toHaveCount(1);
-  await expect(header).toHaveText("Saturday 14 March");
+  // On each of the two pages.
+  await expect(header).toHaveText(["Saturday 14 March", "Saturday 14 March"]);
   const results = await new AxeBuilder({ page }).include("section.foli-page").analyze();
   expect(results.violations).toEqual([]);
 });
@@ -141,6 +141,8 @@ test("renderDocument draws the boxes too (print, exportPdf)", async ({ page }) =
       "ProgrammeWorkshops, talks and a lunch for every visitor.",
       "Everyone is welcome: bring a friend.",
       "Free entry",
+      // The header's, on each of the two pages.
+      "Saturday 14 March",
       "Saturday 14 March",
     ].sort(),
   );

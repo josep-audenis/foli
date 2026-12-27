@@ -513,7 +513,7 @@ export function documentSections(state: EditorState): { setup: SectionJSON; pos:
   return out;
 }
 
-/** The width of the text `pos` of `doc`'s body is in: its section's (first) column. @internal */
+/** The width of the text `pos` of `doc`'s body is in: its section's (first) column. */
 export function textWidthAt(state: EditorState, pos: number, doc: Node = state.doc): number {
   const holder = holderFrom(doc, pos);
   const section = holder?.node.attrs.section ?? wordContext(state)?.envelope.section ?? {};

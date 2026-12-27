@@ -42,7 +42,7 @@ const UNITS: Readonly<Record<string, number>> = {
   rem: 240,
 };
 
-/** A CSS length or an HTML dimension (`120`, `50%`, `1.5in`) in twips, or in fiftieths of a percent. */
+/** A CSS length or an HTML dimension (`120`, `50%`, `1.5in`) in twips, or in fiftieths of a percent. @internal */
 export function lengthOf(value: string | null | undefined): Measured | null {
   const match = /^\s*(\d{0,9}(?:\.\d{1,9})?)([a-z]{0,3}|%)\s*$/i.exec(value ?? "");
   if (!match) return null;

@@ -136,7 +136,7 @@ export function pictureBox(
   return data.startsWith("data:image/png") ? data : GRAY;
 }
 
-/** The image types Word opens; any other a browser shows is drawn again as a PNG. */
+/** The image types Word opens; any other a browser shows is drawn again as a PNG. @internal */
 export const WORD_IMAGES: ReadonlySet<string> = new Set([
   "image/png",
   "image/jpeg",

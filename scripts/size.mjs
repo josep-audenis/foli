@@ -288,12 +288,15 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * the images' limits (46.3).
  * Pdf's renderer and view raised in 47.2 (137.1 and 189.8 kB; 139.0 and 192.0 allowed): wide tables
  * fitted as Word fits them.
+ * View, React and FoliEditor raised in 48.8 (198.4, 350.8 and 343.2 kB; 202.0, 356.0 and 348.0
+ * allowed): tables and pictures read from pasted HTML and RTF (Word's borders, units and named
+ * colors), and the free fonts shown for Word's with Aptos's widths.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
-  { name: "@folijs/view", entry: dist("view"), budget: 196_608 },
-  { name: "@folijs/react", entry: dist("react"), budget: 352_256 },
-  { name: "FoliEditor only", entry: appEntry, budget: 344_064 },
+  { name: "@folijs/view", entry: dist("view"), budget: 206_848 },
+  { name: "@folijs/react", entry: dist("react"), budget: 364_544 },
+  { name: "FoliEditor only", entry: appEntry, budget: 356_352 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 176_128 },
