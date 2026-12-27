@@ -13,7 +13,7 @@ import { checkResource } from "../v3/document.js";
 import { attempt } from "./attempt.js";
 import { deleteSelectionKeepingTables } from "./commands.js";
 import { closeHistory } from "./history.js";
-import { freshId } from "./ids.js";
+import { freshId, resourceNumber } from "./ids.js";
 import { typedMarks } from "./mark.js";
 import { marksAt, NodeSelection, TextSelection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
@@ -79,7 +79,7 @@ export function insertPicture(
     };
     if (checkResource(resource) !== undefined) return false;
     const resources = context.envelope.resources ?? {};
-    let n = freshId(state, Object.keys(resources).length);
+    let n = resourceNumber(state, Object.keys(resources).length);
     while (Object.hasOwn(resources, `foli-picture-${n}`)) n = freshId(state, n);
     const key = `foli-picture-${n}`;
     const node = type.create({

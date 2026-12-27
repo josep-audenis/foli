@@ -702,8 +702,8 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   confirmed first stays, for both texts.
 - Undoing a paste that brought a style takes the style out of the document too, also when someone
   else's text uses it by then: theirs shows in the default style.
-- Undoing a paste that brought a picture takes its image out of the document too, also when
-  someone else's picture uses it by then: theirs is a box with its alt text.
+- An image kept at undo because someone else's picture uses it stays in the document when that
+  picture goes too, as a deleted picture's does.
 - Ids of new changes, comments, notes, text boxes, pictures and controls are kept apart by the
   client id's class (`id ≡ clientID mod 256`); two live clients in one class can still take the
   same id. Give the live clients of a document distinct small integers.

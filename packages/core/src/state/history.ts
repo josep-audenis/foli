@@ -13,11 +13,17 @@ import {
   type Transaction,
 } from "./state.js";
 import {
+  addResources,
+  changesResource,
+  missingResources,
+  type Resources,
+  removedResources,
   StoryEditStep,
   StoryStep,
   storedStepsApply,
   storyBody,
   storyStepsApply,
+  withoutDoneResources,
   withoutOthersStyles,
   wordContext,
 } from "./word.js";
@@ -41,6 +47,11 @@ interface HistoryState {
   readonly prevStory?: string | null;
   /** The selection-only transaction whose appended change opened the last event. */
   readonly prevRoot?: Transaction;
+  /**
+   * The images taken out of the document outside this history (another editor's undo) that a
+   * picture in a stored event names: undo or redo gives them back with it.
+   */
+  readonly removed?: Resources | undefined;
 }
 
 export interface HistoryOptions {
@@ -114,6 +125,7 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
         if (!tr.addToHistory || (root && !root.addToHistory)) {
           const done = rebase(hist.done, tr.mapping, tr.doc);
           const undone = rebase(hist.undone, tr.mapping, tr.doc);
+          const removed = removedResources(oldState, tr, hist.removed, [hist.done, hist.undone]);
           // Another editor's steps between two keys: the typing goes on as one undo step.
           if (isRemote(tr)) {
             const story = hist.prevStory ?? null;
@@ -122,10 +134,11 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
               ...hist,
               done,
               undone,
+              removed,
               prevRanges: mapRanges(hist.prevRanges, mapping),
             };
           }
-          return { done, undone, prevTime: 0, prevRanges: null };
+          return { done, undone, removed, prevTime: 0, prevRanges: null };
         }
 
         const last = hist.done[hist.done.length - 1];
@@ -153,6 +166,7 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
           // `slice(-0)` is everything.
           done: depth > 0 ? done.slice(-depth) : [],
           undone: [],
+          removed: hist.removed,
           // A closed change is a step of its own on both sides: what follows does not join it.
           prevTime: tr.getMeta(closeHistory) ? 0 : root ? hist.prevTime : tr.time,
           prevRanges: root
@@ -359,16 +373,18 @@ function historyCommand(redo: boolean): Command {
     const event = source?.[source.length - 1];
     if (!hist || !source || !event) return false;
     if (dispatch) {
-      const tr = state.tr;
-      // The envelope changed outside history: the event is dropped whole, never half applied.
+      let tr = state.tr;
       const context = wordContext(state);
-      const steps =
-        context && isShared(state) ? withoutOthersStyles(context, event.steps) : event.steps;
+      let steps: readonly Step[] = event.steps;
+      if (context) steps = withoutDoneResources(context.envelope, steps);
+      if (context && isShared(state)) steps = withoutOthersStyles(context, steps);
+      // The envelope changed outside history: the event is dropped whole, never half applied.
       if (context && !storedStepsApply(context, steps)) {
         const rest = source.slice(0, -1);
         tr.setMeta(historyKey, {
           done: redo ? hist.done : rest,
           undone: redo ? rest : hist.undone,
+          removed: hist.removed,
           prevTime: 0,
           prevRanges: null,
         } satisfies HistoryState);
@@ -377,13 +393,25 @@ function historyCommand(redo: boolean): Command {
       }
       // Rebasing keeps stored steps applicable; should one still fail, later steps are remapped
       // as if it never existed rather than applied at positions that assumed it.
-      let remap: RebaseMapping | null = null;
-      for (const step of steps) {
-        const mapped = remap ? step.map(remap) : step;
-        const applied = mapped !== null && applyStored(tr, mapped);
-        if (!applied && !remap) remap = new RebaseMapping(new Mapping());
-        remap?.push(step, applied ? mapped : null);
+      const replay = (): RebaseMapping | null => {
+        let remap: RebaseMapping | null = null;
+        for (const step of steps) {
+          const mapped = remap ? step.map(remap) : step;
+          const applied = mapped !== null && applyStored(tr, mapped);
+          if (!applied && !remap) remap = new RebaseMapping(new Mapping());
+          remap?.push(step, applied ? mapped : null);
+        }
+        return remap;
+      };
+      let remap = replay();
+      // An image someone else's picture uses by now stays.
+      const kept = missingResources(state, tr, context?.envelope.resources);
+      if (Object.keys(kept).length) {
+        steps = steps.filter((step) => !changesResource(step, kept));
+        tr = state.tr;
+        remap = replay();
       }
+      addResources(tr, missingResources(state, tr, hist.removed));
       const selection = remap ? mapSelection(event.selection, remap) : event.selection;
       tr.setSelection(Selection.fromJSON(tr.doc, selection));
       // Story edits mapped on the way have no tree to invert against yet.
@@ -398,6 +426,7 @@ function historyCommand(redo: boolean): Command {
       tr.setMeta(historyKey, {
         done: redo ? [...hist.done, ...pushed] : rest,
         undone: redo ? rest : [...hist.undone, ...pushed],
+        removed: hist.removed,
         prevTime: 0,
         prevRanges: null,
       } satisfies HistoryState);
