@@ -1203,7 +1203,8 @@ must have loaded, and the container must not be scaled (`transform`, `zoom`).
   and tracking, that gives the pictures still in the document a new resource and their size. A box is found by its
   resource's key, random for each picture, so neither another client's paste, a paste undone nor
   another document has it; the change goes to the editor, not through the view, which for a header
-  or a note may be closed by then. The same address is asked for, and its image kept, once a paste.
+  or a note may be closed by then (or read-only: the paste was allowed). An image kept from the start
+  that only waited for its size keeps its key. The same address is asked for, and its image kept, once a paste.
   Nothing on the web is fetched by the view. Word's HTML names `file:` images: `rtfPictures` takes
   their bytes from the clipboard's RTF, matched by order when the counts agree.
 

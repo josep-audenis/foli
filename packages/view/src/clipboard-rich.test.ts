@@ -579,6 +579,101 @@ describe("pictures in pasted HTML", () => {
     }
   });
 
+  it("get their image after their view closed and the document changed", async () => {
+    const restore = loadImages();
+    try {
+      const { webImage, answer } = pending();
+      const { editor, view, paste } = mount(undefined, { webImage });
+      const story = () => (view as unknown as { mount: { view: EditorView } }).mount.view;
+      view.openStory("header", 0, true);
+      paste(img("header.png"), {}, story());
+      view.closeStory();
+      view.openStory("header", 0, true);
+      const [id] = Object.keys(editor.getDocument().stories ?? {});
+      editor.story(id as string)?.commands.insertText("typed");
+      answer("https://example.com/header.png", "https://app.test/header");
+      await settled();
+      const header = editor.getDocument().stories?.[id as string]?.content.content;
+      expect(shown(editor.getDocument(), header)).toEqual(["https://app.test/header"]);
+      expect(header?.map(textOf).join()).toContain("typed");
+      view.closeStory();
+
+      // Another view of the same editor in its place, as a change of layout makes.
+      paste(img("body.png"));
+      paste(img("late.png"));
+      view.destroy();
+      const host = document.createElement("div");
+      document.body.append(host);
+      views.push(new EditorView(host, editor, { webImage }));
+      editor.commands.insertText("typed");
+      answer("https://example.com/body.png", "https://app.test/body");
+      await settled();
+      expect(shown(editor.getDocument())).toContain("https://app.test/body");
+
+      // Another document in the editor: untouched, and nothing thrown (Vitest fails on an error in a timer).
+      const open = mount().editor.getDocument();
+      editor.setDocument(open);
+      answer("https://example.com/late.png", "https://app.test/late");
+      await settled();
+      expect(editor.getDocument()).toEqual(open);
+    } finally {
+      restore();
+    }
+  });
+
+  it("get their image in a view made read-only since: the paste was allowed", async () => {
+    const restore = loadImages();
+    try {
+      const { webImage, answer } = pending();
+      const { editor, view, paste } = mount(undefined, { webImage });
+      paste(img("one.png"));
+      view.setOptions({ editable: false });
+      answer("https://example.com/one.png", "https://app.test/one");
+      await vi.waitFor(() => expect(shown(editor.getDocument())).toEqual(["https://app.test/one"]));
+    } finally {
+      restore();
+    }
+  });
+
+  it("of the HTML's own without a size are kept once each, at their own size", async () => {
+    const restore = loadImages();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { editor, paste } = mount();
+      // 2.7 MB each: 8.1 of the 10 a document takes.
+      const images = ["A", "B", "C"].map((c) => `data:image/png;base64,${c.repeat(3_600_000)}`);
+      paste(images.map((src) => `<p>x<img src="${src}"></p>`).join(""));
+      const found = () => pictures(editor.getDocument().content.content as NodeJSON[]);
+      await vi.waitFor(() =>
+        expect(found().map((p) => [p.attrs?.width, p.attrs?.height])).toEqual(
+          Array(3).fill([40 * 9525, 20 * 9525]),
+        ),
+      );
+      const { resources = {} } = editor.getDocument();
+      expect(Object.keys(resources)).toHaveLength(3);
+      // Compared by a boolean: a difference of megabytes is not printed.
+      expect(
+        found().every((p, i) => resources[String(p.attrs?.resource)]?.data === images[i]),
+      ).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      restore();
+    }
+  });
+
+  it("whose address fails are boxes, said once an address", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const webImage = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    const { paste } = mount(undefined, { webImage });
+    paste(img("same.png").repeat(3) + img("other.png"));
+    await settled();
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
   it("ask the app once for an image shown many times, and keep it once", async () => {
     const restore = loadImages();
     try {

@@ -124,14 +124,18 @@ checklist in [testing/ime.md](testing/ime.md)):
   column widths, shading, borders and vertical alignment where the HTML (or a spreadsheet's own
   sheet) says them; not row heights, cell margins, rotated text or a number's format. A column
   without a width gets its text's, estimated, not measured. A table of more than 63 columns (Word's
-  limit) or 5000 cells (those merged cells cover included), one more than 8 tables deep, and a plain box around a single cell are read
-  as their text, a paragraph a cell.
+  limit) or 5000 cells (those merged cells cover included), one more than 8 tables deep, and a
+  plain box around a single cell are read as their text, a paragraph a cell. A spreadsheet's own
+  sheet is read for 4 million characters of formatting, more than 5000 cells take: past that, cells
+  keep their text but not what the sheet gives their classes. A table pasted alone with the caret in
+  a table fills its cells from there: columns past the table's last are left out.
 - Pictures in pasted HTML (48.2): an image the HTML holds (`data:`) goes to the app's `upload`;
   without one, or when it fails, it is kept in the document up to 3 MB (10 MB in all); one in a format Word does not open
   (WebP, AVIF, SVG) is kept as a PNG. One named by a web address is never fetched: the app's
   `webImage` gives it, else it is a gray box with its alt text, an image like any other (it is
   saved, and Word shows it). An image still on its way when the paste is undone stays a box after
-  redo. Word's own HTML holds its pictures or names them as files: those are read from the RTF beside
+  redo; one that arrives after the view was made read-only still takes its box's place (the paste
+  was made while editing was allowed). Word's own HTML holds its pictures or names them as files: those are read from the RTF beside
   it where the browser gives a page that (Chromium; not Firefox) and only when both hold as many
   pictures, all others being boxes; a picture Word gives only as EMF or WMF is a box.
 - Word's and other editors' lists are read best effort: nested and numbered ones from hand-written

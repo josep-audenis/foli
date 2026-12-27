@@ -7683,7 +7683,9 @@ export class EditorView {
    * Gives the pictures of a paste their images as they come, each in the place of its box
    * whatever happened to the document meanwhile: not an undo step (undoing the paste takes the
    * picture, redoing it brings it with its image). One that fails stays a box (reported). Given to
-   * the editor, not through this view: a header's is closed by then, or one is open in the body's.
+   * the editor as it is then, not through this view: a header's is closed by then, one is open in
+   * the body's, or the layout made another. One made read-only meanwhile takes them too, on
+   * purpose: the paste was made while editing was allowed.
    *
    * shortcut: the box's image stays among the document's resources, a kilobyte or two (undo
    * takes back the entry the paste added only as it was); one whose paste is undone when its
@@ -7704,22 +7706,26 @@ export class EditorView {
         timer = setTimeout(flush, 50);
         return;
       }
-      const { envelope } = wordContext(this.state) as WordContext;
+      // Not `this.state`: a closed view's stays as it was.
+      const { state } = this.editor;
+      const { envelope } = wordContext(state) as WordContext;
       const resources = { ...envelope.resources };
-      const tr = this.state.tr;
+      const tr = state.tr;
       let total = Object.values(resources).reduce((sum, r) => sum + imageDataSize(r), 0);
       const names = new Map(Object.entries(resources).map(([name, r]) => [r, name]));
       const settled = new Map(ready.map((image) => [image.key, image]));
       ready = [];
       let left = 0;
       // The boxes still here: a key is one paste's own, in no other document.
-      this.state.doc.descendants((node, pos) => {
+      state.doc.descendants((node, pos) => {
         const image =
           node.type.name === "picture" ? settled.get(String(node.attrs.resource)) : undefined;
         if (!image) return;
         const { key, to, attrs } = image;
-        // An image shown many times is kept once.
-        let resource = names.get(to);
+        // Kept already, under this key when it only waited for its size; one that came for many
+        // pictures is kept once.
+        const kept = to.data !== undefined && resources[key]?.data === to.data;
+        let resource = kept ? key : names.get(to);
         if (!resource) {
           const size = imageDataSize(to);
           if (size && total + size > IMAGE_BUDGET.perDocument) {
@@ -7744,23 +7750,25 @@ export class EditorView {
       const key = keys?.get(picture.key);
       const src = picture.src as string;
       if (!key) continue;
-      const image = images.get(src) ?? this.pastedImage(src, doc);
+      const image =
+        images.get(src) ??
+        this.pastedImage(src, doc).catch((error) => {
+          console.warn("Foli: a pasted image was not kept", error);
+          return null;
+        });
       images.set(src, image);
-      image.then(
-        (image) => {
-          if (!image) return;
-          const { resource, natural, alt, decorative } = image;
-          const attrs = {
-            ...pictureSize(picture, width, natural),
-            ...(!picture.alt && alt ? { alt, decorative: null } : {}),
-            ...(!picture.alt && decorative ? { alt: null, decorative: true } : {}),
-          };
-          ready.push({ key, to: resource, attrs });
-          // Those that come together change the document once: it is drawn again for them.
-          timer ??= setTimeout(flush, 30);
-        },
-        (error) => console.warn("Foli: a pasted image was not kept", error),
-      );
+      void image.then((image) => {
+        if (!image) return;
+        const { resource, natural, alt, decorative } = image;
+        const attrs = {
+          ...pictureSize(picture, width, natural),
+          ...(!picture.alt && alt ? { alt, decorative: null } : {}),
+          ...(!picture.alt && decorative ? { alt: null, decorative: true } : {}),
+        };
+        ready.push({ key, to: resource, attrs });
+        // Those that come together change the document once: it is drawn again for them.
+        timer ??= setTimeout(flush, 30);
+      });
     }
   }
 

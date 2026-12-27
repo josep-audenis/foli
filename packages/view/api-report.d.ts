@@ -1186,7 +1186,9 @@ export declare class EditorView {
      * Gives the pictures of a paste their images as they come, each in the place of its box
      * whatever happened to the document meanwhile: not an undo step (undoing the paste takes the
      * picture, redoing it brings it with its image). One that fails stays a box (reported). Given to
-     * the editor, not through this view: a header's is closed by then, or one is open in the body's.
+     * the editor as it is then, not through this view: a header's is closed by then, one is open in
+     * the body's, or the layout made another. One made read-only meanwhile takes them too, on
+     * purpose: the paste was made while editing was allowed.
      *
      * shortcut: the box's image stays among the document's resources, a kilobyte or two (undo
      * takes back the entry the paste added only as it was); one whose paste is undone when its
