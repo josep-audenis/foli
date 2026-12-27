@@ -1280,6 +1280,15 @@
 .foli-style-dialog .foli-dialog-section {
   align-items: center;
 }
+.foli-style-dialog form {
+  flex-wrap: nowrap;
+}
+.foli-style-dialog form > * {
+  flex: none;
+}
+.foli-style-dialog .foli-dialog-panel {
+  align-items: flex-end;
+}
 
 /* Beside the pages there is no room on a narrow screen: over them. */
 @media (max-width: 640px) {
@@ -1288,7 +1297,7 @@
     inset-block: auto 0;
     inset-inline: 0;
     z-index: 20;
-    max-height: 50vh;
+    max-height: 40vh;
     border-block-start: 1px solid var(--foli-border-color);
   }
 }

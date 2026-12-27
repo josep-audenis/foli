@@ -88,6 +88,30 @@ test("61-page document in the whole editor", async ({ page, browserName }) => {
   expect(count.ms).toBeLessThan(1);
 });
 
+// 50.7: a style changed draws and measures again only the blocks that use it, Heading 2 one in
+// fourteen of them; changed back, so its heights and pages are the same ones at every other.
+test("a style changed in a 100-section document", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await routeTestFont(page);
+  await page.goto("/bench.html");
+  await loadTestFont(page);
+  await page.evaluate((doc) => window.foliBench.mount(doc, 0), benchDocument(100));
+  const result: Record<string, unknown> = { bench: "restyle", browser: browserName, sections: 100 };
+  for (const name of ["Heading2", "Normal"]) {
+    const runs: { ms: number; drawn: number }[] = [];
+    for (let i = 0; i < 10; i++)
+      runs.push(
+        await page.evaluate(([style, n]) => window.foliBench.restyle(style, n % 2 === 0), [
+          name,
+          i,
+        ] as const),
+      );
+    result[name] = { ms: round(median(runs.map((run) => run.ms))), drawn: runs[2]?.drawn };
+  }
+  console.log(`BENCH ${JSON.stringify(result)}`);
+  test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
+});
+
 for (const { sections, lists, remote } of CASES) {
   const others = remote ? `, ${remote} others editing` : "";
   test(`${sections}-section document${lists ? " with lists" : ""}${others}`, async ({
