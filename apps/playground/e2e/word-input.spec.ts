@@ -177,11 +177,17 @@ test("T3 on v3: pasted HTML never runs scripts or loads images", async ({ page }
     "text/html":
       '<h1>safe<img src="/should-not-load.png" onerror="window.pwned=true"><script>window.pwned=true</script></h1>',
   });
-  await expect.poll(() => content(page)).toEqual([paragraph({ style: "Heading1" }, text("safe"))]);
+  // The picture is a box of Foli's own, not fetched (48.2: this page gives no `webImage`).
+  const box = { type: "picture", attrs: { height: 914400, width: 914400, resource: "pasted-1" } };
+  await expect
+    .poll(() => content(page))
+    .toEqual([paragraph({ style: "Heading1" }, text("safe"), box)]);
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => (window as unknown as { pwned: boolean }).pwned)).toBe(false);
   expect(requests.filter((url) => url.includes("should-not-load"))).toEqual([]);
-  await expect(editor(page).locator("img, script")).toHaveCount(0);
+  await expect(editor(page).locator("script")).toHaveCount(0);
+  await expect(editor(page).locator("img")).toHaveCount(1);
+  await expect(editor(page).locator("img")).toHaveAttribute("src", /^data:image\/png/);
 });
 
 test.describe("T4 on v3", () => {
