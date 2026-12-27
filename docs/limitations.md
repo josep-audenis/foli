@@ -124,10 +124,10 @@ checklist in [testing/ime.md](testing/ime.md)):
   column widths, shading, borders and vertical alignment where the HTML (or a spreadsheet's own
   sheet) says them; not row heights, cell margins, rotated text or a number's format. A column
   without a width gets its text's, estimated, not measured. A table of more than 63 columns (Word's
-  limit) or 5000 cells, one more than 8 tables deep, and a plain box around a single cell are read
+  limit) or 5000 cells (those merged cells cover included), one more than 8 tables deep, and a plain box around a single cell are read
   as their text, a paragraph a cell.
-- Pictures in pasted HTML (48.2): an image the HTML holds (`data:`) goes to the app's `upload`, or
-  without one is kept in the document up to 3 MB (10 MB in all); one in a format Word does not open
+- Pictures in pasted HTML (48.2): an image the HTML holds (`data:`) goes to the app's `upload`;
+  without one, or when it fails, it is kept in the document up to 3 MB (10 MB in all); one in a format Word does not open
   (WebP, AVIF, SVG) is kept as a PNG. One named by a web address is never fetched: the app's
   `webImage` gives it, else it is a gray box with its alt text, an image like any other (it is
   saved, and Word shows it). An image still on its way when the paste is undone stays a box after

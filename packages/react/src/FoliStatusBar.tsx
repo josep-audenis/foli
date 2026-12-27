@@ -72,7 +72,7 @@ export interface FoliStatusBarProps {
 // Selectors at module scope: `useEditorState` keeps a value while its selector stays the same.
 const headOf = (state: EditorState) => state.selection.head;
 const trackingOf = (state: EditorState) => trackState(state)?.on ?? null;
-/** The body's count: kept by document, so a selection moving does not count it again. */
+/** The body's count: kept by paragraph, so a selection moving counts nothing again and a key only its paragraph. */
 const wordsOf = (state: EditorState) => countWords(state).words;
 const selectedOf = (state: EditorState) =>
   state.selection.empty ? null : countWords(state, { selection: true }).words;

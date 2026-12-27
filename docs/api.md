@@ -1902,8 +1902,8 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   `webImage(url)`: an image pasted HTML names by a web address: resolves to the URL to show it from
   (one the app stored it at, a `data:` URL, or `url` itself: the document then links to it, every
   reader fetches it, and `.docx` export too), to `{ src, alt?, decorative? }`, or to null for none.
-  Without it, or for null or a failure, the picture is a box with its alt text; the view never
-  fetches the address itself.
+  Asked once a paste for an address, however many pictures show it. Without it, or for null or a
+  failure, the picture is a box with its alt text; the view never fetches the address itself.
   `resource(key, resource)`: the URL to show a picture's image from (`key` in the document's
   `resources`); undefined for a key: the resource's own image `data:` URL or web/`blob:` URL,
   else a box of the picture's size with its alt text; `null` (or "") for a key: that box. A web

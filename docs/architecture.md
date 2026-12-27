@@ -518,7 +518,8 @@ Known limits:
   48.2, below). List markup is read best effort. The fixtures are real copies from Word, a
   spreadsheet and a web page (48.3), and hand-written approximations of other editors'.
 - Content the schema cannot fit at the selection, neither as a slice nor as whole blocks, is
-  not pasted (no case known: the T3 sweep pastes every fixture at every text position).
+  not pasted, without a message. The T3 sweep pastes every fixture at every text position of a
+  body, and `clipboard-rich.test.ts` text and a table at the start, middle and end of a cell.
 - The placeholder stylesheet is added when a placeholder is first shown, to the host's shadow
   root or the document head; a host moved into a shadow root after that keeps no styles there.
 - The placeholder stylesheet is an inline `<style>`: a Content Security Policy without
@@ -1154,7 +1155,8 @@ must have loaded, and the container must not be scaled (`transform`, `zoom`).
     selection; text after the selection then ends up in the last pasted block (open-slice
     behaviour). An opaque block at either end has no inside to join, so then the
     blocks go in whole (`insertBlocks`): before or after the caret's paragraph, else between
-    its two halves.
+    its two halves. A table put last in a cell gets an empty paragraph after it (a cell ends with
+    one).
   - A paste starts a new undo step; typing right after it (within the 500 ms grouping window)
     joins that step.
 - **HTML reader** (`htmlToDoc`): the HTML is parsed with `DOMParser` into an inert document and
@@ -1185,7 +1187,7 @@ must have loaded, and the container must not be scaled (`transform`, `zoom`).
   border) does not read back as a rule. Between Foli editors the Foli JSON is read first.
   Fixtures: `packages/view/fixtures/clipboard/`.
 - **Tables in HTML** (48.1, `clipboard-table.ts`): cells are placed as the HTML table model does
-  (spans clamped to the table, a column only where some cell starts), then written as Word's grid
+  (spans end with their `thead`, `tbody` or `tfoot`; a column or a row only where some cell starts), then written as Word's grid
   (`gridSpan`, `vMerge`, `gridAfter`). Each cell's content is read by the same reader on a stack of
   its own. Widths, shading, borders (Word's `mso-border-alt` first) and alignment come from inline
   styles and the old attributes; a spreadsheet's cell classes are written into the elements' styles
@@ -1198,7 +1200,10 @@ must have loaded, and the container must not be scaled (`transform`, `zoom`).
   with its `data:` image or a box (a PNG drawn on a canvas, with the alt text). What needs time
   (the app's `upload` or `webImage`, a PNG made for Word, a size only the image tells) settles
   after (`settleImages`): one transaction for those that come together, outside the undo history
-  and tracking, that gives the pictures still in the document a new resource and their size.
+  and tracking, that gives the pictures still in the document a new resource and their size. A box is found by its
+  resource's key, random for each picture, so neither another client's paste, a paste undone nor
+  another document has it; the change goes to the editor, not through the view, which for a header
+  or a note may be closed by then. The same address is asked for, and its image kept, once a paste.
   Nothing on the web is fetched by the view. Word's HTML names `file:` images: `rtfPictures` takes
   their bytes from the clipboard's RTF, matched by order when the counts agree.
 

@@ -130,7 +130,7 @@ macOS or with a model in a real client.
 
 ## Residual risks (known, accepted for 1.0)
 
-- Pasted data has no size limit (tables are bounded: 63 columns, 5000 cells, 8 deep; images kept
+- Pasted data has no size limit (a table is bounded: 63 columns, 5000 cells written, those its spans cover included, 8 deep; images kept
   in the document: 3 MB each, 10 MB in all): a huge paste slows only the user's own tab. A copied picture
   carries its image as a `data:` URL in the clipboard, so a large one makes a large copy.
 - A Foli copy carrying definitions keeps its links as written (as a `.docx` import does); every
