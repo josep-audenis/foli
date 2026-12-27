@@ -2,6 +2,13 @@
 /** Tables (48.1) and pictures (48.2) in pasted HTML. */
 import { createEditor, type NodeJSON, parseDocument, setTrackChanges, undo } from "@folijs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import mailChromium from "../fixtures/clipboard/mail-page-chromium-capture.html?raw";
+import mailFirefox from "../fixtures/clipboard/mail-page-firefox-capture.html?raw";
+import spreadsheet from "../fixtures/clipboard/spreadsheet-capture.html?raw";
+import webChromium from "../fixtures/clipboard/web-page-chromium-capture.html?raw";
+import webFirefox from "../fixtures/clipboard/web-page-firefox-capture.html?raw";
+import wordHtml from "../fixtures/clipboard/word-capture.html?raw";
+import wordRtf from "../fixtures/clipboard/word-capture-picture.rtf?raw";
 import { dataType, pictureSize, rtfPictures } from "./clipboard-pictures.js";
 import { lengthOf } from "./clipboard-table.js";
 import { EditorView, type EditorViewOptions } from "./view.js";
@@ -384,9 +391,141 @@ describe("pictures in pasted HTML", () => {
   });
 });
 
+describe("clipboard captures", () => {
+  const pictures = (blocks: NodeJSON[]): NodeJSON[] =>
+    blocks.flatMap((b) => (b.type === "picture" ? [b] : pictures(b.content ?? [])));
+  const kinds = (blocks: NodeJSON[]) => blocks.map((b) => [b.type, textOf(b)]);
+
+  it("Word: heading, list, table, picture", () => {
+    const { editor, paste, blocks } = mount();
+    paste(wordHtml);
+    const all = blocks();
+    expect(kinds(all).map(([type, text]) => (type === "table" ? type : text))).toEqual([
+      "Harbour garden plan",
+      "Plant beans in rows, then water them.",
+      "Spade",
+      "Bucket",
+      "table",
+      "",
+      "",
+      "The end.",
+    ]);
+    expect(all[2]?.attrs?.numbering).toMatchObject({ level: 0 });
+    const t = table(all);
+    expect(texts(t)).toEqual([
+      ["Crop", "Rows", "Notes"],
+      ["Beans", "4", "Sun"],
+      ["Peas", "12", "Shade"],
+      ["Total for the plot"],
+    ]);
+    // 141.7 pt and 5 cm: Word's own three columns, within its rounding.
+    const grid = (t.attrs as { grid: number[] }).grid;
+    expect(grid).toHaveLength(3);
+    for (const width of grid) expect(Math.abs(width - 2834)).toBeLessThan(3);
+    expect(t.content?.[0]?.attrs).toMatchObject({ header: true });
+    expect(cell(t, 0, 0).attrs).toMatchObject({
+      shading: { fill: "ADD8E6" },
+      borders: { top: { style: "single", size: 4, color: "auto" } },
+    });
+    expect(cell(t, 1, 1).content?.[0]?.attrs?.justification).toBe("right");
+    expect(cell(t, 3, 0).attrs?.gridSpan).toBe(3);
+    const [picture] = pictures(all);
+    expect(picture?.attrs).toMatchObject({ width: 609600, height: 457200, alt: "A green square" });
+    // Word calls its JPEG a PNG: kept under what it is.
+    const resource = editor.getDocument().resources?.[String(picture?.attrs?.resource)];
+    expect(resource?.contentType).toBe("image/jpeg");
+    expect(resource?.data).toMatch(/^data:image\/jpeg;base64,\/9j\//);
+  });
+
+  it("Word: a picture its HTML only names as a file is read from the RTF beside it", () => {
+    const { editor, paste, blocks } = mount();
+    paste(
+      wordHtml.replace(
+        /src="data:[^"]*"/,
+        'src="file:///C:/Users/user/AppData/Local/Temp/msohtmlclip1/01/clip_image001.png"',
+      ),
+      { "text/rtf": wordRtf },
+    );
+    const resource =
+      editor.getDocument().resources?.[String(pictures(blocks())[0]?.attrs?.resource)];
+    expect(resource?.contentType).toBe("image/png");
+    expect(atob(resource?.data?.split(",")[1] ?? "").slice(16, 24)).toBe("\0\0\0\x08\0\0\0\x06");
+  });
+
+  it("a spreadsheet: a merged title, header colors, borders, numbers to the right", () => {
+    const { paste, blocks } = mount();
+    paste(spreadsheet);
+    const t = table(blocks());
+    expect(texts(t)).toEqual([
+      ["Seed order"],
+      ["Crop", "Packets", "Price"],
+      ["Beans", "4", "3"],
+      ["Peas", "12", "2"],
+    ]);
+    expect(t.attrs?.grid).toEqual([2240, 960, 960]);
+    expect(cell(t, 0, 0).attrs?.gridSpan).toBe(3);
+    expect(cell(t, 1, 0).attrs).toMatchObject({
+      shading: { fill: "ADD8E6" },
+      borders: { top: { style: "single", size: 4 } },
+    });
+    expect(cell(t, 2, 1).content?.[0]?.attrs?.justification).toBe("right");
+  });
+
+  it.each([
+    ["Chromium", webChromium],
+    ["Firefox", webFirefox],
+  ])("a web page, from %s: table, picture, list", (browser, html) => {
+    const { paste, blocks } = mount();
+    paste(html);
+    const all = blocks();
+    const t = table(all);
+    expect(texts(t)).toEqual([
+      ["Crop", "Rows", "Notes"],
+      ["Beans", "4", "Sun"],
+      ["Peas", "12", ""],
+      ["Counted in spring"],
+    ]);
+    expect(t.content?.[0]?.attrs).toMatchObject({ header: true });
+    expect(cell(t, 2, 2).attrs?.vMerge).toBe("continue");
+    // Firefox does not copy what the page's style sheet says.
+    if (browser === "Chromium")
+      expect(cell(t, 0, 0).attrs).toMatchObject({
+        shading: { fill: "DDE8F0" },
+        borders: { top: { style: "single", color: "999999" } },
+      });
+    expect(pictures(all).map((p) => [p.attrs?.alt, p.attrs?.width])).toEqual([
+      ["A green square", 64 * 9525],
+      ["Garden map", 120 * 9525],
+    ]);
+    expect(all.filter((b) => b.attrs?.numbering).map(textOf)).toEqual(["Spade", "Bucket", "Small"]);
+  });
+
+  it.each([
+    ["Chromium", mailChromium],
+    ["Firefox", mailFirefox],
+  ])("a mail read in a browser, from %s: its layout tables are its text", (_, html) => {
+    const { paste, blocks } = mount();
+    paste(html);
+    const all = blocks();
+    expect(all.filter((b) => b.type !== "table").map(textOf)).toEqual(
+      expect.arrayContaining([
+        "Hello gardeners,",
+        "Your seed order is ready.",
+        "The harbour garden team",
+      ]),
+    );
+    expect(texts(table(all))).toEqual([
+      ["Crop", "Packets"],
+      ["Beans", "4"],
+    ]);
+    expect(pictures(all)).toEqual([]);
+  });
+});
+
 describe("lengths and sizes", () => {
   it("reads CSS and HTML lengths", () => {
     expect(lengthOf("120")).toEqual({ value: 1800, type: "dxa" });
+    expect(lengthOf(".5pt")).toEqual({ value: 10, type: "dxa" });
     expect(lengthOf("48pt")).toEqual({ value: 960, type: "dxa" });
     expect(lengthOf("33.3%")).toEqual({ value: 1665, type: "pct" });
     for (const bad of ["", "auto", "calc(1px + 2px)", "0", "-3px", "1e9px", "10vw", null])

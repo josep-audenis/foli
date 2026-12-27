@@ -44,7 +44,7 @@ const UNITS: Readonly<Record<string, number>> = {
 
 /** A CSS length or an HTML dimension (`120`, `50%`, `1.5in`) in twips, or in fiftieths of a percent. */
 export function lengthOf(value: string | null | undefined): Measured | null {
-  const match = /^\s*(\d{1,9}(?:\.\d{1,9})?)([a-z]{0,3}|%)\s*$/i.exec(value ?? "");
+  const match = /^\s*(\d{0,9}(?:\.\d{1,9})?)([a-z]{0,3}|%)\s*$/i.exec(value ?? "");
   if (!match) return null;
   const number = Number(match[1]);
   const unit = (match[2] as string).toLowerCase();
@@ -106,7 +106,7 @@ function wordBorders(style: string): Partial<Record<Side | "all", number>> {
   for (const [, side, value] of style.matchAll(
     /mso-border(?:-(top|left|bottom|right))?-alt:([^;]{0,100})/gi,
   )) {
-    const width = /(\d{1,3}(?:\.\d{1,3})?)pt/i.exec(value as string)?.[1];
+    const width = /(\d{0,3}(?:\.\d{1,3})?)pt/i.exec(value as string)?.[1];
     if (width) out[(side?.toLowerCase() as Side | undefined) ?? "all"] = Number(width) * 20;
   }
   return out;
@@ -314,10 +314,11 @@ function share(asked: readonly number[], room: number): number[] {
   return asked.map((width) => (open.length ? Math.min(width, most) : width));
 }
 
-/** Whether a table is a box around its one cell, drawn as nothing: a page's or a mail's layout. */
+/** Whether a table is a box around its one cell, drawn as nothing or said to be a page's or a mail's layout. */
 function isWrapper(cells: readonly Placed[], table: Element): boolean {
   const [cell] = cells;
   if (cells.length !== 1 || !cell) return false;
+  if (/^\s*(?:presentation|none)\s*$/i.test(table.getAttribute("role") ?? "")) return true;
   const row = cell.element.parentElement;
   return (
     !fillOf([cell.element, row, table]) &&

@@ -330,13 +330,14 @@ describe("htmlToDoc lists, links, colors, alignment", () => {
     ).toEqual([ol(1, item(p(t("a")))), ol(1, item(p(t("b")))), ol(7, item(p(t("c"))))]);
   });
 
-  it("parseColor reads hex, rgb() and basic names; others are null", () => {
+  it("parseColor reads hex, rgb() and names; others are null", () => {
     expect(parseColor("#ABC")).toBe("#aabbcc");
     expect(parseColor(" #A1b2C3 ")).toBe("#a1b2c3");
     expect(parseColor("rgb(255,0,128)")).toBe("#ff0080");
     expect(parseColor("rgb(255 0 128 / 50%)")).toBe("#ff0080");
     expect(parseColor("rgba(1, 2, 3, 0)")).toBeNull();
     expect(parseColor("Navy")).toBe("#000080");
+    expect(parseColor("lightblue")).toBe("#add8e6");
     for (const value of ["", "transparent", "windowtext", "inherit", "#12345", "hsl(0,0%,0%)"]) {
       expect(parseColor(value)).toBeNull();
     }

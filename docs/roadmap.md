@@ -6661,8 +6661,10 @@ What gets in the way today, before anything is moved or added.
   (46.2), size and alt text read. A web address is never fetched without the app's say: a hook, else
   a box with its alt text. The RTF side of a paste from desktop applications, whose pictures the
   HTML only names as local files, looked into: built if small, else a known limit.
-- [ ] 48.3 Real pastes: clipboard captures from Word, a spreadsheet, a web page and a mail, made by
+- [x] 48.3 Real pastes: clipboard captures from Word, a spreadsheet, a web page and a mail, made by
   hand once, kept as fixtures beside the hand-written ones, without anything personal.
+  - [ ] A copy out of a mail program: not made, as it would have meant opening someone's mailbox. An
+    invented HTML mail copied from a browser stands in for it.
 - [ ] 48.4 Fonts: a substitute for Aptos (its widths compared with the free fonts', the nearest
   taken), the line-height difference handled; an optional way for an app to load the substitutes
   (licenses checked, entries in `THIRD_PARTY_NOTICES.md`; nothing loaded unasked). The font box says

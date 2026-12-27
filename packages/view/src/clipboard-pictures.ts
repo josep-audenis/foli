@@ -21,6 +21,21 @@ export interface PastedPicture {
   height?: number;
 }
 
+/** The first bytes of the image types Word opens, in base64. */
+const SIGNATURES: [start: string, type: string][] = [
+  ["iVBORw0KGgo", "png"],
+  ["/9j/", "jpeg"],
+  ["R0lGOD", "gif"],
+];
+
+/** A `data:` URL under its bytes' own type: Word writes JPEGs as `data:image/png`. */
+function named(src: string): string {
+  const found = /^data:image\/[^,]{0,100};base64,\s*/i.exec(src.slice(0, 200))?.[0];
+  if (!found) return src;
+  const type = SIGNATURES.find(([start]) => src.startsWith(start, found.length))?.[1];
+  return type ? `data:image/${type};base64,${src.slice(found.length)}` : src;
+}
+
 /** The size a picture with none is drawn at until its image is known, in CSS px. */
 const UNKNOWN = 96;
 
@@ -40,7 +55,7 @@ export function pictureOf(img: Element, key: string): PastedPicture | null {
   const width = px("width");
   const height = px("height");
   if ((width !== undefined && width <= 1) || (height !== undefined && height <= 1)) return null;
-  const src = address.startsWith("//") ? `https:${address}` : address;
+  const src = address.startsWith("//") ? `https:${address}` : named(address);
   const alt = img.getAttribute("alt");
   return {
     key,

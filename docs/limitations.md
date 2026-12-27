@@ -28,8 +28,9 @@ checklist in [testing/ime.md](testing/ime.md)):
   as [keyboard.md](keyboard.md) maps them there (Cmd for Ctrl, Option for Alt): some are the
   system's or the browser's before the page sees them (Cmd+H, Cmd+Option+D, F3).
 - **Spellcheck and autocorrect** replacing a word at the end or start of a page.
-- **Pastes from real Word, Google Docs and LibreOffice**: the test fixtures are hand-written
-  approximations.
+- **Pastes from Google Docs, LibreOffice and mail programs**: the test fixtures are hand-written
+  approximations (a mail's: an invented one, copied from a browser). Word's, a spreadsheet's and a
+  web page's are real copies of invented content (48.3), on Windows.
 - **Safari**: tests run on Playwright's WebKit on Windows, not Safari on macOS or iOS.
 
 ## Content
@@ -130,11 +131,11 @@ checklist in [testing/ime.md](testing/ime.md)):
   (WebP, AVIF, SVG) is kept as a PNG. One named by a web address is never fetched: the app's
   `webImage` gives it, else it is a gray box with its alt text, an image like any other (it is
   saved, and Word shows it). An image still on its way when the paste is undone stays a box after
-  redo. Word's own HTML names its pictures as files: they are read from the RTF beside it where the
-  browser gives a page that (Chromium; not Firefox) and only when both hold as many pictures, all
-  others being boxes; a picture Word gives only as EMF or WMF is a box.
-- Word and Google Docs lists are read best effort, from
-  hand-written fixtures, not real captures. Pasted text colors equal to black or white and
+  redo. Word's own HTML holds its pictures or names them as files: those are read from the RTF beside
+  it where the browser gives a page that (Chromium; not Firefox) and only when both hold as many
+  pictures, all others being boxes; a picture Word gives only as EMF or WMF is a box.
+- Word and Google Docs lists are read best effort: nested and numbered ones from hand-written
+  fixtures, one bullet list from a real copy of Word's. Pasted text colors equal to black or white and
   highlights equal to white are dropped (defaults, or text from a dark page); colors on block
   containers (a web page's colored sections) and a link's own underline and color are not
   kept. A pasted
