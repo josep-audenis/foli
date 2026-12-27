@@ -118,9 +118,22 @@ checklist in [testing/ime.md](testing/ime.md)):
     one editor, each opens its own dialog.
   - Relative links include `//host/path`, which goes to another site over the page's own
     protocol (allowed by the format; the protocol is still http or https).
-- HTML paste keeps paragraphs, headings, lists, rules, links, colors and alignment; tables from
-  other applications become paragraphs, images in pasted HTML are dropped (an image file pasted
-  or dropped alone goes to the upload hook). Word and Google Docs lists are read best effort, from
+- HTML paste keeps paragraphs, headings, lists, rules, links, colors, alignment, tables and
+  pictures; fonts, sizes and spacing are not read. Tables (48.1): rows, header rows, merged cells,
+  column widths, shading, borders and vertical alignment where the HTML (or a spreadsheet's own
+  sheet) says them; not row heights, cell margins, rotated text or a number's format. A column
+  without a width gets its text's, estimated, not measured. A table of more than 63 columns (Word's
+  limit) or 5000 cells, one more than 8 tables deep, and a plain box around a single cell are read
+  as their text, a paragraph a cell.
+- Pictures in pasted HTML (48.2): an image the HTML holds (`data:`) goes to the app's `upload`, or
+  without one is kept in the document up to 3 MB (10 MB in all); one in a format Word does not open
+  (WebP, AVIF, SVG) is kept as a PNG. One named by a web address is never fetched: the app's
+  `webImage` gives it, else it is a gray box with its alt text, an image like any other (it is
+  saved, and Word shows it). An image still on its way when the paste is undone stays a box after
+  redo. Word's own HTML names its pictures as files: they are read from the RTF beside it where the
+  browser gives a page that (Chromium; not Firefox) and only when both hold as many pictures, all
+  others being boxes; a picture Word gives only as EMF or WMF is a box.
+- Word and Google Docs lists are read best effort, from
   hand-written fixtures, not real captures. Pasted text colors equal to black or white and
   highlights equal to white are dropped (defaults, or text from a dark page); colors on block
   containers (a web page's colored sections) and a link's own underline and color are not
@@ -227,7 +240,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   print; `renderDocument` and `exportPdf` break it, as Word does) holding a nested table, moves whole
   to the next page.
 - Rows pasted into a table fill its cells from the selected one; columns beyond the table's are
-  dropped (not reported). Tables pasted from other applications become paragraphs.
+  dropped (not reported).
 - A column's width is set by dragging its border with a mouse (not by touch) or from the keyboard (Table, Column width…: the
   selection's last column, the next one giving the difference and keeping 0.1 inch, so the
   dialog's range depends on it; a merged cell sets only its last column); a nested table's column
@@ -548,8 +561,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   does not show, or an object URL not drawn yet) comes without its image: a box with its alt
   text, as Word shows a missing image, which `.docx` export refuses until an image is given; a
   paste never takes another package's part name or a page's object URL. Copying in WebKit is not
-  automated (as every clipboard test). Word's
-  picture-and-text paste brings the text only. The clipboard writes a floating picture inline.
+  automated (as every clipboard test). The clipboard writes a floating picture inline.
 - `renderDocument` measures blocks on one long page: the lines after a floating picture may
   wrap a little differently than on the editing view's pages.
 - Word's line numbers count the lines beside a floating picture differently from its own

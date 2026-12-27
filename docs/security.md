@@ -25,7 +25,7 @@ the app's own code and is trusted; it is checked against mistakes, not against a
 | Input                        | Where                                                   | What                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Foli JSON                    | `parseDocument`, `parseContent` (core `v3/document.ts`) | Every node, mark and attribute validated against the schema; unknown keys refused; nesting depth limited; later-version content refused; never repaired or dropped silently (`FoliDocumentError`)                                                                                                                                                                  |
-| Pasted HTML                  | view `clipboard.ts` (`readHTML`)                        | Parsed with `DOMParser` into an inert document, never inserted; only mapped tags kept; colors parsed; links kept only when `isSafeHref`                                                                                                                                                                                                                            |
+| Pasted HTML                  | view `clipboard.ts` (`readHTML`)                        | Parsed with `DOMParser` into an inert document, never inserted; only mapped tags kept; colors parsed; links kept only when `isSafeHref`; images only as `data:` URLs or what the app answers, SVG redrawn as PNG                                                                                                                                                                                                                            |
 | Foli clipboard JSON          | `data-foli-clipboard` in the HTML, core `wordclip.ts`   | Read with `getAttribute` only from a lone wrapper; content through `parseContent` with the editor's schema, styles and notes through `parseDocument` (`fitPaste`); unsafe links dropped when the copy names no definitions                                                                                                                                         |
 | Links                        | core `isSafeHref` (`schema.ts`), the view, `exportPdf`  | `http:`, `https:`, `mailto:`, `tel:` or relative; control characters, spaces and backslashes refused (`java\tscript:`). The view keeps a link as `data-href` and opens only a safe one; copied HTML and PDF link annotations carry only safe absolute ones                                                                                                         |
 | `.docx` zip                  | docx `zip.ts`                                           | At most 10 000 entries and 512 MiB uncompressed (`ZipLimits`); a declared size deflate cannot produce refused; duplicate (case-insensitive) and overlapping entries refused; encrypted, ZIP64 and other methods refused; inflating stops at the declared size; part names never touch a disk                                                                       |
@@ -57,6 +57,9 @@ with document or pasted data (the clipboard reads back markup it built itself).
   to write a picture whose bytes it has nowhere else (no referrer, an image's type, at most 50 MB each;
   the page's Content Security Policy must allow it in `connect-src`; `ExportOptions.resource` returning `null` refuses it). In Node, Deno and Bun it never does, with a DOM
   (jsdom) put in them neither.
+- **Images on the web in pasted HTML** are not fetched unless the app gives the view `webImage`:
+  its function gets an address the pasted page chose, so fetch it without credentials, and check
+  it if a server of yours does the fetching.
 - **Images uploaded from a `.docx`** (`uploadImages`) are the file's bytes under the type it says
   (an image's): serve them with `X-Content-Type-Options: nosniff`, and SVGs from another origin or
   with a Content Security Policy that runs no script (opened on its own, an SVG can run one).
@@ -127,7 +130,8 @@ macOS or with a model in a real client.
 
 ## Residual risks (known, accepted for 1.0)
 
-- Pasted data has no size limit: a huge paste slows only the user's own tab. A copied picture
+- Pasted data has no size limit (tables are bounded: 63 columns, 5000 cells, 8 deep; images kept
+  in the document: 3 MB each, 10 MB in all): a huge paste slows only the user's own tab. A copied picture
   carries its image as a `data:` URL in the clipboard, so a large one makes a large copy.
 - A Foli copy carrying definitions keeps its links as written (as a `.docx` import does); every
   place that opens a link filters it.

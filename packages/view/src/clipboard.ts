@@ -16,6 +16,8 @@ import {
   type WordContext,
   type WordEnvelope,
 } from "@folijs/core/internal";
+import { type PastedPicture, pictureOf, pictureSize, rtfPictures } from "./clipboard-pictures.js";
+import { type BlockNode, inlineSheet, readTable } from "./clipboard-table.js";
 import { PAGE_BREAK_ATTR } from "./render.js";
 import { opaqueParagraphsText, parseOpaque } from "./word/blocks.js";
 import { clipboardBlocks } from "./word/edit.js";
@@ -65,8 +67,12 @@ function foliJSON(json: string): Found | null {
 export interface Found {
   content: unknown;
   open: boolean;
-  /** Read from HTML: schema v2 content as `htmlToDoc` reads it. */
+  /**
+   * Read from HTML: schema v2 content as `htmlToDoc` reads it, with tables and pictures in the
+   * document's own form (`fitPastedV2`), and the images those pictures name.
+   */
   html?: boolean;
+  pictures?: PastedPicture[];
   /** The definitions (styles, numbering, comments) a copy carries. */
   word?: unknown;
 }
@@ -193,6 +199,8 @@ export function docFromClipboard(
   data: Pick<DataTransfer, "getData">,
   marks: readonly MarkJSON[],
   parse: (found: Found) => Omit<Pasted, "open">,
+  /** The width of the text where it goes, in twips: what tables and pictures fit in. */
+  textWidth = 9360,
 ): Pasted | null {
   const json = data.getData(FOLI_MIME);
   const html = data.getData("text/html");
@@ -218,8 +226,14 @@ export function docFromClipboard(
       return carried ? foliJSON(carried) : null;
     },
     () => {
-      const read = html ? readHTML(html) : null;
-      return read && { ...read, html: true };
+      const read = html ? readHTML(html, { width: textWidth }) : null;
+      if (!read) return null;
+      // Word's HTML names its pictures as files; the RTF beside it has them, in the same order.
+      const files = read.pictures.filter((picture) => picture.file);
+      const held = files.length ? rtfPictures(data.getData("text/rtf")) : [];
+      if (held.length === files.length)
+        for (const [i, picture] of files.entries()) if (held[i]) picture.src = held[i];
+      return { ...read, html: true };
     },
     () => (text ? { content: textToDoc(text, marks), open: true } : null),
   ];
@@ -405,9 +419,10 @@ export function parseColor(value: string): string | null {
  * Marks of an element on top of the inherited ones: tags first, then inline styles; a link
  * from `a[href]` when the href is safe (`isSafeHref`; links inside the source page, `#…`, are
  * dropped); text color and highlight from inline elements only (a page's colored containers
- * are layout, not formatting), black text and white highlight being the defaults.
+ * are layout, not formatting) and a table's cells, black text and white highlight being the
+ * defaults. In a `shaded` cell white text is read on its color.
  */
-function marksOf(element: Element, inherited: Marks): Map<string, MarkJSON> {
+function marksOf(element: Element, inherited: Marks, shaded = false): Map<string, MarkJSON> {
   const marks = new Map(inherited);
   const tag = element.localName;
   const tagMark = TAG_MARKS.get(tag);
@@ -430,14 +445,15 @@ function marksOf(element: Element, inherited: Marks): Map<string, MarkJSON> {
   if (decoration.includes("underline")) marks.set("underline", { type: "underline" });
   if (decoration.includes("line-through")) marks.set("strike", { type: "strike" });
   // `text-decoration: none` on a child does not remove a parent's line in CSS: keep it.
-  if (!BLOCK_TAGS.has(tag)) {
+  const cell = shaded && (tag === "td" || tag === "th" || tag === "tr");
+  if (!BLOCK_TAGS.has(tag) || cell) {
     const color = parseColor(
       style.color || (tag === "font" ? (element.getAttribute("color") ?? "") : ""),
     );
     // Black is the default; white text comes from dark pages and would be invisible.
-    if (color === "#000000" || color === "#ffffff") marks.delete("textColor");
+    if (color === "#000000" || (color === "#ffffff" && !shaded)) marks.delete("textColor");
     else if (color) marks.set("textColor", { type: "textColor", attrs: { color } } as MarkJSON);
-    const background = parseColor(style.backgroundColor);
+    const background = cell ? null : parseColor(style.backgroundColor);
     if (background === "#ffffff") marks.delete("highlight");
     else if (background) {
       marks.set("highlight", { type: "highlight", attrs: { color: background } } as MarkJSON);
@@ -514,13 +530,6 @@ function wordListItem(
   };
 }
 
-/** Loose block JSON while reading (validated by the schema afterwards). */
-interface BlockNode {
-  type: string;
-  attrs?: Record<string, unknown>;
-  content?: (BlockNode | InlineJSON)[];
-}
-
 interface Container {
   node: BlockNode;
   kind: "doc" | "list" | "item";
@@ -550,15 +559,30 @@ function finishItem(item: BlockNode): void {
 /**
  * Own HTML reader: maps known tags and inline styles to the schema (paragraphs, headings,
  * lists, rules; bold, italic, underline, strike, links, colors; alignment), drops everything
- * else. The HTML is parsed into an inert document and never inserted.
+ * else. The HTML is parsed into an inert document and never inserted. Schema v2 has no tables
+ * nor pictures: here a table's cells are paragraphs and images are left out (a paste into an
+ * editor keeps both).
  */
 export function htmlToDoc(html: string): DocJSON | null {
   return readHTML(html)?.content ?? null;
 }
 
-/** `htmlToDoc`, plus whether the HTML had no block elements (`Pasted.open`). */
-function readHTML(html: string): { content: DocJSON; open: boolean } | null {
+/** Tables inside tables past this are read as their cells' paragraphs. */
+const MAX_NESTING = 8;
+
+/**
+ * `htmlToDoc`, plus whether the HTML had no block elements (`Pasted.open`). With `rich`, its
+ * tables as tables and its images as pictures, in the document's own form, `width` twips wide at
+ * most, and what is known of those images.
+ */
+function readHTML(
+  html: string,
+  rich?: { width: number },
+): { content: DocJSON; open: boolean; pictures: PastedPicture[] } | null {
   const parsed = new DOMParser().parseFromString(html, "text/html");
+  if (rich) inlineSheet(parsed);
+  const pictures: PastedPicture[] = [];
+  let nesting = 0;
   const doc: BlockNode = { type: "doc", content: [] };
   const stack: Container[] = [{ node: doc, kind: "doc" }];
   let inline: InlineJSON[] | null = null;
@@ -756,8 +780,55 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
     while (stack.some((entry) => entry.word)) pop();
   };
 
+  /** An `<img>`: a picture in the line, its image to be found by the view. */
+  const addPicture = (element: Element, marks: Marks) => {
+    if (!rich) return;
+    const picture = pictureOf(element, `pasted-${pictures.length + 1}`);
+    if (!picture) return;
+    pictures.push(picture);
+    if (!inline) {
+      if (stack.some((entry) => entry.word)) closeWordLists();
+      open("paragraph");
+    }
+    const link = marks.get("link");
+    (inline as unknown as BlockNode[]).push({
+      type: "picture",
+      attrs: {
+        resource: picture.key,
+        ...pictureSize(picture, rich.width),
+        ...(picture.alt ? { alt: picture.alt } : picture.alt === "" ? { decorative: true } : {}),
+      },
+      ...(link ? { marks: [link] } : {}),
+    });
+    afterSpace = false;
+  };
+  /** A table's cell, read apart: nothing opened in it is seen outside, nor what is outside in it. */
+  const readCell = (cell: Element, row: Element, shaded: boolean, context: Context) => {
+    const read: BlockNode = { type: "tableCell", content: [] };
+    const outer = stack.splice(0, stack.length, { node: read, kind: "doc" });
+    const marks = marksOf(cell, marksOf(row, context.marks, shaded), shaded);
+    const bold = /^(normal|[1-5]00)$/.test((cell as HTMLElement).style?.fontWeight ?? "");
+    const header = cell.localName === "th";
+    if (header && !bold) marks.set("bold", { type: "bold" });
+    const child: Context = {
+      marks,
+      pre: /^pre/.test((cell as HTMLElement).style?.whiteSpace ?? ""),
+      align: alignOf(cell) ?? alignOf(row) ?? (header ? "center" : undefined),
+      shaded,
+    };
+    open("paragraph", 1, child.pre, child.align);
+    let hasBlock = false;
+    for (const node of cell.childNodes) hasBlock = walk(node, child) || hasBlock;
+    close(!hasBlock);
+    while (stack.length > 1) pop();
+    stack.splice(0, stack.length, ...outer);
+    return read.content as BlockNode[];
+  };
+
   interface Context {
     marks: Marks;
+    /** In a table's cell with a color of its own. */
+    shaded?: boolean | undefined;
     pre: boolean;
     align: Alignment | undefined;
   }
@@ -773,9 +844,11 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
     const tag = element.localName;
     // Before the noise check: Google Docs hides its page-break <hr> (display: none).
     if (isPageBreak(element)) {
-      addPageBreak();
+      // Word has no page break in a table's cell.
+      if (!nesting) addPageBreak();
       return false;
     }
+    if (tag === "img" && !isNoise(element)) addPicture(element, context.marks);
     if (SKIPPED_TAGS.has(tag) || isNoise(element)) return false;
     if (tag === "br") {
       // Chrome marks "the copied range ended with a line break" this way; it is not content.
@@ -784,9 +857,10 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
     }
     const whiteSpace = (element as HTMLElement).style?.whiteSpace ?? "";
     const child: Context = {
-      marks: marksOf(element, context.marks),
+      marks: marksOf(element, context.marks, context.shaded),
       pre: context.pre || tag === "pre" || whiteSpace.startsWith("pre"),
       align: BLOCK_TAGS.has(tag) ? (alignOf(element) ?? context.align) : context.align,
+      shaded: context.shaded,
     };
     const children = () => {
       let hasBlock = false;
@@ -832,6 +906,20 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
       closeTo(height);
       return true;
     }
+    if (tag === "table" && rich && nesting < MAX_NESTING) {
+      close(false);
+      nesting++;
+      const table = readTable(element, rich.width, isNoise, (cell, { row, shaded }) =>
+        readCell(cell, row, shaded, child),
+      );
+      nesting--;
+      if (table) {
+        for (const caption of element.children)
+          if (caption.localName === "caption") walk(caption, child);
+        container().push(table);
+        return true;
+      }
+    }
     if (tag === "hr") {
       close(false);
       container().push({ type: "horizontalRule" });
@@ -856,6 +944,6 @@ function readHTML(html: string): { content: DocJSON; open: boolean } | null {
   while (stack.length > 1) pop();
   const content = doc.content as BlockNode[];
   return content.length
-    ? { content: { type: "doc", content } as unknown as DocJSON, open: !sawBlock }
+    ? { content: { type: "doc", content } as unknown as DocJSON, open: !sawBlock, pictures }
     : null;
 }

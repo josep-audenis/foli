@@ -6653,11 +6653,11 @@ What gets in the way today, before anything is moved or added.
 
 ### Tasks
 
-- [ ] 48.1 Tables pasted as tables: rows, header cells, merged cells, column widths, cell shading,
+- [x] 48.1 Tables pasted as tables: rows, header cells, merged cells, column widths, cell shading,
   borders and alignment where the HTML says them, within the text's width (47.2's rule). In a table,
   as Foli's own rows paste today; while tracking, as an inserted table. No `innerHTML`; sizes
   bounded.
-- [ ] 48.2 Pictures in pasted HTML: `data:` images kept with the document as an uploaded one is
+- [x] 48.2 Pictures in pasted HTML: `data:` images kept with the document as an uploaded one is
   (46.2), size and alt text read. A web address is never fetched without the app's say: a hook, else
   a box with its alt text. The RTF side of a paste from desktop applications, whose pictures the
   HTML only names as local files, looked into: built if small, else a known limit.
