@@ -5,7 +5,11 @@ import { textBoxesIn } from "./edit.js";
 type Envelope = WordContext["envelope"];
 
 /** What a style gives the text that uses it: its name, its place in the gallery and what follows it do not. */
-const LOOK = ["type", "basedOn", "isDefault", "paragraph", "run"] as const;
+const LOOK = [
+  ...(["type", "basedOn", "isDefault", "paragraph", "run"] as const),
+  // A table style's.
+  ...(["table", "row", "cell", "conditions"] as const),
+];
 
 /** Styles by id: with duplicate ids the first wins, as the resolver reads them. */
 function byId(styles: readonly StyleJSON[]): Map<string, StyleJSON> {

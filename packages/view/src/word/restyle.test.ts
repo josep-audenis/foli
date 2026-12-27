@@ -7,8 +7,10 @@ import {
   type NodeJSON,
   type StyleJSON,
 } from "@folijs/core";
+import { type WordContext, wordContext } from "@folijs/core/internal";
 import { afterEach, describe, expect, it } from "vitest";
 import { EditorView } from "../index.js";
+import { restyled } from "./restyle.js";
 
 let views: EditorView[] = [];
 afterEach(() => {
@@ -123,6 +125,29 @@ describe("a style's change draws again only what uses it (50.7)", () => {
     matchesNew(editor, view);
     editor.commands.undo();
     matchesNew(editor, view);
+  });
+
+  it("a table style's conditions, or its cells' look: any block", () => {
+    const { editor } = setup();
+    const { envelope } = wordContext(editor.state) as WordContext;
+    const styled = (over: Partial<StyleJSON>) => ({
+      ...envelope,
+      styles: [
+        ...envelope.styles,
+        { id: "Grid", type: "table", name: "Grid", ...over } as StyleJSON,
+      ],
+    });
+    const look = { shading: { pattern: "clear", color: "auto", fill: "FF0000" } };
+    for (const over of [
+      { cell: look },
+      { table: { cellSpacing: 20 } },
+      { row: { cantSplit: true } },
+      { conditions: [{ type: "firstRow", cell: look }] },
+    ] as Partial<StyleJSON>[])
+      expect(restyled(styled({}), styled(over)), JSON.stringify(over)).toBeNull();
+    expect(restyled(styled({}), styled({ name: "Other" }))?.(editor.state.doc.child(0))).toBe(
+      false,
+    );
   });
 
   it("waits for a composition to end", () => {

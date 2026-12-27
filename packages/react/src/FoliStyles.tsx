@@ -4,6 +4,7 @@
  * is, the styles' part and its own, each cleared alone.
  */
 import {
+  type AppliedFormatting,
   applyStyle,
   clearFormattingOf,
   documentStyles,
@@ -13,15 +14,21 @@ import {
   formattingAt,
   formattingPaneShown,
   openDialog,
-  type ParagraphPropertiesJSON,
-  type StyleDefinition,
   type StyleInfo,
   stylesPaneShown,
   toggleFormattingPane,
   toggleStylesPane,
   usedStyles,
 } from "@folijs/core";
-import { type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useActiveEditor, useEditorOrContext, useEditorState } from "./editor.js";
 import { FoliContextMenu } from "./FoliContextMenu.js";
 import {
@@ -166,8 +173,20 @@ function StyleList({
     shown.findIndex((s) => (active ? s.id === active : isCurrent(s, current))),
   );
   const rowAt = (i: number) => list.current?.children[i] as HTMLElement | undefined;
+  /** The style whose menu was opened last, and its row. */
+  const asked = useRef<{ id: string; row: number } | null>(null);
+  // Deleted from its menu, its row goes with the focus: the next one has it.
+  useEffect(() => {
+    if (!asked.current || shown.some((s) => s.id === asked.current?.id)) return;
+    const row = Math.min(asked.current.row, shown.length - 1);
+    asked.current = null;
+    if (document.activeElement !== document.body) return;
+    setActive(shown[row]?.id ?? null);
+    (list.current?.children[row] as HTMLElement | undefined)?.querySelector("button")?.focus();
+  }, [shown]);
   const openMenu = (style: StyleInfo, i: number, point?: { x: number; y: number }) => {
     const box = rowAt(i)?.getBoundingClientRect();
+    asked.current = { id: style.id, row: i };
     setActive(style.id);
     setMenu({ style, at: point ?? { x: box?.left ?? 0, y: box?.bottom ?? 0 } });
   };
@@ -344,37 +363,59 @@ const TEXT_NAMES = new Map<string, ToolbarMessage>([
   ["lang", "Language"],
 ]);
 
-/** What is direct, in words: `Bold, Size: 14 pt`. */
+/** What is direct, in words (`Bold, Size: 14 pt`), and what only some of the selection has. */
 function words(
   t: Translate,
   names: ReadonlyMap<string, ToolbarMessage>,
   entries: readonly (readonly [string, string | undefined])[],
+  several: readonly string[],
 ): string {
-  const said = entries.map(([key, value]) => {
+  const all = [...entries, ...several.map((key) => [key, t("(several)")] as const)];
+  const said = all.map(([key, value]) => {
     const known = names.get(key);
     const name = known ? t(known) : t("Other formatting");
     return value ? `${name}: ${value}` : name;
   });
-  return [...new Set(said)].join(", ");
+  return [...new Set(said)].join(", ") || t("None");
 }
 
-const paragraphWords = (t: Translate, direct: ParagraphPropertiesJSON) =>
+/** Whether a property says that there is none of it: over a style's, that is formatting too. */
+const isOff = (key: string, value: unknown): boolean => {
+  if (value === false) return true;
+  if (!value || typeof value !== "object") return false;
+  const parts = value as Record<string, unknown>;
+  if (key === "numbering") return parts.id === 0;
+  if (key === "borders")
+    return Object.values(value).every((side) => ["none", "nil"].includes(side?.style));
+  return key === "shading" && parts.pattern === "clear" && (parts.fill ?? "auto") === "auto";
+};
+
+const paragraphWords = (t: Translate, { direct, several }: AppliedFormatting["paragraph"]) =>
   words(
     t,
     PARAGRAPH_NAMES,
-    Object.entries(direct).map(([key, value]) => [key, value === false ? t("Off") : undefined]),
+    Object.entries(direct).map(([key, value]) => [key, isOff(key, value) ? t("Off") : undefined]),
+    several,
   );
 
-const textWords = (t: Translate, direct: StyleDefinition["run"]) =>
+const textWords = (t: Translate, { direct, several }: AppliedFormatting["text"]) =>
   words(
     t,
     TEXT_NAMES,
     direct.map(({ type, attrs = {} }) => {
-      if (attrs.value === false) return [type, t("Off")];
-      if (type === "font") return [type, String(attrs.ascii ?? attrs.hAnsi ?? "")];
-      if (type === "fontSize") return [type, `${Number(attrs.value) / 2} pt`];
-      return [type, undefined];
+      if (attrs.value === false || attrs.value === "none" || attrs.style === "none")
+        return [type, t("Off")];
+      // For complex scripts or East Asian text only: the text here shows none of it.
+      const other = ["", undefined] as const;
+      if (type === "font") {
+        const name = attrs.ascii ?? attrs.hAnsi;
+        if (name) return [type, String(name)];
+        return attrs.asciiTheme || attrs.hAnsiTheme ? [type, undefined] : other;
+      }
+      if (type === "fontSize") return attrs.value ? [type, `${Number(attrs.value) / 2} pt`] : other;
+      return attrs.value === null ? other : [type, undefined];
     }),
+    several.filter((type) => type !== "characterStyle"),
   );
 
 function Applied({
@@ -388,6 +429,7 @@ function Applied({
 }) {
   const at = useEditorState(formattingAt, { editor, isEqual: sameJson });
   const styles = useEditorState(documentStyles, { editor });
+  const [inside, setInside] = useState(false);
   const nameOf = (id: string) => {
     const style = styles.find((s) => s.id === id || s.linked === id);
     return style ? styleName(t, style.name) : id;
@@ -406,6 +448,8 @@ function Applied({
             type="button"
             aria-label={label}
             aria-disabled={!applies || undefined}
+            onFocus={() => setInside(true)}
+            onBlur={() => setInside(false)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
               if (!applies || !editor.run(clearFormattingOf(level))) return;
@@ -420,9 +464,12 @@ function Applied({
     );
   };
   const { paragraph, text } = at;
-  const none = t("None");
   return (
-    <div className="foli-styles-applied" aria-live="polite">
+    <div
+      className="foli-styles-applied"
+      // What a Clear button here changed is said; what each move of the caret shows is not.
+      aria-live={inside ? "polite" : "off"}
+    >
       <h3>{t("Paragraph")}</h3>
       <dl>
         {row(
@@ -433,7 +480,7 @@ function Applied({
         )}
         {row(
           t("Its own formatting"),
-          paragraphWords(t, paragraph.direct) || none,
+          paragraphWords(t, paragraph),
           t("Clear the paragraph formatting"),
           "paragraph",
         )}
@@ -442,16 +489,13 @@ function Applied({
       <dl>
         {row(
           t("Style"),
-          text.style ? nameOf(text.style) : none,
+          text.style
+            ? nameOf(text.style)
+            : t(text.several.includes("characterStyle") ? "(several)" : "None"),
           t("Clear the character style"),
           "characterStyle",
         )}
-        {row(
-          t("Its own formatting"),
-          textWords(t, text.direct) || none,
-          t("Clear the text formatting"),
-          "text",
-        )}
+        {row(t("Its own formatting"), textWords(t, text), t("Clear the text formatting"), "text")}
       </dl>
     </div>
   );

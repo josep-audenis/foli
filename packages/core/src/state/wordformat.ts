@@ -533,11 +533,18 @@ function applyStyle(
 
 // ---------- run properties ----------
 
-/** The inline nodes of the selection a run property applies to (markers have no text to format). @internal */
-export function runsIn(state: EditorState, type: MarkType) {
+/** The inline nodes of `ranges` a run property applies to (markers have no text to format). @internal */
+export function runsIn(
+  state: EditorState,
+  type: MarkType,
+  ranges: readonly { from: number; to: number }[] = state.selection.ranges.map((r) => ({
+    from: r.from,
+    to: r.to,
+  })),
+) {
   const context = wordContext(state);
   const found: { node: Node; pos: number; parent: Node }[] = [];
-  for (const { from, to } of state.selection.ranges)
+  for (const { from, to } of ranges)
     state.doc.nodesBetween(from, to, (node, pos, parent) => {
       if (!node.isInline || !parent?.type.allowsMarkType(type)) return undefined;
       if (!isMarker(context, node)) found.push({ node, pos, parent });
@@ -2051,8 +2058,8 @@ function nextCase(paragraphs: readonly string[]): Exclude<TextCase, "cycle"> {
   return titled && text !== text.toLocaleUpperCase() ? "upper" : "lower";
 }
 
-/** The word around a caret (null between words). */
-function wordAt(state: EditorState): { from: number; to: number } | null {
+/** The word around a caret (null between words). @internal */
+export function wordAt(state: EditorState): { from: number; to: number } | null {
   const { $from } = state.selection;
   const text = $from.parent.textBetween(0, $from.parent.content.size, undefined, "￼");
   let from = $from.parentOffset;

@@ -100,9 +100,11 @@ export function StyleDialog({
     }
   });
   const [draft, setDraft] = useState(() => styleDraft(editor.state, kind, from ?? start("linked")));
-  const [opened, setOpened] = useState(() => draft.state.doc);
+  const [opened] = useState(() => draft.state.doc);
   const [basedOn, setBasedOn] = useState(() => (from ?? start("linked")).basedOn);
   const [next, setNext] = useState(from?.next ?? null);
+  /** What a character style has not, for when the type is a paragraph's again. */
+  const aside = useRef<Pick<StyleDefinition, "basedOn" | "paragraph"> | null>(null);
   const [quick, setQuick] = useState(from?.quick ?? true);
   const [part, setPart] = useState<Part | null>(null);
   const [problem, setProblem] = useState<StyleProblem | null>(null);
@@ -128,15 +130,16 @@ export function StyleDialog({
     // The formatting stays; what it does not say is the new base's.
     draft.run(changeStyle(DRAFT_STYLE, { basedOn: base }));
   };
-  const pickKind = (kind: Kind) => {
-    setKind(kind);
+  const pickKind = (to: Kind) => {
+    setKind(to);
     setProblem(null);
-    const made = start(kind);
-    const { run } = draftLook(draft);
-    const again = styleDraft(editor.state, kind, { ...made, run });
-    setDraft(again);
-    setOpened(again.state.doc);
-    setBasedOn(made.basedOn);
+    if (character === (to === "character")) return;
+    // The text's formatting stays; a base is of the style's own type.
+    const { paragraph, run } = draftLook(draft);
+    const other = aside.current ?? start(to);
+    aside.current = { basedOn, paragraph };
+    setDraft(styleDraft(editor.state, to, { ...start(to), ...other, run }));
+    setBasedOn(other.basedOn);
   };
 
   const refused = (why: StyleProblem | null) => {
@@ -147,7 +150,14 @@ export function StyleDialog({
     event.preventDefault();
     const look = draftLook(draft);
     if (style === null || !from) {
-      const made: NewStyle = { type: kind, name, basedOn, next, quick, ...look };
+      const made: NewStyle = {
+        type: kind,
+        name,
+        basedOn,
+        quick,
+        ...look,
+        next: character ? null : next,
+      };
       const why = styleProblem(editor.state, null, made);
       if (why || !editor.run(createStyle(made, { apply: true }))) return refused(why);
       return onClose(true);

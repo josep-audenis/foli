@@ -79,7 +79,7 @@ describe("styles (50.8)", () => {
         text: { italic: true },
       }).ok,
     ).toBe(true);
-    expect(styleOf(s, "Callout")).toMatchObject({ basedOn: "Own", next: "Normal", quick: true });
+    expect(styleOf(s, "Callout")).toMatchObject({ basedOn: "Own", next: "Normal" });
     s.read();
     expect(s.setStyle("b2", "Callout").ok).toBe(true);
     // Text alone too, as Word's New Style makes one.
@@ -125,6 +125,9 @@ describe("styles (50.8)", () => {
       ["Own", { basedOn: "Term" }, /no paragraph style "Term"/],
       ["Own", { rename: "heading 1" }, /has that name|Word's own/],
       ["Own", { rename: "a;b" }, /semicolons/],
+      ["Own", { rename: 5 }, /rename is the style's new name/],
+      ["Own", { basedOn: 5 }, /by its name, a string/],
+      ["Own", { next: {} }, /by its name, a string/],
       ["Own", { create: true }, /has that name/],
       ["Own", { type: "character" }, /keeps its type/],
       ["Own", { text: { size: -3 } }, /size is in points/],

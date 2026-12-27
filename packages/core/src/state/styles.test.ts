@@ -168,6 +168,10 @@ describe("changing a style (50.2)", () => {
       ["A", { name: " " }, "name-missing"],
       ["A", { name: "a{b" }, "name-invalid"],
       ["A", { name: "a,b" }, "name-invalid"],
+      // What an XML file cannot hold.
+      ["A", { name: "a\u0001b" }, "name-invalid"],
+      ["A", { name: "a\ud83d" }, "name-invalid"],
+      ["A", { name: "a\uffff" }, "name-invalid"],
       ["A", { name: "x".repeat(254) }, "name-invalid"],
       ["A", { name: "b" }, "name-taken"],
       ["A", { name: "Heading 2" }, "built-in"],
@@ -445,8 +449,8 @@ describe("the selection and its styles (50.3, 50.6)", () => {
       run: { bold: true, color: "FF0000" },
     });
     expect(formattingAt(editor.state)).toEqual({
-      paragraph: { style: "A", direct: {} },
-      text: { style: null, direct: [] },
+      paragraph: { style: "A", direct: {}, several: [] },
+      text: { style: null, direct: [], several: [] },
     });
     editor.commands.undo();
     expect(shows(editor, 1).run.color).toBeNull();
@@ -607,8 +611,8 @@ describe("the selection and its styles (50.3, 50.6)", () => {
       return editor;
     };
     const all = {
-      paragraph: { style: "A", direct: { justification: "center" } },
-      text: { style: "T", direct: [bold] },
+      paragraph: { style: "A", direct: { justification: "center" }, several: [] },
+      text: { style: "T", direct: [bold], several: [] },
     };
     expect(formattingAt(make().state)).toEqual(all);
     const after = (level: Parameters<typeof clearFormattingOf>[0]) => {
@@ -621,9 +625,81 @@ describe("the selection and its styles (50.3, 50.6)", () => {
       ...all,
       paragraph: { ...all.paragraph, style: normal },
     });
-    expect(after("paragraph")).toEqual({ ...all, paragraph: { style: "A", direct: {} } });
+    expect(after("paragraph")).toEqual({
+      ...all,
+      paragraph: { style: "A", direct: {}, several: [] },
+    });
     expect(after("characterStyle")).toEqual({ ...all, text: { ...all.text, style: null } });
-    expect(after("text")).toEqual({ ...all, text: { style: "T", direct: [] } });
+    expect(after("text")).toEqual({ ...all, text: { style: "T", direct: [], several: [] } });
+  });
+
+  it("says what only some of the selection has, or has otherwise; the language is cleared too", () => {
+    const t = mark("characterStyle", { id: "T" });
+    const u = mark("characterStyle", { id: "U" });
+    const lang = mark("lang", { value: "es-ES" });
+    const editor = editorOf(
+      [
+        p("One", { justification: "center", keepNext: true }, [bold, t, red]),
+        p("Two", { justification: "right" }, [u, red, lang]),
+      ],
+      [style("T", { type: "character" }), style("U", { type: "character" })],
+    );
+    editor.select(1, 9);
+    expect(formattingAt(editor.state)).toEqual({
+      paragraph: { style: normal, direct: {}, several: ["justification", "keepNext"] },
+      text: { style: null, direct: [red], several: ["characterStyle", "bold", "lang"] },
+    });
+    for (const level of ["characterStyle", "text", "paragraph"] as const)
+      expect(editor.run(clearFormattingOf(level))).toBe(true);
+    expect(formattingAt(editor.state)).toEqual({
+      paragraph: { style: normal, direct: {}, several: [] },
+      text: { style: null, direct: [], several: [] },
+    });
+  });
+
+  it("at a caret is about the word it is in, and between words about the text typed next", () => {
+    const t = mark("characterStyle", { id: "T" });
+    const editor = editorOf(
+      [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "On" },
+            { type: "text", text: "ly this", marks: [bold, t] },
+          ],
+        },
+      ],
+      [style("T", { type: "character" })],
+    );
+    const text = () => editor.state.doc.child(0).toJSON().content;
+    editor.select(2);
+    expect(formattingAt(editor.state)?.text.several).toEqual(["characterStyle", "bold"]);
+    expect(editor.run(clearFormattingOf("text"))).toBe(true);
+    expect(editor.run(clearFormattingOf("characterStyle"))).toBe(true);
+    expect(text()).toEqual([
+      { type: "text", text: "Only" },
+      { type: "text", text: " this", marks: [t, bold] },
+    ]);
+    for (const level of ["text", "characterStyle"] as const)
+      expect(editor.can(clearFormattingOf(level))).toBe(false);
+    editor.commands.undo();
+    editor.commands.undo();
+    // Part of a run: only that part.
+    editor.select(1, 4);
+    editor.run(clearFormattingOf("text"));
+    expect(text().map((n: NodeJSON) => [n.text, n.marks?.length ?? 0])).toEqual([
+      ["On", 0],
+      ["l", 1],
+      ["y this", 2],
+    ]);
+    // No word at the caret.
+    const spaces = editorOf([p("a   b", {}, [bold])]);
+    spaces.select(3);
+    expect(formattingAt(spaces.state)?.text.direct).toEqual([bold]);
+    expect(spaces.run(clearFormattingOf("text"))).toBe(true);
+    expect(formattingAt(spaces.state)?.text.direct).toEqual([]);
+    spaces.commands.insertText("x");
+    expect(spaces.state.doc.child(0).maybeChild(1)?.marks).toEqual([]);
   });
 
   it("while tracking, a style's change is not recorded and applying one is", () => {

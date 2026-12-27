@@ -83,7 +83,7 @@ describe("New Style and Modify Style (50.4)", () => {
       name: "Beta",
       basedOn: "Normal",
       next: "Normal",
-      quick: true,
+      quick: false,
       paragraph: { justification: "center" },
       run: [bold],
     });
@@ -119,6 +119,87 @@ describe("New Style and Modify Style (50.4)", () => {
     rerender(<FoliToolbar editor={other} tabs={wordRibbonTabs} label="Tools" />);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(definition(other, "A")?.name).toBe("Alpha");
+  });
+
+  it("a new one is for the header it was opened in, and closes with it; a change of one stays", () => {
+    const document = {
+      ...word(p("One")),
+      section: { headers: { default: "h" } },
+      stories: {
+        h: { kind: "header", content: { type: "doc", content: [p("Head", "A")] } },
+      },
+    } as FoliDocument;
+    for (const [open, name, stays] of [
+      [openDialog("style"), "New Style", false],
+      [openStyleDialog("A"), "Modify Style", true],
+    ] as const) {
+      const editor = createEditor({ document });
+      const view = { open: { id: "h", side: "header", variant: "default", section: 0 } as unknown };
+      editor.storyView = view as unknown as Editor["storyView"];
+      ribbon(editor);
+      run(editor.story("h") as Editor, open);
+      expect(screen.getByRole("dialog", { name })).toBeTruthy();
+      act(() => {
+        view.open = null;
+        editor.markSaved();
+      });
+      expect(screen.queryByRole("dialog", { name }) !== null).toBe(stays);
+      cleanup();
+    }
+  });
+
+  it("a new one stays open while someone else writes, for the text it was opened on", () => {
+    const editor = editorOf(p("One"), p("Two"));
+    editor.select(6, 9);
+    ribbon(editor);
+    run(editor, openDialog("style"));
+    fireEvent.change(field("Name"), { target: { value: "Mine" } });
+    run(editor, (state, dispatch) => {
+      dispatch?.(state.tr.insertText("More ", 1));
+      return true;
+    });
+    expect(field("Name").value).toBe("Mine");
+    press("OK");
+    const mine = documentStyles(editor.state).find((s) => s.name === "Mine")?.id;
+    expect(editor.getDocument().content.content?.map((n) => n.attrs?.style)).toEqual([
+      undefined,
+      mine,
+    ]);
+    // Another selection is another start.
+    run(editor, openDialog("style"));
+    act(() => editor.select(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps what was set when the type is another", () => {
+    const editor = editorOf(p("One", "A"));
+    ribbon(editor);
+    run(editor, openDialog("style"));
+    const type = (value: string) => fireEvent.change(field("Style type"), { target: { value } });
+    fireEvent.change(field("Name"), { target: { value: "Mine" } });
+    fireEvent.change(field("Style based on"), { target: { value: "Normal" } });
+    fireEvent.change(field("Style for following paragraph"), { target: { value: "A" } });
+    press("Paragraph…");
+    fireEvent.change(field("Alignment"), { target: { value: "center" } });
+    press("Close");
+    press("Font…");
+    const font = within(screen.getByRole("dialog", { name: "Font" }));
+    fireEvent.click(font.getByLabelText("Strikethrough"));
+    press("Close");
+    type("paragraph");
+    expect(field("Style based on").value).toBe("Normal");
+    // As a character style its text formatting; back again, the paragraph's too.
+    type("character");
+    expect(field("Style based on").value).toBe("");
+    type("paragraph");
+    press("OK");
+    const id = documentStyles(editor.state).find((s) => s.name === "Mine")?.id as string;
+    expect(definition(editor, id)).toMatchObject({
+      basedOn: "Normal",
+      next: "A",
+      paragraph: { justification: "center" },
+      run: [{ type: "strike" }],
+    });
   });
 
   it("makes a style from the selection and puts it there; a name must be free", () => {
@@ -227,13 +308,17 @@ describe("the Styles pane (50.5)", () => {
     ]);
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
     // The selection is in it, and has nothing of its own to give it.
-    expect(entries("Alpha")).toEqual(["Add to the Styles gallery", "Delete Alpha"]);
-    fireEvent.click(screen.getByRole("menuitem", { name: "Add to the Styles gallery" }));
-    expect(definition(editor, "A")?.quick).toBe(true);
+    expect(entries("Alpha")).toEqual(["Remove from the Styles gallery", "Delete Alpha"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from the Styles gallery" }));
+    expect(definition(editor, "A")?.quick).toBe(false);
     entries("Alpha");
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete Alpha" }));
     expect(definition(editor, "A")).toBeNull();
     expect(screen.queryByRole("button", { name: "Alpha, more options" })).toBeNull();
+    // The focus was on what is gone: the next row has it.
+    const rows = [...document.querySelectorAll(".foli-styles-item")];
+    expect(rows).toContain(document.activeElement);
+    expect((document.activeElement as HTMLElement).tabIndex).toBe(0);
   });
 
   it("the gallery's right-click menu is the style's, and one taken out of it leaves it", () => {
@@ -297,5 +382,67 @@ describe("what is applied here (50.6)", () => {
     expect(said()[0]).toBe("Normal");
     run(editor, setParagraphStyle("A"));
     expect(said()[0]).toBe("Alpha");
+  });
+
+  it("says what is off, what is for other scripts and what only some of the selection has", () => {
+    const paragraph = (attrs: object, ...marks: object[]) =>
+      ({
+        type: "paragraph",
+        attrs,
+        content: [{ type: "text", text: "One", marks }],
+      }) as NodeJSON;
+    const applied = (...content: NodeJSON[]) => {
+      cleanup();
+      const editor = createEditor({ document: word(...content) });
+      editor.select(1, editor.state.doc.content.size - 1);
+      render(<FoliStyles editor={editor} />);
+      run(editor, toggleFormattingPane);
+      const pane = screen.getByRole("region", { name: "Applied formatting" });
+      return [...pane.querySelectorAll("dd:nth-of-type(1)")].map((e) => e.textContent);
+    };
+    expect(
+      applied(
+        paragraph(
+          { numbering: { id: 0, level: 0 }, keepNext: false },
+          { type: "underline", attrs: { style: "none" } },
+          { type: "highlight", attrs: { value: "none" } },
+        ),
+      ),
+    ).toEqual([
+      "Normal",
+      "Keep with next: Off, Numbering: Off",
+      "None",
+      "Underline: Off, Highlight: Off",
+    ]);
+    expect(
+      applied(
+        paragraph(
+          {},
+          { type: "bold", attrs: { value: null, complexScript: true } },
+          { type: "fontSize", attrs: { value: null, complexScript: 28 } },
+          { type: "font", attrs: { cs: "Arial" } },
+        ),
+      ),
+    ).toEqual(["Normal", "None", "None", "Other formatting"]);
+    expect(
+      applied(
+        paragraph(
+          { justification: "center" },
+          { type: "bold" },
+          { type: "characterStyle", attrs: { id: "T" } },
+        ),
+        paragraph({ style: "A" }, { type: "italic" }),
+      ),
+    ).toEqual([
+      "(several)",
+      "Alignment: (several)",
+      "(several)",
+      "Bold: (several), Italic: (several)",
+    ]);
+    // Read aloud when a button here changed it, not at each move of the caret.
+    const live = () => document.querySelector(".foli-styles-applied")?.getAttribute("aria-live");
+    expect(live()).toBe("off");
+    act(() => button("Clear the text formatting").focus());
+    expect(live()).toBe("polite");
   });
 });

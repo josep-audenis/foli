@@ -5678,8 +5678,11 @@ export function FoliToolbar({
             (current?.name === "symbol" && symbolInsert) ||
             // The clipboard's keys are not about the selection.
             (!replaced && current?.name === "clipboard") ||
-            // Nor is the change of a style: what others write meanwhile stays (`changeStyle`).
-            (!replaced && current?.name === "style" && typeof current.style === "string") ||
+            // Nor is the change of a style: what others write meanwhile stays (`changeStyle`). A
+            // new one is for the selection it opened on, which goes with what is written.
+            (!replaced &&
+              current?.name === "style" &&
+              (typeof current.style === "string" || transactions.some((tr) => tr.docChanged))) ||
             (live && (current?.name === "font" || current?.name === "paragraph"))
               ? { ...current, selection: state.selection }
               : current &&
@@ -5820,20 +5823,25 @@ export function FoliToolbar({
       | "layoutSize";
     restore: HTMLElement | null;
     selection: EditorState["selection"];
-    /** The style the style dialog changes, and its document. */
+    /** The style the style dialog changes, its document, and the editor it opened on. */
     style?: string | null;
     document?: string | undefined;
+    editor?: Editor;
   } | null>(null);
   useEffect(() => {
     if (disabled) setWordDialog(null);
   }, [disabled]);
-  // The style dialog is for the document it opened in, not for another editor's.
+  // The style dialog is for the document it opened in, not for another editor's; a new style also
+  // for the text it opened on: a header's is not the body's.
   const documentId = wordContext(editor.state)?.id;
   useEffect(() => {
     setWordDialog((current) =>
-      current?.name === "style" && current.document !== documentId ? null : current,
+      current?.name === "style" &&
+      (current.document !== documentId || (!current.style && current.editor !== editor))
+        ? null
+        : current,
     );
-  }, [documentId]);
+  }, [documentId, editor]);
   // The note options dialog (from the notes menu).
   const [noteDialog, setNoteDialog] = useState<{ restore: HTMLElement | null } | null>(null);
   const [columnDialog, setColumnDialog] = useState<{ restore: HTMLElement | null } | null>(null);
@@ -5980,6 +5988,7 @@ export function FoliToolbar({
           selection,
           style,
           document: wordContext(editor.state)?.id,
+          editor,
         });
       else if (name === "columnWidth") setColumnDialog({ restore });
       else if (name === "controlProperties") setControlDialog({ restore, selection });

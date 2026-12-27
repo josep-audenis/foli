@@ -27,7 +27,6 @@ import {
 import {
   builtinName,
   builtinStyle,
-  clearFormatting,
   defaultParagraphStyleOf,
   ensureStyle,
   OFFERED_STYLES,
@@ -37,6 +36,7 @@ import {
   setParagraphStyle,
   setRunMark,
   styleNamed,
+  wordAt,
 } from "./wordformat.js";
 
 /** A paragraph or character style, as a list of them shows it. */
@@ -362,7 +362,9 @@ export function styleProblem(
     const was = style?.name ?? style?.id;
     if (!name) return "name-missing";
     if (name !== was) {
-      if (name.length > 253 || /[{}\\;,]/.test(name)) return "name-invalid";
+      // Signs Word refuses, and what no XML file can hold (a lone half of a pair too).
+      if (name.length > 253 || /[{}\\;,\p{Cc}\p{Cs}\uFFFE\uFFFF]/u.test(name))
+        return "name-invalid";
       if ((style && isWords(style)) || wordStyle(name)) return "built-in";
       if (styleNameTaken(envelope.styles, name, style?.id)) return "name-taken";
     }
@@ -622,11 +624,20 @@ export function deleteStyle(id: string): Command {
 const shared = <T>(values: readonly T[]): T | undefined =>
   values.length && values.every((v) => deepEqual(v, values[0])) ? values[0] : undefined;
 
-/** The marks on each piece of selected text, and its paragraph; at a caret, those typed text gets. */
-function textIn(state: EditorState): readonly { marks: readonly Mark[]; parent: Node }[] {
+/**
+ * The marks on each piece of text in `ranges` (default: the selection), and its paragraph; where
+ * there is none, as at a caret, those typed text gets.
+ */
+function textIn(
+  state: EditorState,
+  ranges?: Ranges,
+): readonly { marks: readonly Mark[]; parent: Node }[] {
   const { selection } = state;
   const type = state.schema.marks.bold;
-  const runs = selection.empty || !type ? [] : runsIn(state, type).filter((r) => r.node.isText);
+  const runs =
+    (selection.empty && !ranges) || !type
+      ? []
+      : runsIn(state, type, ranges).filter((r) => r.node.isText);
   return runs.length
     ? runs.map((r) => ({ marks: r.node.marks, parent: r.parent }))
     : [
@@ -637,7 +648,10 @@ function textIn(state: EditorState): readonly { marks: readonly Mark[]; parent: 
       ];
 }
 
-const textMarks = (state: EditorState) => textIn(state).map(({ marks }) => marks);
+type Ranges = readonly { from: number; to: number }[] | undefined;
+const textMarks = (state: EditorState, ranges?: Ranges) =>
+  textIn(state, ranges).map(({ marks }) => marks);
+const plainMarks = (marks: readonly Mark[]) => marks.map((m) => m.toJSON() as MarkJSON);
 
 /** The character style all the selected text (or the text typed next) is in; null: none, or several. */
 export function characterStyleAt(state: EditorState): string | null {
@@ -646,8 +660,8 @@ export function characterStyleAt(state: EditorState): string | null {
   return shared(textMarks(state).map(id)) ?? null;
 }
 
-/** Formatting that is not a style's: what all of the selection has of it. */
-function directAt(state: EditorState): { paragraph: Paragraph; run: MarkJSON[] } {
+/** Formatting that is not a style's: what all of the selection has of it (text: of `ranges`). */
+function directAt(state: EditorState, ranges?: Ranges): { paragraph: Paragraph; run: MarkJSON[] } {
   const paragraphs = paragraphsIn(state).map(({ node }) => paragraphOf(node.attrs) as Json);
   const paragraph = Object.fromEntries(
     PARAGRAPH_KEYS.flatMap((key) => {
@@ -655,7 +669,7 @@ function directAt(state: EditorState): { paragraph: Paragraph; run: MarkJSON[] }
       return value === undefined ? [] : [[key, value]];
     }),
   );
-  const texts = textMarks(state).map((marks) => runOf(marks.map((m) => m.toJSON() as MarkJSON)));
+  const texts = textMarks(state, ranges).map((marks) => runOf(plainMarks(marks)));
   const run = RUN_MARKS.flatMap(
     (name) => shared(texts.map((marks) => marks.find((m) => m.type === name))) ?? [],
   );
@@ -664,19 +678,57 @@ function directAt(state: EditorState): { paragraph: Paragraph; run: MarkJSON[] }
 
 /** What is applied where the selection is, and by what (Word's Style Inspector). */
 export interface AppliedFormatting {
-  /** The paragraphs' style (null: several), and the formatting of their own they all have. */
-  paragraph: { style: string | null; direct: ParagraphPropertiesJSON };
-  /** The text's character style (null: none, or several), and the formatting of its own it all has. */
-  text: { style: string | null; direct: MarkJSON[] };
+  /**
+   * The paragraphs' style (null: several), the formatting of their own they all have, and the
+   * names of the properties only some of them have, or have otherwise.
+   */
+  paragraph: { style: string | null; direct: ParagraphPropertiesJSON; several: string[] };
+  /**
+   * The text's character style (null: none, or several), the formatting of its own it all has,
+   * and the names of the marks only some of it has, or has otherwise (`characterStyle` too).
+   */
+  text: { style: string | null; direct: MarkJSON[]; several: string[] };
 }
 
-/** What the selection has from its styles and what is its own; null outside a document's text. */
+/** The word a caret is in: what its formatting is asked of, and cleared from. */
+function wordRange(state: EditorState): Ranges {
+  const word = state.selection.empty ? wordAt(state) : null;
+  return word ? [word] : undefined;
+}
+
+/**
+ * What the selection has from its styles and what is its own; null outside a document's text. At a
+ * caret the text is the word it is in, and between words the text typed next.
+ */
 export function formattingAt(state: EditorState): AppliedFormatting | null {
-  if (!wordContext(state) || !paragraphsIn(state).length) return null;
-  const { paragraph, run } = directAt(state);
+  const paragraphs = paragraphsIn(state);
+  if (!wordContext(state) || !paragraphs.length) return null;
+  const ranges = wordRange(state);
+  const { paragraph, run } = directAt(state, ranges);
+  const texts = textMarks(state, ranges).map(plainMarks);
+  const style = (marks: readonly MarkJSON[]) =>
+    marks.find((m) => m.type === "characterStyle")?.attrs?.id as string | undefined;
+  const styles = new Set(texts.map(style));
   return {
-    paragraph: { style: paragraphStyleAt(state), direct: paragraph },
-    text: { style: characterStyleAt(state), direct: run },
+    paragraph: {
+      style: paragraphStyleAt(state),
+      direct: paragraph,
+      several: PARAGRAPH_KEYS.filter(
+        (key) => !(key in paragraph) && paragraphs.some(({ node }) => isSet(node.attrs[key])),
+      ),
+    },
+    text: {
+      style: styles.size === 1 ? ([...styles][0] ?? null) : null,
+      direct: run,
+      several: [
+        ...(styles.size > 1 ? ["characterStyle"] : []),
+        ...RUN_MARKS.filter(
+          (type) =>
+            !run.some((m) => m.type === type) &&
+            texts.some((marks) => marks.some((m) => m.type === type)),
+        ),
+      ],
+    },
   };
 }
 
@@ -1020,20 +1072,32 @@ export type FormattingLevel = "paragraphStyle" | "paragraph" | "characterStyle" 
 /**
  * Takes one of the four things off the selection and leaves the others (Word's Style Inspector):
  * the paragraphs' style (they are then in the default one), the paragraphs' own formatting, the
- * text's character style, the text's own formatting. Applies when there is any.
+ * text's character style, the text's own formatting. At a caret the text is the word it is in,
+ * and between words the text typed next. Applies when there is any.
  */
 export function clearFormattingOf(level: FormattingLevel): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context) return false;
-    if (level === "text")
-      return textMarks(state).some((m) => runOf(m.map((x) => x.toJSON() as MarkJSON)).length > 0)
-        ? clearFormatting()(state, dispatch)
-        : false;
-    if (level === "characterStyle")
-      return textMarks(state).some((m) => state.schema.marks.characterStyle?.isInSet(m))
-        ? setCharacterStyle(null)(state, dispatch)
-        : false;
+    if (level === "text" || level === "characterStyle") {
+      const { selection } = state;
+      const ranges = wordRange(state);
+      const names = level === "text" ? RUN_MARKS : [level];
+      if (selection.empty && !ranges) {
+        const marks = state.storedMarks ?? marksAt(selection.$from);
+        const rest = marks.filter((m) => !names.includes(m.type.name));
+        if (rest.length === marks.length) return false;
+        dispatch?.(state.tr.setStoredMarks(rest));
+        return true;
+      }
+      return attempt(state, dispatch, (tr) => {
+        const { from, to } = ranges?.[0] ?? selection;
+        for (const type of names.flatMap((name) => state.schema.marks[name] ?? []))
+          for (const { node, pos } of runsIn(state, type, ranges))
+            if (type.isInSet(node.marks))
+              tr.removeMark(Math.max(from, pos), Math.min(to, pos + node.nodeSize), type);
+      });
+    }
     const keys = level === "paragraph" ? PARAGRAPH_KEYS : ["style"];
     return attempt(state, dispatch, (tr) => {
       for (const { node, pos } of paragraphsIn(state))

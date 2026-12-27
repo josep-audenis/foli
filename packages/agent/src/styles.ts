@@ -79,7 +79,7 @@ const KEYS = [
 const PROBLEMS: Record<StyleProblem, string> = {
   "name-missing": "A style needs a name.",
   "name-invalid":
-    "A style's name cannot have braces, backslashes, semicolons or commas, nor more than 253 characters.",
+    "A style's name cannot have braces, backslashes, semicolons, commas or control characters, nor more than 253 characters.",
   "name-taken": "Another style has that name.",
   "built-in": "It is one of Word's own styles: they can be changed, not renamed, deleted or made.",
   loop: "A style cannot be based on itself, nor on one that is based on it.",
@@ -131,6 +131,8 @@ function wrong(change: unknown): string | null {
     if (c[key] !== undefined && c[key] !== true) return `${key} is true, or left out.`;
   if (c.delete && given.length > 1) return "delete goes alone.";
   if (c.create && c.rename !== undefined) return "With create, name is the new style's name.";
+  if (c.rename !== undefined && typeof c.rename !== "string")
+    return "rename is the style's new name, a string.";
   if (c.type !== undefined && (!c.create || (c.type !== "paragraph" && c.type !== "character")))
     return "type is paragraph or character, with create: a style keeps its type.";
   if (c.gallery !== undefined && typeof c.gallery !== "boolean") return "gallery is true or false.";
