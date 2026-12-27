@@ -18,8 +18,8 @@ export interface BlockNode {
 const MAX_COLUMNS = 63;
 /** Past these, as written, a table is read as its cells' paragraphs too: laying it out would freeze the page. */
 const MAX_CELLS = 5000;
-/** What `inlineSheet` writes at most, in characters: 5000 cells of a spreadsheet take a tenth. */
-const MAX_INLINED = 10_000_000;
+/** What `inlineSheet` writes at most, in characters: 5000 cells of a spreadsheet take some 3 million. */
+const MAX_INLINED = 4_000_000;
 /** A page wider than Word's widest (22 inches) is not one. */
 const MAX_TWIPS = 31_680;
 /** Word's narrowest column when dragged: 0.1 inch. */

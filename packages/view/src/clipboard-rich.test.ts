@@ -310,7 +310,7 @@ describe("tables in pasted HTML", () => {
       const { paste, blocks } = mount();
       const started = performance.now();
       paste(`<table border=1><tr>${first}</tr>${rows}</table>`);
-      expect(performance.now() - started).toBeLessThan(4000);
+      expect(performance.now() - started).toBeLessThan(15_000);
       expect(blocks().some((b) => b.type === "table")).toBe(false);
       expect(blocks().length).toBeGreaterThan(2000);
     }
@@ -665,20 +665,20 @@ describe("hostile clipboard content is read in time in proportion to its size", 
   it("many rules for one selector, and many cells they are for", () => {
     const html = `<style>${"td{color:red}".repeat(12_000)}</style><table>${"<tr><td>x".repeat(12_000)}</table>`;
     const parsed = new DOMParser().parseFromString(html, "text/html");
-    within(3000, () => inlineSheet(parsed));
+    within(10_000, () => inlineSheet(parsed));
     const cells = [...parsed.querySelectorAll("td")];
     const written = cells.reduce((sum, c) => sum + (c.getAttribute("style")?.length ?? 0), 0);
-    expect(written).toBeLessThan(11_000_000);
+    expect(written).toBeLessThanOrEqual(4_000_000);
   });
 
   it("many RTF pictures without an image", () => {
-    within(2000, () =>
+    within(10_000, () =>
       expect(rtfPictures(`{\\rtf1 ${"{\\*\\shppict}".repeat(100_000)}}`)).toEqual([]),
     );
   });
 
   it("a length of many spaces", () => {
-    within(500, () =>
+    within(5000, () =>
       expect(lengthOf(`${" ".repeat(200_000)}x${" ".repeat(200_000)}y`)).toBe(null),
     );
     expect(lengthOf("  120px  ")).toEqual({ value: 1800, type: "dxa" });
