@@ -125,6 +125,9 @@ The code is Foli's own.
     marks it `addToHistory: false`.
   - An undo or redo whose steps no longer apply (their effect was already reverted outside
     history) is discarded instead of leaving an empty reverse event.
+  - An undo that would take away an image a picture still names (another editor's copy of it)
+    leaves the image; one that brings back a picture brings its image if it has gone since
+    (ADR-0012).
   - Undo/redo replays mark steps through addMark/removeMark, so redo is exact even when marks
     were changed outside history.
 - **Commands** have the shape `(state, dispatch?) => boolean`:
@@ -890,7 +893,7 @@ button let go outside the page or the window losing the focus cancel. Not yet: t
 nested table, and a keyboard way to set a column's width (the table menu's).
 
 Picture commands (10.8c, `packages/core/src/state/pictures.ts`): `insertPicture` adds the image
-as a new resource (`foli-picture-N`, its `url` or opted-in `data:` URL checked as the envelope's
+as a new resource (`foli-picture-N`, N random in a shared document, its `url` or opted-in `data:` URL checked as the envelope's
 resources are, a `data:` URL of the stated type) and inserts the picture at the selection
 (over selected cells, in the anchor cell) with the marks typing would get there (never a
 tracked change's), as one undo step; it needs alt text unless the picture is marked decorative

@@ -13,7 +13,7 @@ import { type Mappable, Mapping, StepMap } from "../transform/stepmap.js";
 import { natural, record, Step, type StepJSON, StepResult } from "../transform/steps.js";
 import type { Transform } from "../transform/transform.js";
 import { text } from "../v3/check.js";
-import type { CommentJSON, FoliDocument, StoryJSON } from "../v3/document.js";
+import type { CommentJSON, FoliDocument, ResourceJSON, StoryJSON } from "../v3/document.js";
 import {
   checkCommentJSON,
   envelopeValueError,
@@ -841,6 +841,125 @@ export function storedStepsApply(context: WordContext, steps: readonly Step[]): 
   return (
     envelopeStepsHold(context.envelope, steps) && storyStepsApply(context.stories, steps, true)
   );
+}
+
+/**
+ * `steps` without the resource changes already made: an image kept or given back since
+ * (`missingResources`) is there when redo comes to add it.
+ * @internal
+ */
+export function withoutDoneResources(envelope: WordEnvelope, steps: readonly Step[]): Step[] {
+  const run = new EnvelopeRun(envelope);
+  return steps.filter((step) => {
+    if (!(step instanceof EnvelopeStep)) return true;
+    if (step.key === "resources" && deepEqual(run.before(step), step.after)) return false;
+    run.apply(step);
+    return true;
+  });
+}
+
+/** @internal */
+export type Resources = Readonly<Record<string, ResourceJSON>>;
+
+/** Adds to `used` the resources a node with `attrs` names: a picture's, a watermark's. */
+function addUsed(used: Set<string>, attrs: Attrs | undefined): void {
+  const watermark = attrs?.watermark as { picture?: unknown } | null | undefined;
+  for (const key of [attrs?.resource, watermark?.picture])
+    if (typeof key === "string") used.add(key);
+}
+
+/**
+ * The keys of the resources that the pictures and watermarks in `parts` (anything with a JSON
+ * form: a document's content, comments, steps) name.
+ */
+export function usedResources(parts: unknown): Set<string> {
+  const used = new Set<string>();
+  JSON.stringify(parts, (_key, value) => {
+    addUsed(used, (value as { attrs?: Attrs } | null)?.attrs);
+    return value;
+  });
+  return used;
+}
+
+/**
+ * Those of `known` the document has no more after `tr`, though a picture in one of its trees
+ * still names them: two people's pictures can share one image, so whoever takes it away with
+ * their own picture (undo) must leave it for the other's.
+ * @internal
+ */
+export function missingResources(
+  state: EditorState,
+  tr: Transaction,
+  known: Resources | null | undefined,
+): Resources {
+  const context = wordContext(state);
+  if (!context || !known) return {};
+  const now = afterEnvelopeSteps(context.envelope, tr.steps).resources ?? {};
+  const gone = Object.entries(known).filter(([key]) => !Object.hasOwn(now, key));
+  // The usual case: no tree is walked.
+  if (!gone.length) return {};
+  const ids = new Set(context.stories.keys());
+  for (const step of tr.steps) if (step instanceof StoryStep) ids.add(step.id);
+  const used = usedResources(applyCommentSteps(context.envelope.comments, tr.steps));
+  // Walked, not written as JSON: 5 ms against 270 for 40 000 paragraphs.
+  for (const tree of [tr.doc, ...[...ids].map((id) => storyAfter(state, tr, id)?.doc)])
+    tree?.descendants((node) => addUsed(used, node.attrs));
+  return Object.fromEntries(gone.filter(([key]) => used.has(key)));
+}
+
+/**
+ * `removed`, the resources taken away that steps kept for later (`kept`: undo's, those not sent)
+ * name, after `tr` too: such a step may show its picture again (`missingResources`).
+ * @internal
+ */
+export function removedResources(
+  state: EditorState,
+  tr: Transaction,
+  removed: Resources | undefined,
+  kept: unknown,
+): Resources | undefined {
+  const envelope = wordContext(state)?.envelope;
+  if (!envelope?.resources) return removed;
+  const now = afterEnvelopeSteps(envelope, tr.steps).resources ?? {};
+  const gone = Object.entries(envelope.resources).filter(([key]) => !Object.hasOwn(now, key));
+  if (!gone.length) return removed;
+  const used = usedResources(kept);
+  return Object.fromEntries(
+    [...Object.entries(removed ?? {}), ...gone].filter(([key]) => used.has(key)),
+  );
+}
+
+/**
+ * Whether `step` changes one of `resources`.
+ * @internal
+ */
+export const changesResource = (step: Step, resources: Resources): boolean =>
+  step instanceof EnvelopeStep &&
+  step.key === "resources" &&
+  Object.hasOwn(resources, step.path[0] ?? "");
+
+/**
+ * The resources that `steps` add or take away.
+ * @internal
+ */
+export function stepResources(steps: readonly Step[]): Resources {
+  const out: Record<string, ResourceJSON> = {};
+  for (const step of steps) {
+    if (!(step instanceof EnvelopeStep) || step.key !== "resources") continue;
+    const [key] = step.path;
+    for (const side of [step.before, step.after])
+      if (side !== undefined) Object.assign(out, key === undefined ? side : { [key]: side });
+  }
+  return out;
+}
+
+/**
+ * Makes `tr` add `resources` to the document, which has none under their keys.
+ * @internal
+ */
+export function addResources(tr: Transaction, resources: Resources): void {
+  for (const [key, resource] of Object.entries(resources))
+    tr.step(new EnvelopeStep("resources", undefined, resource, [key]));
 }
 
 /**

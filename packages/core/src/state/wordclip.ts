@@ -48,7 +48,7 @@ import {
 import { migrateToV3 } from "../v3/migrate.js";
 import { Resolver } from "../v3/resolve.js";
 import { controlsIn, copiedControl, freshControlId } from "./controls.js";
-import { freshId, idsOf, isShared } from "./ids.js";
+import { freshId, idsOf, isShared, resourceNumber } from "./ids.js";
 import { noteIds, noteKindOf } from "./notes.js";
 import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
@@ -582,7 +582,7 @@ function fit(
   const freeKey = (key: string) => {
     let next = key;
     for (
-      let i = freshId(state, 1);
+      let i = resourceNumber(state, 1);
       (shared && next === key) ||
       (resources && Object.hasOwn(resources, next)) ||
       takenKeys.has(next);
@@ -594,11 +594,13 @@ function fit(
     return next;
   };
   const mapResource = (key: string): string => {
-    if (same) return key;
-    const known = resourceKeys.get(key);
-    if (known !== undefined) return known;
     const carried =
       source.resources && Object.hasOwn(source.resources, key) ? source.resources[key] : undefined;
+    // Copied here, unless its image has gone since (its paste undone): the copy's is used.
+    if (same && (!carried || (target.resources && Object.hasOwn(target.resources, key))))
+      return key;
+    const known = resourceKeys.get(key);
+    if (known !== undefined) return known;
     const { part: _part, size, url, ...rest } = carried ?? { contentType: "" };
     const web = url !== undefined && !/^\s*blob:/i.test(url) ? url : undefined;
     let next: string;
