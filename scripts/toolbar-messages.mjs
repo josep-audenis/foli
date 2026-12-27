@@ -14,6 +14,7 @@ const sources = [
   "packages/react/src/InsertDialogs.tsx",
   "packages/react/src/TableDialogs.tsx",
   "packages/react/src/TableBorders.tsx",
+  "packages/react/src/ReviewDialogs.tsx",
   "packages/react/src/ChartDialog.tsx",
   "packages/react/src/ViewTab.tsx",
   "packages/react/src/StyleGallery.tsx",
@@ -78,6 +79,9 @@ for (const match of gallery
   .slice(0, gallery.indexOf("\n];"))
   .matchAll(new RegExp(`\\bname:\\s*${string}`, "g")))
   found.add(JSON.parse(`"${match[1]}"`));
+
+// Captions of groups the ribbon had before Phase 49: apps may still use and translate them.
+for (const text of ["Changes", "Picture"]) found.add(text);
 
 // Shown text starts with a capital, a digit, a symbol (`1, 2, 3`, `*, †, ‡`), a parenthesis
 // (`(normal text)`) or a value filled in (`{columns}x{rows} Table`), or is a list of

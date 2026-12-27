@@ -84,6 +84,7 @@ export {
 export {
   defaultToolbarItems,
   defaultToolbarTabs,
+  developerTab,
   FoliToolbar,
   type FoliToolbarProps,
   selectionInTable,
@@ -117,5 +118,6 @@ export {
   type ToolbarMessages,
   toolbarMessages,
 } from "./messages.js";
+export type { ToolbarCompare } from "./ReviewDialogs.js";
 export type { LengthUnit } from "./units.js";
 export type { ToolbarZoom } from "./ViewTab.js";

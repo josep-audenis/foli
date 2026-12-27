@@ -6798,13 +6798,13 @@ Bring Forward's neighbours, which did not answer; the narrow widths of the tabs 
 - [x] 49.2 Buttons in two halves, as Word's Paste, Accept, Delete and Bring Forward: the button does
   the usual thing, its arrow opens the rest. A toolbar item an app can use too; keyboard, KeyTips
   and overflow included; the underline's style and the color buttons use it.
-- [ ] 49.3 Home: Clipboard complete (Paste through the Clipboard API, with what to press when the
+- [x] 49.3 Home: Clipboard complete (Paste through the Clipboard API, with what to press when the
   browser refuses it), Find, Replace and Select. `navigate` stays an item for apps that use it.
-- [ ] 49.4 Insert, Layout and References as the map has them; what moves out goes to its place in
+- [x] 49.4 Insert, Layout and References as the map has them; what moves out goes to its place in
   Word (the horizontal line under Borders, controls to Developer).
-- [ ] 49.5 Review and View: Word Count, the comments' commands, Accept and Reject with menus,
+- [x] 49.5 Review and View: Word Count, the comments' commands, Accept and Reject with menus,
   Compare (an app gives the other file; the options `compareDocuments` has), Immersive.
-- [ ] 49.6 The contextual tabs: Table Layout's groups, the nine alignments, Alt Text, Arrange the
+- [x] 49.6 The contextual tabs: Table Layout's groups, the nine alignments, Alt Text, Arrange the
   same on Layout, Picture Format, Shape Format and Format.
 - [ ] 49.7 `FoliTitleBar`: quick access (chosen by the user, kept by the app), name and saved state,
   places for the app's own buttons, narrow windows. Optional: an app with a header of its own leaves

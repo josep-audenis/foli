@@ -100,7 +100,8 @@ export const defaultContextMenuItems: readonly ContextMenuItem[] = [
   {
     key: "paste",
     label: "Paste",
-    run: () => void paste().catch(() => undefined),
+    // Refused by the browser: the toolbar's dialog says which keys work.
+    run: (editor) => void paste().catch(() => editor.run(openDialog("clipboard"))),
     enabled: () => typeof navigator !== "undefined" && !!navigator.clipboard?.read,
   },
   {

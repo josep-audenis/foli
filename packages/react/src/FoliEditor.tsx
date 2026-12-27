@@ -1,5 +1,6 @@
 import {
   commentOnly as commentOnlyPlugin,
+  commentsPaneShown,
   type DocumentTarget,
   type Editor,
   type EditorDocument,
@@ -268,6 +269,8 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     (state) => (wordContext(state)?.envelope.comments.length ?? 0) > 0,
     { editor },
   );
+  // Review ▸ Show Comments (49.5).
+  const commentsShown = useEditorState(commentsPaneShown, { editor });
   const onChangeRef = useRef(onChange);
   const canvasRef = useRef<FoliCanvasHandle>(null);
   const editorLayout = useEditorState(viewLayout, { editor });
@@ -393,6 +396,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             disabled={readOnly}
             commentOnly={commentOnly}
             comments={comments !== false}
+            onlyOwnComments={onlyOwnComments}
             upload={canvas.upload}
             // Groups are arrays of items, tabs are objects; an empty array is no items (as in 1.0).
             items={toolbar === true || tabbed ? undefined : (toolbar as ToolbarGroups)}
@@ -485,7 +489,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             <FoliComments
               editor={editor}
               readOnly={readOnly}
-              hidden={comments === "auto" && !hasComments}
+              hidden={(comments === "auto" && !hasComments) || !commentsShown}
               onlyOwnComments={onlyOwnComments ?? commentOnly}
               mentions={mentions}
               onMention={onMention}

@@ -4,10 +4,16 @@ import { Fragment, type Mark, type MarkType, type NodeType, Slice } from "../mod
 import { ReplaceStep, type Step } from "../transform/steps.js";
 import type { CommentJSON, FoliDocument } from "../v3/document.js";
 import {
+  addComment,
+  commentAnchors,
+  commentAt,
   commentMentions,
   commentOnly,
   mentionText,
+  nextComment,
   onlyCommentSteps,
+  previousComment,
+  resolveComment,
   resolvedCommentIds,
 } from "./comments.js";
 import { createEditor, type Editor } from "./editor.js";
@@ -424,5 +430,50 @@ describe("commentMentions", () => {
       },
     ];
     expect(commentMentions({ content })).toEqual([ana, { name: "Odd", email: "o%zz@x" }]);
+  });
+});
+
+describe("Between comments (49.5)", () => {
+  const editor = () => {
+    const made = editorOf([p(text("one two three"))]);
+    // From the end, so the positions before stay.
+    made.select(9, 14);
+    made.run(addComment("c3"));
+    made.select(1, 4);
+    made.run(addComment("c1"));
+    return made;
+  };
+  const selected = (e: Editor) =>
+    e.state.doc.textBetween(e.state.selection.from, e.state.selection.to);
+
+  it("goes round the open ones both ways, and knows the one at the caret", () => {
+    const e = editor();
+    e.select(0, 0);
+    expect(commentAt(e.state)).not.toBeNull();
+    e.run(nextComment);
+    e.run(nextComment);
+    expect(selected(e)).toBe("three");
+    const three = commentAt(e.state) as number;
+    e.run(nextComment);
+    expect(selected(e)).toBe("one");
+    e.run(previousComment);
+    expect(selected(e)).toBe("three");
+    e.run(resolveComment(three));
+    e.run(nextComment);
+    e.run(nextComment);
+    expect(selected(e)).toBe("one");
+  });
+
+  it("does not apply without an open comment, nor where there is none at the caret", () => {
+    const e = editor();
+    e.commands.deleteAllComments();
+    expect(e.can(nextComment)).toBe(false);
+    expect(commentAt(e.state)).toBeNull();
+  });
+
+  it("gives each caller of commentAnchors a map of its own", () => {
+    const e = editor();
+    commentAnchors(e.state.doc).clear();
+    expect(commentAnchors(e.state.doc).size).toBe(2);
   });
 });

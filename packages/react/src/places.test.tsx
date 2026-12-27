@@ -1,0 +1,365 @@
+// @vitest-environment jsdom
+import {
+  addComment,
+  createEditor,
+  type Editor,
+  type FoliDocument,
+  insertTable,
+  type NodeJSON,
+  parseDocument,
+} from "@folijs/core";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { FoliEditor, FoliToolbar, type ToolbarCompare, wordRibbonTabs } from "./index.js";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "clipboard");
+  Reflect.deleteProperty(document, "execCommand");
+});
+
+const p = (text: string): NodeJSON => ({
+  type: "paragraph",
+  ...(text ? { content: [{ type: "text", text }] } : {}),
+});
+const word = (...content: NodeJSON[]): FoliDocument => ({
+  schemaVersion: 5,
+  section: {},
+  defaults: {},
+  styles: [{ id: "Normal", type: "paragraph", name: "Normal", isDefault: true }],
+  numbering: { abstracts: [], instances: [] },
+  comments: [],
+  content: { type: "doc", content },
+});
+const hello = () => word(p("Hello world"), p("Second"));
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const press = (name: string | RegExp) => fireEvent.click(button(name), { detail: 1 });
+const pick = (name: string) =>
+  fireEvent.click(screen.getByRole("menuitem", { name }), { detail: 1 });
+const off = (name: string) => button(name).getAttribute("aria-disabled") === "true";
+
+/** A view as far as Paste, Cut and Copy ask for one. */
+const viewOf = (editor: Editor) => {
+  const view = { open: null, focus: vi.fn(), close: vi.fn(), paste: vi.fn(), fieldLayout: null };
+  editor.storyView = view as unknown as NonNullable<Editor["storyView"]>;
+  return view;
+};
+/** jsdom has no DataTransfer: what of it the code uses. */
+class Data {
+  private readonly texts: Record<string, string> = {};
+  readonly files: File[] = [];
+  readonly items = { add: (file: File) => this.files.push(file) };
+  setData(type: string, value: string) {
+    this.texts[type] = value;
+  }
+  getData(type: string) {
+    return this.texts[type] ?? "";
+  }
+}
+const clipboard = (read: () => Promise<unknown>) => {
+  vi.stubGlobal("DataTransfer", Data);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { read } });
+};
+const item = (parts: Record<string, string>) => ({
+  types: Object.keys(parts),
+  getType: async (type: string) => ({ text: async () => parts[type] }),
+});
+
+describe("Home ▸ Clipboard (49.3)", () => {
+  it("pastes what the Clipboard API holds; its menu, the text only", async () => {
+    clipboard(async () => [item({ "text/html": "<b>Hi</b>", "text/plain": "Hi" })]);
+    const editor = createEditor({ document: hello() });
+    const view = viewOf(editor);
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    press("Paste");
+    await waitFor(() => expect(view.paste).toHaveBeenCalledTimes(1));
+    const [data, plain] = view.paste.mock.calls[0] as [Data, boolean];
+    expect(data.getData("text/html")).toBe("<b>Hi</b>");
+    expect(plain).toBe(false);
+    press("Paste options");
+    pick("Keep text only");
+    await waitFor(() => expect(view.paste).toHaveBeenCalledTimes(2));
+    expect(view.paste.mock.calls[1]?.[1]).toBe(true);
+  });
+
+  it("says which keys work when the browser refuses, and gives the focus back", async () => {
+    clipboard(() => Promise.reject(new DOMException("no", "NotAllowedError")));
+    const editor = createEditor({ document: hello() });
+    const view = viewOf(editor);
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    act(() => button("Paste").focus());
+    press("Paste");
+    const dialog = await screen.findByRole("alertdialog", { name: "Cut, copy and paste" });
+    expect(dialog.textContent).toContain("Ctrl+V");
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(button("Paste"));
+    expect(view.paste).not.toHaveBeenCalled();
+  });
+
+  it("says so too without a Clipboard API, and when Cut or Copy is refused", async () => {
+    vi.stubGlobal("DataTransfer", Data);
+    const editor = createEditor({ document: hello() });
+    viewOf(editor);
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    press("Paste");
+    await screen.findByRole("alertdialog");
+    press("Close");
+    expect(off("Cut")).toBe(true);
+    act(() => editor.select(1, 6));
+    const exec = vi.fn(() => false);
+    Object.defineProperty(document, "execCommand", { configurable: true, value: exec });
+    press("Copy");
+    expect(exec).toHaveBeenCalledWith("copy");
+    screen.getByRole("alertdialog");
+  });
+
+  it.each([
+    ["the document was replaced", (editor: Editor) => editor.setDocument(word(p("Other")))],
+    [
+      "the view went",
+      (editor: Editor) => {
+        editor.storyView = null;
+      },
+    ],
+  ])("pastes nothing once %s while the browser asked", async (_name, change) => {
+    let answer: (items: unknown[]) => void = () => {};
+    clipboard(() => new Promise((resolve) => (answer = resolve)));
+    const editor = createEditor({ document: hello() });
+    const view = viewOf(editor);
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    press("Paste");
+    act(() => change(editor));
+    await act(async () => answer([item({ "text/plain": "Hi" })]));
+    expect(view.paste).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("selects all, and leaves Copy, Find and Select to who only comments", () => {
+    const editor = createEditor({ document: hello() });
+    const { rerender } = render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    press("Select");
+    pick("Select all");
+    expect(editor.state.selection.from).toBe(0);
+    expect(editor.state.selection.to).toBe(editor.state.doc.content.size);
+    rerender(<FoliToolbar editor={editor} tabs={wordRibbonTabs} commentOnly />);
+    expect([off("Copy"), off("Select"), off("Cut"), off("Paste")]).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    rerender(<FoliToolbar editor={editor} tabs={wordRibbonTabs} disabled />);
+    expect(off("Copy")).toBe(true);
+  });
+});
+
+describe("Review (49.5)", () => {
+  /** Two open comments by two people, on "Hello" and "Second". */
+  const commented = (author = "Ana") => {
+    const editor = createEditor({ document: hello(), author });
+    editor.select(1, 6);
+    editor.run(addComment("One", { author: "Ana" }));
+    editor.run((state, dispatch) => {
+      let at = 0;
+      state.doc.descendants((node, pos) => {
+        if (node.text === "Second") at = pos;
+        return true;
+      });
+      dispatch?.(state.tr);
+      return !!at && editor.select(at, at + 6) !== undefined;
+    });
+    let at = 0;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.text === "Second") at = pos;
+      return true;
+    });
+    editor.select(at, at + 6);
+    editor.run(addComment("Two", { author: "Ben" }));
+    editor.select(at + 8, at + 8);
+    return editor;
+  };
+  const ids = (editor: Editor) => (editor.getDocument() as FoliDocument).comments.map((c) => c.id);
+  const selected = (editor: Editor) => {
+    const { from, to } = editor.state.selection;
+    return editor.state.doc.textBetween(from, to);
+  };
+  const review = (editor: Editor, props = {}) =>
+    render(
+      <FoliToolbar editor={editor} tabs={wordRibbonTabs} defaultTab="review" comments {...props} />,
+    );
+
+  it("goes from comment to comment, resolves and deletes the one there", () => {
+    const editor = commented();
+    review(editor);
+    press("Next");
+    // Tracking's Next has another name.
+    expect(selected(editor)).toBe("Hello");
+    press("Next");
+    expect(selected(editor)).toBe("Second");
+    press("Previous");
+    expect(selected(editor)).toBe("Hello");
+    press("Resolve");
+    expect(button("Resolve").getAttribute("aria-pressed")).toBe("true");
+    // A resolved one is passed over.
+    press("Next");
+    press("Next");
+    expect(selected(editor)).toBe("Second");
+    press("Delete");
+    expect(ids(editor)).toHaveLength(1);
+    act(() => void editor.commands.undo());
+    expect(ids(editor)).toHaveLength(2);
+    press("Delete comments");
+    pick("Delete all comments in the document");
+    expect(ids(editor)).toEqual([]);
+    expect([off("Next"), off("Previous"), off("Delete"), off("Resolve")]).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it("deletes only their own for who only comments, and with onlyOwnComments", () => {
+    const editor = commented("Ben");
+    const { rerender } = review(editor, { commentOnly: true });
+    press("Next");
+    expect(selected(editor)).toBe("Hello");
+    expect([off("Delete"), off("Delete comments"), off("Resolve")]).toEqual([true, true, false]);
+    press("Next");
+    expect(off("Delete")).toBe(false);
+    rerender(
+      <FoliToolbar
+        editor={editor}
+        tabs={wordRibbonTabs}
+        defaultTab="review"
+        comments
+        onlyOwnComments
+      />,
+    );
+    press("Previous");
+    expect(off("Delete")).toBe(true);
+  });
+
+  it("puts the comments pane away and back; a new comment brings it back", () => {
+    let editor: Editor | null = null;
+    render(
+      <FoliEditor
+        ref={(handle) => {
+          editor = handle?.editor ?? null;
+        }}
+        initialContent={commented().getDocument()}
+        toolbar={wordRibbonTabs}
+        toolbarProps={{ defaultTab: "review" }}
+      />,
+    );
+    const pane = () => screen.queryByRole("complementary", { name: "Comments" });
+    expect(pane()).not.toBeNull();
+    press("Show Comments");
+    expect(button("Show Comments").getAttribute("aria-pressed")).toBe("false");
+    expect(pane()).toBeNull();
+    act(() => {
+      (editor as Editor | null)?.run(addComment("Three"));
+    });
+    expect(pane()).not.toBeNull();
+  });
+
+  it("counts words in a dialog", () => {
+    review(createEditor({ document: hello() }));
+    press("Word Count");
+    const dialog = screen.getByRole("dialog", { name: "Word count" });
+    expect(within(dialog).getByRole("row", { name: "Words 3" })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(button("Word Count"));
+  });
+
+  it("accepts and moves on; its menu has the rest", () => {
+    const editor = createEditor({ document: hello(), trackChanges: true });
+    editor.select(1, 1);
+    editor.commands.insertText("A");
+    editor.select(15, 15);
+    editor.commands.insertText("B");
+    editor.select(1, 1);
+    review(editor);
+    press("Accept");
+    expect(JSON.stringify(editor.getDocument()).split('"insertion"')).toHaveLength(2);
+    expect(selected(editor)).toBe("B");
+    press("Reject changes");
+    pick("Reject all changes");
+    expect(JSON.stringify(editor.getDocument())).not.toContain('"insertion"');
+    expect(editor.state.doc.textContent).toBe("AHello worldSecond");
+  });
+
+  it("compares with the document the app opens; no button without one", async () => {
+    const editor = createEditor({ document: hello(), author: "Ana" });
+    const { unmount } = review(editor);
+    expect(screen.queryByRole("button", { name: "Compare" })).toBeNull();
+    unmount();
+    const show = vi.fn();
+    const compare: ToolbarCompare = {
+      open: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("not a document"))
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue({ name: "old.docx", document: word(p("Hello"), p("Second")) }),
+      show,
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    review(editor, { compare });
+    press("Compare");
+    const dialog = screen.getByRole("dialog", { name: "Compare" });
+    const inside = within(dialog);
+    const choose = () =>
+      act(async () => {
+        fireEvent.click(inside.getByRole("button", { name: "Choose a document…" }));
+      });
+    const ok = () =>
+      act(async () => {
+        fireEvent.click(inside.getByRole("button", { name: "Compare" }));
+      });
+    await ok();
+    expect(inside.getByRole("alert").textContent).toBe("Choose the other document.");
+    await choose();
+    expect(inside.getByRole("alert").textContent).toBe("That document could not be opened.");
+    // Chosen none: nothing changes.
+    await choose();
+    expect(inside.queryByRole("alert")).toBeNull();
+    await choose();
+    inside.getByText("old.docx");
+    const author = inside.getByRole("textbox", { name: "Label changes with" });
+    fireEvent.change(author, { target: { value: " " } });
+    await ok();
+    expect(document.activeElement).toBe(author);
+    fireEvent.change(author, { target: { value: "Reviewer" } });
+    const before = JSON.stringify(editor.getDocument());
+    await ok();
+    expect(show).toHaveBeenCalledTimes(1);
+    const made = show.mock.calls[0]?.[0] as FoliDocument;
+    parseDocument(made);
+    expect(JSON.stringify(made)).toContain('"author":"Reviewer"');
+    expect(JSON.stringify(made)).toContain('"insertion"');
+    expect(JSON.stringify(editor.getDocument())).toBe(before);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    warn.mockRestore();
+  });
+});
+
+describe("Table Layout and Arrange (49.6)", () => {
+  it("aligns a cell in one of nine places, in one undo step", () => {
+    const editor = createEditor({ document: word(p("")) });
+    editor.run(insertTable(2, 2));
+    const before = JSON.stringify(editor.getDocument());
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} defaultTab="tableLayout" />);
+    expect(button("Align top left").getAttribute("aria-pressed")).toBe("true");
+    press("Align bottom right");
+    expect(button("Align bottom right").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Align top left").getAttribute("aria-pressed")).toBe("false");
+    const cell = editor.getDocument().content.content?.find((n) => n.type === "table")?.content?.[0]
+      ?.content?.[0];
+    expect(cell?.attrs).toMatchObject({ verticalAlign: "bottom" });
+    act(() => void editor.commands.undo());
+    expect(JSON.stringify(editor.getDocument())).toBe(before);
+  });
+});

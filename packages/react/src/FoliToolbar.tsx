@@ -1,6 +1,7 @@
 import {
   type Alignment,
   acceptAllChanges,
+  acceptChange,
   acceptChangeAndNext,
   addComment,
   addRepeatingItem,
@@ -21,6 +22,8 @@ import {
   clearFormatting,
   colorAt,
   columnAt,
+  commentAt,
+  commentsPaneShown,
   controlAt,
   controlProperties,
   convertNotes,
@@ -28,7 +31,9 @@ import {
   coverPageId,
   croppingAt,
   crossReferenceTargets,
+  deleteAllComments,
   deleteColumns,
+  deleteComment,
   deleteRows,
   deleteTable,
   distributeColumns,
@@ -79,6 +84,7 @@ import {
   type NoteKind,
   type NotePropertiesJSON,
   nextChangeWrapping,
+  nextComment,
   normalizeHref,
   noteAtSelection,
   noteProperties,
@@ -96,16 +102,19 @@ import {
   paragraphStyles,
   paragraphsHaveBorder,
   previousChangeWrapping,
+  previousComment,
   type ReviewView,
   redo,
   redoDepth,
   rejectAllChanges,
+  rejectChange,
   rejectChangeAndNext,
   removeCoverPage,
   removeLink,
   removeSectionBreak,
   requestedDialog,
   requestsLinkEditor,
+  resolveComment,
   rulerShown,
   type SectionJSON,
   type SectionSetup,
@@ -113,6 +122,7 @@ import {
   type ShapeShadow,
   type StorySide,
   sectionAt,
+  selectAll,
   selectedEquation,
   selectedObject,
   selectedPicture,
@@ -136,6 +146,7 @@ import {
   setObjectMovesWithText,
   setObjectOrder,
   setObjectPosition,
+  setObjectSize,
   setObjectWrap,
   setPageColor,
   setParagraphBorder,
@@ -151,6 +162,7 @@ import {
   setShapeLook,
   setSpellingShown,
   setStoryLinked,
+  setTableProperties,
   setTableStyle,
   setTableStyleOptions,
   setTextColor,
@@ -169,6 +181,7 @@ import {
   tableStyles,
   textDirectionAt,
   toggleAlignmentGuides,
+  toggleCommentsPane,
   toggleCrop,
   toggleFieldCodes,
   toggleFormattingMarks,
@@ -213,6 +226,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ChartDataDialog } from "./ChartDialog.js";
+import { cutOrCopy, pasteClipboard } from "./clipboard.js";
 import {
   BordersShadingDialog,
   LineNumbersDialog,
@@ -253,6 +267,14 @@ import {
   useT,
 } from "./messages.js";
 import { shade, shadesOf } from "./palette.js";
+import {
+  AltTextDialog,
+  ClipboardDialog,
+  CompareDialog,
+  type ToolbarCompare,
+  ToolbarContext,
+  WordCountDialog,
+} from "./ReviewDialogs.js";
 import { ShapeGallery } from "./ShapeGallery.js";
 import { ShortcutsDialog } from "./ShortcutsDialog.js";
 import { StyleGallery, styleName } from "./StyleGallery.js";
@@ -355,6 +377,16 @@ export interface FoliToolbarProps {
    * (`FoliEditor` passes it). Default false.
    */
   comments?: boolean | undefined;
+  /**
+   * Delete only the editor's author's comments (Review ▸ Delete, 49.5), as the pane's
+   * `onlyOwnComments` (`FoliEditor` passes it). Default false; always so when `commentOnly`.
+   */
+  onlyOwnComments?: boolean | undefined;
+  /**
+   * Word's Review ▸ Compare (49.5): the app opens the other document and shows the result.
+   * Without it, no Compare button.
+   */
+  compare?: ToolbarCompare | undefined;
   /**
    * The Font box also lists the fonts installed on the machine (Chromium browsers): opening it
    * the first time asks the browser's permission. Default true; false never asks.
@@ -677,9 +709,11 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * `"tableProperties"` (Word's Table Properties for the selection's table, rows, columns and cells),
  * `"tableOptions"` (its Table Options: the table's default cell margins and spacing),
  * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2) and
- * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4).
+ * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4), and
+ * `"clipboard"` (the keys to cut, copy and paste with, 49.3).
  */
 export type ToolbarDialogName =
+  | "clipboard"
   | "shortcuts"
   | "chartData"
   | "language"
@@ -2228,6 +2262,90 @@ function navigationActions(body: Editor): readonly Action[] {
   ];
 }
 
+/** Home ▸ Clipboard (49.3): as the keys do; refused by the browser, a dialog says which. */
+function clipboardActions(body: Editor): readonly Action[] {
+  const does =
+    (work: () => unknown): Command =>
+    (_state, dispatch) => {
+      if (dispatch) void work();
+      return true;
+    };
+  return [
+    {
+      key: "paste",
+      label: "Paste",
+      movesFocus: true,
+      command: does(() => pasteClipboard(body)),
+    },
+    {
+      key: "pasteText",
+      label: "Keep text only",
+      movesFocus: true,
+      command: does(() => pasteClipboard(body, true)),
+    },
+    { key: "cut", label: "Cut", movesFocus: true, command: does(() => cutOrCopy(body, "cut")) },
+    { key: "copy", label: "Copy", movesFocus: true, command: does(() => cutOrCopy(body, "copy")) },
+  ];
+}
+const someText = (state: EditorState) => !state.selection.empty;
+
+/** The comment at the body's caret, if any. */
+const threadAt = (state: EditorState) => {
+  const id = commentAt(state);
+  return id === null
+    ? undefined
+    : wordContext(state)?.envelope.comments.find((comment) => comment.id === id);
+};
+const ownCommentAt = (state: EditorState) => threadAt(state)?.author === trackState(state)?.author;
+
+/** Review ▸ Comments (49.5): the comment at the body's caret, and between them. */
+function commentActions(body: Editor): readonly Action[] {
+  const go =
+    (command: Command): Command =>
+    (_state, dispatch) => {
+      if (!dispatch) return command(body.state);
+      // They are in the body: an open header or note closes.
+      if (body.storyView?.open) body.storyView.close();
+      return body.run(command);
+    };
+  return [
+    {
+      key: "deleteComment",
+      label: "Delete comment",
+      command: (state, dispatch) => {
+        const comment = threadAt(body.state);
+        return !!comment && deleteComment(comment.id)(state, dispatch);
+      },
+    },
+    {
+      key: "deleteAllComments",
+      label: "Delete all comments in the document",
+      command: deleteAllComments,
+    },
+    { key: "previousComment", label: "Previous comment", command: go(previousComment) },
+    { key: "nextComment", label: "Next comment", command: go(nextComment) },
+    {
+      key: "resolveComment",
+      label: "Resolve comment",
+      command: (_state, dispatch) => {
+        const comment = threadAt(body.state);
+        if (!comment) return false;
+        return dispatch
+          ? body.run(resolveComment(comment.id, !comment.done))
+          : body.can(resolveComment(comment.id, !comment.done));
+      },
+    },
+  ];
+}
+
+/** A table of figures (a TOC of captions: `\c`, or `\a` without their labels), and one of headings. */
+const figuresCode = (field: Field | null) =>
+  field?.name === "TOC" && /\\[ca]\b/i.test(field.instruction);
+// With the page numbers in it.
+const isFigures = (field: Field) => figuresCode(field) || figuresCode(field.parent);
+const isContents = (field: Field) =>
+  !isFigures(field) && (field.name === "TOC" || field.parent?.name === "TOC");
+
 /**
  * The fields menu: what can be inserted at the selection, updating (the view's pages when there is
  * one) and the codes shown or hidden.
@@ -2265,6 +2383,24 @@ function fieldActions(body: Editor): readonly Action[] {
         if (done && dispatch)
           update(body, { only: (field) => field.parent?.name === "TOC", continues: true });
         return done;
+      },
+    },
+    {
+      key: "updateTable",
+      label: "Update table of contents",
+      command: (_state, dispatch) => {
+        if (!fieldsIn(body.state.doc).some(isContents)) return false;
+        if (dispatch) update(body, { only: isContents });
+        return true;
+      },
+    },
+    {
+      key: "updateFigures",
+      label: "Update tables of figures",
+      command: (_state, dispatch) => {
+        if (!fieldsIn(body.state.doc).some(isFigures)) return false;
+        if (dispatch) update(body, { only: isFigures });
+        return true;
       },
     },
     {
@@ -2856,16 +2992,52 @@ const QUARTER_TURN = 5_400_000;
 const rotate =
   (by: number): Command =>
   (state, dispatch) => {
-    const picture = selectedPicture(state);
-    return (
-      !!picture &&
-      setPictureRotation(picture.pos, Number(picture.node.attrs.rotation ?? 0) + by)(
-        state,
-        dispatch,
-      )
-    );
+    const object = selectedObject(state);
+    if (!object) return false;
+    const { width, height, rotation } = object.node.attrs;
+    const turned = Number(rotation ?? 0) + by;
+    return object.node.type.name === "picture"
+      ? setPictureRotation(object.pos, turned)(state, dispatch)
+      : setObjectSize(object.pos, Number(width), Number(height), turned)(state, dispatch);
   };
 const pictureSelected = (state: EditorState) => selectedPicture(state) !== null;
+/** What Foli turns: a picture or a shape (not a text box, nor a chart). */
+const canRotate = (state: EditorState) => {
+  const name = selectedObject(state)?.node.type.name;
+  return objectLayoutEnabled(state) && (name === "picture" || name === "shape");
+};
+/** Bring Forward and Send Backward: one step in the order, what their buttons' press does. */
+const reorder =
+  (order: "forward" | "backward"): Command =>
+  (state, dispatch) => {
+    const object = selectedObject(state);
+    return !!object && setObjectOrder(object.pos, order)(state, dispatch);
+  };
+
+/** Table Layout ▸ Alignment: Word's nine places, down each column of the group. */
+const CELL_PLACES = (
+  [
+    { key: "cellTopLeft", label: "Align top left", vertical: "top", across: "start" },
+    { key: "cellCenterLeft", label: "Align center left", vertical: "center", across: "start" },
+    { key: "cellBottomLeft", label: "Align bottom left", vertical: "bottom", across: "start" },
+    { key: "cellTopCenter", label: "Align top center", vertical: "top", across: "center" },
+    { key: "cellCenter", label: "Align center", vertical: "center", across: "center" },
+    { key: "cellBottomCenter", label: "Align bottom center", vertical: "bottom", across: "center" },
+    { key: "cellTopRight", label: "Align top right", vertical: "top", across: "end" },
+    { key: "cellCenterRight", label: "Align center right", vertical: "center", across: "end" },
+    { key: "cellBottomRight", label: "Align bottom right", vertical: "bottom", across: "end" },
+  ] as const
+).map(
+  ({ key, label, vertical, across }): Item => ({
+    key,
+    label,
+    enabled: inTable,
+    pressed: (state) =>
+      (cellAt(state)?.attrs.verticalAlign ?? "top") === vertical && alignAt(state) === across,
+    // The cells' and their paragraphs', in one undo step.
+    command: chainCommands([setTableProperties({ verticalAlign: vertical }), setAlign(across)]),
+  }),
+);
 /** An equation with nothing in it: whether one may go at the selection. */
 const EMPTY_EQUATION = "<m:oMath/>";
 /** Where Insert ▸ Equation applies: a place for a new one, or a selected one to edit. */
@@ -2913,6 +3085,124 @@ const UNDERLINES: readonly (readonly [(typeof UNDERLINE_STYLES)[number], string]
  * for the ribbon (`wordRibbonTabs`) and an app's tabs.
  */
 const RIBBON_ITEMS: readonly Item[] = [
+  // Home ▸ Clipboard and Editing (49.3).
+  bodyEntry(clipboardActions, "paste", { key: "paste", label: "Paste", text: "Paste" }),
+  bodyEntry(clipboardActions, "cut", { key: "cut", label: "Cut", enabled: someText }),
+  bodyEntry(clipboardActions, "copy", { key: "copy", label: "Copy", enabled: someText }),
+  bodyEntry(navigationActions, "find", { key: "find", label: "Find", text: "Find" }),
+  bodyEntry(navigationActions, "replace", { key: "replace", label: "Replace", text: "Replace" }),
+  {
+    key: "select",
+    label: "Select",
+    text: "Select",
+    actions: [{ key: "selectAll", label: "Select all", command: selectAll }],
+  },
+  // Insert and References (49.4).
+  bodyEntry(navigationActions, "bookmarks", {
+    key: "bookmark",
+    label: "Bookmark",
+    text: "Bookmark",
+  }),
+  {
+    key: "header",
+    label: "Header",
+    text: "Header",
+    enabled: isWord,
+    actions: (body) => storyActions(body).filter((action) => action.key !== "editFooter"),
+  },
+  {
+    key: "footer",
+    label: "Footer",
+    text: "Footer",
+    enabled: isWord,
+    actions: (body) => storyActions(body).filter((action) => action.key !== "editHeader"),
+  },
+  bodyEntry(fieldActions, "updateTable", {
+    key: "updateTable",
+    label: "Update table of contents",
+    text: "Update Table",
+    enabled: isWord,
+  }),
+  bodyEntry(fieldActions, "updateFigures", {
+    key: "updateFigures",
+    label: "Update tables of figures",
+    text: "Update Table",
+    enabled: isWord,
+  }),
+  // Review (49.5).
+  {
+    key: "wordCount",
+    label: "Word count",
+    text: "Word Count",
+    enabled: isWord,
+    dialog: (props: ToolbarDialogProps) => <WordCountDialog {...props} />,
+  },
+  bodyEntry(commentActions, "deleteComment", {
+    key: "deleteComment",
+    label: "Delete comment",
+    text: "Delete",
+  }),
+  bodyEntry(commentActions, "previousComment", {
+    key: "previousComment",
+    label: "Previous comment",
+    text: "Previous",
+  }),
+  bodyEntry(commentActions, "nextComment", {
+    key: "nextComment",
+    label: "Next comment",
+    text: "Next",
+  }),
+  {
+    ...bodyEntry(commentActions, "resolveComment", {
+      key: "resolveComment",
+      label: "Resolve comment",
+      text: "Resolve",
+    }),
+    pressed: (state) => threadAt(state)?.done === true,
+  },
+  {
+    key: "showComments",
+    label: "Show comments",
+    text: "Show Comments",
+    enabled: isWord,
+    pressed: commentsPaneShown,
+    command: toggleCommentsPane,
+  },
+  {
+    key: "compare",
+    label: "Compare",
+    text: "Compare",
+    enabled: isWord,
+    dialog: (props: ToolbarDialogProps) => <CompareDialog {...props} />,
+  },
+  // Table Layout, Picture Format and the Arrange groups (49.6).
+  ...CELL_PLACES,
+  {
+    key: "tableDelete",
+    label: "Delete",
+    text: "Delete",
+    enabled: inTable,
+    actions: ["deleteColumns", "deleteRows", "deleteTable"].map(
+      (key) => TABLE_ACTIONS.find((action) => action.key === key) as Action,
+    ),
+  },
+  {
+    key: "altText",
+    label: "Alt text",
+    text: "Alt Text",
+    enabled: pictureSelected,
+    dialog: (props: ToolbarDialogProps) => <AltTextDialog {...props} />,
+  },
+  {
+    key: "rotate",
+    label: "Rotate",
+    text: "Rotate",
+    enabled: canRotate,
+    actions: [
+      { key: "turnRight", label: "Rotate right 90°", command: rotate(QUARTER_TURN) },
+      { key: "turnLeft", label: "Rotate left 90°", command: rotate(-QUARTER_TURN) },
+    ],
+  },
   fromEntry(TABLE_ACTIONS, "rowAbove", { text: "Insert above", ...rowsOf }),
   fromEntry(TABLE_ACTIONS, "rowBelow", { text: "Insert below", ...rowsOf }),
   fromEntry(TABLE_ACTIONS, "columnLeft", { text: "Insert left", ...columnsOf }),
@@ -3762,10 +4052,45 @@ export type ToolbarItemName =
   | "shading"
   | "borders"
   | "lineNumbers"
-  | "hyphenation";
+  | "hyphenation"
+  | "paste"
+  | "cut"
+  | "copy"
+  | "find"
+  | "replace"
+  | "select"
+  | "bookmark"
+  | "header"
+  | "footer"
+  | "updateTable"
+  | "updateFigures"
+  | "wordCount"
+  | "deleteComment"
+  | "previousComment"
+  | "nextComment"
+  | "resolveComment"
+  | "showComments"
+  | "compare"
+  | "cellTopLeft"
+  | "cellCenterLeft"
+  | "cellBottomLeft"
+  | "cellTopCenter"
+  | "cellCenter"
+  | "cellBottomCenter"
+  | "cellTopRight"
+  | "cellCenterRight"
+  | "cellBottomRight"
+  | "tableDelete"
+  | "altText"
+  | "rotate";
 
 /** The built-in menu buttons of `actions`. */
 type ToolbarMenuName =
+  | "select"
+  | "header"
+  | "footer"
+  | "tableDelete"
+  | "rotate"
   | "hyphenation"
   | "autoFit"
   | "cellBorders"
@@ -3792,6 +4117,9 @@ type ToolbarMenuName =
 type ToolbarSelectName = "style" | "font" | "size" | "lineSpacing" | "reviewView" | "tableStyle";
 type ToolbarColorName = "textColor" | "highlight" | "cellShading" | "pageColor" | "shading";
 type ToolbarDialogItemName =
+  | "wordCount"
+  | "compare"
+  | "altText"
   | "language"
   | "keyboardShortcuts"
   | "dateTime"
@@ -3918,13 +4246,69 @@ const selectedChart = (state: EditorState): boolean => {
 /** Whether the selection is in a table (a cell selection included): Word's Table tabs show then. */
 export const selectionInTable = (state: EditorState): boolean => inTable(state);
 
-/**
- * Word's ribbon: Home, Insert, Layout, References, Review and View in captioned groups, then the
- * Table Design and Table Layout tabs while the selection is in a table and Picture Format while
- * a picture is selected. Every built-in item is in it. For `FoliToolbarProps.tabs` (or
- * `FoliEditor`'s `toolbar`); a tab, a group or an item is left out or added as with any tabs.
- */
-export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
+/** Word's KeyTips for the ribbon's items, after their tab's (Alt H F P): by tab, `key:tip`. */
+const ITEM_TIPS: Readonly<Record<string, string>> = {
+  home:
+    "paste:V cut:X copy:C formatPainter:FP font:FF size:FS growFont:FG shrinkFont:FK " +
+    "changeCase:7 clearFormatting:E bold:1 italic:2 underline:3 strike:4 subscript:5 " +
+    "superscript:6 highlight:I textColor:FC fontSettings:FN bulletList:U orderedList:N " +
+    "outdent:AO indent:AI formattingMarks:8 align-start:AL align-center:AC align-end:AR " +
+    "align-justify:AJ lineSpacing:K shading:H borders:B paragraphSettings:PG styleGallery:L " +
+    "find:FD replace:R select:SL",
+  insert:
+    "coverPage:V blankPage:NP pageBreak:B table:T picture:P shapes:SH link:I bookmark:K " +
+    "crossReference:RF newComment:L header:H footer:O pageNumber:NU textBox:X fields:Q " +
+    "dateTime:D equation:E symbol:U",
+  design: "watermark:PW pageColor:PC pageBorders:PB",
+  layout:
+    "margins:M orientation:O pageSize:SZ columns:J breaks:B lineNumbers:LN hyphenation:H " +
+    "pageSetup:SP indentLeft:IL indentRight:IR spaceBefore:SB spaceAfter:SA " +
+    "paragraphSettings:PG position:PO wrapText:TW bringForward:AF sendBackward:AE " +
+    "alignObject:AA rotate:AY",
+  references:
+    "tableOfContents:T updateTable:U footnote:F endnote:E goToNote:H noteOptions:Q caption:P " +
+    "tableOfFigures:G updateFigures:V crossReference:RF",
+  review:
+    "spelling:Q wordCount:W newComment:C2 deleteComment:D previousComment:V nextComment:N " +
+    "showComments:P1 reviewView:TD compare:M",
+  view:
+    "readMode:F printLayout:P webLayout:L1 outlineView:U focusMode:O ruler:R navigationPane:K " +
+    "zoom100:J onePage:1 multiplePages:2 pageWidth:I",
+  developer: "controlProperties:L",
+  tableDesign:
+    "styleHeaderRow:A totalRow:T bandedRows:R firstColumn:M lastColumn:N bandedColumns:U " +
+    "tableStyleGallery:S cellShading:H cellBorders:B borderPainter:P",
+  tableLayout:
+    "tableProperties:O tableDelete:D rowAbove:A rowBelow:BE columnLeft:L columnRight:R " +
+    "mergeCells:M splitCell:P autoFit:F columnWidth:W distributeRows:UR distributeColumns:UC " +
+    "cellTopLeft:TL cellTopCenter:TC cellTopRight:TR cellCenterLeft:CL cellCenter:CC " +
+    "cellCenterRight:CR cellBottomLeft:BL cellBottomCenter:BC cellBottomRight:BR " +
+    "textDirection:G cellMargins:N headerRow:J",
+  pictureFormat:
+    "picture:E2 altText:AT position:PO wrapText:TW bringForward:AF sendBackward:AE " +
+    "alignObject:AA rotate:AY crop:V objectHeight:H objectWidth:W objectSize:SZ",
+  shapeFormat:
+    "shapes:SH shapeStyles:SS shapeFill:SF shapeOutline:SO shapeEffects:SE position:PO " +
+    "wrapText:TW bringForward:AF sendBackward:AE alignObject:AA rotate:AY objectHeight:H " +
+    "objectWidth:W objectSize:SZ",
+};
+
+const PASTE_ACTIONS = (body: Editor) => clipboardActions(body).slice(0, 2);
+const FIND_ACTIONS = (body: Editor) =>
+  navigationActions(body).filter((action) => action.key === "find" || action.key === "goTo");
+const DELETE_COMMENT_ACTIONS = (body: Editor) => commentActions(body).slice(0, 2);
+const ACCEPT_ACTIONS: readonly Action[] = [
+  { key: "acceptNext", label: "Accept and move to next", command: acceptChangeAndNext },
+  { key: "acceptThis", label: "Accept change", command: acceptChange },
+  { key: "acceptAll", label: "Accept all changes", command: acceptAllChanges() },
+];
+const REJECT_ACTIONS: readonly Action[] = [
+  { key: "rejectNext", label: "Reject and move to next", command: rejectChangeAndNext },
+  { key: "rejectThis", label: "Reject change", command: rejectChange },
+  { key: "rejectAll", label: "Reject all changes", command: rejectAllChanges() },
+];
+
+const RIBBON: readonly ToolbarTab[] = (() => {
   const t = toolbarItems;
   // Word's ribbon draws icons: alone for formatting, Undo and Redo; beside the text for the
   // rest; over it for the large ones. Boxes keep theirs.
@@ -3932,39 +4316,41 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
     ...["undo", "redo", "bold", "italic", "underline", "strike", "textColor", "highlight"],
     ...["superscript", "subscript", "growFont", "shrinkFont", "clearFormatting", "changeCase"],
     "underlineStyle",
-    "formatPainter",
-    "formattingMarks",
+    ...["cut", "copy", "formatPainter", "formattingMarks"],
+    ...CELL_PLACES.map((item) => item.key),
     ...["align-start", "align-center", "align-end", "align-justify"],
     ...["bulletList", "orderedList", "outdent", "indent"],
   ]);
-  const drawn = new Map<ToolbarItem, ToolbarItem>();
-  const withIcon = (item: ToolbarItem): ToolbarItem => {
+  const withIcon = (given: ToolbarItem, tips: Readonly<Record<string, string>>): ToolbarItem => {
+    const keyTip = given.keyTip ?? tips[given.key];
+    const item = keyTip === given.keyTip ? given : { ...given, keyTip };
     const icon = toolbarIcons[item.key];
     if (!icon || item.select || item.render) return item;
-    let copy = drawn.get(item);
-    if (!copy) {
-      const size = item.size ?? (iconOnly.has(item.key) ? undefined : "medium");
-      copy = { ...item, icon, size } as ToolbarItem;
-      drawn.set(item, copy);
-    }
-    return copy;
+    const size = item.size ?? (iconOnly.has(item.key) ? undefined : "medium");
+    return { ...item, icon, size } as ToolbarItem;
   };
-  const drawIcons = (tab: ToolbarTab): ToolbarTab => ({
-    ...tab,
-    items: tab.items.map((group) =>
-      "label" in group
-        ? {
-            ...group,
-            items: group.items.map(withIcon),
-            // A launcher is drawn as Word's corner arrow whatever its size.
-            launcher: group.launcher && {
-              ...group.launcher,
-              icon: toolbarIcons[group.launcher.key],
-            },
-          }
-        : group.map(withIcon),
-    ),
-  });
+  const drawIcons = (tab: ToolbarTab): ToolbarTab => {
+    const tips = Object.fromEntries(
+      (ITEM_TIPS[tab.key] ?? "").split(" ").map((tip) => tip.split(":") as [string, string]),
+    );
+    return {
+      ...tab,
+      items: tab.items.map((group) =>
+        "label" in group
+          ? {
+              ...group,
+              items: group.items.map((item) => withIcon(item, tips)),
+              // A launcher is drawn as Word's corner arrow whatever its size.
+              launcher: group.launcher && {
+                ...group.launcher,
+                icon: toolbarIcons[group.launcher.key],
+                keyTip: tips[group.launcher.key],
+              },
+            }
+          : group.map((item) => withIcon(item, tips)),
+      ),
+    };
+  };
   const group = (label: string, ...items: ToolbarItem[]): ToolbarGroup => ({ label, items });
   // Word's large buttons: copies, so the default toolbar's items stay as they are.
   const large = (item: ToolbarItem): ToolbarItem => ({ ...item, size: "large" });
@@ -3973,13 +4359,50 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
     ...item,
     colors: { ...item.colors, press: color },
   });
+  /** `menu`'s entries under the arrow of a button that runs `command`, or opens the item's own. */
+  const split = (item: ToolbarButton, menu: ToolbarSplitMenu): ToolbarButton => ({ ...item, menu });
+  const picks = (item: ToolbarMenu, command: Command): ToolbarButton => {
+    const { actions, ...rest } = item;
+    return { ...rest, command, actions: undefined, menu: { actions } };
+  };
+  const forward = picks(t.bringForward as unknown as ToolbarMenu, reorder("forward"));
+  const backward = picks(t.sendBackward as unknown as ToolbarMenu, reorder("backward"));
+  /** Arrange, the same on every tab that has it. */
+  const arrange = (sized: (item: ToolbarItem) => ToolbarItem = (item) => item) =>
+    group(
+      "Arrange",
+      large(t.position),
+      large(t.wrapText),
+      sized(forward),
+      sized(backward),
+      t.alignObject,
+      t.rotate,
+    );
+  const size = (...items: ToolbarItem[]): ToolbarGroup => ({
+    ...group("Size", ...items, t.objectHeight, t.objectWidth),
+    launcher: t.objectSize,
+  });
   return [
+    {
+      key: "developer",
+      label: "Developer",
+      items: [
+        group("Controls", large(t.controls), t.controlProperties),
+        group("Fields", large(t.fieldCodes)),
+      ],
+    },
     {
       key: "home",
       label: "Home",
       items: [
         group("Undo", t.undo, t.redo),
-        group("Clipboard", t.formatPainter),
+        group(
+          "Clipboard",
+          large(split(t.paste, { label: "Paste options", actions: PASTE_ACTIONS })),
+          t.cut,
+          t.copy,
+          t.formatPainter,
+        ),
         {
           ...group(
             "Font",
@@ -3991,10 +4414,10 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
             t.clearFormatting,
             t.bold,
             t.italic,
-            {
-              ...t.underline,
-              menu: { label: t.underlineStyle.label, actions: t.underlineStyle.actions },
-            },
+            split(t.underline, {
+              label: t.underlineStyle.label,
+              actions: t.underlineStyle.actions,
+            }),
             t.strike,
             t.subscript,
             t.superscript,
@@ -4024,20 +4447,27 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
           launcher: t.paragraphSettings,
         },
         group("Styles", t.styleGallery),
-        group("Editing", t.navigate),
+        group("Editing", split(t.find, { actions: FIND_ACTIONS }), t.replace, t.select),
       ],
     },
     {
       key: "insert",
       label: "Insert",
       items: [
-        group("Pages", large(t.coverPage), t.blankPage, t.pageBreak, t.horizontalRule),
+        group("Pages", t.coverPage, t.blankPage, t.pageBreak),
         group("Tables", large(t.table)),
         group("Illustrations", large(t.picture), large(t.shapes)),
-        group("Links", t.link, t.crossReference),
-        group("Header & Footer", t.headerFooter, t.pageNumber, t.date),
-        group("Text", large(t.textBox), t.controls, t.controlProperties, t.fields, t.dateTime),
-        group("Symbols", large(t.equation), t.symbol),
+        group("Links", t.link, t.bookmark, t.crossReference),
+        group("Comments", large(t.newComment)),
+        group("Header & Footer", t.header, t.footer, t.pageNumber),
+        group(
+          "Text",
+          large(t.textBox),
+          // Word's Quick Parts: today its fields.
+          { ...t.fields, label: "Quick Parts", text: "Quick Parts" },
+          t.dateTime,
+        ),
+        group("Symbols", t.equation, t.symbol),
       ],
     },
     {
@@ -4065,67 +4495,68 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
           launcher: t.pageSetup,
         },
         {
-          ...group(
-            "Paragraph",
-            t.indentLeft,
-            t.indentRight,
-            t.spaceBefore,
-            t.spaceAfter,
-            t.outdent,
-            t.indent,
-            t.lineSpacing,
-          ),
+          ...group("Paragraph", t.indentLeft, t.indentRight, t.spaceBefore, t.spaceAfter),
           wrapBefore: "spaceBefore",
           launcher: t.paragraphSettings,
         },
-        group("Arrange", large(t.position), large(t.wrapText)),
+        arrange(large),
       ],
     },
     {
       key: "references",
       label: "References",
       items: [
-        group("Table of Contents", large(t.tableOfContents), t.updateFields),
+        group("Table of Contents", large(t.tableOfContents), t.updateTable),
         {
           ...group("Footnotes", large(t.footnote), t.endnote, t.goToNote, t.notes),
           launcher: t.noteOptions,
         },
-        group("Captions", large(t.caption), t.tableOfFigures, t.crossReference),
+        group("Captions", large(t.caption), t.tableOfFigures, t.updateFigures, t.crossReference),
       ],
     },
     {
       key: "review",
       label: "Review",
       items: [
-        group("Proofing", large(t.spelling)),
+        group("Proofing", large(t.spelling), t.wordCount),
         group("Language", large(t.language)),
-        group("Comments", large(t.newComment)),
-        group("Tracking", large(t.trackChanges), t.reviewView),
         group(
-          "Changes",
-          large(t.acceptChange),
-          large(t.rejectChange),
-          t.acceptAll,
-          t.rejectAll,
+          "Comments",
+          large(t.newComment),
+          split(t.deleteComment, { label: "Delete comments", actions: DELETE_COMMENT_ACTIONS }),
+          t.previousComment,
+          t.nextComment,
+          t.resolveComment,
+          t.showComments,
+        ),
+        group("Markup", t.reviewView),
+        group(
+          "Tracking",
+          large(t.trackChanges),
+          // Word's: the change, and on to the next one; its menu has the rest.
+          large({
+            ...t.acceptChange,
+            command: acceptChangeAndNext,
+            menu: { label: "Accept changes", actions: ACCEPT_ACTIONS },
+          } as ToolbarItem),
+          large({
+            ...t.rejectChange,
+            command: rejectChangeAndNext,
+            menu: { label: "Reject changes", actions: REJECT_ACTIONS },
+          } as ToolbarItem),
           t.previousChange,
           t.nextChange,
         ),
+        group("Compare", large(t.compare)),
       ],
     },
     {
       key: "view",
       label: "View",
       items: [
-        group(
-          "Views",
-          large(t.readMode),
-          large(t.printLayout),
-          large(t.webLayout),
-          t.outlineView,
-          t.focusMode,
-          t.fullScreen,
-        ),
-        group("Show", t.ruler, t.navigationPane, t.fieldCodes, t.formattingMarks),
+        group("Views", large(t.readMode), large(t.printLayout), large(t.webLayout), t.outlineView),
+        group("Immersive", large(t.focusMode), t.fullScreen),
+        group("Show", t.ruler, t.navigationPane),
         group("Zoom", t.zoom100, t.onePage, t.multiplePages, t.pageWidth),
       ],
     },
@@ -4140,10 +4571,10 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
         group(
           "Table Style Options",
           t.styleHeaderRow,
-          t.firstColumn,
           t.totalRow,
-          t.lastColumn,
           t.bandedRows,
+          t.firstColumn,
+          t.lastColumn,
           t.bandedColumns,
         ),
         group("Table Styles", t.tableStyleGallery, t.cellShading),
@@ -4157,11 +4588,22 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       visible: inTable,
       items: [
         group("Table", t.tableProperties),
-        group("Delete", t.deleteRows, t.deleteColumns, t.deleteTable),
-        group("Rows & Columns", t.rowAbove, t.rowBelow, t.columnLeft, t.columnRight),
+        group(
+          "Rows & Columns",
+          large(t.tableDelete),
+          large(t.rowAbove),
+          large(t.rowBelow),
+          large(t.columnLeft),
+          large(t.columnRight),
+        ),
         group("Merge", t.mergeCells, t.splitCell),
-        group("Cell Size", t.autoFit, t.columnWidth, t.distributeRows, t.distributeColumns),
-        group("Alignment", t.textDirection, t.cellMargins),
+        group("Cell Size", large(t.autoFit), t.columnWidth, t.distributeRows, t.distributeColumns),
+        group(
+          "Alignment",
+          ...CELL_PLACES.map((item) => item as unknown as ToolbarItem),
+          large(t.textDirection),
+          large(t.cellMargins),
+        ),
         group("Data", t.headerRow),
       ],
     },
@@ -4171,18 +4613,10 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       contextual: true,
       visible: pictureSelected,
       items: [
-        group("Picture", t.picture),
-        group(
-          "Arrange",
-          large(t.position),
-          large(t.wrapText),
-          t.bringForward,
-          t.sendBackward,
-          t.alignObject,
-          t.rotateLeft,
-          t.rotateRight,
-        ),
-        { ...group("Size", large(t.crop), t.objectHeight, t.objectWidth), launcher: t.objectSize },
+        group("Adjust", t.picture),
+        group("Accessibility", large(t.altText)),
+        arrange(),
+        size(large(t.crop)),
       ],
     },
     {
@@ -4207,15 +4641,8 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
           t.outlineArrows,
           t.shapeEffects,
         ),
-        group(
-          "Arrange",
-          large(t.position),
-          large(t.wrapText),
-          t.bringForward,
-          t.sendBackward,
-          t.alignObject,
-        ),
-        { ...group("Size", t.objectHeight, t.objectWidth), launcher: t.objectSize },
+        arrange(),
+        size(),
       ],
     },
     {
@@ -4233,20 +4660,25 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
       label: "Format",
       contextual: true,
       visible: (state: EditorState) => selectedObject(state)?.node.type.name === "graphic",
-      items: [
-        group(
-          "Arrange",
-          large(t.position),
-          large(t.wrapText),
-          t.bringForward,
-          t.sendBackward,
-          t.alignObject,
-        ),
-        { ...group("Size", t.objectHeight, t.objectWidth), launcher: t.objectSize },
-      ],
+      items: [arrange(), size()],
     },
   ].map(drawIcons);
 })();
+
+/**
+ * Word's Developer tab (49.4): content controls with their properties, and field codes. Off
+ * unless the app shows it, as in Word, where Word has it, before Help:
+ * `wordRibbonTabs.flatMap((tab) => (tab.key === "help" ? [developerTab, tab] : [tab]))`.
+ */
+export const developerTab = RIBBON[0] as ToolbarTab;
+
+/**
+ * Word's ribbon: its tabs, their groups and the commands in them in Word's order (49), then the
+ * Table Design and Table Layout tabs while the selection is in a table and Picture Format while
+ * a picture is selected. Content controls are in `developerTab`. For `FoliToolbarProps.tabs` (or
+ * `FoliEditor`'s `toolbar`); a tab, a group or an item is left out or added as with any tabs.
+ */
+export const wordRibbonTabs: readonly ToolbarTab[] = RIBBON.slice(1);
 
 interface LinkDialogState {
   /** The link at the selection when the dialog opened ("" for none). */
@@ -4284,6 +4716,7 @@ const sameStates = (a: ItemState[], b: ItemState[]) =>
 const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean> = {
   // The keyboard shortcuts' help (39.2): always.
   shortcuts: () => true,
+  clipboard: () => true,
   link: (state) => openLinkEditor(state),
   picture: (state) =>
     wordContext(state) !== null && (selectedPicture(state) !== null || hasTextblock(state)),
@@ -4316,10 +4749,23 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   layoutSize: (state) => objectLayoutEnabled(state),
 };
 
+/** What there is only with a comments pane. */
+const COMMENT_ITEMS: ReadonlySet<string> = new Set(["newComment", "showComments"]);
+
 /** The built-in items a comment-only toolbar keeps: commenting, review navigation, the view. */
 const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
   "keyboardShortcuts",
   "newComment",
+  "deleteComment",
+  "previousComment",
+  "nextComment",
+  "resolveComment",
+  "showComments",
+  "wordCount",
+  "copy",
+  "find",
+  "select",
+  "bookmark",
   "undo",
   "redo",
   "reviewView",
@@ -4336,12 +4782,16 @@ const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
  * an app's item without `enabled` gets a dry run of its command.
  */
 const statesOf =
-  (items: readonly Item[], body: Editor, commentOnly: boolean) =>
+  (items: readonly Item[], body: Editor, commentOnly: boolean, ownComments: boolean) =>
   (state: EditorState, editor: Editor): ItemState[] =>
     items.map((item) => ({
       pressed: item.pressed?.(state, editor),
       enabled:
-        commentOnly && !COMMENT_ONLY_ITEMS.has(givenKey(item))
+        (commentOnly && !COMMENT_ONLY_ITEMS.has(givenKey(item))) ||
+        ((commentOnly || ownComments) &&
+          givenKey(item) === "deleteComment" &&
+          // Of the thread at the caret, when it is the author's; not every comment at once.
+          (item.half === "arrow" || !ownCommentAt(body.state)))
           ? false
           : item.enabled
             ? item.enabled(state, editor)
@@ -4481,6 +4931,8 @@ export function FoliToolbar({
   label: givenLabel,
   className,
   comments = false,
+  onlyOwnComments = false,
+  compare,
   localFonts = true,
   units,
   upload,
@@ -4569,12 +5021,14 @@ export function FoliToolbar({
   const lastGroups = useRef(itemGroups);
   if (!sameGroups(lastGroups.current, itemGroups)) lastGroups.current = itemGroups;
   const stableGroups = lastGroups.current;
+  const comparable = compare !== undefined;
   const { groups, items, selectStates } = useMemo(() => {
     const groups = ((stableGroups ?? GROUPS) as ToolbarGroups)
       .map((group) => {
         const launcher = launcherOf(group) as Item | undefined;
         const own = (itemsOf(group) as readonly Item[]).filter(
-          (item) => comments || item.key !== "newComment",
+          (item) =>
+            (comments || !COMMENT_ITEMS.has(item.key)) && (comparable || item.key !== "compare"),
         );
         // The launcher is the group's last item, for the arrow keys and the More panel.
         return {
@@ -4592,8 +5046,8 @@ export function FoliToolbar({
       if (twice !== undefined)
         console.warn(`FoliToolbar: two items have the key "${twice}"; each needs its own`);
     }
-    return { groups, items, selectStates: statesOf(items, body, commentOnly) };
-  }, [stableGroups, comments, body, commentOnly]);
+    return { groups, items, selectStates: statesOf(items, body, commentOnly, onlyOwnComments) };
+  }, [stableGroups, comments, comparable, onlyOwnComments, body, commentOnly]);
   const states = useEditorState(selectStates, { editor, isEqual: sameStates });
   // The Font box lists the machine's fonts once read: at once when already allowed.
   // The server renders none (hydration matches); the client re-renders when they come.
@@ -5082,7 +5536,9 @@ export function FoliToolbar({
           const active = typeof document === "undefined" ? null : document.activeElement;
           // The help is for comment-only mode too (39.2).
           const owners = (linkOwners.get(editor) ?? []).filter(
-            (owner) => !owner.disabled && (asked === "shortcuts" || !owner.commentOnly),
+            (owner) =>
+              !owner.disabled &&
+              (asked === "shortcuts" || asked === "clipboard" || !owner.commentOnly),
           );
           const owner =
             owners.find((o) => o.here) ?? owners.find((o) => o.holds(active)) ?? owners[0];
@@ -5246,6 +5702,7 @@ export function FoliToolbar({
   const [wordDialog, setWordDialog] = useState<{
     name:
       | "shortcuts"
+      | "clipboard"
       | "language"
       | "symbol"
       | "equation"
@@ -5290,6 +5747,7 @@ export function FoliToolbar({
     if (disabled) setPictureDialog(null);
   }, [disabled]);
 
+  const dialogContext = useMemo(() => ({ body, compare: compare ?? null }), [body, compare]);
   // An app's dialog (a `ToolbarDialog` item's): it closes itself, and with a disabled toolbar.
   const [appDialog, setAppDialog] = useState<{ key: string } | null>(null);
   // One dialog at a time: a built-in one that opens (Mod-K's, a menu's) takes its place.
@@ -5383,6 +5841,7 @@ export function FoliToolbar({
       if (name === "noteOptions") setNoteDialog({ restore });
       else if (
         name === "shortcuts" ||
+        name === "clipboard" ||
         name === "language" ||
         name === "symbol" ||
         name === "equation" ||
@@ -6085,269 +6544,299 @@ export function FoliToolbar({
     <MessagesContext.Provider value={messages}>
       <UnitContext.Provider value={unit}>
         <ZoomContext.Provider value={zoom ?? null}>
-          {panel(
-            <div
-              role="toolbar"
-              aria-label={label}
-              lang={lang}
-              ref={bar}
-              hidden={(hidden && !tabs) || undefined}
-              // With tabs, `className` is the ribbon's.
-              className={[
-                "foli-toolbar",
-                overflowing && "foli-toolbar-overflow",
-                // Measuring: every group in the row, what does not fit cut off for now.
-                overflowing && fit === null && "foli-toolbar-measuring",
-                !tab && className,
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              onKeyDown={onKeyDown}
-            >
-              {overflowed(
-                groups.map((group, g) => {
-                  const controls = group.items.map((item) => {
-                    const arrow = item.half === "arrow";
-                    // The press of a color button in two halves opens nothing.
-                    const opens = item.half !== "press" && Boolean(item.colors || item.actions);
-                    const i = index++;
-                    const state = states[i];
-                    const launcher = item === group.launcher;
-                    // Small to fit the row; a collapsed group's panel shows it as it is (Word's).
-                    const drawn = smallGroups.has(g) && !folded(g) ? undefined : item.size;
-                    const large = drawn === "large";
-                    const medium = drawn === "medium" && item.icon !== undefined;
-                    // Inserting a picture needs the app's upload; editing a selected one does not.
-                    // A menu without entries (or colors) cannot open, whatever its `enabled` says.
-                    const off =
-                      disabled ||
-                      !state?.enabled ||
-                      (item.dialog === "picture" && state?.value === "insert" && !upload) ||
-                      (item.actions !== undefined && actionsOf(item, body).length === 0) ||
-                      (item.colors !== undefined &&
-                        paletteOf(item.colors, editor.state).length === 0);
-                    if (item.render) {
-                      return (
-                        <CustomItem
-                          key={item.key}
-                          render={item.render}
-                          editor={editor}
-                          disabled={off}
-                          tabIndex={i === active ? 0 : -1}
-                          setRef={(element) => {
-                            buttons.current[i] = element;
-                          }}
-                          onFocus={() => setActive(i)}
-                        />
-                      );
-                    }
-                    if (item.select) {
-                      const { select } = item;
-                      const value = state?.value ?? "";
-                      const held = pending?.key === item.key ? pending.value : null;
-                      const apply = () => {
-                        setPending(null);
-                        if (held !== null && held !== value && !off) editor.run(select.pick(held));
-                      };
-                      // Read now: the list may come from outside the editor (the state's copy of it
-                      // only makes the toolbar render again when it changes with the document).
-                      const options = select.options(editor.state);
-                      const drawn =
-                        select.options === fontOptions && value ? shownIn(value) : value;
-                      return (
-                        <select
+          <ToolbarContext.Provider value={dialogContext}>
+            {panel(
+              <div
+                role="toolbar"
+                aria-label={label}
+                lang={lang}
+                ref={bar}
+                hidden={(hidden && !tabs) || undefined}
+                // With tabs, `className` is the ribbon's.
+                className={[
+                  "foli-toolbar",
+                  overflowing && "foli-toolbar-overflow",
+                  // Measuring: every group in the row, what does not fit cut off for now.
+                  overflowing && fit === null && "foli-toolbar-measuring",
+                  !tab && className,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                onKeyDown={onKeyDown}
+              >
+                {overflowed(
+                  groups.map((group, g) => {
+                    const controls = group.items.map((item) => {
+                      const arrow = item.half === "arrow";
+                      // The press of a color button in two halves opens nothing.
+                      const opens = item.half !== "press" && Boolean(item.colors || item.actions);
+                      const i = index++;
+                      const state = states[i];
+                      const launcher = item === group.launcher;
+                      // Small to fit the row; a collapsed group's panel shows it as it is (Word's).
+                      const drawn = smallGroups.has(g) && !folded(g) ? undefined : item.size;
+                      const large = drawn === "large";
+                      const medium = drawn === "medium" && item.icon !== undefined;
+                      // Inserting a picture needs the app's upload; editing a selected one does not.
+                      // A menu without entries (or colors) cannot open, whatever its `enabled` says.
+                      const off =
+                        disabled ||
+                        !state?.enabled ||
+                        (item.dialog === "picture" && state?.value === "insert" && !upload) ||
+                        (item.actions !== undefined && actionsOf(item, body).length === 0) ||
+                        (item.colors !== undefined &&
+                          paletteOf(item.colors, editor.state).length === 0);
+                      if (item.render) {
+                        return (
+                          <CustomItem
+                            key={item.key}
+                            render={item.render}
+                            editor={editor}
+                            disabled={off}
+                            tabIndex={i === active ? 0 : -1}
+                            setRef={(element) => {
+                              buttons.current[i] = element;
+                            }}
+                            onFocus={() => setActive(i)}
+                          />
+                        );
+                      }
+                      if (item.select) {
+                        const { select } = item;
+                        const value = state?.value ?? "";
+                        const held = pending?.key === item.key ? pending.value : null;
+                        const apply = () => {
+                          setPending(null);
+                          if (held !== null && held !== value && !off)
+                            editor.run(select.pick(held));
+                        };
+                        // Read now: the list may come from outside the editor (the state's copy of it
+                        // only makes the toolbar render again when it changes with the document).
+                        const options = select.options(editor.state);
+                        const drawn =
+                          select.options === fontOptions && value ? shownIn(value) : value;
+                        return (
+                          <select
+                            key={item.key}
+                            ref={(element) => {
+                              buttons.current[i] = element;
+                            }}
+                            className={`foli-toolbar-select foli-toolbar-${item.key}`}
+                            aria-label={trLabel(item.label)}
+                            title={
+                              drawn === value
+                                ? trLabel(item.label)
+                                : drawn === null
+                                  ? tr("{font} is not on this device: shown in another font", {
+                                      font: value,
+                                    })
+                                  : tr("{font} is not on this device: shown in {substitute}", {
+                                      font: value,
+                                      substitute: drawn,
+                                    })
+                            }
+                            // Still focusable when it cannot apply, like the buttons.
+                            aria-disabled={off || undefined}
+                            tabIndex={i === active ? 0 : -1}
+                            value={held ?? value}
+                            onFocus={() => setActive(i)}
+                            // Leaving it another way than Tab (a click in the document) drops it: the
+                            // selection it was stepped on may be gone.
+                            onBlur={() => setPending(null)}
+                            onMouseDown={() => {
+                              pointer.current = true;
+                              stepped.current = false;
+                              // Opening the built-in Font box asks for the machine's fonts (a gesture).
+                              if (localFonts && select.options === fontOptions)
+                                void loadLocalFonts(true);
+                            }}
+                            onKeyDown={(event) => {
+                              pointer.current = false;
+                              // Keys that open the list (Alt+Down too), not the arrows that step it: a
+                              // prompt taking the focus would drop the stepped value.
+                              if (
+                                localFonts &&
+                                select.options === fontOptions &&
+                                (OPEN_KEYS.has(event.key) ||
+                                  (event.altKey && event.key === "ArrowDown"))
+                              )
+                                void loadLocalFonts(true);
+                              // Alt+Down opens the list, and on Apple platforms the arrows do: a pick
+                              // there is a pick, applied at once.
+                              stepped.current =
+                                STEP_KEYS.has(event.key) && !event.altKey && !IS_APPLE;
+                              if (event.key === "Tab") apply();
+                              if (event.key === "Escape" && held !== null) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setPending(null);
+                              }
+                            }}
+                            // After the change an open list's Enter makes.
+                            onKeyUp={(event) => {
+                              if (event.key === "Enter") apply();
+                            }}
+                            onChange={(event) => {
+                              if (off) return;
+                              if (stepped.current) {
+                                setPending({ key: item.key, value: event.target.value });
+                                return;
+                              }
+                              setPending(null);
+                              editor.run(select.pick(event.target.value));
+                              if (pointer.current) onClickCommand?.();
+                            }}
+                          >
+                            {/* Mixed (or nothing to show): a blank entry; a value not offered: itself. */}
+                            {value === "" && <option value="" />}
+                            {value !== "" && !options.some((o) => o.value === value) && (
+                              <option value={value}>
+                                {drawn && drawn !== value ? `${value} (${drawn})` : value}
+                              </option>
+                            )}
+                            {options.map((o) => (
+                              <option key={o.value} value={o.value}>
+                                {item.key === "style"
+                                  ? styleName(tr, o.label)
+                                  : DATA_BOXES.has(item.key)
+                                    ? o.label
+                                    : trLabel(o.label)}
+                              </option>
+                            ))}
+                          </select>
+                        );
+                      }
+                      // An arrow without a name of its own: its button's.
+                      const name =
+                        arrow && item.text === undefined
+                          ? tr("{name}, more options", { name: trLabel(item.label) })
+                          : trLabel(item.label);
+                      const button = (
+                        <button
                           key={item.key}
                           ref={(element) => {
                             buttons.current[i] = element;
                           }}
-                          className={`foli-toolbar-select foli-toolbar-${item.key}`}
-                          aria-label={trLabel(item.label)}
-                          title={
-                            drawn === value
-                              ? trLabel(item.label)
-                              : drawn === null
-                                ? tr("{font} is not on this device: shown in another font", {
-                                    font: value,
-                                  })
-                                : tr("{font} is not on this device: shown in {substitute}", {
-                                    font: value,
-                                    substitute: drawn,
-                                  })
+                          type="button"
+                          className={`foli-toolbar-button foli-toolbar-${item.key}${arrow ? " foli-toolbar-arrow" : launcher ? " foli-toolbar-launcher" : large ? " foli-toolbar-large" : medium ? " foli-toolbar-medium" : ""}`}
+                          // Speech input users say what they see: "H1", "Undo"; symbols get a name.
+                          // A large button shows its text, which names it.
+                          aria-label={
+                            launcher || arrow || (item.icon !== undefined && !large && !medium)
+                              ? name
+                              : undefined
                           }
-                          // Still focusable when it cannot apply, like the buttons.
+                          title={name}
+                          aria-pressed={item.pressed ? Boolean(state?.pressed) : undefined}
+                          aria-haspopup={opens ? "menu" : item.dialog ? "dialog" : undefined}
+                          aria-expanded={opens ? menu === item.key : undefined}
                           aria-disabled={off || undefined}
                           tabIndex={i === active ? 0 : -1}
-                          value={held ?? value}
+                          // Keep the focus (and the selection) in the document on click.
+                          onMouseDown={(event) => event.preventDefault()}
                           onFocus={() => setActive(i)}
-                          // Leaving it another way than Tab (a click in the document) drops it: the
-                          // selection it was stepped on may be gone.
-                          onBlur={() => setPending(null)}
-                          onMouseDown={() => {
-                            pointer.current = true;
-                            stepped.current = false;
-                            // Opening the built-in Font box asks for the machine's fonts (a gesture).
-                            if (localFonts && select.options === fontOptions)
-                              void loadLocalFonts(true);
-                          }}
+                          onClick={(event) => run(i, event)}
                           onKeyDown={(event) => {
-                            pointer.current = false;
-                            // Keys that open the list (Alt+Down too), not the arrows that step it: a
-                            // prompt taking the focus would drop the stepped value.
-                            if (
-                              localFonts &&
-                              select.options === fontOptions &&
-                              (OPEN_KEYS.has(event.key) ||
-                                (event.altKey && event.key === "ArrowDown"))
-                            )
-                              void loadLocalFonts(true);
-                            // Alt+Down opens the list, and on Apple platforms the arrows do: a pick
-                            // there is a pick, applied at once.
-                            stepped.current =
-                              STEP_KEYS.has(event.key) && !event.altKey && !IS_APPLE;
-                            if (event.key === "Tab") apply();
-                            if (event.key === "Escape" && held !== null) {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              setPending(null);
-                            }
-                          }}
-                          // After the change an open list's Enter makes.
-                          onKeyUp={(event) => {
-                            if (event.key === "Enter") apply();
-                          }}
-                          onChange={(event) => {
-                            if (off) return;
-                            if (stepped.current) {
-                              setPending({ key: item.key, value: event.target.value });
-                              return;
-                            }
-                            setPending(null);
-                            editor.run(select.pick(event.target.value));
-                            if (pointer.current) onClickCommand?.();
+                            // ArrowDown opens a menu (the WAI-ARIA menu button pattern), its arrow's
+                            // too.
+                            const other = item.half === "press" ? items[i + 1] : undefined;
+                            if (event.key !== "ArrowDown" || !(opens ? !off : other)) return;
+                            if (other && (disabled || !states[i + 1]?.enabled)) return;
+                            event.preventDefault();
+                            setMenu((other ?? item).key);
                           }}
                         >
-                          {/* Mixed (or nothing to show): a blank entry; a value not offered: itself. */}
-                          {value === "" && <option value="" />}
-                          {value !== "" && !options.some((o) => o.value === value) && (
-                            <option value={value}>
-                              {drawn && drawn !== value ? `${value} (${drawn})` : value}
-                            </option>
-                          )}
-                          {options.map((o) => (
-                            <option key={o.value} value={o.value}>
-                              {item.key === "style"
-                                ? styleName(tr, o.label)
-                                : DATA_BOXES.has(item.key)
-                                  ? o.label
-                                  : trLabel(o.label)}
-                            </option>
-                          ))}
-                        </select>
-                      );
-                    }
-                    // An arrow without a name of its own: its button's.
-                    const name =
-                      arrow && item.text === undefined
-                        ? tr("{name}, more options", { name: trLabel(item.label) })
-                        : trLabel(item.label);
-                    const button = (
-                      <button
-                        key={item.key}
-                        ref={(element) => {
-                          buttons.current[i] = element;
-                        }}
-                        type="button"
-                        className={`foli-toolbar-button foli-toolbar-${item.key}${arrow ? " foli-toolbar-arrow" : launcher ? " foli-toolbar-launcher" : large ? " foli-toolbar-large" : medium ? " foli-toolbar-medium" : ""}`}
-                        // Speech input users say what they see: "H1", "Undo"; symbols get a name.
-                        // A large button shows its text, which names it.
-                        aria-label={
-                          launcher || arrow || (item.icon !== undefined && !large && !medium)
-                            ? name
-                            : undefined
-                        }
-                        title={name}
-                        aria-pressed={item.pressed ? Boolean(state?.pressed) : undefined}
-                        aria-haspopup={opens ? "menu" : item.dialog ? "dialog" : undefined}
-                        aria-expanded={opens ? menu === item.key : undefined}
-                        aria-disabled={off || undefined}
-                        tabIndex={i === active ? 0 : -1}
-                        // Keep the focus (and the selection) in the document on click.
-                        onMouseDown={(event) => event.preventDefault()}
-                        onFocus={() => setActive(i)}
-                        onClick={(event) => run(i, event)}
-                        onKeyDown={(event) => {
-                          // ArrowDown opens a menu (the WAI-ARIA menu button pattern), its arrow's
-                          // too.
-                          const other = item.half === "press" ? items[i + 1] : undefined;
-                          if (event.key !== "ArrowDown" || !(opens ? !off : other)) return;
-                          if (other && (disabled || !states[i + 1]?.enabled)) return;
-                          event.preventDefault();
-                          setMenu((other ?? item).key);
-                        }}
-                      >
-                        {/* A letter for an icon (B for bold) is a message too. */}
-                        {launcher ? (
-                          LAUNCHER_ICON
-                        ) : arrow ? (
-                          ARROW_ICON
-                        ) : large ? (
-                          <>
-                            {item.icon !== undefined && (
-                              <span className="foli-toolbar-large-icon" aria-hidden="true">
+                          {/* A letter for an icon (B for bold) is a message too. */}
+                          {launcher ? (
+                            LAUNCHER_ICON
+                          ) : arrow ? (
+                            ARROW_ICON
+                          ) : large ? (
+                            <>
+                              {item.icon !== undefined && (
+                                <span className="foli-toolbar-large-icon" aria-hidden="true">
+                                  {typeof item.icon === "string" ? trLabel(item.icon) : item.icon}
+                                </span>
+                              )}
+                              <span className="foli-toolbar-large-text">
+                                {trLabel(item.text ?? item.label)}
+                              </span>
+                            </>
+                          ) : medium ? (
+                            <>
+                              <span className="foli-toolbar-medium-icon" aria-hidden="true">
                                 {typeof item.icon === "string" ? trLabel(item.icon) : item.icon}
                               </span>
+                              <span className="foli-toolbar-medium-text">
+                                {trLabel(item.text ?? item.label)}
+                              </span>
+                            </>
+                          ) : typeof item.icon === "string" ? (
+                            trLabel(item.icon)
+                          ) : (
+                            (item.icon ?? trLabel(item.text ?? item.label))
+                          )}
+                          {item.colors && !arrow && (
+                            <span
+                              className="foli-toolbar-swatch"
+                              aria-hidden="true"
+                              style={{
+                                background:
+                                  (item.half ? pressColor(item) : state?.value) ?? "transparent",
+                              }}
+                            />
+                          )}
+                        </button>
+                      );
+                      if (!opens) return button;
+                      if (item.actions) {
+                        const actions = actionsOf(item, body);
+                        return (
+                          <span key={item.key} className="foli-toolbar-menu">
+                            {button}
+                            {menu === item.key && !disabled && actions.length > 0 && (
+                              <ActionMenu
+                                label={name}
+                                actions={actions}
+                                columns={item.columns}
+                                editor={editor}
+                                state={editor.state}
+                                onPick={(action, pointer) => {
+                                  setMenu(null);
+                                  if (action.dialog) {
+                                    openBuiltIn(action.dialog, buttons.current[i] ?? null);
+                                    return;
+                                  }
+                                  editor.run(action.command);
+                                  if (action.movesFocus) return;
+                                  if (pointer) onClickCommand?.();
+                                  else buttons.current[i]?.focus();
+                                }}
+                                onClose={(refocus) => {
+                                  setMenu(null);
+                                  if (refocus) buttons.current[i]?.focus();
+                                }}
+                              />
                             )}
-                            <span className="foli-toolbar-large-text">
-                              {trLabel(item.text ?? item.label)}
-                            </span>
-                          </>
-                        ) : medium ? (
-                          <>
-                            <span className="foli-toolbar-medium-icon" aria-hidden="true">
-                              {typeof item.icon === "string" ? trLabel(item.icon) : item.icon}
-                            </span>
-                            <span className="foli-toolbar-medium-text">
-                              {trLabel(item.text ?? item.label)}
-                            </span>
-                          </>
-                        ) : typeof item.icon === "string" ? (
-                          trLabel(item.icon)
-                        ) : (
-                          (item.icon ?? trLabel(item.text ?? item.label))
-                        )}
-                        {item.colors && !arrow && (
-                          <span
-                            className="foli-toolbar-swatch"
-                            aria-hidden="true"
-                            style={{
-                              background:
-                                (item.half ? pressColor(item) : state?.value) ?? "transparent",
-                            }}
-                          />
-                        )}
-                      </button>
-                    );
-                    if (!opens) return button;
-                    if (item.actions) {
-                      const actions = actionsOf(item, body);
+                          </span>
+                        );
+                      }
+                      const options = item.colors && paletteOf(item.colors, editor.state);
+                      if (!options || !item.colors) return button;
+                      const { pick } = item.colors;
                       return (
                         <span key={item.key} className="foli-toolbar-menu">
                           {button}
-                          {menu === item.key && !disabled && actions.length > 0 && (
-                            <ActionMenu
+                          {menu === item.key && !disabled && (
+                            <ColorMenu
                               label={name}
-                              actions={actions}
-                              columns={item.columns}
-                              editor={editor}
-                              state={editor.state}
-                              onPick={(action, pointer) => {
+                              options={options}
+                              columns={item.colors.columns}
+                              current={state?.value ?? null}
+                              onPick={(color, pointer) => {
+                                editor.run(pick(color));
+                                picked(item, color);
                                 setMenu(null);
-                                if (action.dialog) {
-                                  openBuiltIn(action.dialog, buttons.current[i] ?? null);
-                                  return;
-                                }
-                                editor.run(action.command);
-                                if (action.movesFocus) return;
                                 if (pointer) onClickCommand?.();
                                 else buttons.current[i]?.focus();
                               }}
@@ -6355,265 +6844,263 @@ export function FoliToolbar({
                                 setMenu(null);
                                 if (refocus) buttons.current[i]?.focus();
                               }}
+                              onCustom={
+                                item.colors.custom
+                                  ? (pointer) => {
+                                      setMenu(null);
+                                      // The entry goes with the menu: its button keeps the focus, also
+                                      // when the user leaves the field without choosing.
+                                      buttons.current[i]?.focus();
+                                      const field = colorFields.current[item.key];
+                                      if (!field) return;
+                                      customColor.current = {
+                                        pointer,
+                                        editor,
+                                        state: editor.state,
+                                      };
+                                      // It opens on the color at the selection.
+                                      field.value = state?.value ?? "#000000";
+                                      try {
+                                        field.showPicker();
+                                      } catch {
+                                        // No `showPicker` (older browsers), or it refused: a click opens it.
+                                        field.click();
+                                      }
+                                    }
+                                  : undefined
+                              }
+                            />
+                          )}
+                          {item.colors.custom && !disabled && (
+                            <ColorField
+                              setRef={(element) => {
+                                colorFields.current[item.key] = element;
+                              }}
+                              onPick={(color) => {
+                                const opened = customColor.current;
+                                // The color is for the selection the field opened on: a click in the
+                                // document that closed the field may have moved it since.
+                                if (
+                                  opened?.editor === editor &&
+                                  opened.state.doc === editor.state.doc &&
+                                  !opened.state.selection.eq(editor.state.selection)
+                                )
+                                  editor.dispatch(
+                                    editor.state.tr.setSelection(opened.state.selection),
+                                  );
+                                editor.run(pick(color));
+                                picked(item, color);
+                                if (opened?.pointer) onClickCommand?.();
+                              }}
                             />
                           )}
                         </span>
                       );
+                    });
+                    // A button in two halves: drawn as one.
+                    const drawn: ReactNode[] = [];
+                    for (const [n, item] of group.items.entries()) {
+                      if (item.half !== "arrow") {
+                        drawn.push(controls[n]);
+                        continue;
+                      }
+                      const press = group.items[n - 1] as Item;
+                      const large = press.size === "large" && !(smallGroups.has(g) && !folded(g));
+                      drawn[drawn.length - 1] = (
+                        <span
+                          key={press.key}
+                          className={`foli-toolbar-split${large ? " foli-toolbar-split-large" : ""}`}
+                        >
+                          {controls[n - 1]}
+                          {controls[n]}
+                        </span>
+                      );
                     }
-                    const options = item.colors && paletteOf(item.colors, editor.state);
-                    if (!options || !item.colors) return button;
-                    const { pick } = item.colors;
-                    return (
-                      <span key={item.key} className="foli-toolbar-menu">
-                        {button}
-                        {menu === item.key && !disabled && (
-                          <ColorMenu
-                            label={name}
-                            options={options}
-                            columns={item.colors.columns}
-                            current={state?.value ?? null}
-                            onPick={(color, pointer) => {
-                              editor.run(pick(color));
-                              picked(item, color);
-                              setMenu(null);
-                              if (pointer) onClickCommand?.();
-                              else buttons.current[i]?.focus();
-                            }}
-                            onClose={(refocus) => {
-                              setMenu(null);
-                              if (refocus) buttons.current[i]?.focus();
-                            }}
-                            onCustom={
-                              item.colors.custom
-                                ? (pointer) => {
-                                    setMenu(null);
-                                    // The entry goes with the menu: its button keeps the focus, also
-                                    // when the user leaves the field without choosing.
-                                    buttons.current[i]?.focus();
-                                    const field = colorFields.current[item.key];
-                                    if (!field) return;
-                                    customColor.current = { pointer, editor, state: editor.state };
-                                    // It opens on the color at the selection.
-                                    field.value = state?.value ?? "#000000";
-                                    try {
-                                      field.showPicker();
-                                    } catch {
-                                      // No `showPicker` (older browsers), or it refused: a click opens it.
-                                      field.click();
-                                    }
-                                  }
-                                : undefined
-                            }
-                          />
-                        )}
-                        {item.colors.custom && !disabled && (
-                          <ColorField
-                            setRef={(element) => {
-                              colorFields.current[item.key] = element;
-                            }}
-                            onPick={(color) => {
-                              const opened = customColor.current;
-                              // The color is for the selection the field opened on: a click in the
-                              // document that closed the field may have moved it since.
-                              if (
-                                opened?.editor === editor &&
-                                opened.state.doc === editor.state.doc &&
-                                !opened.state.selection.eq(editor.state.selection)
-                              )
-                                editor.dispatch(
-                                  editor.state.tr.setSelection(opened.state.selection),
-                                );
-                              editor.run(pick(color));
-                              picked(item, color);
-                              if (opened?.pointer) onClickCommand?.();
-                            }}
-                          />
-                        )}
-                      </span>
-                    );
-                  });
-                  // A button in two halves: drawn as one.
-                  const drawn: ReactNode[] = [];
-                  for (const [n, item] of group.items.entries()) {
-                    if (item.half !== "arrow") {
-                      drawn.push(controls[n]);
-                      continue;
-                    }
-                    const press = group.items[n - 1] as Item;
-                    const large = press.size === "large" && !(smallGroups.has(g) && !folded(g));
-                    drawn[drawn.length - 1] = (
-                      <span
-                        key={press.key}
-                        className={`foli-toolbar-split${large ? " foli-toolbar-split-large" : ""}`}
-                      >
-                        {controls[n - 1]}
-                        {controls[n]}
-                      </span>
-                    );
-                  }
-                  // Word's two-row groups: the items before `wrapBefore`, then the rest (the
-                  // launcher stays last, in the caption's corner).
-                  const wrap = group.items
-                    .filter((item) => item.half !== "arrow")
-                    .findIndex((item) => item.key === group.wrapBefore);
-                  const rows = (row: ReactNode[]) =>
-                    wrap > 0 ? (
-                      <>
-                        <div className="foli-toolbar-row">{row.slice(0, wrap)}</div>
-                        <div className="foli-toolbar-row">{row.slice(wrap)}</div>
-                      </>
-                    ) : (
-                      row
-                    );
-                  const box =
-                    group.label === undefined ? (
-                      drawn
-                    ) : group.launcher ? (
-                      // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
-                      <div
-                        role="group"
-                        aria-label={trLabel(group.label)}
-                        className="foli-toolbar-group"
-                      >
+                    // Word's two-row groups: the items before `wrapBefore`, then the rest (the
+                    // launcher stays last, in the caption's corner).
+                    const wrap = group.items
+                      .filter((item) => item.half !== "arrow")
+                      .findIndex((item) => item.key === group.wrapBefore);
+                    const rows = (row: ReactNode[]) =>
+                      wrap > 0 ? (
+                        <>
+                          <div className="foli-toolbar-row">{row.slice(0, wrap)}</div>
+                          <div className="foli-toolbar-row">{row.slice(wrap)}</div>
+                        </>
+                      ) : (
+                        row
+                      );
+                    const box =
+                      group.label === undefined ? (
+                        drawn
+                      ) : group.launcher ? (
+                        // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
                         <div
-                          className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
+                          role="group"
+                          aria-label={trLabel(group.label)}
+                          className="foli-toolbar-group"
                         >
-                          {rows(drawn.slice(0, -1))}
-                        </div>
-                        <div className="foli-toolbar-group-foot">
-                          <div className="foli-toolbar-group-label" aria-hidden="true">
-                            {trLabel(group.label)}
-                          </div>
-                          {drawn.at(-1)}
-                        </div>
-                      </div>
-                    ) : (
-                      // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
-                      <div
-                        role="group"
-                        aria-label={trLabel(group.label)}
-                        className="foli-toolbar-group"
-                      >
-                        <div
-                          className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
-                        >
-                          {rows(drawn)}
-                        </div>
-                        <div className="foli-toolbar-group-label" aria-hidden="true">
-                          {trLabel(group.label)}
-                        </div>
-                      </div>
-                    );
-                  // Word's collapsed group (39.6): one button, the group's icon and caption, that
-                  // opens the group under it. Its items stay mounted in the closed panel (the
-                  // arrow keys open it on the way, as More's).
-                  const icon = group.items.find(
-                    (item) => item !== group.launcher && item.icon !== undefined,
-                  )?.icon;
-                  return (
-                    <Fragment key={group.items[0]?.key}>
-                      {g > 0 && (
-                        <hr className="foli-toolbar-separator" aria-orientation="vertical" />
-                      )}
-                      {folded(g) && group.label !== undefined ? (
-                        <div
-                          ref={(element) => {
-                            groupBoxes.current[g] = element;
-                          }}
-                          className="foli-toolbar-collapsed"
-                        >
-                          <button
-                            type="button"
-                            className="foli-toolbar-button foli-toolbar-large foli-toolbar-collapse"
-                            aria-expanded={openGroup === g}
-                            aria-controls={`${id}-group-${g}`}
-                            data-group={g}
-                            // The items are reached with the arrow keys: this is the pointer's way
-                            // (and the focus's after Escape in the group). The toolbar's tab stop
-                            // when every group in the row is folded: no item shows.
-                            tabIndex={!reachable(active) && groupOf(active) === g ? 0 : -1}
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={(event) => {
-                              // Enter or Space: open, the focus on its first item (Word's).
-                              if (event.detail === 0 && openGroup !== g) openFolded(g);
-                              else setOpenGroup((open) => (open === g ? null : g));
-                            }}
-                          >
-                            {icon !== undefined && (
-                              <span className="foli-toolbar-large-icon" aria-hidden="true">
-                                {typeof icon === "string" ? trLabel(icon) : icon}
-                              </span>
-                            )}
-                            <span className="foli-toolbar-large-text">{trLabel(group.label)}</span>
-                          </button>
                           <div
-                            id={`${id}-group-${g}`}
-                            className="foli-toolbar-collapsed-panel"
-                            hidden={openGroup !== g}
+                            className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
                           >
-                            {box}
+                            {rows(drawn.slice(0, -1))}
+                          </div>
+                          <div className="foli-toolbar-group-foot">
+                            <div className="foli-toolbar-group-label" aria-hidden="true">
+                              {trLabel(group.label)}
+                            </div>
+                            {drawn.at(-1)}
                           </div>
                         </div>
                       ) : (
-                        box
-                      )}
-                    </Fragment>
-                  );
-                }),
+                        // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
+                        <div
+                          role="group"
+                          aria-label={trLabel(group.label)}
+                          className="foli-toolbar-group"
+                        >
+                          <div
+                            className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
+                          >
+                            {rows(drawn)}
+                          </div>
+                          <div className="foli-toolbar-group-label" aria-hidden="true">
+                            {trLabel(group.label)}
+                          </div>
+                        </div>
+                      );
+                    // Word's collapsed group (39.6): one button, the group's icon and caption, that
+                    // opens the group under it. Its items stay mounted in the closed panel (the
+                    // arrow keys open it on the way, as More's).
+                    const icon = group.items.find(
+                      (item) => item !== group.launcher && item.icon !== undefined,
+                    )?.icon;
+                    return (
+                      <Fragment key={group.items[0]?.key}>
+                        {g > 0 && (
+                          <hr className="foli-toolbar-separator" aria-orientation="vertical" />
+                        )}
+                        {folded(g) && group.label !== undefined ? (
+                          <div
+                            ref={(element) => {
+                              groupBoxes.current[g] = element;
+                            }}
+                            className="foli-toolbar-collapsed"
+                          >
+                            <button
+                              type="button"
+                              className="foli-toolbar-button foli-toolbar-large foli-toolbar-collapse"
+                              aria-expanded={openGroup === g}
+                              aria-controls={`${id}-group-${g}`}
+                              data-group={g}
+                              // The items are reached with the arrow keys: this is the pointer's way
+                              // (and the focus's after Escape in the group). The toolbar's tab stop
+                              // when every group in the row is folded: no item shows.
+                              tabIndex={!reachable(active) && groupOf(active) === g ? 0 : -1}
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={(event) => {
+                                // Enter or Space: open, the focus on its first item (Word's).
+                                if (event.detail === 0 && openGroup !== g) openFolded(g);
+                                else setOpenGroup((open) => (open === g ? null : g));
+                              }}
+                            >
+                              {icon !== undefined && (
+                                <span className="foli-toolbar-large-icon" aria-hidden="true">
+                                  {typeof icon === "string" ? trLabel(icon) : icon}
+                                </span>
+                              )}
+                              <span className="foli-toolbar-large-text">
+                                {trLabel(group.label)}
+                              </span>
+                            </button>
+                            <div
+                              id={`${id}-group-${g}`}
+                              className="foli-toolbar-collapsed-panel"
+                              hidden={openGroup !== g}
+                            >
+                              {box}
+                            </div>
+                          </div>
+                        ) : (
+                          box
+                        )}
+                      </Fragment>
+                    );
+                  }),
+                )}
+              </div>,
+            )}
+            {appDialog &&
+              typeof appDialogItem?.dialog === "function" &&
+              !disabled &&
+              !builtInDialog && (
+                <AppDialog
+                  // Each item's dialog is its own component: its hooks are not another dialog's.
+                  key={appDialogItem.key}
+                  label={trLabel(appDialogItem.label)}
+                  name={appDialogItem.key}
+                  content={appDialogItem.dialog}
+                  editor={editor}
+                  close={(applied) => {
+                    setAppDialog(null);
+                    // Its button as it is now: the items may have changed while it was open.
+                    closed(
+                      applied,
+                      buttons.current[
+                        shown.current.findIndex((item) => item.key === appDialogItem.key)
+                      ],
+                    );
+                  }}
+                />
               )}
-            </div>,
-          )}
-          {appDialog &&
-            typeof appDialogItem?.dialog === "function" &&
-            !disabled &&
-            !builtInDialog && (
-              <AppDialog
-                // Each item's dialog is its own component: its hooks are not another dialog's.
-                key={appDialogItem.key}
-                label={trLabel(appDialogItem.label)}
-                name={appDialogItem.key}
-                content={appDialogItem.dialog}
+            {pictureDialog && !disabled && (
+              <PictureDialog
                 editor={editor}
-                close={(applied) => {
-                  setAppDialog(null);
-                  // Its button as it is now: the items may have changed while it was open.
-                  closed(
-                    applied,
-                    buttons.current[
-                      shown.current.findIndex((item) => item.key === appDialogItem.key)
-                    ],
-                  );
+                pos={pictureDialog.pos}
+                upload={upload}
+                onClose={(done) => {
+                  const { restore } = pictureDialog;
+                  setPictureDialog(null);
+                  closed(done, restore);
                 }}
               />
             )}
-          {pictureDialog && !disabled && (
-            <PictureDialog
-              editor={editor}
-              pos={pictureDialog.pos}
-              upload={upload}
-              onClose={(done) => {
-                const { restore } = pictureDialog;
-                setPictureDialog(null);
-                closed(done, restore);
-              }}
-            />
-          )}
-          {setupDialog && !disabled && (
-            <DialogCard anchor={setupDialog.restore} onDismiss={() => setSetupDialog(null)}>
-              <PageSetupDialog
-                editor={editor}
-                unit={unit}
-                onClose={(applied) => {
-                  const { restore } = setupDialog;
-                  setSetupDialog(null);
-                  closed(applied, restore);
-                }}
-              />
-            </DialogCard>
-          )}
-          {wordDialog?.name === "paragraph" && !disabled && (
-            <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
-              <ParagraphDialog
+            {setupDialog && !disabled && (
+              <DialogCard anchor={setupDialog.restore} onDismiss={() => setSetupDialog(null)}>
+                <PageSetupDialog
+                  editor={editor}
+                  unit={unit}
+                  onClose={(applied) => {
+                    const { restore } = setupDialog;
+                    setSetupDialog(null);
+                    closed(applied, restore);
+                  }}
+                />
+              </DialogCard>
+            )}
+            {wordDialog?.name === "paragraph" && !disabled && (
+              <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
+                <ParagraphDialog
+                  editor={editor}
+                  unit={unit}
+                  onClose={(applied) => {
+                    const { restore } = wordDialog;
+                    setWordDialog(null);
+                    closed(applied, restore);
+                  }}
+                  onTabs={() =>
+                    // After this dialog's changes: the Tabs dialog, for the same focus.
+                    setWordDialog({
+                      ...wordDialog,
+                      name: "tabs",
+                      selection: editor.state.selection,
+                    })
+                  }
+                />
+              </DialogCard>
+            )}
+            {wordDialog?.name === "tabs" && !disabled && (
+              <TabsDialog
                 editor={editor}
                 unit={unit}
                 onClose={(applied) => {
@@ -6621,225 +7108,11 @@ export function FoliToolbar({
                   setWordDialog(null);
                   closed(applied, restore);
                 }}
-                onTabs={() =>
-                  // After this dialog's changes: the Tabs dialog, for the same focus.
-                  setWordDialog({ ...wordDialog, name: "tabs", selection: editor.state.selection })
-                }
               />
-            </DialogCard>
-          )}
-          {wordDialog?.name === "tabs" && !disabled && (
-            <TabsDialog
-              editor={editor}
-              unit={unit}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "pageBorders" && !disabled && (
-            <PageBordersDialog
-              editor={editor}
-              colors={themeColors(editor.state).filter(
-                (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                  c.shade === undefined && c.color !== null,
-              )}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {(wordDialog?.name === "layout" ||
-            wordDialog?.name === "layoutWrapping" ||
-            wordDialog?.name === "layoutSize") &&
-            !disabled && (
-              <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
-                <LayoutDialog
-                  editor={editor}
-                  unit={unit}
-                  initialTab={
-                    wordDialog.name === "layout"
-                      ? "position"
-                      : wordDialog.name === "layoutSize"
-                        ? "size"
-                        : "wrapping"
-                  }
-                  onClose={(applied) => {
-                    const { restore } = wordDialog;
-                    setWordDialog(null);
-                    closed(applied, restore);
-                  }}
-                />
-              </DialogCard>
             )}
-          {wordDialog?.name === "symbol" && !disabled && (
-            <SymbolDialog
-              editor={editor}
-              fonts={fontOptions(editor.state).map((option) => option.value)}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "equation" && !disabled && (
-            <EquationDialog
-              editor={editor}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "caption" && !disabled && (
-            <CaptionDialog
-              editor={editor}
-              layout={() => editor.storyView?.fieldLayout ?? null}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "tableOfFigures" && !disabled && (
-            <TableOfFiguresDialog
-              editor={editor}
-              onInsert={(options) => {
-                const view = editor.storyView;
-                const done = editor.run(
-                  insertTableOfFigures({ ...options, layout: view?.fieldLayout ?? null }),
-                );
-                // Its own lines moved the captions: their page numbers follow, in the same step.
-                const only = {
-                  only: (field: Field) => field.parent?.name === "TOC",
-                  continues: true,
-                };
-                if (done) view ? view.updateFields(only, editor) : updateFields(editor, only);
-                return done;
-              }}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "shortcuts" && (
-            <ShortcutsDialog
-              editor={editor}
-              onClose={() => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(false, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "language" && !disabled && (
-            <LanguageDialog
-              editor={editor}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "dateTime" && !disabled && (
-            <DateTimeDialog
-              editor={editor}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "chartData" && !disabled && (
-            <ChartDataDialog
-              editor={editor}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "tableOptions" && !disabled && (
-            <TableOptionsDialog
-              editor={editor}
-              unit={unit}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "tableProperties" && !disabled && (
-            <TablePropertiesDialog
-              editor={editor}
-              unit={unit}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "lineNumbers" && !disabled && (
-            <LineNumbersDialog
-              editor={editor}
-              unit={unit}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "bordersShading" && !disabled && (
-            <BordersShadingDialog
-              editor={editor}
-              colors={themeColors(editor.state).filter(
-                (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                  c.shade === undefined && c.color !== null,
-              )}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "watermark" && !disabled && (
-            <WatermarkDialog
-              editor={editor}
-              fonts={fontOptions(editor.state).map((option) => option.value)}
-              colors={themeColors(editor.state).filter(
-                (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                  c.shade === undefined && c.color !== null,
-              )}
-              upload={upload ?? undefined}
-              onClose={(applied) => {
-                const { restore } = wordDialog;
-                setWordDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {wordDialog?.name === "font" && !disabled && (
-            <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
-              <FontDialog
+            {wordDialog?.name === "pageBorders" && !disabled && (
+              <PageBordersDialog
                 editor={editor}
-                fonts={fontOptions(editor.state).map((option) => option.value)}
-                sizes={SIZES}
                 colors={themeColors(editor.state).filter(
                   (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
                     c.shade === undefined && c.color !== null,
@@ -6850,71 +7123,279 @@ export function FoliToolbar({
                   closed(applied, restore);
                 }}
               />
-            </DialogCard>
-          )}
-          {referenceDialog && !disabled && (
-            <CrossReferenceDialog
-              editor={editor}
-              layout={() => body.storyView?.fieldLayout ?? null}
-              onClose={(inserted) => {
-                const { restore } = referenceDialog;
-                setReferenceDialog(null);
-                closed(inserted, restore);
-              }}
-            />
-          )}
-          {columnDialog && !disabled && (
-            <ColumnWidthDialog
-              editor={editor}
-              unit={unit}
-              onClose={(applied) => {
-                const { restore } = columnDialog;
-                setColumnDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {noteDialog && !disabled && (
-            <DialogCard anchor={noteDialog.restore} onDismiss={() => setNoteDialog(null)}>
-              <NoteOptionsDialog
-                editor={body}
+            )}
+            {(wordDialog?.name === "layout" ||
+              wordDialog?.name === "layoutWrapping" ||
+              wordDialog?.name === "layoutSize") &&
+              !disabled && (
+                <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
+                  <LayoutDialog
+                    editor={editor}
+                    unit={unit}
+                    initialTab={
+                      wordDialog.name === "layout"
+                        ? "position"
+                        : wordDialog.name === "layoutSize"
+                          ? "size"
+                          : "wrapping"
+                    }
+                    onClose={(applied) => {
+                      const { restore } = wordDialog;
+                      setWordDialog(null);
+                      closed(applied, restore);
+                    }}
+                  />
+                </DialogCard>
+              )}
+            {wordDialog?.name === "symbol" && !disabled && (
+              <SymbolDialog
+                editor={editor}
+                fonts={fontOptions(editor.state).map((option) => option.value)}
                 onClose={(applied) => {
-                  const { restore } = noteDialog;
-                  setNoteDialog(null);
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
                   closed(applied, restore);
                 }}
               />
-            </DialogCard>
-          )}
-          {controlDialog && !disabled && (
-            <ControlDialog
-              editor={editor}
-              onClose={(applied) => {
-                const { restore } = controlDialog;
-                setControlDialog(null);
-                closed(applied, restore);
-              }}
-            />
-          )}
-          {tableDialog && !disabled && (
-            <InsertTableDialog
-              editor={editor}
-              request={tableDialog.request}
-              onClose={(inserted) => {
-                const { restore } = tableDialog;
-                setTableDialog(null);
-                closed(inserted, restore);
-              }}
-            />
-          )}
-          {dialog && !disabled && (
-            <LinkDialog
-              editor={editor}
-              href={dialog.href}
-              request={dialog.request}
-              onClose={closeDialog}
-            />
-          )}
+            )}
+            {wordDialog?.name === "equation" && !disabled && (
+              <EquationDialog
+                editor={editor}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "caption" && !disabled && (
+              <CaptionDialog
+                editor={editor}
+                layout={() => editor.storyView?.fieldLayout ?? null}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "tableOfFigures" && !disabled && (
+              <TableOfFiguresDialog
+                editor={editor}
+                onInsert={(options) => {
+                  const view = editor.storyView;
+                  const done = editor.run(
+                    insertTableOfFigures({ ...options, layout: view?.fieldLayout ?? null }),
+                  );
+                  // Its own lines moved the captions: their page numbers follow, in the same step.
+                  const only = {
+                    only: (field: Field) => field.parent?.name === "TOC",
+                    continues: true,
+                  };
+                  if (done) view ? view.updateFields(only, editor) : updateFields(editor, only);
+                  return done;
+                }}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "shortcuts" && (
+              <ShortcutsDialog
+                editor={editor}
+                onClose={() => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(false, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "clipboard" && !disabled && (
+              <ClipboardDialog
+                onClose={() => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(false, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "language" && !disabled && (
+              <LanguageDialog
+                editor={editor}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "dateTime" && !disabled && (
+              <DateTimeDialog
+                editor={editor}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "chartData" && !disabled && (
+              <ChartDataDialog
+                editor={editor}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "tableOptions" && !disabled && (
+              <TableOptionsDialog
+                editor={editor}
+                unit={unit}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "tableProperties" && !disabled && (
+              <TablePropertiesDialog
+                editor={editor}
+                unit={unit}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "lineNumbers" && !disabled && (
+              <LineNumbersDialog
+                editor={editor}
+                unit={unit}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "bordersShading" && !disabled && (
+              <BordersShadingDialog
+                editor={editor}
+                colors={themeColors(editor.state).filter(
+                  (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
+                    c.shade === undefined && c.color !== null,
+                )}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "watermark" && !disabled && (
+              <WatermarkDialog
+                editor={editor}
+                fonts={fontOptions(editor.state).map((option) => option.value)}
+                colors={themeColors(editor.state).filter(
+                  (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
+                    c.shade === undefined && c.color !== null,
+                )}
+                upload={upload ?? undefined}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "font" && !disabled && (
+              <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
+                <FontDialog
+                  editor={editor}
+                  fonts={fontOptions(editor.state).map((option) => option.value)}
+                  sizes={SIZES}
+                  colors={themeColors(editor.state).filter(
+                    (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
+                      c.shade === undefined && c.color !== null,
+                  )}
+                  onClose={(applied) => {
+                    const { restore } = wordDialog;
+                    setWordDialog(null);
+                    closed(applied, restore);
+                  }}
+                />
+              </DialogCard>
+            )}
+            {referenceDialog && !disabled && (
+              <CrossReferenceDialog
+                editor={editor}
+                layout={() => body.storyView?.fieldLayout ?? null}
+                onClose={(inserted) => {
+                  const { restore } = referenceDialog;
+                  setReferenceDialog(null);
+                  closed(inserted, restore);
+                }}
+              />
+            )}
+            {columnDialog && !disabled && (
+              <ColumnWidthDialog
+                editor={editor}
+                unit={unit}
+                onClose={(applied) => {
+                  const { restore } = columnDialog;
+                  setColumnDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {noteDialog && !disabled && (
+              <DialogCard anchor={noteDialog.restore} onDismiss={() => setNoteDialog(null)}>
+                <NoteOptionsDialog
+                  editor={body}
+                  onClose={(applied) => {
+                    const { restore } = noteDialog;
+                    setNoteDialog(null);
+                    closed(applied, restore);
+                  }}
+                />
+              </DialogCard>
+            )}
+            {controlDialog && !disabled && (
+              <ControlDialog
+                editor={editor}
+                onClose={(applied) => {
+                  const { restore } = controlDialog;
+                  setControlDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {tableDialog && !disabled && (
+              <InsertTableDialog
+                editor={editor}
+                request={tableDialog.request}
+                onClose={(inserted) => {
+                  const { restore } = tableDialog;
+                  setTableDialog(null);
+                  closed(inserted, restore);
+                }}
+              />
+            )}
+            {dialog && !disabled && (
+              <LinkDialog
+                editor={editor}
+                href={dialog.href}
+                request={dialog.request}
+                onClose={closeDialog}
+              />
+            )}
+          </ToolbarContext.Provider>
         </ZoomContext.Provider>
       </UnitContext.Provider>
     </MessagesContext.Provider>

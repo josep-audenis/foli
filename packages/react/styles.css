@@ -1709,6 +1709,67 @@
   margin-inline-start: auto;
   border-color: var(--foli-border-color);
 }
+/* The ribbon's Word Count is the same content in a dialog under the toolbar. */
+.foli-toolbar-wordCount-dialog table {
+  margin-bottom: 8px;
+  border-collapse: collapse;
+}
+.foli-toolbar-wordCount-dialog caption {
+  text-align: start;
+  font-weight: 600;
+}
+.foli-toolbar-wordCount-dialog th {
+  padding-inline-end: 24px;
+  text-align: start;
+  font-weight: normal;
+}
+.foli-toolbar-wordCount-dialog td {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.foli-toolbar-wordCount-dialog label {
+  display: block;
+  margin-bottom: 8px;
+}
+.foli-link-dialog .foli-alt-text textarea {
+  flex: 1 1 24em;
+  max-width: 40em;
+  font: inherit;
+}
+.foli-link-dialog .foli-compare {
+  align-items: end;
+}
+.foli-compare-other {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.foli-compare fieldset {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+}
+.foli-clipboard-dialog h2,
+.foli-clipboard-dialog p,
+.foli-clipboard-dialog dl {
+  margin: 0 0 8px;
+}
+.foli-clipboard-dialog h2 {
+  font-size: 14px;
+}
+.foli-clipboard-dialog dl > div {
+  display: flex;
+  gap: 8px;
+}
+.foli-clipboard-dialog dt {
+  min-width: 8em;
+}
+.foli-clipboard-dialog dd {
+  margin: 0;
+}
 /* A line between groups of a menu's entries (the right-click menu's). */
 .foli-menu-separator {
   margin: 4px 0;
