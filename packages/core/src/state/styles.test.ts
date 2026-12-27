@@ -687,7 +687,7 @@ describe("the selection and its styles (50.3, 50.6)", () => {
     // Part of a run: only that part.
     editor.select(1, 4);
     editor.run(clearFormattingOf("text"));
-    expect(text().map((n: NodeJSON) => [n.text, n.marks?.length ?? 0])).toEqual([
+    expect(text()?.map((n: NodeJSON) => [n.text, n.marks?.length ?? 0])).toEqual([
       ["On", 0],
       ["l", 1],
       ["y this", 2],

@@ -73,7 +73,7 @@ dialogs show was not seen: see the end.
    the style keeps what it says. Its outline level stays, unless the paragraphs have one of their own,
    and its numbering always.
 10. **The agent** changes styles only in a session with untracked edits
-   ([ADR-0024](ADR-0024-untracked-agent-edits.md)): Word's review does not show it.
+    ([ADR-0024](ADR-0024-untracked-agent-edits.md)): Word's review does not show it.
 
 ## Alternatives
 
