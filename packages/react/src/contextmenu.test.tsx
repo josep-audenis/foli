@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   createEditor,
+  dialogRequest,
   type Editor,
   type FoliDocument,
   insertTable,
@@ -140,6 +141,97 @@ describe("FoliContextMenu", () => {
       vi.unstubAllGlobals();
       Reflect.deleteProperty(navigator, "clipboard");
     }
+  });
+
+  describe("Paste with a header open, the menu on its editor (49.3)", () => {
+    const withHeader: FoliDocument = {
+      ...doc,
+      section: { headers: { default: "h" } },
+      stories: {
+        h: { kind: "header", content: { type: "doc", content: [{ type: "paragraph" }] } },
+      },
+    };
+    const h = { id: "h", side: "header", variant: "default", section: 0 };
+    /** Pressed, and what the browser is still to answer. */
+    const pressed = () => {
+      vi.stubGlobal(
+        "DataTransfer",
+        class {
+          setData() {}
+        },
+      );
+      let allow = () => {};
+      let refuse = () => {};
+      const read = () =>
+        new Promise((resolve, reject) => {
+          allow = () =>
+            resolve([{ types: ["text/plain"], getType: async () => ({ text: async () => "Hi" }) }]);
+          refuse = () => reject(new DOMException("no", "NotAllowedError"));
+        });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { read } });
+      const editor = createEditor({ document: withHeader });
+      const view = { open: h as typeof h | null, focus: vi.fn(), paste: vi.fn() };
+      editor.storyView = view as unknown as Editor["storyView"];
+      const header = editor.story("h") as Editor;
+      const asked = vi.fn();
+      for (const one of [editor, header])
+        one.subscribe((_state, transactions) => {
+          if (transactions.some((tr) => tr.getMeta(dialogRequest))) asked();
+        });
+      render(<FoliContextMenu editor={header} at={{ x: 0, y: 0 }} onClose={() => {}} />);
+      fireEvent.click(screen.getByRole("menuitem", { name: "Paste" }));
+      const answer = (how: "allow" | "refuse") =>
+        act(async () => {
+          (how === "allow" ? allow : refuse)();
+          await new Promise((done) => setTimeout(done));
+        });
+      return { editor, view, asked, answer };
+    };
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(navigator, "clipboard");
+    });
+
+    it("pastes into it, or says which keys do", async () => {
+      const allowed = pressed();
+      await allowed.answer("allow");
+      expect(allowed.view.paste).toHaveBeenCalledTimes(1);
+      cleanup();
+      const no = pressed();
+      await no.answer("refuse");
+      expect(no.asked).toHaveBeenCalled();
+      expect(no.view.paste).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["another document was opened", ({ editor }) => editor.setDocument(withHeader)],
+      [
+        "another document was opened, no header open in it",
+        ({ editor, view }) => {
+          view.open = null;
+          editor.setDocument(doc);
+        },
+      ],
+      [
+        "the header was closed",
+        ({ view }) => {
+          view.open = null;
+        },
+      ],
+    ] satisfies [string, (made: ReturnType<typeof pressed>) => void][])(
+      "does nothing once %s while the browser asked",
+      async (_name, change) => {
+        for (const how of ["allow", "refuse"] as const) {
+          const made = pressed();
+          act(() => change(made));
+          await made.answer(how);
+          expect(made.view.paste).not.toHaveBeenCalled();
+          expect(made.asked).not.toHaveBeenCalled();
+          expect(made.editor.dirty).toBe(false);
+          cleanup();
+        }
+      },
+    );
   });
 
   it("offers only Copy in a read-only document, and New comment in a comment-only one", () => {

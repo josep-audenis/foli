@@ -221,6 +221,8 @@ test.describe("Home ▸ Clipboard", () => {
   test("pastes into the header that is open", async ({ page }) => {
     await select(page, 1, 6);
     await button(page, "Copy").click();
+    // Not on the same text: pasted there by mistake, it would not show.
+    await select(page, 16, 16);
     await tab(page, "Insert").click();
     await button(page, "Header").click();
     await page
@@ -232,7 +234,34 @@ test.describe("Home ▸ Clipboard", () => {
       .toBe(true);
     await tab(page, "Home").click();
     await button(page, "Paste").click();
-    await expect(page.locator("section.foli-page .foli-header").first()).toContainText("Alpha");
+    const header = page.locator("section.foli-page .foli-header").first();
+    await expect(header).toContainText("Alpha");
+    expect(await lines(page)).toEqual(["Alpha beta", "End"]);
+    // From the right-click menu too.
+    const typed = page.getByRole("textbox", { name: "Header", exact: true });
+    await typed.getByText("Alpha").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Paste" }).click();
+    await expect(header).toContainText(/Alpha.*Alpha/);
+    // Closed while the browser asks: nothing is pasted, not in the body either.
+    await page.evaluate(() => {
+      const own = navigator.clipboard;
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          read: async () => {
+            // Read first: Chromium refuses a page without the focus, which closing may take.
+            const items = await own.read();
+            window.foliEdit.editor.storyView?.close();
+            // Said once a paste of them would have been made.
+            setTimeout(() => (document.body.dataset.answered = ""), 500);
+            return items;
+          },
+        },
+      });
+    });
+    await typed.getByText("Alpha").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Paste" }).click();
+    await expect(page.locator("body[data-answered]")).toBeAttached();
     expect(await lines(page)).toEqual(["Alpha beta", "End"]);
   });
 

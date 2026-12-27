@@ -209,6 +209,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   Clipboard API: HTML, plain text and pictures, not Word's RTF, so pictures copied in Word with
   text come with Ctrl+V only. Firefox and Safari ask the person each time; checked with a stand-in
   for the clipboard in those two, the real one in Chromium.
+- What is pasted from there goes where it was asked: with another document opened, or the header, footer
+  or note opened or closed, while the browser asks, nothing is pasted.
 - Quick access holds buttons and menus; the app keeps the choice. Its order is the order they were
   chosen in; there is no list of undo steps.
 - One English text is one message wherever the toolbar shows it: a language that would say it in
@@ -1149,6 +1151,9 @@ Details in the [package README](../packages/docx/README.md).
   language for some, as « » in French with its option on). A quote typed through a dead key
   (US-International's `'` then a space) comes as a composition, which AutoFormat leaves alone:
   it stays straight (Word curls it).
+- Shift+right-click keeps the browser's menu (its spelling suggestions); the page cannot tell
+  where the browser saw a misspelling. In read-only and comment-only documents an app's own
+  entries of the right-click menu are hidden with the editing ones.
 - The mini toolbar is for the pointer, as Word's: the keyboard does not reach it (the ribbon
   has the same commands). It shows after a drag that ends in the editor's body, not outside it.
 - The Styles gallery draws Word's built-in headings the document does not have yet in the

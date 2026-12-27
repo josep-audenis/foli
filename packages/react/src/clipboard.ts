@@ -20,12 +20,20 @@ export function cutOrCopy(body: Editor, name: "cut" | "copy"): void {
 
 /** @internal
  * Paste through the Clipboard API (the browser may ask first): what it holds goes where the
- * selection is once it answers, as a paste of the keyboard's. Nothing when the document was
- * replaced or its view went meanwhile.
+ * selection is once it answers, as a paste of the keyboard's. Nothing when, meanwhile, the document
+ * was replaced, its view went, or another story than the one asked in is open (or none).
  */
 export async function pasteClipboard(body: Editor, plain = false): Promise<void> {
   const of = (editor: Editor) => wordContext(editor.state)?.id;
+  // `body` may be the open story's editor (the right-click menu's), which keeps its document once
+  // that is replaced: the open story's editor now is then another.
+  const typedIn = () => {
+    const open = body.storyView?.open;
+    return open ? body.story(open.id) : null;
+  };
   const id = of(body);
+  const story = typedIn();
+  const same = () => of(body) === id && typedIn() === story;
   body.storyView?.focus();
   const data = new DataTransfer();
   try {
@@ -38,8 +46,8 @@ export async function pasteClipboard(body: Editor, plain = false): Promise<void>
         else data.items.add(new File([blob], `image.${type.slice(6)}`, { type }));
       }
   } catch {
-    if (body.storyView && of(body) === id) refused(body);
+    if (body.storyView && same()) refused(body);
     return;
   }
-  if (of(body) === id) body.storyView?.paste?.(data, plain);
+  if (same()) body.storyView?.paste?.(data, plain);
 }
