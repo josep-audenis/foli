@@ -60,7 +60,7 @@ place that says what is in progress; check it before starting work.
 | 46 Images kept with the doc   | ✅ Done                  | —                      | 46.1–46.3 merged (#461–#463, close); not released yet                                                                                                                                                                |
 | 47 Wide tables fit the page   | ✅ Done                  | —                      | 47.1–47.3 merged (#466–#468, close); not released yet                                                                                                                                                                |
 | 48 Everyday fixes             | ✅ Done                  | —                      | 48.1–48.8 merged (#473); a copy out of a mail program not made (48.3); not released yet                                                                                                                              |
-| 49 Word's places              | In progress              | `phase-49/word-places` | Claimed 2026-12-27                                                                                                                                                                                                   |
+| 49 Word's places              | In review                | `phase-49/word-places` | 49.1–49.10 built; open for a person: screen readers, Firefox's and Safari's clipboard prompts                                                                                                                        |
 | 50 Styles made and changed    | Blocked by 49            | —                      | Planned 2026-12-26                                                                                                                                                                                                   |
 | 51 Lists as Word's            | Blocked by 50            | —                      | Planned 2026-12-26                                                                                                                                                                                                   |
 | 52 Search, undo list, paste   | Blocked by 49            | —                      | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -6814,7 +6814,7 @@ Bring Forward's neighbours, which did not answer; the narrow widths of the tabs 
 - [x] 49.9 For those who upgrade: item keys unchanged, moved groups listed in the changeset, a
   recipe for the old arrangement; the six languages, agent-parity.md's grouping, the toolbar's docs,
   limitations.md's stale lines.
-- [ ] 49.10 Close: axe, keyboard and KeyTips e2e in three engines; docs; a list of thirty everyday
+- [x] 49.10 Close: axe, keyboard and KeyTips e2e in three engines; docs; a list of thirty everyday
   commands with their place in Word, each found in the same place in Foli.
 
 **As built** (2026-12-27), where it is not what the map or the tasks say word for word:
@@ -6837,6 +6837,19 @@ VoiceOver; the real prompts of Firefox and Safari when Paste reads the clipboard
 - No command of today's ribbon is lost; toolbars built with `items` or an app's own `tabs` do not
   change.
 - axe finds no new violation; no keystroke is slower with the ribbon shown.
+
+Checked on 2026-12-27:
+
+- Thirty commands: `places.spec.ts` finds each in its tab and group, in order, in three engines; the
+  order is the one read in Word 16 (49.1).
+- Nothing lost: `ribbon.test.tsx` has the item keys of the ribbon before the phase and finds every
+  one in `wordRibbonTabs` with `developerTab`, in a menu of theirs, or named with what took its
+  place; `defaultToolbarItems` and `defaultToolbarTabs` draw what they drew. No name left the public
+  API (`api-report.d.ts`).
+- axe: every tab at 1600 and 700 px, the title bar and its menu, three engines, no violation.
+- Typing: "the whole editor" bench (61 pages, development build, Chromium), the same day and machine,
+  two runs each: 14.0 and 14.6 ms a key before the phase, 14.3 and 13.8 ms after.
+- Widths: 1600 to 360 px without a button cut off or a row wider than the window.
 
 **Not in this phase:** a menu bar with File, Edit, View…: Word on Windows has none, and two places
 for each command is what this phase takes away.
