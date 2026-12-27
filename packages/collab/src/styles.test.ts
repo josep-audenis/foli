@@ -196,6 +196,65 @@ describe("one style changed by two people at once", () => {
     expect(styleIn(settle(), "P")?.run).toEqual([mark("fontSize", { value: 40 })]);
   });
 
+  it("a value of several parts is one side's: a line and its rule, a border, a font", () => {
+    const paragraph =
+      (props: object) =>
+      (style: Style): Style =>
+        ({ ...style, paragraph: { ...style.paragraph, ...props } }) as Style;
+    const side = (style: string, size: number, color: string) => ({
+      borders: { top: { style, size, space: 1, color } },
+    });
+    const minor = { asciiTheme: "minorHAnsi", hAnsiTheme: "minorHAnsi" };
+    const font = (name: string) => ({ ascii: name, hAnsi: name });
+    // [as it was, A's, B's]
+    const cases: [string, (s: Style) => Style, (s: Style) => Style, (s: Style) => Style][] = [
+      [
+        "line",
+        paragraph({ spacing: { line: 259, lineRule: "auto" } }),
+        paragraph({ spacing: { line: 300, lineRule: "exact" } }),
+        paragraph({ spacing: { line: 400, lineRule: "exact" } }),
+      ],
+      [
+        "indent",
+        paragraph({ indent: { left: 720 } }),
+        paragraph({ indent: { left: 720, firstLine: 300 } }),
+        paragraph({ indent: { left: 720, hanging: 400 } }),
+      ],
+      [
+        "border",
+        paragraph(side("single", 4, "FF0000")),
+        paragraph(side("double", 12, "FF0000")),
+        paragraph(side("single", 24, "00FF00")),
+      ],
+      ["font", withMark("font", minor), withMark("font", font("Arial")), withMark("font", font("Georgia"))],
+    ];
+    for (const [name, was, mine, theirs] of cases) {
+      const last = theirs(was({ id: "P" } as Style));
+      const shown = (document: FoliDocument) => {
+        const { paragraph: { tabs: _tabs, ...rest } = {}, run = [] } = styleIn(document, "P") ?? {};
+        return [rest, run.filter((m) => m.type === "font")];
+      };
+      const wanted = [last.paragraph ?? {}, (last.run ?? []).filter((m) => m.type === "font")];
+      // A's undone after B's.
+      const { a, b, settle } = session();
+      edit(a, "P", was);
+      settle();
+      edit(a, "P", mine);
+      settle();
+      edit(b, "P", theirs);
+      settle();
+      a.commands.undo();
+      expect([name, ...shown(settle())]).toEqual([name, ...wanted]);
+      // Both at once: the one the authority took last.
+      const both = session();
+      edit(both.a, "P", was);
+      both.settle();
+      edit(both.a, "P", mine);
+      edit(both.b, "P", theirs);
+      expect([name, ...shown(both.settle())]).toEqual([name, ...wanted]);
+    }
+  });
+
   it("deleted by one and changed by the other, it stays deleted", () => {
     eitherOrder(
       (e) => {

@@ -18,6 +18,7 @@ import {
   freeStyleName,
   merge3,
   namedStyles,
+  partOf,
   styleNameTaken,
   type WordEnvelope,
   withEnvelope,
@@ -616,15 +617,22 @@ export function deleteStyle(id: string): Command {
 const shared = <T>(values: readonly T[]): T | undefined =>
   values.length && values.every((v) => deepEqual(v, values[0])) ? values[0] : undefined;
 
-/** The marks on each piece of selected text; at a caret, those typed text gets. */
-function textMarks(state: EditorState): readonly (readonly Mark[])[] {
+/** The marks on each piece of selected text, and its paragraph; at a caret, those typed text gets. */
+function textIn(state: EditorState): readonly { marks: readonly Mark[]; parent: Node }[] {
   const { selection } = state;
   const type = state.schema.marks.bold;
   const runs = selection.empty || !type ? [] : runsIn(state, type).filter((r) => r.node.isText);
   return runs.length
-    ? runs.map((r) => r.node.marks)
-    : [state.storedMarks ?? marksAt(selection.$from)];
+    ? runs.map((r) => ({ marks: r.node.marks, parent: r.parent }))
+    : [
+        {
+          marks: state.storedMarks ?? marksAt(selection.$from),
+          parent: selection.$from.parent,
+        },
+      ];
 }
+
+const textMarks = (state: EditorState) => textIn(state).map(({ marks }) => marks);
 
 /** The character style all the selected text (or the text typed next) is in; null: none, or several. */
 export function characterStyleAt(state: EditorState): string | null {
@@ -726,6 +734,77 @@ const PLAIN_RUN: Readonly<Record<string, Json>> = {
 
 type Look = { paragraph: Paragraph; run: MarkJSON[] };
 
+/** What all of `values` have, and `own`'s where they differ: part by part for values of several. */
+function agreed(values: readonly unknown[], own: unknown, parts: boolean): unknown {
+  if (shared(values) !== undefined || values.every((v) => v === undefined)) return values[0];
+  if (!parts) return own;
+  const all = values.map((v) => (v ?? {}) as Json);
+  const kept = (own ?? {}) as Json;
+  const byPart = new Map<string, string[]>();
+  for (const key of new Set([...all, kept].flatMap(Object.keys)))
+    byPart.set(partOf(key), [...(byPart.get(partOf(key)) ?? []), key]);
+  const out: Json = {};
+  for (const keys of byPart.values()) {
+    const pick = (v: Json) => keys.map((key) => v[key] ?? null);
+    const from = all.every((v) => deepEqual(pick(v), pick(all[0] as Json))) ? all[0] : kept;
+    for (const key of keys) if (isSet(from?.[key])) out[key] = from?.[key];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Of a list, not of a look: a style keeps its own unless a paragraph sets one (never a list's). */
+const KEPT_KEYS = ["numbering", "outlineLevel"];
+
+/**
+ * How the selection looks, for a style that looks as `own`: what all its paragraphs, or all its
+ * text, have from their styles and of their own; what they differ in stays as `own` has it.
+ */
+function lookAt(
+  state: EditorState,
+  envelope: WordEnvelope,
+  own: Look,
+  direct: Look,
+  text: boolean,
+): Look {
+  const styleOf = (node: Node) =>
+    byId(envelope, node.attrs.style as string | null) ?? byId(envelope, indexOf(envelope).normal);
+  const paragraphs = paragraphsIn(state).map(
+    ({ node }) =>
+      layerParagraph(wholeOf(envelope, styleOf(node)).paragraph, paragraphOf(node.attrs)) as Json,
+  );
+  const paragraph: Json = {};
+  if (!text)
+    for (const key of PARAGRAPH_KEYS) {
+      const value = KEPT_KEYS.includes(key)
+        ? ((key === "outlineLevel" ? direct.paragraph.outlineLevel : undefined) ??
+          (own.paragraph as Json)[key])
+        : agreed(
+            paragraphs.map((p) => p[key]),
+            (own.paragraph as Json)[key],
+            PARTS.has(key),
+          );
+      if (value !== undefined) paragraph[key] = value;
+    }
+  const runs = textIn(state).map(({ marks, parent }) => {
+    const id = marks.find((m) => m.type.name === "characterStyle")?.attrs.id as string | undefined;
+    const base = wholeOf(envelope, text ? byId(envelope, id) : styleOf(parent));
+    return layerRun(base.run, runOf(marks.map((m) => m.toJSON() as MarkJSON)));
+  });
+  const run = RUN_MARKS.flatMap((type) => {
+    // Whole: what a mark leaves out is its default, which is not what text without it has.
+    const specs = schema.marks[type]?.spec.attrs ?? {};
+    const whole = Object.fromEntries(Object.entries(specs).map(([k, { default: v }]) => [k, v]));
+    const none = Object.fromEntries(Object.keys(specs).map((k) => [k, null]));
+    const of = (marks: readonly MarkJSON[]) => {
+      const mark = marks.find((m) => m.type === type);
+      return mark && { ...whole, ...mark.attrs };
+    };
+    const attrs = agreed(runs.map(of), of(own.run), MARK_PARTS.has(type)) as Json | undefined;
+    return attrs ? runOf([{ type, attrs: { ...none, ...attrs } }]) : [];
+  });
+  return { paragraph, run };
+}
+
 /** What a style on `base` says to look as `look` does: what differs, and what `base` adds undone. */
 function against(look: Look, base: Look, plain: Look): Look {
   const paragraph: Json = {};
@@ -779,7 +858,10 @@ export function updateStyleToSelection(id?: string): Command {
     const found = context && at !== null ? find(context.envelope, at) : null;
     if (!found || !paragraphs.length) return false;
     const { envelope, style } = found;
-    const direct = directAt(state);
+    const { paragraph: all, run: marks } = directAt(state);
+    // A list's numbers stay the paragraphs' own.
+    const { numbering: _list, ...rest } = all;
+    let direct: Look = { paragraph: rest, run: marks };
     const own = { paragraph: paragraphOf(style.paragraph), run: runOf(style.run) };
     const text = style.type === "character";
     const current = text ? characterStyleAt(state) : paragraphStyleAt(state);
@@ -790,13 +872,19 @@ export function updateStyleToSelection(id?: string): Command {
         run: layerRun(own.run, direct.run),
       };
     else {
-      const from = wholeOf(envelope, byId(envelope, current));
       const { paragraph = {}, run = [] } = envelope.defaults;
+      const look = lookAt(state, envelope, wholeOf(envelope, style), direct, text);
+      // Only what the style now gives is taken off the selection.
+      direct = {
+        paragraph: Object.fromEntries(
+          Object.entries(rest).filter(([key, value]) =>
+            deepEqual(layerParagraph(look.paragraph, { [key]: value }), look.paragraph),
+          ),
+        ),
+        run: marks.filter((mark) => deepEqual(layerRun(look.run, [mark]), layerRun(look.run, []))),
+      };
       next = against(
-        {
-          paragraph: text ? {} : layerParagraph(from.paragraph, direct.paragraph),
-          run: layerRun(from.run, direct.run),
-        },
+        look,
         wholeOf(envelope, byId(envelope, style.basedOn)),
         { paragraph: layerParagraph(PLAIN_PARAGRAPH, paragraphOf(paragraph)), run: runOf(run) },
       );

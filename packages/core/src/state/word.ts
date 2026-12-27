@@ -380,7 +380,22 @@ function entries(
 /** What tells a list's entries apart: an id, a mark's type, a tab stop's position, a level. */
 const ENTRY_KEYS = ["id", "type", "position", "level"];
 /** Properties whose parts only mean something together: one side's, never a part of each. */
-const WHOLE = new Set(["shading", "numbering"]);
+const WHOLE = new Set([
+  ...["shading", "numbering"],
+  // A border's.
+  ...["top", "bottom", "left", "right", "between", "bar", "insideH", "insideV", "tl2br", "tr2bl"],
+]);
+/**
+ * The value that property `key` is a part of, beside others of its object: a line and its rule, a
+ * first line's indent and a hanging one, a font and the theme's, a space and whether it is automatic.
+ * @internal
+ */
+export const partOf = (key: string): string =>
+  key === "lineRule"
+    ? "line"
+    : key === "hanging"
+      ? "firstLine"
+      : key.replace(/(?<=.)(Theme|Autospacing)$/, "");
 /** The marks whose attributes are formatting of their own (a font per script); others are one. */
 const MARKS_OF_PARTS = new Set(["font", "fontSize", "lang"]);
 
@@ -417,9 +432,19 @@ export function merge3(base: unknown, mine: unknown, theirs: unknown): unknown {
   if (!isObject(mine) || !isObject(theirs)) return mine;
   if (isObject(mine.attrs) && !MARKS_OF_PARTS.has(mine.type as string)) return mine;
   const out: [string, unknown][] = [];
-  for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
-    const [was, own, other] = [getIn(base, [k]), getIn(mine, [k]), getIn(theirs, [k])];
-    const value = WHOLE.has(k) && !deepEqual(own, was) ? own : merge3(was, own, other);
+  const keys = [...new Set([...Object.keys(theirs), ...Object.keys(mine)])];
+  // The values that mine changed a part of.
+  const changed = new Set(
+    [...keys, ...Object.keys(isObject(base) ? base : {})].flatMap((k) =>
+      deepEqual(getIn(base, [k]), mine[k]) ? [] : partOf(k),
+    ),
+  );
+  const parts = new Map<string, number>();
+  for (const k of keys) parts.set(partOf(k), (parts.get(partOf(k)) ?? 0) + 1);
+  for (const k of keys) {
+    const [was, own, other] = [getIn(base, [k]), mine[k], theirs[k]];
+    const whole = WHOLE.has(k) || parts.get(partOf(k)) !== 1;
+    const value = whole ? (changed.has(partOf(k)) ? own : other) : merge3(was, own, other);
     if (value !== undefined) out.push([k, value]);
   }
   return Object.fromEntries(out);

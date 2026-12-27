@@ -448,6 +448,80 @@ describe("the selection and its styles (50.3, 50.6)", () => {
     opens(editor);
   });
 
+  it("from paragraphs of several styles takes what they all look like, and keeps its own where they differ", () => {
+    const georgia = mark("font", { ascii: "Georgia", hAnsi: "Georgia" });
+    const big = mark("fontSize", { value: 40 });
+    const make = () =>
+      editorOf(
+        [p("One", { style: "H" }, [red]), p("Two", { style: "B" }, [red]), p("Three", { style: "T" })],
+        [
+          style("H", {
+            run: [georgia, bold, big] as never,
+            paragraph: { spacing: { before: 480, after: 160 }, keepNext: true },
+          }),
+          style("B", { run: [georgia] as never, paragraph: { spacing: { after: 160 } } }),
+          style("T", {
+            run: [mark("fontSize", { value: 24 }), mark("italic")] as never,
+            paragraph: { spacing: { before: 100, after: 0 }, justification: "center" },
+          }),
+        ],
+      );
+    const editor = make();
+    editor.select(1, 9);
+    const looks = [shows(editor, 0), shows(editor, 1)];
+    expect(editor.run(updateStyleToSelection("T"))).toBe(true);
+    for (const i of [0, 1, 2]) {
+      const { paragraph, run } = shows(editor, i);
+      expect(run).toMatchObject({ color: "FF0000", size: 24, italic: false });
+      expect(run.font.ascii).toBe("Georgia");
+      expect(paragraph.spacing).toMatchObject({ before: 100, after: 160 });
+      expect(paragraph.justification).toBe(looks[0]?.paragraph.justification);
+    }
+    // Bold in one of them only: neither put in the style nor taken off it.
+    const strong = editorOf(
+      [p("One", { style: "H" }), p("Two"), p("Three", { style: "T" })],
+      [style("H", { run: [bold] as never }), style("T", { run: [bold, red] as never })],
+    );
+    strong.select(1, 9);
+    strong.run(updateStyleToSelection("T"));
+    expect(styleIn(strong, "T")?.run).toEqual([bold]);
+    // The style itself among them: what one of them has otherwise is not taken off it.
+    const own = make();
+    own.select(1, 9);
+    expect(own.run(updateStyleToSelection("B"))).toBe(true);
+    expect(styleIn(own, "B")).toMatchObject({
+      paragraph: { spacing: { after: 160 } },
+      run: [georgia, red],
+    });
+    opens(own);
+  });
+
+  it("keeps its outline level and its numbering, whatever the selection's style and list say", () => {
+    const heading = { outlineLevel: 0, keepNext: true };
+    const editor = editorOf(
+      [p("Body", {}, [red]), p("Title", { style: "H" }), p("Item", { numbering: { id: 1, level: 0 } })],
+      [style("H", { basedOn: normal, paragraph: heading, run: [bold] as never })],
+    );
+    editor.select(1, 5);
+    editor.run(updateStyleToSelection("H"));
+    expect(shows(editor, 1).paragraph).toMatchObject({ outlineLevel: 0, keepNext: false });
+    // Set on the paragraph itself, it is what the style is to say.
+    const direct = editorOf([p("Body", { outlineLevel: 2 })], [style("H", { paragraph: heading })]);
+    direct.run(updateStyleToSelection("H"));
+    expect(shows(direct, 0).paragraph.outlineLevel).toBe(2);
+    // Nor does Normal get a heading's level, or a list's numbers.
+    const back = editorOf(
+      [p("Title", { style: "H" }), p("Item", { numbering: { id: 1, level: 0 }, keepNext: true })],
+      [style("H", { basedOn: normal, paragraph: heading })],
+    );
+    back.run(updateStyleToSelection(normal));
+    expect(styleIn(back, normal)?.paragraph?.outlineLevel).toBeUndefined();
+    back.select(9);
+    expect(back.run(updateStyleToSelection())).toBe(true);
+    expect(styleIn(back, normal)?.paragraph?.numbering).toBeUndefined();
+    expect(back.state.doc.child(1).attrs).toMatchObject({ numbering: { id: 1 }, keepNext: null });
+  });
+
   it("applies a character style, and a linked one to part of a paragraph", () => {
     const editor = editorOf(
       [p("One two"), p("Three")],
