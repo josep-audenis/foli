@@ -194,6 +194,54 @@ test("a narrow window starts smaller, by the editor's own zoom, and Page Width f
   expect(fits).toBe(true);
 });
 
+/** Each width from 320 to 1600 px whose page cannot be scrolled to its left edge, or whose window is wider. */
+async function cutOff(page: Page): Promise<string[]> {
+  const bad: string[] = [];
+  for (let width = 1600; width >= 320; width -= 40) {
+    await page.setViewportSize({ width, height: 800 });
+    // The toolbar has counted its groups for the new width.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    const at = await page.evaluate(() => {
+      const sheet = document.querySelector(".foli-page") as HTMLElement;
+      const desk = document.querySelector(".foli-editor-body") as HTMLElement;
+      desk.scrollLeft = 0;
+      const { left, top } = sheet.getBoundingClientRect();
+      const y = Math.max(top, desk.getBoundingClientRect().top) + 20;
+      return {
+        // On the desk and on top there: nothing covers it.
+        left: left >= 0 && sheet.contains(document.elementFromPoint(left + 1, y)),
+        wide: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    if (!at.left || at.wide > 0) bad.push(`${width}: left ${at.left}, ${at.wide} px too wide`);
+  }
+  return bad;
+}
+
+test("the page's left edge is reached at every width, comments shown or not (48.6)", async ({
+  page,
+}) => {
+  test.slow();
+  // Opened wide, so at 100%: the page is wider than every window under 850 px.
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await open(page);
+  await expect(page.locator(".foli-comments")).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
+  await page.addStyleTag({ content: ".foli-comments { display: none; }" });
+  expect(await cutOff(page)).toEqual([]);
+  // Multiple Pages (View ▸ Zoom): the pages side by side.
+  await page.setViewportSize({ width: 1600, height: 800 });
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  await page
+    .getByRole("toolbar", { name: "Formatting" })
+    .getByRole("button", { name: "Multiple Pages", exact: true })
+    .click();
+  await page.getByRole("group", { name: "Status bar" }).getByRole("slider").fill("100");
+  expect(await cutOff(page)).toEqual([]);
+});
+
 // Phase 39.4: the try page keeps its documents in this browser (IndexedDB), with a version at each
 // save; 39.3's saved state in the status bar.
 const page1 = (page: Page) => page.getByRole("textbox", { name: "Document" });

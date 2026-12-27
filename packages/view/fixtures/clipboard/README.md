@@ -7,12 +7,12 @@
 
 `*-capture.*` were copied for real on 2026-12-27, on Windows 11, from content invented for them:
 
-| File | Copied from |
-| --- | --- |
-| `word-capture.html` | Word (Microsoft 365), a new document made for it: heading, bold, a bullet list, a table with a header row, shading and merged cells, a picture |
-| `word-capture-picture.rtf` | The picture of the same copy, cut out of its RTF: the PNG and the WMF beside it |
-| `spreadsheet-capture.html` | Excel (Microsoft 365), a new sheet: a merged title, shaded headers, borders, numbers |
-| `web-page-chromium-capture.html`, `web-page-firefox-capture.html` | An invented page in Playwright's Chromium and Firefox, all of it selected and copied |
+| File                                                                | Copied from                                                                                                                                                                                                     |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `word-capture.html`                                                 | Word (Microsoft 365), a new document made for it: heading, bold, a bullet list, a table with a header row, shading and merged cells, a picture                                                                  |
+| `word-capture-picture.rtf`                                          | The picture of the same copy, cut out of its RTF: the PNG and the WMF beside it                                                                                                                                 |
+| `spreadsheet-capture.html`                                          | Excel (Microsoft 365), a new sheet: a merged title, shaded headers, borders, numbers                                                                                                                            |
+| `web-page-chromium-capture.html`, `web-page-firefox-capture.html`   | An invented page in Playwright's Chromium and Firefox, all of it selected and copied                                                                                                                            |
 | `mail-page-chromium-capture.html`, `mail-page-firefox-capture.html` | An invented HTML mail (nested layout tables, inline styles, a tracking pixel) shown as a page in the same browsers. **Not a copy out of a mail program**: none could be used without opening a person's mailbox |
 
 Changed in them, and nothing else: the user's folder in Word's and Excel's temporary paths is

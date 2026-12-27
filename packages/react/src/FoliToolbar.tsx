@@ -5919,8 +5919,9 @@ export function FoliToolbar({
         aria-controls={`${id}-more`}
         // The items in the panel are reached with the arrow keys: this is the pointer's way.
         tabIndex={-1}
-        // While it measures, and when everything fits: there for its width only.
-        style={inMore && fit !== null ? undefined : { visibility: "hidden" }}
+        // While it measures: there for its width only. When everything fits: not there, or its
+        // width would push the page wider than the window (48.6).
+        style={fit === null ? { visibility: "hidden" } : inMore ? undefined : { display: "none" }}
         aria-hidden={inMore && fit !== null ? undefined : true}
         onMouseDown={(event) => event.preventDefault()}
         // Also on a disabled toolbar, whose items stay there to be found.

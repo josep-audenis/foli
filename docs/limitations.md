@@ -640,7 +640,9 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - Comments: the pane (`FoliComments`) is React only (the view marks commented text); a comment
   with formatting other than its paragraph style is not editable there, only replied to,
   resolved or deleted. A comment anchored inside content Foli keeps verbatim (an opaque block)
-  stays: its anchors there cannot be removed.
+  stays: its anchors there cannot be removed. In `FoliEditor`, a page wider than its room beside the
+  pane starts at the left edge and runs on under the pane (48.6): zoom out, or put the pane below
+  the pages in your own CSS as the try page does under 1000 px.
 - Mentions (27.3): Foli sends nothing; `onMention` fires only for saves in the pane, so a server
   that must tell people about comments from agents or collab peers reads them with
   `commentMentions`. Word's people part (`people.xml`) is not written, so Word shows a mention

@@ -138,3 +138,31 @@ test("the pane has no axe violations and is not printed", async ({ page }) => {
   await page.emulateMedia({ media: "print" });
   await expect(pane(page)).toBeHidden();
 });
+
+test("the page's left edge is reached at every width beside the pane (48.6)", async ({ page }) => {
+  await open(
+    page,
+    [paragraph(anchor("commentStart", 1), text("noted"), anchor("commentEnd", 1))],
+    [{ id: 1, author: "A", date: "2026-01-01T00:00:00Z", content: [paragraph(text("why?"))] }],
+  );
+  await expect(pane(page)).toBeVisible();
+  const cut = async () => {
+    const lefts: string[] = [];
+    for (let width = 1600; width >= 320; width -= 80) {
+      await page.setViewportSize({ width, height: 700 });
+      const left = await page.evaluate(() => {
+        for (let up = document.querySelector(".foli-page"); up; up = up.parentElement)
+          up.scrollLeft = 0;
+        return document.querySelector(".foli-page")?.getBoundingClientRect().left ?? -1;
+      });
+      if (left < 0) lefts.push(`${width}: ${left}`);
+    }
+    return lefts;
+  };
+  expect(await cut()).toEqual([]);
+  // View ▸ Zoom ▸ Multiple Pages: a page wider than its row.
+  await page.evaluate(() =>
+    document.querySelector(".foli-canvas")?.classList.add("foli-canvas-side-by-side"),
+  );
+  expect(await cut()).toEqual([]);
+});

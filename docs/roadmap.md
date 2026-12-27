@@ -6672,7 +6672,7 @@ What gets in the way today, before anything is moved or added.
 - [x] 48.5 Word count off the typing path: counted by paragraph and kept, or once typing pauses; the
   selection's count too. The bench types with the ribbon and the status bar shown, not only the bare
   editor, so this cannot come back.
-- [ ] 48.6 The page's left edge reachable at every width from 320 to 1600 px, comments shown or not.
+- [x] 48.6 The page's left edge reachable at every width from 320 to 1600 px, comments shown or not.
 - [ ] 48.7 The flyer's last paragraph: found out why, fixed or written down.
 - [ ] 48.8 Close: e2e in three engines, docs, changesets.
 
