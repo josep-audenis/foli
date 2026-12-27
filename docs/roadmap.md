@@ -6795,7 +6795,7 @@ Bring Forward's neighbours, which did not answer; the narrow widths of the tabs 
 - [x] 49.1 The map checked in Word 16 on the owner's machine, tab by tab at a wide and a narrow
   window: groups, order, which buttons are large, which have a menu, launchers, keys, KeyTips. Kept
   as text in the map above; no screenshot or icon of Word's enters the repository.
-- [ ] 49.2 Buttons in two halves, as Word's Paste, Accept, Delete and Bring Forward: the button does
+- [x] 49.2 Buttons in two halves, as Word's Paste, Accept, Delete and Bring Forward: the button does
   the usual thing, its arrow opens the rest. A toolbar item an app can use too; keyboard, KeyTips
   and overflow included; the underline's style and the color buttons use it.
 - [ ] 49.3 Home: Clipboard complete (Paste through the Clipboard API, with what to press when the

@@ -903,6 +903,54 @@
   font-size: 11px;
   opacity: 0.75;
 }
+/* A button in two halves (`ToolbarSplitMenu`, `colors.press`): its press and its arrow, side by
+   side, the arrow under it when large. The menu opens under the whole button. */
+.foli-toolbar-split {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 4px;
+}
+.foli-toolbar-split:hover {
+  box-shadow: inset 0 0 0 1px var(--foli-border-color);
+}
+.foli-toolbar-split > .foli-toolbar-menu {
+  position: static;
+}
+.foli-toolbar .foli-toolbar-button.foli-toolbar-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: auto;
+  padding: 0 3px;
+  align-self: stretch;
+}
+.foli-toolbar-split > .foli-toolbar-menu {
+  display: inline-flex;
+}
+.foli-toolbar-group-items:not(.foli-toolbar-group-rows)
+  > .foli-toolbar-split:not(.foli-toolbar-split-large) {
+  grid-row: auto;
+}
+.foli-toolbar
+  .foli-toolbar-group-items:not(.foli-toolbar-group-rows)
+  > .foli-toolbar-split:not(.foli-toolbar-split-large)
+  .foli-toolbar-button {
+  height: 20px;
+  padding-block: 0;
+}
+.foli-toolbar-split-large {
+  flex-direction: column;
+}
+.foli-toolbar .foli-toolbar-split-large > .foli-toolbar-button.foli-toolbar-large {
+  height: 48px;
+}
+.foli-toolbar .foli-toolbar-split-large .foli-toolbar-button.foli-toolbar-arrow {
+  width: 100%;
+  min-width: 24px;
+  height: 16px;
+}
 /* A group's caption with its dialog launcher (`ToolbarGroup.launcher`) in the corner: the caption
    centered, the launcher in its own column so a wide caption widens the group, never under it. */
 .foli-toolbar-group-foot {

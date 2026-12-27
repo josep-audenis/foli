@@ -1086,6 +1086,7 @@ export const de: CompleteLocale = {
       "{font} ist auf diesem Gerät nicht vorhanden: in einer anderen Schriftart dargestellt",
     "{font} is not on this device: shown in {substitute}":
       "{font} ist auf diesem Gerät nicht vorhanden: in {substitute} dargestellt",
+    "{name}, more options": "{name}, weitere Optionen",
     "{style} - Accent {accent}": "{style} – Akzent {accent}",
     "Status bar": "Statusleiste",
     "Page {page} of {pages}": "Seite {page} von {pages}",

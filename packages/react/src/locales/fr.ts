@@ -1091,6 +1091,7 @@ export const fr: CompleteLocale = {
       "{font} n'est pas sur cet appareil : affichée dans une autre police",
     "{font} is not on this device: shown in {substitute}":
       "{font} n'est pas sur cet appareil : affichée en {substitute}",
+    "{name}, more options": "{name}, autres options",
     "{style} - Accent {accent}": "{style} - Accentuation {accent}",
     "Status bar": "Barre d'état",
     "Page {page} of {pages}": "Page {page} sur {pages}",

@@ -1060,6 +1060,7 @@ export const toolbarMessages = [
   "{corner} row {n}",
   "{font} is not on this device: shown in another font",
   "{font} is not on this device: shown in {substitute}",
+  "{name}, more options",
   "{style} - Accent {accent}",
 ] as const;
 

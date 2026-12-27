@@ -1092,6 +1092,7 @@ export const ca: CompleteLocale = {
       "{font} no és en aquest dispositiu: es mostra amb un altre tipus de lletra",
     "{font} is not on this device: shown in {substitute}":
       "{font} no és en aquest dispositiu: es mostra amb {substitute}",
+    "{name}, more options": "{name}, més opcions",
     "{style} - Accent {accent}": "{style} - Èmfasi {accent}",
     "Status bar": "Barra d'estat",
     "Page {page} of {pages}": "Pàgina {page} de {pages}",

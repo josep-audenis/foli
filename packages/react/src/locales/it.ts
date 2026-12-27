@@ -1095,6 +1095,7 @@ export const it: CompleteLocale = {
       "{font} non è su questo dispositivo: mostrato con un altro carattere",
     "{font} is not on this device: shown in {substitute}":
       "{font} non è su questo dispositivo: mostrato con {substitute}",
+    "{name}, more options": "{name}, altre opzioni",
     "{style} - Accent {accent}": "{style} - Colore {accent}",
     "Status bar": "Barra di stato",
     "Page {page} of {pages}": "Pagina {page} di {pages}",

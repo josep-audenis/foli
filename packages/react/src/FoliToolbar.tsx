@@ -491,8 +491,8 @@ export interface ToolbarTab {
    */
   readonly contextual?: boolean | undefined;
   /**
-   * Its KeyTip, a letter or digit (default: Word's for its key, else one from its label; with
-   * its label translated, one from the translation).
+   * Its KeyTip, a letter or digit, or up to three (Word's "JT") (default: Word's for its key,
+   * else one from its label; with its label translated, one from the translation).
    */
   readonly keyTip?: string | undefined;
 }
@@ -516,8 +516,9 @@ interface ToolbarItemBase {
    */
   readonly size?: "large" | "medium" | undefined;
   /**
-   * Its KeyTip, a letter or digit (default: one from its label that its tab has free). Ignored
-   * when `messages` translate its label: the translation gives one (39.1).
+   * Its KeyTip, a letter or digit, or up to three typed one after another (Word's "FP") (default:
+   * one from its label that its tab has free). Ignored when `messages` translate its label: the
+   * translation gives one (39.1).
    */
   readonly keyTip?: string | undefined;
   /**
@@ -525,6 +526,20 @@ interface ToolbarItemBase {
    * a menu, whether it has entries; any other kind, always (a box's `pick` is not dry-run).
    * Runs after every transaction: keep it cheap.
    */
+  readonly enabled?: ((state: EditorState, editor: Editor) => boolean) | undefined;
+}
+
+/**
+ * The other half of a button in two halves, as Word's Paste or Accept: the menu its arrow opens.
+ * The two are one stop each for the arrow keys; ArrowDown on either opens the menu, and so does
+ * the button's KeyTip, unless it is a toggle (Word's).
+ */
+export interface ToolbarSplitMenu {
+  /** The arrow's name and the menu's (default: the button's, with "more options"). */
+  readonly label?: string | undefined;
+  /** Its entries, as a `ToolbarMenu`'s `actions`. */
+  readonly actions: readonly ToolbarAction[] | ((editor: Editor) => readonly ToolbarAction[]);
+  /** Whether the menu can be opened now (default: the button's `enabled`, else always). */
   readonly enabled?: ((state: EditorState, editor: Editor) => boolean) | undefined;
 }
 
@@ -537,6 +552,8 @@ export interface ToolbarButton extends ToolbarItemBase {
   readonly command: Command;
   /** A toggle: whether it shows as pressed (`aria-pressed`). Runs after every transaction. */
   readonly pressed?: ((state: EditorState, editor: Editor) => boolean) | undefined;
+  /** A button in two halves: a press runs `command`, its arrow opens this menu (Word's Paste). */
+  readonly menu?: ToolbarSplitMenu | undefined;
   readonly actions?: undefined;
   readonly select?: undefined;
   readonly colors?: undefined;
@@ -557,6 +574,7 @@ export interface ToolbarMenu extends ToolbarItemBase {
   readonly dialog?: undefined;
   readonly render?: undefined;
   readonly pressed?: undefined;
+  readonly menu?: undefined;
 }
 
 /** An entry of a toolbar box. */
@@ -589,6 +607,7 @@ export interface ToolbarSelect extends ToolbarItemBase {
   readonly dialog?: undefined;
   readonly render?: undefined;
   readonly pressed?: undefined;
+  readonly menu?: undefined;
 }
 
 /** A color of a toolbar color menu. */
@@ -627,6 +646,11 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
      * `#rrggbb`. Default false: the palette only.
      */
     readonly custom?: boolean | undefined;
+    /**
+     * With it the button is in two halves, as Word's: a press picks the color last picked here
+     * (shown on the button; this one until then), its arrow opens the palette.
+     */
+    readonly press?: string | null | undefined;
   };
   readonly command?: undefined;
   readonly actions?: undefined;
@@ -634,6 +658,7 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
   readonly dialog?: undefined;
   readonly render?: undefined;
   readonly pressed?: undefined;
+  readonly menu?: undefined;
 }
 
 /**
@@ -710,6 +735,8 @@ export interface ToolbarDialog extends ToolbarItemBase {
   readonly dialog: ((props: ToolbarDialogProps) => ReactNode) | ToolbarDialogName;
   /** A toggle: whether the button shows as pressed. Runs after every transaction. */
   readonly pressed?: ((state: EditorState, editor: Editor) => boolean) | undefined;
+  /** A button in two halves: a press opens the dialog, its arrow this menu (Word's Link). */
+  readonly menu?: ToolbarSplitMenu | undefined;
   readonly command?: undefined;
   readonly actions?: undefined;
   readonly select?: undefined;
@@ -752,6 +779,7 @@ export interface ToolbarCustom extends ToolbarItemBase {
   readonly colors?: undefined;
   readonly dialog?: undefined;
   readonly pressed?: undefined;
+  readonly menu?: undefined;
 }
 
 /**
@@ -806,7 +834,32 @@ interface Item extends ToolbarItemBase {
   entry?: ((body: Editor) => Action) | undefined;
   /** What a double-click runs instead (the format painter's: on until Escape). */
   double?: Command | undefined;
+  /** Its arrow's menu (`ToolbarSplitMenu`): `halves` makes two items of it. */
+  menu?: ToolbarSplitMenu | undefined;
+  /** Which half of a button in two it is, once made two (`halves`). */
+  half?: "press" | "arrow" | undefined;
 }
+
+/**
+ * The items the toolbar draws and moves between: a button in two halves is two, its press and
+ * then its arrow (a menu button of its own, `<key>-menu`).
+ */
+const halves = (item: Item): readonly Item[] => {
+  if (!item.menu && item.colors?.press === undefined) return [item];
+  const { menu, enabled } = item;
+  const arrow: Item = {
+    key: `${item.key}-menu`,
+    label: menu?.label ?? item.label,
+    text: menu?.label,
+    enabled: menu?.enabled ?? enabled,
+    half: "arrow",
+    ...(menu ? { actions: menu.actions } : { colors: item.colors }),
+  };
+  return [{ ...item, menu: undefined, half: "press" }, arrow];
+};
+/** The item's key as the app gave it (an arrow's is its button's). */
+const givenKey = (item: Item) =>
+  item.half === "arrow" ? item.key.slice(0, -"-menu".length) : item.key;
 
 /** A built-in menu's entry: it may open a dialog or move the focus. */
 interface Action extends ToolbarAction {
@@ -2271,6 +2324,13 @@ const COLLAPSE_ICON = (
 const PIN_ICON = (
   <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
     <path d="M4 1h4M5 1v4L3 7h6L7 5V1M6 7v4" fill="none" stroke="currentColor" strokeWidth="1.2" />
+  </svg>
+);
+
+/** The arrow of a button in two halves. */
+const ARROW_ICON = (
+  <svg viewBox="0 0 8 8" width="8" height="8" aria-hidden="true" focusable="false">
+    <path d="M1 2.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" />
   </svg>
 );
 
@@ -3908,6 +3968,11 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
   const group = (label: string, ...items: ToolbarItem[]): ToolbarGroup => ({ label, items });
   // Word's large buttons: copies, so the default toolbar's items stay as they are.
   const large = (item: ToolbarItem): ToolbarItem => ({ ...item, size: "large" });
+  // Word's buttons in two halves: a press picks the last color, the arrow another.
+  const press = (item: ToolbarColorMenu, color: string | null): ToolbarColorMenu => ({
+    ...item,
+    colors: { ...item.colors, press: color },
+  });
   return [
     {
       key: "home",
@@ -3926,13 +3991,15 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
             t.clearFormatting,
             t.bold,
             t.italic,
-            t.underline,
-            t.underlineStyle,
+            {
+              ...t.underline,
+              menu: { label: t.underlineStyle.label, actions: t.underlineStyle.actions },
+            },
             t.strike,
             t.subscript,
             t.superscript,
-            t.textColor,
-            t.highlight,
+            press(t.highlight, "#ffff00"),
+            press(t.textColor, "#ff0000"),
           ),
           wrapBefore: "bold",
           launcher: t.fontSettings,
@@ -3950,7 +4017,7 @@ export const wordRibbonTabs: readonly ToolbarTab[] = (() => {
             t.alignEnd,
             t.alignJustify,
             t.lineSpacing,
-            t.shading,
+            press(t.shading, null),
             t.borders,
           ),
           wrapBefore: "align-start",
@@ -4274,7 +4341,7 @@ const statesOf =
     items.map((item) => ({
       pressed: item.pressed?.(state, editor),
       enabled:
-        commentOnly && !COMMENT_ONLY_ITEMS.has(item.key)
+        commentOnly && !COMMENT_ONLY_ITEMS.has(givenKey(item))
           ? false
           : item.enabled
             ? item.enabled(state, editor)
@@ -4306,31 +4373,49 @@ const TAB_TIPS: Readonly<Record<string, string>> = {
   references: "S",
   review: "R",
   view: "W",
+  developer: "L",
   help: "Y",
+  tableDesign: "JT",
+  tableLayout: "JL",
+  pictureFormat: "JP",
+  shapeFormat: "JD",
 };
+/** What a KeyTip made for an item may be, in the order tried. */
+const TIP_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789";
 
 /**
- * One KeyTip each (a letter or digit; "" for none left): the one asked for, else Word's, else
- * the first letter of the name that is free, else any free letter, else a digit.
+ * One KeyTip each, none the start of another: the one asked for, else the first letter of the name
+ * that is free, else any free letter, else a digit; with more to name than those, two letters
+ * ("" for none: an arrow's, whose button has it).
  */
-function keyTipsFor(entries: readonly { tip?: string | undefined; name: string }[]): string[] {
-  const taken = new Set<string>();
-  const take = (c: string | undefined) => {
-    const tip = c?.toUpperCase();
-    if (!tip || !/^[A-Z0-9]$/.test(tip) || taken.has(tip)) return null;
-    taken.add(tip);
+function keyTipsFor(
+  entries: readonly { tip?: string | undefined; name: string; none?: boolean }[],
+): string[] {
+  const taken: string[] = [];
+  const take = (keys: string | undefined) => {
+    const tip = keys?.toUpperCase();
+    if (!tip || !/^[A-Z0-9]{1,3}$/.test(tip)) return null;
+    if (taken.some((t) => t.startsWith(tip) || tip.startsWith(t))) return null;
+    taken.push(tip);
     return tip;
   };
-  const tips: (string | null)[] = entries.map((e) => take(e.tip));
-  return tips.map(
-    (tip, i) =>
-      tip ??
-      [...(entries[i]?.name ?? ""), ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789"].reduce<string | null>(
-        (found, c) => found ?? take(c),
-        null,
-      ) ??
-      "",
-  );
+  const tips: (string | null)[] = entries.map((e) => (e.none ? "" : take(e.tip)));
+  const free = [...TIP_KEYS].filter((c) => !taken.some((t) => t.startsWith(c)));
+  // Not enough of them: the last one is kept for the start of the two-letter ones.
+  const lead = tips.filter((tip) => tip === null).length > free.length ? free.at(-1) : undefined;
+  return tips.map((tip, i) => {
+    if (tip !== null) return tip;
+    for (const c of [...(entries[i]?.name ?? ""), ...TIP_KEYS]) {
+      const found = c.toUpperCase() === lead ? null : take(c);
+      if (found) return found;
+    }
+    for (const first of lead ? [lead] : TIP_KEYS)
+      for (const second of TIP_KEYS) {
+        const found = take(first + second);
+        if (found) return found;
+      }
+    return "";
+  });
 }
 
 /** The mounted ribbons, in order: Ctrl+F1 is the focused one's, else the first one's. */
@@ -4496,7 +4581,7 @@ export function FoliToolbar({
           label: labelOf(group),
           wrapBefore: wrapOf(group),
           launcher: own.length > 0 && launcher ? launcher : null,
-          items: own.length > 0 && launcher ? [...own, launcher] : own,
+          items: [...own.flatMap(halves), ...(own.length > 0 && launcher ? [launcher] : [])],
         };
       })
       .filter((group) => group.items.length > 0);
@@ -4558,7 +4643,7 @@ export function FoliToolbar({
   const collapsible = useMemo(
     () =>
       groups.flatMap((group, g) => {
-        const items = group.items.filter((i) => i !== group.launcher);
+        const items = group.items.filter((i) => i !== group.launcher && i.half !== "arrow");
         const wide = items.some(
           (i) =>
             i.size === "large" ||
@@ -4888,9 +4973,24 @@ export function FoliToolbar({
     if (disabled || menuGone) setMenu(null);
   }, [disabled, menuGone]);
 
+  // The color last picked from each color button in two halves, which its press picks again.
+  const [lastColors, setLastColors] = useState<Readonly<Record<string, string | null>>>({});
+  const pressColor = (item: Item): string | null => {
+    const last = lastColors[givenKey(item)];
+    return last === undefined ? (item.colors?.press ?? null) : last;
+  };
+  const picked = (item: Item, color: string | null) => {
+    if (item.half) setLastColors((colors) => ({ ...colors, [givenKey(item)]: color }));
+  };
+
   const run = (index: number, event: MouseEvent) => {
     const item = items[index];
     if (!item || disabled || !states[index]?.enabled) return;
+    if (item.colors && item.half === "press") {
+      runHere(item.colors.pick(pressColor(item)));
+      if (event.detail > 0) onClickCommand();
+      return;
+    }
     if (typeof item.dialog === "string") {
       openBuiltIn(item.dialog, buttons.current[index] ?? null);
       return;
@@ -5469,15 +5569,25 @@ export function FoliToolbar({
           ...items.map((i) => ({
             tip: wordTip(i.text ?? i.label, i.keyTip),
             name: trLabel(i.text ?? i.label),
+            none: i.half === "arrow",
           })),
           ...foldedGroups.map((g) => ({ name: trLabel(groups[g]?.label ?? "") })),
         ])
       : [];
   const itemTips = allItemTips.slice(0, items.length);
   const groupTips = allItemTips.slice(items.length);
+  // The first letters typed of a KeyTip of two or three.
+  const [typed, setTyped] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other letters show.
+  useEffect(() => setTyped(""), [tips]);
+  /** The item a KeyTip presses: a button in two halves opens its menu, unless it is a toggle. */
+  const pressedByTip = (i: number) =>
+    items[i]?.half === "press" && !items[i]?.pressed && states[i + 1]?.enabled ? i + 1 : i;
   /** What the keys see, as rendered last. */
   const tipsNow = useRef({
     tips,
+    typed,
+    pressedByTip,
     backstageOpen,
     fileTip,
     tabTips,
@@ -5499,6 +5609,8 @@ export function FoliToolbar({
   });
   tipsNow.current = {
     tips,
+    typed,
+    pressedByTip,
     backstageOpen,
     fileTip,
     tabTips,
@@ -5571,6 +5683,11 @@ export function FoliToolbar({
       if (key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
+        // The first letters of one typed: none is, again.
+        if (now.typed) {
+          setTyped("");
+          return;
+        }
         // From a collapsed group's letters: the group closes, its button's letter shows again.
         setTips(now.tips === "group" ? "items" : now.tips === "items" ? "tabs" : null);
         return;
@@ -5585,13 +5702,24 @@ export function FoliToolbar({
       }
       event.preventDefault();
       event.stopPropagation();
+      const keys = now.typed + key;
+      const shown =
+        now.tips === "tabs"
+          ? [now.fileTip, ...now.tabTips]
+          : now.tips === "items"
+            ? [...now.groupTips, ...now.itemTips]
+            : now.itemTips.filter((_tip, i) => now.groupOf(i) === now.openGroup);
+      if (!shown.includes(keys)) {
+        if (shown.some((tip) => tip.startsWith(keys))) setTyped(keys);
+        return;
+      }
       if (now.tips === "tabs") {
-        if (now.fileTip && key === now.fileTip) {
+        if (keys === now.fileTip) {
           setTips(null);
           setBackstageOpen(true);
           return;
         }
-        const t = now.tabs?.[now.tabTips.indexOf(key)];
+        const t = now.tabs?.[now.tabTips.indexOf(keys)];
         if (!t) return;
         // Its panel shows (over the document when collapsed), also when it already did.
         showTabNow.current(t);
@@ -5599,18 +5727,18 @@ export function FoliToolbar({
         setTips("items");
         return;
       }
-      const fold = now.tips === "items" ? now.foldedGroups[now.groupTips.indexOf(key)] : undefined;
+      const fold = now.tips === "items" ? now.foldedGroups[now.groupTips.indexOf(keys)] : undefined;
       if (fold !== undefined) {
         // Open, the focus on its first item (Word's): the arrow keys go on from there.
         now.openFolded(fold);
         setTips("group");
         return;
       }
-      const index = now.itemTips.indexOf(key);
-      if (index < 0 || (now.tips === "group" && now.groupOf(index) !== now.openGroup)) return;
+      const index = now.itemTips.indexOf(keys);
+      if (index < 0) return;
       keepGroup.current = true;
       setTips(null);
-      press(index);
+      press(now.pressedByTip(index));
     };
     const onKeyUp = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Alt" || !armed) return;
@@ -5681,7 +5809,8 @@ export function FoliToolbar({
     const place = (element: HTMLElement | null | undefined, tip: string) => {
       const rect = element?.getBoundingClientRect();
       // Not shown (in a closed More panel): no letter to see.
-      if (!rect || !tip || (rect.width === 0 && rect.height === 0)) return [];
+      if (!rect || !tip?.startsWith(typed) || !tip) return [];
+      if (rect.width === 0 && rect.height === 0) return [];
       return [{ tip, x: rect.left - box.left + rect.width / 2, y: rect.bottom - box.top }];
     };
     setBadges(
@@ -5706,7 +5835,7 @@ export function FoliToolbar({
               ),
             ],
     );
-  }, [tips, tab?.key, floating, items, fit, small, folds, openGroup]);
+  }, [tips, typed, tab?.key, floating, items, fit, small, folds, openGroup]);
   // With tabs, a ribbon: the tab list and the selected tab's panel, which holds the toolbar.
   const panel = (bar: ReactNode) =>
     tabs && tab ? (
@@ -5978,6 +6107,9 @@ export function FoliToolbar({
               {overflowed(
                 groups.map((group, g) => {
                   const controls = group.items.map((item) => {
+                    const arrow = item.half === "arrow";
+                    // The press of a color button in two halves opens nothing.
+                    const opens = item.half !== "press" && Boolean(item.colors || item.actions);
                     const i = index++;
                     const state = states[i];
                     const launcher = item === group.launcher;
@@ -6113,6 +6245,11 @@ export function FoliToolbar({
                         </select>
                       );
                     }
+                    // An arrow without a name of its own: its button's.
+                    const name =
+                      arrow && item.text === undefined
+                        ? tr("{name}, more options", { name: trLabel(item.label) })
+                        : trLabel(item.label);
                     const button = (
                       <button
                         key={item.key}
@@ -6120,20 +6257,18 @@ export function FoliToolbar({
                           buttons.current[i] = element;
                         }}
                         type="button"
-                        className={`foli-toolbar-button foli-toolbar-${item.key}${launcher ? " foli-toolbar-launcher" : large ? " foli-toolbar-large" : medium ? " foli-toolbar-medium" : ""}`}
+                        className={`foli-toolbar-button foli-toolbar-${item.key}${arrow ? " foli-toolbar-arrow" : launcher ? " foli-toolbar-launcher" : large ? " foli-toolbar-large" : medium ? " foli-toolbar-medium" : ""}`}
                         // Speech input users say what they see: "H1", "Undo"; symbols get a name.
                         // A large button shows its text, which names it.
                         aria-label={
-                          launcher || (item.icon !== undefined && !large && !medium)
-                            ? trLabel(item.label)
+                          launcher || arrow || (item.icon !== undefined && !large && !medium)
+                            ? name
                             : undefined
                         }
-                        title={trLabel(item.label)}
+                        title={name}
                         aria-pressed={item.pressed ? Boolean(state?.pressed) : undefined}
-                        aria-haspopup={
-                          item.colors || item.actions ? "menu" : item.dialog ? "dialog" : undefined
-                        }
-                        aria-expanded={item.colors || item.actions ? menu === item.key : undefined}
+                        aria-haspopup={opens ? "menu" : item.dialog ? "dialog" : undefined}
+                        aria-expanded={opens ? menu === item.key : undefined}
                         aria-disabled={off || undefined}
                         tabIndex={i === active ? 0 : -1}
                         // Keep the focus (and the selection) in the document on click.
@@ -6141,16 +6276,20 @@ export function FoliToolbar({
                         onFocus={() => setActive(i)}
                         onClick={(event) => run(i, event)}
                         onKeyDown={(event) => {
-                          // ArrowDown opens a menu (the WAI-ARIA menu button pattern).
-                          if (!(item.colors || item.actions) || off || event.key !== "ArrowDown")
-                            return;
+                          // ArrowDown opens a menu (the WAI-ARIA menu button pattern), its arrow's
+                          // too.
+                          const other = item.half === "press" ? items[i + 1] : undefined;
+                          if (event.key !== "ArrowDown" || !(opens ? !off : other)) return;
+                          if (other && (disabled || !states[i + 1]?.enabled)) return;
                           event.preventDefault();
-                          setMenu(item.key);
+                          setMenu((other ?? item).key);
                         }}
                       >
                         {/* A letter for an icon (B for bold) is a message too. */}
                         {launcher ? (
                           LAUNCHER_ICON
+                        ) : arrow ? (
+                          ARROW_ICON
                         ) : large ? (
                           <>
                             {item.icon !== undefined && (
@@ -6176,15 +6315,19 @@ export function FoliToolbar({
                         ) : (
                           (item.icon ?? trLabel(item.text ?? item.label))
                         )}
-                        {item.colors && (
+                        {item.colors && !arrow && (
                           <span
                             className="foli-toolbar-swatch"
                             aria-hidden="true"
-                            style={{ background: state?.value ?? "transparent" }}
+                            style={{
+                              background:
+                                (item.half ? pressColor(item) : state?.value) ?? "transparent",
+                            }}
                           />
                         )}
                       </button>
                     );
+                    if (!opens) return button;
                     if (item.actions) {
                       const actions = actionsOf(item, body);
                       return (
@@ -6192,7 +6335,7 @@ export function FoliToolbar({
                           {button}
                           {menu === item.key && !disabled && actions.length > 0 && (
                             <ActionMenu
-                              label={trLabel(item.label)}
+                              label={name}
                               actions={actions}
                               columns={item.columns}
                               editor={editor}
@@ -6225,12 +6368,13 @@ export function FoliToolbar({
                         {button}
                         {menu === item.key && !disabled && (
                           <ColorMenu
-                            label={trLabel(item.label)}
+                            label={name}
                             options={options}
                             columns={item.colors.columns}
                             current={state?.value ?? null}
                             onPick={(color, pointer) => {
                               editor.run(pick(color));
+                              picked(item, color);
                               setMenu(null);
                               if (pointer) onClickCommand?.();
                               else buttons.current[i]?.focus();
@@ -6280,6 +6424,7 @@ export function FoliToolbar({
                                   editor.state.tr.setSelection(opened.state.selection),
                                 );
                               editor.run(pick(color));
+                              picked(item, color);
                               if (opened?.pointer) onClickCommand?.();
                             }}
                           />
@@ -6287,9 +6432,30 @@ export function FoliToolbar({
                       </span>
                     );
                   });
+                  // A button in two halves: drawn as one.
+                  const drawn: ReactNode[] = [];
+                  for (const [n, item] of group.items.entries()) {
+                    if (item.half !== "arrow") {
+                      drawn.push(controls[n]);
+                      continue;
+                    }
+                    const press = group.items[n - 1] as Item;
+                    const large = press.size === "large" && !(smallGroups.has(g) && !folded(g));
+                    drawn[drawn.length - 1] = (
+                      <span
+                        key={press.key}
+                        className={`foli-toolbar-split${large ? " foli-toolbar-split-large" : ""}`}
+                      >
+                        {controls[n - 1]}
+                        {controls[n]}
+                      </span>
+                    );
+                  }
                   // Word's two-row groups: the items before `wrapBefore`, then the rest (the
                   // launcher stays last, in the caption's corner).
-                  const wrap = group.items.findIndex((item) => item.key === group.wrapBefore);
+                  const wrap = group.items
+                    .filter((item) => item.half !== "arrow")
+                    .findIndex((item) => item.key === group.wrapBefore);
                   const rows = (row: ReactNode[]) =>
                     wrap > 0 ? (
                       <>
@@ -6301,7 +6467,7 @@ export function FoliToolbar({
                     );
                   const box =
                     group.label === undefined ? (
-                      controls
+                      drawn
                     ) : group.launcher ? (
                       // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a flex row in every browser.
                       <div
@@ -6312,13 +6478,13 @@ export function FoliToolbar({
                         <div
                           className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
                         >
-                          {rows(controls.slice(0, -1))}
+                          {rows(drawn.slice(0, -1))}
                         </div>
                         <div className="foli-toolbar-group-foot">
                           <div className="foli-toolbar-group-label" aria-hidden="true">
                             {trLabel(group.label)}
                           </div>
-                          {controls.at(-1)}
+                          {drawn.at(-1)}
                         </div>
                       </div>
                     ) : (
@@ -6331,7 +6497,7 @@ export function FoliToolbar({
                         <div
                           className={`foli-toolbar-group-items${wrap > 0 ? " foli-toolbar-group-rows" : ""}`}
                         >
-                          {rows(controls)}
+                          {rows(drawn)}
                         </div>
                         <div className="foli-toolbar-group-label" aria-hidden="true">
                           {trLabel(group.label)}

@@ -103,6 +103,7 @@ export {
   type ToolbarMenu,
   type ToolbarOption,
   type ToolbarSelect,
+  type ToolbarSplitMenu,
   type ToolbarTab,
   toolbarItems,
   wordRibbonTabs,

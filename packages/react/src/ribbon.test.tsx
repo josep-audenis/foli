@@ -63,6 +63,8 @@ describe("wordRibbonTabs", () => {
           item.key === "style" ||
           item.key === "tableStyle" ||
           item.key === "section" ||
+          // Underline's arrow (49.2).
+          item.key === "underlineStyle" ||
           item.key === "layoutOptions",
         item.key,
       ).toBe(true);
