@@ -31,7 +31,7 @@ import {
 } from "../v3/schema.js";
 import { attempt } from "./attempt.js";
 import { chainCommands } from "./dialogs.js";
-import { idsOf, textHash } from "./ids.js";
+import { listNumber, textHash } from "./ids.js";
 import { marksAt, TextSelection } from "./selection.js";
 import { type Command, type EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
 import { galleryStyle } from "./tablestyles.js";
@@ -1319,7 +1319,7 @@ export function wrapInWordList(kind: ListKind, opening?: ListStart): Command {
       plainList(context, previous)
     )
       id = previous;
-    else ({ id, envelope } = newList(envelope, kind, idsOf(state), opening));
+    else ({ id, envelope } = newList(envelope, kind, (after) => listNumber(state, after), opening));
     return updateParagraphs(
       state,
       dispatch,

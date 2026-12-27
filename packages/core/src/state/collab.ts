@@ -51,6 +51,8 @@ interface Unconfirmed {
 
 interface CollabState {
   readonly slot: number;
+  /** The highest number a list has had here (`listNumber`). */
+  readonly lists?: number | undefined;
   readonly version: number;
   readonly clientID: string | number;
   readonly unconfirmed: readonly Unconfirmed[];
@@ -152,6 +154,17 @@ function inversesOf(
   });
 }
 
+/** The highest number of `lists` and of the lists that `steps` change. */
+function highestList(lists: number | undefined, steps: readonly Step[]): number | undefined {
+  let highest = lists;
+  for (const step of steps) {
+    if (!(step instanceof EnvelopeStep) || step.key !== "numbering") continue;
+    const id = Number(step.path[1]);
+    if (Number.isSafeInteger(id)) highest = Math.max(highest ?? 0, id);
+  }
+  return highest;
+}
+
 /**
  * The collaboration plugin: give it to `createEditor` (`plugins`) with the version the document
  * was loaded at and this editor's client id.
@@ -207,7 +220,7 @@ export function collab({ version = 0, clientID }: CollabOptions): Plugin<CollabS
             peers = next;
             early = later;
           }
-          return { ...own, peers, early };
+          return { ...own, lists: highestList(value.lists, tr.steps), peers, early };
         }
         if (!tr.docChanged || isRemote(tr))
           return peers === value.peers && early === value.early
@@ -217,6 +230,7 @@ export function collab({ version = 0, clientID }: CollabOptions): Plugin<CollabS
           ...value,
           peers,
           early,
+          lists: highestList(value.lists, tr.steps),
           unconfirmed: [
             ...value.unconfirmed,
             ...inversesOf(tr.steps, tr.docs, wordContext(before)?.envelope),

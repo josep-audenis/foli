@@ -700,10 +700,13 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
 - Two people pasting at once, before either has the other's edit: two bookmarks of one name both
   stay. Styles of one name become one, as when a paste finds the name in use: the definition
   confirmed first stays, for both texts.
-- Undoing a paste that brought a style takes the style out of the document too, also when someone
-  else's text uses it by then: theirs shows in the default style.
-- An image kept at undo because someone else's picture uses it stays in the document when that
-  picture goes too, as a deleted picture's does.
+- An image, style or list kept at undo because someone else's content uses it stays in the
+  document when that content goes too, as a deleted picture's does.
+- A style that others' changes would leave based on itself is based on none instead, and loses
+  what its base gave it (two documents pasted together where Q is based on P, and P on Q).
+- An image given back for a picture that undo or redo shows again counts for the authority's
+  `limits` as a new one does: a client whose user added no image can be refused as `too-large`,
+  which stops its sending.
 - Ids of new changes, comments, notes, text boxes, pictures and controls are kept apart by the
   client id's class (`id ≡ clientID mod 256`); two live clients in one class can still take the
   same id. Give the live clients of a document distinct small integers.

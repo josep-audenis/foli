@@ -972,13 +972,13 @@ describe("styles in a session", () => {
       paragraph(`In ${name}`, "a1"),
     );
   /** A document with a paragraph in style `name` and in the list that the style numbers with. */
-  const numbered = (name: string) => {
+  const numbered = (name: string, format = "decimal") => {
     const item = paragraph(`In ${name}`, "a1");
     const { numbering, ...source } = styled(
       [{ id: "a1", type: "paragraph", name, paragraph: { numbering: { id: 1, level: 0 } } }],
       { ...item, attrs: { ...item.attrs, numbering: { id: 1, level: 0 } } },
     ).getDocument();
-    const level = { level: 0, start: 1, format: "decimal", text: "%1." };
+    const level = { level: 0, start: 1, format, text: format === "bullet" ? "•" : "%1." };
     return createEditor({
       document: {
         ...source,
@@ -1123,41 +1123,93 @@ describe("styles in a session", () => {
     expect(named(document, "Mine")).toMatchObject([{ run: italic }]);
   });
 
-  it("undo keeps a list someone went on with", () => {
+  it("undo keeps a list that has items someone copied inside the document", () => {
     const { a, b, everyone, settle } = two();
+    a.editor.select(12);
     pasteCopy(numbered("L"), a.editor);
     settle();
-    const { doc } = b.editor.state;
-    let at = 0;
-    doc.forEach((node, pos) => {
-      if (node.textContent === "In L") at = pos + node.nodeSize - 1;
-    });
-    b.editor.select(at);
-    b.editor.commands.splitBlock();
-    b.editor.commands.insertText("More");
+    b.editor.select(1);
+    pasteCopy(b.editor, b.editor);
     settle();
+    const list = b.editor.getDocument().numbering;
     undo(a);
-    everyone();
+    const document = everyone();
+    expect(JSON.stringify(document.content).split("In L")).toHaveLength(2);
+    expect(document.numbering).toEqual(list);
   });
 
-  it("undo keeps a style that only a deleted text, a footnote or a table is in", () => {
+  it("a list pasted after undo does not take the number of the one undone", () => {
+    const { a, b, everyone, settle } = two();
+    a.editor.select(12);
+    pasteCopy(numbered("L"), a.editor);
+    settle();
+    b.editor.select(1);
+    pasteCopy(b.editor, b.editor);
+    undo(a);
+    pasteCopy(numbered("M", "bullet"), a.editor);
+    const document = everyone();
+    const formatOf = (text: string) => {
+      const item = document.content.content?.find((n) => JSON.stringify(n).includes(text));
+      const { id } = item?.attrs?.numbering as { id: number };
+      const { abstracts, instances } = document.numbering;
+      const of = instances.find((n) => n.id === id)?.abstract;
+      return abstracts.find((n) => n.id === of)?.levels[0]?.format;
+    };
+    expect([formatOf("In L"), formatOf("In M")]).toEqual(["decimal", "bullet"]);
+  });
+
+  it.each([
+    [
+      "a footnote",
+      ({ editor }: Peer, id: string) => {
+        const story: NodeJSON = { type: "doc", content: [paragraph("Note", id)] };
+        const doc = parseContent(story, { schema: editor.state.schema });
+        const step = new StoryStep("footnote:9", null, { kind: "footnote", doc });
+        editor.dispatch(editor.state.tr.step(step));
+      },
+    ],
+    [
+      "a change of style someone can still reject",
+      ({ editor }: Peer, id: string) => {
+        editor.select(1);
+        editor.run(setParagraphStyle(id));
+        editor.commands.setTrackChanges(true);
+        editor.run(setParagraphStyle("Heading1"));
+      },
+    ],
+  ])("undo keeps a style, and its base, that only %s is in", (_, use) => {
     const { a, b, everyone, settle } = two();
     pasteCopy(based("Mine", "Base"), a.editor);
     settle();
-    const id = named(b.editor.getDocument(), "Mine")[0]?.id as string;
-    const story: NodeJSON = { type: "doc", content: [paragraph("Note", id)] };
-    const { schema, tr } = b.editor.state;
-    b.editor.dispatch(
-      tr.step(
-        new StoryStep("footnote:9", null, {
-          kind: "footnote",
-          doc: parseContent(story, { schema }),
-        }),
-      ),
-    );
+    use(b, named(b.editor.getDocument(), "Mine")[0]?.id as string);
     settle();
     undo(a);
-    expect(named(everyone(), "Base")).toHaveLength(1);
+    const document = everyone();
+    expect(JSON.stringify(document.content)).not.toContain("In Mine");
+    expect(named(document, "Mine")).toHaveLength(1);
+    expect(named(document, "Base")).toHaveLength(1);
+  });
+
+  it("undo keeps a table style, and takes it away when no one uses it", () => {
+    const table = () =>
+      styled([{ id: "a1", type: "table", name: "Grid A" }], {
+        type: "table",
+        attrs: { style: "a1", grid: [2000] },
+        content: [
+          { type: "tableRow", content: [{ type: "tableCell", content: [paragraph("Cell")] }] },
+        ],
+      });
+    const { a, b, everyone, settle } = two();
+    pasteCopy(table(), a.editor);
+    settle();
+    undo(a);
+    expect(named(everyone(), "Grid A")).toEqual([]);
+    redo(a);
+    settle();
+    pasteCopy(table(), b.editor);
+    settle();
+    undo(a);
+    expect(styleOf(everyone(), "Cell", "table")?.name).toBe("Grid A");
   });
 
   it("a paste with a style and a picture is undone from under someone else's, and redone", async () => {

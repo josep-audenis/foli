@@ -49,7 +49,7 @@ import {
 import { migrateToV3 } from "../v3/migrate.js";
 import { Resolver } from "../v3/resolve.js";
 import { controlsIn, copiedControl, freshControlId } from "./controls.js";
-import { freshId, idsOf, isShared, resourceNumber } from "./ids.js";
+import { freshId, idsOf, isShared, listNumber, resourceNumber } from "./ids.js";
 import { noteIds, noteKindOf } from "./notes.js";
 import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
@@ -480,7 +480,7 @@ function fit(
     // Reserved first: a level's style may be numbered by this list.
     const copy: NumberingInstanceJSON = {
       ...instance,
-      id: freshId(state, Math.max(0, ...instances.map((n) => n.id))),
+      id: listNumber(state, Math.max(0, ...instances.map((n) => n.id))),
     };
     numberingIds.set(id, copy.id);
     instances = [...instances, copy];
@@ -496,7 +496,7 @@ function fit(
     }
     let existing = abstracts.find((a) => equal({ ...a, id: 0 }, { ...mapped, id: 0 }));
     if (!existing) {
-      existing = { ...mapped, id: freshId(state, Math.max(-1, ...abstracts.map((a) => a.id))) };
+      existing = { ...mapped, id: listNumber(state, Math.max(-1, ...abstracts.map((a) => a.id))) };
       abstracts = [...abstracts, existing];
     }
     copy.abstract = existing.id;
@@ -786,8 +786,10 @@ function fit(
     ];
   }
   // One the target has can be based on a style it lacks, which this paste adds.
-  for (const style of styles.slice(target.styles.length))
-    if (isBasedOnItself(styles, style)) delete style.basedOn;
+  const added = styles.slice(target.styles.length);
+  const addedIds = new Set(added.map((s) => s.id));
+  if (target.styles.some((s) => s.basedOn && addedIds.has(s.basedOn)))
+    for (const style of added) if (isBasedOnItself(styles, style)) delete style.basedOn;
   const changed =
     styles !== target.styles ||
     abstracts !== target.numbering.abstracts ||

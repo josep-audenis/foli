@@ -15,6 +15,8 @@ export const ID_SPACE = 256;
 /** @internal What gives an editor its id class: the collab plugin's state. */
 export interface SlotState {
   readonly slot: number;
+  /** The highest number a list has had here (`listNumber`). */
+  readonly lists?: number | undefined;
 }
 
 /** @internal The collab plugin's key (`collab.ts`). */
@@ -52,9 +54,11 @@ export const idSlotPlugin = (clientID: string | number): Plugin<{ readonly slot:
     state: { init: () => ({ slot: idSlot(clientID) }), apply: (_tr, value) => value },
   });
 
+const slotState = (state: EditorState): SlotState | undefined =>
+  collabKey.getState(storyBody(state)?.state ?? state);
+
 /** The class of an editor of `state` (a story's: its body's), if it has one. */
-const slotOf = (state: EditorState): number | undefined =>
-  collabKey.getState(storyBody(state)?.state ?? state)?.slot;
+const slotOf = (state: EditorState): number | undefined => slotState(state)?.slot;
 
 /**
  * Whether others edit the document of `state`: a name free here may be one they are taking now,
@@ -81,6 +85,15 @@ export function freshId(state: EditorState, after: number): number {
  */
 export const resourceNumber = (state: EditorState, after: number): number =>
   freshId(state, isShared(state) ? Math.floor(Math.random() * 2 ** 40) : after);
+
+/**
+ * The number a new list or list definition gets, the first after `after`; in a shared document
+ * after every one there has been too. One that undo freed must not name another list, as a
+ * resource's key must not (`resourceNumber`).
+ * @internal
+ */
+export const listNumber = (state: EditorState, after: number): number =>
+  freshId(state, Math.max(after, slotState(state)?.lists ?? after));
 
 /**
  * `freshId` for `state`, for code that allocates without a state at hand.
