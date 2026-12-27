@@ -242,7 +242,6 @@ describe("making a style (50.2, 50.3)", () => {
       type: "paragraph",
       name: "Pull quote",
       basedOn: normal,
-      quick: true,
     });
     expect(documentStyles(editor.state).find((s) => s.name === "Pull quote")).toMatchObject({
       basedOn: normal,
@@ -252,8 +251,14 @@ describe("making a style (50.2, 50.3)", () => {
       inDocument: true,
     });
     editor.run(createStyle({ name: "Not shown", type: "character", quick: false }));
-    expect(named(editor, "Not shown")).not.toHaveProperty("quick");
+    // Only said when it is not to be there: releases before schema 19 know no `quick`.
+    expect(named(editor, "Not shown").quick).toBe(false);
     opens(editor);
+    const plain = editorOf([p("One")]);
+    const was = plain.getDocument().schemaVersion;
+    plain.run(createStyle({ name: "Lead", type: "linked", run: [red] as never }, { apply: true }));
+    expect(plain.getDocument().schemaVersion).toBe(was);
+    expect(JSON.stringify(plain.getDocument())).not.toContain('"quick"');
   });
 
   it("from the selection: its style as the base, what all of it has as the formatting, and the text in it", () => {
@@ -315,6 +320,33 @@ describe("making a style (50.2, 50.3)", () => {
     editor.commands.undo();
     editor.commands.undo();
     expect(shows(editor, 0).run.color).toBe("FF0000");
+  });
+
+  it("nor does one of Word's own, added later", () => {
+    // Made here, its id is none of Word's; in a file it may be.
+    const made = editorOf([p("One"), p("Two")]);
+    made.run(createStyle({ name: "Quote!", type: "paragraph", run: [red] as never }));
+    expect(named(made, "Quote!").id).toBe("Quote1");
+    const own = style("Quote", { name: "Mine", run: [red] as never });
+    const text = style("Strong", { name: "Loud", type: "character", run: [red] as never });
+    const marked = mark("characterStyle", { id: "Strong" });
+    const file = editorOf([p("One", { style: "Quote" }, [marked]), p("Two")], [own, text]);
+    file.run(deleteStyle("Quote"));
+    file.run(deleteStyle("Strong"));
+    const plain = shows(file, 0);
+    file.select(6, 9);
+    expect(file.run(applyStyle("Quote"))).toBe(true);
+    expect(file.run(applyStyle("Strong"))).toBe(true);
+    expect(shows(file, 0)).toEqual(plain);
+    expect(shows(file, 1)).toMatchObject({
+      paragraph: { justification: "center" },
+      run: { bold: true },
+    });
+    // The list has it once, under its id, and undo gives the deleted one its text back.
+    const quotes = documentStyles(file.state).filter((s) => s.name === "Quote");
+    expect(quotes).toMatchObject([{ id: file.state.doc.child(1).attrs.style, inDocument: true }]);
+    for (let i = 0; i < 4; i++) file.commands.undo();
+    expect(shows(file, 0).run.color).toBe("FF0000");
   });
 
   it("a name of signs only gets an id all the same", () => {
@@ -453,7 +485,11 @@ describe("the selection and its styles (50.3, 50.6)", () => {
     const big = mark("fontSize", { value: 40 });
     const make = () =>
       editorOf(
-        [p("One", { style: "H" }, [red]), p("Two", { style: "B" }, [red]), p("Three", { style: "T" })],
+        [
+          p("One", { style: "H" }, [red]),
+          p("Two", { style: "B" }, [red]),
+          p("Three", { style: "T" }),
+        ],
         [
           style("H", {
             run: [georgia, bold, big] as never,
@@ -499,7 +535,11 @@ describe("the selection and its styles (50.3, 50.6)", () => {
   it("keeps its outline level and its numbering, whatever the selection's style and list say", () => {
     const heading = { outlineLevel: 0, keepNext: true };
     const editor = editorOf(
-      [p("Body", {}, [red]), p("Title", { style: "H" }), p("Item", { numbering: { id: 1, level: 0 } })],
+      [
+        p("Body", {}, [red]),
+        p("Title", { style: "H" }),
+        p("Item", { numbering: { id: 1, level: 0 } }),
+      ],
       [style("H", { basedOn: normal, paragraph: heading, run: [bold] as never })],
     );
     editor.select(1, 5);

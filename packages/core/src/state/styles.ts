@@ -226,13 +226,15 @@ function linkedText(envelope: WordEnvelope, style: StyleJSON | undefined): Style
 }
 
 /**
- * The style `id` stands for, in `envelope`: a paragraph style for the character style linked to
+ * The style `id` stands for, in `state`'s document: a paragraph style for the character style linked to
  * it (they are one style, as in Word); one of Word's own that the document lacks is added.
  */
 function find(
-  envelope: WordEnvelope,
+  state: EditorState,
   id: string,
 ): { style: StyleJSON; envelope: WordEnvelope; added: boolean } | null {
+  const envelope = wordContext(state)?.envelope;
+  if (!envelope) return null;
   const style = byId(envelope, id);
   if (style) {
     const owner = style.type === "character" ? byId(envelope, style.link) : undefined;
@@ -244,7 +246,7 @@ function find(
   const name = builtinName(id);
   const type = name && builtinStyle({ envelope }, name)?.type;
   if (!type || styleNamed({ envelope }, name, type)) return null;
-  const made = ensureStyle({ envelope }, name, type);
+  const made = ensureStyle(state, name, type);
   const added = made && byId(made.envelope, made.id);
   return made && added ? { style: added, envelope: made.envelope, added: true } : null;
 }
@@ -325,7 +327,7 @@ export function usedStyles(state: EditorState): ReadonlySet<string> {
 /** What style `id` says itself; null when there is no such paragraph or character style. */
 export function styleDefinition(state: EditorState, id: string): StyleDefinition | null {
   const envelope = wordContext(state)?.envelope;
-  const found = envelope && find(envelope, id);
+  const found = envelope && find(state, id);
   return found ? definitionOf(found.envelope, found.style) : null;
 }
 
@@ -351,7 +353,7 @@ export function styleProblem(
   change: Partial<StyleDefinition> & { type?: StyleInfo["type"] | "linked" },
 ): StyleProblem | null {
   const context = wordContext(state);
-  const found = context && id !== null ? find(context.envelope, id) : null;
+  const found = context && id !== null ? find(state, id) : null;
   if (!context || (id !== null && !found)) return "unknown";
   const envelope = found?.envelope ?? context.envelope;
   const style = found?.style;
@@ -446,7 +448,7 @@ export function changeStyle(
 ): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
-    const found = context && find(context.envelope, id);
+    const found = context && find(state, id);
     if (!found) return false;
     const now = definitionOf(found.envelope, found.style);
     const wanted = from
@@ -478,13 +480,16 @@ function renamedText(envelope: WordEnvelope, was: StyleJSON): WordEnvelope {
   return replaced(envelope, { ...text, name });
 }
 
-/** An id for a new style named `name`: free, and named by no text (a deleted style's). */
+/**
+ * An id for a new style named `name`: free, named by no text (a deleted style's), and not one of
+ * Word's own styles', by which they are asked for.
+ */
 function newId(state: EditorState, envelope: WordEnvelope, name: string): string {
   const taken = new Set([...namedStyles(state), ...envelope.styles.map((s) => s.id)]);
   const stem = name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 100) || "Style";
   // Someone else may be making one of the same name now.
   let id = isShared(state) ? `${stem}-${resourceNumber(state, 0)}` : stem;
-  for (let n = 1; taken.has(id); n++) id = `${stem}${n}`;
+  for (let n = 1; taken.has(id) || builtinName(id); n++) id = `${stem}${n}`;
   return id;
 }
 
@@ -555,7 +560,7 @@ export function createStyle(style: NewStyle, { apply = false } = {}): Command {
 export function deleteStyle(id: string): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
-    const found = context && find(context.envelope, id);
+    const found = context && find(state, id);
     if (!found || found.added || isWords(found.style) || found.style.isDefault) return false;
     const { envelope, style } = found;
     const gone = new Set([style.id, linkedText(envelope, style)?.id]);
@@ -855,7 +860,7 @@ export function updateStyleToSelection(id?: string): Command {
     const context = wordContext(state);
     const paragraphs = paragraphsIn(state);
     const at = id ?? paragraphStyleAt(state);
-    const found = context && at !== null ? find(context.envelope, at) : null;
+    const found = context && at !== null ? find(state, at) : null;
     if (!found || !paragraphs.length) return false;
     const { envelope, style } = found;
     const { paragraph: all, run: marks } = directAt(state);
@@ -883,11 +888,10 @@ export function updateStyleToSelection(id?: string): Command {
         ),
         run: marks.filter((mark) => deepEqual(layerRun(look.run, [mark]), layerRun(look.run, []))),
       };
-      next = against(
-        look,
-        wholeOf(envelope, byId(envelope, style.basedOn)),
-        { paragraph: layerParagraph(PLAIN_PARAGRAPH, paragraphOf(paragraph)), run: runOf(run) },
-      );
+      next = against(look, wholeOf(envelope, byId(envelope, style.basedOn)), {
+        paragraph: layerParagraph(PLAIN_PARAGRAPH, paragraphOf(paragraph)),
+        run: runOf(run),
+      });
     }
     const changed = replaced(
       envelope,
@@ -973,7 +977,7 @@ export function setCharacterStyle(id: string | null): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context) return false;
-    const found = id === null ? null : find(context.envelope, id);
+    const found = id === null ? null : find(state, id);
     const text =
       found && (linkedText(found.envelope, found.style) ?? (found.style as StyleJSON | undefined));
     if (id !== null && text?.type !== "character") return false;
@@ -991,7 +995,7 @@ export function setCharacterStyle(id: string | null): Command {
 export function applyStyle(id: string): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
-    const found = context && find(context.envelope, id);
+    const found = context && find(state, id);
     if (!found) return false;
     const { selection } = state;
     const { $from, $to } = selection;
@@ -1003,7 +1007,10 @@ export function applyStyle(id: string): Command {
     const inText =
       found.style.type === "character" ||
       (part && linkedText(found.envelope, found.style) !== undefined);
-    return (inText ? setCharacterStyle(id) : setParagraphStyle(found.style.id))(state, dispatch);
+    return (inText ? setCharacterStyle(id) : setParagraphStyle(found.added ? id : found.style.id))(
+      state,
+      dispatch,
+    );
   };
 }
 
@@ -1045,7 +1052,7 @@ export function clearFormattingOf(level: FormattingLevel): Command {
  */
 export function styleLook(state: EditorState, id: string): RunFormat | null {
   const context = wordContext(state);
-  const found = context && find(context.envelope, id);
+  const found = context && find(state, id);
   if (!found) return null;
   const resolver = found.added ? new Resolver(found.envelope) : context.resolver;
   return found.style.type === "character"

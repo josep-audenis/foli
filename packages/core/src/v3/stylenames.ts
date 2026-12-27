@@ -67,8 +67,9 @@ const flag = (ext: string, name: string): boolean => {
 
 /**
  * How Word lists `style`: whether its gallery shows it, its priority and whether it is hidden. A
- * style read from a file says so in its kept XML (a missing priority is 0), one made here by its
- * name; `quick` (schema 19), once changed here, over both.
+ * style read from a file says so in its kept XML (a missing priority is 0); of one without it, Word's
+ * own are as Word says and any other is in the gallery, but for the half of a linked style that is
+ * its text's. `quick` (schema 19), once changed here, goes over all that.
  */
 export function styleListing(style: StyleJSON): {
   quick: boolean;
@@ -79,7 +80,11 @@ export function styleListing(style: StyleJSON): {
   if (ext === undefined) {
     const word = wordStyle(style.name ?? style.id);
     return {
-      quick: style.quick ?? word?.quick ?? false,
+      quick:
+        style.quick ??
+        (word
+          ? word.quick
+          : style.type === "paragraph" || (style.type === "character" && !style.link)),
       priority: word?.priority ?? 0,
       hidden: false,
     };

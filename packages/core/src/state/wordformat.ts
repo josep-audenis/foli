@@ -46,6 +46,7 @@ import { galleryStyle } from "./tablestyles.js";
 import {
   CommentStep,
   isMarker,
+  namedStyles,
   setEnvelopeValue,
   storyBody,
   type WordContext,
@@ -404,25 +405,29 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
 
 /**
  * The id of the document's style named `name`, adding Word's built-in definition when the
- * document does not have it yet (with the envelope that has it; unchanged if it was there).
+ * document does not have it yet (with the envelope that has it; unchanged if it was there). An
+ * id that text still names, its style deleted, is not taken: that text would get this style.
+ * `envelope` is `state`'s, or as other changes leave it.
  * @internal
  */
 export function ensureStyle(
-  context: HasEnvelope,
+  state: EditorState,
   name: string,
   type: StyleJSON["type"] = "paragraph",
+  envelope = wordContext(state)?.envelope,
 ): { id: string; envelope: WordEnvelope } | null {
-  const { envelope } = context;
+  if (!envelope) return null;
+  const context = { envelope };
   const found = styleNamed(context, name, type);
   if (found) return { id: found, envelope };
   const style = builtinStyle(context, name);
   if (!style) return null;
   // As in Word, a table style sits on Normal Table (its cell margins): added with it (42.17).
   if (style.type === "table" && !style.basedOn && style.id !== "TableNormal") {
-    const normal = ensureStyle(context, "Normal Table", "table");
-    if (normal) return ensureStyle({ envelope: normal.envelope }, name, type);
+    const normal = ensureStyle(state, "Normal Table", "table", envelope);
+    if (normal) return ensureStyle(state, name, type, normal.envelope);
   }
-  const ids = new Set(envelope.styles.map((s) => s.id));
+  const ids = new Set([...namedStyles(state), ...envelope.styles.map((s) => s.id)]);
   let id = style.id;
   for (let i = 1; ids.has(id); i++) id = `${style.id}${i}`;
   return { id, envelope: { ...envelope, styles: [...envelope.styles, { ...style, id }] } };
@@ -506,7 +511,7 @@ export function setParagraphStyle(id: string): Command {
 export function setStyleNamed(name: string): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
-    const target = context && ensureStyle(context, name);
+    const target = context && ensureStyle(state, name);
     return !!target && applyStyle(state, dispatch, context, target);
   };
 }
@@ -1400,7 +1405,7 @@ export function wrapInWordList(kind: ListKind, opening?: ListStart): Command {
       return style === plain || style === null;
     };
     const list = paragraphs.some(({ node }) => inPlain(node))
-      ? ensureStyle(context, "List Paragraph")
+      ? ensureStyle(state, "List Paragraph")
       : null;
     const listStyle = list?.id ?? null;
     let envelope = list?.envelope ?? context.envelope;
@@ -1503,7 +1508,7 @@ export const removeWordListNumber: Command = (state, dispatch) => {
 export function styleLink(tr: Transaction, state: EditorState, from: number, to: number): void {
   const context = wordContext(state);
   const type = state.schema.marks.characterStyle;
-  const style = context && type && ensureStyle(context, "Hyperlink", "character");
+  const style = context && type && ensureStyle(state, "Hyperlink", "character");
   if (!context || !type || !style) return;
   tr.addMark(from, to, type.create({ id: style.id }));
   if (style.envelope !== context.envelope) withEnvelope(tr, style.envelope);

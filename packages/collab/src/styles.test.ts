@@ -226,7 +226,12 @@ describe("one style changed by two people at once", () => {
         paragraph(side("double", 12, "FF0000")),
         paragraph(side("single", 24, "00FF00")),
       ],
-      ["font", withMark("font", minor), withMark("font", font("Arial")), withMark("font", font("Georgia"))],
+      [
+        "font",
+        withMark("font", minor),
+        withMark("font", font("Arial")),
+        withMark("font", font("Georgia")),
+      ],
     ];
     for (const [name, was, mine, theirs] of cases) {
       const last = theirs(was({ id: "P" } as Style));

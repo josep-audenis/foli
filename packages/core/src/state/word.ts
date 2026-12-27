@@ -1097,17 +1097,26 @@ function namesOf(node: Node): ReadonlySet<string> {
   return names;
 }
 
+/** By state: asked for by each command that may add one of Word's styles. */
+const stylesNamed = new WeakMap<EditorState, ReadonlySet<string>>();
+
 /**
  * The ids of the styles that the document's text names: every tree's (headers, notes, boxes), its
  * comments' and tracked changes' too, whether the document has them or not.
  * @internal
  */
-export function namedStyles(state: EditorState): Set<string> {
+export function namedStyles(state: EditorState): ReadonlySet<string> {
+  const known = stylesNamed.get(state);
+  if (known) return known;
   const used = namedIn(wordContext(state)?.envelope.comments ?? []);
   for (const tree of [state.doc, ...otherTrees(state)])
     for (const name of namesOf(tree)) used.add(name);
   const prefix = "styles/";
-  return new Set([...used].flatMap((n) => (n.startsWith(prefix) ? n.slice(prefix.length) : [])));
+  const names = new Set(
+    [...used].flatMap((n) => (n.startsWith(prefix) ? n.slice(prefix.length) : [])),
+  );
+  stylesNamed.set(state, names);
+  return names;
 }
 
 /** The names of the definitions `parts` (anything with a JSON form) name. */

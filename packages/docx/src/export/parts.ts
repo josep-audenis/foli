@@ -16,7 +16,7 @@ import type {
   StyleJSON,
   TableConditionJSON,
 } from "@folijs/core";
-import { wordStyle } from "@folijs/core/internal";
+import { styleListing, wordStyle } from "@folijs/core/internal";
 import { attr, child, integer, isW, W, W15 } from "../import/ooxml.js";
 import {
   abstractOf,
@@ -288,11 +288,11 @@ function conditionXml(c: TableConditionJSON, ns: Namespaces): string {
 
 /**
  * Whether Word's gallery shows the style, and its priority: one read from a file keeps its own
- * unless it was put in the gallery or taken out of it here; one of Word's added here has Word's.
+ * unless it was put in the gallery or taken out of it here; one made here is as `styleListing` says.
  */
 function listingXml(style: StyleJSON): [string, string][] {
   const word = style.ext === undefined ? wordStyle(style.name ?? style.id) : null;
-  const quick = style.quick ?? word?.quick;
+  const quick = style.ext === undefined ? styleListing(style).quick : style.quick;
   return [
     ...(word?.priority
       ? [["uiPriority", val("uiPriority", word.priority)] as [string, string]]

@@ -483,7 +483,7 @@ export function placeholderRun(
 ): { run: Node; envelope: WordEnvelope } {
   const text = placeholderText(control);
   if (text === BLANK_PLACEHOLDER) return { run: state.schema.text(text), envelope };
-  const style = ensureStyle({ envelope }, "Placeholder Text", "character");
+  const style = ensureStyle(state, "Placeholder Text", "character", envelope);
   const mark = style && state.schema.marks.characterStyle?.create({ id: style.id });
   return {
     run: state.schema.text(text, mark ? [mark] : []),

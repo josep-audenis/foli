@@ -65,6 +65,8 @@ describe("styles in the file (50.2)", () => {
     expect(made).toContain('w:customStyle="1"');
     expect(made).toContain("<w:qFormat/>");
     expect(made).toMatch(/<w:link w:val="[^"]+"\/>/);
+    // Its text's half is not a second style of the gallery.
+    expect(xml("Pull quote &#38; more Char")).not.toContain("qFormat");
     expect(xml("Term")).toContain('w:customStyle="1"');
     expect(xml("Term")).not.toContain("qFormat");
     expect(xml("Title")).not.toContain("customStyle");

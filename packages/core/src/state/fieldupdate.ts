@@ -1467,8 +1467,10 @@ function rebuildContents(run: Run, index: number): void {
   const styles: string[] = [];
   const styleFor = (level: number): string => {
     const known = ensureStyle(
-      { envelope: run.envelope },
+      run.state,
       figures ? "table of figures" : `toc ${level}`,
+      "paragraph",
+      run.envelope,
     );
     if (!known) throw new TransformError("No table of contents style");
     run.envelope = known.envelope;
@@ -1512,7 +1514,7 @@ function rebuildContents(run: Run, index: number): void {
   }
   field = contentsField();
   const hyperlinks = switches.has("h");
-  const linkStyle = hyperlinks && ensureStyle({ envelope: run.envelope }, "Hyperlink", "character");
+  const linkStyle = hyperlinks && ensureStyle(run.state, "Hyperlink", "character", run.envelope);
   if (linkStyle) run.envelope = linkStyle.envelope;
   const width = textWidth(tr.doc, word, field.from) - 10;
   const $start = tr.doc.resolve(field.from);
@@ -2027,7 +2029,7 @@ export function insertCaption(options: CaptionOptions = {}): Command {
     const cells = state.selection instanceof CellSelection;
     if (!word || !sequenceName(label) || !(cells || state.selection.$from.parent.isTextblock))
       return false;
-    const style = ensureStyle(word, "caption");
+    const style = ensureStyle(state, "caption");
     if (!style) return false;
     if (!dispatch) return true;
     const { position = "below", numbering = "ARABIC", text = "", excludeLabel = false } = options;
