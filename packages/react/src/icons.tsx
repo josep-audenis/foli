@@ -769,8 +769,8 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
   ],
   find: [["circle", { cx: "10.5", cy: "10.5", r: "6.5" }], line("m20 20-4.6-4.6")],
   replace: [line("M3 8h13"), line("m12 4 4 4-4 4"), line("M21 16H8"), line("m12 12-4 4 4 4")],
-  select: [line("M5 3l14 8-6 2-3 6z")],
-  bookmark: [line("M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z")],
+  selectMenu: [line("M5 3l14 8-6 2-3 6z")],
+  bookmark: [line("M6 3v18"), line("M6 4h12l-4 4 4 4H6")],
   header: [page, line("M8 6h8"), line("M4 10h16")],
   footer: [page, line("M8 18h8"), line("M4 14h16")],
   updateTable: [

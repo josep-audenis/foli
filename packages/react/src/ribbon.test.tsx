@@ -126,7 +126,7 @@ describe("wordRibbonTabs", () => {
       return found?.items.map((item) => item.key).join(" ");
     };
     expect(place("Home", "Clipboard")).toBe("paste cut copy formatPainter");
-    expect(place("Home", "Editing")).toBe("find replace select");
+    expect(place("Home", "Editing")).toBe("find replace selectMenu");
     expect(place("Insert", "Links")).toBe("link bookmark crossReference");
     expect(place("Insert", "Header & Footer")).toBe("header footer pageNumber");
     expect(place("References", "Captions")).toBe(

@@ -183,11 +183,25 @@ export function useEditorState<T>(
   // The last selected value, kept across renders so an equal one keeps its identity (an inline
   // selector is a new function every render: it runs again, the result stays the same object).
   const last = useRef<{ state: EditorState; selector: unknown; value: T } | null>(null);
-  const subscribe = useCallback((notify: () => void) => editor.subscribe(notify), [editor]);
+  // Told of something else than a new state (saved, the navigation pane there): it runs again.
+  const told = useRef(false);
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      // What changed between the render and this effect, too.
+      told.current = true;
+      return editor.subscribe(() => {
+        told.current = true;
+        notify();
+      });
+    },
+    [editor],
+  );
   const getSnapshot = () => {
     const state = editor.state;
     const previous = last.current;
-    if (previous?.state === state && previous.selector === selector) return previous.value;
+    if (!told.current && previous?.state === state && previous.selector === selector)
+      return previous.value;
+    told.current = false;
     const value = selector(state, editor);
     const kept = previous && isEqual(previous.value, value) ? previous.value : value;
     last.current = { state, selector, value: kept };

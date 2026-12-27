@@ -63,7 +63,7 @@ body.try {
 
 .try-bar .foli-title-bar {
   flex: 1;
-  gap: 16px;
+  gap: 4px 16px;
   min-width: 0;
   padding: 0;
 }
@@ -121,10 +121,10 @@ body.try {
 
 .try-actions {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  gap: 4px 8px;
+  min-width: 0;
 }
 
 .try-actions .button,
@@ -681,7 +681,7 @@ body.try {
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1500px) {
   .try-guide {
     display: none;
   }
@@ -716,16 +716,6 @@ body.try {
 }
 
 @media (max-width: 620px) {
-  .try-bar .foli-title-bar {
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
-
-  .try-actions {
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-  }
-
   .try-actions .try-link {
     display: none;
   }

@@ -679,7 +679,10 @@ function makeEditor(parts: EditorParts): Editor {
       return parts.views.navigation;
     },
     set navigation(handler) {
+      if (parts.views.navigation === handler) return;
       parts.views.navigation = handler;
+      // The buttons that ask it (Find) are on or off now.
+      parts.storyChanged();
     },
   };
   commandFactories.set(self, () => current().factories);

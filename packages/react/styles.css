@@ -1620,8 +1620,10 @@
 /* Word's title bar (FoliTitleBar, 49.7). */
 .foli-title-bar {
   display: flex;
+  /* No room for the name: the app's buttons go under it. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-height: 36px;
   padding: 0 8px;
   background: var(--foli-toolbar-background);
@@ -1634,9 +1636,13 @@
 .foli-title-start,
 .foli-title-end {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+}
+.foli-title-end {
+  margin-inline-start: auto;
 }
 .foli-title-bar .foli-quick-access {
   /* Its menus open over the ribbon. */
@@ -1650,7 +1656,7 @@
 /* Between quick access and the app's buttons; a narrow window cuts the name first. */
 .foli-title-document {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 8rem;
   justify-content: center;
   align-items: baseline;
   gap: 8px;

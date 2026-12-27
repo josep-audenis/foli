@@ -2955,7 +2955,9 @@ const GROUPS: Item[][] = [
       label: "Fields",
       text: "Fields",
       enabled: (state) => wordContext(state) !== null,
-      actions: fieldActions,
+      // The tables' own updates are buttons of the ribbon (49.4), not entries here.
+      actions: (body) =>
+        fieldActions(body).filter(({ key }) => key !== "updateTable" && key !== "updateFigures"),
     },
     {
       key: "navigate",
@@ -3112,7 +3114,8 @@ const RIBBON_ITEMS: readonly Item[] = [
   bodyEntry(navigationActions, "find", { key: "find", label: "Find", text: "Find" }),
   bodyEntry(navigationActions, "replace", { key: "replace", label: "Replace", text: "Replace" }),
   {
-    key: "select",
+    // Not "select": its class would be a select box's.
+    key: "selectMenu",
     label: "Select",
     text: "Select",
     actions: [{ key: "selectAll", label: "Select all", command: selectAll }],
@@ -4078,7 +4081,7 @@ export type ToolbarItemName =
   | "copy"
   | "find"
   | "replace"
-  | "select"
+  | "selectMenu"
   | "bookmark"
   | "header"
   | "footer"
@@ -4106,7 +4109,7 @@ export type ToolbarItemName =
 
 /** The built-in menu buttons of `actions`. */
 type ToolbarMenuName =
-  | "select"
+  | "selectMenu"
   | "header"
   | "footer"
   | "tableDelete"
@@ -4276,7 +4279,7 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "superscript:6 highlight:I textColor:FC fontSettings:FN bulletList:U orderedList:N " +
     "outdent:AO indent:AI formattingMarks:8 align-start:AL align-center:AC align-end:AR " +
     "align-justify:AJ lineSpacing:K shading:H borders:B paragraphSettings:PG styleGallery:L " +
-    "find:FD replace:R select:SL",
+    "find:FD replace:R selectMenu:SL",
   insert:
     "coverPage:V blankPage:NP pageBreak:B table:T picture:P shapes:SH link:I bookmark:K " +
     "crossReference:RF newComment:L header:H footer:O pageNumber:NU textBox:X fields:Q " +
@@ -4479,7 +4482,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
           launcher: t.paragraphSettings,
         },
         group("Styles", t.styleGallery),
-        group("Editing", split(t.find, { actions: FIND_ACTIONS }), t.replace, t.select),
+        group("Editing", split(t.find, { actions: FIND_ACTIONS }), t.replace, t.selectMenu),
       ],
     },
     {
@@ -4799,7 +4802,7 @@ const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
   "wordCount",
   "copy",
   "find",
-  "select",
+  "selectMenu",
   "bookmark",
   "undo",
   "redo",

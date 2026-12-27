@@ -225,7 +225,7 @@ const NAMES = {
   copy: 1,
   find: 1,
   replace: 1,
-  select: 1,
+  selectMenu: 1,
   bookmark: 1,
   header: 1,
   footer: 1,

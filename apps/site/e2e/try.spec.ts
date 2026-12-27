@@ -353,3 +353,52 @@ test("the files opened here are listed, the latest first, and open again (39.4)"
   await recent.selectOption({ index: 1 });
   await expect(page.locator(".foli-title-name")).toHaveText("services-agreement-redlined.docx");
 });
+
+// Phase 49.7: the title bar in place of the page's own row.
+test("the title bar: undo from it, a choice kept in this browser, axe-clean at 360 px", async ({
+  page,
+}) => {
+  test.slow();
+  await open(page);
+  const bar = page.getByRole("group", { name: "Title bar" });
+  const quick = bar.getByRole("toolbar", { name: "Quick access" });
+  await expect(savedState(page)).toHaveText("Saved");
+  await typeAtStart(page, "Quick ");
+  await expect(savedState(page)).toHaveText("Unsaved changes");
+  await quick.getByRole("button", { name: "Undo" }).click();
+  await expect(page1(page)).not.toContainText("Quick ");
+  await quick.getByRole("button", { name: "Customize quick access" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Track changes" }).click();
+  await expect(quick.getByRole("button", { name: "Track changes" })).toBeVisible();
+  await page.reload();
+  await expect(quick.getByRole("button", { name: "Track changes" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await quick.getByRole("button", { name: "Save" }).click();
+  await download;
+  await expect(savedState(page)).toHaveText("Saved");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(bar.getByRole("button", { name: "Open .docx" })).toBeVisible();
+  await axe(page);
+});
+
+// Phase 49.5: Review ▸ Compare with a file of this computer.
+test("Compare shows what changed since a chosen file, as tracked changes, in a file of its own", async ({
+  page,
+}) => {
+  await open(page);
+  await typeAtStart(page, "Added ");
+  await page.getByRole("tab", { name: "Review" }).click();
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Compare" });
+  const chosen = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choose a document…" }).click();
+  await (await chosen).setFiles("corpus/word/02-services-agreement-redlined.docx");
+  await expect(dialog).toContainText("02-services-agreement-redlined.docx");
+  await dialog.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.locator(".foli-title-name")).toHaveText(
+    "Compared services-agreement-redlined.docx",
+  );
+  await expect(page1(page).locator("ins", { hasText: "Added" })).toBeVisible();
+  // The document as it was is under Recent.
+  await expect(page.getByLabel("Recent").locator("option")).toHaveCount(2);
+});

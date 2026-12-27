@@ -10,7 +10,13 @@ import {
 } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FoliEditor, FoliToolbar, type ToolbarCompare, wordRibbonTabs } from "./index.js";
+import {
+  FoliEditor,
+  FoliNavigation,
+  FoliToolbar,
+  type ToolbarCompare,
+  wordRibbonTabs,
+} from "./index.js";
 
 afterEach(() => {
   cleanup();
@@ -153,6 +159,26 @@ describe("Home ▸ Clipboard (49.3)", () => {
     ]);
     rerender(<FoliToolbar editor={editor} tabs={wordRibbonTabs} disabled />);
     expect(off("Copy")).toBe(true);
+  });
+});
+
+describe("Home ▸ Editing (49.3)", () => {
+  it("has Find on as soon as the navigation pane is there, and off when it goes", () => {
+    const editor = createEditor({ document: hello() });
+    const toolbar = <FoliToolbar editor={editor} tabs={wordRibbonTabs} />;
+    const { rerender } = render(toolbar);
+    expect(off("Find")).toBe(true);
+    rerender(
+      <>
+        {toolbar}
+        <FoliNavigation editor={editor} />
+      </>,
+    );
+    expect(off("Find")).toBe(false);
+    press("Replace");
+    screen.getByRole("textbox", { name: /replace/i });
+    rerender(toolbar);
+    expect(off("Find")).toBe(true);
   });
 });
 
