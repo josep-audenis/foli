@@ -934,6 +934,8 @@ interface Unconfirmed {
 }
 interface CollabState {
     readonly slot: number;
+    /** The highest number a list has had here (`listNumber`). */
+    readonly lists?: number | undefined;
     readonly version: number;
     readonly clientID: string | number;
     readonly unconfirmed: readonly Unconfirmed[];
@@ -4035,11 +4037,17 @@ export declare class EnvelopeStep extends Step {
     readonly before: unknown;
     readonly after: unknown;
     readonly path: readonly string[];
-    constructor(key: EnvelopeKey, before: unknown, after: unknown, path?: readonly string[]);
+    constructor(key: EnvelopeKey, before: unknown, after: unknown, path?: readonly string[], 
+    /** @internal Where a list's new entry goes, not last (`removedPlaces`): never sent. */
+    index?: number | undefined);
     apply(doc: Node): StepResult;
     invert(): Step;
     map(): Step;
-    /** This step made from `envelope` instead: its change merged over what is there now. */
+    /**
+     * This step made from `envelope` instead: its change merged over what is there now. A style it
+     * would leave based on itself, through others' changes, is based on none: a document with such
+     * a style does not open.
+     */
     rebase(envelope: WordEnvelope): EnvelopeStep;
     toJSON(): StepJSON;
 }

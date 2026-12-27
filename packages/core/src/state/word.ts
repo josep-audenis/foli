@@ -452,22 +452,23 @@ export class EnvelopeStep extends Step {
    * a style does not open.
    */
   rebase(envelope: WordEnvelope): EnvelopeStep {
-    const step = this.#over(envelope);
-    if (step.key !== "styles" || step.path.length !== 1 || !step.after) return step;
-    const style = step.after as StyleJSON;
-    if (!isBasedOnItself(envelope.styles, style)) return step;
-    const { basedOn: _circle, ...rest } = style;
-    return new EnvelopeStep(step.key, step.before, rest, step.path);
-  }
-
-  #over(envelope: WordEnvelope): EnvelopeStep {
-    const current = getIn(envelope[this.key], this.path);
-    if (deepEqual(current, this.before)) return this;
-    // A style both added is the one already there, whole, as when a paste finds its name in use:
-    // merged, two documents' styles could end up based on each other.
-    if (this.key === "styles" && this.path.length && this.before === undefined)
-      return new EnvelopeStep(this.key, current, current, this.path);
-    return new EnvelopeStep(this.key, current, merge3(this.before, this.after, current), this.path);
+    const { key, path } = this;
+    const current = getIn(envelope[key], path);
+    // A style both added is the one already there, whole, as when a paste finds its name in use.
+    const theirs = key === "styles" && path.length > 0 && this.before === undefined;
+    const step = deepEqual(current, this.before)
+      ? this
+      : new EnvelopeStep(
+          key,
+          current,
+          theirs ? current : merge3(this.before, this.after, current),
+          path,
+        );
+    if (key !== "styles" || path.length !== 1 || !step.after) return step;
+    const { basedOn: _circle, ...rest } = step.after as StyleJSON;
+    return isBasedOnItself(envelope.styles, step.after as StyleJSON)
+      ? new EnvelopeStep(key, current, rest, path)
+      : step;
   }
 
   override toJSON(): StepJSON {

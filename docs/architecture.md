@@ -126,8 +126,9 @@ The code is Foli's own.
   - An undo or redo whose steps no longer apply (their effect was already reverted outside
     history) is discarded instead of leaving an empty reverse event.
   - An undo that would take away an image a picture still names (another editor's copy of it)
-    leaves the image; one that brings back a picture brings its image if it has gone since
-    (ADR-0012).
+    leaves the image; one that brings back a picture brings its image if it has gone since. In a
+    shared document so do styles and lists, with what they need in turn (`missingDefinitions`,
+    ADR-0012).
   - Undo/redo replays mark steps through addMark/removeMark, so redo is exact even when marks
     were changed outside history.
 - **Commands** have the shape `(state, dispatch?) => boolean`:
