@@ -186,7 +186,7 @@ const lookKey = ({ format, text, run }: ListLook) =>
 export const sameLook = (a: ListLook | null, b: ListLook | null): boolean =>
   !!a && !!b && lookKey(a) === lookKey(b);
 
-/** What XML 1.0 cannot hold (a control character, half of a character): a save would fail. @internal */
+/** What XML 1.0 cannot hold (a control character, half of a character): a save would fail. */
 export const UNWRITABLE =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -279,7 +279,6 @@ const levelIn = (list: { levels: readonly NumberingLevelJSON[] }, level: number)
   list.levels.find((l) => l.level === level);
 /**
  * What the selected paragraphs are in: each list and level once, and null when one is in none.
- * @internal
  */
 export function selectedLists(state: EditorState): ({ id: number; level: number } | null)[] {
   const resolver = wordContext(state)?.resolver;

@@ -171,7 +171,7 @@ export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 export { equationText } from "./state/find.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
 export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, noteKindOf, onBody, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
-export { lookOf, sameLevels, sameLook } from "./state/numbering.js";
+export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
@@ -2822,6 +2822,8 @@ export declare const MULTILEVEL_LIBRARY: readonly (readonly NumberingLevelJSON[]
 export declare function lookOf({ level, format, text, run, }: NumberingLevelJSON): ListLook | null;
 /** Whether two looks show the same number, whatever its color or size. */
 export declare const sameLook: (a: ListLook | null, b: ListLook | null) => boolean;
+/** What XML 1.0 cannot hold (a control character, half of a character): a save would fail. */
+export declare const UNWRITABLE: RegExp;
 /** Whether two lists of levels number alike, whatever file each was read from. */
 export declare const sameLevels: (a: readonly NumberingLevelJSON[], b: readonly NumberingLevelJSON[]) => boolean;
 /** The list the selection is in: its number and the level of its first paragraph. */
@@ -2835,6 +2837,13 @@ export interface ListAt {
 }
 /** The list the selection's first paragraph is in, or null. */
 export declare function listAt(state: EditorState): ListAt | null;
+/**
+ * What the selected paragraphs are in: each list and level once, and null when one is in none.
+ */
+export declare function selectedLists(state: EditorState): ({
+    id: number;
+    level: number;
+} | null)[];
 /** The looks and the lists of several levels in use, each once, in the order they come. */
 export interface DocumentLists {
     bullets: ListLook[];
@@ -2863,9 +2872,11 @@ export interface ChangeListOptions {
  * Gives levels of a list what `change` says (whole levels; those left out stay): all its
  * paragraphs show it, and those of another list with the same definition do not. A level's
  * `style` links it to a paragraph style, which then numbers its paragraphs; a style is one
- * level's. The definition is not a change Word tracks. Refused when it changes nothing.
+ * level's. One that no level names any more numbers nothing, in the whole document, as in Word.
+ * The definition is not a change Word tracks. Refused when it changes nothing, and for text that
+ * no file can hold (a control character).
  */
-export declare function changeList(change: readonly NumberingLevelJSON[], { list, from }?: ChangeListOptions): Command;
+export declare function changeList(change: readonly NumberingLevelJSON[], options?: ChangeListOptions): Command;
 /**
  * Gives the numbers or bullets of the selection `look` (a library's): with the caret in a list
  * of its kind, that level of the whole list; else the selected paragraphs are a list of it.
@@ -2898,7 +2909,7 @@ export interface SelectedNumbers {
 export declare const selectedNumbers: (state: EditorState) => SelectedNumbers | null;
 /**
  * Selects the numbers of the level the selection's first paragraph is in: formatting then goes
- * to them, until the selection moves or something is typed. Refused outside a list.
+ * to them, until the selection moves, something is typed or Escape is pressed. Refused outside a list.
  */
 export declare const selectNumbers: Command;
 
@@ -6211,9 +6222,10 @@ export declare class Resolver {
     run(paragraphRun: RunFormat, marks: readonly MarkJSON[]): RunFormat;
     /**
      * The list markers of a document's paragraphs in order (`paragraphs`: each paragraph's
-     * attributes). Counters are kept per abstract definition, so instances that share one continue
-     * a list; an instance's start override restarts it where the instance is first used; a level
-     * restarts after a paragraph of a level above it, or as its `restart` says.
+     * attributes), as Word counts them. Counters are kept per abstract definition, so instances that
+     * share one continue a list. A paragraph makes the levels under it start again, at its instance's
+     * numbers (or as their `restart` says); an instance's start override counts where the instance is
+     * first used at a level that has one, and all its overrides are used up there.
      */
     markers(paragraphs: readonly Json[]): (ListMarker | null)[];
 }
