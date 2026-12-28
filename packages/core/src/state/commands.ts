@@ -18,6 +18,7 @@ import { fieldOfPart, fieldSelection, isFieldPart } from "./fields.js";
 import { closeHistory, redo, undo } from "./history.js";
 import { openLinkEditor } from "./links.js";
 import { keepLastMark, typedMarks } from "./mark.js";
+import { formattedState, orNumbers } from "./numbering.js";
 import { absorbSection } from "./sections.js";
 import { AllSelection, marksAt, NodeSelection, Selection, TextSelection } from "./selection.js";
 import {
@@ -567,7 +568,7 @@ function rangeHasMark(state: EditorState, type: MarkType): boolean {
  * removes the mark if all text has it, else adds it everywhere.
  */
 export function toggleMark(type: string | MarkType, attrs?: Attrs | null): Command {
-  return (state, dispatch) => {
+  return orNumbers((state, dispatch) => {
     const mark = markType(state, type);
     if (!mark) return false;
     const { selection } = state;
@@ -617,7 +618,7 @@ export function toggleMark(type: string | MarkType, attrs?: Attrs | null): Comma
         if (remove) tr.removeMark(from, to, mark);
         else tr.addMark(from, to, created as Mark);
     });
-  };
+  });
 }
 
 /** The mark, or null when `attrs` are invalid for it (e.g. a link with an unsafe href). */
@@ -633,7 +634,8 @@ function createMark(type: MarkType, attrs?: Attrs | null): Mark | null {
 }
 
 /** Whether the mark is active: in stored marks at a caret, or on all selected text. */
-export function isMarkActive(state: EditorState, type: string | MarkType): boolean {
+export function isMarkActive(at: EditorState, type: string | MarkType): boolean {
+  const state = formattedState(at);
   const mark = markType(state, type);
   if (!mark) return false;
   const $caret = caret(state);

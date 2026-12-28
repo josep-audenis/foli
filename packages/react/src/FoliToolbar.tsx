@@ -241,6 +241,7 @@ import {
   textWatermark,
   WatermarkDialog,
 } from "./DesignDialogs.js";
+import { rightStep } from "./direction.js";
 import {
   development,
   sameItems,
@@ -263,6 +264,14 @@ import {
   TableOfFiguresDialog,
 } from "./InsertDialogs.js";
 import { toolbarIcons } from "./icons.js";
+import {
+  BulletDialog,
+  ListIndentsDialog,
+  MultilevelListDialog,
+  NumberFormatDialog,
+  NumberingValueDialog,
+} from "./ListDialogs.js";
+import { ListMenu, type ListMenuKind } from "./ListMenu.js";
 import { loadLocalFonts, localFontFamilies, subscribeLocalFonts } from "./localFonts.js";
 import {
   MessagesContext,
@@ -725,9 +734,16 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2) and
  * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4), and
  * `"clipboard"` (the keys to cut, copy and paste with, 49.3) and `"style"` (Word's Create New
- * Style from the selection, 50.4; `openStyleDialog` asks for the one that changes a style).
+ * Style from the selection, 50.4; `openStyleDialog` asks for the one that changes a style), and
+ * the lists' (Phase 51): `"bullet"`, `"numberFormat"` and `"multilevelList"` (Word's Define New
+ * Bullet, Number Format and Multilevel List), `"listIndents"` and `"numberingValue"`.
  */
 export type ToolbarDialogName =
+  | "bullet"
+  | "numberFormat"
+  | "multilevelList"
+  | "listIndents"
+  | "numberingValue"
   | "clipboard"
   | "style"
   | "shortcuts"
@@ -924,6 +940,40 @@ interface Action extends ToolbarAction {
   /** The heading of the part of the menu it is in (Light Variations), over its first entry. */
   heading?: string | undefined;
 }
+
+/** The entries under each list menu's tiles (`ListMenu`), the menus told by them. */
+const LIST_ACTIONS: Readonly<Record<ListMenuKind, readonly Action[]>> = {
+  bullets: [
+    {
+      key: "defineBullet",
+      label: "Define new bullet…",
+      command: requestDialog("bullet"),
+      dialog: "bullet",
+    },
+  ],
+  numbers: [
+    {
+      key: "defineNumberFormat",
+      label: "Define new number format…",
+      command: requestDialog("numberFormat"),
+      dialog: "numberFormat",
+    },
+    {
+      key: "numberingValue",
+      label: "Set numbering value…",
+      command: requestDialog("numberingValue"),
+      dialog: "numberingValue",
+    },
+  ],
+  multilevel: [
+    {
+      key: "defineMultilevelList",
+      label: "Define new multilevel list…",
+      command: requestDialog("multilevelList"),
+      dialog: "multilevelList",
+    },
+  ],
+};
 
 /** Office's default theme (2023) for a document without one: its colors as `RRGGBB`. */
 const OFFICE_THEME: Readonly<Record<string, string>> = {
@@ -3552,6 +3602,14 @@ const RIBBON_ITEMS: readonly Item[] = [
   { key: "onePage", label: "One Page", render: OnePageButton, keyTip: "1" },
   { key: "multiplePages", label: "Multiple Pages", render: MultiplePagesButton },
   { key: "pageWidth", label: "Page Width", render: PageWidthButton, keyTip: "I" },
+  // Home ▸ Paragraph (51.4): Word's gallery of lists of several levels.
+  {
+    key: "multilevelList",
+    label: "Multilevel list",
+    icon: "⋮≡",
+    enabled: hasTextblock,
+    actions: LIST_ACTIONS.multilevel,
+  },
   {
     key: "styleGallery",
     label: "Styles",
@@ -3962,6 +4020,7 @@ export type ToolbarItemName =
   | "lineSpacing"
   | "bulletList"
   | "orderedList"
+  | "multilevelList"
   | "outdent"
   | "indent"
   | "newComment"
@@ -4301,7 +4360,7 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
   home:
     "paste:V cut:X copy:C formatPainter:FP font:FF size:FS growFont:FG shrinkFont:FK " +
     "changeCase:7 clearFormatting:E bold:1 italic:2 underline:3 strike:4 subscript:5 " +
-    "superscript:6 highlight:I textColor:FC fontSettings:FN bulletList:U orderedList:N " +
+    "superscript:6 highlight:I textColor:FC fontSettings:FN bulletList:U orderedList:N multilevelList:M " +
     "outdent:AO indent:AI formattingMarks:8 align-start:AL align-center:AC align-end:AR " +
     "align-justify:AJ lineSpacing:K shading:H borders:B paragraphSettings:PG styleGallery:L stylesPane:FY " +
     "find:FD replace:R selectMenu:SL",
@@ -4369,7 +4428,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
     ...["cut", "copy", "formatPainter", "formattingMarks"],
     ...CELL_PLACES.map((item) => item.key),
     ...["align-start", "align-center", "align-end", "align-justify"],
-    ...["bulletList", "orderedList", "outdent", "indent"],
+    ...["bulletList", "orderedList", "multilevelList", "outdent", "indent"],
   ]);
   const withIcon = (given: ToolbarItem, tips: Readonly<Record<string, string>>): ToolbarItem => {
     // The tab's first: the item's own is for a tab without the map's.
@@ -4491,8 +4550,9 @@ const RIBBON: readonly ToolbarTab[] = (() => {
         {
           ...group(
             "Paragraph",
-            t.bulletList,
-            t.orderedList,
+            split(t.bulletList, { actions: LIST_ACTIONS.bullets }),
+            split(t.orderedList, { actions: LIST_ACTIONS.numbers }),
+            t.multilevelList,
             t.outdent,
             t.indent,
             t.formattingMarks,
@@ -4783,6 +4843,11 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   shortcuts: () => true,
   clipboard: () => true,
   style: (state) => requestDialog("style")(state),
+  bullet: isWord,
+  numberFormat: isWord,
+  multilevelList: isWord,
+  listIndents: (state) => requestDialog("listIndents")(state),
+  numberingValue: (state) => requestDialog("numberingValue")(state),
   link: (state) => openLinkEditor(state),
   picture: (state) =>
     wordContext(state) !== null && (selectedPicture(state) !== null || hasTextblock(state)),
@@ -4814,6 +4879,22 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   layoutWrapping: (state) => objectLayoutEnabled(state),
   layoutSize: (state) => objectLayoutEnabled(state),
 };
+
+type ListDialogName =
+  | "bullet"
+  | "numberFormat"
+  | "multilevelList"
+  | "listIndents"
+  | "numberingValue";
+/** The dialogs of the selection's list (Phase 51). */
+const LIST_DIALOGS: ReadonlySet<string> = new Set<ListDialogName>([
+  "bullet",
+  "numberFormat",
+  "multilevelList",
+  "listIndents",
+  "numberingValue",
+]);
+const isListDialog = (name: string): name is ListDialogName => LIST_DIALOGS.has(name);
 
 /** What there is only with a comments pane. */
 const COMMENT_ITEMS: ReadonlySet<string> = new Set(["newComment", "showComments"]);
@@ -4884,6 +4965,12 @@ const statesOf =
     }));
 
 /** A menu button's entries (made from the body's editor when a function). */
+/** Which of the list menus (tiles over its entries) `item` opens, if one: an app's own entries, none. */
+const listMenuOf = (item: Item | undefined): ListMenuKind | undefined =>
+  (Object.keys(LIST_ACTIONS) as ListMenuKind[]).find(
+    (kind) => LIST_ACTIONS[kind] === item?.actions,
+  );
+
 const actionsOf = (item: Item, body: Editor): readonly Action[] =>
   typeof item.actions === "function" ? item.actions(body) : (item.actions ?? []);
 
@@ -4991,14 +5078,6 @@ type LinkOwner = {
   /** Its own button is asking for the link dialog now. */
   here: boolean;
 };
-
-/** ArrowRight's step (WAI-ARIA): mirrored right to left, where it goes to the previous one. */
-const rightStep = (element: Element) =>
-  // The `dir` attribute only where `direction` is not computed (no layout: jsdom).
-  (getComputedStyle(element).direction ||
-    element.closest("[dir]")?.getAttribute("dir")?.toLowerCase()) === "rtl"
-    ? -1
-    : 1;
 
 /** The same groups of the same items (an inline `items` array is not a change). */
 const sameGroups = (a: ToolbarGroups | undefined, b: ToolbarGroups | undefined) =>
@@ -5700,8 +5779,12 @@ export function FoliToolbar({
           const live = transactions.some((tr) => tr.getMeta(LIVE_DIALOG));
           setWordDialog((current) => {
             // A new style is for the text it was opened on, wherever others' writing moves it.
+            // A list's dialog too: it writes only what was changed in it (`changeList`).
             const kept =
-              current?.name === "style" && typeof current.style !== "string" && !replaced
+              current &&
+              ((current.name === "style" && typeof current.style !== "string") ||
+                LIST_DIALOGS.has(current.name)) &&
+              !replaced
                 ? followed(current.selection, transactions)
                 : null;
             return (current?.name === "symbol" && symbolInsert) ||
@@ -5829,6 +5912,7 @@ export function FoliToolbar({
       | "shortcuts"
       | "clipboard"
       | "style"
+      | ListDialogName
       | "language"
       | "symbol"
       | "equation"
@@ -5859,12 +5943,14 @@ export function FoliToolbar({
     if (disabled) setWordDialog(null);
   }, [disabled]);
   // The style dialog is for the document it opened in, not for another editor's; a new style also
-  // for the text it opened on: a header's is not the body's.
+  // for the text it opened on: a header's is not the body's. So is a list's dialog.
   const documentId = wordContext(editor.state)?.id;
   useEffect(() => {
     setWordDialog((current) =>
-      current?.name === "style" &&
-      (current.document !== documentId || (!current.style && current.editor !== editor))
+      current &&
+      (current.name === "style"
+        ? current.document !== documentId || (!current.style && current.editor !== editor)
+        : isListDialog(current.name) && current.editor !== editor)
         ? null
         : current,
     );
@@ -5989,6 +6075,7 @@ export function FoliToolbar({
         name === "shortcuts" ||
         name === "clipboard" ||
         name === "style" ||
+        isListDialog(name) ||
         name === "language" ||
         name === "symbol" ||
         name === "equation" ||
@@ -6022,6 +6109,35 @@ export function FoliToolbar({
       else if (name === "crossReference") setReferenceDialog({ restore, selection });
       else setSetupDialog({ restore, selection });
     }
+  }
+
+  /** What the Font dialog offers, wherever it opens from. */
+  function dialogLists() {
+    return {
+      fonts: fontOptions(editor.state).map((option) => option.value),
+      sizes: SIZES,
+      colors: themeColors(editor.state).filter(
+        (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
+          c.shade === undefined && c.color !== null,
+      ),
+    };
+  }
+
+  /** The open dialog of the selection's list (Phase 51). */
+  function listDialog({ name, restore }: NonNullable<typeof wordDialog>) {
+    const props = {
+      editor,
+      onClose: (applied: boolean) => {
+        setWordDialog(null);
+        closed(applied, restore);
+      },
+    };
+    if (name === "bullet") return <BulletDialog {...props} lists={dialogLists()} />;
+    if (name === "numberFormat") return <NumberFormatDialog {...props} lists={dialogLists()} />;
+    if (name === "multilevelList")
+      return <MultilevelListDialog {...props} unit={unit} lists={dialogLists()} />;
+    if (name === "listIndents") return <ListIndentsDialog {...props} unit={unit} />;
+    return <NumberingValueDialog {...props} />;
   }
 
   function closeDialogs(keep?: "table") {
@@ -6193,9 +6309,16 @@ export function FoliToolbar({
   const [typed, setTyped] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: other letters show.
   useEffect(() => setTyped(""), [tips]);
-  /** The item a KeyTip presses: a button in two halves opens its menu, unless it is a toggle. */
+  /**
+   * The item a KeyTip presses: a button in two halves opens its menu, unless it is a toggle
+   * (Bullets and Numbering do open theirs, as Word's).
+   */
   const pressedByTip = (i: number) =>
-    items[i]?.half === "press" && !items[i]?.pressed && states[i + 1]?.enabled ? i + 1 : i;
+    items[i]?.half === "press" &&
+    (!items[i]?.pressed || listMenuOf(items[i + 1])) &&
+    states[i + 1]?.enabled
+      ? i + 1
+      : i;
   /** What the keys see, as rendered last. */
   const tipsNow = useRef({
     tips,
@@ -6945,33 +7068,48 @@ export function FoliToolbar({
                       if (!opens) return button;
                       if (item.actions) {
                         const actions = actionsOf(item, body);
+                        const lists = listMenuOf(item);
+                        const onPick = (action: Action, pointer: boolean) => {
+                          setMenu(null);
+                          if (action.dialog) {
+                            openBuiltIn(action.dialog, buttons.current[i] ?? null);
+                            return;
+                          }
+                          editor.run(action.command);
+                          if (action.movesFocus) putAway();
+                          else if (pointer) onClickCommand?.();
+                          else buttons.current[i]?.focus();
+                        };
+                        const onClose = (refocus: boolean) => {
+                          setMenu(null);
+                          if (refocus) buttons.current[i]?.focus();
+                        };
                         return (
                           <span key={item.key} className="foli-toolbar-menu">
                             {button}
-                            {menu === item.key && !disabled && actions.length > 0 && (
-                              <ActionMenu
-                                label={name}
-                                actions={actions}
-                                columns={item.columns}
-                                editor={editor}
-                                state={editor.state}
-                                onPick={(action, pointer) => {
-                                  setMenu(null);
-                                  if (action.dialog) {
-                                    openBuiltIn(action.dialog, buttons.current[i] ?? null);
-                                    return;
-                                  }
-                                  editor.run(action.command);
-                                  if (action.movesFocus) putAway();
-                                  else if (pointer) onClickCommand?.();
-                                  else buttons.current[i]?.focus();
-                                }}
-                                onClose={(refocus) => {
-                                  setMenu(null);
-                                  if (refocus) buttons.current[i]?.focus();
-                                }}
-                              />
-                            )}
+                            {menu === item.key &&
+                              !disabled &&
+                              actions.length > 0 &&
+                              (lists ? (
+                                <ListMenu
+                                  kind={lists}
+                                  label={name}
+                                  actions={actions}
+                                  editor={editor}
+                                  onPick={onPick}
+                                  onClose={onClose}
+                                />
+                              ) : (
+                                <ActionMenu
+                                  label={name}
+                                  actions={actions}
+                                  columns={item.columns}
+                                  editor={editor}
+                                  state={editor.state}
+                                  onPick={onPick}
+                                  onClose={onClose}
+                                />
+                              ))}
                           </span>
                         );
                       }
@@ -7382,14 +7520,7 @@ export function FoliToolbar({
                 editor={editor}
                 style={wordDialog.style ?? null}
                 unit={unit}
-                lists={{
-                  fonts: fontOptions(editor.state).map((option) => option.value),
-                  sizes: SIZES,
-                  colors: themeColors(editor.state).filter(
-                    (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                      c.shade === undefined && c.color !== null,
-                  ),
-                }}
+                lists={dialogLists()}
                 onClose={(applied) => {
                   const { restore } = wordDialog;
                   setWordDialog(null);
@@ -7397,6 +7528,7 @@ export function FoliToolbar({
                 }}
               />
             )}
+            {wordDialog && isListDialog(wordDialog.name) && !disabled && listDialog(wordDialog)}
             {wordDialog?.name === "language" && !disabled && (
               <LanguageDialog
                 editor={editor}
@@ -7494,12 +7626,7 @@ export function FoliToolbar({
               <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
                 <FontDialog
                   editor={editor}
-                  fonts={fontOptions(editor.state).map((option) => option.value)}
-                  sizes={SIZES}
-                  colors={themeColors(editor.state).filter(
-                    (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                      c.shade === undefined && c.color !== null,
-                  )}
+                  {...dialogLists()}
                   onClose={(applied) => {
                     const { restore } = wordDialog;
                     setWordDialog(null);

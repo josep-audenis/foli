@@ -1026,8 +1026,9 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   },
   {
     name: "format_paragraph",
+    untracked: true,
     description:
-      "Formats paragraphs, as tracked formatting changes: handles, one or several (next to each other, they become one list). format says what to change, the rest stays: lengths in points (firstLine negative hangs); lineSpacing a multiple (1.15) or { exactly } or { atLeast }; indent more or less: half an inch, or a list level; outlineLevel 1 to 9; tabs: stops to set, positions to clear or all; borders: the sides drawn, the others none; shading RRGGBB; null gives spacing or an indent back to the style, and takes list, outlineLevel, borders, shading off. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
+      "Formats paragraphs, as tracked formatting changes: handles, one or several (next to each other, they become one list). format says what to change, the rest stays: lengths in points (firstLine negative hangs); lineSpacing a multiple (1.15) or { exactly } or { atLeast }; indent more or less: half an inch, or a list level; outlineLevel 1 to 9; tabs: stops to set, positions to clear or all; borders: the sides drawn, the others none; shading RRGGBB; null gives spacing or an indent back to the style, and takes list, outlineLevel, borders, shading off. list with number, bullet or levels: a list that looks so, each level as its first number (1., 1.1, (a)), styles the paragraph styles they number; on one paragraph of a list, all of that list, which Word cannot track. numbering, from the first paragraph on: restart, a number to start at, or continue the list before. read with formatting shows a paragraph's own. Returns the blocks as they read now.",
     inputSchema: args(
       {
         handles: {
@@ -1046,7 +1047,12 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             spaceAfter: NUMBER_OR_NULL,
             indent: { type: "string", enum: ["more", "less"] },
             list: {
-              anyOf: [{ type: "string", enum: ["bullet", "numbered"] }, { type: "null" }],
+              anyOf: [{ type: "string", enum: ["bullet", "numbered"] }, OBJECT, NULL],
+              description:
+                '{ bullet: "–" }, { number: "(a)" } or { levels: [first numbers], styles: [names] }',
+            },
+            numbering: {
+              anyOf: [{ type: "string", enum: ["restart", "continue"] }, { type: "integer" }],
             },
             indentLeft: NUMBER_OR_NULL,
             indentRight: NUMBER_OR_NULL,

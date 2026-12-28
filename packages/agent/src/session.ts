@@ -355,7 +355,8 @@ export interface Session {
   /**
    * Formats paragraphs (one handle, or several: those next to each other become one list):
    * alignment, line spacing, space before and after, indentation (a list level in a list),
-   * list numbering. What `format` leaves out stays. Tracked formatting changes.
+   * list numbering. What `format` leaves out stays. Tracked formatting changes; a list or a
+   * style that is there renumbered is not (`ListFormat`, only with `untracked`).
    */
   formatParagraphs(handles: string | readonly string[], format: ParagraphFormat): Result<Changed>;
   /**

@@ -132,7 +132,7 @@ describe("styles (50.8)", () => {
       ["Own", { type: "character" }, /keeps its type/],
       ["Own", { text: { size: -3 } }, /size is in points/],
       ["Own", { text: { link: "https://example.com" } }, /no link/],
-      ["Own", { paragraph: { list: "bullet" } }, /numbering cannot be set yet/],
+      ["Own", { paragraph: { list: "bullet" } }, /numbered by a list's level/],
       ["Own", { paragraph: { align: "middle" } }, /align is/],
       ["Term", { paragraph: { align: "center" } }, /no paragraph formatting/],
     ];

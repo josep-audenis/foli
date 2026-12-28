@@ -15,6 +15,7 @@ import {
   receiveTransaction,
   Step,
   sendableSteps,
+  setListLook,
 } from "@folijs/core";
 import { type FoliChange, FoliEditor, type FoliEditorHandle, wordRibbonTabs } from "@folijs/react";
 import { flushSync } from "react-dom";
@@ -231,6 +232,35 @@ const bench = {
     const ms = performance.now() - start;
     const now = [...document.querySelectorAll(".foli-page p, .foli-page h2")];
     return { ms, drawn: now.filter((e) => !before.has(e)).length };
+  },
+  /**
+   * The level the caret's list item is in given another look (51.6), as `restyle`: one list of
+   * the document's hundred.
+   */
+  relist(letters: boolean): { ms: number; drawn: number } {
+    const editor = measured;
+    if (!editor) throw new Error("no editor");
+    const before = new Set(document.querySelectorAll(".foli-page p, .foli-page h2"));
+    const start = performance.now();
+    if (!editor.run(setListLook({ format: letters ? "upperRoman" : "decimal", text: "%1)" })))
+      throw new Error("no list at the caret");
+    document.body.getBoundingClientRect();
+    const ms = performance.now() - start;
+    const now = [...document.querySelectorAll(".foli-page p, .foli-page h2")];
+    return { ms, drawn: now.filter((e) => !before.has(e)).length };
+  },
+  /** The ribbon's menu that `name` opens: the time of the press, with the menu laid out. */
+  async menu(name: string): Promise<number> {
+    const button = document.querySelector<HTMLElement>(`[aria-label="${name}"]`);
+    if (!button) throw new Error(`no ${name}`);
+    const start = performance.now();
+    button.click();
+    await Promise.resolve();
+    if (!document.querySelector('[role="menu"]')?.getBoundingClientRect().height)
+      throw new Error("no menu");
+    const ms = performance.now() - start;
+    button.click();
+    return ms;
   },
 };
 

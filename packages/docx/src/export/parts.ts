@@ -399,6 +399,13 @@ function levelXml(level: NumberingLevelJSON, ns: Namespaces): string {
     ["isLgl", onOff("isLgl", level.legal)],
     ["suff", val("suff", level.suffix)],
     ["lvlText", level.text === undefined ? "" : el("w:lvlText", { "w:val": level.text })],
+    // A picture bullet is drawn over the level's text: gone when the text or format is another.
+    [
+      "lvlPicBulletId",
+      reread?.text === level.text && reread?.format === level.format
+        ? (childSource(o, "lvlPicBulletId") ?? "")
+        : "",
+    ],
     ["lvlJc", val("lvlJc", level.justification)],
     [
       "pPr",

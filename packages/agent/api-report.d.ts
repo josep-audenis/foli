@@ -106,6 +106,7 @@ export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { CommentInfo } from "./comments.js";
 export type { FormatOptions, TextFormat } from "./formatting.js";
 export { type ContentControlKind, type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
+export type { ListFormat } from "./lists.js";
 export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
 export type { PageSetup, StorySetup, WatermarkSetup } from "./pages.js";
@@ -242,6 +243,19 @@ export declare function imageInfo(bytes: Uint8Array): {
     height: number;
     contentType: string;
 } | null;
+
+// lists.d.ts
+/** A list's own look: one of `bullet`, `number` or `levels`. */
+export interface ListFormat {
+    /** The bullet, one character: "–". */
+    bullet?: string;
+    /** The number as the first one looks: "(a)", "1.", "I)", "Article 1". */
+    number?: string;
+    /** A multilevel list, each level as its first number looks: ["1.", "1.1", "(a)", "(i)"]. */
+    levels?: string[];
+    /** With `levels`: the paragraph style each level numbers, by name; null: none. */
+    styles?: (string | null)[];
+}
 
 // objects.d.ts
 /**
@@ -483,6 +497,7 @@ export type WatermarkSetup = {
  * is a tracked formatting change as the editor makes it.
  */
 import { type TabStop } from "@folijs/core";
+import { type ListFormat } from "./lists.js";
 /** What to change of the paragraphs; what is left out stays as it is. */
 export interface ParagraphFormat {
     /** left, center, right or justify. */
@@ -499,8 +514,13 @@ export interface ParagraphFormat {
     spaceAfter?: number | null;
     /** Half an inch in or out; in a list, a level deeper or higher. */
     indent?: "more" | "less";
-    /** Number the paragraphs as a list (one list for paragraphs next to each other); null: none. */
-    list?: "bullet" | "numbered" | null;
+    /**
+     * Number the paragraphs as a list (one list for paragraphs next to each other), plain or as an
+     * object says; null: none.
+     */
+    list?: "bullet" | "numbered" | ListFormat | null;
+    /** From the first paragraph on, start the list again (at 1, or this number), or continue the one before. */
+    numbering?: "restart" | "continue" | number;
     /** The left indent in points (negative: into the margin); null: the style's. */
     indentLeft?: number | null;
     /** The right indent in points (negative: into the margin); null: the style's. */
@@ -945,7 +965,8 @@ export interface Session {
     /**
      * Formats paragraphs (one handle, or several: those next to each other become one list):
      * alignment, line spacing, space before and after, indentation (a list level in a list),
-     * list numbering. What `format` leaves out stays. Tracked formatting changes.
+     * list numbering. What `format` leaves out stays. Tracked formatting changes; a list or a
+     * style that is there renumbered is not (`ListFormat`, only with `untracked`).
      */
     formatParagraphs(handles: string | readonly string[], format: ParagraphFormat): Result<Changed>;
     /**
@@ -1031,7 +1052,7 @@ export interface StyleChange {
     /** Its text's formatting, as `formatText` takes it. */
     text?: Omit<TextFormat, "case" | "link" | "style">;
     /** Its paragraphs' formatting, as `formatParagraphs` takes it. */
-    paragraph?: Omit<ParagraphFormat, "list">;
+    paragraph?: Omit<ParagraphFormat, "list" | "numbering">;
 }
 
 // tables.d.ts

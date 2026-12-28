@@ -25,6 +25,7 @@ import {
   wrapInList,
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
+import { type ListFormat, listCommand, wrongList } from "./lists.js";
 import {
   type Changed,
   type Context,
@@ -34,6 +35,7 @@ import {
   quote,
 } from "./operations.js";
 import { type Refusal, type Result, refuse } from "./result.js";
+import { withUntracked } from "./untracked.js";
 
 /** What to change of the paragraphs; what is left out stays as it is. */
 export interface ParagraphFormat {
@@ -47,8 +49,13 @@ export interface ParagraphFormat {
   spaceAfter?: number | null;
   /** Half an inch in or out; in a list, a level deeper or higher. */
   indent?: "more" | "less";
-  /** Number the paragraphs as a list (one list for paragraphs next to each other); null: none. */
-  list?: "bullet" | "numbered" | null;
+  /**
+   * Number the paragraphs as a list (one list for paragraphs next to each other), plain or as an
+   * object says; null: none.
+   */
+  list?: "bullet" | "numbered" | ListFormat | null;
+  /** From the first paragraph on, start the list again (at 1, or this number), or continue the one before. */
+  numbering?: "restart" | "continue" | number;
   /** The left indent in points (negative: into the margin); null: the style's. */
   indentLeft?: number | null;
   /** The right indent in points (negative: into the margin); null: the style's. */
@@ -142,6 +149,7 @@ const KEYS = new Set([
   "spaceAfter",
   "indent",
   "list",
+  "numbering",
   "indentLeft",
   "indentRight",
   "firstLine",
@@ -264,9 +272,7 @@ function wrong(format: unknown): string | null {
     return "spaceAfter is in points, 0 to 1584, or null.";
   if (f.indent !== undefined && f.indent !== "more" && f.indent !== "less")
     return 'indent is "more" or "less".';
-  if (f.list !== undefined && f.list !== null && f.list !== "bullet" && f.list !== "numbered")
-    return 'list is "bullet", "numbered", or null to take the numbering off.';
-  return null;
+  return wrongList(f);
 }
 
 /** setIndent's change for `format`'s indents, or null when it gives none. */
@@ -362,9 +368,11 @@ export function formatParagraphs(
   // Before any change: core's setTabStops does nothing past the limit, which would leave the rest.
   if (format.tabs && tooManyTabs(context, targets, format.tabs))
     return refuse("refused", TOO_MANY_TABS);
-  const before = editor.state.doc;
+  const start = editor.state;
+  const before = start.doc;
   // No step here moves positions: each run as it comes.
   const was = new Map(targets.map((t) => [t.pos, t.node]));
+  const untracked = new Set<string>();
   for (const run of runsOf(targets)) {
     const first = run[0] as { from: number };
     const last = run[run.length - 1] as { to: number };
@@ -435,7 +443,8 @@ export function formatParagraphs(
         }),
       );
     }
-    if (format.list !== undefined) {
+    const own = typeof format.list === "object" && format.list;
+    if (format.list !== undefined && !own) {
       select();
       const now = listKindAt(editor.state);
       if (format.list === null) {
@@ -450,13 +459,21 @@ export function formatParagraphs(
         if (now !== kind) editor.run(wrapInList(kind));
       }
     }
+    // Where it starts last: of the list just made, if one was.
+    for (const change of [own && { list: own }, { numbering: format.numbering }]) {
+      if (!change) continue;
+      select();
+      const said = listCommand(context, change, start);
+      if (said && typeof said === "object") return said;
+      if (said) untracked.add(said);
+    }
     if (format.indent !== undefined) {
       select();
       editor.run(changeIndent(format.indent === "more" ? 1 : -1));
     }
   }
   const handlesNow = [...new Set(list)];
-  if (editor.state.doc === before) {
+  if (editor.state.doc === before && !untracked.size) {
     const read = changed(context, handlesNow);
     return {
       ok: true,
@@ -470,11 +487,9 @@ export function formatParagraphs(
     return found && was.get(found.pos) === found.node;
   });
   const read = changed(context, handlesNow);
-  return {
-    ok: true,
-    blocks: read.blocks,
-    text: same.length
+  const text =
+    same.length && !untracked.size
       ? `${read.text}\n(unchanged, already so or no further to go: ${same.join(", ")})`
-      : read.text,
-  };
+      : read.text;
+  return withUntracked({ ok: true as const, blocks: read.blocks, text }, [...untracked]);
 }

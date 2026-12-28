@@ -609,6 +609,12 @@ levels number headings) or add Word's (Symbol, Courier New, Wingdings bullets, h
 numbers start a new instance with a start override at 1, on a plain decimal definition or a new
 one, unless the paragraph before is in a plain list of the kind, which goes on. Bullets in
 Symbol and Wingdings are shown as the Unicode characters they draw (the view, `blocks.ts`).
+Changed lists (`state/numbering.ts`, Phase 51, ADR-0027): a level is changed in its definition where
+only that list has it or styles number their paragraphs in it, else the list gets a definition of its
+own; a restart is a new instance of the same definition with a start override. `EnvelopeStep`s of one
+level merge by property, its format, text, font and suffix as one. The view draws again only the
+paragraphs in a level that looks otherwise (`restyle.ts`) and those whose number changed. The numbers
+selected by a press on one are a plugin's state (`numbersPlugin`), marked in the DOM, never saved.
 Tab types a tab on v3 (a list's Tab first). The view lets the keyboard leave: Escape, then Tab
 or Shift+Tab, keeps the browser's focus move, and so does Tab in a read-only view. Tab on a numbered heading takes the next
 level's linked style (Heading 1 to Heading 2) where the document has it.

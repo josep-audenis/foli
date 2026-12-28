@@ -855,6 +855,28 @@ export class Resolver {
     return level ? (level.level.format ?? "decimal") : null;
   }
 
+  /**
+   * The list (its numbering instance) and the level a paragraph is in, by its own attributes or
+   * its style; null when it is not numbered. Cheap: for a walk over a whole document.
+   */
+  numbering(attrs: Json): { id: number; level: number } | null {
+    const props = attrs as ParagraphPropertiesJSON;
+    const { paragraph } = this.#paragraphStyle(props.style ?? undefined);
+    const { id, level: at } = { ...paragraph.numbering, ...props.numbering };
+    if (!id) return null;
+    const level = this.#levelOf({ ...paragraph, numbering: { id, level: at } });
+    return level ? { id: level.instance.id, level: level.index } : null;
+  }
+
+  /** The definition list `id` uses, and its levels as they apply in it; null for no such list. */
+  list(id: number): { abstract: AbstractNumberingJSON; levels: NumberingLevelJSON[] } | null {
+    const instance = this.#instances.get(id);
+    const abstract = instance && this.#abstractOf(instance.abstract);
+    if (!instance || !abstract) return null;
+    const levels = Array.from({ length: 9 }, (_, i) => this.#definition(instance, abstract, i));
+    return { abstract, levels: levels.filter((level) => level !== undefined) };
+  }
+
   /** A run's formatting: its paragraph's (`paragraphRun`), its character style, then its own marks. */
   run(paragraphRun: RunFormat, marks: readonly MarkJSON[]): RunFormat {
     const run = cloneRun(paragraphRun);
@@ -909,13 +931,23 @@ export class Resolver {
 
   /**
    * The list markers of a document's paragraphs in order (`paragraphs`: each paragraph's
-   * attributes). Counters are kept per abstract definition, so instances that share one continue
-   * a list; an instance's start override restarts it where the instance is first used; a level
-   * restarts after a paragraph of a level above it, or as its `restart` says.
+   * attributes), as Word counts them. Counters are kept per abstract definition, so instances that
+   * share one continue a list. A paragraph makes the levels under it start again, at its instance's
+   * numbers (or as their `restart` says); an instance's start override counts where the instance is
+   * first used at a level that has one, and all its overrides are used up there.
    */
   markers(paragraphs: readonly Json[]): (ListMarker | null)[] {
-    const counters = new Map<number, (number | undefined)[]>();
-    const overridden = new Set<string>();
+    interface Counter {
+      /** Each level's number; none until it has one, and once a level above it goes on. */
+      at: (number | undefined)[];
+      /** What the level starts at next, as the paragraph that restarted it says. */
+      next: (number | undefined)[];
+      /** What a level skipped on the way down shows, until it has a paragraph. */
+      shown: (number | undefined)[];
+    }
+    const counters = new Map<number, Counter>();
+    /** The instances whose overrides are used up. */
+    const overridden = new Set<number>();
     return paragraphs.map((attrs) => {
       // Not numbered (most paragraphs): no number without resolving the whole paragraph, which
       // the view does for every block on every change (12.11). As `#resolve` merges numbering.
@@ -925,31 +957,44 @@ export class Resolver {
       const { run, level: found } = this.#resolve(attrs);
       if (!found) return null;
       const { instance, abstract, index, level } = found;
-      let levels = counters.get(abstract.id);
-      if (!levels) {
-        levels = [];
-        counters.set(abstract.id, levels);
+      const first = !counters.has(abstract.id);
+      const list: Counter = counters.get(abstract.id) ?? { at: [], next: [], shown: [] };
+      counters.set(abstract.id, list);
+      const overrideOf = (i: number) => instance.overrides?.find((o) => o.level === i)?.start;
+      const startOf = (i: number) =>
+        overrideOf(i) ?? this.#definition(instance, abstract, i)?.start ?? 0;
+      // A level skipped on the way down counts as there: 1.1.1 first, then 1.2 (one that never
+      // restarts does not, after others: Word shows the number before its first).
+      for (let above = 0; above < index; above++) {
+        if (list.at[above] !== undefined) continue;
+        const start = this.#definition(instance, abstract, above);
+        const never = !first && start?.restart === 0 ? 1 : 0;
+        // It shows where the list stands; its own next paragraph goes on from this instance's.
+        list.shown[above] =
+          (first ? (start?.start ?? 0) : (list.next[above] ?? startOf(above))) - never;
+        list.at[above] = startOf(above) - never;
       }
-      const startOf = (i: number) => {
-        const override = instance.overrides?.find((o) => o.level === i)?.start;
-        return override ?? this.#definition(instance, abstract, i)?.start ?? 0;
-      };
-      const key = `${instance.id}:${index}`;
-      const override = instance.overrides?.find((o) => o.level === index)?.start;
-      const current = levels[index];
-      if (override !== undefined && !overridden.has(key)) {
-        overridden.add(key);
-        levels[index] = override;
-      } else levels[index] = current === undefined ? startOf(index) : current + 1;
+      const override = overridden.has(instance.id) ? undefined : overrideOf(index);
+      const current = list.at[index];
+      if (override !== undefined) {
+        overridden.add(instance.id);
+        list.at[index] = override;
+      } else
+        list.at[index] = current === undefined ? (list.next[index] ?? startOf(index)) : current + 1;
+      list.shown[index] = undefined;
       for (let deeper = index + 1; deeper < 9; deeper++) {
         const restart = this.#definition(instance, abstract, deeper)?.restart;
-        if (restart === undefined || (restart !== 0 && index < restart)) levels[deeper] = undefined;
+        if (restart !== undefined && (restart === 0 || index >= restart)) continue;
+        list.at[deeper] = undefined;
+        list.shown[deeper] = undefined;
+        list.next[deeper] = startOf(deeper);
       }
+      const shownAt = (i: number) => list.shown[i] ?? list.at[i] ?? startOf(i);
       const written = (template: string) =>
         template.replace(/%([1-9])/g, (_, d: string) => {
           const i = Number(d) - 1;
           const format = level.legal ? "decimal" : this.#definition(instance, abstract, i)?.format;
-          return formatNumber(levels[i] ?? startOf(i), format);
+          return formatNumber(shownAt(i), format);
         });
       const text = written(level.text ?? "");
       const marker = cloneRun(run);
@@ -964,7 +1009,7 @@ export class Resolver {
         instance: instance.id,
         abstract: abstract.id,
         level: index,
-        value: levels[index] ?? startOf(index),
+        value: shownAt(index),
         format: level.format ?? "decimal",
       };
     });

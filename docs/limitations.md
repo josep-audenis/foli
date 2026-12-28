@@ -712,8 +712,8 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   document when that content goes too, as a deleted picture's does.
 - A style that others' changes would leave based on itself keeps the base it had, or has none when it
   is new (two documents pasted together where Q is based on P, and P on Q).
-- Two people changing one level of a list at once keep a part of each: a bullet from one can show the
-  other's `%1)`.
+- Two people changing one level of a list at once: its number (format, text, font, what follows it) is
+  one side's whole; its indents, start and style are merged one by one.
 - A style deleted by one while another puts the first text in it comes back.
 - Undo of a style's change goes by the value: a property that someone else has since set to that same
   value is taken back too.
@@ -837,11 +837,15 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   highlight is one of Word's named colors. `case` and `link` go in separate calls.
 - Paragraph formatting (23.5, 43.2): alignment, line spacing as a multiple, exactly or at
   least, space before and after, indents (half-inch steps, a list level in a list, or left,
-  right and first line or hanging in points), bullet or numbered lists of Word's default kinds,
+  right and first line or hanging in points), bullet or numbered lists, of a look of their own too (51.6: a number of figures,
+  letters or Roman numerals, a bullet of one character in the text's font), multilevel ones and
+  their levels on styles, restarted, continued or started at a number,
   the Line and Page Breaks switches, outline level, tab stops, borders and shading. Borders
   set the sides given in one line (the others none: a paragraph's own bar border goes too);
   shading is a solid fill, not a pattern; more than 64 tab stops in a paragraph (Word's limit)
-  are refused; other list formats are not offered. A paragraph's own properties are what
+  are refused. A list's other formats (ordinals, number words, a number's font, position and
+  alignment) are not offered, and a list or style that is there changes only in a session with
+  untracked edits. A paragraph's own properties are what
   `read({ formatting: true })` shows, not its style's. Numbering
   paragraphs already in two numbered lists leaves two lists; table cells are apart, each its
   own list. A paragraph in a locked content control is refused, and so is the call. Left and
@@ -1183,6 +1187,48 @@ Details in the [package README](../packages/docx/README.md).
   Word's; the Styles pane has the others.
 - The ribbon's icons are Lucide's, not Word's.
 
+## Lists (Phase 51)
+
+Checked against hidden Word 16 through its object model (ADR-0027), not its menus and dialogs, which
+only a visible Word shows: how far its Bullets menu changes the list around the caret, which of
+several lists Continue Numbering goes on from, and the words of its menus are Foli's reading.
+
+- Not offered: Define New List Style, making a picture bullet (one in a file is kept, shown as its
+  character, and gone when the level gets another), the multilevel dialog's "Apply changes to", "Add
+  tab stop at", "Set for all levels" and ListNum field name, Set Numbering Value's "Advance value".
+- Define New Bullet offers some characters, any one typed, and a font; not Word's grid of a font's
+  characters.
+- In a file, ordinals (1st) are shown in English and number words (One, First) as figures; Word writes
+  both in its own language.
+- Changing a list is not tracked, as in Word: rejecting all changes leaves its new look. That
+  paragraphs were put in a list, or moved to a restarted one, is tracked, and rejected.
+- With the caret in one item the whole list changes at that level; in headings numbered by their
+  styles, that is every heading of the level.
+- Continue numbering looks for a list before that numbers the level alike (format and text); one that
+  numbers otherwise is not joined.
+- The numbers selected by a press are not a text selection: copy and delete act on the caret. No key
+  selects them: a dialog's Font… formats them from the keyboard.
+- A dialog over paragraphs of several lists changes the first one's; a tile of a menu changes all.
+- A drag from a number does not scroll the page at the window's edge.
+- The menus show at most 24 of the document's own looks: the selection's, then the first in it.
+- Define New Multilevel List shows a level linked to the default style as "(no style)", and takes a
+  number of a deeper level (`[1][9]` at level 1), which shows where that level starts.
+- Linking a level to another style, or to none, takes the number off all the paragraphs of the one it
+  had, in headers and notes too, as Word does.
+- Two styles made from two items of one level both show their numbers here. In Word they do until the
+  file is saved: a level names one style, and Word, opening its own file as Foli's, shows no number for
+  the other.
+- Two people changing one list at the same moment both have their change when it is of different
+  properties, but not when the list shares its definition with another, as any two made with the
+  button do until one is changed: the later change stays and the other is lost whole (ADR-0027,
+  decision 6). Two linking one style to two levels at once leave both levels naming it; its
+  paragraphs are at one of them.
+- In a shared session, a client of an earlier release reads all of this, but merges its own change of a
+  level part by part: made at the same moment as another person's, the level can keep half of each,
+  the same for everyone. It also shows its old numbers where they were not Word's: with a level
+  skipped on the way down, and with several lists on one definition where one has a start of its own
+  at a level under the first.
+
 ## Styles (Phase 50)
 
 Checked against Word 16 through its object model (ADR-0026), not its dialogs, which only a visible
@@ -1191,7 +1237,7 @@ order of the pane and the words of its menu are Foli's reading.
 
 - Not offered: Automatically update (a file's setting is kept, and Foli changes no style by itself for
   it), aliases (kept), locked or hidden styles, a keyboard shortcut for a style, a style's numbering
-  (Phase 51), making or changing table and list styles, Word's Style Inspector for table and list
+  in its own dialog (Define New Multilevel List's "Link level to style" sets it), making or changing table and list styles, Word's Style Inspector for table and list
   formatting, style sets and importing styles from another document.
 - Deleting a style asks nothing: one undo gives it back, with its text. Its paragraphs go on naming it
   and show in the default style, in Word too (which drops the name when it saves).
@@ -1200,7 +1246,8 @@ order of the pane and the words of its menu are Foli's reading.
   formatting of its own, unless that is more than 1000 stretches of text (one or more in each
   paragraph; text both bold and italic is two): they keep it, look the same, and do not follow a later
   change of the style.
-- A new style made from an item of a list takes the list with it: text put in the style joins the list.
+- A new style made from an item of a list takes the list with it: text put in the style joins the
+  list, and a number's level names the style, as in Word.
 - A character style based on another, or bold text in a bold character style, can give a style made
   or updated from the selection another look than the text shows: bold in both the paragraph's and the
   character style shows as not bold, on Foli's pages as in Word, and only these commands read it as

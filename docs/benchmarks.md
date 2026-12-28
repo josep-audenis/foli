@@ -558,6 +558,24 @@ Before, the change of a style alone drew nothing until the next edit, and that e
 block. Normal is what all the rest is based on: there nothing is gained. Not measured in Firefox and
 WebKit, and not in the tracked baseline.
 
+## Lists changed (51.6)
+
+"lists changed in the whole editor" in the bench suite: a document of 100 sections, each a numbered
+list of its own, in the development build with the ribbon, Chromium, 2026-12-28, on a machine that
+other builds were loading; the time from the press to the menu laid out, and from the command to the
+pages laid out again.
+
+| Done                                      | Blocks drawn again |    Time |
+| ----------------------------------------- | -----------------: | ------: |
+| The Bullets menu opened                   |                  — |   21 ms |
+| The Numbering menu opened                 |                  — | 17.6 ms |
+| The Multilevel List menu opened           |                  — |  6.6 ms |
+| Another number for one list's first level |                 11 | 39.8 ms |
+
+Before, any change of a list drew every block. A key in the whole editor (61 pages, 67,518 words)
+takes what it did, measured in turns on that machine: handler p50 7.5 to 8.8 ms before and 7.6 to
+8.2 after in Chromium, 9 to 11 and 9 to 10 in Firefox, 11 to 13 and 10 to 11 in WebKit.
+
 ## Bundle size (Phase 6.4)
 
 **Run:** `pnpm size` (after `pnpm build`; part of `pnpm check`; source: `scripts/size.mjs`).

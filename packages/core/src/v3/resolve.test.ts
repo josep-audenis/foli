@@ -516,7 +516,7 @@ describe("Resolver: list markers", () => {
     // Level 4 restarts after level 1 only: a level-2 paragraph between does not restart it.
     expect(
       markersOf(env, [at(5, 0), at(5, 3), at(5, 3), at(5, 1), at(5, 3), at(5, 0), at(5, 3)]),
-    ).toEqual(["1.", "(i)", "(ii)", "1.1", "(iii)", "2.", "(i)"]);
+    ).toEqual(["1.", "(i)", "(ii)", "1.2", "(iii)", "2.", "(i)"]);
     const never = {
       ...legal,
       levels: legal.levels.map((l) => (l.level === 3 ? { ...l, restart: 0 } : l)),
@@ -530,6 +530,161 @@ describe("Resolver: list markers", () => {
       ]),
     ).toEqual(["1.", "(i)", "2.", "(ii)"]);
   });
+
+  it("counts a level skipped on the way down as there, as Word does", () => {
+    const outline = {
+      id: 1,
+      levels: [0, 1, 2].map((level) =>
+        lvl(level, { start: 1, text: ["%1", "%1.%2", "%1.%2.%3"][level] as string }),
+      ),
+    };
+    const env = envelope({ numbering: numbering([outline], [{ id: 5, abstract: 1 }]) });
+    expect(markersOf(env, [at(5, 2), at(5, 1), at(5, 0), at(5, 2), at(5, 1)])).toEqual([
+      "1.1.1",
+      "1.2",
+      "2",
+      "2.1.1",
+      "2.2",
+    ]);
+    // One that never restarts, skipped after others, shows the number before its first.
+    const never = {
+      ...outline,
+      levels: outline.levels.map((l) => (l.level === 1 ? { ...l, restart: 0 } : l)),
+    };
+    const skipped = envelope({ numbering: numbering([never], [{ id: 5, abstract: 1 }]) });
+    expect(markersOf(skipped, [at(5, 0), at(5, 2), at(5, 1)])).toEqual(["1", "1.0.1", "1.1"]);
+  });
+
+  // From 150 random lists in Word 16 (ADR-0027): two instances with starts of their own, `starts`
+  // the definition's; `[instance, level, what Word shows]`.
+  it.each([
+    [
+      [1, 1],
+      [[[0, 4]]],
+      [
+        [0, 1, "1.1"],
+        [0, 0, "4"],
+        [0, 1, "4.1"],
+      ],
+    ],
+    [
+      [1, 1],
+      [
+        [
+          [0, 1],
+          [1, 1],
+        ],
+      ],
+      [
+        [0, 1, "1.1"],
+        [0, 0, "2"],
+        [0, 1, "2.1"],
+      ],
+    ],
+    [
+      [3, 3, 2],
+      [
+        [
+          [0, 6],
+          [1, 6],
+          [2, 8],
+        ],
+      ],
+      [
+        [0, 2, "3.3.8"],
+        [0, 1, "3.7"],
+        [0, 0, "7"],
+        [0, 1, "7.6"],
+        [0, 0, "8"],
+        [0, 1, "8.6"],
+      ],
+    ],
+    [
+      [2, 2, 2],
+      [[[0, 4]], []],
+      [
+        [0, 1, "2.2"],
+        [0, 1, "2.3"],
+        [1, 0, "5"],
+        [1, 1, "5.2"],
+      ],
+    ],
+    [
+      [2, 1, 1],
+      [
+        [],
+        [
+          [1, 4],
+          [2, 8],
+        ],
+      ],
+      [
+        [0, 2, "2.1.1"],
+        [1, 2, "2.1.8"],
+        [1, 0, "3"],
+        [0, 1, "3.4"],
+        [1, 2, "3.4.1"],
+      ],
+    ],
+    [
+      [1, 1, 3],
+      [
+        [
+          [0, 6],
+          [1, 7],
+          [2, 6],
+        ],
+        [
+          [0, 5],
+          [1, 7],
+          [2, 5],
+        ],
+      ],
+      [
+        [0, 2, "1.1.6"],
+        [0, 2, "1.1.7"],
+        [1, 1, "1.7"],
+        [0, 2, "1.7.5"],
+        [1, 2, "1.7.6"],
+      ],
+    ],
+    [
+      [3, 2, 1],
+      [
+        [[2, 8]],
+        [
+          [0, 5],
+          [1, 7],
+          [2, 4],
+        ],
+      ],
+      [
+        [1, 2, "3.2.4"],
+        [1, 2, "3.2.5"],
+        [0, 0, "6"],
+        [1, 2, "6.2.8"],
+        [1, 1, "6.8"],
+      ],
+    ],
+  ] as [number[], [number, number][][], [number, number, string][]][])(
+    "counts starts of a list's own as Word does: %j %j",
+    (starts, overrides, rows) => {
+      const levels = starts.map((start, level) =>
+        lvl(level, { start, text: ["%1", "%1.%2", "%1.%2.%3"][level] as string }),
+      );
+      const instances = overrides.map((own, i) => ({
+        id: 5 + i,
+        abstract: 1,
+        overrides: own.map(([level, start]) => ({ level, start })),
+      }));
+      const env = envelope({ numbering: numbering([{ id: 1, levels }], instances) });
+      const shown = markersOf(
+        env,
+        rows.map(([list, level]) => at(5 + list, level)),
+      );
+      expect(shown).toEqual(rows.map((row) => row[2]));
+    },
+  );
 
   it("shows an unused higher level at its start", () => {
     const env = envelope({ numbering: numbering([legal], [{ id: 5, abstract: 1 }]) });

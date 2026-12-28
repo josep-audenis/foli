@@ -13,7 +13,13 @@ import { type Mappable, Mapping, StepMap } from "../transform/stepmap.js";
 import { natural, record, Step, type StepJSON, StepResult } from "../transform/steps.js";
 import type { Transform } from "../transform/transform.js";
 import { text } from "../v3/check.js";
-import type { CommentJSON, FoliDocument, StoryJSON, StyleJSON } from "../v3/document.js";
+import type {
+  AbstractNumberingJSON,
+  CommentJSON,
+  FoliDocument,
+  StoryJSON,
+  StyleJSON,
+} from "../v3/document.js";
 import {
   checkCommentJSON,
   circleIn,
@@ -387,15 +393,19 @@ const WHOLE = new Set([
 ]);
 /**
  * The value that property `key` is a part of, beside others of its object: a line and its rule, a
- * first line's indent and a hanging one, a font and the theme's, a space and whether it is automatic.
+ * first line's indent and a hanging one, a font and the theme's, a space and whether it is
+ * automatic, and a list level's number: its format, its text, its font and what follows it (one
+ * person's bullet in the other's font is a box).
  * @internal
  */
 export const partOf = (key: string): string =>
-  key === "lineRule"
-    ? "line"
-    : key === "hanging"
-      ? "firstLine"
-      : key.replace(/(.)(Theme|Autospacing)$/, "$1");
+  PART_OF[key] ?? key.replace(/(.)(Theme|Autospacing)$/, "$1");
+const PART_OF: Readonly<Record<string, string>> = {
+  lineRule: "line",
+  hanging: "firstLine",
+  // Beside `format`: a style's `run`, alone, is merged mark by mark.
+  ...{ text: "format", run: "format", suffix: "format" },
+};
 /** The marks whose attributes are formatting of their own (a font per script); others are one. */
 const MARKS_OF_PARTS = new Set(["font", "fontSize", "lang"]);
 
@@ -484,6 +494,22 @@ export function freeStyleName(
 }
 
 /**
+ * `definition`, a list's, without the links its levels got to styles that `styles` lacks: someone
+ * deleted one while someone else linked it. A link that was there (`now`) stays as it is.
+ */
+function withoutGoneStyles(styles: readonly StyleJSON[], definition: unknown, now: unknown) {
+  const { levels = [], ...rest } = (definition ?? {}) as Partial<AbstractNumberingJSON>;
+  const had = new Set((now as AbstractNumberingJSON | undefined)?.levels.map((l) => l.style));
+  const gone = (style: string | undefined) =>
+    style !== undefined && !had.has(style) && !styles.some((s) => s.id === style);
+  if (!levels.some((l) => gone(l.style))) return definition;
+  return {
+    ...rest,
+    levels: levels.map((l) => (gone(l.style) ? withKey(l, "style", undefined) : l)),
+  };
+}
+
+/**
  * Changes one part of the envelope (`key`; at `path` inside it: one setting, one style by id,
  * one resource…) from `before` to `after` (undefined: none). A step, so undo and redo take it with
  * the edit it belongs to and other editors receive it. It leaves the tree as it is; a transaction
@@ -536,6 +562,10 @@ export class EnvelopeStep extends Step {
           theirs ? current : merge3(this.before, this.after, current),
           path,
         );
+    if (key === "numbering" && path[0] === "abstracts") {
+      const next = withoutGoneStyles(envelope.styles, step.after, current);
+      return next === step.after ? step : new EnvelopeStep(key, current, next, path);
+    }
     const after = step.after as StyleJSON | undefined;
     if (!isStyle || !after) return step;
     const now = current as StyleJSON | undefined;
@@ -1079,8 +1109,8 @@ const NO_NAMES: ReadonlySet<string> = new Set();
 /** Each node's `namesOf`: undo asks for the whole document's, whose blocks are mostly the same. */
 const nodeNames = new WeakMap<Node, ReadonlySet<string>>();
 
-/** The names of the definitions that `node`, its marks and all in it name. */
-function namesOf(node: Node): ReadonlySet<string> {
+/** The names of the definitions that `node`, its marks and all in it name. @internal */
+export function namesOf(node: Node): ReadonlySet<string> {
   const known = nodeNames.get(node);
   if (known) return known;
   const used = new Set<string>();
