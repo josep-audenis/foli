@@ -1209,7 +1209,8 @@ several lists Continue Numbering goes on from, and the words of its menus are Fo
 - The numbers selected by a press are not a text selection: copy and delete act on the caret. No key
   selects them: a dialog's Font… formats them from the keyboard.
 - A dialog over paragraphs of several lists changes the first one's; a tile of a menu changes all.
-- The menus show at most 24 of the document's own looks, the first in it.
+- A drag from a number does not scroll the page at the window's edge.
+- The menus show at most 24 of the document's own looks: the selection's, then the first in it.
 - Define New Multilevel List shows a level linked to the default style as "(no style)", and takes a
   number of a deeper level (`[1][9]` at level 1), which shows where that level starts.
 - Linking a level to another style, or to none, takes the number off all the paragraphs of the one it
@@ -1224,7 +1225,9 @@ several lists Continue Numbering goes on from, and the words of its menus are Fo
   paragraphs are at one of them.
 - In a shared session, a client of an earlier release reads all of this, but merges its own change of a
   level part by part: made at the same moment as another person's, the level can keep half of each,
-  the same for everyone.
+  the same for everyone. It also shows its old numbers where they were not Word's: with a level
+  skipped on the way down, and with several lists on one definition where one has a start of its own
+  at a level under the first.
 
 ## Styles (Phase 50)
 

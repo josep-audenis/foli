@@ -4363,11 +4363,8 @@ export class EditorView {
     const current = this.state.selection;
     if (current instanceof CellSelection && anchor === head && anchor === this.cellCaret)
       return current;
-    // Ends in two cells of one table: the cells between them.
-    const a = cellAround(doc, anchor);
-    const h = cellAround(doc, head);
-    if (a && h && a.cell !== h.cell && a.table === h.table)
-      return CellSelection.create(doc, a.cell, h.cell);
+    const cells = this.cellsBetween(anchor, head);
+    if (cells) return cells;
     // Exactly around a selectable block leaf (a rule): the node selection that wrote it.
     const from = Math.min(anchor, head);
     const node = doc.nodeAt(from);
@@ -4380,6 +4377,16 @@ export class EditorView {
     )
       return NodeSelection.create(doc, from);
     return TextSelection.between(doc.resolve(anchor), doc.resolve(head));
+  }
+
+  /** The cells from one position's to another's, when they are in two cells of one table. */
+  private cellsBetween(anchor: number, head: number): CellSelection | null {
+    const { doc } = this.state;
+    const a = cellAround(doc, anchor);
+    const h = cellAround(doc, head);
+    return a && h && a.cell !== h.cell && a.table === h.table
+      ? CellSelection.create(doc, a.cell, h.cell)
+      : null;
   }
 
   /** The rendered block a node selection selects, if it selects one. */
@@ -6707,16 +6714,30 @@ export class EditorView {
     this.numberDrag = drag;
     const { signal } = drag;
     const doc = this.host.ownerDocument;
+    // Kept here, moved by others' changes: the selection's own start may be a row's by now.
+    let start = this.state.selection.$from.start();
+    let known = this.state.doc;
+    const stop = this.editor.subscribe((state, transactions) => {
+      // A document replaced tells without a transaction.
+      if (!transactions.length && state.doc !== known) return drag.abort();
+      known = state.doc;
+      for (const { mapping } of transactions) {
+        const { pos, deleted } = mapping.mapResult(start, 1);
+        if (deleted) return drag.abort();
+        start = pos;
+      }
+    });
+    signal.addEventListener("abort", stop);
     let started = false;
     const move = (event: MouseEvent) => {
       if (!(event.buttons & 1)) return drag.abort();
       started ||= Math.hypot(event.clientX - clientX, event.clientY - clientY) > 4;
       const head = started ? this.posAtPoint(event.clientX, event.clientY) : null;
       if (head === null) return;
-      const { selection } = this.state;
-      const $start = this.state.doc.resolve(selection.$anchor.start());
-      const next = TextSelection.between($start, this.state.doc.resolve(head));
-      if (next.eq(selection)) return;
+      const next =
+        this.cellsBetween(start, head) ??
+        TextSelection.between(this.state.doc.resolve(start), this.state.doc.resolve(head));
+      if (next.eq(this.state.selection)) return;
       this.dispatch(this.state.tr.setSelection(next));
       this.writeSelection(true);
     };

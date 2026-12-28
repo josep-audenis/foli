@@ -139,8 +139,11 @@ const Line = ({
   </span>
 );
 
-/** The most lists of the document's own a menu shows, the first ones in it. */
+/** The most lists of the document's own a menu shows. */
 const MOST = 24;
+/** Those a menu shows of `all`: the selection's own, then the first in the document. */
+const some = <T,>(all: readonly T[], own: (one: T) => boolean): T[] =>
+  [...all.filter(own), ...all.filter((one) => !own(one))].slice(0, MOST);
 
 /** The menu's tiles, from the state it opened on. */
 function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof useT>): Section[] {
@@ -152,6 +155,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
     const now = own && own.find((l) => l.level === item.level);
     return now ? lookOf(now) : null;
   });
+  const isNow = (look: ListLook) => looksNow.some((now) => sameLook(now, look));
   const oneList = at !== null && selected.every((item) => item?.id === at.id);
   const used = documentLists(state);
   const names = new Map(documentStyles(state).map((s) => [s.id, s.name]));
@@ -223,7 +227,10 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
             key: "document",
             heading: "Lists in this document",
             columns: 3,
-            tiles: lists("used", used.multilevel.slice(0, MOST)),
+            tiles: lists(
+              "used",
+              some(used.multilevel, (l) => at !== null && sameLevels(at.levels, l)),
+            ),
           },
         ]
       : kind === "bullets"
@@ -238,7 +245,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
               key: "document",
               heading: "Document bullets",
               columns: 4,
-              tiles: looks("used", used.bullets.slice(0, MOST)),
+              tiles: looks("used", some(used.bullets, isNow)),
             },
           ]
         : [
@@ -252,7 +259,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
               key: "document",
               heading: "Document number formats",
               columns: 4,
-              tiles: looks("used", used.numbers.slice(0, MOST)),
+              tiles: looks("used", some(used.numbers, isNow)),
             },
           ];
   if (at)

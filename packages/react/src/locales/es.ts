@@ -1428,7 +1428,9 @@ export const es: CompleteLocale = {
     "Text indent": "Sangría del texto",
     "The number goes where [{level}] stands.": "El número va donde está [{level}].",
     "The list has changed since. Close this and open it again.":
-      "La lista ha cambiado mientras tanto. Cierra esto y vuelve a abrirlo.",
+      "La lista ha cambiado mientras tanto. Cierre esto y vuelva a abrirlo.",
+    "Text in {style} is no longer numbered, in headers and footers too.":
+      "El texto con {style} deja de estar numerado, también en encabezados y pies de página.",
     "Tab character": "Tabulación",
     "Space character": "Espacio",
   },

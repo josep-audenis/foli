@@ -1427,7 +1427,9 @@ export const ca: CompleteLocale = {
     "Text indent": "Sagnat del text",
     "The number goes where [{level}] stands.": "El número va on hi ha [{level}].",
     "The list has changed since. Close this and open it again.":
-      "La llista ha canviat mentrestant. Tanca això i torna-ho a obrir.",
+      "La llista ha canviat mentrestant. Tanqueu això i torneu-ho a obrir.",
+    "Text in {style} is no longer numbered, in headers and footers too.":
+      "El text amb {style} deixa d'estar numerat, també a les capçaleres i els peus de pàgina.",
     "Tab character": "Tabulador",
     "Space character": "Espai",
   },

@@ -1428,6 +1428,8 @@ export const pt: CompleteLocale = {
     "The number goes where [{level}] stands.": "O número vai onde está [{level}].",
     "The list has changed since. Close this and open it again.":
       "A lista mudou entretanto. Feche isto e abra de novo.",
+    "Text in {style} is no longer numbered, in headers and footers too.":
+      "O texto em {style} deixa de ser numerado, também em cabeçalhos e rodapés.",
     "Tab character": "Tabulação",
     "Space character": "Espaço",
   },

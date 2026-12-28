@@ -38,7 +38,6 @@ export {
   withEnvelope,
   wordContext,
 } from "./state/index.js";
-// A cell around a position (36.5: the Border Painter finds the cell it paints).
 // What two lists have the same (Phase 51), for the list menus' tiles.
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
@@ -47,6 +46,7 @@ export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js
 // A style's formatting set with the text's own commands (50.4, 50.8): the dialog and the agent.
 export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
+// A cell around a position (36.5: the Border Painter finds the cell it paints).
 export { cellDepth } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
 export { galleryStyle, tinted } from "./state/tablestyles.js";

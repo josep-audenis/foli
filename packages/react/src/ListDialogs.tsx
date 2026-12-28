@@ -830,6 +830,10 @@ export function MultilevelListDialog({
     onClose(editor.run(command));
   };
   const numbered = level.format !== "bullet" && level.format !== "none";
+  // Styles that numbered their text here and no level names any more.
+  const lost = shown.flatMap(({ style }) =>
+    at && style && !levels.some((l) => l.style === style) ? [style] : [],
+  );
   return (
     <>
       <ListDialog
@@ -988,6 +992,14 @@ export function MultilevelListDialog({
           />
           <label htmlFor={`${id}-legal`}>{t("Legal style numbering (1.1 for I.1)")}</label>
         </div>
+        <p role="status" className="foli-dialog-note">
+          {lost.length > 0 &&
+            t("Text in {style} is no longer numbered, in headers and footers too.", {
+              style: lost
+                .map((s) => styleName(t, styles.find((known) => known.id === s)?.name ?? s))
+                .join(", "),
+            })}
+        </p>
       </ListDialog>
       {font.open && (
         <NumberFont

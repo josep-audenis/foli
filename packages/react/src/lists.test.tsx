@@ -20,7 +20,7 @@ import {
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   defaultContextMenuItems,
   FoliCanvas,
@@ -127,7 +127,7 @@ describe("the list menus (51.1, 51.4)", () => {
     expect(names()).toBe("None");
   });
 
-  it("shows the first of very many lists, soon", () => {
+  it("shows some of very many lists, the selection's own among them", () => {
     const count = 400;
     const document = word(
       ...Array.from({ length: count }, (_, i) => ({
@@ -146,14 +146,36 @@ describe("the list menus (51.1, 51.4)", () => {
       instances: Array.from({ length: count }, (_, i) => ({ id: i + 1, abstract: i })),
     };
     const editor = createEditor({ document });
-    const start = performance.now();
+    // Each level is read some times, not once for every other list: 80,000 pairs of them.
+    const { resolver } = wordContext(editor.state) as NonNullable<ReturnType<typeof wordContext>>;
+    const list = resolver.list.bind(resolver);
+    let reads = 0;
+    const counted = (level: NumberingLevelJSON) =>
+      new Proxy(level, {
+        get: (own, key) => {
+          if (key === "text") reads++;
+          return Reflect.get(own, key);
+        },
+      });
+    const listed = vi.spyOn(resolver, "list").mockImplementation((id) => {
+      const found = list(id);
+      return found && { ...found, levels: found.levels.map(counted) };
+    });
     expect(documentLists(editor.state).multilevel).toHaveLength(count);
-    // Compared in pairs, 80,000 of them, this took over a second.
-    expect(performance.now() - start).toBeLessThan(700);
+    expect(reads).toBeGreaterThan(count * 8);
+    expect(reads).toBeLessThan(count * 9 * 10);
+    listed.mockRestore();
+    // The last of them is the caret's: it is there all the same, first and checked.
+    select(editor, count - 1);
     ribbon(editor);
     open("Multilevel list");
     const group = screen.getByRole("group", { name: "Lists in this document" });
-    expect(within(group).getAllByRole("menuitemradio")).toHaveLength(24);
+    const tiles = within(group).getAllByRole("menuitemradio");
+    expect(tiles).toHaveLength(24);
+    expect(tiles.map((e) => e.getAttribute("aria-checked"))).toEqual([
+      "true",
+      ...Array.from({ length: 23 }, () => "false"),
+    ]);
   });
 
   it("puts paragraphs in a list of the library, changes the whole list, and takes them out", () => {
@@ -604,6 +626,54 @@ describe("the list dialogs (51.2 to 51.4)", () => {
       editor.handleKey("Escape");
     });
     expect(said()).toBe("");
+  });
+
+  it("announces another list's numbers too, though the words are the same", () => {
+    const editor = editorOf("one", "two");
+    select(editor, 0, 1);
+    run(editor, toggleList("orderedList"));
+    select(editor, 1);
+    run(editor, restartNumbering(5));
+    render(<FoliCanvas editor={editor} />);
+    // At once, as a press does: there is no moment without the words between the two.
+    const on = (n: number) => {
+      act(() => {
+        select(editor, n);
+        editor.run(selectNumbers);
+      });
+      return screen.getByRole("status").firstChild;
+    };
+    const first = on(0);
+    expect(first?.textContent).toBe("Numbers or bullets of level 1 selected");
+    // Words put in anew are read; the same ones left there are not.
+    const added: Node[] = [];
+    const seen = new MutationObserver(() => {});
+    seen.observe(screen.getByRole("status"), { childList: true });
+    const second = on(1);
+    for (const { addedNodes } of seen.takeRecords()) added.push(...addedNodes);
+    expect(second?.textContent).toBe(first?.textContent);
+    expect(added).toContain(second);
+  });
+
+  it("says which style's paragraphs lose their number, before OK", () => {
+    const editor = editorOf("one");
+    run(editor, setMultilevelList(MULTILEVEL_LIBRARY[3] as NumberingLevelJSON[]));
+    ribbon(editor);
+    open("Multilevel list");
+    entry("Define new multilevel list…");
+    const said = () => screen.queryByText(/no longer numbered/)?.textContent;
+    const link = (id: string) =>
+      fireEvent.change(field("Link level to style"), { target: { value: id } });
+    expect(said()).toBeUndefined();
+    link("");
+    const lost = "Text in Heading 1 is no longer numbered, in headers and footers too.";
+    expect(said()).toBe(lost);
+    link("Heading1");
+    expect(said()).toBeUndefined();
+    // To another level: still numbered.
+    fireEvent.click(screen.getByRole("radio", { name: "Level 2" }));
+    link("Heading1");
+    expect(said()).toBe(lost.replace("Heading 1", "Heading 2"));
   });
 
   it("speaks the app's language", () => {

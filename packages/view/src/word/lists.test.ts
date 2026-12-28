@@ -241,6 +241,78 @@ describe("a press on a number", () => {
   });
 });
 
+describe("a drag that starts on a number", () => {
+  const cell = (text: string) => ({ type: "tableCell", content: [item(text, 1)] });
+  const row = (r: number) => ({
+    type: "tableRow",
+    content: [0, 1, 2].map((c) => cell(`r${r}c${c}`)),
+  });
+  /** Presses the number of the item `from`; `over` moves the pointer on to another item's text. */
+  function dragFrom(from: string) {
+    const { editor, view } = setup([
+      { type: "table", content: [row(0), row(1)] },
+      item("after", 1),
+      item("last", 1),
+    ]);
+    let at = 0;
+    // jsdom has no layout: the place under the pointer is said.
+    (view as unknown as { posAtPoint: () => number }).posAtPoint = () => at;
+    press(marker(view, from), { buttons: 1 });
+    let x = 0;
+    const over = async (word: string) => {
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isTextblock && node.textContent === word) at = pos + 3;
+        return true;
+      });
+      x += 50;
+      document.dispatchEvent(new MouseEvent("mousemove", { buttons: 1, clientX: x }));
+      // The browser tells of the selection written, and the view reads it back.
+      await new Promise((done) => setTimeout(done, 20));
+      const { ranges } = editor.state.selection;
+      return ranges.map(({ from, to }) => editor.state.doc.textBetween(from, to, "|"));
+    };
+    return { editor, over };
+  }
+
+  it("selects the cells from its own to the pointer's, and text again back in its own", async () => {
+    const { over } = dragFrom("r0c1");
+    expect(await over("r0c1")).toEqual(["r0"]);
+    for (let i = 0; i < 3; i++) expect(await over("r0c2")).toEqual(["r0c1", "r0c2"]);
+    expect(await over("r0c1")).toEqual(["r0"]);
+  });
+
+  it("the same in another row, forth and back", async () => {
+    const { over } = dragFrom("r1c1");
+    for (let i = 0; i < 2; i++) expect(await over("r1c2")).toEqual(["r1c1", "r1c2"]);
+    expect(await over("r1c1")).toEqual(["r1"]);
+    for (let i = 0; i < 2; i++) expect(await over("r1c0")).toEqual(["r1c0", "r1c1"]);
+    for (let i = 0; i < 2; i++)
+      expect(await over("r0c2")).toEqual(["r0c1", "r0c2", "r1c1", "r1c2"]);
+  });
+
+  it("goes on from its paragraph when someone else writes before it, and ends when that goes", async () => {
+    const { editor, over } = dragFrom("after");
+    expect(await over("last")).toEqual(["after|la"]);
+    editor.dispatch(editor.state.tr.insertText("more ", 5).setMeta("addToHistory", false));
+    expect(await over("last")).toEqual(["after|la"]);
+    const { doc } = editor.state;
+    const from = doc.content.size - doc.lastChild!.nodeSize - doc.child(1).nodeSize;
+    editor.dispatch(editor.state.tr.delete(from, from + doc.child(1).nodeSize));
+    const left = editor.state.selection;
+    await over("r0c0");
+    expect(editor.state.selection.eq(left)).toBe(true);
+  });
+
+  it("ends when another document is set", async () => {
+    const { editor, over } = dragFrom("after");
+    await over("last");
+    editor.setDocument(createDocument({ type: "doc", content: [p("other one"), p("other two")] }));
+    const left = editor.state.selection;
+    await over("other two");
+    expect(editor.state.selection.eq(left)).toBe(true);
+  });
+});
+
 it("a number set to the right of its place ends there, one centered is on it", () => {
   const { editor, view } = setup();
   const box = marker(view, "deep").firstElementChild as HTMLElement;

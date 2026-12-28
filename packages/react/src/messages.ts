@@ -1101,6 +1101,7 @@ export const toolbarMessages = [
   "Text Wrapping",
   "Text color",
   "Text direction",
+  "Text in {style} is no longer numbered, in headers and footers too.",
   "Text indent",
   "Text watermark",
   "Text wrapping",

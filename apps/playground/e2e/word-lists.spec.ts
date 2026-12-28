@@ -188,6 +188,76 @@ test("a drag that starts on a number selects text, as anywhere", async ({ page }
   await expect(editor(page).locator("[data-foli-numbers-selected]")).toHaveCount(0);
 });
 
+test("a drag from a number in a table selects the cells it goes over, forth and back", async ({
+  page,
+}) => {
+  await open(page, ["x"]);
+  await page.evaluate(() => {
+    const { sample } = window.foliEdit;
+    const cell = (text: string) => ({
+      type: "tableCell",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { numbering: { id: 1, level: 0 } },
+          content: [{ type: "text", text }],
+        },
+      ],
+    });
+    const row = (r: number) => ({
+      type: "tableRow",
+      content: [0, 1, 2].map((c) => cell(`r${r}c${c}`)),
+    });
+    const levels = [{ level: 0, start: 1, format: "decimal", text: "%1." }];
+    window.foliEdit.load({
+      ...sample,
+      styles: [{ id: "Normal", type: "paragraph", name: "Normal", isDefault: true }],
+      numbering: { abstracts: [{ id: 0, levels }], instances: [{ id: 1, abstract: 0 }] },
+      comments: [],
+      content: {
+        type: "doc",
+        content: [
+          { type: "table", attrs: { grid: [3000, 3000, 3000] }, content: [row(0), row(1)] },
+          { type: "paragraph" },
+        ],
+      },
+    } as unknown as typeof sample);
+  });
+  await settled(page);
+  const cells = () =>
+    page.evaluate(() => {
+      const { doc, selection } = window.foliEdit.editor.state;
+      return selection.ranges.map(({ from, to }) => doc.textBetween(from, to, "|"));
+    });
+  const over = async (text: string) => {
+    const box = await line(page, text).boundingBox();
+    if (!box) throw new Error("no cell");
+    const end = [box.x + box.width - 1, box.y + box.height / 2] as const;
+    await page.mouse.move(end[0] - 8, end[1], { steps: 4 });
+    await page.mouse.move(...end, { steps: 3 });
+    await settled(page);
+  };
+  for (const r of [0, 1]) {
+    const number = editor(page)
+      .locator("[data-foli-marker]")
+      .nth(r * 3 + 1);
+    const box = await number.boundingBox();
+    if (!box) throw new Error("no number");
+    await page.mouse.move(box.x + 4, box.y + box.height / 2);
+    await page.mouse.down();
+    await over(`r${r}c2`);
+    await expect.poll(cells).toEqual([`r${r}c1`, `r${r}c2`]);
+    await over(`r${r}c1`);
+    await expect.poll(cells).toEqual([`r${r}c1`]);
+    await over(`r${r}c0`);
+    await expect.poll(cells).toEqual([`r${r}c0`, `r${r}c1`]);
+    await over(`r${r}c2`);
+    await page.mouse.up();
+    await settled(page);
+    await expect.poll(cells).toEqual([`r${r}c1`, `r${r}c2`]);
+  }
+});
+
 test("a bullet and a number format defined, by keyboard too", async ({ page }) => {
   await open(page, ["First item", "Second item"]);
   await drag(page, "First item", "Second item");

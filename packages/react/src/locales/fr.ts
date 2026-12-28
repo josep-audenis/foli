@@ -1427,6 +1427,8 @@ export const fr: CompleteLocale = {
     "The number goes where [{level}] stands.": "Le numéro va à la place de [{level}].",
     "The list has changed since. Close this and open it again.":
       "La liste a changé entre-temps. Fermez cette boîte et rouvrez-la.",
+    "Text in {style} is no longer numbered, in headers and footers too.":
+      "Le texte en {style} n'est plus numéroté, y compris dans les en-têtes et les pieds de page.",
     "Tab character": "Tabulation",
     "Space character": "Espace",
   },

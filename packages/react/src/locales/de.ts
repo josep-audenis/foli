@@ -1422,6 +1422,8 @@ export const de: CompleteLocale = {
     "The number goes where [{level}] stands.": "Die Nummer steht dort, wo [{level}] steht.",
     "The list has changed since. Close this and open it again.":
       "Die Liste wurde inzwischen geändert. Schließen Sie das Fenster und öffnen Sie es erneut.",
+    "Text in {style} is no longer numbered, in headers and footers too.":
+      "Text in {style} wird nicht mehr nummeriert, auch in Kopf- und Fußzeilen.",
     "Tab character": "Tabstoppzeichen",
     "Space character": "Leerzeichen",
   },

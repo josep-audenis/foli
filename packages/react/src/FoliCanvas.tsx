@@ -97,8 +97,9 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
   // View ▸ Zoom ▸ Multiple Pages (37.6): the pages side by side.
   const sideBySide = useEditorState(pagesSideBySide, { editor });
   // A list's numbers are not text: a screen reader is told that they are selected (51.5).
-  const numbers = useEditorState((state) => selectedNumbers(state)?.level ?? null, {
+  const numbers = useEditorState(selectedNumbers, {
     editor: useActiveEditor(editor),
+    isEqual: (a, b) => a?.id === b?.id && a?.level === b?.level,
   });
   const contentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -210,10 +211,14 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
         tabIndex={0}
       />
       <div role="status" className="foli-canvas-status">
-        {numbers !== null &&
-          translate(messages, "Numbers or bullets of level {level} selected", {
-            level: numbers + 1,
-          })}
+        {/* Put in anew for another list: the same words are read again. */}
+        {numbers && (
+          <span key={`${numbers.id}/${numbers.level}`}>
+            {translate(messages, "Numbers or bullets of level {level} selected", {
+              level: numbers.level + 1,
+            })}
+          </span>
+        )}
       </div>
     </div>
   );
