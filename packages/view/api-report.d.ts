@@ -343,6 +343,8 @@ export declare class EditorView {
     private webImage;
     /** The selected picture's span (with its resize handle). */
     private selectedPicture;
+    /** Whether a level\'s numbers show as selected (`showSelectedNumbers`). */
+    private numbersShown;
     /** Whether the selected picture shows its crop handles. */
     private selectedCropping;
     /** A picture being resized: its position, element, size at the press, scale, the press. */
@@ -778,6 +780,8 @@ export declare class EditorView {
     private showSelectedCells;
     /** The first wrapper of a node-selected table, if a table is selected. */
     private selectedTable;
+    /** Marks the numbers of the level whose numbers are selected, a block drawn again's too (51.5). */
+    private showSelectedNumbers;
     /** Marks the element of a node-selected block, for styling (the DOM selection is around it). */
     private showSelectedNode;
     /**
@@ -1049,6 +1053,11 @@ export declare class EditorView {
      * pointer (and the neighbour's facing edge). Whether it painted.
      */
     private paintMouseDown;
+    /**
+     * A press on a list's number, with either button, puts the caret in its paragraph and selects
+     * the numbers of its level (51.5). Whether it was one.
+     */
+    private numberMouseDown;
     private onMouseDown;
     /**
      * A click on a link in the document does not navigate (it places the caret, also in read-only

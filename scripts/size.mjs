@@ -303,22 +303,28 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * names (about 6.8 kB; the others carry what they reach of it), two people's changes of one
  * style merged; in React the Styles pane, what is applied here and the Modify Style dialog
  * (about 6.5 kB), in agent `edit_style`.
+ * All but docx and pdf raised in 51.6 (core 162.2, view 209.7, React 390.9, FoliEditor 382.3,
+ * agent 188.1, collab 89.0, pdf's renderer 144.3 and a locale 17.7 kB; 166.0, 214.0, 398.0, 390.0,
+ * 192.0, 91.0, 147.0 and 19.0 allowed): lists as Word's. Core's commands and libraries of lists
+ * (about 7.5 kB; every editor carries most of them, for the numbers selected by a press); in React
+ * the three menus and five dialogs (about 8 kB), in agent the lists of `format_paragraph`; 52 more
+ * strings in each language.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 161_792 },
-  { name: "@folijs/view", entry: dist("view"), budget: 210_944 },
-  { name: "@folijs/react", entry: dist("react"), budget: 391_168 },
-  { name: "FoliEditor only", entry: appEntry, budget: 382_976 },
+  { name: "@folijs/core", entry: dist("core"), budget: 169_984 },
+  { name: "@folijs/view", entry: dist("view"), budget: 219_136 },
+  { name: "@folijs/react", entry: dist("react"), budget: 407_552 },
+  { name: "FoliEditor only", entry: appEntry, budget: 399_360 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 112_640 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 188_416 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 89_088 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 196_608 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 93_184 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {
     name: "a locale (@folijs/react/locales/de)",
     entry: join(root, "packages", "react", "dist", "locales", "de.js").replaceAll("\\", "/"),
-    budget: 17_408,
+    budget: 19_456,
   },
 ];
 /** Bundles built as they ship (minified scripts): their gzipped bytes, with their budget. */
@@ -326,7 +332,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 146_432,
+    budget: 150_528,
   },
 ];
 

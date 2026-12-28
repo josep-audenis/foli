@@ -34,7 +34,7 @@ import type { ToolbarAction } from "./FoliToolbar.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { styleName } from "./StyleGallery.js";
 
-/** Which of the three menus. */
+/** Which of the three menus. @internal */
 export type ListMenuKind = "bullets" | "numbers" | "multilevel";
 
 type Marks = NumberingLevelJSON["run"];

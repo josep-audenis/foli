@@ -254,6 +254,25 @@ async function pageSetup() {
         !style.refused && /Untracked/.test(style.text) && /Normal.*Georgia/.test(styles.text),
         `edit_style with --untracked: ${style.text}`,
       );
+      // A list of its own look, tracked (51.6); then all of that list, which is not.
+      const read = await call("read", {});
+      const items = [...read.text.matchAll(/^\[(b\d+)\] [^\n]*: \S/gm)].slice(-2).map((m) => m[1]);
+      const list = await call("format_paragraph", {
+        handles: items,
+        format: { list: { number: "(a)" } },
+      });
+      const again = await call("format_paragraph", {
+        handles: items.slice(1),
+        format: { list: { number: "I)" } },
+      });
+      check(
+        !list.refused && !/Untracked/.test(list.text) && /\(b\)/.test(list.text),
+        `a list of (a): ${list.text}`,
+      );
+      check(
+        !again.refused && /Untracked.*list/.test(again.text) && /II\)/.test(again.text),
+        `the list made I): ${again.text}`,
+      );
       const saved = await call("save", {});
       check(saved.text === `Saved d1 as ${name}.agent.docx.`, `save said: ${saved.text}`);
       const { document: made } = await importDocx(
@@ -274,6 +293,10 @@ async function pageSetup() {
         `05: the document's track setting changed: ${made.settings?.trackRevisions}`,
       );
       check(made.properties?.title === "Letter", "05: the title read back");
+      check(
+        made.numbering.abstracts.some((l) => l.levels[0]?.format === "upperRoman"),
+        "05: the list read back",
+      );
       const normal = made.styles.find((s) => s.name === "Normal");
       check(JSON.stringify(normal).includes('"ascii":"Georgia"'), "05: the style read back");
       check(

@@ -62,7 +62,7 @@ place that says what is in progress; check it before starting work.
 | 48 Everyday fixes             | ✅ Done                  | —                | 48.1–48.8 merged (#473); a copy out of a mail program not made (48.3); not released yet                                                                                                                              |
 | 49 Word's places              | ✅ Done                  | —                | 49.1–49.10 merged (#475); open for a person: screen readers, Firefox's and Safari's clipboard prompts; not released yet                                                                                              |
 | 50 Styles made and changed    | ✅ Done                  | —                | 50.1–50.8 merged (#478); open for a person: visible Word's gallery and menus, screen readers; not released yet                                                                                                       |
-| 51 Lists as Word's            | In progress              | `phase-51/lists` | Planned 2026-12-26                                                                                                                                                                                                   |
+| 51 Lists as Word's            | In review                | `phase-51/lists` | 51.1–51.6 built, acceptance passes in three engines and hidden Word; open for a person: visible Word's menus, screen readers                                                                                         |
 | 52 Search, undo list, paste   | Ready                    | —                | Planned 2026-12-26                                                                                                                                                                                                   |
 | 53 Tables: the rest           | Ready                    | —                | Planned 2026-12-26                                                                                                                                                                                                   |
 | 54 Find and select            | Ready                    | —                | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -6946,6 +6946,18 @@ list whose number was just changed, and what only a visible Word shows (ADR-0027
 
 - A contract's clauses (1. / 1.1 / (a) / (i)) linked to headings are made from an empty document
   with the mouse alone, and Word numbers them the same.
+
+Checked on 2026-12-28:
+
+- With the mouse: `word-lists.spec.ts` "a contract's clauses on headings, made with the mouse alone",
+  in three engines, from an empty document: the text is typed, all else is pressed. Thirteen clauses,
+  four levels, on Heading 1 to 4.
+- Word 16 (hidden) gives those thirteen paragraphs of the file the same numbers, levels and headings.
+  Saved by Word and opened again here, the numbers, their places, the text's and its look are the same.
+- 404 paragraphs over levels, starts and restarts numbered by both: 7 differ, all ordinals or number
+  words, which Word writes in its own language.
+- Typing in the whole editor on 61 pages takes what it did; the menus open in 7 to 21 ms with a
+  hundred lists ([benchmarks](benchmarks.md#lists-changed-516)).
 
 ## Phase 52 — Faster to use: search, undo list, paste · M → next minor
 

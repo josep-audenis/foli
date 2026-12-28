@@ -52,7 +52,7 @@ const numbersIn = (sample: string): string[] => {
   return own ? [...(above.match(/[\p{L}\p{N}]+/gu) ?? []), own] : [];
 };
 
-/** What level `level` of a list is when its first number looks like `sample`, or null. */
+/** @internal What level `level` of a list is when its first number looks like `sample`, or null. */
 export function numberOf(
   sample: string,
   level = 0,
@@ -68,7 +68,7 @@ export function numberOf(
 
 const isText = (v: unknown): v is string => typeof v === "string";
 
-/** Why `list` and `numbering` cannot be applied as given, or null. */
+/** @internal Why `list` and `numbering` cannot be applied as given, or null. */
 export function wrongList({ list, numbering }: Record<string, unknown>): string | null {
   if (numbering !== undefined) {
     const start = Number.isInteger(numbering) && (numbering as number) >= 0;
@@ -156,7 +156,7 @@ function levelsOf(
 }
 
 /**
- * Runs what `format` says of the selection's list. Gives the refusal, or what it changed that
+ * @internal Runs what `format` says of the selection's list. Gives the refusal, or what it changed that
  * Word does not track (nothing: "").
  */
 export function listCommand(

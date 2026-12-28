@@ -154,6 +154,8 @@ one list). `read({ formatting: true })` starts a paragraph's line with its own p
 ```ts
 session.formatParagraphs("b2", { align: "center", spaceAfter: 12 });
 session.formatParagraphs(["b5", "b6", "b7"], { list: "numbered" }); // null: no numbering
+session.formatParagraphs(["b8", "b9"], { list: { number: "(a)" } }); // as the first one looks
+session.formatParagraphs("b9", { numbering: "restart" }); // or "continue", or the number
 session.formatParagraphs("b6", { indent: "more" }); // in a list: a level deeper
 session.formatParagraphs("b8", { indentLeft: 36, firstLine: -18, lineSpacing: { exactly: 14 } });
 session.formatParagraphs("b2", { keepWithNext: true, outlineLevel: 1, shading: "D9E2F3" });
