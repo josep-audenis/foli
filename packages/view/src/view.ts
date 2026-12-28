@@ -1431,10 +1431,10 @@ export class EditorView {
     // The open story has its own editor, which hears nothing of this.
     if (codesChanged || marksChanged) this.mount?.view.update(this.mount.view.editor.state);
     this.showSelectedNode();
-    // Redrawn blocks may have held the DOM selection. When nothing was drawn and nobody set the
-    // selection, a DOM that shows another one holds a move of the user's that `selectionchange`
-    // has not told of yet: it is left to be read, not undone.
-    // shortcut: a redraw in that moment (a peer's edit) still undoes the move; map the DOM's selection through the change if that shows.
+    // Redrawn blocks may have held the DOM selection. On a notice, or a transaction without steps
+    // that sets no selection, a DOM that shows another one holds a move of the user's that
+    // `selectionchange` has not told of yet: it is left to be read, not undone.
+    // shortcut: any step in that moment (a peer's edit, a comment's text) and `scheduleRelayout` still undo the move; map the DOM's selection through the change if that shows.
     if (redrawn || storiesChanged || state.selection !== previous.selection)
       this.writeSelection(redrawn);
     // shortcut: scrolls for every change while focused; once remote or plugin changes exist, scroll only for local input (a transaction flag).
@@ -3630,6 +3630,8 @@ export class EditorView {
         this.editor.dispatch(this.state.tr.setSelection(NodeSelection.create(this.state.doc, pos)));
     }
     if (focus && !this.destroyed) this.focus();
+    // The host may have the focus already (Shift+Tab out of the story), the caret gone with it.
+    else if (!this.destroyed) this.writeSelection(false);
     if (!this.destroyed) this.drawMatches();
     this.editor.storyChanged();
   }

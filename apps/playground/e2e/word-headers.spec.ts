@@ -545,6 +545,25 @@ test("from the read-only host, Escape leaves the story and nothing moves the bod
   expect(await bodyText(page)).toBe("Fxirst pageSecond page");
 });
 
+test("from the read-only host, a press on another header leaves the body's caret", async ({
+  page,
+}) => {
+  await load(page, twoPages());
+  await editor(page).click();
+  await page.keyboard.press(`${MOD}+Home`);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  const head = () => page.evaluate(() => window.foliEdit.editor.state.selection.head);
+  await expect.poll(head).toBe(4);
+  await openHeader(page);
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor(page)).toBeFocused();
+  const { x, y } = await headerPoint(page, 1);
+  await page.mouse.click(x, y);
+  await expect(page.locator(".foli-story-mount")).toHaveCount(0);
+  await page.keyboard.type("x");
+  expect(await bodyText(page)).toBe("Firxst pageSecond page");
+});
+
 test("a composition running when the story closes goes into it", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "CDP IME emulation is Chromium-only");
   await load(page, twoPages());

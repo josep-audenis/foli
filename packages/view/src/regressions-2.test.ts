@@ -266,6 +266,19 @@ describe("a story's view that fails to open (21.8)", () => {
   });
 });
 
+describe("a header closed while the host has the focus", () => {
+  it("leaves the body's caret where it was", () => {
+    const { host, editor, view } = mount(p(text("one")), p(text("two")), p(text("three")));
+    editor.select(13);
+    expect(view.openStory("header", 0, true)).toBe(true);
+    host.focus(); // Shift+Tab, out of the header
+    view.closeStory(false);
+    document.dispatchEvent(new Event("selectionchange"));
+    expect(editor.state.selection.head).toBe(13);
+    expect(document.getSelection()?.focusNode?.textContent).toBe("three");
+  });
+});
+
 describe("a drop-down's options (21.8)", () => {
   it("have ids no other view's list has", () => {
     const optionIds = () => {
