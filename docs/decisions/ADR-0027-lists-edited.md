@@ -17,6 +17,10 @@ dialogs show was not seen: see the end.
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Numbers of 404 paragraphs over levels and starts | As Foli's, but for 7 with ordinals or number words, which Word writes in its own language (here Spanish)           |
 | A level skipped on the way down                  | Counts as there: 1.1.1 first, then 1.2. Foli showed another number, and shows Word's since this phase              |
+| A list with starts of its own, at several levels | They count where the list is first used at a level that has one, and are all used up there                         |
+| 900 paragraphs of 150 lists made at random       | Every number as Foli's, skipped levels and several starts included                                                 |
+| Restart at an item whose list has other starts   | A new list with the restart alone: the starts of the levels under it are gone                                      |
+| A level linked to another style, or to none      | The style it had numbers nothing any more, in the body and in headers; its paragraphs keep the style               |
 | A paragraph put in a list                        | The style List Paragraph, when it was Normal                                                                       |
 | A heading list on a plain paragraph              | It becomes Heading 1; the other paragraphs stay as they are                                                        |
 | A new style from a list item                     | Takes the list, and its level names the style (`w:pStyle`)                                                         |
@@ -38,21 +42,38 @@ dialogs show was not seen: see the end.
    one list across a document, are changed as far as they follow one another.
 4. **A restart is a list of the same definition with a start of its own** (`w:startOverride`), for
    the paragraph and those after it in the list; at a level under others, up to the next paragraph
-   above it. Continue takes the paragraphs to the nearest list before that numbers the level alike.
-5. **A level and its style name each other, always.** Linking writes both the level's `w:pStyle` and
-   the style's numbering, and takes the style from the level that had it: a style is one level's.
-   Unlinking leaves the paragraphs numbered, as their own. A deleted style's level names none. A
-   new style made from a numbered item takes the list and the link; one from a bullet, the list only.
+   above it. The starts the old list had at other levels are not taken along, as in Word. Continue takes the paragraphs to the nearest list before that numbers the level alike.
+5. **A command writes a level's link on both sides**: the level's `w:pStyle` and the style's
+   numbering, and takes the style from the level that had it. The style a level no longer names
+   numbers nothing, wherever its paragraphs are, as in Word; a paragraph with numbering of its own
+   keeps it. The definition may be reached through a list style (`w:numStyleLink`): it is changed
+   there. Other styles that number their paragraphs in the list, though no level names them, stay as
+   they are: a file may have several on one level, and Word itself makes one so (a second style
+   made from an item of the same level). A deleted style's level names none. A new style made from a
+   numbered item takes the list and the link; one from a bullet, the list only. The menus give a list
+   of other levels without taking the headings' from the one before: they make another list. Two
+   people who link one style to two levels at the same moment leave both levels naming it: the
+   style's own numbering, which is one of the two, says where its paragraphs are, and the next change
+   of either level's link puts it right.
    **Modify Style has no Numbering part**: the multilevel dialog's "Link level to style" is the one
    place, so the two cannot be told different things.
 6. **Two people, one level.** Its number is one side's whole: format, text, font and what follows it,
    else a bullet would be one person's character in the other's font. Its position, start, restart
-   and style merge one by one. Two new lists made at once are two.
-7. **A dialog acts on the list it was opened on**, whatever others do meanwhile, and writes only what
-   was changed in it. When the selection is no longer in that list, it says so and does nothing.
+   and style merge one by one. Two new lists made at once are two. **That holds in one definition.**
+   A list that shares its definition with another gets one of its own when it is changed (3): two
+   people doing that at the same moment make two, the list keeps the later one's, and the other's
+   change is lost whole, whatever it was of. Any two lists made with the button share one. It is the
+   same for everyone, and the lost change is made again by hand; after the first change the list has
+   its own definition, and changes merge. Merging definitions made at once is not built.
+7. **A dialog acts on what it was opened on**, whatever others do meanwhile, and writes only what was
+   changed in it. One rule for the five: each keeps the list at opening, none included. When the
+   selection is in another one on OK (or, for a dialog about the paragraph itself, at another level
+   or kind), it says so and does nothing. It closes when the text being edited becomes another one,
+   a header opened or left.
 8. **The numbers can be selected** (a press on one): a state of the editor, not of the document. Text
-   formatting then goes to the level (`w:lvl`'s `w:rPr`). Someone else's change leaves them selected;
-   one's own edit or a move of the caret does not.
+   formatting then goes to the level (`w:lvl`'s `w:rPr`); a change of case is refused, as it would be
+   the text's. Someone else's change leaves them selected; one's own edit, a move of the caret or
+   Escape does not. It is announced to screen readers. A drag that starts on a number selects text.
 9. **What is tracked** is what Word tracks: the numbering of paragraphs. A definition, a style's
    numbering, and where a whole list starts are not, in Word either.
 10. **The agent** makes lists of any look, multilevel ones, restarts and continues them with
@@ -77,6 +98,8 @@ dialogs show was not seen: see the end.
 ## Consequences
 
 - In a document where headings are one list, a change at one heading is one of all headings.
+- Several paragraphs selected in several lists: a tile of a menu is for all of them, a dialog for the
+  list of the first.
 - A list changed under an editor of an earlier release is drawn there as the file says it: it knows
   every key, though not the menus.
 - Numbers set to the right or center of their place are now drawn so; before, all were drawn left.

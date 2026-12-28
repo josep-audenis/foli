@@ -121,6 +121,30 @@ describe("lists two people change at once", () => {
     }
   });
 
+  it("what does not merge (ADR-0027): a shared definition's two changes, one style on two levels", () => {
+    const { a, b, settle } = session();
+    // "Three" starts again: a list of the same definition.
+    goTo(a, "Three");
+    a.run(restartNumbering(1));
+    settle();
+    goTo(a, "One");
+    goTo(b, "One");
+    a.run(changeList([{ ...level(a), paragraph: { indent: { left: 1440 } } }]));
+    b.run(setListLook({ format: "upperRoman", text: "%1." }));
+    settle();
+    const late = { format: "upperRoman", paragraph: { indent: { left: 720 } } };
+    expect(level(a)).toMatchObject(late);
+    expect(level(b)).toMatchObject(late);
+    a.run(changeList([{ ...level(a), style: "Clause" }]));
+    b.run(changeList([{ ...level(b, 1), style: "Clause" }]));
+    settle();
+    expect([level(a).style, level(a, 1).style]).toEqual(["Clause", "Clause"]);
+    // The next change of the link puts it right.
+    a.run(changeList([{ ...level(a), style: "Clause", start: 2 }]));
+    settle();
+    expect([level(b).style, level(b, 1).style]).toEqual(["Clause", undefined]);
+  });
+
   it("two people's new lists at once are two, and each undoes its own", () => {
     const { a, b, settle } = session();
     goTo(a, "One");

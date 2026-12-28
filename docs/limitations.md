@@ -1206,7 +1206,22 @@ several lists Continue Numbering goes on from, and the words of its menus are Fo
   styles, that is every heading of the level.
 - Continue numbering looks for a list before that numbers the level alike (format and text); one that
   numbers otherwise is not joined.
-- The numbers selected by a press are not a text selection: copy and delete act on the caret.
+- The numbers selected by a press are not a text selection: copy and delete act on the caret. No key
+  selects them: a dialog's Font… formats them from the keyboard.
+- A dialog over paragraphs of several lists changes the first one's; a tile of a menu changes all.
+- The menus show at most 24 of the document's own looks, the first in it.
+- Define New Multilevel List shows a level linked to the default style as "(no style)", and takes a
+  number of a deeper level (`[1][9]` at level 1), which shows where that level starts.
+- Linking a level to another style, or to none, takes the number off all the paragraphs of the one it
+  had, in headers and notes too, as Word does.
+- Two styles made from two items of one level both show their numbers here. In Word they do until the
+  file is saved: a level names one style, and Word, opening its own file as Foli's, shows no number for
+  the other.
+- Two people changing one list at the same moment both have their change when it is of different
+  properties, but not when the list shares its definition with another, as any two made with the
+  button do until one is changed: the later change stays and the other is lost whole (ADR-0027,
+  decision 6). Two linking one style to two levels at once leave both levels naming it; its
+  paragraphs are at one of them.
 - In a shared session, a client of an earlier release reads all of this, but merges its own change of a
   level part by part: made at the same moment as another person's, the level can keep half of each,
   the same for everyone.

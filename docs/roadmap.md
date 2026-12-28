@@ -6955,7 +6955,8 @@ Checked on 2026-12-28:
 - Word 16 (hidden) gives those thirteen paragraphs of the file the same numbers, levels and headings.
   Saved by Word and opened again here, the numbers, their places, the text's and its look are the same.
 - 404 paragraphs over levels, starts and restarts numbered by both: 7 differ, all ordinals or number
-  words, which Word writes in its own language.
+  words, which Word writes in its own language. 900 more in 150 lists made at random, with several
+  starts and levels skipped: none differs.
 - Typing in the whole editor on 61 pages takes what it did; the menus open in 7 to 21 ms with a
   hundred lists ([benchmarks](benchmarks.md#lists-changed-516)).
 

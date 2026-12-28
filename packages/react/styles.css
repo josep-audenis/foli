@@ -288,6 +288,7 @@
 /* The list menus (Phase 51): each list as a tile drawn as it numbers. */
 .foli-list-menu {
   width: 296px;
+  max-width: calc(100vw - 16px);
   max-height: min(560px, 70vh);
   overflow-y: auto;
 }
