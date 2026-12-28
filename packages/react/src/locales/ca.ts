@@ -1424,7 +1424,10 @@ export const ca: CompleteLocale = {
     "Start a new list": "Inicia una llista nova",
     "Text indent": "Sagnat del text",
     "The number goes where [{level}] stands.": "El número va on hi ha [{level}].",
-    "The selection is no longer in that list.": "La selecció ja no és en aquesta llista.",
+    "The list has changed since. Close this and open it again.":
+      "La llista ha canviat mentrestant. Tanca això i torna-ho a obrir.",
+    "Tab character": "Tabulador",
+    "Space character": "Espai",
   },
 };
 

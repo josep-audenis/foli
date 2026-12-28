@@ -277,6 +277,16 @@ export function listAt(state: EditorState): ListAt | null {
 
 const levelIn = (list: { levels: readonly NumberingLevelJSON[] }, level: number) =>
   list.levels.find((l) => l.level === level);
+/**
+ * What the selected paragraphs are in: each list and level once, and null when one is in none.
+ * @internal
+ */
+export function selectedLists(state: EditorState): ({ id: number; level: number } | null)[] {
+  const resolver = wordContext(state)?.resolver;
+  const found = paragraphsIn(state).map(({ node }) => resolver?.numbering(node.attrs) ?? null);
+  return [...new Map(found.map((at) => [at && `${at.id}/${at.level}`, at])).values()];
+}
+
 /** The deepest level of a list down to `level`: some files define fewer than nine. */
 const nearest = (levels: readonly NumberingLevelJSON[], level: number): number =>
   levels.reduce((best, l) => (l.level <= level && l.level > best ? l.level : best), 0);

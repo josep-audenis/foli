@@ -40,7 +40,7 @@ export {
 } from "./state/index.js";
 // A cell around a position (36.5: the Border Painter finds the cell it paints).
 // What two lists have the same (Phase 51), for the list menus' tiles.
-export { lookOf, sameLevels, sameLook } from "./state/numbering.js";
+export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
 // the text at a place, which pasted tables and pictures fit in (48.1).
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";

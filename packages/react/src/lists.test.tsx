@@ -2,14 +2,17 @@
 import {
   changeList,
   createEditor,
+  documentLists,
   type Editor,
   type FoliDocument,
   listAt,
   MULTILEVEL_LIBRARY,
   type NodeJSON,
   NUMBER_LIBRARY,
+  type NumberingLevelJSON,
   openDialog,
   removeList,
+  restartNumbering,
   setListLook,
   setMultilevelList,
 } from "@folijs/core";
@@ -70,7 +73,81 @@ const entry = (name: string) =>
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 
+const CHANGED = "The list has changed since. Close this and open it again.";
+const plain = NUMBER_LIBRARY[0] as (typeof NUMBER_LIBRARY)[number];
+
 describe("the list menus (51.1, 51.4)", () => {
+  it("checks what all of the selection is, and None where nothing is in a list", () => {
+    const editor = editorOf("a", "b", "c", "d");
+    select(editor, 1, 2);
+    run(editor, setListLook(plain));
+    ribbon(editor);
+    const checked = () => {
+      open("Numbered list");
+      const names = screen
+        .queryAllByRole("menuitemradio", { checked: true })
+        .map((el) => el.getAttribute("aria-label"));
+      const none = tile("None").getAttribute("aria-disabled");
+      fireEvent.keyDown(tile("None"), { key: "Escape" });
+      return [names, none];
+    };
+    select(editor, 1, 2);
+    expect(checked()).toEqual([["1. 2. 3.", "1. 2. 3.", "Level 1: 1."], null]);
+    select(editor, 3);
+    expect(checked()).toEqual([["None"], "true"]);
+    // Plain text first, then items: neither all of it.
+    select(editor, 0, 2);
+    expect(checked()).toEqual([[], null]);
+    open("Numbered list");
+    pick("None");
+    expect(numbers(editor)).toEqual(["", "", "", ""]);
+  });
+
+  it("moves over the tiles as they stand, also from right to left", () => {
+    const editor = editorOf("a");
+    const { container } = ribbon(editor);
+    const names = () => document.activeElement?.getAttribute("aria-label");
+    open("Numbered list");
+    fireEvent.keyDown(tile("None"), { key: "ArrowRight" });
+    expect(names()).toBe("1. 2. 3.");
+    fireEvent.keyDown(tile("1. 2. 3."), { key: "Escape" });
+    container.dir = "rtl";
+    open("Numbered list");
+    fireEvent.keyDown(tile("None"), { key: "ArrowLeft" });
+    expect(names()).toBe("1. 2. 3.");
+    fireEvent.keyDown(tile("1. 2. 3."), { key: "ArrowRight" });
+    expect(names()).toBe("None");
+  });
+
+  it("shows the first of very many lists, soon", () => {
+    const count = 400;
+    const document = word(
+      ...Array.from({ length: count }, (_, i) => ({
+        ...p(`${i}`),
+        attrs: { numbering: { id: i + 1, level: 0 } },
+      })),
+    );
+    document.numbering = {
+      abstracts: Array.from({ length: count }, (_, id) => ({
+        id,
+        levels: Array.from({ length: 9 }, (_, level) => ({
+          ...{ level, start: 1, format: "decimal" },
+          text: level ? `${id}-%1.%${level + 1}` : "%1.",
+        })),
+      })),
+      instances: Array.from({ length: count }, (_, i) => ({ id: i + 1, abstract: i })),
+    };
+    const editor = createEditor({ document });
+    const start = performance.now();
+    expect(documentLists(editor.state).multilevel).toHaveLength(count);
+    // Compared in pairs, 80,000 of them, this took over a second.
+    expect(performance.now() - start).toBeLessThan(700);
+    ribbon(editor);
+    open("Multilevel list");
+    const group = screen.getByRole("group", { name: "Lists in this document" });
+    expect(within(group).getAllByRole("menuitemradio")).toHaveLength(24);
+  });
+
   it("puts paragraphs in a list of the library, changes the whole list, and takes them out", () => {
     const editor = editorOf("one", "two", "three");
     ribbon(editor);
@@ -243,8 +320,184 @@ describe("the list dialogs (51.2 to 51.4)", () => {
     type("Format of the number", "[1])");
     run(editor, removeList);
     press("OK");
-    expect(screen.getByRole("alert").textContent).toBe("The selection is no longer in that list.");
     expect(numbers(editor)).toEqual([""]);
+    expect(screen.getByRole("alert").textContent).toBe(CHANGED);
+  });
+
+  /** The five dialogs, each with a change made in it. */
+  const DIALOGS = [
+    ["bullet", () => fireEvent.click(field("★"))],
+    ["numberFormat", () => type("Number format", "Q[1])")],
+    ["multilevelList", () => type("Format of the number", "Q[1])")],
+    ["listIndents", () => type("Text indent", '2"')],
+    ["numberingValue", () => type("Set value to", "9")],
+  ] as const;
+  const inList = (editor: Editor) => {
+    select(editor, 0, 2);
+    run(editor, setListLook(plain));
+  };
+  it.each(DIALOGS)("%s does nothing to a list its paragraph is no longer in", (name, change) => {
+    for (const [leave, id] of [
+      [removeList, undefined],
+      // Another list, of the same look: from its own start.
+      [restartNumbering(5), 2],
+    ] as const) {
+      const editor = editorOf("a", "b", "mine");
+      inList(editor);
+      select(editor, 2);
+      const shown = ribbon(editor);
+      run(editor, openDialog(name));
+      change();
+      run(editor, leave);
+      expect(listAt(editor.state)?.id).toBe(id);
+      const before = editor.getDocument();
+      press("OK");
+      expect(editor.getDocument()).toEqual(before);
+      expect(screen.getByRole("alert").textContent).toBe(CHANGED);
+      shown.unmount();
+    }
+  });
+  it.each(DIALOGS.slice(0, 3))(
+    "%s does nothing to a list its paragraph joined since",
+    (name, change) => {
+      const editor = editorOf("a", "b", "mine");
+      inList(editor);
+      select(editor, 2);
+      run(editor, removeList);
+      ribbon(editor);
+      run(editor, openDialog(name));
+      change();
+      act(() => void editor.commands.undo());
+      expect(numbers(editor)).toEqual(["1.", "2.", "3."]);
+      press("OK");
+      expect(numbers(editor)).toEqual(["1.", "2.", "3."]);
+      expect(screen.getByRole("alert").textContent).toBe(CHANGED);
+    },
+  );
+  it("a bullet for a numbered item is not one for all, once someone made them bullets", () => {
+    const editor = editorOf("a", "b", "mine");
+    inList(editor);
+    select(editor, 2);
+    ribbon(editor);
+    run(editor, openDialog("bullet"));
+    fireEvent.click(field("★"));
+    const first = listAt(editor.state)?.levels[0] as NumberingLevelJSON;
+    run(editor, changeList([{ ...first, format: "bullet", text: "–" }]));
+    press("OK");
+    expect(numbers(editor)).toEqual(["–", "–", "–"]);
+    expect(screen.getByRole("alert").textContent).toBe(CHANGED);
+  });
+  it.each(DIALOGS)("%s closes when another editor takes the place of its own", (name) => {
+    const [editor, other] = [editorOf("a", "b", "c"), editorOf("a", "b", "c")];
+    inList(editor);
+    inList(other);
+    const shown = ribbon(editor);
+    run(editor, openDialog(name));
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    shown.rerender(<FoliToolbar editor={other} tabs={wordRibbonTabs} label="Tools" units="in" />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("Set Numbering Value writes nothing when nothing was changed in it", () => {
+    const editor = editorOf("a", "b", "c");
+    inList(editor);
+    select(editor, 2);
+    run(editor, restartNumbering(5));
+    ribbon(editor);
+    run(editor, openDialog("numberingValue"));
+    // Someone puts an item before it, in its list.
+    act(() => {
+      const { state } = editor;
+      let at = 0;
+      state.doc.forEach((node, pos) => {
+        if (node.textContent === "c") at = pos;
+      });
+      const node = state.doc.resolve(at).nodeAfter;
+      if (node) editor.dispatch(state.tr.insert(at, node));
+    });
+    expect(numbers(editor)).toEqual(["1.", "2.", "5.", "6."]);
+    press("OK");
+    expect(numbers(editor)).toEqual(["1.", "2.", "5.", "6."]);
+  });
+
+  it("asks nothing of what a file has and nobody changed", () => {
+    const levels = Array.from({ length: 9 }, (_, level) => ({
+      ...{ level, start: 1, format: "decimal", text: level === 3 ? "" : `%${level + 1}.` },
+    }));
+    const file = (format: string, text: string): Editor =>
+      createEditor({
+        document: {
+          ...word({ ...p("one"), attrs: { numbering: { id: 1, level: 0 } } }),
+          numbering: {
+            abstracts: [
+              { id: 0, levels: [{ ...levels[0], level: 0, format, text }, ...levels.slice(1)] },
+            ],
+            instances: [{ id: 1, abstract: 0 }],
+          },
+        },
+      });
+    const right = (editor: Editor) => {
+      fireEvent.change(field("Alignment"), { target: { value: "right" } });
+      press("OK");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(listAt(editor.state)?.levels[0]?.justification).toBe("right");
+      cleanup();
+    };
+    for (const [format, text, dialog] of [
+      ["decimal", "%1.", "multilevelList"],
+      ["decimal", "Annex", "numberFormat"],
+      ["bullet", "->", "bullet"],
+      ["bullet", "", "bullet"],
+    ] as const) {
+      const editor = file(format, text);
+      ribbon(editor);
+      run(editor, openDialog(dialog));
+      right(editor);
+      expect(listAt(editor.state)?.levels[0]?.text).toBe(text);
+    }
+    // One character with its variation selector is one.
+    const editor = file("bullet", "•");
+    ribbon(editor);
+    run(editor, openDialog("bullet"));
+    type("Other character", "✔\ufe0f");
+    press("OK");
+    expect(numbers(editor)).toEqual(["✔\ufe0f"]);
+  });
+
+  it("a level without a number says so, and gets one with a number style", () => {
+    const editor = editorOf("one");
+    run(editor, setListLook(plain));
+    const first = listAt(editor.state)?.levels[0] as NumberingLevelJSON;
+    run(editor, changeList([{ ...first, format: "none", text: "" }]));
+    ribbon(editor);
+    run(editor, openDialog("numberFormat"));
+    expect(field("Number style").value).toBe("none");
+    expect(field("Number format").disabled).toBe(true);
+    fireEvent.change(field("Number style"), { target: { value: "upperLetter" } });
+    expect(field("Number format").value).toBe("[1].");
+    press("OK");
+    expect(numbers(editor)).toEqual(["A."]);
+  });
+
+  it("gives the focus back to Font… when that dialog closes", async () => {
+    for (const name of ["bullet", "numberFormat", "multilevelList"] as const) {
+      const editor = editorOf("one");
+      ribbon(editor);
+      run(editor, openDialog(name));
+      press("Font…");
+      press("Close");
+      await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
+      expect(document.activeElement?.textContent).toBe("Font…");
+      cleanup();
+    }
+  });
+
+  it("leaves out what no file can hold from what is typed", () => {
+    const editor = editorOf("one");
+    ribbon(editor);
+    run(editor, openDialog("numberFormat"));
+    type("Number format", "\u0001[1])\ud800");
+    press("OK");
+    expect(numbers(editor)).toEqual(["1)"]);
   });
 
   it("defines a multilevel list: a level's parts, style, start and restart", () => {

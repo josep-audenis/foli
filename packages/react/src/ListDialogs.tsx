@@ -1,8 +1,10 @@
 /**
  * The dialogs of Word's lists (Phase 51): Define New Bullet, Define New Number Format, Define New
- * Multilevel List, Adjust List Indents and Set Numbering Value. Each keeps the list it opened on
- * and what its levels were: OK writes only what was changed here, so what someone else changed
- * meanwhile stays, and says so when the selection has left that list.
+ * Multilevel List, Adjust List Indents and Set Numbering Value. One rule for all five: a dialog
+ * keeps the list it opened on, or that it opened on none (`useOpened`), and what it showed. OK
+ * writes only what was changed here, so what someone else changed meanwhile stays; when another
+ * list is there by then, or one where there was none, it says so and writes nothing. The toolbar
+ * closes it when another editor (a header's) takes the place of the one it opened in.
  */
 import {
   BULLET_LIBRARY,
@@ -20,7 +22,7 @@ import {
   setListLook,
   setMultilevelList,
 } from "@folijs/core";
-import { draftLook, formatNumber, sameLevels, styleDraft } from "@folijs/core/internal";
+import { draftLook, formatNumber, sameLevels, styleDraft, UNWRITABLE } from "@folijs/core/internal";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { numberCss, numberText, symbolFont } from "./ListMenu.js";
 import { type ToolbarMessage, useT } from "./messages.js";
@@ -42,16 +44,19 @@ interface DialogProps {
 type Problem = "gone" | "number" | "character" | "value" | "place";
 /** What is wrong, in the reader's words. */
 const PROBLEMS = new Map<Problem, ToolbarMessage>([
-  ["gone", "The selection is no longer in that list."],
+  ["gone", "The list has changed since. Close this and open it again."],
   ["number", "Keep the level in brackets, such as [1]: its number goes there."],
   ["character", "Enter one character for the bullet."],
   ["value", "Enter a whole number from 0 to 32767."],
   ["place", "Enter a valid measurement and starting number."],
 ]);
 
+/** What no file can hold, which a paste may bring: left out of what is typed. */
+const UNWRITABLE_ALL = new RegExp(UNWRITABLE, "g");
 /** A level's text as the dialogs show it: `[1]` where the first level's number goes. */
 const shownText = (text = "") => text.replace(/%([1-9])/g, "[$1]");
-const writtenText = (text: string) => text.replace(/\[([1-9])\]/g, "%$1");
+const writtenText = (text: string) =>
+  text.replace(UNWRITABLE_ALL, "").replace(/\[([1-9])\]/g, "%$1");
 
 const FORMATS = [
   "decimal",
@@ -71,11 +76,33 @@ const withChange = (level: NumberingLevelJSON, to: Change) =>
 const levelOf = (levels: readonly NumberingLevelJSON[], level: number) =>
   levels.find((l) => l.level === level);
 
+/** What a dialog opened on, and whether that is no longer there. */
+interface Opened {
+  at: ListAt | null;
+  /** `placed`: it is about the paragraph itself (put in a list, or its number), not a level. */
+  gone: (placed: boolean) => boolean;
+}
+function useOpened(editor: Editor): Opened {
+  const [at] = useState(() => listAt(editor.state));
+  const kind = (list: ListAt | null) => list && levelOf(list.levels, list.level)?.format;
+  return {
+    at,
+    gone: (placed) => {
+      const now = listAt(editor.state);
+      if (now?.id !== at?.id) return true;
+      return placed && (now?.level !== at?.level || kind(now) !== kind(at));
+    },
+  };
+}
+
 /** The dialog's frame: its form, OK and Cancel, what is wrong; Escape cancels. */
 function ListDialog({
   label,
   name,
+  opened,
+  placed = false,
   problem,
+  onProblem,
   hidden,
   onSubmit,
   onClose,
@@ -83,8 +110,12 @@ function ListDialog({
 }: {
   label: string;
   name: string;
+  opened: Opened;
+  placed?: boolean;
   problem: Problem | null;
+  onProblem: (problem: Problem) => void;
   hidden?: boolean;
+  /** OK, with what it opened on still there. */
   onSubmit: () => void;
   onClose: (applied: boolean) => void;
   children: ReactNode;
@@ -111,7 +142,8 @@ function ListDialog({
         noValidate
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          onSubmit();
+          if (opened.gone(placed)) onProblem("gone");
+          else onSubmit();
         }}
       >
         {children}
@@ -129,6 +161,17 @@ function ListDialog({
       </form>
     </div>
   );
+}
+
+/** Whether the Font dialog is open over this one; the focus goes back to its button after. */
+function useFont() {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => button.current?.focus());
+  };
+  return { open, show: () => setOpen(true), button, close };
 }
 
 /** The Font dialog for a number's own formatting, on a small editor of its own. */
@@ -209,7 +252,7 @@ function FormatField({
           </option>
         ))}
         {more && <option value="bullet">{t("Bullet")}</option>}
-        {more && <option value="none">{t("None")}</option>}
+        {(more || value === "none") && <option value="none">{t("None")}</option>}
       </select>
     </Field>
   );
@@ -237,44 +280,51 @@ function reformatted(level: NumberingLevelJSON, format: string): NumberingLevelJ
   });
 }
 
-/** Whether the number of `level` is in its own text (a bullet and none have none). */
-const saysNumber = ({ level, format, text }: NumberingLevelJSON) =>
-  format === "bullet" || format === "none" || text?.includes(`%${level + 1}`) === true;
+/**
+ * Whether the number of `level` is in its own text (a bullet and none have none), or was not in
+ * `was`'s either: a file's level is not wrong for what nobody changed here.
+ */
+const saysNumber = ({ level, format, text }: NumberingLevelJSON, was: NumberingLevelJSON) =>
+  format === "bullet" ||
+  format === "none" ||
+  text?.includes(`%${level + 1}`) === true ||
+  (format === was.format && text === was.text);
 
 /** The level a bullet's or number's dialog opens on: the selection's, else a new list's first. */
 function useLevel(editor: Editor, bullet: boolean) {
-  return useState(() => {
-    const at = listAt(editor.state);
+  const opened = useOpened(editor);
+  const { at } = opened;
+  const [level] = useState((): { own: boolean; was: NumberingLevelJSON } => {
     const now = at && levelOf(at.levels, at.level);
-    const same = !!now && (now.format === "bullet") === bullet;
-    const fresh: NumberingLevelJSON = bullet
+    if (now && (now.format === "bullet") === bullet) return { own: true, was: now };
+    const was: NumberingLevelJSON = bullet
       ? { level: 0, ...(BULLET_LIBRARY[0] as { format: string; text: string }) }
       : { level: 0, start: 1, format: "decimal", text: "%1." };
-    return { at: same ? at : null, level: same ? now : fresh };
-  })[0];
+    return { own: false, was };
+  });
+  return { opened, ...level };
 }
 
-/** Gives the list (or, out of one of its kind, the selection) the level; null when it went. */
+/** Gives the list (or, out of one of its kind, the selection) the level. Whether it applied. */
 function applyLevel(
   editor: Editor,
-  { at, level: was }: { at: ListAt | null; level: NumberingLevelJSON },
+  { opened: { at }, own, was }: ReturnType<typeof useLevel>,
   level: NumberingLevelJSON,
-): boolean | null {
-  const { format = "decimal", text = "", run, justification } = level;
-  if (!at)
+): boolean {
+  if (at && own)
     return (
-      editor.run(
-        setListLook({
-          format,
-          text,
-          ...(run?.length ? { run } : {}),
-          ...(justification ? { justification } : {}),
-        }),
-      ) || null
+      !sameLevels([level], [was]) &&
+      editor.run(changeList([level], { list: at.id, from: at.levels }))
     );
-  if (listAt(editor.state)?.id !== at.id) return null;
-  if (sameLevels([level], [was])) return false;
-  return editor.run(changeList([level], { list: at.id, from: at.levels }));
+  const { format = "decimal", text = "", run, justification } = level;
+  return editor.run(
+    setListLook({
+      format,
+      text,
+      ...(run?.length ? { run } : {}),
+      ...(justification ? { justification } : {}),
+    }),
+  );
 }
 
 /** More characters for a bullet than the library's. */
@@ -284,9 +334,9 @@ const BULLETS = ["◦", "‣", "–", "—", "■", "□", "●", "○", "◇", 
 export function BulletDialog({ editor, lists, onClose }: DialogProps & { lists: Lists }) {
   const t = useT();
   const id = useId();
-  const opened = useLevel(editor, true);
-  const [level, setLevel] = useState(opened.level);
-  const [font, setFont] = useState(false);
+  const on = useLevel(editor, true);
+  const [level, setLevel] = useState(on.was);
+  const font = useFont();
   const [problem, setProblem] = useState<Problem | null>(null);
   const change = (to: Change) => {
     setLevel(withChange(level, to));
@@ -303,18 +353,21 @@ export function BulletDialog({ editor, lists, onClose }: DialogProps & { lists: 
     ...BULLETS.map((text) => ({ text, run: plain, shown: text })),
   ];
   const apply = () => {
-    if ([...shown.trim()].length !== 1) return setProblem("character");
-    const done = applyLevel(editor, opened, level);
-    if (done === null) return setProblem("gone");
-    onClose(done);
+    // One as a reader counts: a variation selector is part of the character before it.
+    const typed = shown.trim().replace(/[\ufe00-\ufe0f]/g, "");
+    if (level.text !== on.was.text && [...typed].length !== 1) return setProblem("character");
+    onClose(applyLevel(editor, on, level));
   };
   return (
     <>
       <ListDialog
         name="bullet"
         label={t("Define New Bullet")}
+        opened={on.opened}
+        placed={!on.own}
+        onProblem={setProblem}
         problem={problem}
-        hidden={font}
+        hidden={font.open}
         onSubmit={apply}
         onClose={onClose}
       >
@@ -340,26 +393,28 @@ export function BulletDialog({ editor, lists, onClose }: DialogProps & { lists: 
               size={3}
               value={shown}
               aria-invalid={problem !== null || undefined}
-              onChange={(event) => change({ text: event.target.value, run: plain() })}
+              onChange={(event) =>
+                change({ text: event.target.value.replace(UNWRITABLE_ALL, ""), run: plain() })
+              }
             />
           </Field>
           <AlignmentField
             value={level.justification}
             onChange={(justification) => change({ justification })}
           />
-          <button type="button" onClick={() => setFont(true)}>
+          <button type="button" ref={font.button} onClick={font.show}>
             {t("Font…")}
           </button>
         </div>
         <Preview levels={[level]} level={level.level} />
       </ListDialog>
-      {font && (
+      {font.open && (
         <NumberFont
           editor={editor}
           run={level.run}
           lists={lists}
           onClose={(run) => {
-            setFont(false);
+            font.close();
             change({ run });
           }}
         />
@@ -389,43 +444,51 @@ function Preview({ levels, level }: { levels: readonly NumberingLevelJSON[]; lev
 export function NumberFormatDialog({ editor, lists, onClose }: DialogProps & { lists: Lists }) {
   const t = useT();
   const id = useId();
-  const opened = useLevel(editor, false);
-  const [level, setLevel] = useState(opened.level);
-  const [text, setText] = useState(() => shownText(opened.level.text));
-  const [font, setFont] = useState(false);
+  const on = useLevel(editor, false);
+  const [level, setLevel] = useState(on.was);
+  const [text, setText] = useState(() => shownText(on.was.text));
+  const font = useFont();
   const [problem, setProblem] = useState<Problem | null>(null);
-  const next = { ...level, text: writtenText(text) };
+  // As it was, unless typed over: a file's text may have brackets of its own.
+  const next = text === shownText(level.text) ? level : { ...level, text: writtenText(text) };
   const change = (to: Change) => {
     setLevel(withChange(level, to));
     setProblem(null);
   };
   const apply = () => {
-    if (!saysNumber(next)) return setProblem("number");
-    const done = applyLevel(editor, opened, next);
-    if (done === null) return setProblem("gone");
-    onClose(done);
+    if (!saysNumber(next, on.was)) return setProblem("number");
+    onClose(applyLevel(editor, on, next));
   };
-  const others = (opened.at?.levels ?? []).filter((l) => l.level !== level.level);
+  const others = (on.opened.at?.levels ?? []).filter((l) => l.level !== level.level);
   return (
     <>
       <ListDialog
         name="number-format"
         label={t("Define New Number Format")}
+        opened={on.opened}
+        placed={!on.own}
+        onProblem={setProblem}
         problem={problem}
-        hidden={font}
+        hidden={font.open}
         onSubmit={apply}
         onClose={onClose}
       >
         <div className="foli-dialog-panel">
           <FormatField
             value={level.format ?? "decimal"}
-            onChange={(format) => change({ format })}
+            onChange={(format) => {
+              const to = reformatted(next, format);
+              setLevel(to);
+              setText(shownText(to.text));
+              setProblem(null);
+            }}
           />
           <Field id={`${id}-text`} label={t("Number format")}>
             <input
               id={`${id}-text`}
               type="text"
               value={text}
+              disabled={level.format === "none"}
               aria-invalid={problem === "number" || undefined}
               aria-describedby={`${id}-hint`}
               onChange={(event) => {
@@ -438,7 +501,7 @@ export function NumberFormatDialog({ editor, lists, onClose }: DialogProps & { l
             value={level.justification}
             onChange={(justification) => change({ justification })}
           />
-          <button type="button" onClick={() => setFont(true)}>
+          <button type="button" ref={font.button} onClick={font.show}>
             {t("Font…")}
           </button>
         </div>
@@ -447,13 +510,13 @@ export function NumberFormatDialog({ editor, lists, onClose }: DialogProps & { l
         </p>
         <Preview levels={[...others, next]} level={level.level} />
       </ListDialog>
-      {font && (
+      {font.open && (
         <NumberFont
           editor={editor}
           run={level.run}
           lists={lists}
           onClose={(run) => {
-            setFont(false);
+            font.close();
             change({ run });
           }}
         />
@@ -466,26 +529,29 @@ export function NumberFormatDialog({ editor, lists, onClose }: DialogProps & { l
 export function NumberingValueDialog({ editor, onClose }: DialogProps) {
   const t = useT();
   const id = useId();
-  const [opened] = useState(() => listValueAt(editor.state));
+  const opened = useOpened(editor);
+  const [was] = useState(() => listValueAt(editor.state));
   const [goesOn] = useState(() => continueNumbering(editor.state));
   const [how, setHow] = useState<"new" | "continue">("new");
-  const [value, setValue] = useState(String(opened?.value ?? 1));
+  const [value, setValue] = useState(String(was?.value ?? 1));
   const [problem, setProblem] = useState<Problem | null>(null);
   const number = /^\d+$/.test(value.trim()) ? Number(value) : null;
   const apply = () => {
-    const now = listValueAt(editor.state);
-    if (!now) return setProblem("gone");
     if (how === "continue") {
       // Someone may have joined them already: then nothing is left to do.
       return onClose(editor.run(continueNumbering));
     }
     if (number === null || number > 32767) return setProblem("value");
-    onClose(number !== now.value && editor.run(restartNumbering(number)));
+    // The number it showed is no restart: others may have added items before it since.
+    onClose(number !== was?.value && editor.run(restartNumbering(number)));
   };
   return (
     <ListDialog
       name="numbering-value"
       label={t("Set Numbering Value")}
+      opened={opened}
+      placed
+      onProblem={setProblem}
       problem={problem}
       onSubmit={apply}
       onClose={onClose}
@@ -528,9 +594,7 @@ export function NumberingValueDialog({ editor, onClose }: DialogProps) {
             }}
           />
         </Field>
-        {how === "new" && number !== null && (
-          <output>{formatNumber(number, opened?.format)}</output>
-        )}
+        {how === "new" && number !== null && <output>{formatNumber(number, was?.format)}</output>}
       </fieldset>
     </ListDialog>
   );
@@ -566,6 +630,8 @@ const typedOf = (level: NumberingLevelJSON, unit: LengthUnit): Typed => ({
   text: formatLength(placesOf(level).text, unit),
   start: String(level.start ?? 0),
 });
+const sameTyped = (a: Typed, b: Typed) =>
+  a.number === b.number && a.text === b.text && a.start === b.start;
 /** `level` with what was typed; a box as it was keeps its exact value. Null: one is no number. */
 function read(level: NumberingLevelJSON, typed: Typed, unit: LengthUnit) {
   const was = typedOf(level, unit);
@@ -620,8 +686,8 @@ function PlaceFields({
           value={level.suffix ?? "tab"}
           onChange={(event) => onSuffix(event.target.value as "tab" | "space" | "nothing")}
         >
-          <option value="tab">{t("Tab")}</option>
-          <option value="space">{t("Space")}</option>
+          <option value="tab">{t("Tab character")}</option>
+          <option value="space">{t("Space character")}</option>
           <option value="nothing">{t("Nothing")}</option>
         </select>
       </Field>
@@ -632,7 +698,8 @@ function PlaceFields({
 /** Word's Adjust List Indents, for the selection's level. @internal */
 export function ListIndentsDialog({ editor, unit, onClose }: DialogProps & { unit: LengthUnit }) {
   const t = useT();
-  const [at] = useState(() => listAt(editor.state));
+  const opened = useOpened(editor);
+  const { at } = opened;
   const was = at && levelOf(at.levels, at.level);
   const [suffix, setSuffix] = useState(was?.suffix);
   const [typed, setTyped] = useState(() => was && typedOf(was, unit));
@@ -642,13 +709,14 @@ export function ListIndentsDialog({ editor, unit, onClose }: DialogProps & { uni
   const apply = () => {
     const next = read(level, typed, unit);
     if (!next) return setProblem("place");
-    if (listAt(editor.state)?.id !== at.id) return setProblem("gone");
     onClose(editor.run(changeList([next], { list: at.id, from: at.levels })));
   };
   return (
     <ListDialog
       name="list-indents"
       label={t("Adjust List Indents")}
+      opened={opened}
+      onProblem={setProblem}
       problem={problem}
       onSubmit={apply}
       onClose={onClose}
@@ -681,8 +749,9 @@ export function MultilevelListDialog({
 }: DialogProps & { unit: LengthUnit; lists: Lists }) {
   const t = useT();
   const id = useId();
-  const [at] = useState(() => listAt(editor.state));
-  const [opened] = useState(() =>
+  const opened = useOpened(editor);
+  const { at } = opened;
+  const [shown] = useState(() =>
     Array.from(
       { length: 9 },
       (_, i) =>
@@ -690,10 +759,10 @@ export function MultilevelListDialog({
           levelOf(MULTILEVEL_LIBRARY[0] ?? [], i)) as NumberingLevelJSON,
     ),
   );
-  const [levels, setLevels] = useState(opened);
-  const [typed, setTyped] = useState(() => opened.map((l) => typedOf(l, unit)));
+  const [levels, setLevels] = useState(shown);
+  const [typed, setTyped] = useState(() => shown.map((l) => typedOf(l, unit)));
   const [index, setIndex] = useState(at?.level ?? 0);
-  const [font, setFont] = useState(false);
+  const font = useFont();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [styles] = useState(() =>
     documentStyles(editor.state).filter(
@@ -739,19 +808,22 @@ export function MultilevelListDialog({
   };
   const apply = () => {
     const next: NumberingLevelJSON[] = [];
+    const changed: NumberingLevelJSON[] = [];
     for (const l of levels) {
-      const done = read(l, typed[l.level] as Typed, unit);
-      if (!done || !saysNumber(l)) {
+      const was = shown[l.level] as NumberingLevelJSON;
+      const to = typed[l.level] as Typed;
+      const same = l === was && sameTyped(to, typedOf(was, unit));
+      const done = same ? l : read(l, to, unit);
+      if (!done || !saysNumber(l, was)) {
         setIndex(l.level);
         return setProblem(done ? "number" : "place");
       }
       next.push(done);
+      if (!sameLevels([done], [was])) changed.push(done);
     }
     let command: Command = setMultilevelList(next);
     if (at) {
-      if (listAt(editor.state)?.id !== at.id) return setProblem("gone");
       // A level the list lacks is written only when set here.
-      const changed = next.filter((l, i) => !sameLevels([l], [opened[i] as NumberingLevelJSON]));
       if (!changed.length) return onClose(false);
       command = changeList(changed, { list: at.id, from: at.levels });
     }
@@ -763,8 +835,10 @@ export function MultilevelListDialog({
       <ListDialog
         name="multilevel-list"
         label={t("Define New Multilevel List")}
+        opened={opened}
+        onProblem={setProblem}
         problem={problem}
-        hidden={font}
+        hidden={font.open}
         onSubmit={apply}
         onClose={onClose}
       >
@@ -822,7 +896,7 @@ export function MultilevelListDialog({
               }
             />
           </Field>
-          <button type="button" onClick={() => setFont(true)}>
+          <button type="button" ref={font.button} onClick={font.show}>
             {t("Font…")}
           </button>
           <p id={`${id}-hint`} className="foli-dialog-note">
@@ -915,13 +989,13 @@ export function MultilevelListDialog({
           <label htmlFor={`${id}-legal`}>{t("Legal style numbering (1.1 for I.1)")}</label>
         </div>
       </ListDialog>
-      {font && (
+      {font.open && (
         <NumberFont
           editor={editor}
           run={level.run}
           lists={lists}
           onClose={(run) => {
-            setFont(false);
+            font.close();
             change({ run });
           }}
         />

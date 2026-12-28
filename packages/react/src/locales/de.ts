@@ -1418,8 +1418,10 @@ export const de: CompleteLocale = {
     "Start a new list": "Neue Liste beginnen",
     "Text indent": "Texteinzug",
     "The number goes where [{level}] stands.": "Die Nummer steht dort, wo [{level}] steht.",
-    "The selection is no longer in that list.":
-      "Die Auswahl befindet sich nicht mehr in dieser Liste.",
+    "The list has changed since. Close this and open it again.":
+      "Die Liste wurde inzwischen geändert. Schließen Sie das Fenster und öffnen Sie es erneut.",
+    "Tab character": "Tabstoppzeichen",
+    "Space character": "Leerzeichen",
   },
 };
 

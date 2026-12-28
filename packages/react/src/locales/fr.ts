@@ -1423,7 +1423,10 @@ export const fr: CompleteLocale = {
     "Start a new list": "Commencer une nouvelle liste",
     "Text indent": "Retrait du texte",
     "The number goes where [{level}] stands.": "Le numéro va à la place de [{level}].",
-    "The selection is no longer in that list.": "La sélection n'est plus dans cette liste.",
+    "The list has changed since. Close this and open it again.":
+      "La liste a changé entre-temps. Fermez cette boîte et rouvrez-la.",
+    "Tab character": "Tabulation",
+    "Space character": "Espace",
   },
 };
 

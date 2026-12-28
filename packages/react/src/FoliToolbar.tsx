@@ -241,6 +241,7 @@ import {
   textWatermark,
   WatermarkDialog,
 } from "./DesignDialogs.js";
+import { rightStep } from "./direction.js";
 import {
   development,
   sameItems,
@@ -5078,14 +5079,6 @@ type LinkOwner = {
   here: boolean;
 };
 
-/** ArrowRight's step (WAI-ARIA): mirrored right to left, where it goes to the previous one. */
-const rightStep = (element: Element) =>
-  // The `dir` attribute only where `direction` is not computed (no layout: jsdom).
-  (getComputedStyle(element).direction ||
-    element.closest("[dir]")?.getAttribute("dir")?.toLowerCase()) === "rtl"
-    ? -1
-    : 1;
-
 /** The same groups of the same items (an inline `items` array is not a change). */
 const sameGroups = (a: ToolbarGroups | undefined, b: ToolbarGroups | undefined) =>
   a === b ||
@@ -5950,12 +5943,14 @@ export function FoliToolbar({
     if (disabled) setWordDialog(null);
   }, [disabled]);
   // The style dialog is for the document it opened in, not for another editor's; a new style also
-  // for the text it opened on: a header's is not the body's.
+  // for the text it opened on: a header's is not the body's. So is a list's dialog.
   const documentId = wordContext(editor.state)?.id;
   useEffect(() => {
     setWordDialog((current) =>
-      current?.name === "style" &&
-      (current.document !== documentId || (!current.style && current.editor !== editor))
+      current &&
+      (current.name === "style"
+        ? current.document !== documentId || (!current.style && current.editor !== editor)
+        : isListDialog(current.name) && current.editor !== editor)
         ? null
         : current,
     );

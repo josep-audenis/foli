@@ -20,7 +20,15 @@ import {
   setListLook,
   setMultilevelList,
 } from "@folijs/core";
-import { formatNumber, lookOf, SYMBOL_BULLETS, sameLevels, sameLook } from "@folijs/core/internal";
+import {
+  formatNumber,
+  lookOf,
+  SYMBOL_BULLETS,
+  sameLevels,
+  sameLook,
+  selectedLists,
+  wordContext,
+} from "@folijs/core/internal";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -30,6 +38,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { rightStep } from "./direction.js";
 import type { ToolbarAction } from "./FoliToolbar.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { styleName } from "./StyleGallery.js";
@@ -130,18 +139,27 @@ const Line = ({
   </span>
 );
 
+/** The most lists of the document's own a menu shows, the first ones in it. */
+const MOST = 24;
+
 /** The menu's tiles, from the state it opened on. */
 function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof useT>): Section[] {
   const at = listAt(state);
-  const level = at?.levels.find((l) => l.level === at.level);
-  const look = level ? lookOf(level) : null;
+  // A tile is checked when all that is selected is as it says.
+  const selected = selectedLists(state);
+  const looksNow = selected.map((item) => {
+    const own = item && wordContext(state)?.resolver.list(item.id)?.levels;
+    const now = own && own.find((l) => l.level === item.level);
+    return now ? lookOf(now) : null;
+  });
+  const oneList = at !== null && selected.every((item) => item?.id === at.id);
   const used = documentLists(state);
   const names = new Map(documentStyles(state).map((s) => [s.id, s.name]));
   const none: Tile = {
     key: "none",
     name: t("None"),
     command: removeList,
-    checked: at === null,
+    checked: selected.every((item) => item === null),
     content: t("None"),
   };
   const looks = (key: string, all: readonly ListLook[]): Tile[] =>
@@ -158,7 +176,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
             ? t(known)
             : t("Bullet {character}", { character: lines[0] as string }),
         command: setListLook(one),
-        checked: sameLook(look, one),
+        checked: looksNow.length > 0 && looksNow.every((look) => sameLook(look, one)),
         content: bullet ? (
           <span className="foli-list-bullet" style={numberCss(one.run)}>
             {lines[0]}
@@ -180,7 +198,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
           .map((l) => [numberText(levels, l.level), styleOf(l)].filter(Boolean).join(" "))
           .join(", "),
         command: setMultilevelList(levels),
-        checked: at !== null && sameLevels(at.levels, levels),
+        checked: oneList && sameLevels(at.levels, levels),
         content: shown.map((l) => (
           <Line
             key={l.level}
@@ -205,7 +223,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
             key: "document",
             heading: "Lists in this document",
             columns: 3,
-            tiles: lists("used", used.multilevel),
+            tiles: lists("used", used.multilevel.slice(0, MOST)),
           },
         ]
       : kind === "bullets"
@@ -220,7 +238,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
               key: "document",
               heading: "Document bullets",
               columns: 4,
-              tiles: looks("used", used.bullets),
+              tiles: looks("used", used.bullets.slice(0, MOST)),
             },
           ]
         : [
@@ -234,7 +252,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
               key: "document",
               heading: "Document number formats",
               columns: 4,
-              tiles: looks("used", used.numbers),
+              tiles: looks("used", used.numbers.slice(0, MOST)),
             },
           ];
   if (at)
@@ -248,7 +266,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
           key: `level${l.level}`,
           name: `${t("Level {level}", { level: l.level + 1 })}: ${number}`,
           command: setListLevel(l.level),
-          checked: l.level === at.level,
+          checked: selected.every((item) => item?.level === l.level),
           content: <span style={numberCss(l.run)}>{number || "–"}</span>,
         };
       }),
@@ -308,6 +326,7 @@ export function ListMenu<A extends ToolbarAction>({
   const onKeyDown = (event: KeyboardEvent) => {
     const all = entries();
     const at = all.indexOf(event.target as HTMLElement);
+    const right = rightStep(event.currentTarget);
     const row = rows.findIndex((r) => r.includes(at));
     const column = rows[row]?.indexOf(at) ?? 0;
     const beside = (by: number) => {
@@ -317,8 +336,8 @@ export function ListMenu<A extends ToolbarAction>({
     const moves: Record<string, number> = {
       ArrowDown: beside(1),
       ArrowUp: beside(-1),
-      ArrowRight: (at + 1) % count,
-      ArrowLeft: (at - 1 + count) % count,
+      ArrowRight: (at + right + count) % count,
+      ArrowLeft: (at - right + count) % count,
       Home: 0,
       End: count - 1,
     };

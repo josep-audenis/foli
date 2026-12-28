@@ -1425,7 +1425,10 @@ export const es: CompleteLocale = {
     "Start a new list": "Iniciar una lista nueva",
     "Text indent": "Sangría del texto",
     "The number goes where [{level}] stands.": "El número va donde está [{level}].",
-    "The selection is no longer in that list.": "La selección ya no está en esa lista.",
+    "The list has changed since. Close this and open it again.":
+      "La lista ha cambiado mientras tanto. Cierra esto y vuelve a abrirlo.",
+    "Tab character": "Tabulación",
+    "Space character": "Espacio",
   },
 };
 
