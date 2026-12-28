@@ -368,7 +368,8 @@ export function formatParagraphs(
   // Before any change: core's setTabStops does nothing past the limit, which would leave the rest.
   if (format.tabs && tooManyTabs(context, targets, format.tabs))
     return refuse("refused", TOO_MANY_TABS);
-  const before = editor.state.doc;
+  const start = editor.state;
+  const before = start.doc;
   // No step here moves positions: each run as it comes.
   const was = new Map(targets.map((t) => [t.pos, t.node]));
   const untracked = new Set<string>();
@@ -443,13 +444,6 @@ export function formatParagraphs(
       );
     }
     const own = typeof format.list === "object" && format.list;
-    for (const change of [own && { list: own }, { numbering: format.numbering }]) {
-      if (!change) continue;
-      select();
-      const said = listCommand(context, change);
-      if (said && typeof said === "object") return said;
-      if (said) untracked.add(said);
-    }
     if (format.list !== undefined && !own) {
       select();
       const now = listKindAt(editor.state);
@@ -464,6 +458,14 @@ export function formatParagraphs(
         const kind = format.list === "bullet" ? "bulletList" : "orderedList";
         if (now !== kind) editor.run(wrapInList(kind));
       }
+    }
+    // Where it starts last: of the list just made, if one was.
+    for (const change of [own && { list: own }, { numbering: format.numbering }]) {
+      if (!change) continue;
+      select();
+      const said = listCommand(context, change, start);
+      if (said && typeof said === "object") return said;
+      if (said) untracked.add(said);
     }
     if (format.indent !== undefined) {
       select();

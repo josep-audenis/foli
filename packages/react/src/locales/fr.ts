@@ -1328,6 +1328,8 @@ export const fr: CompleteLocale = {
     "Document outline": "Plan du document",
     "No headings.": "Aucun titre.",
     Document: "Document",
+    "Numbers or bullets of level {level} selected":
+      "Numéros ou puces du niveau {level} sélectionnés",
     "(no style)": "(aucun style)",
     "(several)": "(plusieurs)",
     "(the same style)": "(le même style)",

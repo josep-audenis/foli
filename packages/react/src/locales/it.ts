@@ -1332,6 +1332,8 @@ export const it: CompleteLocale = {
     "Document outline": "Struttura documento",
     "No headings.": "Nessun titolo.",
     Document: "Documento",
+    "Numbers or bullets of level {level} selected":
+      "Numeri o punti elenco del livello {level} selezionati",
     "(no style)": "(nessuno stile)",
     "(several)": "(vari)",
     "(the same style)": "(lo stesso stile)",

@@ -1329,6 +1329,8 @@ export const ca: CompleteLocale = {
     "Document outline": "Esquema del document",
     "No headings.": "No hi ha títols.",
     Document: "Document",
+    "Numbers or bullets of level {level} selected":
+      "Números o pics del nivell {level} seleccionats",
     "(no style)": "(sense estil)",
     "(several)": "(diversos)",
     "(the same style)": "(el mateix estil)",

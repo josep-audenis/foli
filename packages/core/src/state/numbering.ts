@@ -1069,6 +1069,14 @@ const numbersKey = new PluginKey<SelectedNumbers | null>("numbers");
 export function numbersPlugin(): Plugin<SelectedNumbers | null> {
   return new Plugin<SelectedNumbers | null>({
     key: numbersKey,
+    // Escape leaves them, the caret where it is.
+    keymap: {
+      Escape: (state, dispatch) => {
+        if (!selectedNumbers(state)) return false;
+        dispatch?.(state.tr.setMeta(numbersKey, null));
+        return true;
+      },
+    },
     state: {
       init: () => null,
       apply: (tr, value, before, after) => {
@@ -1093,7 +1101,7 @@ export const selectedNumbers = (state: EditorState): SelectedNumbers | null =>
 
 /**
  * Selects the numbers of the level the selection's first paragraph is in: formatting then goes
- * to them, until the selection moves or something is typed. Refused outside a list.
+ * to them, until the selection moves, something is typed or Escape is pressed. Refused outside a list.
  */
 export const selectNumbers: Command = (state, dispatch) => {
   const at = listAt(state);

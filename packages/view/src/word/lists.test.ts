@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  changeCase,
   changeList,
   createDocument,
   createEditor,
@@ -165,6 +166,39 @@ describe("a press on a number", () => {
     goTo(editor, "plain");
     expect(selected(view)).toEqual([]);
     matchesNew(editor, view);
+  });
+
+  it("Escape leaves the numbers, and Change Case has nothing to change in them", () => {
+    const { editor, view } = setup();
+    press(marker(view, "two"));
+    expect(editor.can(changeCase("upper"))).toBe(false);
+    const pressEscape = () =>
+      view.host.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    expect(pressEscape()).toBe(false);
+    expect(selectedNumbers(editor.state)).toBeNull();
+    expect(selected(view)).toEqual([]);
+    expect(editor.can(changeCase("upper"))).toBe(true);
+    // With none selected the key is anyone's.
+    expect(pressEscape()).toBe(true);
+  });
+
+  it("the right button inside several selected items leaves them selected", () => {
+    const { editor, view } = setup();
+    const at = (word: string) => {
+      goTo(editor, word);
+      return editor.state.selection.from;
+    };
+    const [from, to] = [at("one"), at("two")];
+    editor.select(from + 1, to + 2);
+    expect(press(marker(view, "under"), { button: 2 })).toBe(false);
+    press(marker(view, "one"), { button: 2 });
+    expect([editor.state.selection.from, editor.state.selection.to]).toEqual([from + 1, to + 2]);
+    // Outside them it is a press like any other.
+    press(marker(view, "other"), { button: 2 });
+    expect(editor.state.selection.$from.parent.textContent).toBe("other");
+    expect(selectedNumbers(editor.state)).toEqual({ id: 2, level: 0 });
   });
 
   it("with the right button too, for its menu; not where nothing can be changed", () => {

@@ -94,14 +94,15 @@ describe("lists two people change at once", () => {
     expect(level(a)).toMatchObject({ ...both, format: "decimal" });
   });
 
-  it("two bullets of two fonts are not one's character in the other's font", () => {
+  it("a bullet of the text's own font does not get the font of the other's", () => {
     const { a, b, settle } = session();
     goTo(a, "One");
     goTo(b, "One");
     a.run(changeList([{ ...level(a), ...bullet("\uf0b7", "Symbol") }]));
-    b.run(changeList([{ ...level(b), ...bullet("\uf0fc", "Wingdings") }]));
+    b.run(changeList([{ ...level(b), format: "bullet", text: "–" }]));
     settle();
-    expect(level(a)).toMatchObject(bullet("\uf0fc", "Wingdings"));
+    expect(level(a)).toMatchObject({ format: "bullet", text: "–" });
+    expect(level(a)).not.toHaveProperty("run");
   });
 
   it("a style deleted while a level is linked to it: the item keeps its number, the level names no style that is not there", () => {

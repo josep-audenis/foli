@@ -100,6 +100,45 @@ describe("lists of format_paragraph (51.6)", () => {
     expect(numbers(session)).toEqual(["I.", "1.1"]);
   });
 
+  it("starts the list it makes at the number given, in a tracked session too", () => {
+    for (const untracked of [false, true])
+      for (const [list, first] of [
+        ["numbered", "4."],
+        [{ number: "(a)" }, "(d)"],
+        [{ levels: ["I.", "I.a"] }, "IV."],
+      ] as const) {
+        const session = open(["One", "Two"], { untracked });
+        const done = session.formatParagraphs(handles(session), { list, numbering: 4 } as never);
+        expect(done).toMatchObject({ ok: true });
+        expect(done.ok && done.untracked).toBeUndefined();
+        expect(numbers(session)[0]).toBe(first);
+      }
+    // A list that is there is another thing: Word does not track where it starts.
+    const session = open(["One", "Two"]);
+    const all = handles(session);
+    session.formatParagraphs(all, { list: "numbered" });
+    expect(session.formatParagraphs(all, { list: "numbered", numbering: 4 }).ok).toBe(false);
+    expect(numbers(session)).toEqual(["1.", "2."]);
+  });
+
+  it("says so when there is no list to start", () => {
+    const session = open(["One"], { untracked: true });
+    for (const format of [{ numbering: 4 }, { list: null, numbering: 4 }])
+      expect(session.formatParagraphs(handles(session), format).ok).toBe(false);
+  });
+
+  it("answers a very long number at once, and refuses what XML cannot hold", () => {
+    const session = open(["One"], { untracked: true });
+    const [one] = handles(session) as [string];
+    const before = performance.now();
+    const long = session.formatParagraphs(one, { list: { number: `${"1.".repeat(32_000)}b` } });
+    expect(performance.now() - before).toBeLessThan(1000);
+    expect(long.ok).toBe(false);
+    expect(!long.ok && long.message.length).toBeLessThan(400);
+    for (const list of [{ bullet: "\u0001" }, { bullet: "\ud800" }, { number: "\u0001 1." }])
+      expect(session.formatParagraphs(one, { list }).ok, JSON.stringify(list)).toBe(false);
+  });
+
   it("refuses what is not a list, a number or a start", () => {
     const session = open(["One"], { untracked: true });
     const [one] = handles(session) as [string];

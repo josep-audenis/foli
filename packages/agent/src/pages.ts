@@ -34,7 +34,7 @@ import {
   type WatermarkJSON,
   watermarkOf,
 } from "@folijs/core";
-import { wideTables, wordContext } from "@folijs/core/internal";
+import { UNWRITABLE, wideTables, wordContext } from "@folijs/core/internal";
 import { base64, imageInfo } from "./inserts.js";
 import { type Changed, type Context, changed, resolve } from "./operations.js";
 import { readBlocks } from "./read.js";
@@ -201,10 +201,6 @@ const NOTE_POSITIONS = { footnote: ["pageBottom", "beneathText"], endnote: ["doc
 const twips = (points: number) => Math.round(points * 20);
 const length = (v: unknown, most: number) => typeof v === "number" && v >= 0 && v <= most;
 const COLOR = /^[0-9A-Fa-f]{6}$/;
-/** What XML 1.0 cannot hold (a control character, half of a character): a save would fail. */
-const UNWRITABLE =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what goes
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 /** @internal Word's line styles for a border (`ST_Border`), its art borders left out. */
 export const LINES = new Set([
   "single",

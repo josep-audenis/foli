@@ -164,6 +164,30 @@ test("a press on a number selects its level: formatting goes to the numbers", as
   expect(await number.evaluate((e) => getComputedStyle(e).fontStyle)).toBe("normal");
 });
 
+test("a drag that starts on a number selects text, as anywhere", async ({ page }) => {
+  await open(page, ["First item", "Second item", "Third item"]);
+  await drag(page, "First item", "Third item");
+  await page.getByRole("button", { name: "Numbered list", exact: true }).click();
+  await expect.poll(() => shown(page)).toContain("3. Third item");
+  await line(page, "Third item").click();
+  const from = await editor(page).locator("[data-foli-marker]").first().boundingBox();
+  const to = await line(page, "Second item").boundingBox();
+  if (!from || !to) throw new Error("no item");
+  await page.mouse.move(from.x + 4, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
+  await page.mouse.move(to.x + to.width - 1, to.y + to.height / 2, { steps: 2 });
+  await page.mouse.up();
+  await settled(page);
+  const selected = () =>
+    page.evaluate(() => {
+      const { doc, selection } = window.foliEdit.editor.state;
+      return doc.textBetween(selection.from, selection.to, "|");
+    });
+  await expect.poll(selected).toBe("First item|Second item");
+  await expect(editor(page).locator("[data-foli-numbers-selected]")).toHaveCount(0);
+});
+
 test("a bullet and a number format defined, by keyboard too", async ({ page }) => {
   await open(page, ["First item", "Second item"]);
   await drag(page, "First item", "Second item");

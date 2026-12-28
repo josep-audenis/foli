@@ -7,6 +7,7 @@
 import {
   type Command,
   continueNumbering,
+  type EditorState,
   listAt,
   MULTILEVEL_LIBRARY,
   type NumberingLevelJSON,
@@ -14,7 +15,7 @@ import {
   setListLook,
   setMultilevelList,
 } from "@folijs/core";
-import { wordContext } from "@folijs/core/internal";
+import { UNWRITABLE, wordContext } from "@folijs/core/internal";
 import { type Context, styleCalled } from "./operations.js";
 import { type Refusal, refuse } from "./result.js";
 import { runUntracked, untrackedRefusal } from "./untracked.js";
@@ -57,10 +58,12 @@ export function numberOf(
   sample: string,
   level = 0,
 ): Pick<NumberingLevelJSON, "format" | "text"> | null {
+  // A number is written %1 in the format: a percent sign cannot be told from one. The length
+  // first: the pattern takes seconds on a very long text.
+  if (sample.length > 60 || sample.includes("%") || UNWRITABLE.test(sample)) return null;
   const [, before = "", above = "", own = "", after = ""] = SAMPLE.exec(sample) ?? [];
   const upper = numbersIn(sample).length - 1;
-  // A number is written %1 in the format: a percent sign cannot be told from one.
-  if (!own || upper > level || sample.includes("%") || sample.length > 60) return null;
+  if (!own || upper > level) return null;
   let at = level - upper;
   const parts = above.replace(/[\p{L}\p{N}]+/gu, () => `%${++at}`);
   return { format: FORMATS[own] as string, text: `${before}${parts}%${level + 1}${after}` };
@@ -78,13 +81,17 @@ export function wrongList({ list, numbering }: Record<string, unknown>): string 
       numbering !== "continue"
     )
       return 'numbering is "restart" (at 1), a number to start at (0 to 32767), or "continue".';
+    if (list === null) return "numbering goes with a list: list null takes the numbering off.";
   }
   if (list === undefined || list === null || list === "bullet" || list === "numbered") return null;
   if (typeof list !== "object" || Array.isArray(list)) return LIST;
   const { bullet, number, levels, styles, ...rest } = list as Record<string, unknown>;
   const given = [bullet, number, levels].filter((v) => v !== undefined);
   if (given.length !== 1 || Object.keys(rest).length) return LIST;
-  if (bullet !== undefined && !(isText(bullet) && [...bullet].length === 1 && bullet.trim()))
+  if (
+    bullet !== undefined &&
+    !(isText(bullet) && [...bullet].length === 1 && bullet.trim() && !UNWRITABLE.test(bullet))
+  )
     return "bullet is one character.";
   const samples = number === undefined ? levels : [number];
   if (samples !== undefined) {
@@ -92,7 +99,7 @@ export function wrongList({ list, numbering }: Record<string, unknown>): string 
       return "levels are 1 to 9, each as its first number looks.";
     const wrong = samples.findIndex((s, i) => !isText(s) || !numberOf(s, i));
     if (wrong >= 0)
-      return `${JSON.stringify(samples[wrong])} is not a first number: write it with 1, 01, a, A, i or I ("(a)", "1.", "Article I"), after those of the levels above it when it shows them ("1.1").`;
+      return `${(JSON.stringify(samples[wrong]) ?? "undefined").slice(0, 80)} is not a first number: write it with 1, 01, a, A, i or I ("(a)", "1.", "Article I"), after those of the levels above it when it shows them ("1.1").`;
   }
   if (styles !== undefined) {
     if (!levels) return "styles go with levels.";
@@ -157,7 +164,7 @@ function levelsOf(
 
 /**
  * @internal Runs what `format` says of the selection's list. Gives the refusal, or what it changed that
- * Word does not track (nothing: "").
+ * Word does not track (nothing: ""): of the document as `before` was, not of a list made since.
  */
 export function listCommand(
   context: Context,
@@ -165,6 +172,7 @@ export function listCommand(
     list,
     numbering,
   }: { list?: ListFormat; numbering?: "restart" | "continue" | number | undefined },
+  before: EditorState,
 ): Refusal | string {
   const { editor } = context;
   let command: Command;
@@ -183,13 +191,18 @@ export function listCommand(
     );
   } else {
     if (numbering === undefined) return "";
+    if (!listAt(editor.state))
+      return refuse(
+        "invalid",
+        "numbering is where a list starts, and these paragraphs are in none: give list too.",
+      );
     what = "where a list that is there starts";
     command =
       numbering === "continue"
         ? continueNumbering
         : restartNumbering(numbering === "restart" ? 1 : numbering);
   }
-  if (!changesDefinitions(context, command)) {
+  if (!changesDefinitions(context, command, before)) {
     editor.run(command);
     return "";
   }
@@ -198,21 +211,22 @@ export function listCommand(
   return what;
 }
 
-/** Whether `command` changes a list or a style the document has: more than its own paragraphs. */
-function changesDefinitions({ editor }: Context, command: Command): boolean {
+/** Whether `command` changes a list or a style that was there `before`: more than its paragraphs. */
+function changesDefinitions({ editor }: Context, command: Command, there: EditorState): boolean {
+  const then = wordContext(there)?.envelope;
   const before = wordContext(editor.state)?.envelope;
   let after = before;
   command(editor.state, (tr) => {
     after = wordContext(editor.state.apply(tr))?.envelope;
   });
-  if (!before || !after || before === after) return false;
-  const kept = (was: readonly object[], now: readonly object[]) => {
-    const all = new Set(now);
-    return was.every((entry) => all.has(entry));
+  if (!then || !before || !after || before === after) return false;
+  const kept = (first: readonly object[], was: readonly object[], now: readonly object[]) => {
+    const [old, all] = [new Set(first), new Set(now)];
+    return was.every((entry) => !old.has(entry) || all.has(entry));
   };
   return !(
-    kept(before.styles, after.styles) &&
-    kept(before.numbering.abstracts, after.numbering.abstracts) &&
-    kept(before.numbering.instances, after.numbering.instances)
+    kept(then.styles, before.styles, after.styles) &&
+    kept(then.numbering.abstracts, before.numbering.abstracts, after.numbering.abstracts) &&
+    kept(then.numbering.instances, before.numbering.instances, after.numbering.instances)
   );
 }

@@ -13,13 +13,21 @@ import {
   openDialog,
   removeList,
   restartNumbering,
+  selectNumbers,
   setListLook,
   setMultilevelList,
+  toggleList,
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { defaultContextMenuItems, FoliContextMenu, FoliToolbar, wordRibbonTabs } from "./index.js";
+import {
+  defaultContextMenuItems,
+  FoliCanvas,
+  FoliContextMenu,
+  FoliToolbar,
+  wordRibbonTabs,
+} from "./index.js";
 import { es } from "./locales/es.js";
 
 /** Lists from the ribbon's menus, their dialogs and the right-click menu (Phase 51). */
@@ -580,6 +588,22 @@ describe("the list dialogs (51.2 to 51.4)", () => {
     const four = ["listIndents", "restartNumbering", "continueNumbering", "numberingValue"];
     const shown = defaultContextMenuItems.filter((i) => four.includes(i.key));
     expect(shown.map((i) => i.enabled?.(editor.state))).toEqual([false, false, false, false]);
+  });
+
+  it("the document announces that the numbers are selected", () => {
+    const editor = editorOf("one", "two");
+    run(editor, toggleList("orderedList"));
+    render(<FoliCanvas editor={editor} />);
+    const said = () => screen.getByRole("status").textContent;
+    expect(said()).toBe("");
+    act(() => {
+      editor.run(selectNumbers);
+    });
+    expect(said()).toBe("Numbers or bullets of level 1 selected");
+    act(() => {
+      editor.handleKey("Escape");
+    });
+    expect(said()).toBe("");
   });
 
   it("speaks the app's language", () => {

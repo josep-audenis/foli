@@ -1329,6 +1329,8 @@ export const pt: CompleteLocale = {
     "Document outline": "Destaque do documento",
     "No headings.": "Sem cabeçalhos.",
     Document: "Documento",
+    "Numbers or bullets of level {level} selected":
+      "Números ou marcadores do nível {level} selecionados",
     "(no style)": "(sem estilo)",
     "(several)": "(vários)",
     "(the same style)": "(o mesmo estilo)",

@@ -40,6 +40,17 @@
   background: var(--foli-canvas-background);
 }
 
+/* What the document tells a screen reader, not shown. */
+.foli-canvas-status {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* Pages are rendered by the view (size and margins inline, from the document settings). */
 .foli-page {
   margin: 0 auto;

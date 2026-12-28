@@ -436,7 +436,7 @@ const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}],[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:rgba(0,0,0,.14)}@media (forced-colors:active){[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{forced-color-adjust:none;background-color:Highlight;color:HighlightText!important}}@media print{[${FIELD_SELECTED_ATTR}],[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -896,6 +896,8 @@ export class EditorView {
   private selectedPicture: HTMLElement | null = null;
   /** Whether a level\'s numbers show as selected (`showSelectedNumbers`). */
   private numbersShown = false;
+  /** The drag that a press on a number may become. */
+  private numberDrag: AbortController | null = null;
   /** Whether the selected picture shows its crop handles. */
   private selectedCropping = false;
   /** A picture being resized: its position, element, size at the press, scale, the press. */
@@ -1254,6 +1256,7 @@ export class EditorView {
     this.endShapeGesture();
     this.endInlineDrag();
     this.endResize();
+    this.numberDrag?.abort();
     host.ownerDocument.removeEventListener("selectionchange", this.onSelectionChange);
     host.ownerDocument.defaultView?.removeEventListener("resize", this.onReadResize);
     const owned = [
@@ -6667,7 +6670,9 @@ export class EditorView {
 
   /**
    * A press on a list's number, with either button, puts the caret in its paragraph and selects
-   * the numbers of its level (51.5). Whether it was one.
+   * the numbers of its level (51.5); dragged on from there, it selects text from the paragraph's
+   * start. The right button on a number of several selected items leaves them selected, for its
+   * menu. Whether it was one.
    */
   private numberMouseDown(event: MouseEvent): boolean {
     const { button, shiftKey, detail } = event;
@@ -6677,10 +6682,45 @@ export class EditorView {
     if (pos === null) return false;
     event.preventDefault();
     if (!this.hasFocus()) this.host.focus({ preventScroll: true });
+    const { $from, $to } = this.state.selection;
+    const several = !$from.sameParent($to) && pos >= $from.start() && pos <= $to.pos;
+    if (button === 2 && several) {
+      this.writeSelection(true);
+      return true;
+    }
     this.dispatch(this.state.tr.setSelection(Selection.near(this.state.doc.resolve(pos))));
     this.run(selectNumbers);
     this.writeSelection(true);
+    if (button === 0) this.dragFromNumber(event);
     return true;
+  }
+
+  /**
+   * Selects text as the pointer moves, from the paragraph whose number was pressed: a browser
+   * starts no selection on what cannot be selected, or loses its end.
+   * shortcut: the page does not scroll at the window's edge; when a drag needs more than a screen.
+   */
+  private dragFromNumber({ clientX, clientY }: MouseEvent): void {
+    this.numberDrag?.abort();
+    const drag = new AbortController();
+    this.numberDrag = drag;
+    const { signal } = drag;
+    const doc = this.host.ownerDocument;
+    let started = false;
+    const move = (event: MouseEvent) => {
+      if (!(event.buttons & 1)) return drag.abort();
+      started ||= Math.hypot(event.clientX - clientX, event.clientY - clientY) > 4;
+      const head = started ? this.posAtPoint(event.clientX, event.clientY) : null;
+      if (head === null) return;
+      const { selection } = this.state;
+      const $start = this.state.doc.resolve(selection.$anchor.start());
+      const next = TextSelection.between($start, this.state.doc.resolve(head));
+      if (next.eq(selection)) return;
+      this.dispatch(this.state.tr.setSelection(next));
+      this.writeSelection(true);
+    };
+    doc.addEventListener("mousemove", move, { signal });
+    doc.addEventListener("mouseup", () => drag.abort(), { signal });
   }
 
   private onMouseDown = (event: MouseEvent): void => {

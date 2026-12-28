@@ -1,11 +1,22 @@
-import { type Editor, pagesSideBySide, type ViewLayout, viewLayout } from "@folijs/core";
+import {
+  type Editor,
+  pagesSideBySide,
+  selectedNumbers,
+  type ViewLayout,
+  viewLayout,
+} from "@folijs/core";
 import { EditorView, type EditorViewOptions } from "@folijs/view";
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
+import {
+  useActiveEditor,
+  useEditorOrContext,
+  useEditorState,
+  useIsomorphicLayoutEffect,
+} from "./editor.js";
 import { translate, useMessages } from "./messages.js";
 
-/** The canvas's one string, its default `label`, in English (39.1). */
-export const canvasMessages = ["Document"] as const;
+/** The canvas's strings, in English (39.1): its default `label`, and what it announces. */
+export const canvasMessages = ["Document", "Numbers or bullets of level {level} selected"] as const;
 
 export interface FoliCanvasProps {
   /** Default: the editor of the nearest `FoliEditorProvider`. */
@@ -85,6 +96,10 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
   const layout = givenLayout ?? editorLayout;
   // View ▸ Zoom ▸ Multiple Pages (37.6): the pages side by side.
   const sideBySide = useEditorState(pagesSideBySide, { editor });
+  // A list's numbers are not text: a screen reader is told that they are selected (51.5).
+  const numbers = useEditorState((state) => selectedNumbers(state)?.level ?? null, {
+    editor: useActiveEditor(editor),
+  });
   const contentRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
 
@@ -194,6 +209,12 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
         aria-label={label}
         tabIndex={0}
       />
+      <div role="status" className="foli-canvas-status">
+        {numbers !== null &&
+          translate(messages, "Numbers or bullets of level {level} selected", {
+            level: numbers + 1,
+          })}
+      </div>
     </div>
   );
 });

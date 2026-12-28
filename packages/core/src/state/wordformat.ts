@@ -33,7 +33,7 @@ import {
 import { attempt } from "./attempt.js";
 import { chainCommands } from "./dialogs.js";
 import { listNumber, textHash } from "./ids.js";
-import { formattedState, orNumbers } from "./numbering.js";
+import { formattedState, orNumbers, selectedNumbers } from "./numbering.js";
 import { marksAt, TextSelection } from "./selection.js";
 import {
   type Command,
@@ -2130,7 +2130,8 @@ function wordAt(state: EditorState): { from: number; to: number } | null {
  */
 export function changeCase(kind: TextCase): Command {
   return (state, dispatch) => {
-    if (!wordContext(state)) return false;
+    // Numbers selected: they have no case, and the text is not what is selected.
+    if (!wordContext(state) || selectedNumbers(state)) return false;
     const { selection } = state;
     const word = selection.empty ? wordAt(state) : null;
     const ranges = word ? [word] : selection.empty ? [] : selection.ranges;

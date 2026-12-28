@@ -1322,6 +1322,8 @@ export const de: CompleteLocale = {
     "Document outline": "Dokumentgliederung",
     "No headings.": "Keine Überschriften.",
     Document: "Dokument",
+    "Numbers or bullets of level {level} selected":
+      "Nummern oder Aufzählungszeichen der Ebene {level} ausgewählt",
     "(no style)": "(keine Formatvorlage)",
     "(several)": "(mehrere)",
     "(the same style)": "(dieselbe Formatvorlage)",
