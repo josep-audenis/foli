@@ -2,6 +2,7 @@ import type { Node } from "../model/index.js";
 import { type Mappable, Mapping, type MapResult, type StepMap } from "../transform/stepmap.js";
 import { AddMarkStep, RemoveMarkStep, ReplaceStep, type Step } from "../transform/steps.js";
 import { TransformError } from "../transform/transform.js";
+import { isShared } from "./ids.js";
 import { Selection, type SelectionJSON } from "./selection.js";
 import {
   type Command,
@@ -16,8 +17,10 @@ import {
   applicableSteps,
   changesDefinition,
   type Definitions,
+  EnvelopeStep,
   missingDefinitions,
   removedDefinitions,
+  removedPlaces,
   StoryEditStep,
   StoryStep,
   stepDefinitions,
@@ -103,7 +106,7 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
 
         const root = tr.getMeta("appendedTransaction") as Transaction | undefined;
         const rootOp = root?.getMeta(historyOp) as "undo" | "redo" | undefined;
-        const inverted = tr.steps.map((step, i) => step.invert(tr.docs[i] as Node)).reverse();
+        const inverted = invertedSteps(oldState, tr);
 
         if (rootOp) {
           // A plugin reacted to undo/redo: undoing that undo/redo must also revert the reaction.
@@ -177,6 +180,22 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
       },
     },
   });
+}
+
+/**
+ * The steps that take `tr` (from `state`) back, in order. A style or list goes back to its place
+ * among the others; in a shared document last, as everyone who receives it puts it.
+ */
+function invertedSteps(state: EditorState, tr: Transaction): Step[] {
+  const envelope = isShared(state) ? undefined : wordContext(state)?.envelope;
+  const places = envelope ? removedPlaces(envelope, tr.steps) : [];
+  return tr.steps
+    .map((step, i) =>
+      step instanceof EnvelopeStep && places[i] !== undefined
+        ? new EnvelopeStep(step.key, step.after, step.before, step.path, places[i])
+        : step.invert(tr.docs[i] as Node),
+    )
+    .reverse();
 }
 
 /** Puts `inverted` (applied first) before `steps`, merging adjacent steps (typing runs). */
@@ -401,20 +420,25 @@ function historyCommand(redo: boolean): Command {
         return remap;
       };
       let remap = replay();
-      // An image, style or list that someone else's content uses by now stays.
-      const kept = missingDefinitions(state, tr, stepDefinitions(state, tr.steps));
+      // An image, style or list that someone else's content uses by now stays. A redo that takes
+      // a style away deletes it again (`deleteStyle`), from text that uses it too.
+      const kept = new Map(
+        [...missingDefinitions(state, tr, stepDefinitions(state, tr.steps))].filter(
+          ([, { key }]) => !redo || key === "resources",
+        ),
+      );
       if (kept.size) {
         steps = steps.filter((step) => !changesDefinition(step, kept));
         tr = state.tr;
         remap = replay();
       }
-      addDefinitions(state, tr, missingDefinitions(state, tr, hist.removed));
+      addDefinitions(state, tr, missingDefinitions(state, tr, hist.removed, true));
       const selection = remap ? mapSelection(event.selection, remap) : event.selection;
       tr.setSelection(Selection.fromJSON(tr.doc, selection));
       // Story edits mapped on the way have no tree to invert against yet.
       if (context) storyStepsApply(context.stories, tr.steps);
       const reverse: HistoryEvent = {
-        steps: tr.steps.map((step, i) => step.invert(tr.docs[i] as Node)).reverse(),
+        steps: invertedSteps(state, tr),
         selection: state.selection.toJSON(),
       };
       const rest = source.slice(0, -1);

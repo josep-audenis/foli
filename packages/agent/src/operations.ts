@@ -4,6 +4,7 @@ import {
   controlProperties,
   controlsIn,
   deleteTable,
+  documentStyles,
   type Editor,
   findAll,
   type MoveRefused,
@@ -15,6 +16,7 @@ import {
   type ReplaceRefusal,
   replace,
   replaceAll,
+  type StyleInfo,
   setParagraphStyle,
   untracked,
 } from "@folijs/core";
@@ -161,6 +163,25 @@ export function styleId(context: Context, name: string): string | Refusal {
   return refuse(
     "unknown-style",
     `There is no paragraph style ${quote(name)}. The styles are: ${styles.map((s) => s.name).join(", ")}.`,
+  );
+}
+
+/** @internal The style a model named, of `type` when given, by name before id; or the refusal. */
+export function styleCalled(
+  context: Context,
+  name: unknown,
+  type?: StyleInfo["type"],
+): StyleInfo | Refusal {
+  if (typeof name !== "string") return refuse("invalid", "A style is named by its name, a string.");
+  const all = documentStyles(context.editor.state).filter((s) => !type || s.type === type);
+  const wanted = oneLine(name).trim().toLowerCase();
+  return (
+    all.find((s) => oneLine(s.name).toLowerCase() === wanted) ??
+    all.find((s) => s.id.toLowerCase() === wanted) ??
+    refuse(
+      "unknown-style",
+      `There is no ${type ? `${type} ` : ""}style ${quote(name)}. The styles are: ${all.map((s) => oneLine(s.name)).join(", ")}.`,
+    )
   );
 }
 

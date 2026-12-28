@@ -223,6 +223,7 @@ describe("the tools a client lists", () => {
       "move_block",
       "set_style",
       "list_styles",
+      "edit_style",
       "comment",
       "list_controls",
       "fill_control",

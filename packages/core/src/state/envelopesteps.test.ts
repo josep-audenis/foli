@@ -157,6 +157,41 @@ describe("envelope changes are steps (22.3)", () => {
     if (!envelope) throw new Error("no envelope");
     expect(step.rebase(envelope)).toMatchObject({ before: undefined, after: true });
   });
+
+  it("merges a style's formatting: marks by type, fonts by script, a color or shading whole", () => {
+    const mark = (type: string, attrs: object) => ({ type, attrs });
+    const latin = { ascii: "Arial", hAnsi: "Arial", asciiTheme: null, eastAsia: null };
+    const style = (font: object, color: object, shading: object) => ({
+      paragraph: { shading },
+      run: [mark("font", font), mark("color", color)],
+    });
+    const auto = { pattern: "clear", color: "auto", fill: "auto" };
+    const base = style(latin, { value: "000000", themeColor: null }, auto);
+    const mine = style(
+      { ...latin, ascii: "Arimo" },
+      { value: "FF0000", themeColor: null },
+      { ...auto, fill: "FFFF00" },
+    );
+    const theirs = style(
+      { ...latin, eastAsia: "SimSun" },
+      { value: "4472C4", themeColor: "accent1" },
+      { ...auto, pattern: "pct25" },
+    );
+    expect(merge3(base, mine, theirs)).toEqual(
+      style(
+        { ...latin, ascii: "Arimo", eastAsia: "SimSun" },
+        { value: "FF0000", themeColor: null },
+        { ...auto, fill: "FFFF00" },
+      ),
+    );
+    // One side took all its formatting away: only what the other added is left.
+    expect(merge3({ run: base.run }, { run: [...base.run, mark("bold", {})] }, {})).toEqual({
+      run: [mark("bold", {})],
+    });
+    // Two marks of one type (a file can say so): one side's list, whole.
+    const twice = [mark("bold", { value: true }), mark("bold", { value: false })];
+    expect(merge3(twice, [], [twice[0]])).toEqual([]);
+  });
 });
 
 describe("the tracking switch is the document's (22.3)", () => {

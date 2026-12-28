@@ -1131,6 +1131,177 @@
     sans-serif;
 }
 
+/* The Styles pane and the applied formatting (FoliStyles), at the pages' end. */
+.foli-styles {
+  position: sticky;
+  top: 0;
+  flex: 0 0 16rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 100vh;
+  overflow: auto;
+  padding: 12px;
+  border-inline-start: 1px solid var(--foli-border-color);
+  background: var(--foli-toolbar-background);
+  color: var(--foli-toolbar-color);
+  font:
+    13px / 1.4 system-ui,
+    sans-serif;
+}
+.foli-styles-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.foli-styles h2,
+.foli-styles h3 {
+  margin: 0;
+  font-size: 1em;
+}
+.foli-styles h3 {
+  margin-top: 8px;
+}
+.foli-styles button {
+  min-height: 24px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.foli-styles button:hover {
+  background: var(--foli-toolbar-hover);
+}
+.foli-styles button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.foli-styles :focus-visible {
+  outline: 2px solid var(--foli-focus-ring);
+  outline-offset: -2px;
+}
+.foli-styles-header button {
+  width: 24px;
+}
+.foli-styles-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.foli-styles-options select {
+  flex: 1;
+  height: 28px;
+  font: inherit;
+}
+.foli-styles-options label:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 100%;
+}
+.foli-styles-list {
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0 0 8px;
+  padding: 2px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+  /* Its styles show as the page shows them. */
+  background: var(--foli-page-background);
+  color: var(--foli-text-color);
+  list-style: none;
+}
+.foli-styles-row {
+  display: flex;
+}
+.foli-styles .foli-styles-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 6px;
+  text-align: start;
+}
+.foli-styles-item > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foli-styles .foli-styles-item[aria-current="true"] {
+  border-color: var(--foli-focus-ring);
+  box-shadow: inset 0 0 0 1px var(--foli-focus-ring);
+}
+.foli-styles-list button:hover {
+  border-color: var(--foli-border-color);
+  background: none;
+}
+.foli-styles .foli-styles-new,
+.foli-styles-level button {
+  border-color: var(--foli-border-color);
+  padding: 0 8px;
+}
+.foli-styles dl {
+  margin: 0;
+}
+.foli-styles-level {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 8px;
+  padding: 4px 0;
+}
+.foli-styles-level dt {
+  grid-column: 1 / -1;
+  opacity: 0.8;
+}
+.foli-styles-level dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* New Style and Modify Style: the preview on the page's own ground. */
+.foli-style-preview {
+  max-height: 10em;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: var(--foli-dialog-radius);
+  background: var(--foli-page-background);
+  color: var(--foli-text-color);
+}
+.foli-style-dialog .foli-dialog-section {
+  align-items: center;
+}
+.foli-style-dialog form {
+  flex-wrap: nowrap;
+}
+.foli-style-dialog form > * {
+  flex: none;
+}
+.foli-style-dialog .foli-dialog-panel {
+  align-items: flex-end;
+}
+
+/* Beside the pages there is no room on a narrow screen: over them. */
+@media (max-width: 640px) {
+  .foli-styles {
+    position: fixed;
+    inset-block: auto 0;
+    inset-inline: 0;
+    z-index: 20;
+    max-height: 40vh;
+    border-block-start: 1px solid var(--foli-border-color);
+  }
+}
+
 .foli-comments-empty {
   margin: 0;
   opacity: 0.7;
@@ -1284,6 +1455,7 @@
   .foli-ribbon,
   .foli-link-dialog,
   .foli-outline,
+  .foli-styles,
   .foli-comments {
     display: none;
   }

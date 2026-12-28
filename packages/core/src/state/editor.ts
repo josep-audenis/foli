@@ -98,6 +98,7 @@ import {
   formattingMarksPlugin,
   type ListKind,
   rulerPlugin,
+  stylePanesPlugins,
 } from "./wordformat.js";
 
 /**
@@ -783,6 +784,7 @@ export function createEditor({
     rulerPlugin(),
     alignmentGuidesPlugin(),
     commentsPanePlugin(),
+    ...stylePanesPlugins(),
     viewLayoutPlugin(),
     focusModePlugin(),
     sideBySidePlugin(),
@@ -861,6 +863,7 @@ export function createEditor({
         rulerPlugin(),
         alignmentGuidesPlugin(),
         commentsPanePlugin(),
+        ...stylePanesPlugins(),
         viewLayoutPlugin(),
         focusModePlugin(),
         sideBySidePlugin(),

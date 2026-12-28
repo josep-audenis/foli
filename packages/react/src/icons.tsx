@@ -731,6 +731,12 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
     ["circle", { cx: "17", cy: "17", r: "3" }],
     ["circle", { cx: "7", cy: "7", r: "3" }],
   ],
+  stylesPane: /* settings-2 */ [
+    ["path", { d: "M14 17H5" }],
+    ["path", { d: "M19 7h-9" }],
+    ["circle", { cx: "17", cy: "17", r: "3" }],
+    ["circle", { cx: "7", cy: "7", r: "3" }],
+  ],
 };
 
 /** Foli's own drawings, on the same grid (49). */

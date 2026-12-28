@@ -168,6 +168,8 @@ export interface FoliContextMenuProps {
     | ((defaults: readonly ContextMenuItem[]) => readonly ContextMenuItem[])
     | undefined;
   messages?: ContextMenuMessages | undefined;
+  /** Its accessible name, in English (default "Document menu"). */
+  label?: string | undefined;
   /** It closes: a pick (after it ran), Escape, Tab, or the focus leaving it. */
   onClose: () => void;
   /** Gives the document the focus back (before the clipboard entries run, and on Escape). */
@@ -192,6 +194,7 @@ export function FoliContextMenu({
   at,
   items = defaultContextMenuItems,
   messages: ownMessages,
+  label = "Document menu",
   onClose,
   onFocusDocument,
   readOnly = false,
@@ -249,7 +252,7 @@ export function FoliContextMenu({
       ref={menu}
       role="menu"
       lang={lang}
-      aria-label={t("Document menu")}
+      aria-label={t(label)}
       className="foli-menu foli-context-menu"
       style={{ position: "fixed", left: at.x, top: at.y }}
       onKeyDown={onKeyDown}

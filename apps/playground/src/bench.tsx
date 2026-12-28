@@ -4,6 +4,7 @@
  */
 import { createAuthority } from "@folijs/collab";
 import {
+  changeStyle,
   collab,
   countWords,
   createEditor,
@@ -210,6 +211,26 @@ const bench = {
     const span = document.querySelector(".foli-page p span");
     const font = span ? getComputedStyle(span).fontFamily : "";
     return { ms: performance.now() - frame, pages: pages(), font };
+  },
+
+  /**
+   * A style's text one half-point larger or smaller again (50.7): `Heading2`, which one block in
+   * fourteen has, or `Normal`, which they all use. The time of the change with what it draws and
+   * flows, and how many blocks were drawn again.
+   */
+  restyle(id: string, larger: boolean): { ms: number; drawn: number } {
+    const editor = measured;
+    if (!editor) throw new Error("no editor");
+    const before = new Set(document.querySelectorAll(".foli-page p, .foli-page h2"));
+    const start = performance.now();
+    editor.run(
+      changeStyle(id, { run: [{ type: "fontSize", attrs: { value: larger ? 27 : 26 } }] }),
+    );
+    // Read: the layout the browser owes is part of it.
+    document.body.getBoundingClientRect();
+    const ms = performance.now() - start;
+    const now = [...document.querySelectorAll(".foli-page p, .foli-page h2")];
+    return { ms, drawn: now.filter((e) => !before.has(e)).length };
   },
 };
 

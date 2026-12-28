@@ -49,9 +49,9 @@ import {
  * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
  * v16 charts and SmartArt, ADR-0022; v17 Don't hyphenate, the default tab stop, mirrored margins
  * and a run's position, ADR-0023; v18 a chart's data edited: where it is and its number format,
- * ADR-0025).
+ * ADR-0025; v19 a style put in the gallery or taken out of it, ADR-0026).
  */
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -288,6 +288,11 @@ export interface StyleJSON {
   cell?: CellPropertiesJSON;
   /** A table style's conditional formats (first row, bands…). */
   conditions?: TableConditionJSON[];
+  /**
+   * Whether the Styles gallery shows it (`w:qFormat`, schema 19), said only where it differs from
+   * what `ext` says, or from Word's for a style without one.
+   */
+  quick?: boolean;
   /** The `w:style` this was read from, verbatim (UI priority…). */
   ext?: string;
 }
@@ -528,9 +533,24 @@ export interface FoliDocument {
    * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
    * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt;
    * 17: Don't hyphenate, the default tab stop, mirrored margins and a run's position; 18: a
-   * chart's data edited).
+   * chart's data edited; 19: a style put in the gallery or taken out of it).
    */
-  schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | typeof SCHEMA_VERSION;
+  schemaVersion:
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
   /** Document defaults (`w:docDefaults`). */
@@ -580,6 +600,10 @@ export function migrateToV5(doc: FoliDocumentV4): FoliDocument {
   return { ...doc, schemaVersion: 5 };
 }
 
+/** Whether a style among `styles` (some JSON) says whether the gallery shows it (schema 19). */
+const listed = (styles: unknown): boolean =>
+  Array.isArray(styles) && styles.some((s) => isRecord(s) && s.quick !== undefined);
+
 /**
  * The lowest schema `doc`'s content needs (ADR-0008: a document is saved with it, so an older
  * 1.x reads it when it can): 10 for text boxes, 9 for page decoration (the page color, a section's page borders or
@@ -602,6 +626,8 @@ export function schemaVersionOf(
     ...doc.comments.map((c) => ({ content: c.content })),
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
+  // What Word's own flags say stays in `ext` and needs no schema: only a change made here does.
+  if (listed(doc.styles)) return 19;
   if (trees.some((tree) => laterNode(tree, 17))) return 18;
   // Word's files say 17 by their settings: the kept XML is not scanned for them.
   if (hasV17(doc) || V17_SETTINGS.some((k) => doc.settings?.[k] !== undefined)) return 17;
@@ -702,7 +728,8 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 14 ||
     version === 15 ||
     version === 16 ||
-    version === 17
+    version === 17 ||
+    version === 18
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
@@ -711,6 +738,8 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
         if (Object.hasOwn(input, key)) fail(key, "unknown key (schema 5 and later)");
     if (version < 14 && Object.hasOwn(input, "properties"))
       fail("properties", `is of schema 14 (the document says schema ${String(version)})`);
+    if (listed(input.styles))
+      fail("styles", `quick is of schema 19 (the document says schema ${version})`);
     const doc = parseDocument({ ...input, schemaVersion: SCHEMA_VERSION }, options);
     // Read once parsed: what parsing refuses (cyclic content) is not walked.
     if (version < 15 && hasProofing(input))
@@ -1642,9 +1671,37 @@ function check(path: string, value: unknown, checker: Check): void {
 }
 
 /**
- * Following `next` from any item ends (no item reaches itself). Linear: each item is walked
- * once. Ids that occur twice resolve to the first, as Word does.
+ * An item that following `next` leads back to itself (its index); undefined when every item's
+ * way ends. Linear: each item is walked once. Ids that occur twice resolve to the first, as
+ * Word does.
+ * @internal
  */
+export function circleIn<T>(
+  items: readonly T[],
+  id: (item: T) => unknown,
+  next: (item: T) => unknown,
+): number | undefined {
+  const byId = new Map<unknown, number>();
+  items.forEach((item, i) => {
+    if (!byId.has(id(item))) byId.set(id(item), i);
+  });
+  const state = new Uint8Array(items.length); // 0 unseen, 1 on the current path, 2 ends
+  for (let start = 0; start < items.length; start++) {
+    const path: number[] = [];
+    let at: number | undefined = start;
+    while (at !== undefined && state[at] === 0) {
+      state[at] = 1;
+      path.push(at);
+      const target = next(items[at] as T);
+      at = target === undefined ? undefined : byId.get(target);
+    }
+    if (at !== undefined && state[at] === 1) return at;
+    for (const i of path) state[i] = 2;
+  }
+  return undefined;
+}
+
+/** Fails at an item that following `next` leads back to itself (`circleIn`). */
 function noCycles<T>(
   path: string,
   items: readonly T[],
@@ -1652,23 +1709,8 @@ function noCycles<T>(
   next: (item: T) => unknown,
   message: (item: T) => string,
 ): void {
-  const byId = new Map<unknown, number>();
-  items.forEach((item, i) => {
-    if (!byId.has(id(item))) byId.set(id(item), i);
-  });
-  const state = new Uint8Array(items.length); // 0 unseen, 1 on the current path, 2 ends
-  items.forEach((_, start) => {
-    const path_: number[] = [];
-    let at: number | undefined = start;
-    while (at !== undefined && state[at] === 0) {
-      state[at] = 1;
-      path_.push(at);
-      const target = next(items[at] as T);
-      at = target === undefined ? undefined : byId.get(target);
-    }
-    if (at !== undefined && state[at] === 1) fail(`${path}[${at}]`, message(items[at] as T));
-    for (const i of path_) state[i] = 2;
-  });
+  const at = circleIn(items, id, next);
+  if (at !== undefined) fail(`${path}[${at}]`, message(items[at] as T));
 }
 
 function blocks(content: NodeJSON[], path: string, schema: Schema): Node[] {
@@ -1708,6 +1750,7 @@ const checkStyle: Check = shape(
     row: checkRowProperties,
     cell: checkCellProperties,
     conditions: listOf(checkCondition, TABLE_CONDITIONS.length),
+    quick: bool,
     ext: xml,
   },
   ["id", "type"],

@@ -45,6 +45,7 @@ import { FoliNavigation } from "./FoliNavigation.js";
 import { FoliOutline } from "./FoliOutline.js";
 import { FoliRuler, type FoliRulerProps } from "./FoliRuler.js";
 import { FoliStatusBar, type FoliStatusBarProps } from "./FoliStatusBar.js";
+import { FoliStyles } from "./FoliStyles.js";
 import { FoliTitleBar, type FoliTitleBarProps } from "./FoliTitleBar.js";
 import {
   FoliToolbar,
@@ -521,6 +522,15 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             >
               {translate({ ...locale?.messages, ...toolbarProps?.messages }, LEAVE_FOCUS)}
             </button>
+          )}
+          {!focusing && (
+            <FoliStyles
+              editor={editor}
+              readOnly={readOnly || commentOnly}
+              dialogs={toolbar !== false}
+              messages={toolbarProps?.messages}
+              onClickCommand={() => canvasRef.current?.focus()}
+            />
           )}
           {comments !== false && !focusing && (
             <FoliComments

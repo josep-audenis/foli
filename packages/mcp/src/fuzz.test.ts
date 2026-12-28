@@ -51,6 +51,7 @@ const EDITS = [
   "insert_paragraphs",
   "delete_block",
   "set_style",
+  "edit_style",
   "comment",
   "fill_control",
 ];

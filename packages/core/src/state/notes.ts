@@ -230,16 +230,17 @@ export function noteIds(state: EditorState): (kind: NoteKind) => string {
 const styleNames = (kind: NoteKind) => ({ text: `${kind} text`, reference: `${kind} reference` });
 
 /** The note styles of `kind`, added as Word's built-ins when missing. */
-function noteStyles(envelope: WordEnvelope, kind: NoteKind) {
+function noteStyles(state: EditorState, kind: NoteKind, envelope?: WordEnvelope) {
   const names = styleNames(kind);
-  const text = ensureStyle({ envelope }, names.text);
-  const reference = text && ensureStyle({ envelope: text.envelope }, names.reference, "character");
+  const text = ensureStyle(state, names.text, "paragraph", envelope);
+  const reference = text && ensureStyle(state, names.reference, "character", text.envelope);
   if (!text || !reference) return null;
   // The linked character style Word keeps with the paragraph style.
   const linked = ensureStyle(
-    { envelope: reference.envelope },
+    state,
     `${kind === "footnote" ? "Footnote" : "Endnote"} Text Char`,
     "character",
+    reference.envelope,
   );
   return { text: text.id, reference: reference.id, envelope: (linked ?? reference).envelope };
 }
@@ -260,7 +261,7 @@ export function insertNote(kind: NoteKind = "footnote", options: InsertNoteOptio
     const { $to } = state.selection;
     if (!$to.parent.inlineContent) return false;
     if (!dispatch) return true;
-    const styles = noteStyles(context.envelope, kind);
+    const styles = noteStyles(state, kind);
     if (!styles) return false;
     const { schema } = state;
     const style = schema.mark("characterStyle", { id: styles.reference });
@@ -402,8 +403,8 @@ export function convertNotes(to: NoteKind, story?: string): Command {
     );
     if (!picked.length) return false;
     if (!dispatch) return true;
-    const source = noteStyles(context.envelope, from);
-    const target = noteStyles(source?.envelope ?? context.envelope, to);
+    const source = noteStyles(state, from);
+    const target = noteStyles(state, to, source?.envelope);
     if (!source || !target) return false;
     const tr = state.tr.setMeta(untracked, true).setMeta(closeHistory, true);
     const fresh = noteIds(state);

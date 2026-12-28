@@ -55,6 +55,7 @@ import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
 import {
   isBasedOnItself,
+  namedStyles,
   otherTrees,
   type Story,
   storyBody,
@@ -417,6 +418,7 @@ function fit(
   // Others may be adding definitions under the same ids and keys now, and only one would stay.
   const shared = isShared(state);
 
+  let named: ReadonlySet<string> | undefined;
   const mapStyle = (id: string): string | null => {
     const known = styleIds.get(id);
     if (known !== undefined) return known;
@@ -433,7 +435,9 @@ function fit(
       styleIds.set(id, found.id);
       return found.id;
     }
-    const ids = new Set(styles.map((s) => s.id));
+    // An id text still names, its style deleted, is not taken: that text would get this style.
+    named ??= namedStyles(state);
+    const ids = new Set([...named, ...styles.map((s) => s.id)]);
     let next = own;
     // Counted alike by everyone, as in `ensureStyle`: one name pasted twice at once is one style.
     for (let i = 1; ids.has(next); i++) next = `${own}${i}`;

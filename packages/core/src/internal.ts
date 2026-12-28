@@ -42,6 +42,9 @@ export {
 // the text at a place, which pasted tables and pictures fit in (48.1).
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 // A cell around a position (36.5: the Border Painter finds the cell it paints).
+// A style's formatting set with the text's own commands (50.4, 50.8): the dialog and the agent.
+export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
+export { styleLook } from "./state/styles.js";
 export { cellDepth } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
 export { galleryStyle, tinted } from "./state/tablestyles.js";
@@ -86,3 +89,4 @@ export {
 } from "./v3/index.js";
 // DrawingML's preset geometries (Phase 34's shapes, Phase 40's SmartArt shapes read).
 export { GEOMETRIES } from "./v3/schema.js";
+export { styleListing, wordStyle } from "./v3/stylenames.js";

@@ -49,6 +49,7 @@ import {
 } from "./read.js";
 import { type Refusal, type Result, refuse } from "./result.js";
 import { type StoryKind, storyUses } from "./stories.js";
+import { editStyle, type StyleChange, type StyleItem, styleList } from "./styles.js";
 import {
   autoFitTable,
   type CellBorders,
@@ -198,6 +199,13 @@ export interface Session {
   target(handle: string): Result<{ target: DocumentTarget }>;
   /** The paragraph styles there are, by the names `read` shows and `setStyle` takes. */
   styles(): string[];
+  /** Every style there is, paragraphs' and text's, with what it is based on, its use and look. */
+  styleList(): StyleItem[];
+  /**
+   * Makes (`create`), changes or deletes a style, named by its name or id. Word tracks none of
+   * it: refused unless the session is `untracked`. All or nothing; one undo step.
+   */
+  editStyle(name: string, change: StyleChange): Result<Changed>;
   /**
    * Puts a paragraph in a style, named by its name or id (capitals do not count). Its direct
    * formatting stays. Recorded as a tracked formatting change.
@@ -678,6 +686,8 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
       return { ok: true, target: { story, from: pos + 1, to: pos + node.nodeSize - 1 } };
     },
     styles: () => styles(context),
+    styleList: () => styleList(context),
+    editStyle: (name, change) => whole(() => editStyle(context, name, change)),
     setStyle: (handle, style) => setStyle(contextOf(handle), handle, style),
     comment: (handle, text, options) => {
       const where = contextOf(handle);

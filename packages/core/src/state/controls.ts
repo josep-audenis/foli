@@ -480,10 +480,11 @@ export function placeholderRun(
   state: EditorState,
   control: ControlJSON,
   envelope: WordEnvelope,
+  write = true,
 ): { run: Node; envelope: WordEnvelope } {
   const text = placeholderText(control);
   if (text === BLANK_PLACEHOLDER) return { run: state.schema.text(text), envelope };
-  const style = ensureStyle({ envelope }, "Placeholder Text", "character");
+  const style = ensureStyle(state, "Placeholder Text", "character", envelope, write);
   const mark = style && state.schema.marks.characterStyle?.create({ id: style.id });
   return {
     run: state.schema.text(text, mark ? [mark] : []),
@@ -1519,7 +1520,7 @@ export function insertControl(
         const state2 = control.checked ? CHECKED : UNCHECKED;
         inside = schema.text(glyph(state2), [fontMark(schema.marks.font as MarkType, state2.font)]);
       } else {
-        const made = placeholderRun(state, control, envelope);
+        const made = placeholderRun(state, control, envelope, !!dispatch);
         inside = made.run;
         nextEnvelope = made.envelope;
       }

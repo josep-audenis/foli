@@ -63,7 +63,7 @@ const value = fc.oneof(
 );
 const METHODS = [
   "blocks", "block", "replaceText", "replaceText", "insertAfter", "insertAfter", "insertBefore",
-  "deleteBlock", "styles", "setStyle", "setStyle", "comment", "controls", "fillControl",
+  "deleteBlock", "styles", "setStyle", "editStyle", "comment", "controls", "fillControl",
   "updateFields", "nope",
 ]; // biome-ignore format: a list
 const op = fc

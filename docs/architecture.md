@@ -1738,6 +1738,23 @@ CSS framework.
   paste of tab-separated cells, the title). `@folijs/agent`: `read` lists each chart's data under
   its handle; `object`'s `chart` sets data and title.
 
+### Styles made and changed (Phase 50, ADR-0026)
+
+- `@folijs/core`: `state/styles.ts` has the commands and what they read (`documentStyles`,
+  `styleDefinition`, `styleProblem`, `createStyle`, `changeStyle`, `deleteStyle`, the selection's);
+  `v3/stylenames.ts` Word's names with their priority and gallery flag. Each command writes the
+  envelope's styles once (`EnvelopeStep`s, one undo step). `EnvelopeStep.rebase` merges two people's
+  changes of one style by property, and settles deletions, loops and names; `history.ts` takes back
+  only what one gave. Schema 19: `quick`. `state/styledraft.ts` (`@folijs/core/internal`): the small
+  editor a style's formatting is set on, for the dialog and the agent.
+- `@folijs/view`: `word/restyle.ts`: `restyled(before, after)` says which blocks a change of the
+  envelope can have changed; `renderPages` keeps the DOM and measures of the others. A change of the
+  styles alone draws the page, headers and notes included; during a composition, when it ends.
+- `@folijs/react`: `FoliStyles` (the two panes), `StyleDialog` (New Style, Modify Style: the Font,
+  Paragraph, Tabs, Borders and Language dialogs on the draft), the gallery's menu.
+- `@folijs/docx`: `w:customStyle`, `w:qFormat` and `w:uiPriority` written for styles Foli made or
+  changed. `@folijs/agent`: `styles.ts`, `edit_style`.
+
 ### Phase 42: the gaps of 29–40
 
 What the phase added to the structure (each task's own detail is in its section above):

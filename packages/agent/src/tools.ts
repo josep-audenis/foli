@@ -10,6 +10,7 @@ import type { Changed } from "./operations.js";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 import type { Session } from "./session.js";
+import type { StyleItem } from "./styles.js";
 import type { Control } from "./templates.js";
 
 /** Blocks the `read` tool gives when it is not told how many. */
@@ -113,6 +114,18 @@ const UNTRACKED_SAID = {
   off: "This session refuses what Word cannot track.",
   on: "This session makes what Word cannot track untracked, and the answer lists it: tell the person.",
 };
+
+/** A style as list_styles says it with details. */
+const styleLine = (s: StyleItem) =>
+  `${s.name}: ${[
+    s.type,
+    s.basedOn && `based on ${s.basedOn}`,
+    s.next && `then ${s.next}`,
+    s.used ? "in use" : "not used",
+    s.look,
+  ]
+    .filter(Boolean)
+    .join(", ")}`;
 
 /** A watermark's picture: its path, read by the host, as `insert`'s picture. */
 const watermarkPicture = (
@@ -452,10 +465,61 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "list_styles",
     description:
-      "Lists the paragraph styles of an open document, by the names set_style and insert_paragraphs take.",
-    inputSchema: args({}),
-    run: (session) => ({ text: session.styles().join("\n") }),
-    methods: [],
+      "Lists the paragraph styles of an open document, by the names set_style and insert_paragraphs take. details: character styles too, each with its base, use and look.",
+    inputSchema: args({ details: { type: "boolean", description: "All of them, a line each." } }),
+    run: (session, { details }) => ({
+      text: details ? session.styleList().map(styleLine).join("\n") : session.styles().join("\n"),
+    }),
+    methods: [
+      {
+        name: "styleList",
+        signature: "doc.styleList(): { name, type, basedOn, next, used, builtIn, gallery, look }[]",
+        call: (session) => session.styleList(),
+      },
+    ],
+  },
+  {
+    name: "edit_style",
+    untracked: true,
+    description:
+      "Makes, changes or deletes a style, and with it all the text that uses it: to restyle a document change its styles, not each paragraph. What is left out stays. Word cannot track it.",
+    // The formats' fields are format_text's and format_paragraph's, checked by the session.
+    inputSchema: args(
+      {
+        name: { type: "string", description: "The style's; with create, the new one's." },
+        create: { type: "boolean", enum: [true], description: "Make it." },
+        delete: { type: "boolean", enum: [true], description: "Delete it; not Word's own." },
+        rename: { type: "string", description: "A new name; not of Word's own." },
+        type: {
+          type: "string",
+          enum: ["paragraph", "character"],
+          description: "create: default paragraph.",
+        },
+        basedOn: { ...STRING_OR_NULL, description: "A style's name." },
+        next: { ...STRING_OR_NULL, description: "The style of the paragraph after it." },
+        gallery: { type: "boolean", description: "In the Styles gallery." },
+        text: { ...OBJECT, description: "As format_text's format, no case, link or style." },
+        paragraph: { ...OBJECT, description: "As format_paragraph's format, no list." },
+      },
+      ["name"],
+    ),
+    run(session, a) {
+      // The rest is the change, but for what a server adds to every tool (`document`).
+      const { name, document: _, ...change } = a;
+      return told(session.editStyle(name as string, change as never));
+    },
+    methods: [
+      {
+        name: "editStyle",
+        signature:
+          "doc.editStyle(name, change): { text, untracked? }   // change: edit_style's arguments but name",
+        effect: "edit",
+        call(session, [a, b]: Args) {
+          const { blocks, text, untracked } = given(session.editStyle(a, b));
+          return { blocks, text, ...(untracked ? { untracked } : {}) };
+        },
+      },
+    ],
   },
   {
     name: "comment",
@@ -902,7 +966,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "format_text",
     description:
-      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: size in points; spacing between characters and position raised, in points, negative condenses or lowers; color RRGGBB; highlight a Word highlight color (yellow…); language a tag (en-GB); link an address; case deletes and inserts the text again; clear takes own formatting off, first; null gives a value back to the style (link: off). read with formatting shows what text has now. Returns the block as it reads now.",
+      "Formats a paragraph's text, as a tracked formatting change: all of it, or on text in it (exactly as read shows it, there once, or every place with all). format says what to change, the rest stays: size in points; spacing between characters and position raised, in points, negative condenses or lowers; color RRGGBB; highlight a Word highlight color (yellow…); language a tag (en-GB); link an address; case deletes and inserts the text again; clear takes own formatting off, first; style a character style by name; null gives a value back to the style (link: off). read with formatting shows what text has now. Returns the block as it reads now.",
     inputSchema: args(
       {
         handle: HANDLE,
@@ -927,6 +991,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             language: STRING_OR_NULL,
             case: { type: "string", enum: CASES },
             clear: { type: "boolean", enum: [true] },
+            style: STRING_OR_NULL,
             font: STRING_OR_NULL,
             size: NUMBER_OR_NULL,
             color: STRING_OR_NULL,

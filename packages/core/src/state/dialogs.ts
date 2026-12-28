@@ -4,17 +4,25 @@
  */
 
 import type { Command, Transaction } from "./state.js";
+import { styleDefinition } from "./styles.js";
 import { paragraphFormatAt } from "./wordformat.js";
 
 /**
  * The dialogs a UI opens on request (the React toolbar's built-in ones): Word's formatting
  * dialogs, the keyboard shortcuts' help (39.2), and the keys to cut, copy and paste with when the
- * browser keeps its clipboard from the page (49.3).
+ * browser keeps its clipboard from the page (49.3), and a new style's (50.4).
  */
-export type DialogName = "font" | "paragraph" | "tabs" | "language" | "shortcuts" | "clipboard";
+export type DialogName =
+  | "font"
+  | "paragraph"
+  | "tabs"
+  | "language"
+  | "shortcuts"
+  | "clipboard"
+  | "style";
 
 const DIALOGS: readonly DialogName[] = [
-  ...(["font", "paragraph", "tabs", "language", "shortcuts", "clipboard"] as const),
+  ...(["font", "paragraph", "tabs", "language", "shortcuts", "clipboard", "style"] as const),
 ];
 /** The ones that are not for the selected paragraphs. */
 const ANYWHERE: ReadonlySet<DialogName> = new Set(["shortcuts", "clipboard"]);
@@ -25,7 +33,8 @@ export const dialogRequest = "dialogRequest";
 /**
  * Asks the UI to open Word's Font, Paragraph, Tabs or Language (Set Proofing Language, 38.2)
  * dialog for the selection, or the keyboard shortcuts' help (`"shortcuts"`, 39.2), or
- * the clipboard's keys (`"clipboard"`, 49.3), with a transaction that changes nothing and carries
+ * the clipboard's keys (`"clipboard"`, 49.3), or for a new style from the selection (`"style"`,
+ * 50.4), with a transaction that changes nothing and carries
  * `dialogRequest`. A formatting dialog applies in a Word document where the selection has a
  * paragraph, the other two always; without such a UI nothing opens.
  */
@@ -35,6 +44,27 @@ export function openDialog(name: DialogName): Command {
     dispatch?.(state.tr.setMeta(dialogRequest, name));
     return true;
   };
+}
+
+/** Transaction metadata set by `openStyleDialog`: the style's id. */
+const styleRequest = "styleRequest";
+
+/**
+ * Asks the UI for the dialog that changes style `id` (Word's Modify Style, 50.4); `openDialog`'s
+ * `"style"` is for a new one. Applies when there is such a style, or it can be added.
+ */
+export function openStyleDialog(id: string): Command {
+  return (state, dispatch) => {
+    if (!styleDefinition(state, id)) return false;
+    dispatch?.(state.tr.setMeta(dialogRequest, "style").setMeta(styleRequest, id));
+    return true;
+  };
+}
+
+/** The style `tr` asks to change (`openStyleDialog`); null for a new one, or no such request. */
+export function requestedStyle(tr: Transaction): string | null {
+  const id = tr.getMeta(styleRequest);
+  return typeof id === "string" ? id : null;
 }
 
 /** The dialog `tr` asks for (`openDialog`), or null. */

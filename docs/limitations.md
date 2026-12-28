@@ -701,15 +701,25 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   longer find what they change); it does not run the locked content controls' rules again, which
   depend on the command that made the edit: an app whose clients may be hostile checks locks in
   `authorize`.
-- Two people changing one property of one style at once: the last confirmed wins; other envelope
-  entries (other styles, other properties) merge.
+- Two people changing one property of one style at once (its font size, line spacing, one border, one
+  tab stop): the last confirmed wins; other envelope entries (other styles, other properties) merge.
+- A section's page width, height and orientation are properties of their own there: one person choosing
+  another size while another turns the page leaves a size of both.
 - Two people pasting at once, before either has the other's edit: two bookmarks of one name both
   stay. Styles of one name become one, as when a paste finds the name in use: the definition
   confirmed first stays, for both texts.
 - An image, style or list kept at undo because someone else's content uses it stays in the
   document when that content goes too, as a deleted picture's does.
-- A style that others' changes would leave based on itself is based on none instead, and loses
-  what its base gave it (two documents pasted together where Q is based on P, and P on Q).
+- A style that others' changes would leave based on itself keeps the base it had, or has none when it
+  is new (two documents pasted together where Q is based on P, and P on Q).
+- Two people changing one level of a list at once keep a part of each: a bullet from one can show the
+  other's `%1)`.
+- A style deleted by one while another puts the first text in it comes back.
+- Undo of a style's change goes by the value: a property that someone else has since set to that same
+  value is taken back too.
+- Putting a style in the Styles gallery, or taking it out, writes schema 19: in a session, a client of
+  a release before it stops there (`unknown key quick`). Making, changing and deleting styles does not.
+- A style based on one that someone else deletes at the same moment loses what that one gave it.
 - An image given back for a picture that undo or redo shows again counts for the authority's
   `limits` as a new one does: a client whose user added no image can be refused as `too-large`,
   which stops its sending.
@@ -819,7 +829,7 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   paragraph's top left (the UI keeps it where it is drawn; a session draws nothing).
 - Text formatting (23.4, 43.2): bold, italic, underline and its styles, strike and double
   strike, all caps, small caps, hidden, superscript and subscript, font, size, color,
-  highlight, character spacing, position, language, do-not-check and links, on a paragraph or
+  highlight, character spacing, position, language, do-not-check, a character style and links, on a paragraph or
   text in it; Change Case (a tracked deletion and insertion, as Word) and Ctrl+Space's clearing.
   Not the underline's own color, text effects (outline, shadow, emboss), shading of text or
   Clear All Formatting (which also takes the paragraph style off: `set_style` does that).
@@ -913,7 +923,7 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   (undo takes it back since 1.6; rejecting a tracked change does not).
 - A handle lost (its block removed, or joined into the next) does not come back with undo.
 - Every operation reads the whole body again; not measured on long documents.
-- The tools' words (names, descriptions, schemas) cost a model about 24,300 characters, 28,300
+- The tools' words (names, descriptions, schemas) cost a model about 25,700 characters, 29,900
   with code mode's `run`, and the instructions 2,700 (43.9, ADR-0013): a large part of a small
   model's context. Not yet tried with a fresh model over every tool of Phase 43.
 
@@ -1169,10 +1179,43 @@ Details in the [package README](../packages/docx/README.md).
   entries of the right-click menu are hidden with the editing ones.
 - The mini toolbar is for the pointer, as Word's: the keyboard does not reach it (the ribbon
   has the same commands). It shows after a drag that ends in the editor's body, not outside it.
-- The Styles gallery draws Word's built-in headings the document does not have yet in the
-  default look until one is used. Word's Quick Styles and their order come from `w:qFormat` and
-  `w:uiPriority` as the file has them.
+- The Styles gallery shows the Quick Styles only (`w:qFormat`, in the order of `w:uiPriority`), as
+  Word's; the Styles pane has the others.
 - The ribbon's icons are Lucide's, not Word's.
+
+## Styles (Phase 50)
+
+Checked against Word 16 through its object model (ADR-0026), not its dialogs, which only a visible
+Word shows: what New Style offers first, what Update to Match Selection takes from mixed text, the
+order of the pane and the words of its menu are Foli's reading.
+
+- Not offered: Automatically update (a file's setting is kept, and Foli changes no style by itself for
+  it), aliases (kept), locked or hidden styles, a keyboard shortcut for a style, a style's numbering
+  (Phase 51), making or changing table and list styles, Word's Style Inspector for table and list
+  formatting, style sets and importing styles from another document.
+- Deleting a style asks nothing: one undo gives it back, with its text. Its paragraphs go on naming it
+  and show in the default style, in Word too (which drops the name when it saves).
+- Update to match the selection leaves the style's numbering, and its outline level unless the
+  selected paragraphs have one of their own. Text that looks as the style now does loses that
+  formatting of its own, unless that is more than 1000 stretches of text (one or more in each
+  paragraph; text both bold and italic is two): they keep it, look the same, and do not follow a later
+  change of the style.
+- A new style made from an item of a list takes the list with it: text put in the style joins the list.
+- A character style based on another, or bold text in a bold character style, can give a style made
+  or updated from the selection another look than the text shows: bold in both the paragraph's and the
+  character style shows as not bold, on Foli's pages as in Word, and only these commands read it as
+  bold. Text deleted with tracking counts as text there.
+- Pasting a paragraph style whose name a character style of the document has leaves two styles of one
+  name.
+- The applied-formatting pane is about the word a caret is in; between words, about the text typed next.
+  It names formatting for complex-script or East Asian text only as Other formatting.
+- One of Word's own added by Foli says no kerning (`w:kern`), which Foli does not model: Title is the
+  one that has it.
+- TOC Heading is not among the styles offered before the document has it.
+- The panes are not shown in read-only and comment-only documents. New Style and Modify Style are the
+  toolbar's dialogs: without a toolbar, `FoliStyles` takes `dialogs={false}` and its other entries work.
+- A style changed while someone composes text (an input method) is drawn when the composition ends.
+- Changing a style most of the document is based on (Normal) lays all of it out again.
 
 ## Word's dialogs (Phase 30)
 

@@ -297,16 +297,22 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent, collab and pdf's renderer raised after Phase 49 (172.5, 83.8 and 139.1 kB; 173.0, 85.0
  * and 140.0 allowed), all at their limit: in a shared document undo leaves the images, styles and
  * lists others use, and pasted styles keep apart (about 1.5 kB of core, which each carries).
+ * All but pdf and a locale raised in 50.8 (core 154.6, view 202.4, React 375.4, FoliEditor 367.0,
+ * docx 107.2, agent 180.4, collab 85.0 and pdf's renderer 140.3 kB; 158.0, 206.0, 382.0, 374.0,
+ * 110.0, 184.0, 87.0 and 143.0 allowed): styles made and changed. Core's commands and Word's style
+ * names (about 6.8 kB; the others carry what they reach of it), two people's changes of one
+ * style merged; in React the Styles pane, what is applied here and the Modify Style dialog
+ * (about 6.5 kB), in agent `edit_style`.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 151_552 },
-  { name: "@folijs/view", entry: dist("view"), budget: 206_848 },
-  { name: "@folijs/react", entry: dist("react"), budget: 374_784 },
-  { name: "FoliEditor only", entry: appEntry, budget: 366_592 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 109_568 },
+  { name: "@folijs/core", entry: dist("core"), budget: 161_792 },
+  { name: "@folijs/view", entry: dist("view"), budget: 210_944 },
+  { name: "@folijs/react", entry: dist("react"), budget: 391_168 },
+  { name: "FoliEditor only", entry: appEntry, budget: 382_976 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 112_640 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 177_152 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 87_040 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 188_416 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 89_088 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {
@@ -320,7 +326,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 143_360,
+    budget: 146_432,
   },
 ];
 

@@ -72,6 +72,8 @@ export interface TextFormat {
     position?: number | null;
     /** Word's Change Case, tracked as a deletion and an insertion. */
     case?: Exclude<TextCase, "cycle">;
+    /** A character style, or a paragraph style that text can be put in, by name; null: none. */
+    style?: string | null;
     /** Takes the text's own character formatting off first (Ctrl+Space). */
     clear?: true;
     /** The proofing language, a BCP 47 tag ("en-GB", "fr-FR"); null: the style's. */
@@ -112,6 +114,7 @@ export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";
 export { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 export { type Checkpoint, openSession, type ReadOptions, type ReadResult, type Session, type SessionOptions, } from "./session.js";
+export type { StyleChange, StyleItem } from "./styles.js";
 export type { CellBorders, CellPlace, CellText, InsertTableOptions, ShadeOptions, TableFormat, } from "./tables.js";
 export type { Control, ControlPropertiesChange, Unfilled, UpdateFieldsOptions, } from "./templates.js";
 export { AGENT_TOOLS, type AgentTool, agentTools, INSTRUCTIONS, READ_LIMIT, type ScriptMethod, type ToolAnswer, type ToolDefinition, type ToolHost, toolsFor, } from "./tools.js";
@@ -676,6 +679,7 @@ import { type PageSetup } from "./pages.js";
 import { type ParagraphFormat } from "./paragraphs.js";
 import { type Block } from "./read.js";
 import { type Result } from "./result.js";
+import { type StyleChange, type StyleItem } from "./styles.js";
 import { type CellBorders, type CellPlace, type CellText, type InsertTableOptions, type ShadeOptions, type TableFormat } from "./tables.js";
 import { type Control, type ControlPropertiesChange, type Unfilled, type UpdateFieldsOptions } from "./templates.js";
 export interface SessionOptions {
@@ -794,6 +798,13 @@ export interface Session {
     }>;
     /** The paragraph styles there are, by the names `read` shows and `setStyle` takes. */
     styles(): string[];
+    /** Every style there is, paragraphs' and text's, with what it is based on, its use and look. */
+    styleList(): StyleItem[];
+    /**
+     * Makes (`create`), changes or deletes a style, named by its name or id. Word tracks none of
+     * it: refused unless the session is `untracked`. All or nothing; one undo step.
+     */
+    editStyle(name: string, change: StyleChange): Result<Changed>;
     /**
      * Puts a paragraph in a style, named by its name or id (capitals do not count). Its direct
      * formatting stays. Recorded as a tracked formatting change.
@@ -981,6 +992,47 @@ export declare function openSession(document: EditorDocument, options: SessionOp
 
 // stories.d.ts
 export {};
+
+// styles.d.ts
+import { type TextFormat } from "./formatting.js";
+import { type ParagraphFormat } from "./paragraphs.js";
+/** A style of the document, by the names the other tools take. */
+export interface StyleItem {
+    name: string;
+    type: "paragraph" | "character";
+    basedOn: string | null;
+    /** The style of the paragraph after one in it; null: the same. */
+    next: string | null;
+    /** Whether text of the document is in it. */
+    used: boolean;
+    /** One of Word's own: changed, never renamed or deleted. */
+    builtIn: boolean;
+    /** Whether the Styles gallery shows it. */
+    gallery: boolean;
+    /** Its text as it shows: font, points, bold, italic, color. */
+    look: string;
+}
+/** What to change of a style; what is left out stays as it is. */
+export interface StyleChange {
+    /** Make the style: `name` is the new one's. */
+    create?: true;
+    /** Delete it: its paragraphs become Normal's, its text keeps no style. Alone. */
+    delete?: true;
+    /** A new name. */
+    rename?: string;
+    /** `create`: a paragraph style (the default; text alone can be put in it too), or text's. */
+    type?: "paragraph" | "character";
+    /** The style it is based on, by name; null: none. */
+    basedOn?: string | null;
+    /** The style of the paragraph after one in it, by name; null: the same. */
+    next?: string | null;
+    /** Whether the Styles gallery shows it. */
+    gallery?: boolean;
+    /** Its text's formatting, as `formatText` takes it. */
+    text?: Omit<TextFormat, "case" | "link" | "style">;
+    /** Its paragraphs' formatting, as `formatParagraphs` takes it. */
+    paragraph?: Omit<ParagraphFormat, "list">;
+}
 
 // tables.d.ts
 /**

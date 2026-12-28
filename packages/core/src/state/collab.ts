@@ -21,6 +21,7 @@ import {
   CommentStep,
   changesDefinition,
   type Definitions,
+  deletedStyles,
   EnvelopeStep,
   missingDefinitions,
   removedDefinitions,
@@ -312,6 +313,11 @@ function received(
   }
   for (const step of theirs) tr.step(step);
   const context = wordContext(state);
+  // Styles that someone, or this editor, deleted while text uses them: they stay deleted.
+  const taken = count
+    ? new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)])
+    : new Map();
+  const deleted = [...deletedStyles(state, state.tr, taken), ...deletedStyles(state, tr, taken)];
   const rebased: Step[] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
     const end = ends[i] as number;
@@ -322,8 +328,11 @@ function received(
       // An envelope change made from what the others changed since: merged over it.
       if (mapped instanceof EnvelopeStep) {
         const step = mapped.rebase(afterEnvelopeSteps(context.envelope, tr.steps));
-        // An image someone else gave back first is not sent again.
-        const done = step.key === "resources" && deepEqual(step.before, step.after);
+        // An image someone else gave back first is not sent again, nor the change of a style they
+        // took away.
+        const done =
+          (step.key === "resources" || step.after === undefined) &&
+          deepEqual(step.before, step.after);
         mapped = done ? null : step;
       }
       // A comment changed since by someone else: this change goes on from theirs (undo then
@@ -353,6 +362,7 @@ function received(
     // before the other's is here: it stays when this editor's undo took it, and is given again
     // when theirs did.
     const known = new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)]);
+    for (const name of deleted) known.delete(name);
     const missing = missingDefinitions(state, tr, known);
     if (
       [...missing.keys()].some((name) => !keep.has(name)) &&

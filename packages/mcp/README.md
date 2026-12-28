@@ -76,6 +76,7 @@ with a handle (`[b7]`), and edits by handle:
 | `delete_block`                    | Deletes a paragraph, or a table                                   |
 | `move_block`                      | Moves a block, or a heading with its content, as a tracked move   |
 | `set_style`, `list_styles`        | Puts a paragraph in a style                                       |
+| `edit_style`                      | Makes, changes, renames and deletes styles (untracked)            |
 | `comment`                         | Adds, lists, replies to, edits, resolves and deletes comments     |
 | `list_controls`, `fill_control`   | A template's content controls: fill; items, properties untracked  |
 | `update_fields`                   | Fills merge fields from data; updates dates and references        |
@@ -93,7 +94,7 @@ with a handle (`[b7]`), and edits by handle:
 What the tools return, the read format and what each operation refuses are `@folijs/agent`'s:
 see [its README](../agent/README.md). The server tells the model the format in its
 instructions and in each tool's description; no system prompt is needed. The tools' words cost
-about 24,300 characters with their schemas (28,300 with `--code`; ADR-0013).
+about 25,700 characters with their schemas (29,900 with `--code`; ADR-0013).
 Which change a person makes in Foli's UI each tool makes, and which are still to come:
 [agent parity](https://github.com/josep-audenis/foli/blob/main/docs/guides/agent-parity.md).
 

@@ -23,6 +23,7 @@ export {
   type Session,
   type SessionOptions,
 } from "./session.js";
+export type { StyleChange, StyleItem } from "./styles.js";
 export type {
   CellBorders,
   CellPlace,

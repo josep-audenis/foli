@@ -176,6 +176,7 @@ const NAMES = {
   multiplePages: 1,
   pageWidth: 1,
   styleGallery: 1,
+  stylesPane: 1,
   tableStyleGallery: 1,
   tablePen: 1,
   cellBorders: 1,

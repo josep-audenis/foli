@@ -39,6 +39,7 @@ import {
   FoliRuler,
   type FoliRulerProps,
   FoliStatusBar,
+  FoliStyles,
   FoliToolbar,
   type SaveFormat,
   useEditorState,
@@ -350,15 +351,18 @@ const showToolbar = () => {
     </>,
   );
   commentsPane.render(
-    <FoliComments
-      editor={editor}
-      onlyOwnComments={commenting}
-      mentions={PEOPLE}
-      // An app would email them from its server; the playground logs who was tagged.
-      onMention={({ comment, people }) =>
-        console.info(`Comment ${comment.id} tags`, people.map((p) => p.email).join(", "))
-      }
-    />,
+    <>
+      <FoliStyles editor={editor} readOnly={commenting} onClickCommand={() => view.focus()} />
+      <FoliComments
+        editor={editor}
+        onlyOwnComments={commenting}
+        mentions={PEOPLE}
+        // An app would email them from its server; the playground logs who was tagged.
+        onMention={({ comment, people }) =>
+          console.info(`Comment ${comment.id} tags`, people.map((p) => p.email).join(", "))
+        }
+      />
+    </>,
   );
   navigation.render(<FoliNavigation editor={editor} readOnly={commenting} />);
   showStatus();

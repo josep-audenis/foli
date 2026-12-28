@@ -1179,10 +1179,13 @@ type Stop = {
 export function TabsDialog({
   editor,
   unit,
+  defaultStops = true,
   onClose,
 }: {
   editor: Editor;
   unit: LengthUnit;
+  /** False for a style's tabs: the default stops are the document's. */
+  defaultStops?: boolean;
   /** `applied`: the paragraphs changed (the focus may go to the document). */
   onClose: (applied: boolean) => void;
 }) {
@@ -1388,21 +1391,23 @@ export function TabsDialog({
                   : ""}
             </p>
           </fieldset>
-          <Field id={`${id}-default`} label={t("Default tab stops")}>
-            <input
-              ref={defaultInput}
-              id={`${id}-default`}
-              type="text"
-              inputMode="decimal"
-              value={defaultText}
-              aria-invalid={defaultError || undefined}
-              aria-describedby={defaultError ? `${id}-default-error` : undefined}
-              onChange={(event) => {
-                setDefaultText(event.target.value);
-                setDefaultError(false);
-              }}
-            />
-          </Field>
+          {defaultStops && (
+            <Field id={`${id}-default`} label={t("Default tab stops")}>
+              <input
+                ref={defaultInput}
+                id={`${id}-default`}
+                type="text"
+                inputMode="decimal"
+                value={defaultText}
+                aria-invalid={defaultError || undefined}
+                aria-describedby={defaultError ? `${id}-default-error` : undefined}
+                onChange={(event) => {
+                  setDefaultText(event.target.value);
+                  setDefaultError(false);
+                }}
+              />
+            </Field>
+          )}
           {radios("alignment", t("Alignment"), TAB_ALIGNMENT_NAMES, alignment, setAlignment)}
           {radios("leader", t("Leader"), TAB_LEADER_NAMES, leader, setLeader)}
         </div>

@@ -1,12 +1,20 @@
 import {
+  applyStyle,
+  changeStyle,
+  characterStyleAt,
+  deleteStyle,
+  documentStyles,
+  type Editor,
   type EditorState,
+  openStyleDialog,
   paragraphStyleAt,
-  paragraphStyles,
-  setParagraphStyle,
+  type StyleInfo,
+  updateStyleToSelection,
 } from "@folijs/core";
-import { wordContext } from "@folijs/core/internal";
+import { styleLook, wordContext } from "@folijs/core/internal";
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useEditorState } from "./editor.js";
+import { type ContextMenuItem, FoliContextMenu } from "./FoliContextMenu.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
 import { type ToolbarMessage, type Translate, useT } from "./messages.js";
 
@@ -57,96 +65,129 @@ export const styleName = (t: Translate, name: string): string =>
 /** The built-in names by their lowercase form: Word's files name some so ("footnote text"). */
 const BUILT_IN = new Map([...BUILT_IN_STYLES].map((name) => [name.toLowerCase(), name]));
 
+const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
 /** One style as the gallery draws it: its name, in its own look. */
 interface Look {
-  id: string;
+  info: StyleInfo;
   name: string;
-  /** Word's Quick Styles (`w:qFormat`), and the ones Foli adds: the gallery's first row. */
-  quick: boolean;
-  /** Its place in Word's gallery (`w:uiPriority`; 99 without one). */
-  priority: number;
   style: CSSProperties;
 }
 
-const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+/** Text in style `id` as a list shows it: its font, size (9 to 16 pt), color, weight, slant. @internal */
+export function lookCss(state: EditorState, id: string): CSSProperties {
+  const run = styleLook(state, id);
+  if (!run) return {};
+  return {
+    fontFamily: run.font.ascii ?? run.font.hAnsi ?? undefined,
+    // Half points.
+    fontSize: `${Math.min(16, Math.max(9, run.size / 2))}pt`,
+    color: run.color ? `#${run.color}` : undefined,
+    fontWeight: run.bold ? 700 : 400,
+    fontStyle: run.italic ? "italic" : "normal",
+    textDecoration: run.underline ? "underline" : undefined,
+    textTransform: run.caps ? "uppercase" : undefined,
+    fontVariant: run.smallCaps ? "small-caps" : undefined,
+  };
+}
 
 /** Looks by resolver: a new one comes with new styles, not with each keystroke. */
 const cache = new WeakMap<object, Look[]>();
 
-/** The document's paragraph styles, each in its font, size (capped), color, weight and slant. */
+/** The styles in the document's gallery (Word's Quick Styles), in Word's order. */
 function looks(state: EditorState): Look[] {
   const context = wordContext(state);
   if (!context) return [];
-  const known = cache.get(context.resolver);
-  if (known) return known;
-  const made = drawLooks(state, context);
-  cache.set(context.resolver, made);
+  let made = cache.get(context.resolver);
+  if (!made) {
+    const shown = documentStyles(state).filter(
+      (s) => s.isDefault || (s.quick && (s.inDocument || !s.hidden)),
+    );
+    // The default style first.
+    made = [...shown.filter((s) => s.isDefault), ...shown.filter((s) => !s.isDefault)].map(
+      (info) => ({ info, name: capitalized(info.name), style: lookCss(state, info.id) }),
+    );
+    cache.set(context.resolver, made);
+  }
   return made;
 }
 
-function drawLooks(
-  state: EditorState,
-  context: NonNullable<ReturnType<typeof wordContext>>,
-): Look[] {
-  const own = new Map(context.envelope.styles.map((s) => [s.id, s]));
-  const drawn = paragraphStyles(state).map(({ id, name }) => {
-    const run = context.resolver.run(context.resolver.paragraph({ style: id }).run, []);
-    const ext = own.get(id)?.ext;
-    return {
-      id,
-      name: capitalized(name),
-      quick: !ext || /<w:qFormat\b/.test(ext),
-      // A style Foli added (no `ext`): Word's heading priority, else last.
-      priority: ext
-        ? Number(ext.match(/<w:uiPriority\b[^>]*\bw:val=["'](\d+)/)?.[1] ?? 99)
-        : /^Heading\d$/.test(id)
-          ? 9
-          : 99,
-      style: {
-        fontFamily: run.font.ascii ?? run.font.hAnsi ?? undefined,
-        // Half points; a gallery tile shows 9 to 16 pt.
-        fontSize: `${Math.min(16, Math.max(9, run.size / 2))}pt`,
-        color: run.color ? `#${run.color}` : undefined,
-        fontWeight: run.bold ? 700 : 400,
-        fontStyle: run.italic ? "italic" : "normal",
-        textDecoration: run.underline ? "underline" : undefined,
-        textTransform: run.caps ? "uppercase" : undefined,
-      },
-    };
-  });
-  // Word's order: the default style, the Quick Styles by their priority, then the others.
-  const isDefault = (look: { id: string }) =>
-    own.get(look.id)?.isDefault === true && own.get(look.id)?.type === "paragraph";
-  const rest = drawn.filter((look) => !isDefault(look));
+/** The ids of the selection's paragraph style and of its text's (a linked style's either half). @internal */
+export const stylesAt = (state: EditorState): (string | null)[] => [
+  characterStyleAt(state),
+  paragraphStyleAt(state),
+];
+
+/** Whether the selection is in `style`: its text's style, else its paragraphs'. @internal */
+export const isCurrent = (style: StyleInfo, [text, paragraph]: readonly (string | null)[]) =>
+  text ? style.id === text || style.linked === text : style.id === paragraph;
+
+/**
+ * What a style's own menu offers (50.5), in the reader's words: updated to match the selection,
+ * modified (only `dialogs`: where a toolbar opens them), in the gallery or not, deleted.
+ * @internal
+ */
+export const styleMenu = (t: Translate, style: StyleInfo, dialogs = true): ContextMenuItem[] => {
+  const name = styleName(t, capitalized(style.name));
   return [
-    ...drawn.filter(isDefault),
-    ...rest.filter((s) => s.quick).sort((a, b) => a.priority - b.priority),
-    ...rest.filter((s) => !s.quick),
+    {
+      key: "updateStyle",
+      label: t("Update {name} to match the selection", { name }),
+      run: (editor) => editor.run(updateStyleToSelection(style.id)),
+      enabled: updateStyleToSelection(style.id),
+    },
+    ...(dialogs
+      ? [
+          {
+            key: "modifyStyle",
+            label: t("Modify…"),
+            run: (editor: Editor) => editor.run(openStyleDialog(style.id)),
+          },
+        ]
+      : []),
+    {
+      key: "quickStyle",
+      label: style.quick ? t("Remove from the Styles gallery") : t("Add to the Styles gallery"),
+      run: (editor) => editor.run(changeStyle(style.id, { quick: !style.quick })),
+      separator: true,
+    },
+    {
+      key: "deleteStyle",
+      label: t("Delete {name}", { name }),
+      run: (editor) => editor.run(deleteStyle(style.id)),
+      enabled: deleteStyle(style.id),
+    },
   ];
-}
+};
 
 const sameLooks = (a: Look[], b: Look[]) =>
   a === b ||
   (a.length === b.length && a.every((look, i) => JSON.stringify(look) === JSON.stringify(b[i])));
 
 /**
- * Word's Styles gallery (29.10): a listbox of the paragraph styles, each drawn in its own look;
+ * Word's Styles gallery (29.10): a listbox of the Quick Styles, each drawn in its own look;
  * Up and Down (and Home, End) move through them, Enter and a click apply one, Alt+Down or the
- * arrow at its end shows them all. Left and Right stay the toolbar's.
+ * arrow at its end shows them all, a right click (Shift+F10) one's menu. Left and Right stay the toolbar's.
  * @internal `toolbarItems.styleGallery` is how apps use it.
  */
 export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: ToolbarCustomProps) {
   const t = useT();
   const id = useId();
   const all = useEditorState(looks, { editor, isEqual: sameLooks });
-  const current = useEditorState(paragraphStyleAt, { editor });
+  const current = useEditorState(stylesAt, {
+    editor,
+    isEqual: (a, b) => a.every((id, i) => id === b[i]),
+  });
+  const [menu, setMenu] = useState<{ style: StyleInfo; at: { x: number; y: number } } | null>(null);
   const [open, setOpen] = useState(false);
   // In Word's order, open or not (the row shows the first few).
   const shown = all;
   const list = useRef<HTMLDivElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<string | null>(null);
-  const at = shown.findIndex((s) => s.id === (active ?? current));
+  const at = shown.findIndex(({ info }) =>
+    active ? info.id === active : isCurrent(info, current),
+  );
   // The active style stays in view: the list scrolls, never the page.
   useEffect(() => {
     const element = list.current;
@@ -168,7 +209,7 @@ export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
   }, [open]);
   const apply = (style: string) => {
     if (disabled) return;
-    editor.run(setParagraphStyle(style));
+    editor.run(applyStyle(style));
     setOpen(false);
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -184,10 +225,10 @@ export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
     } else if (event.key in moves) {
       event.preventDefault();
       event.stopPropagation();
-      setActive(shown[moves[event.key] as number]?.id ?? null);
+      setActive(shown[moves[event.key] as number]?.info.id ?? null);
     } else if ((event.key === "Enter" || event.key === " ") && shown[at]) {
       event.preventDefault();
-      apply((shown[at] as Look).id);
+      apply((shown[at] as Look).info.id);
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
       event.stopPropagation();
@@ -213,19 +254,36 @@ export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
           setOpen(false);
         }}
         onKeyDown={onKeyDown}
+        onContextMenu={(event) => {
+          const items = [...event.currentTarget.children] as HTMLElement[];
+          const pressed = items.findIndex((item) => item.contains(event.target as Node));
+          // From the keyboard: the active style's, under it.
+          const i = pressed < 0 ? at : pressed;
+          const look = shown[i];
+          if (disabled || !look) return;
+          event.preventDefault();
+          const box = items[i]?.getBoundingClientRect();
+          const pointer = pressed >= 0 && (event.clientX !== 0 || event.clientY !== 0);
+          setMenu({
+            style: look.info,
+            at: pointer
+              ? { x: event.clientX, y: event.clientY }
+              : { x: box?.left ?? 0, y: box?.bottom ?? 0 },
+          });
+        }}
       >
         {shown.map((look, i) => (
           // biome-ignore lint/a11y/useFocusableInteractive: options of an aria-activedescendant listbox: the listbox has the focus.
           // biome-ignore lint/a11y/useKeyWithClickEvents: the listbox's keys pick them (Enter, Space).
           <div
-            key={look.id}
+            key={look.info.id}
             id={`${id}-${i}`}
             role="option"
-            aria-selected={look.id === current}
+            aria-selected={isCurrent(look.info, current)}
             className={`foli-style-gallery-item${i === at ? " foli-style-gallery-active" : ""}`}
             // The focus and the selection stay in the document.
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => apply(look.id)}
+            onClick={() => apply(look.info.id)}
           >
             <span style={look.style}>{styleName(t, look.name)}</span>
           </div>
@@ -244,6 +302,16 @@ export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
       >
         ▾
       </span>
+      {menu && !disabled && all.some(({ info }) => info.id === menu.style.id) && (
+        <FoliContextMenu
+          editor={editor}
+          label={t("Style options")}
+          items={styleMenu(t, menu.style)}
+          at={menu.at}
+          onFocusDocument={() => list.current?.focus()}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

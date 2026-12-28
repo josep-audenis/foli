@@ -16,6 +16,7 @@ lists every prop.
 | `FoliMiniToolbar`, `FoliContextMenu`              | The toolbar over a selection, the right-click menu                | [Mini toolbar and context menu](menus.md)                       |
 | `FoliComments`                                    | The comments pane beside the pages                                | [FoliComments](comments.md)                                     |
 | `FoliNavigation`, `FoliOutline`                   | Find, replace and go to; headings; Word's Outline view            | [Navigation pane and outline](navigation.md)                    |
+| `FoliStyles`                                      | The Styles pane, what is applied here                             | [Styles pane](styles.md)                                        |
 | `FoliRuler`, `FoliStatusBar`, `FoliLayoutOptions` | Rulers, the status bar with zoom, a picture's layout button       | [Ruler, status bar and layout options](ruler-and-status-bar.md) |
 | `FoliBackstage`, `FoliPrintPreview`               | The File tab, the print preview                                   | [Backstage and print preview](backstage-and-print.md)           |
 

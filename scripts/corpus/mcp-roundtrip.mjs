@@ -53,6 +53,7 @@ const TOOLS = [
   "move_block",
   "set_style",
   "list_styles",
+  "edit_style",
   "comment",
   "list_controls",
   "fill_control",
@@ -222,6 +223,8 @@ async function pageSetup() {
           no.refused && no.text.startsWith("Word cannot track hyphenation, the page color"),
           `page_setup without --untracked: ${no.text}`,
         );
+        const kept = await call("edit_style", { name: "Normal", text: { bold: true } });
+        check(kept.refused, `edit_style without --untracked: ${kept.text}`);
         await call("close", { discard: true });
         check(
           readFileSync(join(work, `${name}.docx`)).equals(
@@ -244,6 +247,13 @@ async function pageSetup() {
           ),
         `page_setup with --untracked: ${done.text}`,
       );
+      // A style, and with it the text that uses it (50.8): not tracked either.
+      const style = await call("edit_style", { name: "Normal", text: { font: "Georgia" } });
+      const styles = await call("list_styles", { details: true });
+      check(
+        !style.refused && /Untracked/.test(style.text) && /Normal.*Georgia/.test(styles.text),
+        `edit_style with --untracked: ${style.text}`,
+      );
       const saved = await call("save", {});
       check(saved.text === `Saved d1 as ${name}.agent.docx.`, `save said: ${saved.text}`);
       const { document: made } = await importDocx(
@@ -264,6 +274,8 @@ async function pageSetup() {
         `05: the document's track setting changed: ${made.settings?.trackRevisions}`,
       );
       check(made.properties?.title === "Letter", "05: the title read back");
+      const normal = made.styles.find((s) => s.name === "Normal");
+      check(JSON.stringify(normal).includes('"ascii":"Georgia"'), "05: the style read back");
       check(
         JSON.stringify(made.stories ?? {}).includes('"watermark"'),
         "05: the watermark read back",

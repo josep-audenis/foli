@@ -242,6 +242,7 @@ import { NOTE_ATTR, type NoteGroup, PageNotes } from "./word/notes.js";
 import { measureLineRatio } from "./word/pages.js";
 import { type PeerDrawing, PeerMarks } from "./word/presence.js";
 import { PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.js";
+import { restyled } from "./word/restyle.js";
 import { shapeSvg, withOwnIds } from "./word/shapes.js";
 import {
   collect,
@@ -1388,6 +1389,8 @@ export class EditorView {
       state.doc !== this.state.doc ||
       reviewChanged ||
       codesChanged ||
+      // A style changed (50.7): the tree is as it was, what it looks like is not.
+      wordContext(state)?.resolver !== wordContext(this.state)?.resolver ||
       envelope?.section !== before?.section ||
       envelope?.settings !== before?.settings;
     const storiesChanged = envelope?.stories !== before?.stories;
@@ -1492,14 +1495,27 @@ export class EditorView {
     const ownerDocument = this.host.ownerDocument;
     // A new document (envelope) gets its renderer; nothing rendered before is reused then. An
     // editor's state always has one (`createEditor`).
-    const context = wordContext(this.state) as WordContext;
+    const current = wordContext(this.state) as WordContext;
+    const drawn = this.word?.context;
+    // The same document with other styles: a composition ends in the block it is in before its
+    // look changes, then what uses them is drawn again.
+    const looks = drawn?.id === current.id && drawn.resolver !== current.resolver;
+    const change = looks ? restyled(drawn.envelope, current.envelope) : null;
+    const context: WordContext =
+      looks && change && this.composing
+        ? {
+            ...current,
+            envelope: { ...current.envelope, styles: drawn.envelope.styles },
+            resolver: drawn.resolver,
+          }
+        : current;
+    const relook = context === current ? change : null;
     // Fonts loaded: a new renderer (new line heights), but not while a composition runs in a
     // block it would redraw. What only stories or the settings changed leaves blocks as they are.
-    const drawn = this.word?.context;
     const renewed =
       !drawn ||
       drawn.id !== context.id ||
-      drawn.resolver !== context.resolver ||
+      (looks && !change) ||
       drawn.envelope.section !== context.envelope.section ||
       drawn.envelope.resources !== context.envelope.resources ||
       drawn.envelope.comments !== context.envelope.comments ||
@@ -1512,6 +1528,9 @@ export class EditorView {
     let word = this.word as WordRenderer;
     if (!renewed) word.context = context;
     const openBox = this.mount?.side === "textBox" ? this.mount.id : null;
+    // The headers, footers and notes use styles too: drawn again, and the text flowed again only
+    // if one's height changed.
+    if (relook) this.forgetRegions();
     if (renewed) {
       // A document with pictures: the mark of one without alt text is the view's stylesheet's.
       if (context.envelope.resources) injectStyles(this.host);
@@ -1588,7 +1607,7 @@ export class EditorView {
     // (an edit before it) is redrawn.
     const reusable = units.map((unit, i) => {
       const found = renewed ? undefined : previous.get(unit.node);
-      if (found && found.key === word.key(i, unit.cell)) return found;
+      if (found && found.key === word.key(i, unit.cell) && !relook?.(unit.node)) return found;
       if (found) this.stale.add(unit.node);
       return undefined;
     });
@@ -4069,6 +4088,10 @@ export class EditorView {
   private invalidateLayout(): void {
     this.measures = new WeakMap();
     this.flowed = null;
+    this.forgetRegions();
+  }
+
+  private forgetRegions(): void {
     this.regionsFor = null;
     if (this.regions) this.regions.cache = new WeakMap();
     if (this.notes) this.notes.cache = new WeakMap();

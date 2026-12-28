@@ -5,6 +5,7 @@
  * createElement/textContent only (never innerHTML); the page layout is in `pages.ts`.
  */
 import {
+  type EditorState,
   type FieldDisplay,
   type FoliDocument,
   fieldDisplay,
@@ -23,6 +24,7 @@ import {
   type RunFormat,
   resolvedCommentIds,
   SYMBOL_BULLETS,
+  wordContext,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
 import { FIT_ATTR, type FitCell, fitAttr } from "./fit.js";
@@ -2434,4 +2436,28 @@ function modelTable(
 function childValueOf(element: Element, attribute: string): string | undefined {
   for (const a of element.attributes) if (a.localName === attribute) return a.value;
   return undefined;
+}
+
+/**
+ * The first paragraph of `state` as the pages draw it, with `text` in it (a style's preview,
+ * 50.4): its style's formatting and its own, on an element of the caller's to place.
+ */
+export function paragraphPreview(state: EditorState, text: string): HTMLElement | null {
+  const context = wordContext(state);
+  const node = state.doc.firstChild;
+  if (!context || node?.type.name !== "paragraph") return null;
+  const { paragraph, run: base } = context.resolver.paragraph(node.attrs);
+  const marks = node.firstChild?.marks.map((m) => m.toJSON() as MarkJSON) ?? [];
+  const run = context.resolver.run(base, marks);
+  const element = document.createElement("p");
+  styleParagraph(element, paragraph);
+  element.style.marginTop = `${paragraph.spacing.before * PX_PER_TWIP}px`;
+  element.style.marginBottom = `${paragraph.spacing.after * PX_PER_TWIP}px`;
+  const piece = document.createElement("span");
+  piece.textContent = text;
+  // The usual ratio of a font's own line height: near enough for a preview.
+  styleRun(piece, run, lineHeight(paragraph, run, 1.2), text);
+  element.style.lineHeight = piece.style.lineHeight;
+  element.append(piece);
+  return element;
 }
