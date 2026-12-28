@@ -12,7 +12,7 @@ import type {
   NumberingLevelJSON,
   StyleJSON,
 } from "../v3/document.js";
-import type { Resolver, RunFormat } from "../v3/resolve.js";
+import { Resolver, type RunFormat } from "../v3/resolve.js";
 import { attempt } from "./attempt.js";
 import { listNumber } from "./ids.js";
 import { TextSelection } from "./selection.js";
@@ -180,13 +180,21 @@ export function lookOf({
 const font = (run: readonly MarkJSON[] | undefined) =>
   run?.find((m) => m.type === "font")?.attrs?.ascii ?? null;
 
+const lookKey = ({ format, text, run }: ListLook) =>
+  JSON.stringify([format, text, format === "bullet" ? font(run) : null]);
 /** Whether two looks show the same number, whatever its color or size. */
 export const sameLook = (a: ListLook | null, b: ListLook | null): boolean =>
-  !!a &&
-  !!b &&
-  a.format === b.format &&
-  a.text === b.text &&
-  (a.format !== "bullet" || font(a.run) === font(b.run));
+  !!a && !!b && lookKey(a) === lookKey(b);
+
+/** What XML 1.0 cannot hold (a control character, half of a character): a save would fail. @internal */
+export const UNWRITABLE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/** Whether a file can hold what `level` says of its number. */
+const writable = ({ format, text, run = [] }: NumberingLevelJSON) =>
+  ![format, text, ...run.flatMap((m) => Object.values(m.attrs ?? {}))].some(
+    (value) => typeof value === "string" && UNWRITABLE.test(value),
+  );
 
 /** A level's own keys, each said: what is left out is Word's default. */
 const said = ({ ext: _ext, start = 0, restart, ...level }: NumberingLevelJSON) =>
@@ -210,6 +218,13 @@ export const sameLevels = (
   a: readonly NumberingLevelJSON[],
   b: readonly NumberingLevelJSON[],
 ): boolean => a.length === b.length && deepEqual(a.map(said), b.map(said));
+/** The same for two lists that `sameLevels` calls the same, whatever the order of their keys. */
+const levelsKey = (levels: readonly NumberingLevelJSON[]) =>
+  JSON.stringify(levels.map(said), (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
 
 // ---------- reading ----------
 
@@ -262,6 +277,9 @@ export function listAt(state: EditorState): ListAt | null {
 
 const levelIn = (list: { levels: readonly NumberingLevelJSON[] }, level: number) =>
   list.levels.find((l) => l.level === level);
+/** The deepest level of a list down to `level`: some files define fewer than nine. */
+const nearest = (levels: readonly NumberingLevelJSON[], level: number): number =>
+  levels.reduce((best, l) => (l.level <= level && l.level > best ? l.level : best), 0);
 const isBullet = (level: NumberingLevelJSON | undefined) => level?.format === "bullet";
 /** Whether `level` counts: neither a bullet nor nothing. */
 const counts = (level: NumberingLevelJSON | undefined) =>
@@ -281,18 +299,21 @@ export function documentLists(state: EditorState): DocumentLists {
   if (!context) return out;
   const seen = new Set<string>();
   const lists = new Set<number>();
+  const keys = new Set<string>();
+  /** Whether it is the first of its kind here. */
+  const isNew = (key: string) => !keys.has(key) && !!keys.add(key);
   for (const { id, level } of numbered(state, context)) {
     if (seen.has(`${id}/${level}`)) continue;
     seen.add(`${id}/${level}`);
     const all = context.resolver.list(id)?.levels ?? [];
     const look = lookOf(levelIn({ levels: all }, level) as NumberingLevelJSON);
     const looks = look?.format === "bullet" ? out.bullets : out.numbers;
-    if (look && look.format !== "none" && !looks.some((l) => sameLook(l, look))) looks.push(look);
+    if (look && look.format !== "none" && isNew(lookKey(look))) looks.push(look);
     if (lists.has(id)) continue;
     lists.add(id);
     // One whose numbers show the levels above, or number styles: the rest are plain lists.
     const several = all.some((l) => l.style || (!isBullet(l) && l.text && !lookOf(l)));
-    if (several && !out.multilevel.some((l) => sameLevels(l, all))) out.multilevel.push(all);
+    if (several && isNew(levelsKey(all))) out.multilevel.push(all);
   }
   return out;
 }
@@ -479,24 +500,35 @@ function withNumbering(style: StyleJSON, numbering: { id: number; level: number 
 
 /**
  * `envelope` with the links between list `id` and the styles it numbers right both ways: each
- * style its `levels` name is numbered there and by no other level, and one it no longer names
- * is numbered no more.
+ * style its `levels` name is numbered there and by no other level, and one that they named
+ * (`were`) and no longer do is numbered no more. Any other style in the list stays as it is.
  */
 function linkedStyles(
   envelope: WordEnvelope,
   id: number,
   levels: readonly NumberingLevelJSON[],
+  were: readonly NumberingLevelJSON[] = [],
 ): WordEnvelope {
   const { abstracts, instances } = envelope.numbering;
-  const definition = instances.find((n) => n.id === id)?.abstract;
-  const here = new Set(instances.filter((n) => n.abstract === definition).map((n) => n.id));
+  // A list may go through a list style: the levels are in the definition that one uses.
+  const resolver = new Resolver(envelope);
+  const definitionOf = (list: number) => resolver.list(list)?.abstract.id;
+  const definition = definitionOf(id);
+  const own = instances.find((n) => n.id === id);
+  const list =
+    own?.abstract === definition ? own : instances.find((n) => n.abstract === definition);
   const named = new Map(levels.flatMap((l) => (l.style ? [[l.style, l.level] as const] : [])));
+  const released = new Set(were.flatMap((l) => (l.style && !named.has(l.style) ? l.style : [])));
   const styles = envelope.styles.map((style) => {
     const now = style.paragraph?.numbering;
     const level = named.get(style.id);
-    if (level !== undefined)
-      return now?.id === id && now.level === level ? style : withNumbering(style, { id, level });
-    return now?.id !== undefined && here.has(now.id) ? withNumbering(style, null) : style;
+    if (level !== undefined && list)
+      return now?.id === list.id && now.level === level
+        ? style
+        : withNumbering(style, { id: list.id, level });
+    return released.has(style.id) && now?.id && definitionOf(now.id) === definition
+      ? withNumbering(style, null)
+      : style;
   });
   const unnamed = <T extends NumberingLevelJSON>(l: T): T => {
     if (!l.style || !named.has(l.style)) return l;
@@ -559,11 +591,22 @@ export interface ChangeListOptions {
  * Gives levels of a list what `change` says (whole levels; those left out stay): all its
  * paragraphs show it, and those of another list with the same definition do not. A level's
  * `style` links it to a paragraph style, which then numbers its paragraphs; a style is one
- * level's. The definition is not a change Word tracks. Refused when it changes nothing.
+ * level's. One that no level names any more numbers nothing, in the whole document, as in Word.
+ * The definition is not a change Word tracks. Refused when it changes nothing, and for text that
+ * no file can hold (a control character).
  */
 export function changeList(
   change: readonly NumberingLevelJSON[],
-  { list, from }: ChangeListOptions = {},
+  options: ChangeListOptions = {},
+): Command {
+  return changeLevels(change, options);
+}
+
+/** `changeList`; `apart`: as another list, whose styles are those it names: the old one keeps its. */
+function changeLevels(
+  change: readonly NumberingLevelJSON[],
+  { list, from }: ChangeListOptions,
+  apart = false,
 ): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
@@ -590,25 +633,29 @@ export function changeList(
       ...others.filter((l) => !added.levels.some((to) => to.level === l.level)),
       ...added.levels,
     ].sort((a, b) => a.level - b.level);
-    if (deepEqual(next, now)) return false;
+    if (deepEqual(next, now) || !wanted.every(writable)) return false;
     if (!dispatch) return true;
 
     // Bullets share one list across a document: those that follow one another are changed.
     const pos = here?.id === id ? paragraphsIn(state)[0]?.pos : undefined;
     const bullets = isBullet(levelIn({ levels: now }, here?.level ?? 0));
-    const made = relevelled(state, context, added.envelope, id, next, bullets ? pos : undefined);
+    const made = apart
+      ? parted(state, context, added.envelope, id, next)
+      : relevelled(state, context, added.envelope, id, next, bullets ? pos : undefined);
     const styleOf = (l: readonly NumberingLevelJSON[], level: number) =>
       levelIn({ levels: l }, level)?.style;
     const relinked = next.some((l) => l.style !== styleOf(now, l.level));
-    const envelope = relinked ? linkedStyles(made.envelope, made.id, next) : made.envelope;
+    const envelope = relinked ? linkedStyles(made.envelope, made.id, next, now) : made.envelope;
     const paragraphs = made.apart ?? (relinked ? made.users : []);
     const places = new Map(paragraphs.map((p) => [p.node, p]));
     const place = (node: Node): Attrs => {
-      const { id: was, level } = places.get(node) as Numbered;
+      const item = places.get(node) as Numbered;
+      const { id: was, level } = item;
       const to = was === id ? made.id : was;
       const style = styleOf(next, level);
-      if (!made.apart && style === styleOf(now, level)) return node.attrs;
-      // Its style numbers it, or no more: then its number is its own.
+      // What its style numbers goes with its style, whatever level that has now, as in Word.
+      if (!made.apart && (!style || style === styleOf(now, level) || !hasOwn(item)))
+        return node.attrs;
       return style
         ? { ...node.attrs, style, numbering: to === made.id ? null : { id: to, level } }
         : { ...node.attrs, numbering: { id: to, level } };
@@ -622,6 +669,19 @@ export function changeList(
       if (numbers) tr.setMeta(numbersKey, { ...numbers, id: made.id });
     });
   };
+}
+
+/** `envelope` with a list of `next` more, for the paragraphs of list `id`. */
+function parted(
+  state: EditorState,
+  context: WordContext,
+  envelope: WordEnvelope,
+  id: number,
+  next: readonly NumberingLevelJSON[],
+): ReturnType<typeof relevelled> {
+  const users = numbered(state, context).filter((p) => p.id === id);
+  const made = defined(state, envelope, next);
+  return { ...instanced(state, made.envelope, made.abstract, []), users, apart: users };
 }
 
 /**
@@ -722,7 +782,7 @@ function putInList(levels: readonly NumberingLevelJSON[]): Command {
     const context = wordContext(state);
     const paragraphs = paragraphsIn(state);
     const first = paragraphs[0];
-    if (!context || !first) return false;
+    if (!context || !first || !levels.every(writable)) return false;
     const { resolver } = context;
     const added = withStyles(state, context.envelope, levels, !!dispatch);
     const next = added.levels;
@@ -763,7 +823,7 @@ function putInList(levels: readonly NumberingLevelJSON[]): Command {
     const to = id;
     const place = (node: Node): Attrs => {
       const linked = next.find((l) => l.style && l.style === node.attrs.style)?.level;
-      const level = linked ?? resolver.numbering(node.attrs)?.level ?? 0;
+      const level = linked ?? nearest(next, resolver.numbering(node.attrs)?.level ?? 0);
       const style = levelIn({ levels: next }, level)?.style;
       if (style) return { ...node.attrs, style, numbering: null };
       return {
@@ -838,7 +898,9 @@ export function setMultilevelList(wanted: readonly NumberingLevelJSON[]): Comman
     const at = listAt(state);
     if (!at || !inOneItem(state) || changesAll(state, next))
       return putInList(next)(state, dispatch);
-    return changeList(next)(state, dispatch);
+    // Headings of a list that the new one does not number keep it, in every header too.
+    const kept = at.levels.some((l) => l.style && !next.some((to) => to.style === l.style));
+    return changeLevels(next, {}, kept)(state, dispatch);
   };
 }
 
@@ -938,7 +1000,9 @@ function moveTo(
   paragraphs: Numbered[],
   { id, envelope }: { id: number; envelope?: WordEnvelope },
 ): boolean {
-  const at = new Map(paragraphs.map((p) => [p.node, p.level]));
+  const envelopeNow = envelope ?? wordContext(state)?.envelope;
+  const levels = envelopeNow ? (new Resolver(envelopeNow).list(id)?.levels ?? []) : [];
+  const at = new Map(paragraphs.map((p) => [p.node, nearest(levels, p.level)]));
   return updateParagraphs(
     state,
     dispatch,

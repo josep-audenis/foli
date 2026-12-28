@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { MarkJSON, NodeJSON } from "../model/index.js";
-import { createDocument, type NumberingLevelJSON } from "../v3/document.js";
+import {
+  createDocument,
+  type FoliDocument,
+  type NumberingLevelJSON,
+  type StyleJSON,
+} from "../v3/document.js";
 import {
   BULLET_LIBRARY,
   changeList,
@@ -12,6 +17,7 @@ import {
   type Editor,
   fontSizeAt,
   isMarkActive,
+  type ListAt,
   type ListLook,
   listAt,
   listValueAt,
@@ -276,8 +282,9 @@ describe("a list of several levels", () => {
     const levels = listAt(editor.state)?.levels as NumberingLevelJSON[];
     const { style: _style, ...second } = levels[1] as NumberingLevelJSON;
     editor.run(changeList([second]));
-    // Its paragraph keeps its number, as its own.
-    expect(numbers(editor)).toEqual(["1.", "1.1"]);
+    // What only the style numbered has no number now, as in Word.
+    expect(numbers(editor)).toEqual(["1.", null]);
+    select(editor, 0);
     const heading2 = () => editor.getDocument().styles.find((s) => s.id === "Heading2");
     expect(heading2()?.paragraph?.numbering).toBeUndefined();
     // Given to the third level instead of Heading 3.
@@ -290,6 +297,7 @@ describe("a list of several levels", () => {
     const heading3 = editor.getDocument().styles.find((s) => s.id === "Heading3");
     expect(heading3?.paragraph?.numbering).toBeUndefined();
     // Another list takes it over.
+    select(editor, 1);
     editor.run(removeList);
     editor.run(setParagraphStyle("Normal"));
     editor.run(setMultilevelList(MULTILEVEL_LIBRARY[2] as NumberingLevelJSON[]));
@@ -323,6 +331,191 @@ describe("a list of several levels", () => {
     expect(
       editor.getDocument().numbering.abstracts.some((a) => a.levels.some((l) => l.style)),
     ).toBe(false);
+  });
+});
+
+describe("a level and its style", () => {
+  const nine = (more: Record<number, Partial<NumberingLevelJSON>> = {}): NumberingLevelJSON[] =>
+    Array.from({ length: 9 }, (_, level) => ({
+      ...{ level, start: 1, format: "decimal", text: `%${level + 1}.`, ...more[level] },
+    }));
+  const numbered = (id: string, numbering: { id: number; level: number }): StyleJSON => ({
+    ...{ id, name: id, type: "paragraph" as const, paragraph: { numbering } },
+  });
+  const documentOf = (
+    content: NodeJSON[],
+    numbering: FoliDocument["numbering"],
+    styles: StyleJSON[],
+    stories?: FoliDocument["stories"],
+  ) => {
+    const base = createDocument({ type: "doc", content });
+    return createEditor({
+      document: {
+        ...{ ...base, styles: [...base.styles, ...styles], numbering },
+        ...(stories ? { stories } : {}),
+      },
+    });
+  };
+  const styleOf = (editor: Editor, id: string) =>
+    editor.getDocument().styles.find((s) => s.id === id)?.paragraph?.numbering;
+  const make = (editor: Editor, at: number, name: string) => {
+    select(editor, at);
+    const made = styleFromSelection(editor.state, "paragraph");
+    return editor.run(createStyle({ name, type: "paragraph", ...made }, { apply: true }));
+  };
+
+  it("a new style takes the number off no other style of the list", () => {
+    const editor = withLists(4, [0, 3]);
+    make(editor, 0, "Clause A");
+    make(editor, 1, "Clause B");
+    select(editor, 2);
+    editor.run(setListLevel(1));
+    expect(numbers(editor)).toEqual(["1.", "2.", "1.", "3."]);
+    make(editor, 2, "Clause C");
+    expect(numbers(editor)).toEqual(["1.", "2.", "1.", "3."]);
+  });
+
+  /** The list style Outline (list 4), and list 5 that goes through it. */
+  const throughStyle = () =>
+    documentOf(
+      [
+        p("h", { style: "HA" }),
+        p("item", { numbering: { id: 4, level: 2 } }),
+        p("q", { numbering: { id: 5, level: 0 } }),
+        p("r", { numbering: { id: 5, level: 1 } }),
+      ],
+      {
+        abstracts: [
+          { id: 2, styleLink: "Outline", levels: nine({ 0: { style: "HA" } }) },
+          { id: 3, numStyleLink: "Outline", levels: [] },
+        ],
+        instances: [
+          { id: 4, abstract: 2 },
+          { id: 5, abstract: 3 },
+        ],
+      },
+      [
+        numbered("HA", { id: 4, level: 0 }),
+        { id: "Outline", name: "Outline", type: "numbering", paragraph: { numbering: { id: 4 } } },
+        { id: "HC", name: "HC", type: "paragraph" },
+      ],
+    );
+
+  it("a list style and the lists that go through it keep their numbers", () => {
+    const editor = throughStyle();
+    const before = numbers(editor);
+    make(editor, 1, "Clause");
+    expect(numbers(editor)).toEqual(before);
+    expect(styleOf(editor, "Outline")).toEqual({ id: 4 });
+  });
+
+  it("a level linked from a list that goes through a list style is linked where the levels are", () => {
+    const editor = throughStyle();
+    const before = numbers(editor);
+    select(editor, 3);
+    const second = listAt(editor.state)?.levels[1] as NumberingLevelJSON;
+    editor.run(changeList([{ ...second, style: "HC" }]));
+    expect(numbers(editor)).toEqual(before);
+    const { abstracts } = editor.getDocument().numbering;
+    expect(abstracts[0]?.levels.slice(0, 3).map((l) => l.style)).toEqual(["HA", "HC", undefined]);
+    expect(abstracts[1]?.levels).toEqual([]);
+    expect(styleOf(editor, "HA")).toEqual({ id: 4, level: 0 });
+    expect(styleOf(editor, "HC")).toEqual({ id: 4, level: 1 });
+    expect(styleOf(editor, "Outline")).toEqual({ id: 4 });
+    editor.commands.undo();
+    expect(numbers(editor)).toEqual(before);
+  });
+
+  const withHeader = () =>
+    documentOf(
+      [p("one", { style: "A" }), p("own", { numbering: { id: 1, level: 0 } })],
+      {
+        abstracts: [{ id: 0, levels: nine({ 0: { style: "A" } }) }],
+        instances: [{ id: 1, abstract: 0 }],
+      },
+      [numbered("A", { id: 1, level: 0 }), { id: "B", name: "B", type: "paragraph" }],
+      { rId90: { kind: "header", content: { type: "doc", content: [p("head", { style: "A" })] } } },
+    );
+  it("unlinked, takes the number off the style's text everywhere, as Word does", () => {
+    for (const from of ["body", "header"]) {
+      const editor = withHeader();
+      const header = editor.story("rId90") as Editor;
+      const here = from === "body" ? editor : header;
+      select(here, 0);
+      const at = listAt(here.state) as ListAt;
+      const { style: _style, ...first } = at.levels[0] as NumberingLevelJSON;
+      here.run(changeList([first]));
+      expect([numbers(editor), numbers(header)]).toEqual([[null, "1."], [null]]);
+      editor.commands.undo();
+      expect([numbers(editor), numbers(header)]).toEqual([["1.", "2."], ["1."]]);
+    }
+  });
+  it("linked to another style, numbers that one's text and no more the first one's", () => {
+    const editor = withHeader();
+    select(editor, 0);
+    const first = listAt(editor.state)?.levels[0] as NumberingLevelJSON;
+    editor.run(changeList([{ ...first, style: "B" }]));
+    expect(editor.state.doc.child(0).attrs.style).toBe("A");
+    expect(editor.state.doc.child(1).attrs).toMatchObject({ style: "B", numbering: null });
+    expect([numbers(editor), numbers(editor.story("rId90") as Editor)]).toEqual([
+      [null, "1."],
+      [null],
+    ]);
+  });
+
+  it("another list from the menu takes no number off headings, here or in a header", () => {
+    const editor = withHeader();
+    select(editor, 0);
+    editor.run(setMultilevelList(MULTILEVEL_LIBRARY[0] as NumberingLevelJSON[]));
+    expect(numbers(editor)).toEqual(["1)", "2)"]);
+    expect(numbers(editor.story("rId90") as Editor)).toEqual(["1."]);
+    expect(styleOf(editor, "A")).toEqual({ id: 1, level: 0 });
+    editor.commands.undo();
+    expect(numbers(editor)).toEqual(["1.", "2."]);
+  });
+
+  it("paragraphs put in a list of fewer levels keep a number", () => {
+    const content = [0, 0, 0, 2, 0].map((level, i) =>
+      p(`p${i}`, { numbering: { id: i < 2 ? 1 : 2, level } }),
+    );
+    const open = () =>
+      documentOf(
+        content,
+        {
+          abstracts: [
+            { id: 0, levels: nine().slice(0, 1) },
+            { id: 1, levels: nine() },
+          ],
+          instances: [
+            { id: 1, abstract: 0 },
+            { id: 2, abstract: 1 },
+          ],
+        },
+        [],
+      );
+    let editor = open();
+    select(editor, 2);
+    editor.run(continueNumbering);
+    expect(numbers(editor)).toEqual(["1.", "2.", "3.", "4.", "5."]);
+    editor = open();
+    select(editor, 0, 3);
+    editor.run(setListLook(look("upperRoman", "%1.")));
+    expect(numbers(editor)).toEqual(["I.", "II.", "III.", "IV.", "1."]);
+  });
+
+  it("refuses text that no file can hold", () => {
+    const editor = withLists(2, [0, 0]);
+    select(editor, 0);
+    const first = listAt(editor.state)?.levels[0] as NumberingLevelJSON;
+    for (const text of ["%1\u0001", "\ud800%1", "%1\uffff"]) {
+      expect(editor.can(setListLook(look("decimal", text)))).toBe(false);
+      expect(editor.can(changeList([{ ...first, text }]))).toBe(false);
+      expect(editor.can(setMultilevelList([{ ...first, text }]))).toBe(false);
+      select(editor, 1);
+      expect(editor.can(setListLook(look("bullet", text)))).toBe(false);
+      select(editor, 0);
+    }
+    expect(editor.can(setListLook(look("decimal", "😀%1")))).toBe(true);
   });
 });
 
