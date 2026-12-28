@@ -269,6 +269,27 @@ describe("EditorView input", () => {
     expect(host.textContent).toBe("abx");
   });
 
+  it("keeps a caret the browser moved when the editor speaks before selectionchange", () => {
+    const { host, editor } = focused();
+    const sel = document.getSelection();
+    sel?.collapse(textIn(blocks(host)[0]), 2); // the browser's own move: no event yet
+    editor.navigation = () => false; // a notice without a change
+    editor.dispatch(editor.state.tr.setMeta("app", 1)); // a change of neither text nor selection
+    expect(sel?.focusOffset).toBe(2);
+    document.dispatchEvent(new Event("selectionchange"));
+    expect(editor.state.selection.head).toBe(3);
+  });
+
+  it("shows a selection set by code over a move not read yet, also to where it was", () => {
+    const { host, editor } = focused();
+    const sel = document.getSelection();
+    sel?.collapse(textIn(blocks(host)[0]), 2);
+    editor.select(2);
+    expect(sel?.focusOffset).toBe(1);
+    document.dispatchEvent(new Event("selectionchange"));
+    expect(editor.state.selection.head).toBe(2);
+  });
+
   it("does not stay in composition when focus leaves without compositionend", () => {
     const { host } = focused();
     host.dispatchEvent(new CompositionEvent("compositionstart"));
