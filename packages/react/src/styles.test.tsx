@@ -171,6 +171,58 @@ describe("New Style and Modify Style (50.4)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("a new one closes when what it was opened on is not what is selected any more", () => {
+    const opened = (at: number) => {
+      cleanup();
+      const editor = editorOf(p("First one"), p("Second two"), p("Third three"));
+      editor.select(1, 10);
+      act(() => {
+        editor.commands.toggleMark("bold");
+      });
+      editor.select(at);
+      ribbon(editor);
+      run(editor, openDialog("style"));
+      fireEvent.change(field("Name"), { target: { value: "Mine" } });
+      return editor;
+    };
+    const change = (editor: Editor, build: (tr: Editor["state"]["tr"]) => unknown) =>
+      run(editor, (state, dispatch) => {
+        const tr = state.tr;
+        build(tr);
+        dispatch?.(tr);
+        return true;
+      });
+    const open = () => screen.queryByRole("dialog") !== null;
+    // First one: 0 to 11, Second two: 11 to 23, Third three: 23 to 36.
+    const undone = opened(26);
+    press("Undo");
+    expect(open()).toBe(false);
+    expect(documentStyles(undone.state).some((s) => s.name === "Mine")).toBe(false);
+    for (const [from, to] of [
+      // Its paragraph, alone and with the one after; its text with the end of the one before.
+      [11, 23],
+      [11, 36],
+      [10, 22],
+    ] as const) {
+      const editor = opened(14);
+      change(editor, (tr) => tr.delete(from, to));
+      expect(open(), `${from}-${to}`).toBe(false);
+    }
+    // Its text, a split, a join: still the paragraph, or its text.
+    for (const build of [
+      (tr: Editor["state"]["tr"]) => tr.delete(12, 22),
+      (tr: Editor["state"]["tr"]) => tr.split(16),
+      (tr: Editor["state"]["tr"]) => tr.join(11),
+    ]) {
+      const editor = opened(14);
+      change(editor, build);
+      expect(open()).toBe(true);
+      press("OK");
+      const mine = documentStyles(editor.state).find((s) => s.name === "Mine")?.id;
+      expect(editor.state.selection.$from.parent.attrs.style).toBe(mine);
+    }
+  });
+
   it("keeps what was set when the type is another", () => {
     const editor = editorOf(p("One", "A"));
     ribbon(editor);

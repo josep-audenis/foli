@@ -179,6 +179,7 @@ import {
   stopFormatPainter,
   stylesPaneShown,
   type TextCase,
+  type Transaction,
   tableStyleAt,
   tableStyleOptions,
   tableStyles,
@@ -4950,6 +4951,26 @@ const linkOwners = new WeakMap<Editor, LinkOwner[]>();
  * dialogs its buttons ask for open there, where there is room for them. @internal
  */
 export const QuickAccessContext = createContext(false);
+/** `selection` moved through `transactions`; null once its paragraphs, or the paragraph's text, went. */
+function followed(
+  selection: EditorState["selection"],
+  transactions: readonly Transaction[],
+): EditorState["selection"] | null {
+  let at = selection;
+  for (const { doc, mapping } of transactions) {
+    const { $from, $to } = at;
+    if ($from.depth && $to.depth) {
+      const [start, end] = [$from.start(), $to.end()];
+      const empty = mapping.map(start, 1) >= mapping.map(end, -1);
+      const opening = mapping.map(start - 1, 1) < mapping.map(start, -1);
+      const closing = mapping.map(end, 1) < mapping.map(end + 1, -1);
+      if (empty && !(opening && closing)) return null;
+    }
+    at = at.map(doc, mapping);
+  }
+  return at;
+}
+
 /** Who may open a dialog that was asked for: quick access only when it is alone. */
 const ownersOf = (editor: Editor): readonly LinkOwner[] => {
   const all = (linkOwners.get(editor) ?? []).filter((owner) => !owner.disabled);
@@ -5674,24 +5695,27 @@ export function FoliToolbar({
           const symbolInsert = insertingSymbol();
           // Font and Paragraph apply as they change: they stay open over their own changes.
           const live = transactions.some((tr) => tr.getMeta(LIVE_DIALOG));
-          setWordDialog((current) =>
-            (current?.name === "symbol" && symbolInsert) ||
-            // The clipboard's keys are not about the selection.
-            (!replaced && current?.name === "clipboard") ||
-            // Nor is the change of a style: what others write meanwhile stays (`changeStyle`). A
-            // new one is for the selection it opened on, which goes with what is written.
-            (!replaced &&
-              current?.name === "style" &&
-              (typeof current.style === "string" || transactions.some((tr) => tr.docChanged))) ||
-            (live && (current?.name === "font" || current?.name === "paragraph"))
+          setWordDialog((current) => {
+            // A new style is for the text it was opened on, wherever others' writing moves it.
+            const kept =
+              current?.name === "style" && typeof current.style !== "string" && !replaced
+                ? followed(current.selection, transactions)
+                : null;
+            return (current?.name === "symbol" && symbolInsert) ||
+              // The clipboard's keys are not about the selection.
+              (!replaced && current?.name === "clipboard") ||
+              // Nor is the change of a style: what others write meanwhile stays (`changeStyle`).
+              (!replaced && current?.name === "style" && typeof current.style === "string") ||
+              (current && kept?.eq(state.selection)) ||
+              (live && (current?.name === "font" || current?.name === "paragraph"))
               ? { ...current, selection: state.selection }
               : current &&
                   (replaced ||
                     transactions.some((tr) => tr.docChanged) ||
                     !state.selection.eq(current.selection))
                 ? null
-                : current,
-          );
+                : current;
+          });
           // So is the page setup dialog: its section may have changed.
           setSetupDialog((current) =>
             current &&
