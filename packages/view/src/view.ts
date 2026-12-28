@@ -82,6 +82,8 @@ import {
   type StorySide,
   type StoryView,
   sectionSettings,
+  selectedNumbers,
+  selectNumbers,
   setCellBorder,
   setColumnWidth,
   setLink,
@@ -400,6 +402,8 @@ const PLACEHOLDER_ATTR = "data-foli-placeholder";
 const LAYOUT_ATTR = "data-foli-layout";
 /** Word's views of the body (37.4): Web Layout one flow, Read Mode columns of the screen's height. */
 const LAYOUT_STYLES = `[${LAYOUT_ATTR}=web]>.foli-story-flow{box-sizing:border-box;width:100%;padding:16px 24px}[${LAYOUT_ATTR}=read]>.foli-story-flow{box-sizing:border-box;width:auto;height:var(--foli-read-height,calc(100vh - 160px));margin:0 32px;padding:24px 0;column-width:30em;column-gap:64px;column-fill:auto;overflow:hidden}@media print{[${LAYOUT_ATTR}=read]>.foli-story-flow{height:auto;columns:auto;overflow:visible}}`;
+/** On the numbers of the list level whose numbers are selected (51.5). */
+const NUMBERS_ATTR = "data-foli-numbers-selected";
 /** On the span of a selected picture (it holds the resize handle). */
 const PICTURE_SELECTED_ATTR = "data-foli-picture-selected";
 /** Shapes drawn from corner to corner: Shift turns them by 45° (34.3). */
@@ -432,7 +436,7 @@ const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}]{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:rgba(0,0,0,.14)}@media print{[${FIELD_SELECTED_ATTR}],[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -890,6 +894,8 @@ export class EditorView {
   private webImage: EditorViewOptions["webImage"];
   /** The selected picture's span (with its resize handle). */
   private selectedPicture: HTMLElement | null = null;
+  /** Whether a level\'s numbers show as selected (`showSelectedNumbers`). */
+  private numbersShown = false;
   /** Whether the selected picture shows its crop handles. */
   private selectedCropping = false;
   /** A picture being resized: its position, element, size at the press, scale, the press. */
@@ -1505,7 +1511,11 @@ export class EditorView {
       looks && change && this.composing
         ? {
             ...current,
-            envelope: { ...current.envelope, styles: drawn.envelope.styles },
+            envelope: {
+              ...current.envelope,
+              styles: drawn.envelope.styles,
+              numbering: drawn.envelope.numbering,
+            },
             resolver: drawn.resolver,
           }
         : current;
@@ -4715,10 +4725,27 @@ export class EditorView {
     return this.frames.get(selection.node)?.wrappers[0] ?? null;
   }
 
+  /** Marks the numbers of the level whose numbers are selected, a block drawn again's too (51.5). */
+  private showSelectedNumbers(): void {
+    const selected = selectedNumbers(this.state);
+    if (!selected && !this.numbersShown) return;
+    this.numbersShown = !!selected;
+    if (selected) injectStyles(this.host);
+    const resolver = wordContext(this.state)?.resolver;
+    for (const marker of this.host.querySelectorAll("[data-foli-marker]")) {
+      const owner = this.owner.get(this.blockElement(marker) as Node);
+      const node = owner && this.blocks[this.indexOf.get(owner) ?? -1]?.node;
+      const at = selected && node ? resolver?.numbering(node.attrs) : null;
+      const on = !!at && at.id === selected?.id && at.level === selected.level;
+      marker.toggleAttribute(NUMBERS_ATTR, on);
+    }
+  }
+
   /** Marks the element of a node-selected block, for styling (the DOM selection is around it). */
   private showSelectedNode(): void {
     this.showSelectedCells();
     this.showSelectedPicture();
+    this.showSelectedNumbers();
     this.showSelectedFields();
     this.drawControls();
     const dom = this.selectedBlock()?.dom ?? this.selectedTable();
@@ -6638,11 +6665,30 @@ export class EditorView {
     return true;
   }
 
+  /**
+   * A press on a list's number, with either button, puts the caret in its paragraph and selects
+   * the numbers of its level (51.5). Whether it was one.
+   */
+  private numberMouseDown(event: MouseEvent): boolean {
+    const { button, shiftKey, detail } = event;
+    if (!this.editable || (button !== 0 && button !== 2) || shiftKey || detail > 2) return false;
+    const marker = (event.target as Element | null)?.closest?.("[data-foli-marker]");
+    const pos = marker && this.host.contains(marker) ? this.posFromDOM(marker, 0) : null;
+    if (pos === null) return false;
+    event.preventDefault();
+    if (!this.hasFocus()) this.host.focus({ preventScroll: true });
+    this.dispatch(this.state.tr.setSelection(Selection.near(this.state.doc.resolve(pos))));
+    this.run(selectNumbers);
+    this.writeSelection(true);
+    return true;
+  }
+
   private onMouseDown = (event: MouseEvent): void => {
     this.pointerFocus = !this.hasFocus();
     // Focus from a mousedown happens in its default action, before this timer. A mousedown that
     // focuses nothing (prevented, middle button) must not skip the next keyboard focus.
     if (this.pointerFocus) setTimeout(() => (this.pointerFocus = false));
+    if (this.numberMouseDown(event)) return;
     if (event.button !== 0) return;
     if (this.paintMouseDown(event)) return;
     if (this.startColumnDrag(event)) return;

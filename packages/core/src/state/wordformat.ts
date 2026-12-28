@@ -1332,6 +1332,16 @@ export function levels(kind: ListKind): NumberingLevelJSON[] {
 export const plain = (a: AbstractNumberingJSON) =>
   !a.styleLink && !a.numStyleLink && !a.levels.some((l) => l.style);
 
+/**
+ * Whether each list of definition `a` starts at a number of its own: one that does not goes on
+ * from the lists before it, so a new one would change its numbers.
+ * @internal
+ */
+export const startsApart = ({ numbering }: WordEnvelope, a: AbstractNumberingJSON): boolean =>
+  numbering.instances.every(
+    (n) => n.abstract !== a.id || n.overrides?.some((o) => o.level === 0 && o.start !== undefined),
+  );
+
 /** The definition numbering instance `id` uses. */
 function abstractOf(context: WordContext, id: number): AbstractNumberingJSON | undefined {
   const { abstracts, instances } = context.envelope.numbering;
@@ -1373,13 +1383,15 @@ function newList(
   const wanted: NumberingLevelJSON | undefined = first
     ? { ...level, ...first, start: 1 }
     : undefined;
-  let abstract = abstracts.find((a) =>
-    wanted
-      ? plain(a) &&
-        top(a)?.format === wanted.format &&
-        top(a)?.text === wanted.text &&
-        json(top(a)?.run ?? null) === json(wanted.run ?? null)
-      : plain(a) && format(a) === (kind === "bulletList" ? "bullet" : "decimal"),
+  let abstract = abstracts.find(
+    (a) =>
+      plain(a) &&
+      (kind === "bulletList" || startsApart(envelope, a)) &&
+      (wanted
+        ? top(a)?.format === wanted.format &&
+          top(a)?.text === wanted.text &&
+          json(top(a)?.run ?? null) === json(wanted.run ?? null)
+        : format(a) === (kind === "bulletList" ? "bullet" : "decimal")),
   );
   const added: AbstractNumberingJSON[] = [];
   if (!abstract) {

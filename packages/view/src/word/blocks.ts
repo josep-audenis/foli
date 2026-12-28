@@ -1646,13 +1646,31 @@ export function markerElement(
     span.textContent = glyph;
     span.style.fontFamily = "sans-serif";
   }
+  // Word sets a number against its position: left of it, or centered on it.
+  const right = marker.justification === "right" || marker.justification === "end";
+  if (right || marker.justification === "center") {
+    const number = doc.createElement("span");
+    number.textContent = span.textContent;
+    if (right) {
+      // No width: the number ends where it would start, and what follows it starts there.
+      const box = doc.createElement("span");
+      box.style.cssText = "display:inline-flex;width:0;justify-content:flex-end;white-space:pre";
+      box.append(number);
+      span.replaceChildren(box);
+    } else {
+      // shortcut: what follows a centered number starts half its width too far right when it is a
+      // space; measure the number if a document has one (Word's centered numbers have a tab).
+      number.style.cssText = "display:inline-block;transform:translateX(-50%)";
+      span.replaceChildren(number);
+    }
+  }
   if (marker.suffix === "tab") {
     // A tab to the next stop: the hanging indent's, or past a wider number the next one.
     const tab = doc.createElement("span");
     tab.setAttribute(TAB_ATTR, "");
     tab.textContent = "\t";
     span.append(tab);
-  } else if (marker.suffix === "space") span.textContent += " ";
+  } else if (marker.suffix === "space") span.append(" ");
   return span;
 }
 

@@ -42,6 +42,7 @@ import {
   levels,
   paragraphsIn,
   plain,
+  startsApart,
   updateParagraphs,
   withoutNumbering,
 } from "./wordformat.js";
@@ -714,7 +715,7 @@ export function withLevelLink(
  * Puts the selected paragraphs in a list of `levels`: one right before that looks the same goes
  * on, else a new one starts. In a level linked to a style they get that style, which numbers them.
  */
-function putInList(levels: readonly NumberingLevelJSON[], at?: number): Command {
+function putInList(levels: readonly NumberingLevelJSON[]): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     const paragraphs = paragraphsIn(state);
@@ -751,29 +752,31 @@ function putInList(levels: readonly NumberingLevelJSON[], at?: number): Command 
     if (id === undefined) {
       const known = links
         ? undefined
-        : abstracts.find((a) => plain(a) && sameLevels(a.levels, next));
+        : abstracts.find((a) => plain(a) && startsApart(envelope, a) && sameLevels(a.levels, next));
       const made = known ? { envelope, abstract: known.id } : defined(state, envelope, next);
       const overrides = bullets || links ? [] : [{ level: 0, start: next[0]?.start ?? 1 }];
       ({ id, envelope } = instanced(state, made.envelope, made.abstract, overrides));
       if (links) envelope = linkedStyles(envelope, id, next);
     }
     const to = id;
-    return updateParagraphs(
-      state,
-      dispatch,
-      (node) => {
-        const linked = next.find((l) => l.style && l.style === node.attrs.style)?.level;
-        const level = linked ?? resolver.numbering(node.attrs)?.level ?? at ?? 0;
-        const style = levelIn({ levels: next }, level)?.style;
-        if (style) return { ...node.attrs, style, numbering: null };
-        return {
-          ...node.attrs,
-          style: list && inNormal(node) ? list.id : node.attrs.style,
-          numbering: { id: to, level },
-        };
-      },
-      envelope === context.envelope ? undefined : envelope,
-    );
+    const place = (node: Node): Attrs => {
+      const linked = next.find((l) => l.style && l.style === node.attrs.style)?.level;
+      const level = linked ?? resolver.numbering(node.attrs)?.level ?? 0;
+      const style = levelIn({ levels: next }, level)?.style;
+      if (style) return { ...node.attrs, style, numbering: null };
+      return {
+        ...node.attrs,
+        style: list && inNormal(node) ? list.id : node.attrs.style,
+        numbering: { id: to, level },
+      };
+    };
+    const changed = envelope === context.envelope ? undefined : envelope;
+    if (updateParagraphs(state, dispatch, place, changed)) return true;
+    // Headings already: their styles are what gets the list.
+    if (!changed || !links) return false;
+    return attempt(state, dispatch, (tr) => {
+      withEnvelope(tr, changed);
+    });
   };
 }
 
