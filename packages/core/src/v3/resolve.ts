@@ -934,6 +934,13 @@ export class Resolver {
         const override = instance.overrides?.find((o) => o.level === i)?.start;
         return override ?? this.#definition(instance, abstract, i)?.start ?? 0;
       };
+      // A level skipped on the way down counts as there, as in Word: 1.1.1 first, then 1.2 (one
+      // that never restarts does not, after others: Word shows the number before its first).
+      const first = !levels.length;
+      for (let above = 0; above < index; above++)
+        levels[above] ??=
+          startOf(above) -
+          (!first && this.#definition(instance, abstract, above)?.restart === 0 ? 1 : 0);
       const key = `${instance.id}:${index}`;
       const override = instance.overrides?.find((o) => o.level === index)?.start;
       const current = levels[index];

@@ -516,7 +516,7 @@ describe("Resolver: list markers", () => {
     // Level 4 restarts after level 1 only: a level-2 paragraph between does not restart it.
     expect(
       markersOf(env, [at(5, 0), at(5, 3), at(5, 3), at(5, 1), at(5, 3), at(5, 0), at(5, 3)]),
-    ).toEqual(["1.", "(i)", "(ii)", "1.1", "(iii)", "2.", "(i)"]);
+    ).toEqual(["1.", "(i)", "(ii)", "1.2", "(iii)", "2.", "(i)"]);
     const never = {
       ...legal,
       levels: legal.levels.map((l) => (l.level === 3 ? { ...l, restart: 0 } : l)),
@@ -529,6 +529,30 @@ describe("Resolver: list markers", () => {
         at(5, 3),
       ]),
     ).toEqual(["1.", "(i)", "2.", "(ii)"]);
+  });
+
+  it("counts a level skipped on the way down as there, as Word does", () => {
+    const outline = {
+      id: 1,
+      levels: [0, 1, 2].map((level) =>
+        lvl(level, { start: 1, text: ["%1", "%1.%2", "%1.%2.%3"][level] as string }),
+      ),
+    };
+    const env = envelope({ numbering: numbering([outline], [{ id: 5, abstract: 1 }]) });
+    expect(markersOf(env, [at(5, 2), at(5, 1), at(5, 0), at(5, 2), at(5, 1)])).toEqual([
+      "1.1.1",
+      "1.2",
+      "2",
+      "2.1.1",
+      "2.2",
+    ]);
+    // One that never restarts, skipped after others, shows the number before its first.
+    const never = {
+      ...outline,
+      levels: outline.levels.map((l) => (l.level === 1 ? { ...l, restart: 0 } : l)),
+    };
+    const skipped = envelope({ numbering: numbering([never], [{ id: 5, abstract: 1 }]) });
+    expect(markersOf(skipped, [at(5, 0), at(5, 2), at(5, 1)])).toEqual(["1", "1.0.1", "1.1"]);
   });
 
   it("shows an unused higher level at its start", () => {
