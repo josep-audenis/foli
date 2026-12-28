@@ -10,6 +10,7 @@ import {
   type NodeJSON,
   type NumberingLevelJSON,
   selectedNumbers,
+  selectNumbers,
   setListLook,
   setMultilevelList,
   setTextColor,
@@ -182,6 +183,34 @@ describe("a press on a number", () => {
     expect(editor.can(changeCase("upper"))).toBe(true);
     // With none selected the key is anyone's.
     expect(pressEscape()).toBe(true);
+  });
+
+  it("Escape in a header leaves its numbers first, then the header", () => {
+    const story = { kind: "header", content: { type: "doc", content: [item("head", 1)] } };
+    const made = createDocument({ type: "doc", content: CONTENT });
+    const editor = createEditor({
+      document: {
+        ...made,
+        numbering: { abstracts: [{ id: 0, levels }], instances: [{ id: 1, abstract: 0 }] },
+        section: { ...made.section, headers: { default: "h" } },
+        stories: { h: story },
+      } as never,
+    });
+    const view = viewOf(editor);
+    view.openStory("header");
+    const header = editor.story("h") as Editor;
+    header.select(1);
+    header.run(selectNumbers);
+    const box = view.host.querySelector(".foli-story-mount [contenteditable=true]") as Element;
+    const pressEscape = () =>
+      box.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+    pressEscape();
+    expect(selectedNumbers(header.state)).toBeNull();
+    expect(view.host.querySelector(".foli-story-mount")).not.toBeNull();
+    pressEscape();
+    expect(view.host.querySelector(".foli-story-mount")).toBeNull();
   });
 
   it("the right button inside several selected items leaves them selected", () => {

@@ -3580,7 +3580,8 @@ export class EditorView {
         event.stopPropagation();
         return;
       }
-      if (event.key !== "Escape") return;
+      // One that the story had a use for (its numbers selected) is not the way out yet.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       this.closeStory(true);
     });
