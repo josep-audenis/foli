@@ -58,6 +58,7 @@ import { cropPlugin } from "./layout.js";
 import { removeLink, setLink } from "./links.js";
 import { liftListItem, listKeymap, sinkListItem, toggleList, wrapInList } from "./lists.js";
 import { notesPlugin } from "./notes.js";
+import { numbersPlugin } from "./numbering.js";
 import {
   acceptAllChanges,
   acceptChange,
@@ -780,6 +781,7 @@ export function createEditor({
     textBoxesPlugin(),
     cropPlugin(),
     formatPainterPlugin(),
+    numbersPlugin(),
     formattingMarksPlugin(),
     rulerPlugin(),
     alignmentGuidesPlugin(),
@@ -859,6 +861,7 @@ export function createEditor({
         controlsPlugin(),
         commentsPlugin(),
         formatPainterPlugin(),
+        numbersPlugin(),
         formattingMarksPlugin(),
         rulerPlugin(),
         alignmentGuidesPlugin(),

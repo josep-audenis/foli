@@ -33,6 +33,7 @@ import {
 import { attempt } from "./attempt.js";
 import { chainCommands } from "./dialogs.js";
 import { listNumber, textHash } from "./ids.js";
+import { formattedState, orNumbers } from "./numbering.js";
 import { marksAt, TextSelection } from "./selection.js";
 import {
   type Command,
@@ -79,8 +80,9 @@ export function updateParagraphs(
   dispatch: ((tr: Transaction) => void) | undefined,
   change: (node: Node) => Attrs | null,
   envelope?: WordEnvelope,
+  paragraphs = paragraphsIn(state),
 ): boolean {
-  const steps = paragraphsIn(state).flatMap(({ node, pos }) => {
+  const steps = paragraphs.flatMap(({ node, pos }) => {
     const next = change(node);
     return next && json(next) !== json(node.attrs)
       ? [new NodeMarkupStep(pos, node.type, next)]
@@ -583,7 +585,7 @@ export function setRunMark(
   name: string,
   build: (existing: Mark | undefined, inherited: RunFormat, type: MarkType) => Mark | null,
 ): Command {
-  return (state, dispatch) => {
+  return orNumbers((state, dispatch) => {
     const context = wordContext(state);
     const type = state.schema.marks[name];
     if (!context || !type) return false;
@@ -611,11 +613,12 @@ export function setRunMark(
         if (mark) tr.addMark(from, to, mark);
       }
     });
-  };
+  });
 }
 
 /** What the selected text (or the text typed at a caret) shows of `read`, if all the same. */
-function runValueAt<T>(state: EditorState, read: (run: RunFormat) => T): T | null {
+function runValueAt<T>(at: EditorState, read: (run: RunFormat) => T): T | null {
+  const state = formattedState(at);
   const context = wordContext(state);
   if (!context) return null;
   const { selection } = state;
@@ -935,6 +938,37 @@ export function setParagraphSpacing(space: {
 /** Word's indent step (half an inch), in twips. */
 const STEP = 720;
 
+/** The attributes of numbered paragraph `node` at level `level` of its list; null for no such level. */
+function atLevel(context: WordContext, node: Node, level: number): Attrs | null {
+  const at = context.resolver.numbering(node.attrs);
+  const list = at && context.resolver.list(at.id);
+  const definition = list?.levels.find((l) => l.level === level);
+  // A level its list does not define would lose the number.
+  if (!list || !definition) return null;
+  const { id } = at;
+  // Numbered headings: the level's own style (Heading 2), which numbers it there.
+  const style = definition.style;
+  const linked = style ? context.resolver.numbering({ style }) : null;
+  if (linked?.level === level && context.resolver.list(linked.id)?.abstract === list.abstract)
+    return { ...node.attrs, style, numbering: node.attrs.numbering ? { id, level } : null };
+  return { ...node.attrs, numbering: { id, level } };
+}
+
+/**
+ * Puts the selected list items at level `level` (0 the first) of their list (Word's Change List
+ * Level). Applies where one of them is at another level that its list has.
+ */
+export function setListLevel(level: number): Command {
+  return (state, dispatch) => {
+    const context = wordContext(state);
+    if (!context) return false;
+    return updateParagraphs(state, dispatch, (node) => {
+      const at = context.resolver.numbering(node.attrs);
+      return at && at.level !== level ? atLevel(context, node, level) : null;
+    });
+  };
+}
+
 /**
  * Increase or decrease indent (`dir` 1 or -1) of the selected paragraphs: a numbered paragraph
  * moves a list level; any other moves its left indent to the next half-inch stop (not below 0).
@@ -946,17 +980,8 @@ export function changeIndent(dir: 1 | -1): Command {
     return updateParagraphs(state, dispatch, (node) => {
       const { paragraph } = context.resolver.paragraph(node.attrs);
       if (paragraph.numbering) {
-        const { id } = paragraph.numbering;
         const level = paragraph.numbering.level + dir;
-        if (level < 0) return withoutNumbering(context, node);
-        const definition = levelOf(context, id, level);
-        // A level its list does not define would lose the number.
-        if (!definition) return null;
-        // Numbered headings: the level's own style (Heading 2), which numbers it there.
-        const style = definition.style;
-        if (style && context.envelope.styles.some((s) => s.id === style))
-          return { ...node.attrs, style, numbering: node.attrs.numbering ? { id, level } : null };
-        return { ...node.attrs, numbering: { id, level } };
+        return level < 0 ? withoutNumbering(context, node) : atLevel(context, node, level);
       }
       const left = paragraph.indent.left;
       const next =
@@ -1251,8 +1276,11 @@ export function wordListKindAt(state: EditorState): ListKind | null {
   return kinds.length ? common(kinds) : null;
 }
 
-/** The paragraph's attributes without numbering (an explicit "none" where its style numbers it). */
-function withoutNumbering(context: WordContext, node: Node): Attrs {
+/**
+ * The paragraph's attributes without numbering (an explicit "none" where its style numbers it).
+ * @internal
+ */
+export function withoutNumbering(context: WordContext, node: Node): Attrs {
   const base = { ...node.attrs, numbering: null };
   const styled = context.resolver.paragraph(base).paragraph.numbering !== null;
   const listStyle = styleNamed(context, "List Paragraph");
@@ -1297,19 +1325,17 @@ export function levels(kind: ListKind): NumberingLevelJSON[] {
   });
 }
 
-/** Not a numbering style's definition, nor one that numbers headings (levels linked to styles). */
-const plain = (a: AbstractNumberingJSON) =>
+/**
+ * Not a numbering style's definition, nor one that numbers headings (levels linked to styles).
+ * @internal
+ */
+export const plain = (a: AbstractNumberingJSON) =>
   !a.styleLink && !a.numStyleLink && !a.levels.some((l) => l.style);
 
 /** The definition numbering instance `id` uses. */
 function abstractOf(context: WordContext, id: number): AbstractNumberingJSON | undefined {
   const { abstracts, instances } = context.envelope.numbering;
   return abstracts.find((a) => a.id === instances.find((n) => n.id === id)?.abstract);
-}
-
-/** Level `level` of numbering instance `id`'s definition, if it defines one. */
-function levelOf(context: WordContext, id: number, level: number): NumberingLevelJSON | undefined {
-  return abstractOf(context, id)?.levels.find((l) => l.level === level);
 }
 
 /** Whether numbering instance `id` is a plain list's (not numbered headings'). */
@@ -1928,7 +1954,8 @@ export function setRunEffects(effects: RunEffects): Command {
  * Font dialog reads them: a property the runs differ in is left out (Word's blank box). Null
  * outside a Word document.
  */
-export function runFormatAt(state: EditorState): Partial<RunFormat> | null {
+export function runFormatAt(at: EditorState): Partial<RunFormat> | null {
+  const state = formattedState(at);
   const context = wordContext(state);
   if (!context) return null;
   const { selection } = state;
@@ -1973,7 +2000,7 @@ const CLEARED = [
  * do-not-check mark goes with both (Word 16's `ClearCharacterDirectFormatting`, `ClearFormatting`).
  */
 export function clearFormatting(options: { all?: boolean } = {}): Command {
-  return (state, dispatch) => {
+  const command: Command = (state, dispatch) => {
     const context = wordContext(state);
     if (!context) return false;
     const names = options.all
@@ -2011,6 +2038,7 @@ export function clearFormatting(options: { all?: boolean } = {}): Command {
         );
     });
   };
+  return orNumbers(command, true);
 }
 
 /** Word's Change Case entries; `"cycle"` is Shift+F3's next one. */

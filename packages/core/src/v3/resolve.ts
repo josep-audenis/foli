@@ -855,6 +855,28 @@ export class Resolver {
     return level ? (level.level.format ?? "decimal") : null;
   }
 
+  /**
+   * The list (its numbering instance) and the level a paragraph is in, by its own attributes or
+   * its style; null when it is not numbered. Cheap: for a walk over a whole document.
+   */
+  numbering(attrs: Json): { id: number; level: number } | null {
+    const props = attrs as ParagraphPropertiesJSON;
+    const { paragraph } = this.#paragraphStyle(props.style ?? undefined);
+    const { id, level: at } = { ...paragraph.numbering, ...props.numbering };
+    if (!id) return null;
+    const level = this.#levelOf({ ...paragraph, numbering: { id, level: at } });
+    return level ? { id: level.instance.id, level: level.index } : null;
+  }
+
+  /** The definition list `id` uses, and its levels as they apply in it; null for no such list. */
+  list(id: number): { abstract: AbstractNumberingJSON; levels: NumberingLevelJSON[] } | null {
+    const instance = this.#instances.get(id);
+    const abstract = instance && this.#abstractOf(instance.abstract);
+    if (!instance || !abstract) return null;
+    const levels = Array.from({ length: 9 }, (_, i) => this.#definition(instance, abstract, i));
+    return { abstract, levels: levels.filter((level) => level !== undefined) };
+  }
+
   /** A run's formatting: its paragraph's (`paragraphRun`), its character style, then its own marks. */
   run(paragraphRun: RunFormat, marks: readonly MarkJSON[]): RunFormat {
     const run = cloneRun(paragraphRun);

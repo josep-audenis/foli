@@ -13,6 +13,7 @@ import { PARAGRAPH_PROPERTY_KEYS, RUN_PROPERTY_MARKS, schema } from "../v3/schem
 import { styleListing, wordStyle } from "../v3/stylenames.js";
 import { attempt } from "./attempt.js";
 import { isShared, resourceNumber } from "./ids.js";
+import { withLevelLink } from "./numbering.js";
 import { marksAt, TextSelection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
 import {
@@ -465,8 +466,10 @@ export function changeStyle(
     );
     if (styleProblem(state, id, changed)) return false;
     const envelope = replaced(found.envelope, written(found.envelope, found.style, next));
+    const listed = deepEqual(next.paragraph.numbering, now.paragraph.numbering);
     return attempt(state, dispatch, (tr) => {
-      withEnvelope(tr, renamedText(linked(envelope, found.envelope), found.style));
+      const text = renamedText(linked(envelope, found.envelope), found.style);
+      withEnvelope(tr, listed || !dispatch ? text : withLevelLink(state, text, found.style.id));
     });
   };
 }
@@ -545,6 +548,7 @@ export function createStyle(style: NewStyle, { apply = false } = {}): Command {
       const { run } = wholeOf(next, byId(next, id));
       if (run.length) next = replaced(next, { ...text, run });
     }
+    if (dispatch && made.paragraph?.numbering) next = withLevelLink(state, next, id);
     return attempt(state, dispatch, (tr) => {
       withEnvelope(tr, next);
       if (apply) putIn(state, tr, byId(next, id) as StyleJSON);

@@ -3,14 +3,17 @@
  * asks for the link dialog, and `chainCommands` applies what a dialog set in one undo step.
  */
 
-import type { Command, Transaction } from "./state.js";
+import { keepNumbers, listAt, listValueAt } from "./numbering.js";
+import type { Command, EditorState, Transaction } from "./state.js";
 import { styleDefinition } from "./styles.js";
 import { paragraphFormatAt } from "./wordformat.js";
 
 /**
  * The dialogs a UI opens on request (the React toolbar's built-in ones): Word's formatting
  * dialogs, the keyboard shortcuts' help (39.2), and the keys to cut, copy and paste with when the
- * browser keeps its clipboard from the page (49.3), and a new style's (50.4).
+ * browser keeps its clipboard from the page (49.3), a new style's (50.4), and those of lists
+ * (Phase 51): Define New Bullet, Define New Number Format, Define New Multilevel List, Adjust
+ * List Indents and Set Numbering Value.
  */
 export type DialogName =
   | "font"
@@ -19,13 +22,24 @@ export type DialogName =
   | "language"
   | "shortcuts"
   | "clipboard"
-  | "style";
+  | "style"
+  | "bullet"
+  | "numberFormat"
+  | "multilevelList"
+  | "listIndents"
+  | "numberingValue";
 
 const DIALOGS: readonly DialogName[] = [
   ...(["font", "paragraph", "tabs", "language", "shortcuts", "clipboard", "style"] as const),
+  ...(["bullet", "numberFormat", "multilevelList", "listIndents", "numberingValue"] as const),
 ];
 /** The ones that are not for the selected paragraphs. */
 const ANYWHERE: ReadonlySet<DialogName> = new Set(["shortcuts", "clipboard"]);
+/** The ones for the list the selection is in: its indents, and a number of its. */
+const IN_LIST: Readonly<Partial<Record<DialogName, (state: EditorState) => unknown>>> = {
+  listIndents: listAt,
+  numberingValue: listValueAt,
+};
 
 /** Transaction metadata set by `openDialog`: the dialog's name. */
 export const dialogRequest = "dialogRequest";
@@ -34,13 +48,16 @@ export const dialogRequest = "dialogRequest";
  * Asks the UI to open Word's Font, Paragraph, Tabs or Language (Set Proofing Language, 38.2)
  * dialog for the selection, or the keyboard shortcuts' help (`"shortcuts"`, 39.2), or
  * the clipboard's keys (`"clipboard"`, 49.3), or for a new style from the selection (`"style"`,
- * 50.4), with a transaction that changes nothing and carries
+ * 50.4), or for the selection's list (`"bullet"`, `"numberFormat"`, `"multilevelList"`,
+ * `"listIndents"`, `"numberingValue"`), with a transaction that changes nothing and carries
  * `dialogRequest`. A formatting dialog applies in a Word document where the selection has a
  * paragraph, the other two always; without such a UI nothing opens.
  */
 export function openDialog(name: DialogName): Command {
   return (state, dispatch) => {
     if (!DIALOGS.includes(name) || (!ANYWHERE.has(name) && !paragraphFormatAt(state))) return false;
+    const list = IN_LIST[name];
+    if (list && !list(state)) return false;
     dispatch?.(state.tr.setMeta(dialogRequest, name));
     return true;
   };
@@ -87,6 +104,7 @@ export function chainCommands(commands: readonly Command[]): Command {
         else {
           for (const step of next.steps) tr.step(step);
           if (next.storedMarks !== current.storedMarks) tr.setStoredMarks(next.storedMarks);
+          keepNumbers(tr, next);
         }
         current = current.apply(next);
       });
