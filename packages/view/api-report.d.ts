@@ -743,6 +743,8 @@ export declare class EditorView {
     domFromPos(pos: number): DomPoint;
     /** The live DOM selection as a model selection, or null if it is not inside the host. */
     private readSelection;
+    /** The cells from one position's to another's, when they are in two cells of one table. */
+    private cellsBetween;
     /** The rendered block a node selection selects, if it selects one. */
     private selectedBlock;
     /** The span of the picture a node selection selects, if it selects one. */
