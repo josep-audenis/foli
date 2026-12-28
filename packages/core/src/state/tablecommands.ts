@@ -154,7 +154,7 @@ export function insertTable(rows: number, columns: number): Command {
     const valid = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
     if (!valid(rows, MAX_ROWS) || !valid(columns, MAX_COLUMNS)) return false;
     if (!state.selection.$from.parent.isTextblock) return false;
-    const style = ensureStyle(state, "Table Grid", "table");
+    const style = ensureStyle(state, "Table Grid", "table", context.envelope, !!dispatch);
     return apply(state, dispatch, (tr) => {
       if (!tr.selection.empty) deleteSelectionKeepingTables(tr);
       const $pos = tr.selection.$from;
@@ -697,7 +697,8 @@ export function setTableStyle(name: string | null): Command {
     const found = around(state);
     const context = wordContext(state);
     if (!found || !context) return false;
-    const style = name === null ? null : ensureStyle(state, name, "table");
+    const style =
+      name === null ? null : ensureStyle(state, name, "table", context.envelope, !!dispatch);
     if (name !== null && !style) return false;
     // A built-in of another type (a heading's) is not a table style.
     if (style && style.envelope.styles.find((s) => s.id === style.id)?.type !== "table")

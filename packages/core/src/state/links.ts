@@ -185,7 +185,7 @@ export function insertLink(href: string, text?: string): Command {
       }
       const allowed = marks.filter((mark) => parent.type.allowsMarkType(mark.type));
       tr.insertText(label, pos, pos, link.addToSet(allowed));
-      styleLink(tr, state, pos, pos + label.length);
+      styleLink(tr, state, pos, pos + label.length, !!dispatch);
       tr.setSelection(TextSelection.create(tr.doc, pos + label.length));
     });
   };
@@ -207,7 +207,7 @@ export function setLink(href: string): Command {
       return attempt(state, dispatch, (tr) => {
         for (const { from, to } of selection.ranges) {
           relink(state, tr, from, to, type, (marks) => mark.addToSet(marks), mark);
-          styleLink(tr, state, from, to);
+          styleLink(tr, state, from, to, !!dispatch);
         }
       });
     }

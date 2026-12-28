@@ -2029,7 +2029,7 @@ export function insertCaption(options: CaptionOptions = {}): Command {
     const cells = state.selection instanceof CellSelection;
     if (!word || !sequenceName(label) || !(cells || state.selection.$from.parent.isTextblock))
       return false;
-    const style = ensureStyle(state, "caption");
+    const style = ensureStyle(state, "caption", "paragraph", word.envelope, !!dispatch);
     if (!style) return false;
     if (!dispatch) return true;
     const { position = "below", numbering = "ARABIC", text = "", excludeLabel = false } = options;

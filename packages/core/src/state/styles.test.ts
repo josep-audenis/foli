@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { NodeJSON } from "../model/index.js";
 import { createDocument, parseDocument, type StyleJSON } from "../v3/index.js";
 import {
   applyStyle,
+  CellSelection,
   changeStyle,
   characterStyleAt,
   clearFormattingOf,
@@ -13,6 +14,7 @@ import {
   documentStyles,
   type Editor,
   formattingAt,
+  insertCaption,
   type NewStyle,
   setCharacterStyle,
   setParagraphStyle,
@@ -22,6 +24,7 @@ import {
   updateStyleToSelection,
   usedStyles,
 } from "./index.js";
+import { styleLook } from "./styles.js";
 import { wordContext } from "./word.js";
 
 type Json = Record<string, unknown>;
@@ -351,6 +354,146 @@ describe("making a style (50.2, 50.3)", () => {
     expect(quotes).toMatchObject([{ id: file.state.doc.child(1).attrs.style, inDocument: true }]);
     for (let i = 0; i < 4; i++) file.commands.undo();
     expect(shows(file, 0).run.color).toBe("FF0000");
+  });
+
+  it("updates from several as they are shown: what is said and what is not, with one look, is one", () => {
+    // Heading 1 is centered, spaced and kept with the next; the paragraphs say so differently.
+    const editor = editorOf(
+      [
+        p("One", { justification: "left", keepNext: false, indent: { left: 0 } }, [
+          mark("fontSize", { value: 22, complexScript: 22 }),
+          mark("bold", { value: false }),
+        ]),
+        p("Two", { spacing: { line: 360, lineRule: "auto" } }),
+        p("Three", { indent: { hanging: 0 } }, [mark("underline", { style: "none" })]),
+        p("Other", { style: "S" }),
+      ],
+      [
+        style("S", {
+          paragraph: {
+            justification: "center",
+            keepNext: true,
+            indent: { left: 720, firstLine: 300 },
+            spacing: { line: 480, lineRule: "exact" },
+          },
+          run: [bold, mark("underline"), mark("fontSize", { value: 40, complexScript: 40 })],
+        } as Partial<StyleJSON>),
+      ],
+    );
+    const { envelope } = wordContext(editor.state) as NonNullable<ReturnType<typeof wordContext>>;
+    const size = envelope.defaults.run?.find((m) => m.type === "fontSize")?.attrs?.value;
+    expect(size).toBe(22);
+    editor.select(1, 12);
+    // Null: what Word shows when nothing says it.
+    const looks = () =>
+      [0, 1, 2].map((i) => {
+        const { paragraph, run } = shows(editor, i);
+        const { style: _style, justification, spacing, ...rest } = paragraph;
+        const { line, lineRule, ...space } = spacing;
+        return { ...rest, ...space, run, at: justification ?? "left", line: line ?? 240, lineRule };
+      });
+    const before = looks();
+    expect(editor.run(updateStyleToSelection("S"))).toBe(true);
+    expect(looks()).toEqual(before);
+    // So the style says none of what it said, and its other paragraph looks as they do.
+    expect(shows(editor, 3)).toEqual(shows(editor, 1));
+    expect(editor.state.doc.child(0).attrs).toMatchObject({ justification: null, indent: null });
+  });
+
+  it("puts many paragraphs in the style in a few steps, and is asked for without the work", () => {
+    const many = Array.from({ length: 300 }, (_, i) =>
+      p(`Text ${i}`, { justification: "center", ...(i % 2 ? { keepNext: true } : {}) }, [red]),
+    );
+    const editor = editorOf(many, [style("S")]);
+    editor.select(1, editor.state.doc.content.size - 1);
+    let steps = 0;
+    editor.subscribe((_state, transactions) => {
+      for (const tr of transactions) steps += tr.steps.length;
+    });
+    expect(editor.can(updateStyleToSelection("S"))).toBe(true);
+    expect(editor.run(updateStyleToSelection("S"))).toBe(true);
+    // The style, the paragraphs, the text.
+    expect(steps).toBe(3);
+    expect(styleIn(editor, "S")).toMatchObject({
+      paragraph: { justification: "center" },
+      run: [red],
+    });
+    const { attrs } = editor.state.doc.child(299);
+    expect([attrs.style, attrs.justification, attrs.keepNext]).toEqual(["S", null, true]);
+    expect(editor.state.doc.child(299).child(0).marks).toEqual([]);
+    // Undone exactly: the text that lacked it still does.
+    const { doc } = editor.state;
+    editor.commands.undo();
+    expect(editor.getDocument().content.content).toEqual(
+      JSON.parse(JSON.stringify(editorOf(many).getDocument().content.content)),
+    );
+    editor.commands.redo();
+    expect(editor.state.doc.eq(doc)).toBe(true);
+    editor.select(1, editor.state.doc.content.size - 1);
+    // All in it now, and nothing of their own that all have.
+    expect(editor.can(updateStyleToSelection("S"))).toBe(false);
+    expect(editor.run(updateStyleToSelection("S"))).toBe(false);
+  });
+
+  it("leaves text its own formatting, equal to the style's, where that would be too many steps", () => {
+    const size = mark("fontSize", { value: 22, complexScript: 22 });
+    const editor = editorOf(
+      Array.from({ length: 2100 }, (_, i) => p(`Text ${i}`, {}, i % 2 ? [] : [size])),
+      [style("S")],
+    );
+    editor.select(1, editor.state.doc.content.size - 1);
+    expect(editor.run(updateStyleToSelection("S"))).toBe(true);
+    expect(editor.state.doc.child(2098).attrs.style).toBe("S");
+    expect([2098, 2099].map((i) => shows(editor, i).run.size)).toEqual([22, 22]);
+    expect(editor.can(updateStyleToSelection("S"))).toBe(false);
+  });
+
+  it("takes formatting off the selected cells' text only", () => {
+    const cell = (text: string) => ({ type: "tableCell", content: [p(text, {}, [red])] });
+    const row = (...texts: string[]) => ({ type: "tableRow", content: texts.map(cell) });
+    const table = { type: "table", content: [row("a1", "b1"), row("a2", "b2")] };
+    const editor = editorOf([table as unknown as NodeJSON, p("")], [style("S")]);
+    const cellAt = (text: string) => {
+      let at = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === "tableCell" && node.textContent === text) at = pos;
+      });
+      return at;
+    };
+    const { doc, tr } = editor.state;
+    editor.dispatch(tr.setSelection(CellSelection.create(doc, cellAt("a1"), cellAt("a2"))));
+    expect(editor.run(updateStyleToSelection("S"))).toBe(true);
+    const plain: string[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.isText && !node.marks.length) plain.push(node.text ?? "");
+    });
+    expect(plain).toEqual(["a1", "a2"]);
+  });
+
+  it("asked only whether it can, does not walk the text for the ids it names", () => {
+    const editor = editorOf([p("One"), p("Two")]);
+    editor.select(2);
+    const commands = [
+      insertCaption(),
+      applyStyle("Quote"),
+      applyStyle("Strong"),
+      updateStyleToSelection("Quote"),
+    ];
+    const asked = (act: () => void) => {
+      const walk = vi.spyOn(editor.state.doc, "forEach");
+      act();
+      const { length } = walk.mock.calls;
+      walk.mockRestore();
+      return length;
+    };
+    for (const command of commands) {
+      expect(asked(() => expect(editor.can(command)).toBe(true))).toBe(0);
+      expect(asked(() => editor.run(command))).toBeGreaterThan(0);
+      editor.commands.undo();
+    }
+    // Nor does showing Word's own in a list.
+    expect(asked(() => styleLook(editor.state, "Quote"))).toBe(0);
+    expect(asked(() => styleDefinition(editor.state, "Quote"))).toBe(0);
   });
 
   it("a name of signs only gets an id all the same", () => {
@@ -684,6 +827,29 @@ describe("the selection and its styles (50.3, 50.6)", () => {
       expect(editor.can(clearFormattingOf(level))).toBe(false);
     editor.commands.undo();
     editor.commands.undo();
+    // A word is its digits, accents of their own and apostrophes too.
+    for (const word of [
+      "2024",
+      "v2.1",
+      "don't",
+      "l\u2019any",
+      "caf\u0065\u0301s",
+      "1,250.75",
+      "x\ud835\udc00y",
+    ])
+      for (const at of [0, 2, word.length]) {
+        const one = editorOf([p(`(${word}) a.`, {}, [bold])]);
+        one.select(2 + at);
+        expect(formattingAt(one.state)?.text.direct).toEqual([bold]);
+        expect(one.run(clearFormattingOf("text"))).toBe(true);
+        expect(formattingAt(one.state)?.text.direct, word).toEqual([]);
+        const left = one.state.doc.child(0).toJSON().content as NodeJSON[];
+        expect(left.map((n) => [n.text, n.marks?.length ?? 0])).toEqual([
+          ["(", 1],
+          [word, 0],
+          [") a.", 1],
+        ]);
+      }
     // Part of a run: only that part.
     editor.select(1, 4);
     editor.run(clearFormattingOf("text"));

@@ -70,7 +70,8 @@ dialogs show was not seen: see the end.
    told: the defaults, the theme, a list, a table style, or which style is the default changed.
 9. **Update to match the selection** takes how the selected text looks, from its style and its own
    formatting together. Where the selected paragraphs or texts differ, whatever styles they are in,
-   the style keeps what it says. Its outline level stays, unless the paragraphs have one of their own,
+   the style keeps what it says. Compared is what shows, over the document's defaults: one paragraph
+   that says left and one that says nothing are both left. Its outline level stays, unless the paragraphs have one of their own,
    and its numbering always.
 10. **The agent** changes styles only in a session with untracked edits
     ([ADR-0024](ADR-0024-untracked-agent-edits.md)): Word's review does not show it.

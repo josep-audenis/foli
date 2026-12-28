@@ -407,7 +407,8 @@ export function builtinStyle(context: HasEnvelope, name: string): StyleJSON | nu
  * The id of the document's style named `name`, adding Word's built-in definition when the
  * document does not have it yet (with the envelope that has it; unchanged if it was there). An
  * id that text still names, its style deleted, is not taken: that text would get this style.
- * `envelope` is `state`'s, or as other changes leave it.
+ * `envelope` is `state`'s, or as other changes leave it. Without `write` (asked only whether it
+ * can be, at every key, or how it looks) the text is not walked and the id may be such a one.
  * @internal
  */
 export function ensureStyle(
@@ -415,6 +416,7 @@ export function ensureStyle(
   name: string,
   type: StyleJSON["type"] = "paragraph",
   envelope = wordContext(state)?.envelope,
+  write = true,
 ): { id: string; envelope: WordEnvelope } | null {
   if (!envelope) return null;
   const context = { envelope };
@@ -424,10 +426,11 @@ export function ensureStyle(
   if (!style) return null;
   // As in Word, a table style sits on Normal Table (its cell margins): added with it (42.17).
   if (style.type === "table" && !style.basedOn && style.id !== "TableNormal") {
-    const normal = ensureStyle(state, "Normal Table", "table", envelope);
-    if (normal) return ensureStyle(state, name, type, normal.envelope);
+    const normal = ensureStyle(state, "Normal Table", "table", envelope, write);
+    if (normal) return ensureStyle(state, name, type, normal.envelope, write);
   }
-  const ids = new Set([...namedStyles(state), ...envelope.styles.map((s) => s.id)]);
+  const ids = new Set(envelope.styles.map((s) => s.id));
+  if (write) for (const named of namedStyles(state)) ids.add(named);
   let id = style.id;
   for (let i = 1; ids.has(id); i++) id = `${style.id}${i}`;
   return { id, envelope: { ...envelope, styles: [...envelope.styles, { ...style, id }] } };
@@ -511,7 +514,10 @@ export function setParagraphStyle(id: string): Command {
 export function setStyleNamed(name: string): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
-    const target = context && ensureStyle(state, name);
+    const target = context && ensureStyle(state, name, "paragraph", context.envelope, !!dispatch);
+    // One to add: any paragraph is then put in it.
+    if (target && !dispatch && target.envelope !== context.envelope)
+      return paragraphsIn(state).length > 0;
     return !!target && applyStyle(state, dispatch, context, target);
   };
 }
@@ -1412,7 +1418,7 @@ export function wrapInWordList(kind: ListKind, opening?: ListStart): Command {
       return style === plain || style === null;
     };
     const list = paragraphs.some(({ node }) => inPlain(node))
-      ? ensureStyle(state, "List Paragraph")
+      ? ensureStyle(state, "List Paragraph", "paragraph", context.envelope, !!dispatch)
       : null;
     const listStyle = list?.id ?? null;
     let envelope = list?.envelope ?? context.envelope;
@@ -1512,10 +1518,17 @@ export const removeWordListNumber: Command = (state, dispatch) => {
  * definition where the document does not have it yet.
  * @internal
  */
-export function styleLink(tr: Transaction, state: EditorState, from: number, to: number): void {
+export function styleLink(
+  tr: Transaction,
+  state: EditorState,
+  from: number,
+  to: number,
+  write: boolean,
+): void {
   const context = wordContext(state);
   const type = state.schema.marks.characterStyle;
-  const style = context && type && ensureStyle(state, "Hyperlink", "character");
+  const style =
+    context && type && ensureStyle(state, "Hyperlink", "character", context.envelope, write);
   if (!context || !type || !style) return;
   tr.addMark(from, to, type.create({ id: style.id }));
   if (style.envelope !== context.envelope) withEnvelope(tr, style.envelope);
@@ -2058,8 +2071,8 @@ function nextCase(paragraphs: readonly string[]): Exclude<TextCase, "cycle"> {
   return titled && text !== text.toLocaleUpperCase() ? "upper" : "lower";
 }
 
-/** The word around a caret (null between words). @internal */
-export function wordAt(state: EditorState): { from: number; to: number } | null {
+/** The word around a caret (null between words). */
+function wordAt(state: EditorState): { from: number; to: number } | null {
   const { $from } = state.selection;
   const text = $from.parent.textBetween(0, $from.parent.content.size, undefined, "￼");
   let from = $from.parentOffset;

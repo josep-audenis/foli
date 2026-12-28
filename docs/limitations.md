@@ -703,6 +703,8 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   `authorize`.
 - Two people changing one property of one style at once (its font size, line spacing, one border, one
   tab stop): the last confirmed wins; other envelope entries (other styles, other properties) merge.
+- A section's page width, height and orientation are properties of their own there: one person choosing
+  another size while another turns the page leaves a size of both.
 - Two people pasting at once, before either has the other's edit: two bookmarks of one name both
   stay. Styles of one name become one, as when a paste finds the name in use: the definition
   confirmed first stays, for both texts.
@@ -1194,7 +1196,15 @@ order of the pane and the words of its menu are Foli's reading.
 - Deleting a style asks nothing: one undo gives it back, with its text. Its paragraphs go on naming it
   and show in the default style, in Word too (which drops the name when it saves).
 - Update to match the selection leaves the style's numbering, and its outline level unless the
-  selected paragraphs have one of their own.
+  selected paragraphs have one of their own. Text that looks as the style now does loses that
+  formatting of its own, unless that is more than 1000 separate stretches of text: they keep it, look
+  the same, and do not follow a later change of the style.
+- A new style made from an item of a list takes the list with it: text put in the style joins the list.
+- A character style based on another, or bold text in a bold character style, can give a style made
+  or updated from the selection another look than the text shows: Word turns bold in both off again,
+  Foli reads it as bold. Text deleted with tracking counts as text there.
+- Pasting a paragraph style whose name a character style of the document has leaves two styles of one
+  name.
 - The applied-formatting pane is about the word a caret is in; between words, about the text typed next.
   It names formatting for complex-script or East Asian text only as Other formatting.
 - One of Word's own added by Foli says no kerning (`w:kern`), which Foli does not model: Title is the

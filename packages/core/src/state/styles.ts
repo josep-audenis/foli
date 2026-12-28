@@ -5,7 +5,8 @@
  * tracked change, nor does Foli.
  */
 import { deepEqual } from "../model/attrs.js";
-import type { Mark, MarkJSON, Node } from "../model/index.js";
+import type { Attrs, Mark, MarkJSON, Node } from "../model/index.js";
+import { NodeMarkupBatchStep, NodeMarkupStep, RemoveMarkStep } from "../transform/steps.js";
 import type { ParagraphPropertiesJSON, StyleJSON } from "../v3/document.js";
 import { Resolver, type RunFormat } from "../v3/resolve.js";
 import { PARAGRAPH_PROPERTY_KEYS, RUN_PROPERTY_MARKS, schema } from "../v3/schema.js";
@@ -36,7 +37,6 @@ import {
   setParagraphStyle,
   setRunMark,
   styleNamed,
-  wordAt,
 } from "./wordformat.js";
 
 /** A paragraph or character style, as a list of them shows it. */
@@ -228,10 +228,12 @@ function linkedText(envelope: WordEnvelope, style: StyleJSON | undefined): Style
 /**
  * The style `id` stands for, in `state`'s document: a paragraph style for the character style linked to
  * it (they are one style, as in Word); one of Word's own that the document lacks is added.
+ * `write`: the document is to have what this gives (`ensureStyle`).
  */
 function find(
   state: EditorState,
   id: string,
+  write = false,
 ): { style: StyleJSON; envelope: WordEnvelope; added: boolean } | null {
   const envelope = wordContext(state)?.envelope;
   if (!envelope) return null;
@@ -246,7 +248,7 @@ function find(
   const name = builtinName(id);
   const type = name && builtinStyle({ envelope }, name)?.type;
   if (!type || styleNamed({ envelope }, name, type)) return null;
-  const made = ensureStyle(state, name, type);
+  const made = ensureStyle(state, name, type, envelope, write);
   const added = made && byId(made.envelope, made.id);
   return made && added ? { style: added, envelope: made.envelope, added: true } : null;
 }
@@ -450,7 +452,7 @@ export function changeStyle(
 ): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
-    const found = context && find(state, id);
+    const found = context && find(state, id, !!dispatch);
     if (!found) return false;
     const now = definitionOf(found.envelope, found.style);
     const wanted = from
@@ -648,6 +650,7 @@ function textIn(
       ];
 }
 
+const words = new Intl.Segmenter(undefined, { granularity: "word" });
 type Ranges = readonly { from: number; to: number }[] | undefined;
 const textMarks = (state: EditorState, ranges?: Ranges) =>
   textIn(state, ranges).map(({ marks }) => marks);
@@ -662,17 +665,20 @@ export function characterStyleAt(state: EditorState): string | null {
 
 /** Formatting that is not a style's: what all of the selection has of it (text: of `ranges`). */
 function directAt(state: EditorState, ranges?: Ranges): { paragraph: Paragraph; run: MarkJSON[] } {
-  const paragraphs = paragraphsIn(state).map(({ node }) => paragraphOf(node.attrs) as Json);
-  const paragraph = Object.fromEntries(
-    PARAGRAPH_KEYS.flatMap((key) => {
-      const value = shared(paragraphs.map((p) => p[key]));
-      return value === undefined ? [] : [[key, value]];
-    }),
+  const [first, ...others] = paragraphsIn(state).map(({ node }) => node.attrs);
+  const own = (first ?? {}) as Json;
+  const paragraph = paragraphOf(
+    Object.fromEntries(
+      PARAGRAPH_KEYS.filter(
+        (key) => isSet(own[key]) && others.every((attrs) => deepEqual(attrs[key], own[key])),
+      ).map((key) => [key, own[key]]),
+    ),
   );
-  const texts = textMarks(state, ranges).map((marks) => runOf(plainMarks(marks)));
-  const run = RUN_MARKS.flatMap(
-    (name) => shared(texts.map((marks) => marks.find((m) => m.type === name))) ?? [],
-  );
+  const [text = [], ...texts] = textMarks(state, ranges);
+  const run = RUN_MARKS.flatMap((name) => {
+    const mark = text.find((m) => m.type.name === name);
+    return mark && texts.every((marks) => mark.isInSet(marks)) ? runOf(plainMarks([mark])) : [];
+  });
   return { paragraph, run };
 }
 
@@ -690,10 +696,21 @@ export interface AppliedFormatting {
   text: { style: string | null; direct: MarkJSON[]; several: string[] };
 }
 
-/** The word a caret is in: what its formatting is asked of, and cleared from. */
+/**
+ * The word a caret is in or at an edge of, its digits, accents and apostrophes with it: what its
+ * formatting is asked of, and cleared from.
+ */
 function wordRange(state: EditorState): Ranges {
-  const word = state.selection.empty ? wordAt(state) : null;
-  return word ? [word] : undefined;
+  const { empty, $from } = state.selection;
+  if (!empty) return undefined;
+  const { parent, parentOffset } = $from;
+  const text = words.segment(parent.textBetween(0, parent.content.size, undefined, "\ufffc"));
+  const word = [parentOffset, parentOffset - 1]
+    .map((at) => text.containing(at))
+    .find((segment) => segment?.isWordLike);
+  if (!word) return undefined;
+  const from = $from.start() + word.index;
+  return [{ from, to: from + word.segment.length }];
 }
 
 /**
@@ -775,11 +792,20 @@ const PLAIN_PARAGRAPH: Paragraph = {
   numbering: { id: 0 },
   shading: { pattern: "clear", color: "auto", fill: "auto" },
 };
-/** What text formatting is when nothing says so; toggles are off. */
-const PLAIN_RUN: Readonly<Record<string, Json>> = {
+/** What text formatting is when nothing says so; toggles are off, a language is none. */
+const PLAIN_RUN: readonly MarkJSON[] = Object.entries({
+  ...Object.fromEntries(
+    ["strike", "doubleStrike", "caps", "smallCaps", "hidden", "noProof"].map((type) => [
+      type,
+      { value: false },
+    ]),
+  ),
   bold: { value: false, complexScript: false },
   italic: { value: false, complexScript: false },
   underline: { style: "none" },
+  font: Object.fromEntries(
+    ["ascii", "hAnsi", "eastAsia", "cs"].map((script) => [script, "Times New Roman"]),
+  ),
   fontSize: { value: 20, complexScript: 20 },
   color: { value: "auto" },
   highlight: { value: "none" },
@@ -787,89 +813,188 @@ const PLAIN_RUN: Readonly<Record<string, Json>> = {
   verticalAlign: { value: "baseline" },
   characterSpacing: { value: 0 },
   position: { value: 0 },
-};
+}).map(([type, attrs]) => ({ type, attrs }));
 
 type Look = { paragraph: Paragraph; run: MarkJSON[] };
 
-/** What all of `values` have, and `own`'s where they differ: part by part for values of several. */
-function agreed(values: readonly unknown[], own: unknown, parts: boolean): unknown {
-  if (shared(values) !== undefined || values.every((v) => v === undefined)) return values[0];
+/** What shows in a document where no style says anything: its defaults, over Word's. */
+function plainLook({ defaults: { paragraph = {}, run = [] } }: WordEnvelope): Look {
+  return {
+    paragraph: layerParagraph(PLAIN_PARAGRAPH, paragraphOf(paragraph)),
+    run: layerRun(PLAIN_RUN, runOf(run)),
+  };
+}
+
+/** `over` as it shows on `under`, in one form: a cleared tab and no border are none. */
+function shownParagraph(under: Paragraph, over: Paragraph): Paragraph {
+  const { indent, tabs, borders, ...shown } = layerParagraph(under, over);
+  const { hanging, firstLine = 0, ...sides } = indent ?? {};
+  const stops = tabs?.filter((tab) => tab.kind !== "clear");
+  const lines = Object.entries((borders ?? {}) as Record<string, { style?: string } | null>).filter(
+    ([, side]) => side && side.style !== "none" && side.style !== "nil",
+  );
+  return {
+    ...shown,
+    indent: { ...sides, ...(hanging ? { hanging } : { firstLine }) },
+    ...(stops?.length ? { tabs: stops } : {}),
+    ...(lines.length ? { borders: Object.fromEntries(lines) } : {}),
+  };
+}
+
+const allEqual = (values: readonly unknown[]) => values.every((v) => deepEqual(v, values[0]));
+const jsonOf = (value: unknown) => (value ?? {}) as Json;
+const valuesAt = (keys: readonly string[]) => (value: Json) =>
+  keys.map((key) => value[key] ?? null);
+
+/** The keys of `values`, those that are one value together. */
+function partsOf(values: readonly Json[]): string[][] {
+  const parts = new Map<string, string[]>();
+  for (const key of new Set(values.flatMap(Object.keys)))
+    parts.set(partOf(key), [...(parts.get(partOf(key)) ?? []), key]);
+  return [...parts.values()];
+}
+
+/**
+ * What all of `said` say or, whether they say it or not, show (`shown`); `own` where they show
+ * different things. With `parts`, each part of the value alone.
+ */
+function agreed(
+  said: readonly unknown[],
+  shown: readonly unknown[],
+  own: unknown,
+  parts: boolean,
+): unknown {
+  if (allEqual(said)) return said[0];
+  if (allEqual(shown)) return shown[0];
   if (!parts) return own;
-  const all = values.map((v) => (v ?? {}) as Json);
-  const kept = (own ?? {}) as Json;
-  const byPart = new Map<string, string[]>();
-  for (const key of new Set([...all, kept].flatMap(Object.keys)))
-    byPart.set(partOf(key), [...(byPart.get(partOf(key)) ?? []), key]);
+  const [all, looks, kept] = [said.map(jsonOf), shown.map(jsonOf), jsonOf(own)];
   const out: Json = {};
-  for (const keys of byPart.values()) {
-    const pick = (v: Json) => keys.map((key) => v[key] ?? null);
-    const from = all.every((v) => deepEqual(pick(v), pick(all[0] as Json))) ? all[0] : kept;
-    for (const key of keys) if (isSet(from?.[key])) out[key] = from?.[key];
+  for (const keys of partsOf([...all, ...looks, kept])) {
+    const at = valuesAt(keys);
+    const from = [all, looks].find((values) => allEqual(values.map(at)))?.[0] ?? kept;
+    for (const key of keys) if (isSet(from[key])) out[key] = from[key];
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/** Each of `items` once, those that `keyOf` says are one. */
+const distinct = <T>(items: readonly T[], keyOf: (item: T) => unknown): T[] => [
+  ...new Map(items.map((item) => [JSON.stringify(keyOf(item)), item])).values(),
+];
+
+const markOf = (marks: readonly MarkJSON[], type: string) => marks.find((m) => m.type === type);
+/** A mark's attributes, also those it leaves out; undefined for no mark. */
+function attrsOf(marks: readonly MarkJSON[], type: string): Json | undefined {
+  const mark = markOf(marks, type);
+  const specs = Object.entries(schema.marks[type]?.spec.attrs ?? {});
+  return (
+    mark && { ...Object.fromEntries(specs.map(([k, spec]) => [k, spec.default])), ...mark.attrs }
+  );
+}
+/** The mark that says `attrs` and no more. */
+function markWith(type: string, attrs: Json): MarkJSON[] {
+  const none = Object.keys(schema.marks[type]?.spec.attrs ?? {}).map((key) => [key, null]);
+  return runOf([{ type, attrs: { ...Object.fromEntries(none), ...attrs } }]);
 }
 
 /** Of a list, not of a look: a style keeps its own unless a paragraph sets one (never a list's). */
 const KEPT_KEYS = ["numbering", "outlineLevel"];
 
 /**
- * How the selection looks, for a style that looks as `own`: what all its paragraphs, or all its
- * text, have from their styles and of their own; what they differ in stays as `own` has it.
+ * How the selection looks, for a style that looks as `now`: what all its paragraphs, or all its
+ * text, show of their styles and of their own; what they differ in stays as `now` has it. For a
+ * character style (`text`) what its text does not say is not said: its paragraph gives it.
+ * `same`: the text formatting that all of it shows.
  */
 function lookAt(
   state: EditorState,
   envelope: WordEnvelope,
-  own: Look,
-  direct: Look,
+  now: Look,
+  plain: Look,
   text: boolean,
-): Look {
+): Look & { same: ReadonlySet<string> } {
   const styleOf = (node: Node) =>
     byId(envelope, node.attrs.style as string | null) ?? byId(envelope, indexOf(envelope).normal);
-  const paragraphs = paragraphsIn(state).map(
-    ({ node }) =>
-      layerParagraph(wholeOf(envelope, styleOf(node)).paragraph, paragraphOf(node.attrs)) as Json,
-  );
   const paragraph: Json = {};
-  if (!text)
+  if (!text) {
+    const { outlineLevel = now.paragraph.outlineLevel } = directAt(state).paragraph;
+    // A long selection has few looks.
+    const shown = distinct(paragraphsIn(state), ({ node }) => [
+      node.attrs.style,
+      PARAGRAPH_KEYS.map((key) => node.attrs[key]),
+    ]).map(({ node }) => {
+      const { paragraph } = wholeOf(envelope, styleOf(node));
+      return shownParagraph(
+        plain.paragraph,
+        layerParagraph(paragraph, paragraphOf(node.attrs)),
+      ) as Json;
+    });
     for (const key of PARAGRAPH_KEYS) {
-      const value = KEPT_KEYS.includes(key)
-        ? ((key === "outlineLevel" ? direct.paragraph.outlineLevel : undefined) ??
-          (own.paragraph as Json)[key])
-        : agreed(
-            paragraphs.map((p) => p[key]),
-            (own.paragraph as Json)[key],
-            PARTS.has(key),
-          );
+      const own = (now.paragraph as Json)[key];
+      const values = shown.map((p) => p[key]);
+      const value =
+        key === "outlineLevel"
+          ? outlineLevel
+          : KEPT_KEYS.includes(key)
+            ? own
+            : agreed(values, values, own, PARTS.has(key));
       if (value !== undefined) paragraph[key] = value;
     }
-  const runs = textIn(state).map(({ marks, parent }) => {
-    const id = marks.find((m) => m.type.name === "characterStyle")?.attrs.id as string | undefined;
-    const base = wholeOf(envelope, text ? byId(envelope, id) : styleOf(parent));
-    return layerRun(base.run, runOf(marks.map((m) => m.toJSON() as MarkJSON)));
-  });
+  }
+  const runs = distinct(textIn(state), ({ marks, parent }) => [parent.attrs.style, marks]).map(
+    ({ marks, parent }) => {
+      const id = marks.find((m) => m.type.name === "characterStyle")?.attrs.id as
+        | string
+        | undefined;
+      const own = runOf(plainMarks(marks));
+      const said = text ? layerRun(wholeOf(envelope, byId(envelope, id)).run, own) : own;
+      const shown = layerRun(layerRun(plain.run, wholeOf(envelope, styleOf(parent)).run), said);
+      return { said: text ? said : shown, shown };
+    },
+  );
+  const same = new Set<string>();
   const run = RUN_MARKS.flatMap((type) => {
-    // Whole: what a mark leaves out is its default, which is not what text without it has.
-    const specs = schema.marks[type]?.spec.attrs ?? {};
-    const whole = Object.fromEntries(Object.entries(specs).map(([k, { default: v }]) => [k, v]));
-    const none = Object.fromEntries(Object.keys(specs).map((k) => [k, null]));
-    const of = (marks: readonly MarkJSON[]) => {
-      const mark = marks.find((m) => m.type === type);
-      return mark && { ...whole, ...mark.attrs };
-    };
-    const attrs = agreed(runs.map(of), of(own.run), MARK_PARTS.has(type)) as Json | undefined;
-    return attrs ? runOf([{ type, attrs: { ...none, ...attrs } }]) : [];
+    const shown = runs.map((r) => attrsOf(r.shown, type));
+    if (allEqual(shown)) same.add(type);
+    const attrs = agreed(
+      runs.map((r) => attrsOf(r.said, type)),
+      shown,
+      attrsOf(now.run, type),
+      MARK_PARTS.has(type),
+    );
+    return attrs ? markWith(type, attrs as Json) : [];
   });
-  return { paragraph, run };
+  return { paragraph, run, same };
 }
 
-/** What a style on `base` says to look as `look` does: what differs, and what `base` adds undone. */
-function against(look: Look, base: Look, plain: Look): Look {
+/**
+ * What a style that says `own`, and so looks as `now`, is to say on a base that looks as `base` to
+ * look as `look`: what it says of what stays as it is, and what differs from its base.
+ */
+function toLookAs(look: Look, now: Look, own: Look, base: Look, plain: Look): Look {
+  const inParts = (values: readonly unknown[], none: (key: string) => unknown): Json => {
+    const [to, was, says, under] = values.map(jsonOf) as [Json, Json, Json, Json];
+    const out: Json = {};
+    for (const keys of partsOf([to, was, says, under])) {
+      const at = valuesAt(keys);
+      const kept = deepEqual(at(to), at(was));
+      if (!kept && deepEqual(at(to), at(under))) continue;
+      for (const key of keys) {
+        const value = kept ? says[key] : (to[key] ?? (isSet(under[key]) ? none(key) : null));
+        if (isSet(value)) out[key] = value;
+      }
+    }
+    return out;
+  };
   const paragraph: Json = {};
   for (const key of PARAGRAPH_KEYS) {
-    const [own, under] = [(look.paragraph as Json)[key], (base.paragraph as Json)[key]];
-    const none = (plain.paragraph as Json)[key];
-    if (deepEqual(own, under)) continue;
-    if (key === "tabs") {
+    const values = [look, now, own, base].map((l) => (l.paragraph as Json)[key]);
+    const [to, was, says, under] = values;
+    if (deepEqual(to, was)) {
+      if (isSet(says)) paragraph[key] = says;
+    } else if (deepEqual(to, under)) {
+      // Its base gives it.
+    } else if (key === "tabs") {
       const [mine, theirs] = [look.paragraph.tabs ?? [], base.paragraph.tabs ?? []];
       const cleared = theirs.filter((t) => !mine.some((m) => m.position === t.position));
       paragraph.tabs = [
@@ -877,27 +1002,21 @@ function against(look: Look, base: Look, plain: Look): Look {
         ...cleared.map((t) => ({ position: t.position, kind: "clear" })),
       ].sort((a, b) => a.position - b.position);
     } else if (PARTS.has(key)) {
-      const [mine, theirs] = [(own ?? {}) as Json, (under ?? {}) as Json];
-      const parts = new Set([...Object.keys(mine), ...Object.keys(theirs)]);
-      paragraph[key] = Object.fromEntries(
-        [...parts].flatMap((part) => {
-          if (deepEqual(mine[part], theirs[part])) return [];
-          const value =
-            mine[part] ??
-            (key === "borders" ? { style: "none" } : ((none as Json | undefined)?.[part] ?? 0));
-          return [[part, value]];
-        }),
-      );
-      const indent = paragraph[key] as Json;
-      if (key === "indent" && indent.firstLine === 0 && indent.hanging !== undefined)
-        delete indent.firstLine;
-    } else paragraph[key] = own ?? none;
+      // A first line's indent and a hanging one are one value: saying one is not saying the other.
+      const none = (part: string) =>
+        key === "borders" ? { style: "none" } : partOf(part) === "firstLine" ? null : 0;
+      paragraph[key] = inParts(values, none);
+    } else paragraph[key] = to ?? (plain.paragraph as Json)[key];
   }
-  const at = (marks: readonly MarkJSON[], type: string) => marks.find((m) => m.type === type);
   const run = RUN_MARKS.flatMap((type) => {
-    const [own, under] = [at(look.run, type), at(base.run, type)];
-    if (deepEqual(own, under)) return [];
-    return own ?? at(plain.run, type) ?? { type, attrs: PLAIN_RUN[type] ?? { value: false } };
+    const says = markOf(own.run, type);
+    const values = [look, now, own, base].map((l) => attrsOf(l.run, type));
+    const [to, was, , under] = values;
+    if (deepEqual(to, was)) return says ?? [];
+    if (deepEqual(to, under)) return [];
+    const none = attrsOf(plain.run, type) ?? {};
+    const attrs = MARK_PARTS.has(type) ? inParts(values, (key) => none[key]) : (to ?? none);
+    return Object.keys(attrs).length ? markWith(type, attrs) : [];
   });
   return { paragraph, run };
 }
@@ -912,88 +1031,141 @@ export function updateStyleToSelection(id?: string): Command {
     const context = wordContext(state);
     const paragraphs = paragraphsIn(state);
     const at = id ?? paragraphStyleAt(state);
-    const found = context && at !== null ? find(state, at) : null;
-    if (!found || !paragraphs.length) return false;
+    const found = context && at !== null ? find(state, at, !!dispatch) : null;
+    if (!context || !found || !paragraphs.length) return false;
     const { envelope, style } = found;
-    const { paragraph: all, run: marks } = directAt(state);
-    // A list's numbers stay the paragraphs' own.
-    const { numbering: _list, ...rest } = all;
-    let direct: Look = { paragraph: rest, run: marks };
-    const own = { paragraph: paragraphOf(style.paragraph), run: runOf(style.run) };
     const text = style.type === "character";
-    const current = text ? characterStyleAt(state) : paragraphStyleAt(state);
-    let next: Look;
-    if (current === style.id)
-      next = {
-        paragraph: text ? {} : layerParagraph(own.paragraph, direct.paragraph),
-        run: layerRun(own.run, direct.run),
-      };
-    else {
-      const { paragraph = {}, run = [] } = envelope.defaults;
-      const look = lookAt(state, envelope, wholeOf(envelope, style), direct, text);
-      // Only what the style now gives is taken off the selection.
-      direct = {
-        paragraph: Object.fromEntries(
-          Object.entries(rest).filter(([key, value]) =>
-            deepEqual(layerParagraph(look.paragraph, { [key]: value }), look.paragraph),
-          ),
-        ),
-        run: marks.filter((mark) => deepEqual(layerRun(look.run, [mark]), layerRun(look.run, []))),
-      };
-      next = against(look, wholeOf(envelope, byId(envelope, style.basedOn)), {
-        paragraph: layerParagraph(PLAIN_PARAGRAPH, paragraphOf(paragraph)),
-        run: runOf(run),
-      });
-    }
+    // Asked at each opening of a style's menu: paragraphs not in the style yet are answer enough.
+    const target = defaultParagraphStyleOf(context) === style.id ? null : style.id;
+    if (!dispatch && !text && paragraphs.some(({ node }) => (node.attrs.style ?? null) !== target))
+      return true;
+    const plain = plainLook(envelope);
+    const shown = (of: StyleJSON | undefined): Look => {
+      const { paragraph, run } = wholeOf(envelope, of);
+      return text
+        ? { paragraph: {}, run }
+        : { paragraph: shownParagraph(plain.paragraph, paragraph), run: layerRun(plain.run, run) };
+    };
+    const now = shown(style);
+    const { same, ...look } = lookAt(state, envelope, now, plain, text);
+    const own = { paragraph: paragraphOf(style.paragraph), run: runOf(style.run) };
+    const next = toLookAs(look, now, own, shown(byId(envelope, style.basedOn)), plain);
     const changed = replaced(
       envelope,
       written(envelope, style, { ...definitionOf(envelope, style), ...next }),
     );
+    const made = byId(changed, style.id) as StyleJSON;
+    if (!dispatch && !deepEqual(made, style)) return true;
+    const run = layerRun(look.run, []);
     return attempt(state, dispatch, (tr) => {
       withEnvelope(tr, linked(changed, envelope));
-      putIn(state, tr, byId(changed, style.id) as StyleJSON, direct);
+      putIn(state, tr, made, {
+        write: !!dispatch,
+        // A list's numbers stay the paragraphs' own.
+        paragraph: (key, value) =>
+          key !== "numbering" &&
+          deepEqual(shownParagraph(look.paragraph, { [key]: value }), look.paragraph),
+        run: (mark) => same.has(mark.type) && deepEqual(layerRun(look.run, [mark]), run),
+      });
     });
+  };
+}
+
+/** The stretches of text `putIn` takes formatting off. */
+const MAX_SPANS = 1000;
+
+/** Whether a style gives a paragraph property, or text formatting, that is also the text's own. */
+interface Gives {
+  /** False: asked only whether there is something to take off. */
+  write: boolean;
+  paragraph: (key: string, value: unknown) => boolean;
+  run: (mark: MarkJSON) => boolean;
+}
+
+/** `f`, worked out once for each `keyOf`: a long selection has the same few again and again. */
+function once<T, R>(f: (of: T) => R, keyOf: (of: T) => unknown): (of: T) => R {
+  const known = new Map<string, R>();
+  return (of) => {
+    const key = JSON.stringify(keyOf(of));
+    if (!known.has(key)) known.set(key, f(of));
+    return known.get(key) as R;
   };
 }
 
 /**
  * Puts the selection in `style` and takes off the formatting of its own that the style now gives:
- * `given`, or what is equal to the style's.
+ * as `gives` says, or what is equal to the style's.
  */
-function putIn(state: EditorState, tr: Transaction, style: StyleJSON, given?: Look): void {
+function putIn(
+  state: EditorState,
+  tr: Transaction,
+  style: StyleJSON,
+  gives: Gives = {
+    write: true,
+    paragraph: (key, value) => deepEqual(value, (paragraphOf(style.paragraph) as Json)[key]),
+    run: (mark) => runOf(style.run).some((m) => deepEqual(m, mark)),
+  },
+): void {
   const { selection } = state;
   const characterStyle = state.schema.marks.characterStyle;
-  const own = given ?? { paragraph: paragraphOf(style.paragraph), run: runOf(style.run) };
   const inText = style.type === "character";
-  const ranges: { from: number; to: number }[] = [];
-  if (inText) ranges.push(...selection.ranges.map(({ from, to }) => ({ from, to })));
-  else
-    for (const { node, pos } of paragraphsIn(state)) {
-      ranges.push({ from: pos + 1, to: pos + 1 + node.content.size });
-      const attrs: Json = { ...node.attrs };
-      for (const key of PARAGRAPH_KEYS)
-        if (isSet(attrs[key]) && deepEqual(attrs[key], (own.paragraph as Json)[key]))
-          attrs[key] = null;
-      const context = wordContext(state);
-      attrs.style = context && defaultParagraphStyleOf(context) === style.id ? null : style.id;
-      if (!deepEqual(attrs, node.attrs)) tr.setNodeMarkup(pos, node.type, attrs);
-    }
-  const same = (mark: Mark) => {
-    const [json] = runOf([mark.toJSON() as MarkJSON]);
-    return json !== undefined && own.run.some((m) => deepEqual(m, json));
-  };
+  // From `at` on: the document, or a paragraph (from the document's start each would cost all before).
+  const ranges: { within: Node; at: number; from: number; to: number }[] = [];
+  if (inText)
+    for (const { from, to } of selection.ranges)
+      ranges.push({ within: state.doc, at: 0, from, to });
+  else {
+    const context = wordContext(state);
+    const id = context && defaultParagraphStyleOf(context) === style.id ? null : style.id;
+    const own = once(
+      (attrs: Attrs) =>
+        PARAGRAPH_KEYS.filter((key) => isSet(attrs[key]) && gives.paragraph(key, attrs[key])),
+      (attrs) => PARAGRAPH_KEYS.map((key) => attrs[key]),
+    );
+    const steps = paragraphsIn(state).flatMap(({ node, pos }) => {
+      ranges.push({ within: node, at: pos + 1, from: 0, to: node.content.size });
+      const given = own(node.attrs);
+      if (!given.length && (node.attrs.style ?? null) === id) return [];
+      const cleared = Object.fromEntries(given.map((key) => [key, null]));
+      return [new NodeMarkupStep(pos, node.type, { ...node.attrs, ...cleared, style: id })];
+    });
+    if (steps.length) tr.step(new NodeMarkupBatchStep(steps));
+  }
+  const same = once(
+    (mark: Mark) => runOf([mark.toJSON() as MarkJSON]).some(gives.run),
+    (mark) => mark,
+  );
   // Text in a character style of its own keeps its marks: the two styles' could cancel out.
   const cleared = (marks: readonly Mark[]) =>
     !inText && characterStyle?.isInSet(marks) ? [] : marks.filter(same);
+  // One step for text that follows, also into the next paragraph.
   const spans: { from: number; to: number; mark: Mark }[] = [];
-  for (const { from, to } of ranges)
-    state.doc.nodesBetween(from, to, (node: Node, pos) => {
+  let open: typeof spans = [];
+  let last = 0;
+  for (const { within, at, from, to } of ranges)
+    within.nodesBetween(from, to, (node: Node, pos) => {
       if (!node.isInline) return true;
-      const span = { from: Math.max(from, pos), to: Math.min(to, pos + node.nodeSize) };
-      for (const mark of cleared(node.marks)) spans.push({ ...span, mark });
+      const [start, end] = [at + Math.max(from, pos), at + Math.min(to, pos + node.nodeSize)];
+      // Further on there may be text that is not selected.
+      const follows = start - last <= 2;
+      last = end;
+      open = cleared(node.marks).map((mark) => {
+        const before = follows && open.find((span) => span.mark.eq(mark));
+        if (before) {
+          before.to = end;
+          return before;
+        }
+        const span = { from: start, to: end, mark };
+        spans.push(span);
+        return span;
+      });
       return false;
     });
-  for (const { from, to, mark } of spans) tr.removeMark(from, to, mark);
+  // shortcut: a step for each stretch of text; past these its own stays, equal to the style's, until
+  // one step can hold many (40,000 of them run out of memory).
+  if (spans.length <= MAX_SPANS)
+    for (const { from, to, mark } of gives.write ? spans : spans.slice(0, 1))
+      tr.step(new RemoveMarkStep(from, to, mark));
   if (inText && characterStyle) {
     const mark = characterStyle.create({ id: style.id });
     for (const { from, to } of ranges) if (from < to) tr.addMark(from, to, mark);
@@ -1029,10 +1201,16 @@ export function setCharacterStyle(id: string | null): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context) return false;
-    const found = id === null ? null : find(state, id);
+    const found = id === null ? null : find(state, id, !!dispatch);
     const text =
       found && (linkedText(found.envelope, found.style) ?? (found.style as StyleJSON | undefined));
     if (id !== null && text?.type !== "character") return false;
+    const { characterStyle } = state.schema.marks;
+    // One to add: any text is then put in it.
+    if (found?.added && !dispatch && characterStyle)
+      return state.selection.empty
+        ? state.selection.$from.parent.type.allowsMarkType(characterStyle)
+        : runsIn(state, characterStyle).length > 0;
     const command = setRunMark("characterStyle", (_existing, _inherited, type) =>
       text ? type.create({ id: text.id }) : null,
     );
