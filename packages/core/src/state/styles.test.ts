@@ -412,8 +412,8 @@ describe("making a style (50.2, 50.3)", () => {
     });
     expect(editor.can(updateStyleToSelection("S"))).toBe(true);
     expect(editor.run(updateStyleToSelection("S"))).toBe(true);
-    // The style, the paragraphs, the text.
-    expect(steps).toBe(3);
+    // The style, the paragraphs, and each one's text: what others put between them is not touched.
+    expect(steps).toBe(302);
     expect(styleIn(editor, "S")).toMatchObject({
       paragraph: { justification: "center" },
       run: [red],
@@ -446,6 +446,29 @@ describe("making a style (50.2, 50.3)", () => {
     expect(editor.state.doc.child(2098).attrs.style).toBe("S");
     expect([2098, 2099].map((i) => shows(editor, i).run.size)).toEqual([22, 22]);
     expect(editor.can(updateStyleToSelection("S"))).toBe(false);
+  });
+
+  it("makes and updates a character style at a caret in formatted text", () => {
+    const editor = editorOf([p("Some words", {}, [bold])], [style("T", { type: "character" })]);
+    const { doc } = editor.state;
+    const typed = () => editor.state.storedMarks?.map((m) => m.toJSON());
+    editor.select(3);
+    const made = createStyle(
+      { name: "Mine", type: "character", run: [bold] as never },
+      { apply: true },
+    );
+    expect(editor.can(made)).toBe(true);
+    expect(editor.run(made)).toBe(true);
+    const mine = named(editor, "Mine").id;
+    expect(typed()).toEqual([mark("characterStyle", { id: mine })]);
+    // Another caret: the update is for the text typed there next.
+    editor.select(5);
+    expect(editor.can(updateStyleToSelection("T"))).toBe(true);
+    expect(editor.run(updateStyleToSelection("T"))).toBe(true);
+    expect(styleIn(editor, "T")?.run).toEqual([bold]);
+    expect(typed()).toEqual([mark("characterStyle", { id: "T" })]);
+    // No text is selected, so none changes.
+    expect(editor.state.doc.eq(doc)).toBe(true);
   });
 
   it("takes formatting off the selected cells' text only", () => {

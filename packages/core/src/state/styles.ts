@@ -1138,7 +1138,7 @@ function putIn(
   // Text in a character style of its own keeps its marks: the two styles' could cancel out.
   const cleared = (marks: readonly Mark[]) =>
     !inText && characterStyle?.isInSet(marks) ? [] : marks.filter(same);
-  // One step for text that follows, also into the next paragraph.
+  // One step for text that follows, never into the next paragraph: someone else may write between.
   const spans: { from: number; to: number; mark: Mark }[] = [];
   let open: typeof spans = [];
   let last = 0;
@@ -1146,8 +1146,9 @@ function putIn(
     within.nodesBetween(from, to, (node: Node, pos) => {
       if (!node.isInline) return true;
       const [start, end] = [at + Math.max(from, pos), at + Math.min(to, pos + node.nodeSize)];
-      // Further on there may be text that is not selected.
-      const follows = start - last <= 2;
+      // A caret in the text: none of it is selected.
+      if (start >= end) return false;
+      const follows = start === last;
       last = end;
       open = cleared(node.marks).map((mark) => {
         const before = follows && open.find((span) => span.mark.eq(mark));

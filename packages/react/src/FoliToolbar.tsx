@@ -4951,7 +4951,7 @@ const linkOwners = new WeakMap<Editor, LinkOwner[]>();
  * dialogs its buttons ask for open there, where there is room for them. @internal
  */
 export const QuickAccessContext = createContext(false);
-/** `selection` moved through `transactions`; null once its paragraphs, or the paragraph's text, went. */
+/** `selection` moved through `transactions`; null once a paragraph it started or ended in went. */
 function followed(
   selection: EditorState["selection"],
   transactions: readonly Transaction[],
@@ -4965,8 +4965,11 @@ function followed(
       const opening = mapping.map(start - 1, 1) < mapping.map(start, -1);
       const closing = mapping.map(end, 1) < mapping.map(end + 1, -1);
       if (empty && !(opening && closing)) return null;
-    }
-    at = at.map(doc, mapping);
+      const next = at.map(doc, mapping);
+      // On to a paragraph beside them.
+      if (next.from < mapping.map(start, -1) || next.to > mapping.map(end, 1)) return null;
+      at = next;
+    } else at = at.map(doc, mapping);
   }
   return at;
 }

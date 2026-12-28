@@ -223,6 +223,44 @@ describe("New Style and Modify Style (50.4)", () => {
     }
   });
 
+  it("a new one for text of two paragraphs closes when one of them is deleted, in a header too", () => {
+    const texts = () => [p("First one"), p("Second two"), p("Third three"), p("Fourth")];
+    // First one: 0 to 11, Second two: 11 to 23, Third three: 23 to 36.
+    for (const inHeader of [false, true])
+      for (const [what, stays, build] of [
+        ["deleted whole", false, (tr) => tr.delete(23, 36)],
+        ["deleted in part", true, (tr) => tr.delete(24, 30)],
+        ["split", true, (tr) => tr.split(16)],
+        ["joined", true, (tr) => tr.join(23)],
+        ["typed at the end", true, (tr) => tr.insertText(" more", 35)],
+      ] as [string, boolean, (tr: Editor["state"]["tr"]) => unknown][]) {
+        const body = createEditor({
+          document: {
+            ...word(...(inHeader ? [p("Body")] : texts())),
+            section: { headers: { default: "h" } },
+            stories: { h: { kind: "header", content: { type: "doc", content: texts() } } },
+          } as FoliDocument,
+        });
+        if (inHeader)
+          body.storyView = {
+            open: { id: "h", side: "header", variant: "default", section: 0 },
+          } as unknown as Editor["storyView"];
+        const editor = inHeader ? (body.story("h") as Editor) : body;
+        editor.select(14, 28);
+        ribbon(body);
+        run(editor, openDialog("style"));
+        fireEvent.change(field("Name"), { target: { value: "Mine" } });
+        run(editor, (state, dispatch) => {
+          const tr = state.tr;
+          build(tr);
+          dispatch?.(tr);
+          return true;
+        });
+        expect(screen.queryByRole("dialog") !== null, `${what}, header: ${inHeader}`).toBe(stays);
+        cleanup();
+      }
+  });
+
   it("keeps what was set when the type is another", () => {
     const editor = editorOf(p("One", "A"));
     ribbon(editor);

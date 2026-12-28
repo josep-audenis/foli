@@ -11,6 +11,7 @@ import {
   type FoliDocument,
   type NodeJSON,
   setParagraphStyle,
+  updateStyleToSelection,
 } from "@folijs/core";
 import { type WordContext, withEnvelope, wordContext } from "@folijs/core/internal";
 import { describe, expect, it } from "vitest";
@@ -280,6 +281,45 @@ describe("one style changed by two people at once", () => {
     const document = settle();
     expect(styleIn(document, "P")?.basedOn).toBe("Q");
     expect(styleIn(document, "Q")?.basedOn).toBe("Normal");
+  });
+});
+
+describe("a style updated to match three bold paragraphs, a paragraph of someone else's between them", () => {
+  /** All bold, then A updates Q to match and B, at any moment, adds `marks` text after the first. */
+  const start = () => {
+    const made = session();
+    const { a, settle } = made;
+    a.select(1, a.state.doc.content.size - 1);
+    a.commands.toggleMark("bold");
+    settle();
+    a.select(1, a.state.doc.content.size - 1);
+    return made;
+  };
+  const insert = (editor: Editor, ...marks: { type: string }[]) => {
+    const node = editor.state.schema.nodeFromJSON({
+      type: "paragraph",
+      content: [{ type: "text", text: "Mine", marks }],
+    });
+    editor.dispatch(editor.state.tr.insert(editor.state.doc.child(0).nodeSize, node));
+  };
+  const marksOf = (document: FoliDocument) =>
+    document.content.content?.map((n) => (n.content?.[0]?.marks ?? []).map((m) => m.type));
+
+  it("undoing the update leaves the other's paragraph as it is", () => {
+    const { a, b, settle } = start();
+    expect(a.run(updateStyleToSelection("Q"))).toBe(true);
+    settle();
+    insert(b);
+    expect(marksOf(settle())).toEqual([[], [], [], []]);
+    a.commands.undo();
+    expect(marksOf(settle())).toEqual([["bold"], [], ["bold"], ["bold"]]);
+  });
+
+  it("at the same moment, the other's bold paragraph stays bold", () => {
+    const { a, b, settle } = start();
+    insert(b, { type: "bold" });
+    expect(a.run(updateStyleToSelection("Q"))).toBe(true);
+    expect(marksOf(settle())).toEqual([[], ["bold"], [], []]);
   });
 });
 

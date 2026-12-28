@@ -1197,12 +1197,14 @@ order of the pane and the words of its menu are Foli's reading.
   and show in the default style, in Word too (which drops the name when it saves).
 - Update to match the selection leaves the style's numbering, and its outline level unless the
   selected paragraphs have one of their own. Text that looks as the style now does loses that
-  formatting of its own, unless that is more than 1000 separate stretches of text: they keep it, look
-  the same, and do not follow a later change of the style.
+  formatting of its own, unless that is more than 1000 stretches of text (one or more in each
+  paragraph; text both bold and italic is two): they keep it, look the same, and do not follow a later
+  change of the style.
 - A new style made from an item of a list takes the list with it: text put in the style joins the list.
 - A character style based on another, or bold text in a bold character style, can give a style made
-  or updated from the selection another look than the text shows: Word turns bold in both off again,
-  Foli reads it as bold. Text deleted with tracking counts as text there.
+  or updated from the selection another look than the text shows: bold in both the paragraph's and the
+  character style shows as not bold, on Foli's pages as in Word, and only these commands read it as
+  bold. Text deleted with tracking counts as text there.
 - Pasting a paragraph style whose name a character style of the document has leaves two styles of one
   name.
 - The applied-formatting pane is about the word a caret is in; between words, about the text typed next.
