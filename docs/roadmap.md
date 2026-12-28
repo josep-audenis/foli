@@ -6886,7 +6886,7 @@ Nothing creates, changes or deletes one ("Styles created and changed through the
 Decisions, and what Word does (50.1): [ADR-0026](decisions/ADR-0026-styles-edited.md).
 
 **Left out, each in limitations.md:** automatic update (kept in the file, not offered), a style's
-numbering (Phase 51), making or changing table and list styles, style sets and importing styles.
+numbering (left to its list: Phase 51), making or changing table and list styles, style sets and importing styles.
 
 **Open, for a person:** the panes and the dialog with NVDA, JAWS and VoiceOver; what only a visible
 Word shows (ADR-0026, its last bullet).
@@ -6912,18 +6912,35 @@ Checked on 2026-12-27:
 **Starts from:** Word's numbering is modeled and drawn, all nine levels; the toolbar makes one kind
 of bulleted and one of numbered list, and indents.
 
+**The plan, before building:** (1) compare Word's own numbers over levels, starts and restarts with
+Foli's, and put right what differs, as everything else rests on them; (2) one core module with the
+libraries, the commands and what a dialog reads, each command one undoable step of kinds earlier
+releases know; (3) the merge of two people's changes and the links between levels and styles; (4) the
+view: a number pressed, and only what shows a level drawn again; (5) the menus, dialogs and
+right-click entries over those commands; (6) the agent, the file, the acceptance with the mouse, and
+hidden Word on what it saved.
+
 ### Tasks
 
-- [ ] 51.1 The Bullets and Numbering menus: libraries, those used in the document, None; Change List
+- [x] 51.1 The Bullets and Numbering menus: libraries, those used in the document, None; Change List
   Level.
-- [ ] 51.2 Restart at 1, Continue Numbering, Set Numbering Value, from the right-click menu too, and
+- [x] 51.2 Restart at 1, Continue Numbering, Set Numbering Value, from the right-click menu too, and
   Adjust List Indents.
-- [ ] 51.3 Define New Bullet and New Number Format: character, font, color, format with its text,
+- [x] 51.3 Define New Bullet and New Number Format: character, font, color, format with its text,
   alignment.
-- [ ] 51.4 Multilevel List: a gallery and its dialog (nine levels, the number's parts, start,
+- [x] 51.4 Multilevel List: a gallery and its dialog (nine levels, the number's parts, start,
   restart after, position, legal numbering), levels linked to styles (1, 1.1, 1.1.1 on headings).
-- [ ] 51.5 A press on a number selects its level, and formatting then goes to the numbers.
-- [ ] 51.6 Agent, docs, close.
+- [x] 51.5 A press on a number selects its level, and formatting then goes to the numbers.
+- [x] 51.6 Agent, docs, close.
+
+Decisions, and what Word does: [ADR-0027](decisions/ADR-0027-lists-edited.md).
+
+**Left out, each in limitations.md:** Define New List Style, picture bullets made, a style's numbering
+in Modify Style (the multilevel dialog has it), the dialog's "apply changes to", its tab stop after a
+number, "set for all levels" and "advance value", Word's grid of a font's characters for a bullet.
+
+**Open, for a person:** the menus and dialogs with NVDA, JAWS and VoiceOver, typing with an IME in a
+list whose number was just changed, and what only a visible Word shows (ADR-0027, its last bullet).
 
 ### Acceptance
 

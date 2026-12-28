@@ -61,7 +61,7 @@ export interface StyleChange {
   /** Its text's formatting, as `formatText` takes it. */
   text?: Omit<TextFormat, "case" | "link" | "style">;
   /** Its paragraphs' formatting, as `formatParagraphs` takes it. */
-  paragraph?: Omit<ParagraphFormat, "list">;
+  paragraph?: Omit<ParagraphFormat, "list" | "numbering">;
 }
 
 const KEYS = [
@@ -142,8 +142,8 @@ function wrong(change: unknown): string | null {
   };
   const text = has("text", ["case", "link", "style"]);
   if (text) return `A style's text has no ${text}.`;
-  if (has("paragraph", ["list"]))
-    return "A style's numbering cannot be set yet: number the paragraphs with format_paragraph.";
+  if (has("paragraph", ["list", "numbering"]))
+    return "A style is numbered by a list's level: format_paragraph with list { levels, styles } on a paragraph of it.";
   return null;
 }
 

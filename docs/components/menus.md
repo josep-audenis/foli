@@ -92,13 +92,15 @@ are `defaultContextMenuItems`:
 - Link…: the toolbar's link dialog. New comment.
 - In a table: insert a row above or below, a column left or right, delete rows, columns or the
   table, merge cells, split cell.
+- In a list: Adjust list indents…; on a numbered item, Restart at 1 (when it is not 1), Continue
+  numbering (when a list before it numbers the same way) and Set numbering value….
 - On a tracked change: Accept change, Reject change.
 
 Only entries that apply now are shown: the table's outside a table, Accept off a change. If none
 applies, the menu does not open. In a read-only editor it offers only Copy; in a comment-only one
 Copy and New comment.
 
-Font…, Paragraph… and Link… open dialogs the toolbar draws. They need a `FoliToolbar` for the
+Font…, Paragraph…, Link… and the lists' open dialogs the toolbar draws. They need a `FoliToolbar` for the
 same editor (`FoliEditor`'s, or a `hidden` one).
 
 ### Shift+right-click

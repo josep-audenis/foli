@@ -126,8 +126,9 @@ Cut and Copy (with a selection: the browser's `execCommand` on the document), Pa
 the Clipboard API, which the browser may ask about first; then pasted as the keyboard's paste
 is), Font… and Paragraph… (the toolbar's dialogs, through `openDialog`, 1.11), Link… (the
 toolbar's link dialog), New comment; in a table Insert row above or below,
-Insert column left or right, Delete rows, columns or the table, Merge cells, Split cell; on a
-tracked change Accept change and Reject change. Only entries that apply now are shown. Arrows,
+Insert column left or right, Delete rows, columns or the table, Merge cells, Split cell; in a list
+(Phase 51) Adjust list indents…, and on a numbered item Restart at 1, Continue numbering and Set
+numbering value…, each where it does something; on a tracked change Accept change and Reject change. Only entries that apply now are shown. Arrows,
 Home and End move, Enter picks, Escape and Tab close (Escape back to the document). Props:
 `editor`, `at` (`{ x, y }` in viewport px), `items` (`ContextMenuItem[]` or a function of
 `defaultContextMenuItems`: `{ key, label, run(editor), enabled?(state), separator? }`), `messages`
@@ -459,7 +460,8 @@ The built-in items are exported by name in `toolbarItems` (`ToolbarItemName`: `s
 `cellShading`, `picture`, `pageBreak`, `horizontalRule`, `section`, `headerFooter`, `fields`, `navigate`, `notes`,
 `controls`), and the default toolbar is `defaultToolbarItems`, groups of them. Since 1.9 more
 built-ins, menus' entries as buttons of their own for the ribbon, are in `toolbarItems` and not
-in the default toolbar: the Table menu's `rowAbove`, `rowBelow`, `columnLeft`, `columnRight`,
+in the default toolbar: `multilevelList` (Word's Multilevel List menu, [Lists](components/toolbar.md#lists));
+the Table menu's `rowAbove`, `rowBelow`, `columnLeft`, `columnRight`,
 `deleteRows`, `deleteColumns`, `deleteTable`, `mergeCells`, `splitCell`, `columnWidth` (its
 dialog), `headerRow` (a toggle); `pageSetup`, `controlProperties`, `noteOptions` and
 `crossReference` (their dialogs); `paragraphSettings` (Word's Paragraph dialog, the
@@ -604,7 +606,8 @@ code that annotates one of them as `ToolbarButton` names the new type, or `Toolb
   focus from the document unless the control prevents it on `mousedown`.
 
 - `dialog: "link" | "picture" | "insertTable" | "pageSetup" | "crossReference" |
-  "controlProperties" | "noteOptions" | "columnWidth" | "paragraph" | "font" | "tabs"` (`ToolbarDialogName`): the button opens that dialog of
+  "controlProperties" | "noteOptions" | "columnWidth" | "paragraph" | "font" | "tabs"` and the rest of `ToolbarDialogName`
+  (a list's: `"bullet"`, `"numberFormat"`, `"multilevelList"`, `"listIndents"`, `"numberingValue"`): the button opens that dialog of
   the toolbar's own, as its built-in item or menu entry does (`"link"` as Mod-K does); a
   dialog closed without applying gives the focus back to the button (the link dialog, to where
   it was), one that applied calls `onClickCommand`. Without `enabled` it is enabled where the
@@ -1381,6 +1384,20 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   level up (at the top it ends the list), Backspace at its start removes the number. Elsewhere
   Tab types a tab (`insertTab`); in the view, Escape then Tab (or Shift+Tab) moves the focus on
   instead, and a read-only view leaves Tab to the browser.
+- A list's look and levels (Phase 51, [ADR-0027](decisions/ADR-0027-lists-edited.md)), each command
+  one undo step: `listAt(state)` gives the selection's list (`ListAt`: `id`, `level`, its nine
+  `levels`). `setListLook(ListLook)` (`{ format, text, run?, justification? }`, as in
+  `BULLET_LIBRARY` and `NUMBER_LIBRARY`; `text` has `%1` for the number) changes that level of the
+  whole list when the caret is in one of the same kind, else makes the selected paragraphs a list
+  of it; `setMultilevelList(levels)` (`MULTILEVEL_LIBRARY`) does the same for nine levels.
+  `changeList(levels, { list?, from? })` gives whole levels to a list, writing only what differs
+  from `from` (what a dialog opened with), so what someone else changed meanwhile stays; a level's
+  `style` links it to a paragraph style, which then numbers its paragraphs. `setListLevel(level)`,
+  `removeList` (any list), `documentLists(state)` (the looks the document uses).
+  `restartNumbering(value = 1)`, `continueNumbering` and `listValueAt(state)` are a list's numbers.
+- `selectNumbers` selects the numbers of the caret's level, as a press on one does (the view marks
+  them `[data-foli-numbers-selected]`); `selectedNumbers(state)` is `{ id, level }` or null. While
+  they are selected, the commands of text formatting (bold, font, size, color…) format the numbers.
 - Links get the document's "Hyperlink" character style, removed with the link.
 - Clipboard (internal; the view uses these): `copiedDefinitions(context, content)` gives the styles,
   numbering and comments copied content references, with the document's id
@@ -2302,8 +2319,11 @@ version. Details, the read format and examples: the
 - Paragraphs (0.4, 23.5, 43.2): `formatParagraphs(handles, ParagraphFormat)` (`align` left,
   center, right or justify; `lineSpacing` a multiple, `{ exactly }` or `{ atLeast }` points;
   `spaceBefore`, `spaceAfter` in points; `indent` "more" or "less"; `indentLeft`,
-  `indentRight`, `firstLine` in points (negative: hanging); `list` "bullet", "numbered" or
-  null; `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`, `contextualSpacing`,
+  `indentRight`, `firstLine` in points (negative: hanging); `list` "bullet", "numbered",
+  null or a `ListFormat` (`{ bullet: "–" }`, `{ number: "(a)" }`, or `{ levels: ["1.", "1.1", "(a)"],
+  styles?: ["Heading 1", …] }`, each number as its first one looks); `numbering` "restart",
+  "continue" or the number to start at (both 51.6; a list or a style that is there changes only in
+  an `untracked` session); `keepWithNext`, `keepLines`, `widowControl`, `pageBreakBefore`, `contextualSpacing`,
   `suppressLineNumbers`, `noHyphenation`; `outlineLevel` 1 to 9 or null; `tabs` `{ set?: [{
   position, alignment?, leader? }], clear?: positions | "all" }`; `borders` `{ sides, style?,
   width?, color? }` or null; `shading` a fill RRGGBB or null); `Block.formatting` starts with

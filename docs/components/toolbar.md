@@ -645,6 +645,27 @@ Paste reads it through the Clipboard API, which needs a secure page (https or lo
 ask the user first. When the browser refuses, a small dialog says which keys do it: the keys
 always work. Paste's menu has Keep text only.
 
+### Lists
+
+In the ribbon, Bullets and Numbering are in two halves, and Multilevel list is beside them
+(`toolbarItems.multilevelList`, not in the default toolbar). A press makes a list, or takes it off;
+the arrow opens Word's menu:
+
+| Menu            | In it                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Bullets         | Bullet library, the document's bullets, None, Change list level, Define new bullet…                                        |
+| Numbering       | Numbering library, the document's number formats, None, Change list level, Define new number format…, Set numbering value… |
+| Multilevel list | List library, the lists in the document, None, Change list level, Define new multilevel list…                              |
+
+With the caret in one item, a look changes that level of the whole list; with several paragraphs
+selected, those become a list of it. In Define new multilevel list, each of nine levels has its
+number (with those of the levels above it, "1.1"), its place, its start, the level it restarts after
+and the style it is linked to: a level linked to Heading 1 numbers every paragraph in Heading 1.
+
+A press on a number in the document selects the numbers of its level: Bold, a color or a size then go
+to the numbers, not the text. The [context menu](menus.md) has a list's numbers too: Restart at 1,
+Continue numbering, Set numbering value… and Adjust list indents….
+
 ### Compare
 
 Review ▸ Compare shows only when the app gives the toolbar a `compare`, since only the app can open

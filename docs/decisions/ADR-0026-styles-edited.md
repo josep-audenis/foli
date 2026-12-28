@@ -68,6 +68,7 @@ dialogs show was not seen: see the end.
 8. **Drawn again: what uses the style** (`restyled`, view): paragraphs of it and of the styles based on
    it, text in it, and any block drawn from more than its own text. Every block when that cannot be
    told: the defaults, the theme, a list, a table style, or which style is the default changed.
+   (A list: since [ADR-0027](ADR-0027-lists-edited.md), only what shows the level that changed.)
 9. **Update to match the selection** takes how the selected text looks, from its style and its own
    formatting together. Where the selected paragraphs or texts differ, whatever styles they are in,
    the style keeps what it says. Compared is what shows, over the document's defaults: one paragraph
