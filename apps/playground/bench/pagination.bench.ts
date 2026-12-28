@@ -112,6 +112,35 @@ test("a style changed in a 100-section document", async ({ page, browserName }) 
   test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
 });
 
+// 51.6: the menus of lists read the document's lists when they open, and a level changed draws again
+// only the paragraphs that show it: one of a hundred lists, eleven items and two inside of three.
+test("lists changed in the whole editor, 100 sections", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await routeTestFont(page);
+  await page.goto("/bench.html");
+  await loadTestFont(page);
+  await page.evaluate((doc) => window.foliBench.mount(doc, 0, true), benchDocument(100, true));
+  await page
+    .locator('[role="textbox"] p')
+    .nth(1)
+    .click({ position: { x: 60, y: 4 } });
+  const result: Record<string, unknown> = { bench: "lists", browser: browserName, sections: 100 };
+  const menus = ["Bulleted list, more options", "Numbered list, more options", "Multilevel list"];
+  for (const name of menus) {
+    const runs: number[] = [];
+    for (let i = 0; i < 10; i++)
+      runs.push(await page.evaluate((label) => window.foliBench.menu(label), name));
+    result[name.split(",")[0] as string] = round(median(runs));
+  }
+  const runs: { ms: number; drawn: number }[] = [];
+  for (let i = 0; i < 10; i++)
+    runs.push(await page.evaluate((letters) => window.foliBench.relist(letters), i % 2 === 0));
+  result.level = { ms: round(median(runs.map((run) => run.ms))), drawn: runs[2]?.drawn };
+  console.log(`BENCH ${JSON.stringify(result)}`);
+  test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
+});
+
 for (const { sections, lists, remote } of CASES) {
   const others = remote ? `, ${remote} others editing` : "";
   test(`${sections}-section document${lists ? " with lists" : ""}${others}`, async ({
