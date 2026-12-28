@@ -274,6 +274,80 @@
   font-weight: 600;
 }
 
+/* The list menus (Phase 51): each list as a tile drawn as it numbers. */
+.foli-list-menu {
+  width: 296px;
+  max-height: min(560px, 70vh);
+  overflow-y: auto;
+}
+.foli-list-menu-multilevel {
+  width: 380px;
+}
+.foli-list-tiles {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+}
+.foli-list-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 3px;
+  background: var(--foli-page-background);
+  color: var(--foli-text-color);
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+  cursor: pointer;
+}
+.foli-list-menu-multilevel .foli-list-tile {
+  min-height: 78px;
+}
+.foli-list-menu .foli-list-tile-level {
+  min-height: 28px;
+  padding: 2px;
+  white-space: nowrap;
+}
+.foli-list-tile:hover,
+.foli-list-tile:focus-visible,
+.foli-list-tile[aria-checked="true"] {
+  outline: 2px solid var(--foli-focus-ring);
+  outline-offset: -2px;
+}
+.foli-list-tile:focus-visible {
+  outline-offset: 1px;
+}
+.foli-list-tile[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.foli-list-bullet {
+  font-size: 20px;
+}
+.foli-list-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.foli-list-rule {
+  flex: 1 1 0;
+  min-width: 8px;
+  border-top: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
+}
+.foli-list-style {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .foli-menu-cell.foli-table-square {
   width: 18px;
   height: 18px;
@@ -1288,6 +1362,35 @@
 }
 .foli-style-dialog .foli-dialog-panel {
   align-items: flex-end;
+}
+
+/* The dialogs of lists (Phase 51). */
+.foli-list-preview {
+  display: grid;
+  gap: 6px;
+}
+.foli-list-levels {
+  display: grid;
+  gap: 2px;
+  max-height: 16em;
+  overflow-y: auto;
+  background: var(--foli-page-background);
+  color: var(--foli-text-color);
+}
+.foli-bullet-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.foli-bullet-choice span {
+  min-width: 1.2em;
+  font-size: 1.3em;
+}
+.foli-list-include {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
 /* Beside the pages there is no room on a narrow screen: over them. */

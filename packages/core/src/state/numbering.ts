@@ -57,7 +57,7 @@ export interface ListLook {
   text: string;
   /** The number's own formatting; a bullet's font. */
   run?: MarkJSON[];
-  justification?: NumberingLevelJSON["justification"];
+  justification?: NonNullable<NumberingLevelJSON["justification"]>;
 }
 
 const inFont = (font: string): MarkJSON[] => [
@@ -189,18 +189,17 @@ export const sameLook = (a: ListLook | null, b: ListLook | null): boolean =>
   (a.format !== "bullet" || font(a.run) === font(b.run));
 
 /** A level's own keys, each said: what is left out is Word's default. */
-const said = ({ ext: _ext, start = 0, restart, ...level }: NumberingLevelJSON, i: number) =>
+const said = ({ ext: _ext, start = 0, restart, ...level }: NumberingLevelJSON) =>
   Object.fromEntries(
     Object.entries({
       ...level,
-      level: i,
       start,
       format: level.format ?? "decimal",
       text: level.text ?? "",
       justification: level.justification ?? "left",
       suffix: level.suffix ?? "tab",
       legal: level.legal ?? false,
-      restart: restart === i ? null : (restart ?? null),
+      restart: restart === level.level ? null : (restart ?? null),
       style: level.style ?? null,
       run: level.run ?? [],
       paragraph: level.paragraph ?? {},
@@ -332,7 +331,10 @@ function place(state: EditorState, context: WordContext) {
 function tidy(level: NumberingLevelJSON): NumberingLevelJSON {
   const { restart } = level;
   const kept = Object.entries(level).filter(
-    ([key, value]) => value !== undefined && !(key === "restart" && restart === level.level),
+    ([key, value]) =>
+      value !== undefined &&
+      !(key === "restart" && restart === level.level) &&
+      !(key === "run" && !level.run?.length),
   );
   return Object.fromEntries(kept) as unknown as NumberingLevelJSON;
 }
@@ -797,7 +799,9 @@ export function setListLook(look: ListLook): Command {
     const fresh = levels(wantsBullet ? "bulletList" : "orderedList");
     // What the level had stays: its indents, a color.
     const { run: was = [], ...kept } = (same ? now : fresh[level]) as NumberingLevelJSON;
-    const run = layered(was, look.run ?? []);
+    // A bullet is its font's character: one that says no font is not the last one's.
+    const under = wantsBullet ? was.filter((m) => m.type !== "font") : was;
+    const run = layered(under, look.run ?? []);
     const next = tidy({
       ...kept,
       level,

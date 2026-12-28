@@ -80,6 +80,13 @@ const SHAPES: Readonly<Record<string, readonly Shape[]>> = {
     ["path", { d: "M4 9h2" }],
     ["path", { d: "M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02" }],
   ],
+  multilevelList: /* list-tree */ [
+    ["path", { d: "M8 5h13" }],
+    ["path", { d: "M13 12h8" }],
+    ["path", { d: "M13 19h8" }],
+    ["path", { d: "M3 10a2 2 0 0 0 2 2h3" }],
+    ["path", { d: "M3 5v12a2 2 0 0 0 2 2h3" }],
+  ],
   outdent: /* list-indent-decrease */ [
     ["path", { d: "M21 5H11" }],
     ["path", { d: "M21 12H11" }],

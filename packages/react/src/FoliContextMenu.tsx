@@ -2,6 +2,7 @@ import {
   acceptChange,
   addComment,
   type Command,
+  continueNumbering,
   deleteColumns,
   deleteRows,
   deleteTable,
@@ -13,6 +14,7 @@ import {
   openDialog,
   openLinkEditor,
   rejectChange,
+  restartNumbering,
   splitCell,
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
@@ -42,6 +44,10 @@ export const contextMenuMessages = [
   "Paste",
   "Font…",
   "Paragraph…",
+  "Adjust list indents…",
+  "Restart at 1",
+  "Continue numbering",
+  "Set numbering value…",
   "Link…",
   "New comment",
   "Insert row above",
@@ -70,8 +76,8 @@ const command = (run: Command) => (editor: Editor) => {
 };
 /**
  * Word's right-click entries that Foli has: the clipboard, Font… and Paragraph… (the toolbar's
- * dialogs, so they open only with a toolbar), a link and a comment; in a table its
- * rows, columns and cells; on a tracked change Accept and Reject. Pass a function to
+ * dialogs, so they open only with a toolbar), a link and a comment; in a list its indents and, on
+ * a number, where it starts (51.2); in a table its rows, columns and cells; on a tracked change Accept and Reject. Pass a function to
  * `FoliContextMenu`'s `items` to add, drop or reorder them.
  */
 export const defaultContextMenuItems: readonly ContextMenuItem[] = [
@@ -105,6 +111,31 @@ export const defaultContextMenuItems: readonly ContextMenuItem[] = [
     label: "Paragraph…",
     run: command(openDialog("paragraph")),
     enabled: (s) => openDialog("paragraph")(s),
+  },
+  {
+    key: "listIndents",
+    label: "Adjust list indents…",
+    run: command(openDialog("listIndents")),
+    enabled: (s) => openDialog("listIndents")(s),
+    separator: true,
+  },
+  {
+    key: "restartNumbering",
+    label: "Restart at 1",
+    run: command(restartNumbering()),
+    enabled: (s) => restartNumbering()(s),
+  },
+  {
+    key: "continueNumbering",
+    label: "Continue numbering",
+    run: command(continueNumbering),
+    enabled: (s) => continueNumbering(s),
+  },
+  {
+    key: "numberingValue",
+    label: "Set numbering value…",
+    run: command(openDialog("numberingValue")),
+    enabled: (s) => openDialog("numberingValue")(s),
   },
   {
     key: "link",

@@ -19,6 +19,8 @@ const sources = [
   "packages/react/src/ViewTab.tsx",
   "packages/react/src/StyleGallery.tsx",
   "packages/react/src/StyleDialog.tsx",
+  "packages/react/src/ListMenu.tsx",
+  "packages/react/src/ListDialogs.tsx",
   "packages/react/src/FoliStyles.tsx",
   "packages/react/src/TableStyleGallery.tsx",
   "packages/react/src/ShapeGallery.tsx",

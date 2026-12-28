@@ -83,6 +83,7 @@ const NAMES = {
   lineSpacing: 1,
   bulletList: 1,
   orderedList: 1,
+  multilevelList: 1,
   outdent: 1,
   indent: 1,
   newComment: 1,
