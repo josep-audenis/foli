@@ -315,13 +315,15 @@
   padding: 2px;
   white-space: nowrap;
 }
-.foli-list-tile:hover,
-.foli-list-tile:focus-visible,
 .foli-list-tile[aria-checked="true"] {
   outline: 2px solid var(--foli-focus-ring);
   outline-offset: -2px;
 }
+.foli-list-tile:not([aria-disabled="true"]):hover {
+  border-color: currentcolor;
+}
 .foli-list-tile:focus-visible {
+  outline: 2px solid var(--foli-focus-ring);
   outline-offset: 1px;
 }
 .foli-list-tile[aria-disabled="true"] {
@@ -1376,6 +1378,30 @@
   overflow-y: auto;
   background: var(--foli-page-background);
   color: var(--foli-text-color);
+}
+.foli-link-dialog .foli-list-levels input,
+.foli-link-dialog .foli-bullet-choice input {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+/* The levels beside what is set of one. */
+@media (min-width: 641px) {
+  .foli-multilevel-list-dialog form {
+    display: grid;
+    grid-template-columns: 16em 1fr;
+    align-items: start;
+  }
+  .foli-multilevel-list-dialog .foli-list-levels {
+    grid-row: 1 / span 4;
+    align-self: stretch;
+    align-content: start;
+    max-height: none;
+  }
+  .foli-multilevel-list-dialog form > :not(.foli-list-levels) {
+    grid-column: 2;
+  }
 }
 .foli-bullet-choice {
   display: inline-flex;
