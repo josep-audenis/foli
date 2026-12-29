@@ -27,18 +27,18 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
  * it, or where they are ("table delete"); among equals the ones in `recent`, the last used first.
  * With nothing typed, those. @internal
  */
-export function findCommands<C extends Pick<ToolbarCommand, "key" | "label" | "text" | "where">>(
+export function findCommands<C extends Pick<ToolbarCommand, "id" | "label" | "text" | "where">>(
   commands: readonly C[],
   query: string,
   recent: readonly string[],
 ): C[] {
   const used = (command: C) => {
-    const at = recent.indexOf(command.key);
+    const at = recent.indexOf(command.id);
     return at < 0 ? recent.length : at;
   };
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (!words.length)
-    return commands.filter((c) => recent.includes(c.key)).sort((a, b) => used(a) - used(b));
+    return commands.filter((c) => recent.includes(c.id)).sort((a, b) => used(a) - used(b));
   const typed = words.join(" ");
   const scored: { command: C; score: number; at: number }[] = [];
   commands.forEach((command, at) => {
@@ -153,7 +153,7 @@ export function FoliCommandSearch({
     const command = found[index];
     if (command) {
       if (!command.enabled()) return;
-      setRecent([command.key, ...recent.filter((key) => key !== command.key)].slice(0, KEPT));
+      setRecent([command.id, ...recent.filter((id) => id !== command.id)].slice(0, KEPT));
     } else if (!finds || index !== found.length) return;
     close();
     // First: what a command opens gives the focus back there, or takes it.
@@ -218,11 +218,11 @@ export function FoliCommandSearch({
           <div id={`${id}-list`} role="listbox" aria-label={t("Commands")}>
             {found.map((command, i) => {
               const enabled = command.enabled();
-              const shortcut = keys.get(command.key.slice(command.key.lastIndexOf("/") + 1));
+              const shortcut = command.foli && keys.get(command.foli);
               return (
                 // biome-ignore lint/a11y/useKeyWithClickEvents: the box has the keys (aria-activedescendant).
                 <div
-                  key={command.key}
+                  key={command.id}
                   id={option(i)}
                   role="option"
                   tabIndex={-1}

@@ -4,6 +4,7 @@ import {
   createEditor,
   type Editor,
   type FoliDocument,
+  insertShape,
   insertTable,
   type NodeJSON,
   wordKeymap,
@@ -13,7 +14,14 @@ import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findCommands } from "./FoliCommandSearch.js";
 import { commandsOf } from "./FoliToolbar.js";
-import { FoliEditor, type FoliEditorHandle, FoliToolbar, wordRibbonTabs } from "./index.js";
+import {
+  FoliEditor,
+  type FoliEditorHandle,
+  FoliMiniToolbar,
+  FoliToolbar,
+  toolbarItems,
+  wordRibbonTabs,
+} from "./index.js";
 import { es } from "./locales/es.js";
 import { SHORTCUTS } from "./ShortcutsDialog.js";
 
@@ -291,6 +299,112 @@ describe("the search for a command (52.1)", () => {
     expect(answers()[0]).toContain("S Mine › Shirt");
   });
 
+  it("has every command of an app's items, whatever their keys, and Foli's keys on none", () => {
+    const ran: string[] = [];
+    const does = (name: string) => (_state: unknown, dispatch: unknown) => {
+      if (dispatch) ran.push(name);
+      return true;
+    };
+    const always = () => true;
+    const button = (key: string, label: string) => ({
+      key,
+      label,
+      enabled: always,
+      command: does(label),
+    });
+    const people = (key: string, label: string) => ({
+      key,
+      label,
+      enabled: always,
+      actions: [{ key: "address", label: "Address", command: does(`${label}'s address`) }],
+    });
+    const stamp = button("stamp", "Stamp it");
+    const more = {
+      label: "More links",
+      actions: [{ key: "find", label: "Find a link", command: does("Find a link") }],
+    };
+    const editor = open({
+      toolbar: [
+        {
+          key: "own",
+          label: "Mine",
+          items: [
+            [people("sender", "Sender"), people("client", "Client"), stamp],
+            [button("find", "Find a client"), button("replace", "Replace the client")],
+            [button("link", "Share with client"), button("sign", "Sign here")],
+            [
+              {
+                key: "look",
+                label: "Look",
+                select: {
+                  options: () => [{ value: "bold", label: "Daring" }],
+                  value: () => null,
+                  pick: () => does("Daring"),
+                },
+              },
+            ],
+          ],
+        },
+        { key: "two", label: "Other", items: [[stamp, button("sign", "Countersign")]] },
+        {
+          key: "foli",
+          label: "Foli's",
+          items: [
+            [
+              { ...toolbarItems.bold, label: "Strong" },
+              { ...toolbarItems.italic, command: does("Italic") },
+              { ...toolbarItems.link, menu: more },
+            ],
+          ],
+        },
+      ],
+    });
+    const shown = (query: string) => {
+      act(() => box().focus());
+      type(query);
+      return answers().filter((answer) => !answer?.startsWith("Find “"));
+    };
+    expect(shown("address")).toEqual(["Address Mine › Sender ", "Address Mine › Client "]);
+    key("ArrowDown");
+    key("Enter");
+    expect(ran).toEqual(["Client's address"]);
+    // The same item in two tabs is one; two with the same key are two.
+    expect(shown("stamp")).toHaveLength(1);
+    expect(shown("sign").map((answer) => answer?.split(" ")[0])).toEqual(["Sign", "Countersign"]);
+    const keyOf = (query: string) => {
+      expect(shown(query)).toHaveLength(1);
+      return document.querySelector(".foli-search-option kbd")?.textContent;
+    };
+    expect(keyOf("find a client")).toBeUndefined();
+    expect(keyOf("replace the client")).toBeUndefined();
+    expect(keyOf("share with")).toBeUndefined();
+    expect(keyOf("daring")).toBeUndefined();
+    expect(keyOf("find a link")).toBeUndefined();
+    // Foli's under another name has its key; one that does something else has not.
+    expect(keyOf("strong")).toBe("Ctrl+B");
+    expect(keyOf("italic")).toBeUndefined();
+    expect(commandsOf(editor).find((c) => c.label === "Link")?.foli).toBe("link");
+    // The last used: that one, not its namesake.
+    type("");
+    expect(answers()).toEqual(["Address Mine › Client "]);
+  });
+
+  it("with a title bar alone goes on when a picture is selected, or a mini toolbar comes", async () => {
+    const editor = open({ toolbar: false });
+    act(() => {
+      editor.run(insertShape("rect"));
+    });
+    render(<FoliMiniToolbar editor={editor} at={{ x: 5, y: 5 }} onClose={() => {}} />);
+    await waitFor(() => screen.getByRole("toolbar", { name: "Mini toolbar" }));
+    await waitFor(() => screen.getByRole("toolbar", { name: "Layout Options" }));
+    act(() => box().focus());
+    type("undo");
+    expect(answers()[0]).toMatch(/^Undo/);
+    type("wrap text");
+    expect(document.querySelector(".foli-search-list [aria-disabled]")).toBeNull();
+    expect(answers()).toEqual(["Find “wrap text” in the document"]);
+  });
+
   it("goes to the box of the editor that has the focus", () => {
     render(
       <>
@@ -365,7 +479,7 @@ describe("the search for a command (52.1)", () => {
 });
 
 describe("findCommands", () => {
-  const command = (key: string, label: string, ...where: string[]) => ({ key, label, where });
+  const command = (key: string, label: string, ...where: string[]) => ({ id: key, label, where });
   const commands = [
     command("a", "Delete table", "Table Layout", "Delete"),
     command("b", "Table", "Insert"),
@@ -374,7 +488,7 @@ describe("findCommands", () => {
     command("e", "Delete rows", "Table Layout", "Delete"),
   ];
   const keys = (query: string, recent: string[] = []) =>
-    findCommands(commands, query, recent).map((c) => c.key);
+    findCommands(commands, query, recent).map((c) => c.id);
 
   it("ranks the whole name, its start, a word's, inside it, then where it is", () => {
     expect(keys("table")).toEqual(["b", "a", "c", "d", "e"]);
@@ -382,7 +496,11 @@ describe("findCommands", () => {
     expect(keys("TÁBLE")[0]).toBe("b");
     expect(keys("zzz")).toEqual([]);
     // Whatever the browser's language makes of a capital I (Turkish: a dotless one).
-    const lower = vi.spyOn(String.prototype, "toLocaleLowerCase").mockReturnValue("?");
+    const lower = vi.spyOn(String.prototype, "toLocaleLowerCase").mockImplementation(function (
+      this: string,
+    ) {
+      return this.replace(/I/g, "ı").toLowerCase();
+    });
     expect(findCommands([command("i", "Italic")], "italic", [])).toHaveLength(1);
     lower.mockRestore();
   });

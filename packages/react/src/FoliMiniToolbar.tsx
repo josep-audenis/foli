@@ -1,7 +1,7 @@
 import type { Editor } from "@folijs/core";
 import { useEffect, useRef } from "react";
 import { useActiveEditor, useIsomorphicLayoutEffect } from "./editor.js";
-import { FoliToolbar, type ToolbarItem, toolbarItems } from "./FoliToolbar.js";
+import { FoliToolbar, QuickAccessContext, type ToolbarItem, toolbarItems } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
 import type { ToolbarMessages } from "./messages.js";
 import type { LengthUnit } from "./units.js";
@@ -118,16 +118,18 @@ export function FoliMiniToolbar({
       className="foli-mini-toolbar"
       style={{ position: "fixed", left: at.x, top: at.y }}
     >
-      <FoliToolbar
-        editor={editor}
-        items={[items]}
-        label="Mini toolbar"
-        comments
-        messages={messages}
-        units={units}
-        commentOnly={commentOnly}
-        onClickCommand={onClickCommand}
-      />
+      <QuickAccessContext.Provider value="passing">
+        <FoliToolbar
+          editor={editor}
+          items={[items]}
+          label="Mini toolbar"
+          comments
+          messages={messages}
+          units={units}
+          commentOnly={commentOnly}
+          onClickCommand={onClickCommand}
+        />
+      </QuickAccessContext.Provider>
     </div>
   );
 }

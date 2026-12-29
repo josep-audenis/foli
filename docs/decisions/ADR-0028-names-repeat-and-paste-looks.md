@@ -54,8 +54,9 @@
 7. **The search has no list of its own.** It asks the toolbar on the page, when it opens, for its
    items and their menus' entries, and presses them as a click or a KeyTip does. So an app's items are
    in it, by the names shown, and an entry is on when its button is. The toolbar keeps nothing for it
-   until then. What two menus have is there once. A key is shown by the command it belongs to, not by
-   its name. The words typed can also be looked for in the document: the last answer.
+   until then. What two of Foli's menus have is there once; an app's items are all there, whatever
+   their keys. A keyboard key is shown only for Foli's own items, by the command it belongs to and not
+   by its name. The toolbars that come beside a selection are not asked. The words typed can also be looked for in the document: the last answer.
 8. **Keys**: Ctrl+Y repeats when there is nothing to redo, for everybody (it did nothing then). F4 and
    Ctrl+Alt+V are browsers' or keyboards' in places, so they come with `wordKeymap()`. Alt+Q is the
    title bar's, only with the focus in its page and not on Apple's keyboards, where Option+Q types a

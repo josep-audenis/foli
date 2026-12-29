@@ -4915,6 +4915,34 @@ export const developerTab = RIBBON[0] as ToolbarTab;
  */
 export const wordRibbonTabs: readonly ToolbarTab[] = RIBBON.slice(1);
 
+/** Every item Foli makes, as it is in its toolbars. */
+const FOLI_ITEMS = [
+  ...Object.values(toolbarItems),
+  ...RIBBON.flatMap((tab) =>
+    tab.items.flatMap((group) => {
+      const launcher = launcherOf(group);
+      return [...itemsOf(group), ...(launcher ? [launcher] : [])];
+    }),
+  ),
+] as readonly Item[];
+/**
+ * Whether `item` is Foli's own, a copy with another label or icon too: it does what that does.
+ * `menu`: whether the menu of its arrow is.
+ */
+const isFoliItem = (item: Item, menu = false): boolean =>
+  FOLI_ITEMS.some(
+    (made) =>
+      made.key === item.key &&
+      made.command === item.command &&
+      made.actions === item.actions &&
+      made.entry === item.entry &&
+      made.dialog === item.dialog &&
+      made.render === item.render &&
+      made.select?.pick === item.select?.pick &&
+      made.colors?.pick === item.colors?.pick &&
+      (!menu || made.menu?.actions === item.menu?.actions),
+  );
+
 interface LinkDialogState {
   /** The link at the selection when the dialog opened ("" for none). */
   href: string;
@@ -5163,9 +5191,10 @@ const linkOwners = new WeakMap<Editor, LinkOwner[]>();
 /**
  * Whether a toolbar is the title bar's quick access (49.7): with another toolbar on its editor, the
  * dialogs its buttons ask for open there, where there is room for them. "alone": a button of its
- * own (`FoliChangeOptions`), which opens no dialog and is not where commands are. @internal
+ * own (`FoliChangeOptions`), which opens no dialog and is not where commands are. "passing": one
+ * beside the selection (the mini toolbar, Layout Options), which is only not that. @internal
  */
-export const QuickAccessContext = createContext<boolean | "alone">(false);
+export const QuickAccessContext = createContext<boolean | "alone" | "passing">(false);
 /** `selection` moved through `transactions`; null once a paragraph it started or ended in went. */
 function followed(
   selection: EditorState["selection"],
@@ -5197,8 +5226,12 @@ const ownersOf = (editor: Editor): readonly LinkOwner[] => {
 };
 /** An item of the toolbar, or an entry of one's menu, as the search for a command shows it (52.1). @internal */
 export interface ToolbarCommand {
-  /** Unique in its toolbar: its item's key, and its own in a menu. */
+  /** Unique in its toolbar. */
+  readonly id: string;
+  /** Its item's key, and its own in a menu. */
   readonly key: string;
+  /** Foli's own: its key where it is, which the keyboard's keys are found by. */
+  readonly foli?: string | undefined;
   readonly label: string;
   /** Another name of it, to find it by (the ribbon's shorter text). */
   readonly text?: string | undefined;
@@ -5216,10 +5249,10 @@ export interface ToolbarCommand {
  * when asked: nothing is kept for it. @internal
  */
 export const commandsOf = (editor: Editor): readonly ToolbarCommand[] => {
-  const all = linkOwners.get(editor) ?? [];
+  const all = (linkOwners.get(editor) ?? []).filter((owner) => !owner.passing);
+  const first = (owners: readonly LinkOwner[]) => owners.find((o) => !o.quick) ?? owners[0];
   // One that cannot be used now too: its commands say so.
-  const owner = ownersOf(editor)[0] ?? all.find((o) => !o.quick) ?? all[0];
-  return owner?.commands() ?? [];
+  return (first(all.filter((o) => !o.disabled)) ?? first(all))?.commands() ?? [];
 };
 
 const toolbarListeners = new Set<() => void>();
@@ -5233,6 +5266,8 @@ type LinkOwner = {
   /** Every item and menu entry it has (`commandsOf`). */
   commands: () => readonly ToolbarCommand[];
   readonly quick: boolean;
+  /** Beside the selection for a moment: its dialogs open there, but commands are not looked for in it. */
+  readonly passing: boolean;
   holds: (node: Node | null) => boolean;
   disabled: boolean;
   /** Comment-only: it opens no formatting dialog (`openDialog`). */
@@ -5891,12 +5926,11 @@ export function FoliToolbar({
   /** For the search for a command (52.1): all the tabs' items and their menus', by their names. */
   const commands = (): readonly ToolbarCommand[] => {
     const found = new Map<string, ToolbarCommand>();
-    // What is in two places (Delete rows, of two menus) once, where it shows first.
     const add = (command: ToolbarCommand) => {
-      const own = command.key.slice(command.key.lastIndexOf("/") + 1);
-      const same = `${own}/${command.label.replace("…", "")}`;
-      if (!found.has(same)) found.set(same, command);
+      if (!found.has(command.id)) found.set(command.id, command);
     };
+    // An app's item in two tabs is one; two of its items may have the same key there.
+    const seen = new Set<Item>();
     const places: readonly (readonly [ToolbarTab | undefined, ToolbarGroups])[] = allTabs
       ? allTabs.map((t) => [t, t.items] as const)
       : [[undefined, (stableGroups ?? GROUPS) as ToolbarGroups]];
@@ -5912,6 +5946,18 @@ export function FoliToolbar({
           // Quick access's own menu is of its buttons: not commands.
           if (whole.key === "quickAccessMenu") continue;
           if (!itemShown(whole.key, comments, comparable, autoFormats)) continue;
+          const ours = isFoliItem(whole);
+          if (!ours && seen.has(whole)) continue;
+          const menuOurs = isFoliItem(whole, true);
+          seen.add(whole);
+          // Foli's in two places (Delete rows, of two menus) is one, where it shows first; an app's
+          // menus may each have an Address.
+          const named = (key: string, label: string, foli = ours) => {
+            const own = key.slice(key.lastIndexOf("/") + 1);
+            return foli
+              ? { key, label, foli: own, id: `${own}/${label.replace("…", "")}` }
+              : { key, label, id: `${to?.key ?? ""}:${key}` };
+          };
           for (const item of halves(whole)) {
             const state = () =>
               statesOf(
@@ -5935,8 +5981,10 @@ export function FoliToolbar({
             // An arrow is found by its entries, unless its menu has more than those.
             if (!arrow || item.colors || listMenuOf(item))
               add({
-                key: item.key,
-                label: arrow && !item.text ? tr("{name}, more options", { name: label }) : label,
+                ...named(
+                  item.key,
+                  arrow && !item.text ? tr("{name}, more options", { name: label }) : label,
+                ),
                 text: item.text && trLabel(item.text),
                 where,
                 enabled,
@@ -5949,8 +5997,9 @@ export function FoliToolbar({
             const { select } = item;
             for (const option of select?.options(editor.state) ?? [])
               add({
-                key: `${item.key}/${option.value}`,
-                label: `${label}: ${trLabel(option.label)}`,
+                ...named(`${item.key}/${option.value}`, `${label}: ${trLabel(option.label)}`),
+                // A style or a font: whatever it is called, no command.
+                foli: undefined,
                 where,
                 enabled,
                 on: () => state().value === option.value,
@@ -5961,8 +6010,11 @@ export function FoliToolbar({
               if (action.grid || action.key.startsWith("symbol-")) continue;
               const { checked } = action;
               add({
-                key: `${givenKey(item)}/${action.key}`,
-                label: trLabel(action.label ?? action.key),
+                ...named(
+                  `${givenKey(item)}/${action.key}`,
+                  trLabel(action.label ?? action.key),
+                  arrow ? menuOurs : ours,
+                ),
                 where: [...where, label, ...(action.heading ? [trLabel(action.heading)] : [])],
                 enabled: () => enabled() && action.command(editor.state),
                 ...(checked ? { on: () => checked(editor.state, editor) } : {}),
@@ -5986,7 +6038,8 @@ export function FoliToolbar({
   const quick = useContext(QuickAccessContext);
   const linkOwner = useRef<LinkOwner>({
     commands: () => [],
-    quick: quick !== false,
+    quick: quick === true,
+    passing: quick === "passing",
     holds: (node: Node | null) => !!(ribbon.current ?? bar.current)?.contains(node),
     disabled,
     commentOnly,

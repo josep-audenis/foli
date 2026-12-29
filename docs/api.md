@@ -124,7 +124,7 @@ around `FoliCanvas` or an `EditorView`: render it once, anywhere on the page.
 
 Word's search for a command (52.1), a combobox (`.foli-search`), which `FoliTitleBar` has. Type, and it
 lists what the toolbar on the page can do: its items and their menus' entries, the app's own too, by
-the names shown, each with its tab, group and key; "Not available now" for what is off, all of it in
+the names shown, each with its tab and group, and Foli's own with their keyboard key; "Not available now" for what is off, all of it in
 a read-only document. With nothing
 typed, the last ones used. Enter does it, as a press of the button would; the last answer looks for
 the words in the document (`editor.navigation`). Alt+Q goes to it (not on macOS). It asks the toolbar
