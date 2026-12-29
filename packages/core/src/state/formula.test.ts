@@ -382,4 +382,19 @@ describe("the Formula command", () => {
     editor.commands.undo?.();
     expect(fieldsIn(editor.state.doc).map((f) => f.result)).toEqual(["3,50"]);
   });
+
+  it("keeps the switches the dialog does not show", () => {
+    const editor = editorOf([['=2+2 \\# "0" \\* ROMAN'], ["-"]]);
+    updateFields(editor);
+    const [field] = fieldsIn(editor.state.doc);
+    expect(field?.result).toBe("IV");
+    editor.select((field?.resultFrom ?? 0) + 1);
+    expect(formulaAt(editor.state)).toEqual({ formula: "=2+2", format: "0" });
+    expect(formulaResult(editor.state, "=6+3")).toEqual({ text: "IX" });
+    expect(editor.run(insertFormula("=2+3"))).toBe(true);
+    expect(fieldsIn(editor.state.doc)[0]).toMatchObject({
+      instruction: "=2+3 \\* ROMAN",
+      result: "V",
+    });
+  });
 });

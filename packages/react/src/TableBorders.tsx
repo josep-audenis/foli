@@ -15,6 +15,7 @@ import {
 import { type FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
+import { cellAfter, cellOf } from "./followcells.js";
 import { toolbarIcons } from "./icons.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
@@ -311,11 +312,22 @@ export function TableCellSizeBox({
       isEqual: (a, b) => a.in === b.in && a.twips === b.twips && a.exact === b.exact,
     },
   );
+  // A length typed for a cell someone else deletes is not for the one the caret goes to.
+  const [gone, setGone] = useState(0);
+  useEffect(() => {
+    let was = editor.state;
+    return editor.subscribe((state, transactions) => {
+      const cell = cellOf(was);
+      was = state;
+      if (cell !== null && cellAfter(cell, transactions) === null) setGone((n) => n + 1);
+    });
+  }, [editor]);
   return (
     <LengthBox
       {...props}
       className={`foli-toolbar-table-${side}-box`}
       off={!at.in}
+      about={gone}
       twips={at.twips}
       // A row without a height starts at its smallest.
       step={(twips, by) => Math.max(side === "width" ? 144 : 1, (twips ?? 0) + by)}

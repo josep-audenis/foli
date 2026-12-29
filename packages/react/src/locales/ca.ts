@@ -1578,6 +1578,10 @@ export const ca: CompleteLocale = {
     "Move table up": "Mou la taula amunt",
     "Move table down": "Mou la taula avall",
     "Move the selected table": "Mou la taula seleccionada",
+    "This is too long for one change while others edit the document: do a part at a time.":
+      "És massa llarg per a un sol canvi mentre altres editen el document: feu-ho per parts.",
+    "A comma between figures is part of a number: write a space after one between two numbers.":
+      "Una coma entre xifres forma part d'un nombre: escriviu un espai després de la que separa dos nombres.",
   },
 };
 

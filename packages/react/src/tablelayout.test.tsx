@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
 import {
   CellSelection,
+  type Command,
   createEditor,
+  deleteColumns,
+  deleteRows,
   type Editor,
   type FoliDocument,
   gridlinesShown,
+  insertColumn,
+  insertRow,
   type NodeJSON,
   selectTablePart,
   setTrackChanges,
+  TextSelection,
   undo,
 } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -44,6 +50,22 @@ const word = (...content: NodeJSON[]): FoliDocument => ({
   content: { type: "doc", content },
 });
 const PRICES = table(["Item", "Price"], ["Pears", "12"], ["Apples", "9"], ["", ""]);
+
+/** `command` where someone else's caret is, in the cell at `pos`. */
+const from =
+  (command: Command, pos: number): Command =>
+  (state, dispatch) =>
+    command(
+      state.apply(state.tr.setSelection(TextSelection.create(state.doc, pos + 2))),
+      dispatch &&
+        ((tr) => {
+          const own = state.tr;
+          for (const step of tr.steps) own.step(step);
+          dispatch(own);
+        }),
+    );
+const deleteColumnsAt = (pos: number) => from(deleteColumns, pos);
+const deleteRowsAt = (pos: number) => from(deleteRows, pos);
 
 function ribbon(...content: NodeJSON[]) {
   const editor = createEditor({ document: word(...content) });
@@ -124,6 +146,105 @@ describe("Table Layout (Phase 53)", () => {
     press("Sort");
     caret(editor, "End");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  /** A change of someone else: the selection is moved through it, nothing of it is undone here. */
+  const other = (editor: Editor, command: Command) =>
+    act(() => {
+      command(editor.state, (tr) => {
+        tr.setSelection(editor.state.selection.map(tr.doc, tr.mapping));
+        editor.dispatch(tr.setMeta("addToHistory", false));
+      });
+    });
+  const cellPos = (editor: Editor, row: number, column: number) => {
+    let pos = 2;
+    const at = editor.state.doc.child(0);
+    for (let r = 0; r < row; r++) pos += at.child(r).nodeSize;
+    for (let c = 0; c < column; c++) pos += at.child(row).child(c).nodeSize;
+    return pos;
+  };
+
+  it("sorts by the column chosen, wherever others' columns put it", () => {
+    const scores = table(["Name", "Total", "Rank"], ["b", "1", "9"], ["a", "2", "8"]);
+    const editor = ribbon(scores, p("End"));
+    layout(editor, "1");
+    press("Sort");
+    const by = () => dialog("Sort").getByRole("combobox", { name: "Sort by" }) as HTMLSelectElement;
+    const chosen = () => by().selectedOptions[0]?.textContent;
+    fireEvent.change(by(), { target: { value: "2" } });
+    expect(chosen()).toBe("Rank");
+    other(editor, insertColumn(-1, cellPos(editor, 0, 0)));
+    expect(chosen()).toBe("Rank");
+    // A row that goes says nothing of the columns; nor does one before the chosen that goes.
+    other(editor, deleteRowsAt(cellPos(editor, 2, 0)));
+    other(editor, insertRow(1, cellPos(editor, 1, 0)));
+    other(editor, deleteColumnsAt(cellPos(editor, 0, 1)));
+    expect(chosen()).toBe("Rank");
+    other(editor, insertColumn(-1, cellPos(editor, 0, 2)));
+    expect(chosen()).toBe("Rank");
+    // The one chosen goes: there is nothing to sort by.
+    other(editor, deleteColumnsAt(cellPos(editor, 0, 3)));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sorts by the column it opened on without a header row", () => {
+    const editor = ribbon(table(["b", "x"], ["a", "y"]), p("End"));
+    layout(editor, "b");
+    press("Sort");
+    other(editor, insertColumn(-1, cellPos(editor, 0, 0)));
+    expect(dialog("Sort").getByRole("option", { name: "Column 2", selected: true })).toBeTruthy();
+    press("OK");
+    expect(rows(editor)).toEqual([
+      ["", "a", "y"],
+      ["", "b", "x"],
+    ]);
+  });
+
+  it("makes a table as it says, whatever others write in the text meanwhile", () => {
+    const editor = ribbon(p("a;1"), p("b;2"), p("End"));
+    act(() => editor.select(1, startOf(editor, "End") - 2));
+    tab("Insert");
+    press("Table");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Convert text to table…" }));
+    const box = () =>
+      dialog("Convert Text to Table").getByRole("spinbutton", {
+        name: "Number of columns",
+      }) as HTMLInputElement;
+    const semicolons = () =>
+      dialog("Convert Text to Table").getByRole("radio", { name: "Semicolons" });
+    expect((semicolons() as HTMLInputElement).checked).toBe(true);
+    // A tab in one line would be guessed first; a separator more is a column more, and shown.
+    other(editor, (state, dispatch) => {
+      dispatch?.(state.tr.insertText("\t;3", startOf(editor, "a;1") + 3));
+      return true;
+    });
+    expect((semicolons() as HTMLInputElement).checked).toBe(true);
+    expect(box().value).toBe("3");
+    press("OK");
+    expect(rows(editor)).toEqual([
+      ["a", "1\t", "3"],
+      ["b", "2", ""],
+    ]);
+  });
+
+  it("keeps a height or width typed for the cell it was typed for", () => {
+    const editor = ribbon(table(["a", "b", "c"], ["d", "e", "f"]), p("End"));
+    layout(editor, "b");
+    const width = screen.getByRole("spinbutton", { name: "Width" }) as HTMLInputElement;
+    fireEvent.change(width, { target: { value: "2" } });
+    other(editor, insertColumn(-1, cellPos(editor, 0, 0)));
+    expect(width.value).toBe("2");
+    fireEvent.keyDown(width, { key: "Enter" });
+    expect((editor.state.doc.child(0).attrs.grid as number[])[2]).toBe(2880);
+    // Its row goes while it is typed: it is not for the one the caret goes to.
+    const height = screen.getByRole("spinbutton", { name: "Height" }) as HTMLInputElement;
+    fireEvent.change(height, { target: { value: "0.5" } });
+    other(editor, deleteRowsAt(cellPos(editor, 0, 0)));
+    expect(rows(editor)).toEqual([["", "d", "e", "f"]]);
+    expect(document.contains(height)).toBe(true);
+    expect(height.value).toBe("");
+    fireEvent.keyDown(height, { key: "Enter" });
+    expect(editor.state.doc.child(0).child(0).attrs.height ?? null).toBeNull();
   });
 
   it("says why there is no sort, and does nothing", () => {
@@ -215,6 +336,14 @@ describe("Table Layout (Phase 53)", () => {
     press("OK");
     expect(formula.getByRole("alert").textContent).toBe("The formula divides by zero.");
     expect(document.activeElement).toBe(field);
+    expect(field.getAttribute("aria-describedby")).toBe(formula.getByRole("alert").id);
+    // One number in English, as it is read: said how two are written.
+    fireEvent.change(field, { target: { value: "=MAX(100,200)" } });
+    expect(field.hasAttribute("aria-describedby")).toBe(false);
+    expect(formula.getByText(/write a space after one between two numbers/)).toBeTruthy();
+    fireEvent.change(field, { target: { value: "=MAX(100, 200)" } });
+    expect(formula.queryByText(/write a space after one/)).toBeNull();
+    expect(formula.getByRole("status").textContent).toBe("Result: 200");
     fireEvent.change(field, { target: { value: "=SUM(ABOVE)*2" } });
     fireEvent.change(formula.getByRole("combobox", { name: "Number format" }), {
       target: { value: "0.00" },

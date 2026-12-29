@@ -39,6 +39,7 @@ import {
 } from "@folijs/core";
 import { numberStyle } from "@folijs/core/internal";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { columnAfter } from "./followcells.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { Field } from "./WordDialogs.js";
 
@@ -81,6 +82,7 @@ function Frame({
   label,
   name,
   refused,
+  describedBy,
   onSubmit,
   onClose,
   children,
@@ -88,12 +90,15 @@ function Frame({
   label: string;
   name: string;
   refused: string | null;
+  /** The id of what says why it is refused, for a field that names it too. */
+  describedBy?: string;
   onSubmit: () => void;
   onClose: (applied: boolean) => void;
   children: ReactNode;
 }) {
   const t = useT();
-  const id = useId();
+  const own = useId();
+  const id = describedBy ?? `${own}-refused`;
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     form.current
@@ -104,7 +109,7 @@ function Frame({
     <div
       role="dialog"
       aria-label={label}
-      aria-describedby={refused ? `${id}-refused` : undefined}
+      aria-describedby={refused ? id : undefined}
       className={`foli-link-dialog foli-word-dialog foli-${name}-dialog`}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -122,7 +127,7 @@ function Frame({
       >
         {children}
         {refused && (
-          <p id={`${id}-refused`} className="foli-link-error" role="alert">
+          <p id={id} className="foli-link-error" role="alert">
             {refused}
           </p>
         )}
@@ -258,6 +263,29 @@ export function SortDialog({ editor, onClose }: DialogProps) {
     { field: null, type: null, descending: false },
     { field: null, type: null, descending: false },
   ]);
+  // The columns chosen are followed through what others do to the table; one that goes closes it.
+  const latest = useRef({ keys, onClose });
+  latest.current = { keys, onClose };
+  useEffect(() => {
+    let was = editor.state;
+    return editor.subscribe((state, transactions) => {
+      const before = was;
+      was = state;
+      if (!transactions.some((tr) => tr.docChanged)) return;
+      const next = latest.current.keys.map((key) =>
+        key.field === null
+          ? { key, field: null }
+          : { key, field: columnAfter(before, key.field, transactions) },
+      );
+      if (next.some(({ key, field }) => field !== key.field && field === null))
+        latest.current.onClose(false);
+      else {
+        const moved = next.map(({ key, field }) => ({ ...key, field }));
+        latest.current.keys = moved;
+        setKeys(moved);
+      }
+    });
+  }, [editor]);
   const headed = header ?? found?.header ?? false;
   const fieldName = (i: number) => {
     const own = headed ? found?.fields[i] : "";
@@ -372,11 +400,13 @@ const whole = (text: string) => (/^\d{1,4}$/.test(text.trim()) ? Number(text) : 
 export function TextToTableDialog({ editor, onClose }: DialogProps) {
   const t = useT();
   const id = useId();
-  const [separator, setSeparator] = useState<string | null>(null);
+  // The guess is what it opens on: what others write meanwhile chooses no other.
+  const [at, setSeparator] = useState(() => {
+    const guess = textToTablePlan(editor.state);
+    return "refused" in guess ? "\t" : guess.separator;
+  });
   const [columns, setColumns] = useState<string | null>(null);
-  const guess = textToTablePlan(editor.state);
-  const at = separator ?? ("refused" in guess ? "\t" : guess.separator);
-  const auto = at ? textToTablePlan(editor.state, { separator: at }) : guess;
+  const auto = at ? textToTablePlan(editor.state, { separator: at }) : null;
   const count = columns === null ? undefined : (whole(columns) ?? 0);
   const options = { separator: at, ...(count === undefined ? {} : { columns: count }) };
   const plan = at ? textToTablePlan(editor.state, options) : null;
@@ -397,7 +427,7 @@ export function TextToTableDialog({ editor, onClose }: DialogProps) {
             type="number"
             min={1}
             max={63}
-            value={columns ?? ("refused" in auto ? "" : String(auto.columns))}
+            value={columns ?? (!auto || "refused" in auto ? "" : String(auto.columns))}
             onChange={(event) => setColumns(event.target.value)}
           />
         </Field>
@@ -408,7 +438,6 @@ export function TextToTableDialog({ editor, onClose }: DialogProps) {
         </p>
       </fieldset>
       <SeparatorField
-        // The guess is what it opens on; a character of one's own comes after.
         value={at}
         onChange={(next) => {
           setSeparator(next);
@@ -622,12 +651,15 @@ export function FormulaDialog({ editor, onClose }: DialogProps) {
   const whole = `#${group === "\u00a0" ? " " : group}##0`;
   const formats = [whole, `${whole}${decimal}00`, "0", "0%", `0${decimal}00`, `0${decimal}00%`];
   const problem = "error" in result ? t(PROBLEMS[result.error]) : null;
+  // "=MAX(100,200)": in English one number,.
+  const joined = group === "," && /\([^()]*\d,\d{3}(?!\d)/.test(formula);
   const applies = editor.can(insertFormula("=0"));
   return (
     <Frame
       name="formula"
       label={t("Formula")}
       refused={applies ? (tried ? problem : null) : t(REASONS.nothing)}
+      describedBy={`${id}-problem`}
       onSubmit={() => {
         if (problem) {
           setTried(true);
@@ -646,6 +678,7 @@ export function FormulaDialog({ editor, onClose }: DialogProps) {
           spellCheck={false}
           autoComplete="off"
           aria-invalid={(tried && problem !== null) || undefined}
+          aria-describedby={tried && problem !== null ? `${id}-problem` : undefined}
           value={formula}
           onChange={(event) => {
             setFormula(event.target.value);
@@ -696,6 +729,13 @@ export function FormulaDialog({ editor, onClose }: DialogProps) {
       <output className="foli-dialog-note">
         {"text" in result ? t("Result: {value}", { value: result.text }) : ""}
       </output>
+      {joined && (
+        <p className="foli-dialog-note">
+          {t(
+            "A comma between figures is part of a number: write a space after one between two numbers.",
+          )}
+        </p>
+      )}
     </Frame>
   );
 }

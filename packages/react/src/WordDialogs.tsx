@@ -2222,6 +2222,7 @@ export function LengthBox({
   label,
   className,
   off: none,
+  about,
   twips: now,
   step,
   onCommit,
@@ -2230,6 +2231,8 @@ export function LengthBox({
   className: string;
   /** There is nothing it is about. */
   off: boolean;
+  /** What it is about: what was typed goes when this changes. */
+  about?: number;
   /** What it shows; null: blank. */
   twips: number | null;
   /** The length an arrow key goes to from the one shown or typed; null: nowhere. */
@@ -2239,7 +2242,9 @@ export function LengthBox({
   const t = useT();
   const unit = useContext(UnitContext);
   const shown = now === null ? "" : formatLength(now, unit);
-  const [text, setText] = useState<string | null>(null);
+  const [typed, setTyped] = useState<{ text: string; about: number | undefined } | null>(null);
+  const text = typed && typed.about === about ? typed.text : null;
+  const setText = (text: string | null) => setTyped(text === null ? null : { text, about });
   const commit = (twips: number) => onCommit(Math.max(1, Math.min(31_680, twips)));
   const set = () => {
     if (text === null) return;
@@ -2278,8 +2283,8 @@ export function LengthBox({
             set();
           } else if (event.key === "Escape") setText(null);
           else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-            const typed = text === null ? null : parseLength(text, unit);
-            const next = step(typed ?? now, event.key === "ArrowUp" ? 144 : -144);
+            const twips = text === null ? null : parseLength(text, unit);
+            const next = step(twips ?? now, event.key === "ArrowUp" ? 144 : -144);
             if (next === null) return;
             event.preventDefault();
             setText(null);

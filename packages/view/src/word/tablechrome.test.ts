@@ -81,7 +81,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(options: { editable?: boolean } = {}) {
+function mount(options: { editable?: boolean; layout?: "web" } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   const editor = createEditor({
@@ -289,6 +289,21 @@ describe("Draw Table and Eraser (53.6)", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
     expect(ended).toHaveBeenCalledOnce();
     expect(at.host.hasAttribute("data-foli-table-mode")).toBe(false);
+  });
+
+  it("draws and joins in Web Layout, where there are no pages", () => {
+    const at = mount({ layout: "web" });
+    expect(at.host.querySelector(".foli-page")).toBeNull();
+    expect(at.editor.storyView?.drawTable?.("draw")).toBe(true);
+    draw(at.td("a1"), [150, 101], [152, 139]);
+    expect(rows(at)[0]).toEqual(["a1", "", "b1"]);
+    at.editor.run(undo);
+    draw(at.host.querySelector("p") as Element, [120, 62], [420, 142]);
+    expect(at.host.querySelectorAll("table").length).toBe(2);
+    at.editor.run(undo);
+    at.editor.storyView?.drawTable?.("erase");
+    draw(at.td("a1"), [199, 110], [199, 110]);
+    expect(rows(at)[0]).toEqual(["a1b1"]);
   });
 
   it("draws a new table where the page has none", () => {

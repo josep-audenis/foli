@@ -26,9 +26,9 @@ export const TABLE_CHROME_STYLES =
   `@media screen{[${GRIDLINES_ATTR}] td[${BARE_ATTR}]{--foli-top:none;--foli-bottom:none;--foli-left:none;--foli-right:none;` +
   `background-image:var(--foli-top),var(--foli-bottom),var(--foli-left),var(--foli-right);background-size:100% 1px,100% 1px,1px 100%,1px 100%;background-position:top,bottom,left,right;background-repeat:no-repeat}` +
   `${bareSide("top", 90)}${bareSide("bottom", 90)}${bareSide("left", 0)}${bareSide("right", 0)}}` +
-  `[data-foli-table-mode=draw] .foli-page,[data-foli-table-mode=draw] .foli-page *{cursor:crosshair}` +
-  `[data-foli-table-mode=erase] .foli-page,[data-foli-table-mode=erase] .foli-page *{cursor:cell}` +
-  `[data-foli-table-mode] .foli-page{touch-action:none}`;
+  `[data-foli-table-mode=draw] :is(.foli-page,.foli-story-flow,.foli-page *,.foli-story-flow *){cursor:crosshair}` +
+  `[data-foli-table-mode=erase] :is(.foli-page,.foli-story-flow,.foli-page *,.foli-story-flow *){cursor:cell}` +
+  `[data-foli-table-mode] :is(.foli-page,.foli-story-flow){touch-action:none}`;
 
 const SIDES = ["Top", "Left", "Bottom", "Right"] as const;
 const drawn = (cell: HTMLElement | undefined, side: (typeof SIDES)[number]) => {

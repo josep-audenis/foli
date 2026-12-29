@@ -194,7 +194,8 @@ describe("wordRibbonTabs", () => {
     const off = (name: string) =>
       within(panel).getByRole("button", { name }).getAttribute("aria-disabled");
     expect(off("Merge cells")).toBe("true");
-    expect(off("Merge cells")).toBe("true");
+    // Word's Split Cells splits a cell nobody merged too (53.4).
+    expect(off("Split Cells")).toBeNull();
     fireEvent.click(within(panel).getByRole("button", { name: "Delete" }), { detail: 1 });
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete rows" }), { detail: 1 });
     expect(table()?.content).toHaveLength(2);

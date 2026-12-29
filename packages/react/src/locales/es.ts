@@ -1580,6 +1580,10 @@ export const es: CompleteLocale = {
     "Move table up": "Mover tabla hacia arriba",
     "Move table down": "Mover tabla hacia abajo",
     "Move the selected table": "Mover la tabla seleccionada",
+    "This is too long for one change while others edit the document: do a part at a time.":
+      "Es demasiado largo para un solo cambio mientras otros editan el documento: hágalo por partes.",
+    "A comma between figures is part of a number: write a space after one between two numbers.":
+      "Una coma entre cifras forma parte de un número: escriba un espacio tras la que separa dos números.",
   },
 };
 

@@ -1080,18 +1080,20 @@ class Formulas {
     instruction: FieldInstruction,
     style: NumberStyle,
   ): string {
+    const general = { ...instruction, switches: new Map(instruction.switches) };
+    general.switches.delete("#");
+    // `\* ROMAN` and the like write the number their own way, whatever its picture (as Word).
+    const whole = Math.round(value.value);
+    const asNumber = formatted(whole, general);
+    if (asNumber === null) throw new FormulaError("syntax");
+    if (asNumber !== String(whole)) return asNumber;
     const picture = instruction.switches.get("#")?.[0];
-    if (picture !== undefined) {
-      const text = formatNumericPicture(value.value, plainPicture(picture, style));
-      if (text === null) throw new FormulaError("syntax");
-      return inStyle(text, style);
-    }
-    const plain = formatFormulaValue(value, style);
-    // `\* ROMAN` and the like write the number their own way.
-    const asNumber = formatted(Math.round(value.value), instruction);
-    const asText = formatted(plain, instruction);
-    if (asNumber === null || asText === null) throw new FormulaError("syntax");
-    return asNumber === String(Math.round(value.value)) ? asText : asNumber;
+    const text =
+      picture === undefined
+        ? formatted(formatFormulaValue(value, style), general)
+        : formatNumericPicture(value.value, plainPicture(picture, style));
+    if (text === null) throw new FormulaError("syntax");
+    return picture === undefined ? text : inStyle(text, style);
   }
 
   /** A cell's text as it shows, a formula in it with its new result. */
@@ -2107,10 +2109,15 @@ export function insertField(instruction: string, options: InsertFieldOptions = {
 
 // ---------- formulas ----------
 
-/** The formula the selection is in (its text from the `=`, its number format), if any. */
-export function formulaAt(state: EditorState): { formula: string; format: string } | null {
+const formulaAround = (state: EditorState): Field | null => {
   let field = fieldAround(state.doc, state.selection.from);
   while (field && !isFormula(field)) field = field.parent;
+  return field;
+};
+
+/** The formula the selection is in (its text from the `=`, its number format), if any. */
+export function formulaAt(state: EditorState): { formula: string; format: string } | null {
+  const field = formulaAround(state);
   if (!field) return null;
   const { expression, instruction } = formulaParts(field.instruction);
   return { formula: `=${expression.trim()}`, format: instruction.switches.get("#")?.[0] ?? "" };
@@ -2151,9 +2158,9 @@ export function formulaResult(
   const run = readingRun(state, locale);
   if (!run) return { error: "no-table" };
   try {
-    const own = fieldAround(state.doc, state.selection.from);
-    const at = own && isFormula(own) ? own.from : state.selection.from;
-    const code = formulaCode(formula, format);
+    const own = formulaAround(state);
+    const at = own ? own.from : state.selection.from;
+    const code = formulaCode(formula, format, own);
     if (!code) return { error: "syntax" };
     return { text: new Formulas(run, []).compute(at, code, languageAt(state) ?? undefined) };
   } catch (error) {
@@ -2162,12 +2169,28 @@ export function formulaResult(
   }
 }
 
-/** The field's code: null for what is not a formula (a switch or a quote in it). */
-const formulaCode = (formula: string, format: string): string | null => {
+/**
+ * The field's code: null for what is not a formula (a switch or a quote in it). The switches the
+ * dialog does not show (`\* ROMAN`) stay as they are in `own`, the field it changes.
+ */
+const formulaCode = (formula: string, format: string, own: Field | null): string | null => {
   const text = formula.trim();
   if (!/^=[^\\"]*[^\\"\s=]/.test(text) || /[\\"]/.test(text)) return null;
   const picture = format.trim().replace(/["\\]/g, "");
-  return picture ? `${text} \\# "${picture}"` : text;
+  const kept = own ? formulaParts(own.instruction).instruction.switches : [];
+  return [
+    text,
+    ...(picture ? [`\\# "${picture}"`] : []),
+    ...[...kept].flatMap(([key, values]) =>
+      key === "#"
+        ? []
+        : values.map((value) =>
+            /^\w*$/.test(value)
+              ? `\\${key} ${value}`.trimEnd()
+              : `\\${key} "${value.replace(/["\\]/g, "\\$&")}"`,
+          ),
+    ),
+  ].join(" ");
 };
 
 /** The formula Word's dialog offers: the numbers above, else those to the left, else none. */
@@ -2187,12 +2210,10 @@ export function proposedFormula(state: EditorState): string {
 export function insertFormula(formula: string, format = "", locale?: string): Command {
   return (state, dispatch) => {
     if (!canInsert(state)) return false;
-    const code = formulaCode(formula, format);
+    const field = formulaAround(state);
+    const code = formulaCode(formula, format, field);
     if (!code || !("text" in formulaResult(state, formula, format, locale))) return false;
     if (!dispatch) return true;
-    let own = fieldAround(state.doc, state.selection.from);
-    while (own && !isFormula(own)) own = own.parent;
-    const field = own;
     if (field && (field.deleted || lockedChain(field))) return false;
     return attempt(state, dispatch, (tr) => {
       const marks = withoutReview(

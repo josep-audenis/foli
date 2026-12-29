@@ -1574,6 +1574,10 @@ export const de: CompleteLocale = {
     "Move table up": "Tabelle nach oben verschieben",
     "Move table down": "Tabelle nach unten verschieben",
     "Move the selected table": "Markierte Tabelle verschieben",
+    "This is too long for one change while others edit the document: do a part at a time.":
+      "Das ist zu lang für eine einzige Änderung, während andere das Dokument bearbeiten: Gehen Sie in Teilen vor.",
+    "A comma between figures is part of a number: write a space after one between two numbers.":
+      "Ein Komma zwischen Ziffern gehört zur Zahl: Setzen Sie nach einem Komma zwischen zwei Zahlen ein Leerzeichen.",
   },
 };
 
