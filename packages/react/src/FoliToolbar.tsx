@@ -9,6 +9,7 @@ import {
   alignmentGuidesShown,
   alignObject,
   autoFitTable,
+  autoFormatRules,
   autoHyphenation,
   CellSelection,
   type COVER_PAGES,
@@ -83,6 +84,7 @@ import {
   type NavigationRequest,
   type NoteKind,
   type NotePropertiesJSON,
+  named,
   nextChangeWrapping,
   nextComment,
   normalizeHref,
@@ -95,6 +97,7 @@ import {
   objectPosition,
   objectWrap,
   openLinkEditor,
+  PASTE_MODES,
   pageColorOf,
   paragraphBordersAt,
   paragraphFormatAt,
@@ -130,6 +133,7 @@ import {
   selectedPicture,
   selectedTextBox,
   setAlign,
+  setAutoFormatRule,
   setAutoHyphenation,
   setCellBorders,
   setCellShading,
@@ -201,6 +205,8 @@ import {
   underlineAt,
   undo,
   undoDepth,
+  undoSteps,
+  undoTo,
   updateFields,
   type ViewLayout,
   verticalAlignAt,
@@ -208,7 +214,7 @@ import {
   viewLayout,
   watermarkOf,
 } from "@folijs/core";
-import { onBody, wordContext } from "@folijs/core/internal";
+import { making, onBody, wordContext } from "@folijs/core/internal";
 import {
   type EditorViewOptions,
   EMU_PER_PX,
@@ -282,6 +288,7 @@ import {
   useMessages,
   useT,
 } from "./messages.js";
+import { PASTE_LABELS, PasteSpecialDialog } from "./PasteDialog.js";
 import { shade, shadesOf } from "./palette.js";
 import {
   AltTextDialog,
@@ -733,7 +740,8 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * `"tableOptions"` (its Table Options: the table's default cell margins and spacing),
  * `"language"` (its Language dialog: Set Proofing Language for the selection, 38.2) and
  * `"chartData"` (its Edit Data for the selected chart: its data and title, 45.4), and
- * `"clipboard"` (the keys to cut, copy and paste with, 49.3) and `"style"` (Word's Create New
+ * `"clipboard"` (the keys to cut, copy and paste with, 49.3), `"pasteSpecial"` (Word's Paste
+ * Special, 52.4) and `"style"` (Word's Create New
  * Style from the selection, 50.4; `openStyleDialog` asks for the one that changes a style), and
  * the lists' (Phase 51): `"bullet"`, `"numberFormat"` and `"multilevelList"` (Word's Define New
  * Bullet, Number Format and Multilevel List), `"listIndents"` and `"numberingValue"`.
@@ -745,6 +753,7 @@ export type ToolbarDialogName =
   | "listIndents"
   | "numberingValue"
   | "clipboard"
+  | "pasteSpecial"
   | "style"
   | "shortcuts"
   | "chartData"
@@ -927,8 +936,58 @@ const halves = (item: Item): readonly Item[] => {
 const givenKey = (item: Item) =>
   item.half === "arrow" ? item.key.slice(0, -"-menu".length) : item.key;
 
-/** A built-in menu's entry: it may open a dialog or move the focus. */
-interface Action extends ToolbarAction {
+/** Menus of things to insert or looks: "Continuous" or "Linear Down" alone would not say what. */
+const NAMED_BY_ITEM: ReadonlySet<string> = new Set([
+  "breaks",
+  "changeCase",
+  "coverPage",
+  "equation",
+  "shapeGradient",
+  "shapeStyles",
+  "symbol",
+]);
+/** Entries turned on and off in the menu of something else: they say what they are. */
+const OWN_NAMES: ReadonlySet<string> = new Set([
+  "headerRow",
+  "firstPage",
+  "evenPages",
+  "linkPrevious",
+]);
+/**
+ * What an entry's change is called in the list of undo steps (52.2): a choice of the item's (Landscape,
+ * of Orientation) by the item, a deed (Insert row above) by itself.
+ */
+const changeOf = (item: Item, action: Action): string => {
+  if (action.grid) return "Insert table";
+  const of = givenKey(item);
+  if (of === "fields" && action.key === "date") return "Date and time";
+  const choice = action.checked
+    ? !OWN_NAMES.has(action.key)
+    : NAMED_BY_ITEM.has(of) && !action.key.startsWith("remove");
+  return choice ? item.label : action.label;
+};
+
+/**
+ * Runs a toggle (`on`: whether it is on) so that Repeat turns on what this turned on, or off, and
+ * never back (ADR-0028).
+ */
+const runToggle = (
+  editor: Editor,
+  name: string,
+  command: Command,
+  on: (state: EditorState, editor: Editor) => boolean,
+): void => {
+  const was = on(editor.state, editor);
+  let made: boolean | null = null;
+  const repeat: Command = (state, dispatch) =>
+    (made === null || on(state, editor) !== made) && command(state, dispatch);
+  making({ name, repeat }, () => editor.run(command));
+  const now = on(editor.state, editor);
+  if (now !== was) made = now;
+};
+
+/** A built-in menu's entry: it may open a dialog or move the focus. @internal */
+export interface Action extends ToolbarAction {
   /** With `dialog`, `command` says whether it applies: the dialog does the rest. */
   dialog?: Exclude<ToolbarDialogName, "link" | "picture">;
   /** It takes the focus where it belongs (into a story, or back to the body). */
@@ -2343,17 +2402,46 @@ function clipboardActions(body: Editor): readonly Action[] {
       movesFocus: true,
       command: does(() => pasteClipboard(body)),
     },
+    ...PASTE_MODES.map(
+      (mode): Action => ({
+        key: mode === "text" ? "pasteText" : `paste-${mode}`,
+        label: PASTE_LABELS[mode],
+        movesFocus: true,
+        command: does(() => pasteClipboard(body, mode)),
+      }),
+    ),
     {
-      key: "pasteText",
-      label: "Keep text only",
-      movesFocus: true,
-      command: does(() => pasteClipboard(body, true)),
+      key: "pasteSpecial",
+      label: "Paste Special…",
+      command: () => true,
+      dialog: "pasteSpecial",
     },
     { key: "cut", label: "Cut", movesFocus: true, command: does(() => cutOrCopy(body, "cut")) },
     { key: "copy", label: "Copy", movesFocus: true, command: does(() => cutOrCopy(body, "copy")) },
   ];
 }
 const someText = (state: EditorState) => !state.selection.empty;
+
+/** The rules of AutoFormat as you type, as its menu calls them. */
+const AUTO_FORMAT_ACTIONS: readonly Action[] = (
+  [
+    ["lists", "Bulleted and numbered lists"],
+    ["borders", "Border lines"],
+    ["quotes", "Curly quotes"],
+    ["symbols", "Symbols"],
+    ["dashes", "Dashes"],
+  ] as const
+).map(([rule, label]) => {
+  const on = (state: EditorState) => autoFormatRules(state).some((r) => r.rule === rule && r.on);
+  return {
+    key: rule,
+    label,
+    checked: on,
+    command: (state, dispatch) => setAutoFormatRule(rule, !on(state))(state, dispatch),
+  };
+});
+/** Whether the editor has `autoFormat()`. @internal */
+export const hasAutoFormat = (state: EditorState) => autoFormatRules(state).length > 0;
 
 /** The comment at the body's caret, if any. */
 const threadAt = (state: EditorState) => {
@@ -3756,6 +3844,14 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: isWord,
     command: (state, dispatch) => setSpellingShown(!spellingShown(state))(state, dispatch),
   },
+  // Review ▸ AutoFormat (52.5): what is changed as it is typed, each kind on or off.
+  {
+    key: "autoFormat",
+    label: "AutoFormat as you type",
+    text: "AutoFormat",
+    enabled: hasAutoFormat,
+    actions: AUTO_FORMAT_ACTIONS,
+  },
   // Review ▸ Language (38.2): Word's Set Proofing Language dialog.
   {
     key: "language",
@@ -4025,6 +4121,7 @@ export type ToolbarItemName =
   | "indent"
   | "newComment"
   | "spelling"
+  | "autoFormat"
   | "language"
   | "keyboardShortcuts"
   | "trackChanges"
@@ -4402,7 +4499,20 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "objectWidth:W objectSize:SZ",
 };
 
-const PASTE_ACTIONS = (body: Editor) => clipboardActions(body).slice(0, 2);
+const PASTE_ACTIONS = (body: Editor) =>
+  clipboardActions(body).filter(({ key }) => key.startsWith("paste"));
+/** Undo's arrow (52.2): the user's own steps, the last first; a pick undoes back to it. */
+const UNDO_ACTIONS = (body: Editor): readonly Action[] =>
+  undoSteps(body.state).map(({ id, name }) => ({
+    key: `undo-${id}`,
+    label: name,
+    command: undoTo(id),
+  }));
+/** Undo with the list of its steps: the ribbon's and quick access's. @internal */
+export const undoItem = (): ToolbarButton => ({
+  ...(toolbarItems.undo as ToolbarButton),
+  menu: { label: "Undo back to", actions: UNDO_ACTIONS },
+});
 const FIND_ACTIONS = (body: Editor) =>
   navigationActions(body).filter((action) => action.key === "find" || action.key === "goTo");
 const DELETE_COMMENT_ACTIONS = (body: Editor) => commentActions(body).slice(0, 2);
@@ -4515,7 +4625,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
       key: "home",
       label: "Home",
       items: [
-        group("Undo", t.undo, t.redo),
+        group("Undo", undoItem(), t.redo),
         group(
           "Clipboard",
           large(split(t.paste, { label: "Paste options", actions: PASTE_ACTIONS })),
@@ -4639,7 +4749,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
       key: "review",
       label: "Review",
       items: [
-        group("Proofing", large(t.spelling), t.wordCount),
+        group("Proofing", large(t.spelling), t.wordCount, t.autoFormat),
         group("Language", large(t.language)),
         group(
           "Comments",
@@ -4805,6 +4915,34 @@ export const developerTab = RIBBON[0] as ToolbarTab;
  */
 export const wordRibbonTabs: readonly ToolbarTab[] = RIBBON.slice(1);
 
+/** Every item Foli makes, as it is in its toolbars. */
+const FOLI_ITEMS = [
+  ...Object.values(toolbarItems),
+  ...RIBBON.flatMap((tab) =>
+    tab.items.flatMap((group) => {
+      const launcher = launcherOf(group);
+      return [...itemsOf(group), ...(launcher ? [launcher] : [])];
+    }),
+  ),
+] as readonly Item[];
+/**
+ * Whether `item` is Foli's own, a copy with another label or icon too: it does what that does.
+ * `menu`: whether the menu of its arrow is.
+ */
+const isFoliItem = (item: Item, menu = false): boolean =>
+  FOLI_ITEMS.some(
+    (made) =>
+      made.key === item.key &&
+      made.command === item.command &&
+      made.actions === item.actions &&
+      made.entry === item.entry &&
+      made.dialog === item.dialog &&
+      made.render === item.render &&
+      made.select?.pick === item.select?.pick &&
+      made.colors?.pick === item.colors?.pick &&
+      (!menu || made.menu?.actions === item.menu?.actions),
+  );
+
 interface LinkDialogState {
   /** The link at the selection when the dialog opened ("" for none). */
   href: string;
@@ -4842,6 +4980,7 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   // The keyboard shortcuts' help (39.2): always.
   shortcuts: () => true,
   clipboard: () => true,
+  pasteSpecial: () => true,
   style: (state) => requestDialog("style")(state),
   bullet: isWord,
   numberFormat: isWord,
@@ -4899,9 +5038,19 @@ const isListDialog = (name: string): name is ListDialogName => LIST_DIALOGS.has(
 /** What there is only with a comments pane. */
 const COMMENT_ITEMS: ReadonlySet<string> = new Set(["newComment", "showComments"]);
 
-/** Whether a toolbar has what the item of `key` needs: a comments pane, the app's `compare`. @internal */
-export const itemShown = (key: string, comments: boolean, comparable: boolean) =>
-  (comments || !COMMENT_ITEMS.has(key)) && (comparable || key !== "compare");
+/**
+ * Whether a toolbar has what the item of `key` needs: a comments pane, the app's `compare`, the
+ * editor's `autoFormat()`. @internal
+ */
+export const itemShown = (
+  key: string,
+  comments: boolean,
+  comparable: boolean,
+  autoFormats: boolean,
+) =>
+  (comments || !COMMENT_ITEMS.has(key)) &&
+  (comparable || key !== "compare") &&
+  (autoFormats || key !== "autoFormat");
 
 /** The built-in items a comment-only toolbar keeps: commenting, review navigation, the view. */
 const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
@@ -5028,6 +5177,12 @@ function keyTipsFor(
   });
 }
 
+/** What has the focus, for a dialog to give it back to. */
+const focusedElement = () => {
+  const active = document.activeElement;
+  return active instanceof HTMLElement ? active : null;
+};
+
 /** The mounted ribbons, in order: Ctrl+F1 is the focused one's, else the first one's. */
 const ribbons: { holds: (node: Node | null) => boolean }[] = [];
 
@@ -5035,9 +5190,11 @@ const ribbons: { holds: (node: Node | null) => boolean }[] = [];
 const linkOwners = new WeakMap<Editor, LinkOwner[]>();
 /**
  * Whether a toolbar is the title bar's quick access (49.7): with another toolbar on its editor, the
- * dialogs its buttons ask for open there, where there is room for them. @internal
+ * dialogs its buttons ask for open there, where there is room for them. "alone": a button of its
+ * own (`FoliChangeOptions`), which opens no dialog and is not where commands are. "passing": one
+ * beside the selection (the mini toolbar, Layout Options), which is only not that. @internal
  */
-export const QuickAccessContext = createContext(false);
+export const QuickAccessContext = createContext<boolean | "alone" | "passing">(false);
 /** `selection` moved through `transactions`; null once a paragraph it started or ended in went. */
 function followed(
   selection: EditorState["selection"],
@@ -5067,8 +5224,50 @@ const ownersOf = (editor: Editor): readonly LinkOwner[] => {
   const others = all.filter((owner) => !owner.quick);
   return others.length ? others : all;
 };
+/** An item of the toolbar, or an entry of one's menu, as the search for a command shows it (52.1). @internal */
+export interface ToolbarCommand {
+  /** Unique in its toolbar. */
+  readonly id: string;
+  /** Its item's key, and its own in a menu. */
+  readonly key: string;
+  /** Foli's own: its key where it is, which the keyboard's keys are found by. */
+  readonly foli?: string | undefined;
+  readonly label: string;
+  /** Another name of it, to find it by (the ribbon's shorter text). */
+  readonly text?: string | undefined;
+  /** Where it is: its tab, group and menu. */
+  readonly where: readonly string[];
+  /** Whether it applies now; read when it is shown, not for all of them. */
+  enabled(): boolean;
+  /** A toggle's or a choice's: whether it is on now. */
+  on?(): boolean;
+  /** Does what a press of it does; what opens only in its place, there. */
+  run(): void;
+}
+/**
+ * What the search for a command finds in `editor`'s toolbar (the one its dialogs open in), made
+ * when asked: nothing is kept for it. @internal
+ */
+export const commandsOf = (editor: Editor): readonly ToolbarCommand[] => {
+  const all = (linkOwners.get(editor) ?? []).filter((owner) => !owner.passing);
+  const first = (owners: readonly LinkOwner[]) => owners.find((o) => !o.quick) ?? owners[0];
+  // One that cannot be used now too: its commands say so.
+  return (first(all.filter((o) => !o.disabled)) ?? first(all))?.commands() ?? [];
+};
+
+const toolbarListeners = new Set<() => void>();
+/** Calls `tell` when a toolbar comes, or what one allows changes. @internal */
+export const onToolbarChange = (tell: () => void): (() => void) => {
+  toolbarListeners.add(tell);
+  return () => void toolbarListeners.delete(tell);
+};
+
 type LinkOwner = {
+  /** Every item and menu entry it has (`commandsOf`). */
+  commands: () => readonly ToolbarCommand[];
   readonly quick: boolean;
+  /** Beside the selection for a moment: its dialogs open there, but commands are not looked for in it. */
+  readonly passing: boolean;
   holds: (node: Node | null) => boolean;
   disabled: boolean;
   /** Comment-only: it opens no formatting dialog (`openDialog`). */
@@ -5210,12 +5409,13 @@ export function FoliToolbar({
   if (!sameGroups(lastGroups.current, itemGroups)) lastGroups.current = itemGroups;
   const stableGroups = lastGroups.current;
   const comparable = compare !== undefined;
+  const autoFormats = useEditorState(hasAutoFormat, { editor });
   const { groups, items, selectStates } = useMemo(() => {
     const groups = ((stableGroups ?? GROUPS) as ToolbarGroups)
       .map((group) => {
         const launcher = launcherOf(group) as Item | undefined;
         const own = (itemsOf(group) as readonly Item[]).filter((item) =>
-          itemShown(item.key, comments, comparable),
+          itemShown(item.key, comments, comparable, autoFormats),
         );
         // The launcher is the group's last item, for the arrow keys and the More panel.
         return {
@@ -5235,8 +5435,21 @@ export function FoliToolbar({
         console.warn(`FoliToolbar: two items have the key "${twice}"; each needs its own`);
     }
     return { groups, items, selectStates: statesOf(items, body, commentOnly, onlyOwnComments) };
-  }, [stableGroups, comments, comparable, onlyOwnComments, body, commentOnly]);
+  }, [stableGroups, comments, comparable, onlyOwnComments, body, commentOnly, autoFormats]);
+  const [menu, setMenu] = useState<string | null>(null);
   const states = useEditorState(selectStates, { editor, isEqual: sameStates });
+  // While the list of undo steps is open: drawn again when they change (others' changes come).
+  useEditorState(
+    (state) =>
+      menu === "undo-menu"
+        ? undoSteps(state)
+            .map((s) => s.id)
+            .join()
+        : "",
+    {
+      editor: body,
+    },
+  );
   // The Font box lists the machine's fonts once read: at once when already allowed.
   // The server renders none (hydration matches); the client re-renders when they come.
   useSyncExternalStore(subscribeLocalFonts, localFontFamilies, () => NO_FONTS);
@@ -5599,7 +5812,6 @@ export function FoliToolbar({
   // The last key on a select box steps through its values (Up, Down…): a change then is held.
   const stepped = useRef(false);
   // The open menu (a menu button's key), if any.
-  const [menu, setMenu] = useState<string | null>(null);
   // The color fields behind "More colors…" (by item key), and what the last one opened on.
   const colorFields = useRef<Record<string, HTMLInputElement | null>>({});
   const customColor = useRef<{ pointer: boolean; editor: Editor; state: EditorState } | null>(null);
@@ -5626,32 +5838,38 @@ export function FoliToolbar({
     setFloating(false);
     setOpenGroup(null);
   };
+  /**
+   * What a press of `item` does wherever it is shown, `restore` taking the focus back from a dialog;
+   * undefined when it does nothing by itself (it opens a menu, a palette or the app's own dialog).
+   */
+  const pressItem = (item: Item, restore: HTMLElement | null, double = false) => {
+    const action = item.entry?.(body);
+    const opens = action ? action.dialog : item.dialog;
+    if (typeof opens === "string") {
+      openBuiltIn(opens, restore);
+      return "opened";
+    }
+    const command =
+      item.colors && item.half === "press"
+        ? item.colors.pick(pressColor(item))
+        : (action?.command ?? (double && item.double ? item.double : item.command));
+    if (!command || item.actions || typeof opens === "function") return;
+    runHere(command, item.label, item.pressed ?? action?.checked);
+    return action?.movesFocus ? "moved" : "done";
+  };
   const run = (index: number, event: MouseEvent) => {
     const item = items[index];
     if (!item || disabled || !states[index]?.enabled) return;
-    if (item.colors && item.half === "press") {
-      runHere(item.colors.pick(pressColor(item)));
-      if (event.detail > 0) onClickCommand();
-      return;
-    }
-    if (typeof item.dialog === "string") {
-      openBuiltIn(item.dialog, buttons.current[index] ?? null);
+    const done = pressItem(item, buttons.current[index] ?? null, event.detail === 2);
+    if (done) {
+      if (done === "moved") putAway();
+      // `detail` counts pointer clicks; Enter and Space on a button give 0.
+      else if (done === "done" && event.detail > 0) onClickCommand?.();
       return;
     }
     if (typeof item.dialog === "function") {
       closeDialogs();
       setAppDialog({ key: item.key });
-      return;
-    }
-    if (item.entry) {
-      const action = item.entry(body);
-      if (action.dialog) {
-        openBuiltIn(action.dialog, buttons.current[index] ?? null);
-        return;
-      }
-      runHere(action.command);
-      if (action.movesFocus) putAway();
-      else if (event.detail > 0) onClickCommand?.();
       return;
     }
     if (item.actions && !actionsOf(item, body).length) return;
@@ -5665,12 +5883,149 @@ export function FoliToolbar({
       setMenu(null);
       if (event.detail > 0 && givenClickCommand) givenClickCommand();
       else buttons.current[index]?.focus();
-      return;
     }
-    if (!item.command) return;
-    runHere(item.double && event.detail === 2 ? item.double : item.command);
-    // `detail` counts pointer clicks; Enter and Space on a button give 0.
-    if (event.detail > 0) onClickCommand?.();
+  };
+  /** An entry of `item`'s menu picked: "moved" when it took the focus, or opened a dialog. */
+  const pickAction = (item: Item, action: Action, restore: HTMLElement | null) => {
+    if (action.dialog) openBuiltIn(action.dialog, restore);
+    else runHere(action.command, changeOf(item, action), action.checked);
+    return Boolean(action.dialog || action.movesFocus);
+  };
+  /** Presses the item at `index`, or focuses it, in the More panel or a collapsed group too. */
+  const pressAt = (index: number, click = true) => {
+    const { firstInMore: inMoreFrom, moreOpen: open, foldedGroupOf } = tipsNow.current;
+    const press = () => {
+      const element = buttons.current[index];
+      if (!element) return;
+      element.focus();
+      if (click && !(element instanceof HTMLSelectElement)) element.click();
+    };
+    const fold = foldedGroupOf(index);
+    if (index >= inMoreFrom && !open) {
+      setMoreOpen(true);
+      setTimeout(press);
+    } else if (fold !== null) {
+      setOpenGroup(fold);
+      setTimeout(press);
+    } else press();
+  };
+  const pressAtNow = useRef(pressAt);
+  pressAtNow.current = pressAt;
+  /** Shows the item of `key` in its tab and presses it there, or focuses it: a box, the app's own. */
+  const reveal = (to: ToolbarTab | undefined, key: string, click: boolean) => {
+    if (to) {
+      showTabNow.current(to);
+      if (collapsed) setFloating(true);
+    }
+    // Once the tab is drawn.
+    setTimeout(() => {
+      const index = shown.current.findIndex((item) => item.key === key);
+      if (index >= 0) pressAtNow.current(index, click);
+    });
+  };
+  /** For the search for a command (52.1): all the tabs' items and their menus', by their names. */
+  const commands = (): readonly ToolbarCommand[] => {
+    const found = new Map<string, ToolbarCommand>();
+    const add = (command: ToolbarCommand) => {
+      if (!found.has(command.id)) found.set(command.id, command);
+    };
+    // An app's item in two tabs is one; two of its items may have the same key there.
+    const seen = new Set<Item>();
+    const places: readonly (readonly [ToolbarTab | undefined, ToolbarGroups])[] = allTabs
+      ? allTabs.map((t) => [t, t.items] as const)
+      : [[undefined, (stableGroups ?? GROUPS) as ToolbarGroups]];
+    // The tabs that show now first: an item another one has too is found there.
+    const here = ([t]: (typeof places)[number]) => !t?.visible || t.visible(editor.state, editor);
+    for (const place of [...places.filter(here), ...places.filter((p) => !here(p))]) {
+      const [to, inTab] = place;
+      for (const group of inTab) {
+        const launcher = launcherOf(group);
+        const caption = labelOf(group);
+        const where = [to?.label, caption].flatMap((name) => (name ? [trLabel(name)] : []));
+        for (const whole of [...itemsOf(group), ...(launcher ? [launcher] : [])] as Item[]) {
+          // Quick access's own menu is of its buttons: not commands.
+          if (whole.key === "quickAccessMenu") continue;
+          if (!itemShown(whole.key, comments, comparable, autoFormats)) continue;
+          const ours = isFoliItem(whole);
+          if (!ours && seen.has(whole)) continue;
+          const menuOurs = isFoliItem(whole, true);
+          seen.add(whole);
+          // Foli's in two places (Delete rows, of two menus) is one, where it shows first; an app's
+          // menus may each have an Address.
+          const named = (key: string, label: string, foli = ours) => {
+            const own = key.slice(key.lastIndexOf("/") + 1);
+            return foli
+              ? { key, label, foli: own, id: `${own}/${label.replace("…", "")}` }
+              : { key, label, id: `${to?.key ?? ""}:${key}` };
+          };
+          for (const item of halves(whole)) {
+            const state = () =>
+              statesOf(
+                [item],
+                body,
+                commentOnly,
+                onlyOwnComments,
+              )(editor.state, editor)[0] as ItemState;
+            const enabled = () => {
+              if (linkOwner.current.disabled || !here(place)) return false;
+              const now = state();
+              return (
+                now.enabled && !(item.dialog === "picture" && now.value === "insert" && !upload)
+              );
+            };
+            const arrow = item.half === "arrow";
+            // An app's item may have come without one.
+            const label = trLabel(item.label ?? item.key);
+            // Undo's arrow lists steps, not commands.
+            const actions = whole.key === "undo" && arrow ? [] : actionsOf(item, body);
+            // An arrow is found by its entries, unless its menu has more than those.
+            if (!arrow || item.colors || listMenuOf(item))
+              add({
+                ...named(
+                  item.key,
+                  arrow && !item.text ? tr("{name}, more options", { name: label }) : label,
+                ),
+                text: item.text && trLabel(item.text),
+                where,
+                enabled,
+                ...(item.pressed ? { on: () => Boolean(state().pressed) } : {}),
+                run: () => {
+                  if (item.render || item.select) reveal(to, item.key, false);
+                  else if (!pressItem(item, focusedElement())) reveal(to, item.key, true);
+                },
+              });
+            const { select } = item;
+            for (const option of select?.options(editor.state) ?? [])
+              add({
+                ...named(`${item.key}/${option.value}`, `${label}: ${trLabel(option.label)}`),
+                // A style or a font: whatever it is called, no command.
+                foli: undefined,
+                where,
+                enabled,
+                on: () => state().value === option.value,
+                run: () => select && runHere(select.pick(option.value), item.label),
+              });
+            for (const action of actions) {
+              // The table picker's squares and the last symbols are for the pointer.
+              if (action.grid || action.key.startsWith("symbol-")) continue;
+              const { checked } = action;
+              add({
+                ...named(
+                  `${givenKey(item)}/${action.key}`,
+                  trLabel(action.label ?? action.key),
+                  arrow ? menuOurs : ours,
+                ),
+                where: [...where, label, ...(action.heading ? [trLabel(action.heading)] : [])],
+                enabled: () => enabled() && action.command(editor.state),
+                ...(checked ? { on: () => checked(editor.state, editor) } : {}),
+                run: () => void pickAction(item, action, focusedElement()),
+              });
+            }
+          }
+        }
+      }
+    }
+    return [...found.values()];
   };
 
   // The link dialog opens on a request from the link button or Mod-K in the document, and
@@ -5682,20 +6037,29 @@ export function FoliToolbar({
   // whose button asked, else the one that has the focus, else the first enabled one mounted's.
   const quick = useContext(QuickAccessContext);
   const linkOwner = useRef<LinkOwner>({
-    quick,
+    commands: () => [],
+    quick: quick === true,
+    passing: quick === "passing",
     holds: (node: Node | null) => !!(ribbon.current ?? bar.current)?.contains(node),
     disabled,
     commentOnly,
     open: false,
     here: false,
   });
+  linkOwner.current.commands = commands;
   linkOwner.current.disabled = disabled;
   linkOwner.current.commentOnly = commentOnly;
   linkOwner.current.open = dialog !== null;
-  const runHere = (command: Command) => {
+  /** `name`: what its undo step is called (52.2), Repeat making it again; `on`: a toggle's state. */
+  const runHere = (
+    command: Command,
+    name?: string,
+    on?: (state: EditorState, editor: Editor) => boolean,
+  ) => {
     linkOwner.current.here = true;
     try {
-      editor.run(command);
+      if (name !== undefined && on) runToggle(editor, name, command, on);
+      else editor.run(name === undefined ? command : named(name, command));
     } finally {
       linkOwner.current.here = false;
     }
@@ -5703,6 +6067,7 @@ export function FoliToolbar({
   // Registered once per editor: the mount order survives `disabled` flips.
   useEffect(() => {
     const owner = linkOwner.current;
+    if (quick === "alone") return;
     linkOwners.set(editor, [...(linkOwners.get(editor) ?? []), owner]);
     return () => {
       linkOwners.set(
@@ -5710,7 +6075,20 @@ export function FoliToolbar({
         (linkOwners.get(editor) ?? []).filter((o) => o !== owner),
       );
     };
-  }, [editor]);
+  }, [editor, quick]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what an open search for a command shows.
+  useEffect(() => {
+    for (const tell of toolbarListeners) tell();
+  }, [
+    editor,
+    disabled,
+    commentOnly,
+    onlyOwnComments,
+    comments,
+    comparable,
+    stableGroups,
+    shownKeys,
+  ]);
   /** The document the dialogs were last told of. */
   const seenDoc = useRef(editor.state.doc);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `openBuiltIn` only sets state and reads the editor.
@@ -5783,6 +6161,7 @@ export function FoliToolbar({
             const kept =
               current &&
               ((current.name === "style" && typeof current.style !== "string") ||
+                current.name === "pasteSpecial" ||
                 LIST_DIALOGS.has(current.name)) &&
               !replaced
                 ? followed(current.selection, transactions)
@@ -5911,6 +6290,7 @@ export function FoliToolbar({
     name:
       | "shortcuts"
       | "clipboard"
+      | "pasteSpecial"
       | "style"
       | ListDialogName
       | "language"
@@ -5950,7 +6330,8 @@ export function FoliToolbar({
       current &&
       (current.name === "style"
         ? current.document !== documentId || (!current.style && current.editor !== editor)
-        : isListDialog(current.name) && current.editor !== editor)
+        : (isListDialog(current.name) || current.name === "pasteSpecial") &&
+          current.editor !== editor)
         ? null
         : current,
     );
@@ -6074,6 +6455,7 @@ export function FoliToolbar({
       else if (
         name === "shortcuts" ||
         name === "clipboard" ||
+        name === "pasteSpecial" ||
         name === "style" ||
         isListDialog(name) ||
         name === "language" ||
@@ -6381,23 +6763,6 @@ export function FoliToolbar({
       const owner = ribbons.find((o) => o.holds(focused)) ?? (editable ? ribbons[0] : undefined);
       return owner !== undefined && owner === ribbonOwner.current;
     };
-    const press = (index: number) => {
-      const { firstInMore: inMoreFrom, moreOpen: open, foldedGroupOf } = tipsNow.current;
-      const press = () => {
-        const element = buttons.current[index];
-        if (!element) return;
-        element.focus();
-        if (!(element instanceof HTMLSelectElement)) element.click();
-      };
-      const fold = foldedGroupOf(index);
-      if (index >= inMoreFrom && !open) {
-        setMoreOpen(true);
-        setTimeout(press);
-      } else if (fold !== null) {
-        setOpenGroup(fold);
-        setTimeout(press);
-      } else press();
-    };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const now = tipsNow.current;
       // The backstage is modal: no KeyTips for the ribbon behind it.
@@ -6474,7 +6839,7 @@ export function FoliToolbar({
       if (index < 0) return;
       keepGroup.current = true;
       setTips(null);
-      press(now.pressedByTip(index));
+      pressAtNow.current(now.pressedByTip(index));
     };
     const onKeyUp = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Alt" || !armed) return;
@@ -6885,7 +7250,7 @@ export function FoliToolbar({
                         const apply = () => {
                           setPending(null);
                           if (held !== null && held !== value && !off)
-                            editor.run(select.pick(held));
+                            editor.run(named(item.label, select.pick(held)));
                         };
                         // Read now: the list may come from outside the editor (the state's copy of it
                         // only makes the toolbar render again when it changes with the document).
@@ -6960,7 +7325,7 @@ export function FoliToolbar({
                                 return;
                               }
                               setPending(null);
-                              editor.run(select.pick(event.target.value));
+                              editor.run(named(item.label, select.pick(event.target.value)));
                               if (pointer.current) onClickCommand?.();
                             }}
                           >
@@ -7071,12 +7436,9 @@ export function FoliToolbar({
                         const lists = listMenuOf(item);
                         const onPick = (action: Action, pointer: boolean) => {
                           setMenu(null);
-                          if (action.dialog) {
-                            openBuiltIn(action.dialog, buttons.current[i] ?? null);
-                            return;
-                          }
-                          editor.run(action.command);
-                          if (action.movesFocus) putAway();
+                          const moved = pickAction(item, action, buttons.current[i] ?? null);
+                          if (action.dialog) return;
+                          if (moved) putAway();
                           else if (pointer) onClickCommand?.();
                           else buttons.current[i]?.focus();
                         };
@@ -7101,6 +7463,7 @@ export function FoliToolbar({
                                 />
                               ) : (
                                 <ActionMenu
+                                  kind={item.key}
                                   label={name}
                                   actions={actions}
                                   columns={item.columns}
@@ -7126,7 +7489,7 @@ export function FoliToolbar({
                               columns={item.colors.columns}
                               current={state?.value ?? null}
                               onPick={(color, pointer) => {
-                                editor.run(pick(color));
+                                editor.run(named(item.label, pick(color)));
                                 picked(item, color);
                                 setMenu(null);
                                 if (pointer) onClickCommand?.();
@@ -7180,7 +7543,7 @@ export function FoliToolbar({
                                   editor.dispatch(
                                     editor.state.tr.setSelection(opened.state.selection),
                                   );
-                                editor.run(pick(color));
+                                editor.run(named(item.label, pick(color)));
                                 picked(item, color);
                                 if (opened?.pointer) onClickCommand?.();
                               }}
@@ -7477,7 +7840,10 @@ export function FoliToolbar({
                 onInsert={(options) => {
                   const view = editor.storyView;
                   const done = editor.run(
-                    insertTableOfFigures({ ...options, layout: view?.fieldLayout ?? null }),
+                    named(
+                      "Table of Figures",
+                      insertTableOfFigures({ ...options, layout: view?.fieldLayout ?? null }),
+                    ),
                   );
                   // Its own lines moved the captions: their page numbers follow, in the same step.
                   const only = {
@@ -7510,6 +7876,16 @@ export function FoliToolbar({
                   const { restore } = wordDialog;
                   setWordDialog(null);
                   closed(false, restore);
+                }}
+              />
+            )}
+            {wordDialog?.name === "pasteSpecial" && !disabled && (
+              <PasteSpecialDialog
+                body={body}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
                 }}
               />
             )}
@@ -8004,14 +8380,14 @@ function LinkDialog({
     // The same link again changes nothing (the command does not apply): that is not an error.
     const normalized = normalizeHref(value);
     const unchanged = isSafeHref(normalized) && linkAt(editor.state) === normalized;
-    if (unchanged || editor.run(setLink(value))) onClose();
+    if (unchanged || editor.run(named("Link", setLink(value)))) onClose();
     else {
       setInvalid(true);
       input.current?.focus();
     }
   };
   const remove = () => {
-    editor.run(removeLink);
+    editor.run(named("Remove link", removeLink));
     onClose();
   };
 
@@ -8069,6 +8445,7 @@ function LinkDialog({
  * that cannot apply here is `aria-disabled` (still focusable, as in the toolbar).
  */
 function ActionMenu({
+  kind,
   label,
   actions,
   columns,
@@ -8077,6 +8454,8 @@ function ActionMenu({
   onPick,
   onClose,
 }: {
+  /** Its item's key, for its class. */
+  kind: string;
   label: string;
   actions: readonly Action[];
   /** Its leading single-character entries as a grid this wide (the symbols), the arrows moving in it. */
@@ -8149,7 +8528,7 @@ function ActionMenu({
     <div
       role="menu"
       aria-label={label}
-      className="foli-menu"
+      className={`foli-menu foli-menu-of-${kind}`}
       onKeyDown={onKeyDown}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose(false);
@@ -8299,7 +8678,7 @@ function InsertTableDialog({
     const r = parse(rows, MAX_TABLE_ROWS);
     const c = parse(columns, MAX_TABLE_COLUMNS);
     const wrong = r === null ? "rows" : c === null ? "columns" : null;
-    if (!wrong && editor.run(insertTable(r as number, c as number))) {
+    if (!wrong && editor.run(named("Insert table", insertTable(r as number, c as number)))) {
       onClose(true);
       return;
     }
@@ -8404,7 +8783,15 @@ function CrossReferenceDialog({
   const insert = (event: FormEvent) => {
     event.preventDefault();
     const to = target[0] === "h" ? Number(target.slice(1)) : target.slice(1);
-    if (editor.run(insertCrossReference({ to, show, link, layout: layout() }))) onClose(true);
+    if (
+      editor.run(
+        named("Cross-reference", insertCrossReference({ to, show, link, layout: layout() }), {
+          // A heading is given by its position, which is another's once the text changes.
+          repeat: typeof to === "string",
+        }),
+      )
+    )
+      onClose(true);
     else setFailed(true);
   };
   return (
@@ -8520,7 +8907,9 @@ function ColumnWidthDialog({
       !at ||
       twips === null ||
       twips > at.max ||
-      !editor.run(setColumnWidth(at.pos, at.column, twips))
+      !editor.run(
+        named("Column width", setColumnWidth(at.pos, at.column, twips), { repeat: false }),
+      )
     ) {
       setInvalid(true);
       field.current?.focus();
@@ -8612,7 +9001,9 @@ function NoteOptionsDialog({
       restart: values.restart,
       start: restarts ? 1 : number,
     };
-    onClose(editor.run(setNoteProperties(kind, properties)));
+    onClose(
+      editor.run(named("Note options", setNoteProperties(kind, properties), { repeat: false })),
+    );
   };
   return (
     <div
@@ -8782,15 +9173,19 @@ function ControlDialog({
         : "unlocked";
     onClose(
       editor.run(
-        setControlProperties(selected.id, {
-          title,
-          tag,
-          lock,
-          // Unedited items are left alone: the text form cannot carry a value with a `|` in it.
-          ...(hasList && items !== itemsText(control?.items) ? { items: parseItems(items) } : {}),
-          ...(kind === "date" ? { dateFormat } : {}),
-          ...(kind === "text" ? { multiLine } : {}),
-        }),
+        named(
+          "Content control",
+          setControlProperties(selected.id, {
+            title,
+            tag,
+            lock,
+            // Unedited items are left alone: the text form cannot carry a value with a `|` in it.
+            ...(hasList && items !== itemsText(control?.items) ? { items: parseItems(items) } : {}),
+            ...(kind === "date" ? { dateFormat } : {}),
+            ...(kind === "text" ? { multiLine } : {}),
+          }),
+          { repeat: false },
+        ),
       ),
     );
   };
@@ -9066,7 +9461,9 @@ function PageSetupDialog({
     }
     if (mirror !== mirrored) commands.push(setMirrorMargins(mirror));
     // The setup and Multiple pages in one undo step.
-    onClose(commands.length > 0 && editor.run(onBody(chainCommands(commands))));
+    onClose(
+      commands.length > 0 && editor.run(named("Page setup", onBody(chainCommands(commands)))),
+    );
   };
   const setOrientationSwapping = (next: string) => {
     if (next !== orientation)
@@ -9363,19 +9760,30 @@ function PictureDialog({
       if (
         cropChanged &&
         !editor.run(
-          setPictureCrop(
-            pos,
-            Object.fromEntries(CROP_SIDES.map((side) => [side, cut[side] * 1000])),
+          named(
+            "Crop",
+            setPictureCrop(
+              pos,
+              Object.fromEntries(CROP_SIDES.map((side) => [side, cut[side] * 1000])),
+            ),
+            { repeat: false },
           ),
         )
       ) {
         fail("crop");
         return;
       }
-      editor.run(setPictureAlt(pos, alt, decorative));
-      if (rotationChanged) editor.run(setPictureRotation(pos, turned * 60_000));
+      editor.run(named("Alt text", setPictureAlt(pos, alt, decorative), { repeat: false }));
+      if (rotationChanged)
+        editor.run(named("Rotate", setPictureRotation(pos, turned * 60_000), { repeat: false }));
       if (sizeChanged && !tracking)
-        editor.run(setPictureSize(pos, Math.round(w * EMU_PER_PX), Math.round(h * EMU_PER_PX)));
+        editor.run(
+          named(
+            "Size",
+            setPictureSize(pos, Math.round(w * EMU_PER_PX), Math.round(h * EMU_PER_PX)),
+            { repeat: false },
+          ),
+        );
       onClose(true);
       return;
     }
@@ -9393,13 +9801,17 @@ function PictureDialog({
       const scale = Math.min(1, textWidthEmu(editor.state) / (size.width * EMU_PER_PX));
       const type = /^data:([^;,]+)/i.exec(src)?.[1]?.toLowerCase() ?? file.type;
       const done = editor.run(
-        insertPicture({
-          contentType: type,
-          ...(src.startsWith("data:") ? { data: src } : { url: src }),
-          width: Math.max(1, Math.round(size.width * EMU_PER_PX * scale)),
-          height: Math.max(1, Math.round(size.height * EMU_PER_PX * scale)),
-          ...(decorative ? { decorative: true } : { alt }),
-        }),
+        named(
+          "Insert image",
+          insertPicture({
+            contentType: type,
+            ...(src.startsWith("data:") ? { data: src } : { url: src }),
+            width: Math.max(1, Math.round(size.width * EMU_PER_PX * scale)),
+            height: Math.max(1, Math.round(size.height * EMU_PER_PX * scale)),
+            ...(decorative ? { decorative: true } : { alt }),
+          }),
+          { repeat: false },
+        ),
       );
       if (!done) throw new Error("not inserted");
       onClose(true);

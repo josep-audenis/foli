@@ -10,6 +10,7 @@ import {
   exportHtml,
   exportMarkdown,
   exportText,
+  named,
   type ResourceJSON,
   setDocumentProperties,
 } from "@folijs/core";
@@ -339,7 +340,11 @@ function Info({
                 value={properties[key] ?? ""}
                 multiline={key === "description"}
                 readOnly={readOnly}
-                onCommit={(value) => editor.run(setDocumentProperties({ [key]: value }))}
+                onCommit={(value) =>
+                  editor.run(
+                    named("Properties", setDocumentProperties({ [key]: value }), { repeat: false }),
+                  )
+                }
               />
             ))}
           </div>

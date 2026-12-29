@@ -11,6 +11,7 @@ import {
 } from "../v3/document.js";
 import { type Extension, schemaWith, writeCustom } from "../v3/extensions.js";
 import { twipsToMm as mm } from "../v3/units.js";
+import { making } from "./change.js";
 import {
   baseKeymap,
   type DeleteUnit,
@@ -59,6 +60,7 @@ import { removeLink, setLink } from "./links.js";
 import { liftListItem, listKeymap, sinkListItem, toggleList, wrapInList } from "./lists.js";
 import { notesPlugin } from "./notes.js";
 import { numbersPlugin } from "./numbering.js";
+import type { PasteMode } from "./pastelook.js";
 import {
   acceptAllChanges,
   acceptChange,
@@ -225,6 +227,16 @@ export interface RulerGeometry {
   } | null;
 }
 
+/** The last paste, while how it looks can still be changed (Word's Paste Options button, 52.4). */
+export interface PasteOffer {
+  /** How it looks now. */
+  mode: PasteMode;
+  /** The ways the clipboard gave it in. */
+  modes: readonly PasteMode[];
+  /** Where it ends, in the open story or the body (`StoryView.caretRect`). */
+  pos: number;
+}
+
 /** What opens stories on the pages: the view of the editor's document. */
 export interface StoryView {
   readonly open: OpenStory | null;
@@ -308,11 +320,28 @@ export interface StoryView {
   print?(): void;
   /**
    * Pastes `data` where the selection is, in the open story or the body, as a paste event would
-   * (49.3: the Clipboard API's, a ribbon's Paste); `plain`: its text only, as Ctrl+Shift+V.
+   * (49.3: the Clipboard API's, a ribbon's Paste); `plain`: its text only, as Ctrl+Shift+V, or
+   * how it is to look (52.4; by default the view's `pasteMode`).
    * Nothing in a read-only document or during a composition. Optional: a view made before Phase
    * 49 has none.
    */
-  paste?(data: DataTransfer, plain?: boolean): void;
+  paste?(data: DataTransfer, plain?: boolean | PasteMode): void;
+  /**
+   * The last paste while it can be switched to another look: until the user changes anything else,
+   * or anyone changes what was pasted. Optional, with the ones below: a view made before Phase
+   * 52 has none.
+   */
+  readonly pasteOffer?: PasteOffer | null;
+  /** How a paste looks when nothing says (the view's `pasteMode`, `"styles"` at first). */
+  readonly pasteMode?: PasteMode;
+  /** Makes `mode` that one, and tells the app (the view's `onPasteMode`). */
+  setPasteMode?(mode: PasteMode): void;
+  /** Gives the last paste (`pasteOffer`) another look, still one undo step. */
+  switchPaste?(mode: PasteMode): boolean;
+  /** Takes the offer away (Escape at its button). */
+  dismissPaste?(): void;
+  /** Where the caret at `pos` of the open story, or the body, is drawn (viewport px), or null. */
+  caretRect?(pos: number): DOMRect | null;
 }
 
 /** The built-in commands on `editor.commands`. */
@@ -469,7 +498,7 @@ export interface Editor {
    * Set by the app's navigation UI: what Word's keys for it do. The view asks it first and leaves
    * a key to the browser when it answers false, or when there is none.
    */
-  navigation: ((request: NavigationRequest) => boolean) | null;
+  navigation: ((request: NavigationRequest, query?: string) => boolean) | null;
   /**
    * The extensions it was made with (`EditorOptions.extensions`), the same list on its stories'
    * editors: a view reads its view hooks from them (`ViewExtension` in `@folijs/view`).
@@ -636,7 +665,7 @@ function makeEditor(parts: EditorParts): Editor {
       const state = parts.state();
       return state.plugins.some((plugin) => {
         const command = plugin.spec.keymap?.[key];
-        return command ? command(state, dispatch) : false;
+        return command ? making({ repeat: command }, () => command(state, dispatch)) : false;
       });
     },
     select(anchor, head = anchor) {

@@ -230,8 +230,11 @@ function mark(m: MarkNameJSON): MarkJSON {
         type: "shading",
         attrs: { pattern: "clear", fill: m.attrs.color.slice(1).toUpperCase() },
       };
-    default:
-      return { type: m.type };
+    default: {
+      // Of pasted HTML (`fitPastedV2`), in the document's own form.
+      const { attrs } = m as MarkJSON;
+      return attrs ? { type: m.type, attrs } : { type: m.type };
+    }
   }
 }
 

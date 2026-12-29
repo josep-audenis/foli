@@ -11,7 +11,7 @@ import { paragraphFormatAt } from "./wordformat.js";
 /**
  * The dialogs a UI opens on request (the React toolbar's built-in ones): Word's formatting
  * dialogs, the keyboard shortcuts' help (39.2), and the keys to cut, copy and paste with when the
- * browser keeps its clipboard from the page (49.3), a new style's (50.4), and those of lists
+ * browser keeps its clipboard from the page (49.3), Paste Special (52.4), a new style's (50.4), and those of lists
  * (Phase 51): Define New Bullet, Define New Number Format, Define New Multilevel List, Adjust
  * List Indents and Set Numbering Value.
  */
@@ -22,6 +22,7 @@ export type DialogName =
   | "language"
   | "shortcuts"
   | "clipboard"
+  | "pasteSpecial"
   | "style"
   | "bullet"
   | "numberFormat"
@@ -31,10 +32,11 @@ export type DialogName =
 
 const DIALOGS: readonly DialogName[] = [
   ...(["font", "paragraph", "tabs", "language", "shortcuts", "clipboard", "style"] as const),
+  "pasteSpecial",
   ...(["bullet", "numberFormat", "multilevelList", "listIndents", "numberingValue"] as const),
 ];
 /** The ones that are not for the selected paragraphs. */
-const ANYWHERE: ReadonlySet<DialogName> = new Set(["shortcuts", "clipboard"]);
+const ANYWHERE: ReadonlySet<DialogName> = new Set(["shortcuts", "clipboard", "pasteSpecial"]);
 /** The ones for the list the selection is in: its indents, and a number of its. */
 const IN_LIST: Readonly<Partial<Record<DialogName, (state: EditorState) => unknown>>> = {
   listIndents: listAt,
@@ -47,11 +49,11 @@ export const dialogRequest = "dialogRequest";
 /**
  * Asks the UI to open Word's Font, Paragraph, Tabs or Language (Set Proofing Language, 38.2)
  * dialog for the selection, or the keyboard shortcuts' help (`"shortcuts"`, 39.2), or
- * the clipboard's keys (`"clipboard"`, 49.3), or for a new style from the selection (`"style"`,
+ * the clipboard's keys (`"clipboard"`, 49.3), or Paste Special (`"pasteSpecial"`, 52.4), or for a new style from the selection (`"style"`,
  * 50.4), or for the selection's list (`"bullet"`, `"numberFormat"`, `"multilevelList"`,
  * `"listIndents"`, `"numberingValue"`), with a transaction that changes nothing and carries
  * `dialogRequest`. A formatting dialog applies in a Word document where the selection has a
- * paragraph, the other two always; without such a UI nothing opens.
+ * paragraph, the other three always; without such a UI nothing opens.
  */
 export function openDialog(name: DialogName): Command {
   return (state, dispatch) => {

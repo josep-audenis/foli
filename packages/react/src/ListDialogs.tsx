@@ -18,6 +18,7 @@ import {
   listValueAt,
   MULTILEVEL_LIBRARY,
   type NumberingLevelJSON,
+  named,
   restartNumbering,
   setListLook,
   setMultilevelList,
@@ -314,16 +315,21 @@ function applyLevel(
   if (at && own)
     return (
       !sameLevels([level], [was]) &&
-      editor.run(changeList([level], { list: at.id, from: at.levels }))
+      editor.run(
+        named("Lists", changeList([level], { list: at.id, from: at.levels }), { repeat: false }),
+      )
     );
   const { format = "decimal", text = "", run, justification } = level;
   return editor.run(
-    setListLook({
-      format,
-      text,
-      ...(run?.length ? { run } : {}),
-      ...(justification ? { justification } : {}),
-    }),
+    named(
+      "Lists",
+      setListLook({
+        format,
+        text,
+        ...(run?.length ? { run } : {}),
+        ...(justification ? { justification } : {}),
+      }),
+    ),
   );
 }
 
@@ -539,11 +545,13 @@ export function NumberingValueDialog({ editor, onClose }: DialogProps) {
   const apply = () => {
     if (how === "continue") {
       // Someone may have joined them already: then nothing is left to do.
-      return onClose(editor.run(continueNumbering));
+      return onClose(editor.run(named("Continue numbering", continueNumbering)));
     }
     if (number === null || number > 32767) return setProblem("value");
     // The number it showed is no restart: others may have added items before it since.
-    onClose(number !== was?.value && editor.run(restartNumbering(number)));
+    onClose(
+      number !== was?.value && editor.run(named("Numbering value", restartNumbering(number))),
+    );
   };
   return (
     <ListDialog
@@ -709,7 +717,11 @@ export function ListIndentsDialog({ editor, unit, onClose }: DialogProps & { uni
   const apply = () => {
     const next = read(level, typed, unit);
     if (!next) return setProblem("place");
-    onClose(editor.run(changeList([next], { list: at.id, from: at.levels })));
+    onClose(
+      editor.run(
+        named("Lists", changeList([next], { list: at.id, from: at.levels }), { repeat: false }),
+      ),
+    );
   };
   return (
     <ListDialog
@@ -827,7 +839,7 @@ export function MultilevelListDialog({
       if (!changed.length) return onClose(false);
       command = changeList(changed, { list: at.id, from: at.levels });
     }
-    onClose(editor.run(command));
+    onClose(editor.run(named("Multilevel list", command, { repeat: false })));
   };
   const numbered = level.format !== "bullet" && level.format !== "none";
   // Styles that numbered their text here and no level names any more.

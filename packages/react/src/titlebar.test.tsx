@@ -67,7 +67,7 @@ describe("FoliTitleBar (49.7)", () => {
         end={<button type="button">Share</button>}
       />,
     );
-    expect(names()).toEqual(["Save", "Undo", "Redo", "Customize quick access"]);
+    expect(names()).toEqual(["Save", "Undo", "Undo back to", "Redo", "Customize quick access"]);
     within(bar()).getByText("Offer.docx");
     within(bar()).getByRole("link", { name: "Home" });
     within(bar()).getByRole("button", { name: "Share" });
@@ -136,9 +136,9 @@ describe("FoliTitleBar (49.7)", () => {
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-disabled") === "true");
     const { rerender } = render(<FoliTitleBar editor={editor} onSave={() => {}} disabled />);
-    expect(off()).toEqual([true, true, true, true]);
+    expect(off()).toEqual([true, true, true, true, true]);
     rerender(<FoliTitleBar editor={editor} onSave={() => {}} commentOnly />);
-    expect(off()).toEqual([false, true, true, false]);
+    expect(off()).toEqual([false, true, true, true, false]);
   });
 
   it("leaves the dialogs asked for to the ribbon, or opens them when it is alone", () => {
@@ -220,7 +220,7 @@ describe("FoliTitleBar (49.7)", () => {
   it.each([{}, 5, "save", null])("takes %j, a stored choice gone bad, as none", (bad) => {
     const editor = createEditor({});
     render(<FoliTitleBar editor={editor} quickAccess={bad as unknown as string[]} />);
-    expect(names()).toEqual(["Undo", "Redo", "Customize quick access"]);
+    expect(names()).toEqual(["Undo", "Undo back to", "Redo", "Customize quick access"]);
     choose("Undo");
     expect(names()).toEqual(["Redo", "Customize quick access"]);
   });
@@ -228,7 +228,7 @@ describe("FoliTitleBar (49.7)", () => {
   it("draws a key given twice once", () => {
     const keys = ["save", "quickSave", 7, "undo", "undo"] as string[];
     render(<FoliTitleBar editor={createEditor({})} onSave={() => {}} quickAccess={keys} />);
-    expect(names()).toEqual(["Save", "Undo", "Customize quick access"]);
+    expect(names()).toEqual(["Save", "Undo", "Undo back to", "Customize quick access"]);
   });
 
   it("is FoliEditor's with titleBar: its save, the saved state said once, kept in Focus", async () => {

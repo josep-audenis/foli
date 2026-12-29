@@ -1,6 +1,7 @@
 import {
   type Command,
   type Editor,
+  named,
   openDialog,
   type RulerGeometry,
   sectionAt,
@@ -512,7 +513,8 @@ export function FoliRuler({
   };
 
   const apply = (handle: Handle, value: number) => {
-    if (value !== handle.value && editor.run(handle.set(value))) measureNow();
+    if (value !== handle.value && editor.run(named("Ruler", handle.set(value), { repeat: false })))
+      measureNow();
   };
 
   const onPointerDown = (handle: Handle) => (event: ReactPointerEvent<HTMLElement>) => {
@@ -552,7 +554,7 @@ export function FoliRuler({
     if (!current || current.key !== handle.key || current.pointer !== event.pointerId) return;
     setDrag(null);
     if (handle.remove && offAt(handle, event.clientY)) {
-      if (editor.run(handle.remove())) measureNow();
+      if (editor.run(named("Tabs", handle.remove(), { repeat: false }))) measureNow();
     } else if (current.moved) apply(handle, valueAt(handle, along(event), event.altKey));
   };
   /** A press on the ruler's strip adds a tab stop of the selector's kind there (snapped). */
@@ -573,7 +575,8 @@ export function FoliRuler({
       set: () => setTabStops({}),
     };
     const position = valueAt(strip, event.clientX, event.altKey) / 20;
-    if (editor.run(setTabStops({ set: [{ position, alignment: tabKind }] }))) measureNow();
+    if (editor.run(named("Tabs", setTabStops({ set: [{ position, alignment: tabKind }] }))))
+      measureNow();
   };
   const cancel = () => setDrag(null);
   // Escape cancels a drag.
@@ -618,7 +621,7 @@ export function FoliRuler({
       // The focus goes to the stop before it, else the document.
       const stops = handles.filter((h) => h.remove);
       const before = stops[stops.indexOf(handle) - 1];
-      if (!editor.run(handle.remove())) return;
+      if (!editor.run(named("Tabs", handle.remove(), { repeat: false }))) return;
       refocus.current = before ? before.value : "document";
       measureNow();
       return;

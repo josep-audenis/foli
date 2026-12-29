@@ -7,6 +7,7 @@ import {
   type BorderJSON,
   DEFAULT_PEN,
   type Editor,
+  named,
   setTableProperties,
   tablePropertiesAt,
 } from "@folijs/core";
@@ -277,7 +278,7 @@ export function TableOptionsDialog({
     }
     if (autoResize !== initial.autoResize) change.autoResize = autoResize;
     if (!Object.keys(change).length) return onClose(false);
-    onClose(editor.run(setTableProperties(change)));
+    onClose(editor.run(named("Borders", setTableProperties(change))));
   };
 
   const box = (

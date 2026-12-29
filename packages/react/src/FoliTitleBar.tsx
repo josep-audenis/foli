@@ -8,15 +8,18 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { type SaveResult, saveWith, useEditorOrContext } from "./editor.js";
+import { type SaveResult, saveWith, useEditorOrContext, useEditorState } from "./editor.js";
+import { FoliCommandSearch } from "./FoliCommandSearch.js";
 import {
   FoliToolbar,
   type FoliToolbarProps,
+  hasAutoFormat,
   itemShown,
   QuickAccessContext,
   type ToolbarItem,
   type ToolbarMenu,
   toolbarItems,
+  undoItem,
 } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
 import { type ToolbarMessage, translator, useLang, useMessages } from "./messages.js";
@@ -64,6 +67,8 @@ export interface FoliTitleBarProps {
   /** Its strings in another language, by their English text (`toolbarMessages`). */
   messages?: Partial<Readonly<Record<ToolbarMessage, string>>> | undefined;
   className?: string | undefined;
+  /** The search for a command (`FoliCommandSearch`, 52.1; Alt+Q). Default true. */
+  search?: boolean | undefined;
   /** Not shown, but kept: what the user chose stays (Focus). */
   hidden?: boolean | undefined;
 }
@@ -82,7 +87,7 @@ const drawn = (item: ToolbarItem): ToolbarItem =>
  * Redo and the everyday commands Word's own list has, where Foli has them.
  */
 export const defaultQuickAccessItems: readonly ToolbarItem[] = [
-  toolbarItems.undo,
+  undoItem(),
   toolbarItems.redo,
   toolbarItems.paste,
   toolbarItems.formatPainter,
@@ -119,6 +124,7 @@ export function FoliTitleBar({
   onClickCommand,
   messages: ownMessages,
   className,
+  search = true,
   hidden = false,
 }: FoliTitleBarProps) {
   const messages = useMessages(ownMessages);
@@ -146,6 +152,7 @@ export function FoliTitleBar({
   });
   const canSave = onSave !== undefined;
   const comparable = compare !== undefined;
+  const autoFormats = useEditorState(hasAutoFormat, { editor });
   const groups = useMemo(() => {
     const save: ToolbarItem = {
       key: SAVE,
@@ -173,7 +180,9 @@ export function FoliTitleBar({
     // The app's keys are the user's choice: ones it does not know, or no longer, are left out.
     const offered = [
       ...(canSave ? [save] : []),
-      ...quickAccessItems.filter((item) => itemShown(item.key, comments, comparable)).map(drawn),
+      ...quickAccessItems
+        .filter((item) => itemShown(item.key, comments, comparable, autoFormats))
+        .map(drawn),
     ];
     const is = (item: ToolbarItem, key: string) =>
       item.key === key || (item.key === SAVE && key === "save");
@@ -200,7 +209,7 @@ export function FoliTitleBar({
     };
     const shown = new Set(keys.flatMap((key) => offered.find((item) => is(item, key)) ?? []));
     return [[...shown, menu]];
-  }, [editor, canSave, comments, comparable, quickAccessItems, keys]);
+  }, [editor, canSave, comments, comparable, autoFormats, quickAccessItems, keys]);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of controls, no form's fieldset.
     <div
@@ -239,6 +248,9 @@ export function FoliTitleBar({
           </span>
         )}
       </div>
+      {search && (
+        <FoliCommandSearch editor={editor} messages={ownMessages} onClickCommand={onClickCommand} />
+      )}
       {end !== undefined && <div className="foli-title-end">{end}</div>}
     </div>
   );

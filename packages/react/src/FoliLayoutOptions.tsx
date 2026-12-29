@@ -1,7 +1,7 @@
 import { type Editor, selectedObject } from "@folijs/core";
 import { useEffect, useRef, useState } from "react";
 import { useEditorState } from "./editor.js";
-import { FoliToolbar, toolbarItems } from "./FoliToolbar.js";
+import { FoliToolbar, QuickAccessContext, toolbarItems } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
 import type { ToolbarMessages } from "./messages.js";
 import type { LengthUnit } from "./units.js";
@@ -76,14 +76,16 @@ export function FoliLayoutOptions({
       }}
     >
       {at && (
-        <FoliToolbar
-          editor={editor}
-          items={[[item]]}
-          label="Layout Options"
-          messages={messages}
-          units={units}
-          onClickCommand={onClickCommand}
-        />
+        <QuickAccessContext.Provider value="passing">
+          <FoliToolbar
+            editor={editor}
+            items={[[item]]}
+            label="Layout Options"
+            messages={messages}
+            units={units}
+            onClickCommand={onClickCommand}
+          />
+        </QuickAccessContext.Provider>
       )}
     </div>
   );

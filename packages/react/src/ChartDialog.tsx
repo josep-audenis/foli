@@ -9,6 +9,7 @@ import {
   chartData,
   chartDataProblem,
   type Editor,
+  named,
   selectedObject,
   setChartData,
   setChartTitle,
@@ -312,8 +313,11 @@ export function ChartDataDialog({
     if (typed !== null && setTitle && !typed.trim())
       return setError({ message: tr("Type a title.") });
     let applied = false;
-    if (dataChanged) applied = editor.run(setChartData(found.pos, data));
-    if (setTitle) applied = editor.run(setChartTitle(found.pos, typed)) || applied;
+    if (dataChanged)
+      applied = editor.run(named("Chart", setChartData(found.pos, data), { repeat: false }));
+    if (setTitle)
+      applied =
+        editor.run(named("Chart", setChartTitle(found.pos, typed), { repeat: false })) || applied;
     onClose(applied);
   };
 

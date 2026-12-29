@@ -367,7 +367,7 @@ test("the title bar: undo from it, a choice kept in this browser, axe-clean at 3
   await expect(savedState(page)).toHaveText("Saved");
   await typeAtStart(page, "Quick ");
   await expect(savedState(page)).toHaveText("Unsaved changes");
-  await quick.getByRole("button", { name: "Undo" }).click();
+  await quick.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page1(page)).not.toContainText("Quick ");
   await quick.getByRole("button", { name: "Customize quick access" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Track changes" }).click();

@@ -1,4 +1,15 @@
-export { autoFormat, typedText } from "./autoformat.js";
+export {
+  type AutoFormatOptions,
+  type AutoFormatRule,
+  autoFormat,
+  autoFormatRules,
+  autoFormatted,
+  dismissAutoFormat,
+  setAutoFormatRule,
+  typedText,
+  undoAutoFormat,
+} from "./autoformat.js";
+export { changeName, making, named } from "./change.js";
 export {
   type ChartData,
   type ChartDataEdit,
@@ -118,6 +129,7 @@ export {
   type FoundMatches,
   type NavigationRequest,
   type OpenStory,
+  type PasteOffer,
   type RulerGeometry,
   type StoryView,
   sectionSettings,
@@ -313,6 +325,7 @@ export {
   outlineItems,
   outlineLevelAt,
 } from "./outline.js";
+export { PASTE_MODES, type PasteMode } from "./pastelook.js";
 export {
   insertPicture,
   type NewPicture,
@@ -485,6 +498,7 @@ export {
   trackTransaction,
   untracked,
 } from "./track.js";
+export { redoOrRepeat, repeat, type UndoStep, undoSteps, undoTo } from "./undolist.js";
 export { LinearFormError, unicodeMathToOmml } from "./unicodemath.js";
 export {
   focusModeOn,
@@ -514,6 +528,7 @@ export {
   fitPaste,
   fitPastedV2,
   onBody,
+  type PasteLook,
   type WordDefinitions,
 } from "./wordclip.js";
 export {

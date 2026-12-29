@@ -5,6 +5,7 @@ import {
   type EditorState,
   moveOutlineItem,
   type Node,
+  named,
   type OutlineItem,
   outlineItems,
   TextSelection,
@@ -162,7 +163,8 @@ export function FoliOutline({
       return next;
     });
   };
-  const run = (command: Parameters<Editor["run"]>[0]) => !readOnly && editor.run(command);
+  const run = (command: Parameters<Editor["run"]>[0]) =>
+    !readOnly && editor.run(named("Outline", command));
   const can = (command: Parameters<Editor["run"]>[0]) => !readOnly && editor.can(command);
   const onKeyDown = (event: KeyboardEvent) => {
     // Until what the key does has been drawn (synchronously, in the layout effect above).

@@ -3,6 +3,7 @@ import {
   type Editor,
   type EditorDocument,
   type FoliDocument,
+  named,
   selectedPicture,
   setPictureAlt,
   trackState,
@@ -89,7 +90,8 @@ export function AltTextDialog({ editor, close }: ToolbarDialogProps) {
       return;
     }
     // The same as before changes nothing.
-    if (pos !== null) editor.run(setPictureAlt(pos, alt, decorative));
+    if (pos !== null)
+      editor.run(named("Alt text", setPictureAlt(pos, alt, decorative), { repeat: false }));
     close(true);
   };
   return (

@@ -150,7 +150,7 @@ export {};
 export {};
 
 // view.d.ts
-import { type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
+import { type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type PasteMode, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
 import { type WideTable } from "./word/fit.js";
 interface DomPoint {
     node: Node;
@@ -192,6 +192,17 @@ export interface EditorViewOptions {
         alt?: string;
         decorative?: boolean;
     } | null>) | null;
+    /**
+     * How a paste looks when it is not said (Word's default paste, 52.4): as where it was copied
+     * (`"source"`), its styles as this document has them (`"styles"`, the default), as the text
+     * around it (`"merge"`) or its text alone (`"text"`). After any, `StoryView.switchPaste` changes it.
+     */
+    pasteMode?: PasteMode;
+    /**
+     * The user made another way the default (`StoryView.setPasteMode`: a UI's "Use as default"). The
+     * view pastes that way from now on; an app keeps it, to give as `pasteMode` the next time.
+     */
+    onPasteMode?: ((mode: PasteMode) => void) | null;
     /**
      * `false`: the content in one flow, without pages, headers or print rules (a story being edited
      * on its page, ADR-0007). Set when the view is made. Default true.
@@ -341,6 +352,11 @@ export declare class EditorView {
     private upload;
     /** What pasted HTML's web images are shown from (`EditorViewOptions.webImage`). */
     private webImage;
+    /** How a paste looks when nothing says (`EditorViewOptions.pasteMode`). */
+    private pasteMode;
+    private onPasteMode;
+    /** The last paste, while it can be switched (`pasteOffer`). */
+    private lastPaste;
     /** The selected picture's span (with its resize handle). */
     private selectedPicture;
     /** Whether a level\'s numbers show as selected (`showSelectedNumbers`). */
@@ -809,7 +825,10 @@ export declare class EditorView {
     private hasFocus;
     /** Writes the model selection to the DOM unless the DOM already shows it (keeps native affinity). */
     private writeSelection;
+    /** `name`: what its undo step is called (52.2); made of a place, F4 does not make it again. */
     private run;
+    /** `run`, for a key's or the browser's own command: Repeat makes it again (52.3). */
+    private runRepeatable;
     /** What the keyboard is typing (`typedText`, for `autoFormat()`), while `run` runs. */
     private typing;
     /** Runs `run` as typing `text` ("\n": Enter): its changes carry `typedText`. */
@@ -1188,8 +1207,29 @@ export declare class EditorView {
     private dropText;
     private onCut;
     private onPaste;
-    /** A paste event's data where the selection is (`StoryView.paste`); `plain`: its text only. */
+    /**
+     * A paste event's data where the selection is (`StoryView.paste`); `how`: its text only, or how
+     * it looks (52.4). What it holds is kept while it can be switched.
+     */
     private pasteData;
+    /** Pastes `kept` as `mode`, and offers its other looks when it has any. */
+    private pasteKept;
+    /** The last paste while it can be switched (`StoryView.pasteOffer`). */
+    private pasteOffer;
+    private dismissPaste;
+    /**
+     * After a change: the paste goes on being offered where it is now, unless the user made another
+     * change (undoing this one included) or somebody changed what was pasted, a comment, a note or a
+     * style that came with it too: switching pastes it again, which would take theirs away. What they
+     * write beside it stays there; right beside one that replaced something it is over, as undo
+     * cannot tell their text from what comes back.
+     */
+    private followPaste;
+    /**
+     * Gives the last paste another look (`StoryView.switchPaste`): undone, and pasted again where it
+     * was, its images not asked for again; the way it was when it cannot be.
+     */
+    private switchPaste;
     /**
      * Replaces the selection with clipboard content (Foli JSON, else HTML, else plain text). The
      * paste starts a new undo step (typing right after it joins that step). Closed content (whole
@@ -1200,6 +1240,11 @@ export declare class EditorView {
      * otherwise the URL is inserted as linked text. Returns whether anything was inserted.
      */
     paste(data: Pick<DataTransfer, "getData">, autolink?: boolean): boolean;
+    /** `paste`, looking as `mode` says; `"whole"` when it can look one way only. */
+    private pasteAs;
+    private pasteLooking;
+    /** Whether whole blocks replace the paragraph at the selection: an empty one, in no table. */
+    private pastesWhole;
     /**
      * The images of pasted HTML's pictures as the document takes them now (48.2): one the HTML
      * holds, as it is; any other, a box with its alt text. `waiting` are the pictures not settled:

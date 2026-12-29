@@ -5,7 +5,7 @@
 // styles (@folijs/core's TABLE_GALLERY) and the shapes gallery's (@folijs/view's SHAPE_GALLERY).
 // With `--check` (in `pnpm check`) it fails when the list is not up to date; without it, it
 // writes the list.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const sources = [
   "packages/react/src/FoliToolbar.tsx",
@@ -28,6 +28,9 @@ const sources = [
   "packages/react/src/FoliTitleBar.tsx",
   "packages/react/src/FoliLayoutOptions.tsx",
   "packages/react/src/ShortcutsDialog.tsx",
+  "packages/react/src/PasteDialog.tsx",
+  "packages/react/src/FoliChangeOptions.tsx",
+  "packages/react/src/FoliCommandSearch.tsx",
 ];
 const source = sources.join(" and ");
 const target = "packages/react/src/messages.ts";
@@ -64,9 +67,12 @@ const found = new Set();
 for (const pattern of patterns)
   for (const match of code.matchAll(pattern)) found.add(JSON.parse(`"${match[1]}"`));
 // The page setup fields' labels (`width: "Page width (cm)",` in SETUP_LABELS).
-const from = code.indexOf("const SETUP_LABELS");
-for (const match of code.slice(from, code.indexOf("};", from)).matchAll(new RegExp(string, "g")))
-  found.add(JSON.parse(`"${match[1]}"`));
+// So are the ways to paste and what AutoFormat stops doing.
+for (const name of ["SETUP_LABELS", "PASTE_LABELS", "STOP_LABELS"]) {
+  const from = code.indexOf(`const ${name}`);
+  for (const match of code.slice(from, code.indexOf("};", from)).matchAll(new RegExp(string, "g")))
+    found.add(JSON.parse(`"${match[1]}"`));
+}
 // Word's built-in paragraph styles' names (`BUILT_IN_STYLES` in StyleGallery.tsx).
 const styles = code.indexOf("const BUILT_IN_STYLES");
 for (const match of code
@@ -84,6 +90,24 @@ for (const match of gallery
   .slice(0, gallery.indexOf("\n];"))
   .matchAll(new RegExp(`\\bname:\\s*${string}`, "g")))
   found.add(JSON.parse(`"${match[1]}"`));
+
+// The names of undo steps (Phase 52): the ones React gives (`named("…", …)`, in any of its files),
+// and those core (`history.ts`, `changeName`) and the view (`run(…, "…")`) give.
+for (const file of readdirSync("packages/react/src").filter((name) => /^[A-Z]\w+\.tsx$/.test(name)))
+  for (const match of readFileSync(`packages/react/src/${file}`, "utf8").matchAll(
+    new RegExp(`\\bnamed\\(\\s*${string}`, "g"),
+  ))
+    found.add(match[1]);
+const CHANGES = [
+  ..."Typing,Delete,Formatting,Change,Bold,Italic,Underline,Strikethrough,Font,Font size".split(
+    ",",
+  ),
+  ..."Font color,Highlight,Link,Style,AutoFormat,Undo AutoFormat,Replace".split(","),
+  ..."Update fields,Cut,Paste,Drag and drop,Column width,Row height,Table size,Crop".split(","),
+  ..."Size,Move,Rotate,Shape,Shapes,Insert image,Format painter,Borders,Header,Footer".split(","),
+  ..."Insert footnote,Insert endnote,Content control,Indent,Paragraph spacing".split(","),
+];
+for (const text of CHANGES) found.add(text);
 
 // Captions of groups the ribbon had before Phase 49: apps may still use and translate them.
 for (const text of ["Changes", "Picture"]) found.add(text);

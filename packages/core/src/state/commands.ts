@@ -13,6 +13,7 @@ import { isSafeLink } from "../schema.js";
 import { TransformError } from "../transform/index.js";
 import type { SectionJSON } from "../v3/document.js";
 import { attempt } from "./attempt.js";
+import { making } from "./change.js";
 import { openDialog } from "./dialogs.js";
 import { fieldOfPart, fieldSelection, isFieldPart } from "./fields.js";
 import { closeHistory, redo, undo } from "./history.js";
@@ -30,6 +31,7 @@ import {
 } from "./state.js";
 import { CellSelection, deleteAcrossTables, emptyCells, keepTablesApart } from "./tables.js";
 import { trackState } from "./track.js";
+import { redoOrRepeat } from "./undolist.js";
 import {
   isMarker,
   isOpaque,
@@ -568,6 +570,13 @@ function rangeHasMark(state: EditorState, type: MarkType): boolean {
  * removes the mark if all text has it, else adds it everywhere.
  */
 export function toggleMark(type: string | MarkType, attrs?: Attrs | null): Command {
+  return turnMark(type, attrs);
+}
+
+/** `toggleMark`, or with `turn` the mark turned so and never back: what Repeat does after it. */
+function turnMark(type: string | MarkType, attrs?: Attrs | null, turn?: boolean): Command {
+  const turning = (on: boolean, change: () => boolean) =>
+    making({ repeat: turnMark(type, attrs, on) }, change);
   return orNumbers((state, dispatch) => {
     const mark = markType(state, type);
     if (!mark) return false;
@@ -601,23 +610,29 @@ export function toggleMark(type: string | MarkType, attrs?: Attrs | null): Comma
     if (!applicable) return false;
     const word = wordContext(state);
     if (word && isWordToggle(word, mark)) {
-      const on = !wordToggleActive(word, state, mark, null);
-      return attempt(state, dispatch, (tr) => {
-        for (const { from, to } of ranges)
-          for (const range of toggleRanges(word, state, from, to, mark, on)) {
-            tr.removeMark(range.from, range.to, mark);
-            if (range.mark) tr.addMark(range.from, range.to, range.mark);
-          }
-      });
+      const active = wordToggleActive(word, state, mark, null);
+      const on = turn ?? !active;
+      if (on && active) return false;
+      return turning(on, () =>
+        attempt(state, dispatch, (tr) => {
+          for (const { from, to } of ranges)
+            for (const range of toggleRanges(word, state, from, to, mark, on)) {
+              tr.removeMark(range.from, range.to, mark);
+              if (range.mark) tr.addMark(range.from, range.to, range.mark);
+            }
+        }),
+      );
     }
-    const remove = rangeHasMark(state, mark);
+    const remove = turn === undefined ? rangeHasMark(state, mark) : !turn;
     const created = remove ? null : createMark(mark, attrs);
     if (!remove && !created) return false;
-    return attempt(state, dispatch, (tr) => {
-      for (const { from, to } of ranges)
-        if (remove) tr.removeMark(from, to, mark);
-        else tr.addMark(from, to, created as Mark);
-    });
+    return turning(!remove, () =>
+      attempt(state, dispatch, (tr) => {
+        for (const { from, to } of ranges)
+          if (remove) tr.removeMark(from, to, mark);
+          else tr.addMark(from, to, created as Mark);
+      }),
+    );
   });
 }
 
@@ -717,7 +732,7 @@ export function baseKeymap(): Plugin {
       ArrowDown: arrowAcrossLeaf(1, "none"),
       "Mod-z": undo,
       "Mod-Shift-z": redo,
-      "Mod-y": redo,
+      "Mod-y": redoOrRepeat,
     },
   });
 }

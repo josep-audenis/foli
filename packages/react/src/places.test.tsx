@@ -83,13 +83,13 @@ describe("Home ▸ Clipboard (49.3)", () => {
     render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
     press("Paste");
     await waitFor(() => expect(view.paste).toHaveBeenCalledTimes(1));
-    const [data, plain] = view.paste.mock.calls[0] as [Data, boolean];
+    const [data, plain] = view.paste.mock.calls[0] as [Data, string | undefined];
     expect(data.getData("text/html")).toBe("<b>Hi</b>");
-    expect(plain).toBe(false);
+    expect(plain).toBeUndefined();
     press("Paste options");
     pick("Keep text only");
     await waitFor(() => expect(view.paste).toHaveBeenCalledTimes(2));
-    expect(view.paste.mock.calls[1]?.[1]).toBe(true);
+    expect(view.paste.mock.calls[1]?.[1]).toBe("text");
   });
 
   it("says which keys work when the browser refuses, and gives the focus back", async () => {

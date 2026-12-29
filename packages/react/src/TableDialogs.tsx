@@ -6,6 +6,7 @@
 import {
   type Editor,
   type MeasureJSON,
+  named,
   setTableProperties,
   type TableProperties,
   type TablePropertiesChange,
@@ -214,7 +215,7 @@ export function TablePropertiesDialog({
     }
     if (wrapText !== undefined && wrapText !== initial.wrapText) change.wrapText = wrapText;
     if (!Object.keys(change).length) return onClose(false);
-    onClose(editor.run(setTableProperties(change)));
+    onClose(editor.run(named("Table Properties", setTableProperties(change))));
   };
 
   const check = (

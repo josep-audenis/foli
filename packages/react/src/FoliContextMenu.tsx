@@ -17,7 +17,7 @@ import {
   restartNumbering,
   splitCell,
 } from "@folijs/core";
-import { wordContext } from "@folijs/core/internal";
+import { making, wordContext } from "@folijs/core/internal";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { cutOrCopy, pasteClipboard } from "./clipboard.js";
 import { useLang, useMessages } from "./messages.js";
@@ -72,7 +72,8 @@ const inTable = (state: EditorState) => {
   return false;
 };
 const command = (run: Command) => (editor: Editor) => {
-  editor.run(run);
+  // Repeat (F4) makes it again; `pick` names it.
+  making({ repeat: run }, () => editor.run(run));
 };
 /**
  * Word's right-click entries that Foli has: the clipboard, Font… and Paragraph… (the toolbar's
@@ -254,7 +255,7 @@ export function FoliContextMenu({
   }, [at]);
   const pick = (item: ContextMenuItem) => {
     onFocusDocument?.();
-    item.run(editor);
+    making({ name: item.label }, () => item.run(editor));
     onClose();
   };
   const onKeyDown = (event: KeyboardEvent) => {

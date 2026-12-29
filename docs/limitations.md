@@ -120,7 +120,9 @@ checklist in [testing/ime.md](testing/ime.md)):
   - Relative links include `//host/path`, which goes to another site over the page's own
     protocol (allowed by the format; the protocol is still http or https).
 - HTML paste keeps paragraphs, headings, lists, rules, links, colors, alignment, tables and
-  pictures; fonts, sizes and spacing are not read. Tables (48.1): rows, header rows, merged cells,
+  pictures; fonts and sizes only with Keep source formatting (52.4), and spacing not even then: a
+  web page's or a mail's is not read. A heading of theirs shows as this document's unless its look is
+  written in the HTML. Tables (48.1): rows, header rows, merged cells,
   column widths, shading, borders and vertical alignment where the HTML (or a spreadsheet's own
   sheet) says them; not row heights, cell margins, rotated text or a number's format. A column
   without a width gets its text's, estimated, not measured. A table of more than 63 columns (Word's
@@ -129,6 +131,16 @@ checklist in [testing/ime.md](testing/ime.md)):
   sheet is read for 4 million characters of formatting, more than 5000 cells take: past that, cells
   keep their text but not what the sheet gives their classes. A table pasted alone with the caret in
   a table fills its cells from there: columns past the table's last are left out.
+- Paste options (52.4): offered after a paste of formatted text, not for plain text, a picture alone,
+  a link made from an address, or text into a content control. The button goes with the user's next
+  change, undo included; when somebody changes the pasted text, or a comment, note, text box, style or
+  list that came with it; when somebody writes right beside a paste that took the place of selected
+  text; and in a header, footer or note when somebody changes anything there. Others see a switched paste taken away and pasted again: a caret
+  of theirs inside it goes to its edge. Keep source formatting writes the difference as direct
+  formatting, not a second style of the same name; a table style of a name the document has shows as
+  the document's. Text dragged inside the document keeps its look whatever the default is.
+- Paste Special reads what a page can: formatted text, plain text, a picture; not Word's objects,
+  links to a file, or RTF.
 - Pictures in pasted HTML (48.2): an image the HTML holds (`data:`) goes to the app's `upload`;
   without one, or when it fails, it is kept in the document up to 3 MB (10 MB in all); one in a format Word does not open
   (WebP, AVIF, SVG) is kept as a PNG. One named by a web address is never fetched: the app's
@@ -212,7 +224,21 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - What is pasted from there goes where it was asked: with another document opened, or the header, footer
   or note opened or closed, while the browser asks, nothing is pasted.
 - Quick access holds buttons and menus; the app keeps the choice. Its order is the order they were
-  chosen in; there is no list of undo steps.
+  chosen in.
+- The list of undo steps (52.2) has this editor's own steps since the document was opened, 100 at
+  most, and what an app dispatches without a name by what it did ("Formatting", "Change"). There is no
+  list at Redo, as in Word.
+- Repeat (52.3) is Ctrl+Y, and F4 with `wordKeymap()`; it has no button. Not repeated: a paste, a
+  drag, AutoFormat, and what was done to one object or place (a picture's size, a comment's answer, a
+  cross-reference to a heading, a dialog's change of one style or list), nor typing in which somebody
+  else has written. When they replaced some of it by as much text of theirs, that is not noticed, and
+  Repeat types theirs.
+- The search for a command (52.1) has the items of the toolbar on the page and their menus' entries;
+  not the File tab's, the symbols' and tables' grids, nor right-click menus'. A box or a gallery is
+  shown in its tab, not used from the search; a list's choices are ("Font size: 24"). With a title
+  bar alone it has quick access's buttons. The last used are kept while the page is open. Alt+Q
+  does not open it on Apple's keyboards, which type a letter with it, nor in a browser or system
+  that takes that key.
 - One English text is one message wherever the toolbar shows it: a language that would say it in
   two ways has to choose one.
 - Toolbar items of an app are buttons, menus of `ToolbarAction`s, boxes, color menus, buttons
@@ -1170,8 +1196,9 @@ Details in the [package README](../packages/docx/README.md).
 - AutoFormat As You Type (38.5, `autoFormat()`) does the rules in [keyboard.md](keyboard.md)
   only: no ordinals (1st), fractions (1/2), hyperlinks from typed addresses, bold and italic from
   `*` and `_`, automatic numbered styles or tables from `+---+`, and none of Word's AutoCorrect
-  list beyond (c), (r), (tm) and (e). There is no AutoCorrect Options button (Word's lightning
-  icon) to undo a change or stop a rule: Ctrl+Z undoes it. A list starts at the space after
+  list beyond (c), (r), (tm) and (e). Its button (52.5) is there for the last change only, until the
+  caret leaves the paragraph; Word's shows again when the pointer is over any changed word. A stopped
+  rule is off in every document with that plugin, and kept only if the app does (`onChange`). A list starts at the space after
   "1." only (Word also at a tab). The borders' styles and sizes for `___` `***` `###` and the
   dash bullet's character follow Word as far as known, not a file Word saved (its object model
   does not run AutoFormat). Quotes are English curly quotes in every language (Word follows the

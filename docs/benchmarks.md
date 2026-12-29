@@ -576,6 +576,33 @@ Before, any change of a list drew every block. A key in the whole editor (61 pag
 takes what it did, measured in turns on that machine: handler p50 7.5 to 8.8 ms before and 7.6 to
 8.2 after in Chromium, 9 to 11 and 9 to 10 in Firefox, 11 to 13 and 10 to 11 in WebKit.
 
+## Search, undo list, paste (52.6)
+
+"61-page document in the whole editor" and "undo list, paste options and search in the whole editor"
+in the bench suite: 67,518 words on 61 pages, the development build with the ribbon and the status
+bar (the second with the title bar too), 2026-12-29, one machine, the commit the phase started from
+and this one measured within the same hour. A paste is ten formatted paragraphs; a switch is that
+paste undone and pasted again; the undo list has 100 steps. Medians, in ms.
+
+| Done                               | Chromium before | after | WebKit before | after | Firefox after |
+| ---------------------------------- | --------------: | ----: | ------------: | ----: | ------------: |
+| A key, its handler                 |             7.3 |   7.6 |             9 |     9 |             8 |
+| A key, painted                     |             9.4 |   9.7 |            16 |    16 |            14 |
+| Pasted                             |            31.6 |  30.7 |            56 |    57 |             — |
+| The paste given another look       |               — |  46.3 |             — |    88 |             — |
+| The undo list opened               |               — |   3.2 |             — |     4 |             5 |
+| The search opened                  |               — |     1 |             — |     2 |             2 |
+| A word typed in it, its list drawn |               — |   2.1 |             — |     3 |             3 |
+
+The table was measured before the phase's last change to the editor (what a paste in a header is
+compared with). After it, on the same machine under other load, Chromium ran both in turns, three
+times each: before and after, a key's handler 13.4 and 13.0, painted 17.6 and 17.0, a paste 61.7 and
+58.8; the undo list opened in 8.5, the search in 2.4, and a paste's switch took 98. The times follow
+the machine's load; typing and pasting were not slower than before the phase.
+
+Firefox gives a paste made by a page no data, so there it is not measured; before this phase its key
+was not measured on that machine.
+
 ## Bundle size (Phase 6.4)
 
 **Run:** `pnpm size` (after `pnpm build`; part of `pnpm check`; source: `scripts/size.mjs`).

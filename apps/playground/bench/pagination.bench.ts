@@ -68,6 +68,15 @@ test("61-page document in the whole editor", async ({ page, browserName }) => {
   let at = 0;
   const typed = await keysOf(page, () => page.keyboard.type(TYPED[at++] ?? ""), TYPED.length);
   const count = await page.evaluate(() => window.foliBench.wordCount());
+  const size = () => page.locator('[role="textbox"]').evaluate((e) => e.textContent?.length ?? 0);
+  const before = await size();
+  const pastes: number[] = [];
+  // Firefox gives a clipboard event made by a page no data.
+  if (browserName !== "firefox") {
+    for (let i = 0; i < 10; i++) pastes.push(await page.evaluate(() => window.foliBench.paste()));
+    // They did arrive (else this measured nothing).
+    expect(await size()).toBeGreaterThan(before + 2000);
+  }
   const result = {
     bench: "editor",
     browser: browserName,
@@ -82,10 +91,54 @@ test("61-page document in the whole editor", async ({ page, browserName }) => {
       ),
     ),
     wordCountMs: Math.round(count.ms * 1000) / 1000,
+    ...(pastes.length ? { pasteP50: round(median(pastes)) } : {}),
   };
   console.log(`BENCH ${JSON.stringify(result)}`);
   test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
   expect(count.ms).toBeLessThan(1);
+});
+
+// 52.6: the undo list, a paste given another look and the search for a command, on the same document:
+// none reads it.
+test("undo list, paste options and search in the whole editor", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await routeTestFont(page);
+  await page.goto("/bench.html");
+  await loadTestFont(page);
+  const json = wordyDocument(67_500);
+  const mount = await page.evaluate((doc) => window.foliBench.mount(doc, 0, "titled"), json);
+  await page
+    .locator('[role="textbox"] p')
+    .first()
+    .click({ position: { x: 2, y: 4 } });
+  await page.evaluate(() => window.foliBench.steps(100));
+  const undo: number[] = [];
+  const opened: number[] = [];
+  const typed: number[] = [];
+  const switched: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    undo.push(await page.evaluate(() => window.foliBench.menu("Undo back to")));
+    const search = await page.evaluate(() => window.foliBench.search("table"));
+    expect(search.found).toBeGreaterThan(5);
+    opened.push(search.open);
+    typed.push(search.type);
+  }
+  if (browserName !== "firefox") {
+    await page.evaluate(() => window.foliBench.paste());
+    for (const mode of ["text", "source", "merge", "styles", "text", "source"] as const)
+      switched.push(await page.evaluate((to) => window.foliBench.switchPaste(to), mode));
+  }
+  const result = {
+    bench: "faster",
+    browser: browserName,
+    pages: mount.pages,
+    undoListP50: round(median(undo)),
+    searchOpenP50: round(median(opened)),
+    searchTypeP50: round(median(typed)),
+    ...(switched.length ? { switchPasteP50: round(median(switched)) } : {}),
+  };
+  console.log(`BENCH ${JSON.stringify(result)}`);
+  test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
 });
 
 // 50.7: a style changed draws and measures again only the blocks that use it, Heading 2 one in

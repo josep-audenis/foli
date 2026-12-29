@@ -1,4 +1,4 @@
-import { type Editor, openDialog } from "@folijs/core";
+import { type Editor, openDialog, type PasteMode } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
 
 /** The editor being typed in: the open story's, or the body's. */
@@ -19,11 +19,14 @@ export function cutOrCopy(body: Editor, name: "cut" | "copy"): void {
 }
 
 /** @internal
- * Paste through the Clipboard API (the browser may ask first): what it holds goes where the
- * selection is once it answers, as a paste of the keyboard's. Nothing when, meanwhile, the document
- * was replaced, its view went, or another story than the one asked in is open (or none).
+ * What the clipboard holds, through the Clipboard API (the browser may ask first); null when,
+ * meanwhile, the document was replaced, its view went, another story than the one asked in is open
+ * (or none), or `wanted` says no longer. Refused, the keys' dialog opens.
  */
-export async function pasteClipboard(body: Editor, plain = false): Promise<void> {
+export async function readClipboard(
+  body: Editor,
+  wanted: () => boolean = () => true,
+): Promise<DataTransfer | null> {
   const of = (editor: Editor) => wordContext(editor.state)?.id;
   // `body` may be the open story's editor (the right-click menu's), which keeps its document once
   // that is replaced: the open story's editor now is then another.
@@ -33,8 +36,7 @@ export async function pasteClipboard(body: Editor, plain = false): Promise<void>
   };
   const id = of(body);
   const story = typedIn();
-  const same = () => of(body) === id && typedIn() === story;
-  body.storyView?.focus();
+  const same = () => wanted() && of(body) === id && typedIn() === story;
   const data = new DataTransfer();
   try {
     for (const item of await navigator.clipboard.read())
@@ -47,7 +49,17 @@ export async function pasteClipboard(body: Editor, plain = false): Promise<void>
       }
   } catch {
     if (body.storyView && same()) refused(body);
-    return;
+    return null;
   }
-  if (same()) body.storyView?.paste?.(data, plain);
+  return same() ? data : null;
+}
+
+/** @internal
+ * Paste through the Clipboard API: what it holds goes where the selection is once it answers, as a
+ * paste of the keyboard's; `mode`: how it looks (the view's own way when not given).
+ */
+export async function pasteClipboard(body: Editor, mode?: PasteMode): Promise<void> {
+  body.storyView?.focus();
+  const data = await readClipboard(body);
+  if (data) body.storyView?.paste?.(data, mode);
 }

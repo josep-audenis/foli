@@ -5,12 +5,16 @@
 import { createAuthority } from "@folijs/collab";
 import {
   changeStyle,
+  closeHistory,
   collab,
   countWords,
   createEditor,
   type Editor,
   type FoliDocument,
   getVersion,
+  insertText,
+  named,
+  type PasteMode,
   parseDocument,
   receiveTransaction,
   Step,
@@ -135,12 +139,13 @@ const bench = {
   /**
    * Mounts a stored document: time until it is laid out (synchronous), and until painted. With
    * `remote`, that many others edit it at once (`collaborate`); `whole`, with Word's ribbon and
-   * the status bar, which read the document after every change (48.5).
+   * the status bar, which read the document after every change (48.5); `"titled"`, with the title
+   * bar and its search for a command too (52.1).
    */
   async mount(
     json: unknown,
     remote = 0,
-    whole = false,
+    whole: boolean | "titled" = false,
   ): Promise<{ layoutMs: number; paintMs: number; pages: number }> {
     const document = parseDocument(json);
     root?.unmount();
@@ -158,6 +163,7 @@ const bench = {
           initialContent={document}
           onChange={readBack}
           {...(whole ? { toolbar: wordRibbonTabs, statusBar: true } : {})}
+          {...(whole === "titled" ? { titleBar: true } : {})}
           {...(remote ? { plugins: [collab({ clientID: 1 })] } : {})}
         />,
       ),
@@ -248,6 +254,57 @@ const bench = {
     const ms = performance.now() - start;
     const now = [...document.querySelectorAll(".foli-page p, .foli-page h2")];
     return { ms, drawn: now.filter((e) => !before.has(e)).length };
+  },
+  /** Ten formatted paragraphs pasted at the caret (52.4), laid out: the time of the event. */
+  paste(): number {
+    const data = new DataTransfer();
+    data.setData(
+      "text/html",
+      '<p style="font-family:Arial">A <b>pasted</b> paragraph of <i>some</i> words.</p>'.repeat(10),
+    );
+    data.setData("text/plain", "A pasted paragraph of some words.\n".repeat(10));
+    const start = performance.now();
+    document
+      .querySelector('[role="textbox"]')
+      ?.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    document.body.getBoundingClientRect();
+    return performance.now() - start;
+  },
+  /** `count` undo steps at the caret (52.2): a character each. */
+  steps(count: number): void {
+    for (let i = 0; i < count; i++)
+      measured?.run(
+        named("Typing", (state, dispatch) =>
+          insertText("x")(state, dispatch && ((tr) => dispatch(tr.setMeta(closeHistory, true)))),
+        ),
+      );
+  },
+  /** The last paste given another look (52.4), laid out. */
+  switchPaste(mode: PasteMode): number {
+    const start = performance.now();
+    if (!measured?.storyView?.switchPaste?.(mode)) throw new Error("not switched");
+    document.body.getBoundingClientRect();
+    return performance.now() - start;
+  },
+  /** The search for a command (52.1) opened, and `query` typed at once: each with its list laid out. */
+  async search(query: string): Promise<{ open: number; type: number; found: number }> {
+    const box = document.querySelector<HTMLInputElement>(".foli-search-box");
+    if (!box) throw new Error("no search");
+    const start = performance.now();
+    flushSync(() => box.focus());
+    document.body.getBoundingClientRect();
+    const open = performance.now() - start;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    const from = performance.now();
+    set?.call(box, query);
+    flushSync(() => box.dispatchEvent(new Event("input", { bubbles: true })));
+    document.body.getBoundingClientRect();
+    const type = performance.now() - from;
+    const found = document.querySelectorAll(".foli-search-list [role=option]").length;
+    flushSync(() => box.blur());
+    return { open, type, found };
   },
   /** The ribbon's menu that `name` opens: the time of the press, with the menu laid out. */
   async menu(name: string): Promise<number> {

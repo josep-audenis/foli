@@ -1,12 +1,13 @@
 import {
   type Editor,
+  type PasteMode,
   pagesSideBySide,
   selectedNumbers,
   type ViewLayout,
   viewLayout,
 } from "@folijs/core";
 import { EditorView, type EditorViewOptions } from "@folijs/view";
-import { forwardRef, useImperativeHandle, useRef } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import {
   useActiveEditor,
   useEditorOrContext,
@@ -37,6 +38,15 @@ export interface FoliCanvasProps {
    * without it such a picture is a box with its alt text: the address is not fetched.
    */
   webImage?: EditorViewOptions["webImage"] | undefined;
+  /**
+   * How a paste looks (52.4, Word's Set Default Paste): `"source"` as where it was copied,
+   * `"styles"` in this document's styles (the default), `"merge"` as the text around it, `"text"`
+   * its text alone. The user's "Use as default" changes it: an app keeps `onPasteModeChange`'s to
+   * give it here the next time.
+   */
+  pasteMode?: PasteMode | undefined;
+  /** The user chose how pastes look from now on. */
+  onPasteModeChange?: ((mode: PasteMode) => void) | undefined;
   /**
    * The URL to show a picture's image from (`packageImages` for a .docx package's images). A new
    * function draws every picture again: keep it the same between renders (`useMemo`,
@@ -82,6 +92,8 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     className,
     upload = null,
     webImage = null,
+    pasteMode,
+    onPasteModeChange,
     resource = null,
     zoom = 1,
     onZoomChange,
@@ -134,6 +146,15 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
   ).current;
   const webImageOption = webImage ? stableWebImage : null;
   const resourceOption = resource;
+  // What the user chose stays over another layout's view, until the app gives another.
+  const [paste, setPaste] = useState({ given: pasteMode, mode: pasteMode ?? "styles" });
+  if (paste.given !== pasteMode) setPaste({ given: pasteMode, mode: pasteMode ?? paste.mode });
+  const latestPaste = useRef(onPasteModeChange);
+  latestPaste.current = onPasteModeChange;
+  const onPasteMode = useRef((mode: PasteMode) => {
+    setPaste((now) => ({ ...now, mode }));
+    latestPaste.current?.(mode);
+  }).current;
 
   // The options at the moment the view is made: its first render already uses them (no web
   // image fetched before the app's resolver is in place).
@@ -143,6 +164,8 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     upload: uploadOption,
     webImage: webImageOption,
     resource: resourceOption,
+    pasteMode: paste.mode,
+    onPasteMode,
     zoom,
     onZoom: wheel.current,
   };
@@ -175,6 +198,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
       upload: uploadOption,
       webImage: webImageOption,
       resource: resourceOption,
+      pasteMode: paste.mode,
       zoom,
       onZoom: wheel.current,
     });
@@ -186,6 +210,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     uploadOption,
     webImageOption,
     resourceOption,
+    paste.mode,
     zoom,
     wheel.current,
   ]);
