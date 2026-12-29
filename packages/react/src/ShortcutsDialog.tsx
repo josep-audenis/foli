@@ -11,6 +11,8 @@ interface Shortcut {
   readonly keys: string;
   /** A key `wordKeymap()` gives another meaning: not listed with Word's keys. */
   readonly notWord?: boolean;
+  /** Apple's keyboards type a letter with it: not theirs. */
+  readonly notApple?: boolean;
 }
 
 /** Shortcuts under a heading; `word`: only with `wordKeymap()` in the editor's plugins. */
@@ -48,6 +50,7 @@ export const SHORTCUTS: readonly Section[] = [
     items: [
       { label: "Undo", keys: "Ctrl+Z" },
       { label: "Redo", keys: "Ctrl+Y | Ctrl+Shift+Z" },
+      { label: "Repeat", keys: "Ctrl+Y" },
       { label: "Select all", keys: "Ctrl+A" },
       { label: "Line break", keys: "Shift+Enter" },
       { label: "Page break", keys: "Ctrl+Enter" },
@@ -60,6 +63,7 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Trademark symbol", keys: "Ctrl+Alt+T" },
       { label: "Ellipsis", keys: "Ctrl+Alt+." },
       { label: "Paste as plain text", keys: "Ctrl+Shift+V" },
+      { label: "Paste or AutoFormat options", keys: "Alt+Shift+F10" },
     ],
   },
   {
@@ -98,6 +102,7 @@ export const SHORTCUTS: readonly Section[] = [
   {
     name: "Ribbon and help",
     items: [
+      { label: "Search for a command", keys: "Alt+Q", notApple: true },
       { label: "Show KeyTips", keys: "Alt" },
       { label: "Collapse or pin the ribbon", keys: "Ctrl+F1" },
       { label: "Keyboard shortcuts", keys: "Ctrl+/ | Ctrl+Num /" },
@@ -116,6 +121,8 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Paste formatting", keys: "Ctrl+Shift+V" },
       { label: "Show formatting marks", keys: "Ctrl+Shift+8" },
       { label: "Font dialog", keys: "Ctrl+D" },
+      { label: "Repeat", keys: "F4" },
+      { label: "Paste Special", keys: "Ctrl+Alt+V" },
     ],
   },
 ];
@@ -159,6 +166,9 @@ const hasWordKeys = (editor: Editor) =>
       plugin.spec.keymap?.F1 !== undefined && plugin.spec.keymap["Mod-Shift-l"] !== undefined,
   );
 
+const listed = (item: Shortcut, word: boolean) =>
+  !(word && item.notWord) && !(IS_APPLE && item.notApple);
+
 type T = ReturnType<typeof useT>;
 
 /** `keys` (one of a shortcut's alternatives) with its keys' names in the locale's words. @internal */
@@ -186,7 +196,7 @@ export function shortcutsOf(editor: Editor, t: T): ReadonlyMap<string, string> {
   const word = hasWordKeys(editor);
   return new Map(
     SHORTCUTS.filter((section) => !section.word || word)
-      .flatMap((section) => section.items.filter((item) => !(word && item.notWord)))
+      .flatMap((section) => section.items.filter((item) => listed(item, word)))
       .map((item) => [
         t(item.label as ToolbarMessage),
         keyText(t, item.keys.split(" | ")[0] as string),
@@ -211,7 +221,7 @@ export function ShortcutsDialog({ editor, onClose }: { editor: Editor; onClose: 
     .map((section) => ({
       name: t(section.name as ToolbarMessage),
       items: section.items
-        .filter((item) => !(word && item.notWord))
+        .filter((item) => listed(item, word))
         .map((item) => ({
           label: t(item.label as ToolbarMessage),
           keys: item.keys.split(" | ").map((keys) => keyText(t, keys)),

@@ -309,12 +309,16 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * (about 7.5 kB; every editor carries most of them, for the numbers selected by a press); in React
  * the three menus and five dialogs (about 8 kB), in agent the lists of `format_paragraph`; 52 more
  * strings in each language.
+ * View, React and FoliEditor raised in 52.6 (213.8, 402.0 and 393.2 kB; 217.0, 409.0 and 400.0
+ * allowed): faster to use. The names of changes, the undo list, Repeat and a paste's four looks in
+ * core and the view (about 4 kB); in React the search for a command, the button beside a change,
+ * Paste Special and the names of what each dialog did (about 7 kB); 49 more strings.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 169_984 },
-  { name: "@folijs/view", entry: dist("view"), budget: 219_136 },
-  { name: "@folijs/react", entry: dist("react"), budget: 407_552 },
-  { name: "FoliEditor only", entry: appEntry, budget: 399_360 },
+  { name: "@folijs/view", entry: dist("view"), budget: 222_208 },
+  { name: "@folijs/react", entry: dist("react"), budget: 418_816 },
+  { name: "FoliEditor only", entry: appEntry, budget: 409_600 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 112_640 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
   { name: "@folijs/agent", entry: dist("agent"), budget: 196_608 },

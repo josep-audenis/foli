@@ -1155,6 +1155,8 @@ must have loaded, and the container must not be scaled (`transform`, `zoom`).
   `data-foli-clipboard` attribute of a wrapping `div` (set through the DOM, so escaped), because
   some browsers (Firefox) give a paste only `text/html` and `text/plain`; paste reads it right
   after the Foli type, parsing the HTML inert, and validates it the same way.
+- **How a paste looks** (52.4): as copied, by the document's styles (the default), as the text around
+  it, or text only; the last one is switched by undoing it and pasting it again (ADR-0028).
 - **Paste** reads, in order: Foli JSON, then HTML, then plain text (Ctrl/Cmd+Shift+V: plain
   text only). Foli JSON and plain text are fitted to the document by `fitPaste(state, content,
   word)`, HTML (read as schema v2) by `fitPastedV2` (see "Paste on v3" above), both validating
@@ -1760,6 +1762,22 @@ CSS framework.
   Paragraph, Tabs, Borders and Language dialogs on the draft), the gallery's menu.
 - `@folijs/docx`: `w:customStyle`, `w:qFormat` and `w:uiPriority` written for styles Foli made or
   changed. `@folijs/agent`: `styles.ts`, `edit_style`.
+
+### Faster to use (Phase 52, ADR-0028)
+
+- **Names and Repeat** (`packages/core/src/state/change.ts`, `history.ts`, `undolist.ts`): `making`
+  holds the change being made (its name, how it is made again) while a command runs; history keeps
+  both in the event it opens, with an id. `undoSteps` reads them, `undoTo` composes the undos into one
+  transaction, `repeat` runs the last event's command again, or types its text. Dispatches of the
+  editor's commands and of keymaps' set the repeat; `named` and the toolbar set the name.
+- **A paste's looks** (`pastelook.ts`, `EditorView.pasteAs`): `fitPaste` takes a look: the source's is
+  the difference of the two documents' resolvers written as direct formatting, merging strips the
+  look before definitions are asked for. The view keeps the last paste (what the clipboard held, its
+  undo step, its place followed through others' changes) and switches it by undo and paste.
+- **Beside the change** (`FoliChangeOptions`): the paste's or AutoFormat's menu, a `FoliToolbar` of one
+  item placed at `StoryView.caretRect`.
+- **The search** (`FoliCommandSearch`): `commandsOf(editor)` asks the mounted toolbar for its items
+  and menu entries as `ToolbarCommand`s, made when asked; running one is the code of a press.
 
 ### Phase 42: the gaps of 29–40
 

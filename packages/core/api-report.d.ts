@@ -161,7 +161,7 @@ export { DEFAULT_SETTINGS, type DocumentSettings, type FoliDocumentV2, PAGE_SIZE
 export { type ExportLoss, type ExportOptions, type ExportResult, exportHtml, exportMarkdown, exportText, type HtmlExportOptions, } from "./export/index.js";
 export { type AttributeSpec, type AttributeSpecs, type Attrs, ContentMatch, FoliDocumentError, Fragment, Mark, type MarkJSON, type MarkSpec, MarkType, Node, type NodeJSON, NodeRange, type NodeSpec, NodeType, ReplaceError, ResolvedPos, Schema, type SchemaSpec, Slice, type SliceJSON, TextNode, } from "./model/index.js";
 export { ALIGNMENTS, type Alignment, type BlockJSON, type BulletListJSON, type ColorMarkJSON, type DocJSON, type HardBreakJSON, HEADING_LEVELS, type HeadingJSON, type HeadingLevel, type HorizontalRuleJSON, type InlineJSON, isColor, isSafeHref, type LinkMarkJSON, type ListItemJSON, MARK_TYPES, type MarkName, type MarkNameJSON, type OrderedListJSON, type PageBreakJSON, type ParagraphJSON, SAFE_LINK_PROTOCOLS, SIMPLE_MARK_TYPES, type SimpleMarkJSON, type SimpleMarkName, type TextJSON, } from "./schema.js";
-export { AllSelection, type AppliedFormatting, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, arrowAcrossLeaf, autoFitTable, autoFormat, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeList, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, continueNumbering, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentLists, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentOutline, documentProperties, documentSections, documentStyles, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindMatch, type FindOptions, type FoliCommands, type FormattingLevel, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, type ReceivedBroadcast, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, sendableSteps, sequenceName, setAlign, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, sinkListItem, spellingShown, splitBlock, splitCell, splitListItem, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, textDirectionAt, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UpdateFieldsOptions, underlineAt, undo, undoDepth, unicodeMathToOmml, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
+export { AllSelection, type AppliedFormatting, type AutoFormatOptions, type AutoFormatRule, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, arrowAcrossLeaf, autoFitTable, autoFormat, autoFormatRules, autoFormatted, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeList, changeName, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, continueNumbering, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentLists, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentOutline, documentProperties, documentSections, documentStyles, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindMatch, type FindOptions, type FoliCommands, type FormattingLevel, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, named, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, PASTE_MODES, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PasteMode, type PasteOffer, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, type ReceivedBroadcast, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, redoOrRepeat, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, repeat, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, sendableSteps, sequenceName, setAlign, setAutoFormatRule, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, sinkListItem, spellingShown, splitBlock, splitCell, splitListItem, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, textDirectionAt, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UndoStep, type UpdateFieldsOptions, underlineAt, undo, undoAutoFormat, undoDepth, undoSteps, undoTo, unicodeMathToOmml, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
 export { AddMarkStep, canJoin, canSplit, findWrapping, liftTarget, type Mappable, Mapping, type MapResult, NodeMarkupBatchStep, NodeMarkupStep, type NodeTypeWithAttrs, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Step, type StepJSON, StepMap, type StepParser, StepResult, type StoryMaps, Transform, TransformError, } from "./transform/index.js";
 export { type AbstractNumberingJSON, type BorderJSON, type CellPropertiesJSON, type CommentJSON, type ContentOptions, type ControlJSON, createDocument, type DocumentPropertiesJSON, type Extension, type ExtensionNodeSpec, type FoliDocument, type FoliDocumentV3, type FoliDocumentV4, HIGHLIGHT_COLORS, halfPointsToPt, JUSTIFICATIONS, type Justification, type LineNumbersJSON, type MeasureJSON, migrateToV3, migrateToV4, migrateToV5, mmToTwips, type NotePropertiesJSON, type NumberingInstanceJSON, type NumberingLevelJSON, type PageBackgroundJSON, type PageBordersJSON, type ParagraphPropertiesJSON, type ParseOptions, parseContent, parseDocument, ptToTwips, type ResourceJSON, type RowPropertiesJSON, SCHEMA_VERSION, type SectionJSON, type ShadingJSON, type StoryJSON, type StyleJSON, TABLE_CONDITIONS, type TableCondition, type TableConditionJSON, type TablePropertiesJSON, type ThemeJSON, TWIPS_PER_INCH, TWIPS_PER_POINT, twipsToMm, twipsToPt, twipsToPx, type WatermarkJSON, type WordSettingsJSON, } from "./v3/index.js";
 
@@ -170,7 +170,7 @@ export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 export { equationText } from "./state/find.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
-export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, noteKindOf, onBody, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
+export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, making, noteKindOf, onBody, type PasteLook, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
@@ -834,12 +834,27 @@ export interface DocJSON {
 export {};
 
 // state/autoformat.d.ts
-import { Plugin } from "./state.js";
+/**
+ * Word's AutoFormat As You Type (38.5, ADR-0021): an opt-in plugin, beside `wordKeymap()`. Each
+ * rule applies after the character typed (a space, a quote, a closing parenthesis, Enter) as an
+ * undo step of its own, so the next Ctrl+Z puts the typed text back, as in Word. It reads only
+ * what the view marks as typed (`typedText`): IME composition, paste, drops, undo and other
+ * editors' steps never fire it.
+ */
+import { type Command, type EditorState, Plugin } from "./state.js";
 /**
  * Transaction metadata the view sets on what the keyboard typed through `beforeinput` (the text,
  * or "\n" for Enter): what `autoFormat()` reacts to. Composition and paste never carry it.
  */
 export declare const typedText = "typedText";
+/** What AutoFormat does, each to be stopped on its own (52.5). */
+export type AutoFormatRule = "lists" | "borders" | "quotes" | "symbols" | "dashes";
+export interface AutoFormatOptions {
+    /** The rules that are off, as the app kept them from `onChange`. */
+    off?: readonly AutoFormatRule[] | undefined;
+    /** The user stopped a rule, or turned it on again: the ones that are off now, for the app to keep. */
+    onChange?: ((off: AutoFormatRule[]) => void) | undefined;
+}
 /**
  * Word's AutoFormat As You Type (38.5): "1. " "a) " and the like start a numbered list, "* " and
  * "- " a bulleted one, "---" (and `___` `===` `***` `~~~` `###`) then Enter a border under the
@@ -847,8 +862,64 @@ export declare const typedText = "typedText";
  * words a dash. Each is its own undo step after the typed character. Opt-in, as `wordKeymap()`.
  * It runs before the built-in plugins: what they append to the typing (a content control's
  * placeholder going) joins AutoFormat's undo step, not the typing's.
+ *
+ * The last one can be taken back on its own (`autoFormatted`, `undoAutoFormat`), and each rule
+ * turned off (`setAutoFormatRule`), for all the editors made with this plugin (52.5).
  */
-export declare function autoFormat(): Plugin;
+export declare function autoFormat({ off, onChange }?: AutoFormatOptions): Plugin;
+/**
+ * What AutoFormat did last, and where, for Word's AutoCorrect Options button; null once the caret
+ * leaves its paragraph, or what it made is changed or undone.
+ */
+export declare function autoFormatted(state: EditorState): {
+    rule: AutoFormatRule;
+    from: number;
+    to: number;
+} | null;
+/**
+ * Puts back what was typed before the last AutoFormat (`autoFormatted`), and leaves what was typed
+ * since: a change of its own, which undo takes back.
+ */
+export declare const undoAutoFormat: Command;
+/** AutoFormat's rules and whether each is on; empty without `autoFormat()`. */
+export declare function autoFormatRules(state: EditorState): {
+    rule: AutoFormatRule;
+    on: boolean;
+}[];
+/** Turns one of AutoFormat's rules on or off ("Stop automatically creating lists"). */
+export declare function setAutoFormatRule(rule: AutoFormatRule, on: boolean): Command;
+
+// state/change.d.ts
+/**
+ * What a change is called and how it is made again (Phase 52, ADR-0028): Word's list of undo steps
+ * and its Repeat. Both stay in this editor: history keeps them beside its steps, and nothing of
+ * them is in the steps others receive.
+ */
+import type { Command } from "./state.js";
+/**
+ * Transaction metadata: the name of the change in the list of undo steps (`undoSteps`), in English;
+ * a UI translates it. Without one the change is named after what its steps do.
+ */
+export declare const changeName = "changeName";
+/** The change a command makes, as history keeps it. */
+export interface Change {
+    name?: string | undefined;
+    /** What makes the change again wherever the selection is (`repeat`). */
+    repeat?: Command | undefined;
+}
+/**
+ * Runs `run` as making `change`: every transaction it dispatches, in the body too when it runs from
+ * a header, is that change. One inside another says more: what it gives replaces the outer's.
+ */
+export declare function making<T>(change: Change, run: () => T): T;
+/**
+ * `command` with the name its undo step gets ("Insert table"), and made again by `repeat` (F4). A
+ * command made for one place in the document (it holds a position or an id) is given with
+ * `repeat: false`: run again it would change that place, not the selection.
+ */
+export declare function named(name: string, command: Command, { repeat }?: {
+    repeat?: boolean;
+}): Command;
 
 // state/charts.d.ts
 /**
@@ -1410,21 +1481,21 @@ import type { Command, Transaction } from "./state.js";
 /**
  * The dialogs a UI opens on request (the React toolbar's built-in ones): Word's formatting
  * dialogs, the keyboard shortcuts' help (39.2), and the keys to cut, copy and paste with when the
- * browser keeps its clipboard from the page (49.3), a new style's (50.4), and those of lists
+ * browser keeps its clipboard from the page (49.3), Paste Special (52.4), a new style's (50.4), and those of lists
  * (Phase 51): Define New Bullet, Define New Number Format, Define New Multilevel List, Adjust
  * List Indents and Set Numbering Value.
  */
-export type DialogName = "font" | "paragraph" | "tabs" | "language" | "shortcuts" | "clipboard" | "style" | "bullet" | "numberFormat" | "multilevelList" | "listIndents" | "numberingValue";
+export type DialogName = "font" | "paragraph" | "tabs" | "language" | "shortcuts" | "clipboard" | "pasteSpecial" | "style" | "bullet" | "numberFormat" | "multilevelList" | "listIndents" | "numberingValue";
 /** Transaction metadata set by `openDialog`: the dialog's name. */
 export declare const dialogRequest = "dialogRequest";
 /**
  * Asks the UI to open Word's Font, Paragraph, Tabs or Language (Set Proofing Language, 38.2)
  * dialog for the selection, or the keyboard shortcuts' help (`"shortcuts"`, 39.2), or
- * the clipboard's keys (`"clipboard"`, 49.3), or for a new style from the selection (`"style"`,
+ * the clipboard's keys (`"clipboard"`, 49.3), or Paste Special (`"pasteSpecial"`, 52.4), or for a new style from the selection (`"style"`,
  * 50.4), or for the selection's list (`"bullet"`, `"numberFormat"`, `"multilevelList"`,
  * `"listIndents"`, `"numberingValue"`), with a transaction that changes nothing and carries
  * `dialogRequest`. A formatting dialog applies in a Word document where the selection has a
- * paragraph, the other two always; without such a UI nothing opens.
+ * paragraph, the other three always; without such a UI nothing opens.
  */
 export declare function openDialog(name: DialogName): Command;
 /**
@@ -1455,6 +1526,7 @@ import { type DialogName } from "./dialogs.js";
 import type { FieldLayout, FieldsReport, UpdateFieldsOptions } from "./fieldupdate.js";
 import type { FindMatch, FindOptions } from "./find.js";
 import type { ObjectPlacement } from "./layout.js";
+import type { PasteMode } from "./pastelook.js";
 import type { StorySide, StoryVariant } from "./sections.js";
 import { type Command, EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
 import { type ReviewView } from "./track.js";
@@ -1587,6 +1659,15 @@ export interface RulerGeometry {
         fitted?: true;
     } | null;
 }
+/** The last paste, while how it looks can still be changed (Word's Paste Options button, 52.4). */
+export interface PasteOffer {
+    /** How it looks now. */
+    mode: PasteMode;
+    /** The ways the clipboard gave it in. */
+    modes: readonly PasteMode[];
+    /** Where it ends, in the open story or the body (`StoryView.caretRect`). */
+    pos: number;
+}
 /** What opens stories on the pages: the view of the editor's document. */
 export interface StoryView {
     readonly open: OpenStory | null;
@@ -1676,11 +1757,28 @@ export interface StoryView {
     print?(): void;
     /**
      * Pastes `data` where the selection is, in the open story or the body, as a paste event would
-     * (49.3: the Clipboard API's, a ribbon's Paste); `plain`: its text only, as Ctrl+Shift+V.
+     * (49.3: the Clipboard API's, a ribbon's Paste); `plain`: its text only, as Ctrl+Shift+V, or
+     * how it is to look (52.4; by default the view's `pasteMode`).
      * Nothing in a read-only document or during a composition. Optional: a view made before Phase
      * 49 has none.
      */
-    paste?(data: DataTransfer, plain?: boolean): void;
+    paste?(data: DataTransfer, plain?: boolean | PasteMode): void;
+    /**
+     * The last paste while it can be switched to another look: until the user changes anything else,
+     * or anyone changes what was pasted. Optional, with the ones below: a view made before Phase
+     * 52 has none.
+     */
+    readonly pasteOffer?: PasteOffer | null;
+    /** How a paste looks when nothing says (the view's `pasteMode`, `"styles"` at first). */
+    readonly pasteMode?: PasteMode;
+    /** Makes `mode` that one, and tells the app (the view's `onPasteMode`). */
+    setPasteMode?(mode: PasteMode): void;
+    /** Gives the last paste (`pasteOffer`) another look, still one undo step. */
+    switchPaste?(mode: PasteMode): boolean;
+    /** Takes the offer away (Escape at its button). */
+    dismissPaste?(): void;
+    /** Where the caret at `pos` of the open story, or the body, is drawn (viewport px), or null. */
+    caretRect?(pos: number): DOMRect | null;
 }
 /** The built-in commands on `editor.commands`. */
 export interface BuiltInCommands {
@@ -1837,7 +1935,7 @@ export interface Editor {
      * Set by the app's navigation UI: what Word's keys for it do. The view asks it first and leaves
      * a key to the browser when it answers false, or when there is none.
      */
-    navigation: ((request: NavigationRequest) => boolean) | null;
+    navigation: ((request: NavigationRequest, query?: string) => boolean) | null;
     /**
      * The extensions it was made with (`EditorOptions.extensions`), the same list on its stories'
      * editors: a view reads its view hooks from them (`ViewExtension` in `@folijs/view`).
@@ -2312,7 +2410,8 @@ export declare const idSlotPlugin: (clientID: string | number) => Plugin<{
 }>;
 
 // state/index.d.ts
-export { autoFormat, typedText } from "./autoformat.js";
+export { type AutoFormatOptions, type AutoFormatRule, autoFormat, autoFormatRules, autoFormatted, setAutoFormatRule, typedText, undoAutoFormat, } from "./autoformat.js";
+export { changeName, making, named } from "./change.js";
 export { type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, chartData, chartDataProblem, setChartData, setChartTitle, } from "./charts.js";
 export { type BroadcastJSON, type CollabOptions, collab, getVersion, type Presence, type PresenceMessage, presence, presenceMessage, type ReceivedBroadcast, receiveBroadcast, receivePresence, receiveTransaction, removePresence, type SendableSteps, sendableSteps, } from "./collab.js";
 export { arrowAcrossLeaf, baseKeymap, type DeleteUnit, deleteBackward, deleteForward, deleteSelection, deleteSelectionKeepingTables, insertColumnBreak, insertHardBreak, insertPageBreak, insertSymbol, insertTab, insertText, isMarkActive, joinBackward, joinForward, selectAll, setBlockType, splitBlock, toggleMark, } from "./commands.js";
@@ -2322,7 +2421,7 @@ export { addRepeatingItem, type ControlInsertOptions, type ControlPropertiesPatc
 export { type CountOptions, countWords, type WordCount } from "./count.js";
 export { COVER_PAGES, type CoverPageDesign, coverPageId, insertBlankPage, insertCoverPage, removeCoverPage, } from "./cover.js";
 export { chainCommands, type DialogName, dialogRequest, openDialog, openStyleDialog, requestedDialog, requestedStyle, } from "./dialogs.js";
-export { type BuiltInCommands, createEditor, type DocumentTarget, type Editor, type EditorDocument, type EditorListener, type EditorOptions, editorCommand, type FoliCommands, type FoundMatches, type NavigationRequest, type OpenStory, type RulerGeometry, type StoryView, sectionSettings, viewKeys, } from "./editor.js";
+export { type BuiltInCommands, createEditor, type DocumentTarget, type Editor, type EditorDocument, type EditorListener, type EditorOptions, editorCommand, type FoliCommands, type FoundMatches, type NavigationRequest, type OpenStory, type PasteOffer, type RulerGeometry, type StoryView, sectionSettings, viewKeys, } from "./editor.js";
 export { insertEquation, isDisplayEquation, selectedEquation, setEquation, } from "./equations.js";
 export { caretStop, type Field, type FieldDisplay, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, sameSpot, toggleFieldCodes, } from "./fields.js";
 export { type CaptionNumbering, type CaptionOptions, type CrossReference, type CrossReferenceTargets, crossReferenceTargets, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, formatDatePicture, formatNumericPicture, type InsertFieldOptions, insertCaption, insertCrossReference, insertDate, insertField, insertPageNumber, insertTableOfContents, insertTableOfFigures, parseFieldInstruction, sequenceName, type TableOfContentsOptions, type TableOfFiguresOptions, type UpdateFieldsOptions, updateFields, } from "./fieldupdate.js";
@@ -2337,6 +2436,7 @@ export { type BookmarkInfo, type BookmarkResult, deleteBookmark, documentOutline
 export { convertNotes, type InsertNoteOptions, insertNote, type NoteKind, type NoteNumber, type NoteNumberOptions, noteAtSelection, noteKindOf, noteNumbers, noteProperties, noteTexts, referencesIn, setNoteProperties, } from "./notes.js";
 export { BULLET_LIBRARY, type ChangeListOptions, changeList, continueNumbering, type DocumentLists, documentLists, type ListAt, type ListLook, listAt, listValueAt, MULTILEVEL_LIBRARY, NUMBER_LIBRARY, removeList, restartNumbering, type SelectedNumbers, selectedNumbers, selectNumbers, setListLook, setMultilevelList, } from "./numbering.js";
 export { changeOutlineLevel, demoteToBodyText, type MoveRefused, moveBlocks, moveBlocksPlan, moveOutlineItem, type OutlineItem, outlineItems, outlineLevelAt, } from "./outline.js";
+export { PASTE_MODES, type PasteMode } from "./pastelook.js";
 export { insertPicture, type NewPicture, type PictureCrop, selectedPicture, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, } from "./pictures.js";
 export { documentProperties, setDocumentProperties } from "./properties.js";
 export { acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, type Change, type ChangeFilter, type ChangeKind, nextChange, nextChangeWrapping, previousChange, previousChangeWrapping, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, revealSelection, trackedChanges, } from "./review.js";
@@ -2350,10 +2450,11 @@ export { CellSelection, cellsAsTable, extendCellSelection, goToCell, goToCellVer
 export { tableStyleGallery } from "./tablestyles.js";
 export { type InsertTextBoxOptions, insertTextBox, selectedTextBox, } from "./textboxes.js";
 export { type ReviewView, setReviewView, setTrackChanges, type TrackState, trackState, trackTransaction, untracked, } from "./track.js";
+export { redoOrRepeat, repeat, type UndoStep, undoSteps, undoTo } from "./undolist.js";
 export { LinearFormError, unicodeMathToOmml } from "./unicodemath.js";
 export { focusModeOn, pagesSideBySide, setFocusMode, setPagesSideBySide, setViewLayout, type ViewLayout, viewLayout, } from "./views.js";
 export { CommentStep, documentJSON, EnvelopeStep, StoryEditStep, StoryStep, setComments, type WordContext, type WordEnvelope, withEnvelope, wordContext, } from "./word.js";
-export { copiedDefinitions, editsStory, type FittedPaste, fitPaste, fitPastedV2, onBody, type WordDefinitions, } from "./wordclip.js";
+export { copiedDefinitions, editsStory, type FittedPaste, fitPaste, fitPastedV2, onBody, type PasteLook, type WordDefinitions, } from "./wordclip.js";
 export { alignmentGuidesShown, autoHyphenation, type BorderPreset, canOutdent, changeCase, changeIndent, clearFormatting, commentsPaneShown, copyFormat, defaultTabStop, fontFamilyAt, fontSizeAt, formatPainterState, formattingMarksShown, formattingPaneShown, HIGHLIGHT_HEX, type LineRule, type ListKind, languageAt, languageScript, lineSpacingAt, mirrorMargins, nextFontSize, noProofAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, pasteFormat, type RunEffects, rulerShown, runFormatAt, runPositionAt, setAutoHyphenation, setCharacterSpacing, setDefaultTabStop, setFontFamily, setFontSize, setIndent, setLanguage, setLineSpacing, setListLevel, setMirrorMargins, setNoProof, setOutlineLevel, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setRulerShown, setRunEffects, setRunPosition, setSpellingShown, setTabStops, setUnderline, setVerticalAlign, spellingShown, stepFontSize, stopFormatPainter, stylesPaneShown, type TabStop, type TextCase, toggleAlignmentGuides, toggleCommentsPane, toggleFormattingMarks, toggleFormattingPane, toggleRuler, toggleStylesPane, toggleVerticalAlign, UNDERLINE_STYLES, underlineAt, type VerticalAlign, verticalAlignAt, } from "./wordformat.js";
 export { wordKeymap } from "./wordkeys.js";
 
@@ -2985,6 +3086,15 @@ export declare function moveBlocksPlan(state: EditorState, from: number, to: num
 } | {
     recorded: "move" | "deletion" | "none";
 };
+
+// state/pastelook.d.ts
+/**
+ * How a paste looks: as where it was copied (`"source"`), its styles as this document has them
+ * (`"styles"`, Word's Use Destination Styles), as the text around it with its bold, italic and
+ * underlined words (`"merge"`), or its text alone (`"text"`).
+ */
+export type PasteMode = "source" | "styles" | "merge" | "text";
+export declare const PASTE_MODES: readonly PasteMode[];
 
 // state/pictures.d.ts
 /**
@@ -4232,6 +4342,35 @@ export declare function setReviewView(view: ReviewView): Command;
  */
 export declare function trackTransaction(state: EditorState, tr: Transaction): Transaction | null;
 
+// state/undolist.d.ts
+import type { Command, EditorState } from "./state.js";
+/** One undo step, as a list of them shows it (Word's arrow at Undo). */
+export interface UndoStep {
+    /** What `undoTo` takes: this step's while the document is open, whatever others change. */
+    readonly id: number;
+    /** "Typing", "Bold", "Insert table"…: in English, `changeName`'s or by what the step did. */
+    readonly name: string;
+}
+/**
+ * The steps `undo` would take back one after another, the last one first: this editor's own, never
+ * what others changed. From a story's state too: the document has one history.
+ */
+export declare function undoSteps(state: EditorState): UndoStep[];
+/**
+ * Undoes back to the step `id` (one of `undoSteps`) and that one too, as one change of the document;
+ * redo gives them back one by one. False when the step is not there any more (undone meanwhile).
+ */
+export declare function undoTo(id: number): Command;
+/**
+ * Word's Repeat: the last undo step made again on the selection, as a step of its own. A command
+ * runs again as its button or key would, and does nothing where that would do nothing; typing is
+ * typed again. False with nothing to repeat: no step, or one that is of its place alone (a paste, a
+ * picture sized, a comment answered).
+ */
+export declare const repeat: Command;
+/** Word's Ctrl+Y and F4: redo, and with nothing to redo, `repeat`. */
+export declare const redoOrRepeat: Command;
+
 // state/unicodemath.d.ts
 /**
  * An equation's linear form (35.5): Word's UnicodeMath (its "linear format", what Word's equation
@@ -4456,8 +4595,9 @@ export declare function wordContext(state: EditorState): WordContext | null;
  * shortcut: ids inside opaque content (a table's bookmarks and paragraph ids) and tracked-change
  * ids are pasted as they are; Word tolerates repeats of both. Map them when a file shows otherwise.
  */
-import type { Node, NodeJSON } from "../model/index.js";
+import type { MarkJSON, Node, NodeJSON } from "../model/index.js";
 import { type AbstractNumberingJSON, type CommentJSON, type NumberingInstanceJSON, type ResourceJSON, type StoryJSON, type StyleJSON } from "../v3/document.js";
+import { type PasteMode } from "./pastelook.js";
 import type { Command, EditorState } from "./state.js";
 import { type Story, type WordContext, type WordEnvelope } from "./word.js";
 /** What a v3 copy carries beside its content: the definitions the content references. */
@@ -4469,6 +4609,9 @@ export interface WordDefinitions {
         abstracts: AbstractNumberingJSON[];
         instances: NumberingInstanceJSON[];
     };
+    /** What the styles stand on (52.4): with them, a paste can look as the source did. */
+    defaults?: WordEnvelope["defaults"];
+    theme?: WordEnvelope["theme"];
     comments: CommentJSON[];
     /** The notes and text boxes the content refers to, by story id. */
     notes?: Record<string, StoryJSON>;
@@ -4500,6 +4643,13 @@ export interface FittedPaste {
     /** The key each of the copy's resources has in the envelope. */
     resourceKeys?: ReadonlyMap<string, string>;
 }
+/** How it is to look (`PasteMode`; `"styles"` by default), and what typing there would get. */
+export interface PasteLook {
+    mode?: PasteMode | undefined;
+    marks?: readonly MarkJSON[] | undefined;
+    /** Whether its first paragraph's text joins the paragraph at the selection, which stays as it is. */
+    joins?: boolean | undefined;
+}
 /**
  * The definitions `content` (copied from the document of `context`) references: its paragraphs'
  * and runs' styles (the paragraph mark's and a tracked change's too) with the styles they are
@@ -4521,14 +4671,14 @@ export declare function fitPastedV2(state: EditorState, content: Node | NodeJSON
     resources?: Record<string, ResourceJSON>;
     /** The ones that get a key of their own though the document has the same image. */
     apart?: ReadonlySet<string>;
-}): FittedPaste;
+}, look?: PasteLook): FittedPaste;
 /**
  * Fits pasted v3 `content` (untrusted) to the document in `state`: `definitions` are the ones
  * the copy carried (`copiedDefinitions`, untrusted), or none for content of this document (plain
  * text, older copies). Returns the content to insert and the envelope with what it added (the
  * same object when nothing was added). Throws FoliDocumentError on invalid input.
  */
-export declare function fitPaste(state: EditorState, content: unknown, definitions?: unknown): FittedPaste;
+export declare function fitPaste(state: EditorState, content: unknown, definitions?: unknown, look?: PasteLook): FittedPaste;
 
 // state/wordformat.d.ts
 /**
@@ -4961,7 +5111,7 @@ import { Plugin } from "./state.js";
  * find's previous result), Ctrl+Shift+L is the bulleted list, Ctrl+Shift+C copies formatting and
  * Ctrl+Shift+V pastes it while some is copied (else the key goes on to the plain-text paste),
  * Ctrl+Shift+8 shows or hides formatting marks, Ctrl+D asks for the Font dialog (`openDialog`),
- * F1 for the keyboard shortcuts' help.
+ * F1 for the keyboard shortcuts' help, F4 repeats the last change (`redoOrRepeat`).
  */
 export declare function wordKeymap(): Plugin;
 

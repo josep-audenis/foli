@@ -8,7 +8,7 @@ import {
   undoAutoFormat,
 } from "@folijs/core";
 import { useEffect, useRef, useState } from "react";
-import { useActiveEditor, useEditorState } from "./editor.js";
+import { useActiveEditor, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
 import { type Action, FoliToolbar, QuickAccessContext, type ToolbarMenu } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
 import type { ToolbarMessage, ToolbarMessages } from "./messages.js";
@@ -96,7 +96,8 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
       doc.defaultView?.removeEventListener("resize", later);
     };
   }, [body, editor, pos]);
-  useEffect(() => {
+  // With the button on the screen, not a moment after it.
+  useIsomorphicLayoutEffect(() => {
     if (!at) return;
     const doc = box.current?.ownerDocument ?? document;
     // Word's key for it, from the document (not one another editor on the page has).

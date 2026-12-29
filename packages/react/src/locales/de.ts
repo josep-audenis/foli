@@ -1474,6 +1474,8 @@ export const de: CompleteLocale = {
     "Undo back to": "Rückgängig machen bis",
     "Use as default": "Als Standard verwenden",
     "Use destination styles": "Zielformatvorlagen verwenden",
+    Repeat: "Wiederholen",
+    "Paste or AutoFormat options": "Einfüge- oder AutoFormat-Optionen",
   },
 };
 

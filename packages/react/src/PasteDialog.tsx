@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { readClipboard } from "./clipboard.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 
-/** Word's names for the ways to paste (52.4), in Paste's menu, its options button and Paste Special. */
+/** Word's names for the ways to paste (52.4), in Paste's menu, its options button and Paste Special. @internal */
 export const PASTE_LABELS: Readonly<Record<PasteMode, ToolbarMessage>> = {
   source: "Keep source formatting",
   styles: "Use destination styles",

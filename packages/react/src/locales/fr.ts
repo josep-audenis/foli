@@ -1480,6 +1480,8 @@ export const fr: CompleteLocale = {
     "Undo back to": "Annuler jusqu'à",
     "Use as default": "Utiliser par défaut",
     "Use destination styles": "Utiliser les styles de destination",
+    Repeat: "Répéter",
+    "Paste or AutoFormat options": "Options de collage ou de mise en forme automatique",
   },
 };
 

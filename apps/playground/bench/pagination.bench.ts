@@ -98,6 +98,49 @@ test("61-page document in the whole editor", async ({ page, browserName }) => {
   expect(count.ms).toBeLessThan(1);
 });
 
+// 52.6: the undo list, a paste given another look and the search for a command, on the same document:
+// none reads it.
+test("undo list, paste options and search in the whole editor", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await routeTestFont(page);
+  await page.goto("/bench.html");
+  await loadTestFont(page);
+  const json = wordyDocument(67_500);
+  const mount = await page.evaluate((doc) => window.foliBench.mount(doc, 0, "titled"), json);
+  await page
+    .locator('[role="textbox"] p')
+    .first()
+    .click({ position: { x: 2, y: 4 } });
+  await page.evaluate(() => window.foliBench.steps(100));
+  const undo: number[] = [];
+  const opened: number[] = [];
+  const typed: number[] = [];
+  const switched: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    undo.push(await page.evaluate(() => window.foliBench.menu("Undo back to")));
+    const search = await page.evaluate(() => window.foliBench.search("table"));
+    expect(search.found).toBeGreaterThan(5);
+    opened.push(search.open);
+    typed.push(search.type);
+  }
+  if (browserName !== "firefox") {
+    await page.evaluate(() => window.foliBench.paste());
+    for (const mode of ["text", "source", "merge", "styles", "text", "source"] as const)
+      switched.push(await page.evaluate((to) => window.foliBench.switchPaste(to), mode));
+  }
+  const result = {
+    bench: "faster",
+    browser: browserName,
+    pages: mount.pages,
+    undoListP50: round(median(undo)),
+    searchOpenP50: round(median(opened)),
+    searchTypeP50: round(median(typed)),
+    ...(switched.length ? { switchPasteP50: round(median(switched)) } : {}),
+  };
+  console.log(`BENCH ${JSON.stringify(result)}`);
+  test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
+});
+
 // 50.7: a style changed draws and measures again only the blocks that use it, Heading 2 one in
 // fourteen of them; changed back, so its heights and pages are the same ones at every other.
 test("a style changed in a 100-section document", async ({ page, browserName }) => {

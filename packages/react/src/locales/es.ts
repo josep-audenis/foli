@@ -1481,6 +1481,8 @@ export const es: CompleteLocale = {
     "Undo back to": "Deshacer hasta",
     "Use as default": "Usar como predeterminado",
     "Use destination styles": "Usar estilos de destino",
+    Repeat: "Repetir",
+    "Paste or AutoFormat options": "Opciones de pegado o de autoformato",
   },
 };
 

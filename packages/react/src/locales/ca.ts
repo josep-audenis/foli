@@ -1479,6 +1479,8 @@ export const ca: CompleteLocale = {
     "Undo back to": "Desfés fins a",
     "Use as default": "Utilitza per defecte",
     "Use destination styles": "Utilitza els estils de destinació",
+    Repeat: "Repeteix",
+    "Paste or AutoFormat options": "Opcions d'enganxament o de format automàtic",
   },
 };
 

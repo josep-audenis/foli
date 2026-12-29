@@ -11,7 +11,7 @@ import type { Command } from "./state.js";
  */
 export const changeName = "changeName";
 
-/** @internal */
+/** The change a command makes, as history keeps it. */
 export interface Change {
   name?: string | undefined;
   /** What makes the change again wherever the selection is (`repeat`). */
@@ -26,7 +26,6 @@ export const runningChange = (): Change => running;
 /**
  * Runs `run` as making `change`: every transaction it dispatches, in the body too when it runs from
  * a header, is that change. One inside another says more: what it gives replaces the outer's.
- * @internal
  */
 export function making<T>(change: Change, run: () => T): T {
   const outer = running;

@@ -63,7 +63,7 @@ place that says what is in progress; check it before starting work.
 | 49 Word's places              | ✅ Done                  | —                 | 49.1–49.10 merged (#475); open for a person: screen readers, Firefox's and Safari's clipboard prompts; not released yet                                                                                              |
 | 50 Styles made and changed    | ✅ Done                  | —                 | 50.1–50.8 merged (#478); open for a person: visible Word's gallery and menus, screen readers; not released yet                                                                                                       |
 | 51 Lists as Word's            | ✅ Done                  | —                 | 51.1–51.6 merged (#479); open for a person: visible Word's menus, screen readers; not released yet                                                                                                                   |
-| 52 Search, undo list, paste   | In progress              | `phase-52/faster` | Started 2026-12-29                                                                                                                                                                                                   |
+| 52 Search, undo list, paste   | In review                | `phase-52/faster` | 52.1–52.6 built; open for a person: screen readers, real browsers' clipboards, a visible Word; not released yet                                                                                                      |
 | 53 Tables: the rest           | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 54 Find and select            | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 55 Themes and style sets      | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -6962,24 +6962,49 @@ Checked on 2026-12-28:
 
 ## Phase 52 — Faster to use: search, undo list, paste · M → next minor
 
+**Starts from:** undo, redo and a history whose steps have no names; a paste with one look; AutoFormat
+that only Ctrl+Z takes back; a title bar without a search.
+
+**The plan, before building:** (1) core: a name and a way to repeat for each undo step, kept in the
+editor that made it, the list and "undo back to", with two people from the start; (2) core and view:
+how a paste looks, switched by undoing it and pasting it again, and when that is no longer offered;
+(3) names for what every button, menu, dialog, key and drag does; (4) the undo list, the paste's looks
+and AutoFormat's button in the toolbar and beside the change; (5) the search, over the toolbar's own
+items; (6) two people, three engines from the keyboard, numbers on a large document, docs.
+
 ### Tasks
 
-- [ ] 52.1 Search for a command (Alt+Q, in the title bar): every toolbar item and menu choice by its
+- [x] 52.1 Search for a command (Alt+Q, in the title bar): every toolbar item and menu choice by its
   name in the language shown, an app's own included, where it is, its key; the last used first;
   "find in the document" as the last answer. Disabled ones say so.
-- [ ] 52.2 The list of undo steps, each with its name ("Typing", "Bold", "Insert table"), to undo
+- [x] 52.2 The list of undo steps, each with its name ("Typing", "Bold", "Insert table"), to undo
   back to one: a name on transactions, given by commands, or by the toolbar item that ran.
-- [ ] 52.3 Repeat (F4, Ctrl+Y with nothing to redo): the last change on the new selection.
-- [ ] 52.4 Paste options: a button after a paste and Paste's menu: keep the source's formatting,
+- [x] 52.3 Repeat (F4, Ctrl+Y with nothing to redo): the last change on the new selection.
+- [x] 52.4 Paste options: a button after a paste and Paste's menu: keep the source's formatting,
   merge it, text only, switched in place as one undo step; Paste Special; the default kept by the
   app.
-- [ ] 52.5 AutoCorrect's button: undo this change, stop doing it (left from 38.5).
-- [ ] 52.6 Docs, close.
+- [x] 52.5 AutoCorrect's button: undo this change, stop doing it (left from 38.5).
+- [x] 52.6 Docs, close.
+
+Decisions: [ADR-0028](decisions/ADR-0028-names-repeat-and-paste-looks.md).
+
+**Left out, each in limitations.md:** a Repeat button in the toolbar (its keys only), the File tab's
+pages in the search, a picture or an object as a look of its own in the paste's button, AutoCorrect's
+own list of words and its dialog.
+
+**Open, for a person:** the search, the undo list and the button beside a change with NVDA, JAWS and
+VoiceOver; Firefox's and Safari's own question when Paste Special reads the clipboard; copies from
+Word, a mail program and a browser pasted each way by hand; what only a visible Word shows (ADR-0028,
+its last bullet).
 
 ### Acceptance
 
 - "landscape" typed after Alt+Q, then Enter, turns the page; a paste is switched to text only
   without undoing it.
+
+Checked on 2026-12-29, in three engines, from the keyboard (`faster.spec.ts`): "Alt+Q, landscape,
+Enter turns the page", and "a paste is switched to text only without undoing it". Numbers on a large
+document: [benchmarks](benchmarks.md#search-undo-list-paste-526).
 
 ## Phase 53 — Tables: the rest of Table Layout · L → next minor
 

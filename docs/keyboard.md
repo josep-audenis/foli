@@ -93,7 +93,7 @@ command that applies wins.
 | Left, Right                | the same                 | `ArrowLeft`, `ArrowRight`    | `arrowAcrossLeaf(±1, "char")`: over a picture or an opaque leaf                                                  |
 | Up, Down                   | the same                 | `ArrowUp`, `ArrowDown`       | `arrowAcrossLeaf(±1, "none")`                                                                                    |
 | Ctrl+Z                     | Cmd+Z                    | `Mod-z`                      | `undo`                                                                                                           |
-| Ctrl+Y, Ctrl+Shift+Z       | Cmd+Y, Cmd+Shift+Z       | `Mod-y`, `Mod-Shift-z`       | `redo`                                                                                                           |
+| Ctrl+Y, Ctrl+Shift+Z       | Cmd+Y, Cmd+Shift+Z       | `Mod-y`, `Mod-Shift-z`       | `redo`; Ctrl+Y with nothing to redo: `repeat`, the last change made again on the selection (`redoOrRepeat`, 52.3) |
 
 Word and line deletion (Ctrl+Backspace, Option+Backspace, Cmd+Backspace…) differ per platform and
 are not keymap keys: the view takes them from the browser's `beforeinput` (`deleteWordBackward`
@@ -114,6 +114,8 @@ core keymaps.
 | Ctrl+Shift+V      | Cmd+Shift+V | `Mod-Shift-v` | `pasteFormat` while formatting is copied; else passes on (the plain-text paste)               |
 | Ctrl+Shift+8      | Cmd+Shift+8 | `Mod-Shift-8` | `toggleFormattingMarks` (Ctrl+*, Show/Hide ¶; instead of the bulleted list)                   |
 | Ctrl+D            | Cmd+D       | `Mod-d`       | `openDialog("font")`: the toolbar's Font dialog (instead of the browser's bookmark)           |
+| F4                | Fn+F4       | `F4`          | `redoOrRepeat`: redo, else the last change again, on the selection (Word's Repeat, 52.3)      |
+| Ctrl+Alt+V        | Cmd+Option+V | `Mod-Alt-v`  | `openDialog("pasteSpecial")`: the toolbar's Paste Special (52.4)                              |
 | F1                | Fn+F1       | `F1`          | `openDialog("shortcuts")`: the keyboard shortcuts' help (instead of the browser's help, 39.2) |
 
 ### AutoFormat As You Type (`autoFormat()`, opt-in)
@@ -165,6 +167,14 @@ the browser cannot: Up and Down beside a rule or across a table cell's edge (`Ar
 `ArrowDown`: selects the rule, or the cell above or below with `goToCellVertically`), and
 Shift+arrows in a table (`Shift-ArrowUp`, `Shift-ArrowDown`, `Shift-ArrowLeft`, `Shift-ArrowRight`: grows a cell selection, `extendCellSelection`). A
 keymap binding those names runs first, so they are overridable too.
+
+`FoliTitleBar`'s search (52.1) hears Alt+Q on its page, from anywhere but a dialog over it: the focus
+goes to the box; Up and Down choose, Enter does it, Escape goes back to the document. On macOS
+Option+Q types a letter, so there it has no key.
+
+`FoliChangeOptions` (52.4, 52.5) hears Alt+Shift+F10 in the document while its button is there: it
+opens Paste options or AutoFormat options; Escape at the button puts it away. With no button the key
+is the browser's.
 
 `FoliToolbar` with tabs (a ribbon) also hears Ctrl+F1 (Ctrl on every platform; macOS may keep
 it for its own keyboard access, so the collapse button is the way there) anywhere on the page: it collapses the ribbon to its tabs, or pins it again (the

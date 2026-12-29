@@ -31,7 +31,8 @@ exactly its own version (since 1.0.0). Stylesheet: `@folijs/react/styles.css`
 `ToolbarCustomProps`, `ToolbarItemName`, `toolbarItems`,
 `defaultToolbarItems`, `ToolbarGroup`, `ToolbarGroups`, `ToolbarTab`, `defaultToolbarTabs`,
 `wordRibbonTabs`, `developerTab`, `ToolbarSplitMenu`, `ToolbarCompare`, `FoliTitleBar`,
-`FoliTitleBarProps`, `defaultQuickAccessItems`, `selectionInTable`,
+`FoliTitleBarProps`, `FoliChangeOptions`, `FoliChangeOptionsProps`, `FoliCommandSearch`,
+`FoliCommandSearchProps`, `defaultQuickAccessItems`, `selectionInTable`,
 `toolbarMessages`, `ToolbarMessage`, `ToolbarMessages`), the languages (39.1: `FoliLocale`,
 `CompleteLocale`, `FoliLocaleProvider`, `foliMessages`, `FoliMessage`, each component's message
 list and type, and the shipped `@folijs/react/locales/<lang>`), the
@@ -65,6 +66,9 @@ migrated (`parseDocument`), and what it reports is v5.
 | `miniToolbar`     | `boolean \| { items?, messages? }`                                                                       | `false`       | Word's mini toolbar above a selection made with the pointer (1.11, `FoliMiniToolbar`).                                                                                                                                            |
 | `locale`          | `FoliLocale`                                                                                             | English       | The language of every component it shows and of its `children` ([Languages](#languages)); a new one changes them all at once. A component's own `messages` win over it.                                                           |
 | `layoutOptions`   | `boolean`                                                                                                | `true`        | Word's Layout Options button beside a selected picture or text box (33.4, `FoliLayoutOptions`): its wrapping, moving with text or fixed.                                                                                          |
+| `changeOptions`   | `boolean`                                                                                                | `true`        | Word's button beside what was just changed (52.4, 52.5, `FoliChangeOptions`): Paste options, AutoFormat options. Not in the Outline view.                                                                                         |
+| `pasteMode`       | `PasteMode`                                                                                              | `"styles"`    | How a paste looks when nothing says: `"source"`, `"styles"`, `"merge"` or `"text"` (52.4). The one the app kept.                                                                                                                  |
+| `onPasteModeChange` | `(mode: PasteMode) => void`                                                                            | —             | The user made another one the default ("Use as default"): the app keeps it for next time.                                                                                                                                         |
 | `onlyOwnComments` | `boolean`                                                                                                | `commentOnly` | The comments pane edits and deletes only `author`'s comments (`FoliComments`).                                                                                                                                                    |
 | `readOnly`        | `boolean`                                                                                                | `false`       | Read, select, copy; no editing. Disables the toolbar.                                                                                                                                                                             |
 | `commentOnly`     | `boolean`                                                                                                | `false`       | Select, copy, find and comment; no other change. Read-only canvas, a toolbar of comment and review items, core's `commentOnly()` plugin. 1.10.                                                                                    |
@@ -96,7 +100,7 @@ a document of any version too).
 
 The pages alone, for your own layout. Props: `editor` (default: the nearest
 `FoliEditorProvider`'s), `readOnly`, `placeholder`, `label`, `className`, `upload`, `webImage`,
-`resource`, `zoom`, `onZoomChange`, as above (`upload`, `webImage` and `resource` are the view's options, in place from its first render; give
+`resource`, `zoom`, `onZoomChange`, `pasteMode`, `onPasteModeChange`, as above (`upload`, `webImage` and `resource` are the view's options, in place from its first render; give
 `resource` a stable function: a new one draws every picture again), `layout` (Word's view,
 37.4: `"print"` the pages, `"web"` Web Layout, `"read"` Read Mode; default the editor's
 `viewLayout`, which `setViewLayout` and the View tab set; another layout makes another view on
@@ -106,6 +110,25 @@ the canvas gets the class `foli-canvas-web` or `foli-canvas-read`).
 document, shows the editor's selection and scrolls it into view; `fitZoom("width" | "page")` is
 the zoom that fits a page's width, or the whole page, in the part of the screen the canvas has).
 `FoliEditorHandle` has both.
+
+### `<FoliChangeOptions>`
+
+Word's button beside what was just changed (Phase 52, `.foli-change-options`), as `FoliEditor` shows
+it: Paste options after a paste (its looks, the one it has checked, and Use as default), AutoFormat
+options after an automatic change (Undo automatic formatting, and stop doing it). Alt+Shift+F10 opens
+it from the document, Escape puts it away, and it goes with the user's next change. Props: `editor`,
+`messages` (the toolbar's), `disabled` (a read-only or comment-only document). For a page of its own
+around `FoliCanvas` or an `EditorView`: render it once, anywhere on the page.
+
+### `<FoliCommandSearch>`
+
+Word's search for a command (52.1), a combobox (`.foli-search`), which `FoliTitleBar` has. Type, and it
+lists what the toolbar on the page can do: its items and their menus' entries, the app's own too, by
+the names shown, each with its tab, group and key; "Not available now" for what is off. With nothing
+typed, the last ones used. Enter does it, as a press of the button would; the last answer looks for
+the words in the document (`editor.navigation`). Alt+Q goes to it (not on macOS). It asks the toolbar
+only when it opens. Props: `editor` (else the provider's), `messages` (the toolbar's),
+`onClickCommand` (gives the document the focus back; default: the view's).
 
 ### `<FoliMiniToolbar>`
 
@@ -185,7 +208,7 @@ Saving… (`.foli-title-saved`, `role="status"`, from `editor.dirty`), with an `
 app's `start` and `end`. Props: `editor` (else the provider's), `name`, `onSave` (as
 `onSaveRequest`: unless it answers `false` or rejects, what it was asked to save counts as saved),
 `quickAccess` (item keys, the app's to keep), `defaultQuickAccess` (default `save`, `undo`, `redo`),
-`onQuickAccessChange(keys)`, `quickAccessItems` (what the menu offers besides Save, default
+`onQuickAccessChange(keys)`, `search` (52.1: the search for a command, default true), `quickAccessItems` (what the menu offers besides Save, default
 `defaultQuickAccessItems`; drawn with `toolbarIcons` when they have no `icon`), `start`, `end`,
 `disabled`, `commentOnly`, `comments`, `onlyOwnComments`, `compare`, `upload` (as the toolbar's, for
 the items that need them; what cannot be shown is not in the menu either), `onClickCommand`,
@@ -501,8 +524,9 @@ Word's Printed Watermark dialog: none, a picture with its scale and washout thro
 a text with its font, size, color, transparency and layout; Remove watermark), which
 `wordRibbonTabs`' Design tab has in its Page Background group; `navigationPane` (the outline of
 `FoliNavigation`); `rotateLeft` and `rotateRight` (a selected picture, a quarter turn; not while
-tracking). Since Phase 49: `paste` (through the Clipboard API; its menu in the ribbon, Keep text
-only), `cut`, `copy`, `find`, `replace`, `selectMenu` (Select all), `bookmark` (Go to's Bookmarks),
+tracking). Since Phase 52: `autoFormat` (a menu of its rules, each on or off; shown only with the plugin).
+Since Phase 49: `paste` (through the Clipboard API; its menu in the ribbon: the four looks and
+Paste Special…), `cut`, `copy`, `find`, `replace`, `selectMenu` (Select all), `bookmark` (Go to's Bookmarks),
 `header`, `footer` (each its own menu), `updateTable` (the tables of contents), `updateFigures`,
 `wordCount` (the status bar's dialog), `deleteComment`, `previousComment`, `nextComment`,
 `resolveComment` (a toggle), `showComments` (a toggle: `toggleCommentsPane`), `compare`,
@@ -1255,6 +1279,11 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `closeHistory` an event of its own). It reacts to transactions carrying `typedText` (the
   typed text, or `"\n"` for Enter), which the view sets on what the keyboard types through
   `beforeinput`; never on composition, paste or remote steps.
+  Since Phase 52 `autoFormat({ off, onChange })`: the rules that are off (`AutoFormatRule`: `"lists"`,
+  `"borders"`, `"quotes"`, `"symbols"`, `"dashes"`), and what to call when the user turns one off or on.
+  `autoFormatted(state)` is its last change (`{ rule, from, to }`) while it can be taken back,
+  `undoAutoFormat` takes it back and leaves what was typed since, `setAutoFormatRule(rule, on)` and
+  `autoFormatRules(state)` set and read the rules, for every editor made with that plugin.
 - The comments pane's switch (49.5, built in): `toggleCommentsPane` and `commentsPaneShown(state)`,
   shown at first and again with a comment made here; `FoliEditor` follows it. `commentAt(state)` is
   the id of the thread selected, else at the caret; `nextComment` and `previousComment` select the next open
@@ -1335,6 +1364,8 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   `UpdateFieldsOptions.locale` says), and `insertDate(picture, { locale })` marks the field as
   in `locale` where its text shows another; Insert ▸ Date & Time's language box starts at the
   selection's language.
+  `openDialog("pasteSpecial")` (52.4; Ctrl+Alt+V in `wordKeymap()`) asks the toolbar for Paste Special:
+  the ways to paste what the clipboard holds, a picture included, and Use as default.
   `openDialog("clipboard")` (49.3) asks the toolbar for the keys that cut, copy and paste: what the
   ribbon and the right-click menu show when the browser refuses the clipboard.
   `openDialog("shortcuts")` (39.2; Ctrl+/ in the base keymap, Ctrl+Num / where / is shifted,
@@ -1894,7 +1925,13 @@ Stable, for plugins and code that edits documents directly:
   and `joinHistory` transaction metadata, the `remote` metadata (1.6: steps another editor made,
   received as they are: kept out of history and tracking, let through the filters, and the
   plugins that append transactions add nothing), `undo`, `redo`, `undoDepth`, `redoDepth`; a
-  transaction's `addToHistory`. The plugin's state is internal. Of the built-in plugins only
+  transaction's `addToHistory`. Since Phase 52 `undoSteps(state)` lists what undo would take back, the
+  last first (`UndoStep`: `{ id, name }`, this editor's own changes only), and `undoTo(id)` undoes back
+  to one, that one included, as one change. A name comes from `named(name, command, { repeat? })`, or
+  from `tr.setMeta(changeName, name)`, else from what the steps did; in English, for the UI to
+  translate; never sent to others. `repeat` makes the last change again on the selection (a command
+  made for one position or id is named with `repeat: false`), `redoOrRepeat` redoes first. The
+  plugin's state is internal. Of the built-in plugins only
   `history()`, `baseKeymap()` and `listKeymap()` are exported (ADR-0008).
 - The option, result and JSON types of the functions on this page are stable with them:
   `EditorOptions`, `Extension`, `ExtensionNodeSpec`, `ParseOptions`, `ContentOptions`, `EditorListener`, `DocumentTarget`, `NavigationRequest`, `FoundMatches`,
@@ -1947,7 +1984,8 @@ list or date picker, Space or a click changes a check box, Left and Right stop a
 const view = new EditorView(host, editor, { editable: true, placeholder: "" });
 ```
 
-`EditorViewOptions`: `editable`, `placeholder`, `resource`, `upload`, `webImage`, `paged`, `noteMark`.
+`EditorViewOptions`: `editable`, `placeholder`, `resource`, `upload`, `webImage`, `paged`, `noteMark`,
+`pasteMode`, `onPasteMode`.
 
 - Makes `host` a `contenteditable` textbox (`role="textbox"`, `aria-multiline`) and renders the
   editor's state into it as `section.foli-page` elements sized from their section's page setup.
@@ -1967,6 +2005,12 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   `onZoom(zoom)` is called on Ctrl+wheel (on macOS Cmd+wheel and a trackpad pinch too) over the
   document with the next zoom, 10% for each hundred px the wheel moves: the app sets it. `view.fitZoom(
   "width" | "page")` gives the zoom that fits.
+- How a paste looks (52.4): `pasteMode` (`"styles"` by default; also in `setOptions`) is used when
+  nothing says, `onPasteMode(mode)` is called when the user makes another the default.
+  `editor.storyView` has, for the open story or the body: `paste(data, mode?)`; `pasteOffer`, the last
+  paste while it can be switched (`PasteOffer`: `mode`, `modes`, `pos`), else null; `switchPaste(mode)`,
+  in place, still one undo step; `dismissPaste()`; `pasteMode` and `setPasteMode(mode)`; and
+  `caretRect(pos)`, where a caret is drawn (viewport px).
 - `view.wideTables()` (47.3): the body's tables drawn past their text's edge, as Word draws them
   too (fixed columns, or a width of their own wider than the page), each `{ index, page, by }`:
   its place among the document's top-level nodes, the page it starts on (0-based), and how far it

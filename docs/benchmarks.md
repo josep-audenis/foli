@@ -576,6 +576,27 @@ Before, any change of a list drew every block. A key in the whole editor (61 pag
 takes what it did, measured in turns on that machine: handler p50 7.5 to 8.8 ms before and 7.6 to
 8.2 after in Chromium, 9 to 11 and 9 to 10 in Firefox, 11 to 13 and 10 to 11 in WebKit.
 
+## Search, undo list, paste (52.6)
+
+"61-page document in the whole editor" and "undo list, paste options and search in the whole editor"
+in the bench suite: 67,518 words on 61 pages, the development build with the ribbon and the status
+bar (the second with the title bar too), 2026-12-29, one machine, the commit the phase started from
+and this one measured within the same hour. A paste is ten formatted paragraphs; a switch is that
+paste undone and pasted again; the undo list has 100 steps. Medians, in ms.
+
+| Done                              | Chromium before | after | WebKit before | after | Firefox after |
+| --------------------------------- | --------------: | ----: | ------------: | ----: | ------------: |
+| A key, its handler                |             7.3 |   7.6 |             9 |     9 |             8 |
+| A key, painted                    |             9.4 |   9.7 |            16 |    16 |            14 |
+| Pasted                            |            31.6 |  30.7 |            56 |    57 |             — |
+| The paste given another look      |               — |  46.3 |             — |    88 |             — |
+| The undo list opened              |               — |   3.2 |             — |     4 |             5 |
+| The search opened                 |               — |     1 |             — |     2 |             2 |
+| A word typed in it, its list drawn |              — |   2.1 |             — |     3 |             3 |
+
+Firefox gives a paste made by a page no data, so there it is not measured; before this phase its key
+was not measured on that machine.
+
 ## Bundle size (Phase 6.4)
 
 **Run:** `pnpm size` (after `pnpm build`; part of `pnpm check`; source: `scripts/size.mjs`).

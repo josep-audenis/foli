@@ -5151,7 +5151,7 @@ const ownersOf = (editor: Editor): readonly LinkOwner[] => {
   const others = all.filter((owner) => !owner.quick);
   return others.length ? others : all;
 };
-/** An item of the toolbar, or an entry of one's menu, as the search for a command shows it (52.1). */
+/** An item of the toolbar, or an entry of one's menu, as the search for a command shows it (52.1). @internal */
 export interface ToolbarCommand {
   /** Unique in its toolbar: its item's key, and its own in a menu. */
   readonly key: string;

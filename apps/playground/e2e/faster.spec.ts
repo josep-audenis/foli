@@ -191,6 +191,7 @@ test("a paste in a header is switched there; typing puts the button away", async
   const stories = () =>
     page.evaluate(() => JSON.stringify(window.foliEdit.editor.getDocument().stories));
   expect(await stories()).toContain('"bold"');
+  await expect(page.locator(".foli-change-options").getByRole("button")).toBeVisible();
   await page.keyboard.press("Alt+Shift+F10");
   await menu(page).getByRole("menuitemcheckbox", { name: "Keep text only" }).press("Enter");
   await expect.poll(stories).not.toContain('"bold"');
@@ -237,6 +238,7 @@ test("AutoFormat's button takes it back, or stops doing it", async ({ page }) =>
   await page.keyboard.press("Enter");
   await page.keyboard.type("* one");
   await expect(editor(page).locator("[data-foli-marker]")).toHaveCount(1);
+  await expect(page.locator(".foli-change-options").getByRole("button")).toBeVisible();
   await page.keyboard.press("Alt+Shift+F10");
   await expect
     .poll(() => entries(page))
@@ -248,6 +250,7 @@ test("AutoFormat's button takes it back, or stops doing it", async ({ page }) =>
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("- two");
+  await expect(page.locator(".foli-change-options").getByRole("button")).toBeVisible();
   await page.keyboard.press("Alt+Shift+F10");
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");

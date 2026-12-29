@@ -91,6 +91,7 @@ const withMarks = (marks: readonly MarkJSON[] | undefined, more: readonly MarkJS
  *
  * shortcut: a table style of the same name is this document's, and what its text takes from it;
  * compare the cells' formats too when a pasted table is seen to look other.
+ * @internal
  */
 export function keepLook(
   fitted: NodeJSON,
@@ -129,6 +130,7 @@ const KEPT = new Set(["numbering", "section", "controls", "attributes", "revisio
  * `json` without its look, for Merge Formatting: styles, fonts, colors and paragraph formatting go
  * (before their definitions are asked for), its lists stay lists. Bold, italic and underline stay
  * where only a part of the text has them, as Word takes them for emphasis.
+ * @internal
  */
 export function withoutLook(json: NodeJSON): NodeJSON {
   const all = new Set(EMPHASIS);
@@ -169,6 +171,7 @@ const isOn = (mark: MarkJSON) => mark.attrs?.value !== false && mark.attrs?.styl
  * Gives content without a look of its own that of where it goes: the paragraph's formatting
  * (`around`: its attributes; its list too, for what is in none), and `marks`, what typing there
  * gets, under the emphasis it kept. A table's paragraphs take the text's look only.
+ * @internal
  */
 export function takeLook(json: NodeJSON, around: Json, marks: readonly MarkJSON[]): NodeJSON {
   const given = Object.fromEntries(
