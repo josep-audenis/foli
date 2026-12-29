@@ -9,8 +9,16 @@
 import { deepEqual } from "../model/attrs.js";
 import { fail } from "../model/errors.js";
 import type { Attrs, Mark, MarkType, Node, Schema } from "../model/index.js";
+import { recognized } from "../transform/rearrange.js";
 import { type Mappable, Mapping, StepMap } from "../transform/stepmap.js";
-import { natural, record, Step, type StepJSON, StepResult } from "../transform/steps.js";
+import {
+  natural,
+  ReplaceStep,
+  record,
+  Step,
+  type StepJSON,
+  StepResult,
+} from "../transform/steps.js";
 import type { Transform } from "../transform/transform.js";
 import { text } from "../v3/check.js";
 import type {
@@ -878,6 +886,31 @@ Step.jsonID("storyEdit", (schema, value) => {
   });
   return new StoryEditStep(json.id as string, steps);
 });
+
+/**
+ * `step`, as another editor sent it after `before`, with what its steps only moved found again in
+ * the story's tree (`recognized`).
+ * @internal
+ */
+export function recognizedStoryEdit(
+  step: StoryEditStep,
+  stories: ReadonlyMap<string, Story> | undefined,
+  before: readonly Step[],
+): StoryEditStep {
+  if (!step.steps.some((s) => s instanceof ReplaceStep && s.slice.content.firstChild?.isBlock))
+    return step;
+  let doc = stories?.get(step.id)?.doc ?? null;
+  for (const s of before) {
+    if (s instanceof StoryStep && s.id === step.id) doc = s.after?.doc ?? null;
+    else if (s instanceof StoryEditStep && s.id === step.id && doc) doc = storyEditResult(s, doc);
+  }
+  const steps = step.steps.map((s) => {
+    const known = doc ? recognized(s, doc) : s;
+    doc = doc && known.apply(doc).doc;
+    return known;
+  });
+  return new StoryEditStep(step.id, steps, step.selectionBefore, step.selectionAfter);
+}
 
 /**
  * Finds the tree each story step of `steps` applies to, given `stories` and the ones before it,

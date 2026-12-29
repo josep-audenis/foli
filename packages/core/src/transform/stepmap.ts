@@ -17,6 +17,12 @@ export interface Mappable {
    * @internal
    */
   storyMapping?(id: string): Mapping | undefined;
+  /**
+   * Whether a change on the way moved the content at `from` and at `to` to different places, so
+   * that what lies between them is not what did (`MoveMap`).
+   * @internal
+   */
+  breaks?(from: number, to: number): boolean;
 }
 
 /** What a step inside a story did to the story's own positions: its maps, under the story's id. */
@@ -113,6 +119,11 @@ export class StepMap implements Mappable {
     return sides;
   }
 
+  /** @internal Whether the ends of `from..to` went to different places (`MoveMap`). */
+  breaks(_from: number, _to: number): boolean {
+    return false;
+  }
+
   invert(): StepMap {
     const story = this.storyMaps;
     return new StepMap(
@@ -120,6 +131,97 @@ export class StepMap implements Mappable {
       !this.inverted,
       story && { id: story.id, maps: story.maps.map((m) => m.invert()).reverse() },
     );
+  }
+}
+
+/** Content a step moved whole: `size` positions from `from` (before the step) to `to` (after it). */
+export interface Move {
+  readonly from: number;
+  readonly to: number;
+  readonly size: number;
+}
+
+/**
+ * The map of a step that replaces a range and moves some of its content to other places in it,
+ * in any order (rows sorted, a table made of paragraphs): positions in what moved go with it, and
+ * the rest of the range is replaced as any other. One changed range, as for a replace.
+ * @internal
+ */
+export class MoveMap extends StepMap {
+  /** `moves` in the order they had, and in the order they have. */
+  private readonly before: readonly Move[];
+  private readonly after: readonly Move[];
+
+  constructor(
+    readonly start: number,
+    readonly oldSize: number,
+    readonly newSize: number,
+    readonly moves: readonly Move[],
+  ) {
+    super([start, oldSize, newSize]);
+    this.before = [...moves].sort((a, b) => a.from - b.from || a.size - b.size);
+    this.after = [...moves].sort((a, b) => a.to - b.to || a.size - b.size);
+  }
+
+  /** The move `pos` goes with: of two that meet at it, the one on `assoc`'s side. */
+  private moveAt(pos: number, assoc: number): Move | undefined {
+    const list = this.before;
+    let low = 0;
+    // The first move starting after `pos`.
+    for (let high = list.length; low < high; ) {
+      const middle = (low + high) >> 1;
+      if ((list[middle] as Move).from > pos) high = middle;
+      else low = middle + 1;
+    }
+    let found: Move | undefined;
+    for (let i = low - 1; i >= 0; i--) {
+      const move = list[i] as Move;
+      if (move.from + move.size < pos) break;
+      if (!found || assoc < 0) found = move;
+      if (move.from < pos) break;
+    }
+    return found;
+  }
+
+  override mapResult(pos: number, assoc = 1): MapResult {
+    const end = this.start + this.oldSize;
+    const out = this.start + this.newSize;
+    if (pos < this.start || (pos === this.start && assoc < 0))
+      return { pos, deleted: false, recover: null };
+    if (pos > end || (pos === end && assoc >= 0))
+      return { pos: pos - end + out, deleted: false, recover: null };
+    const move = this.moveAt(pos, assoc);
+    if (move) return { pos: move.to + pos - move.from, deleted: false, recover: null };
+    if (pos === this.start) return { pos, deleted: false, recover: null };
+    if (pos === end) return { pos: out, deleted: false, recover: null };
+    // Between what moved: a mirror (which puts this content back) finds it by the move before it.
+    let index = 0;
+    while (index < this.before.length && (this.before[index] as Move).from < pos) index++;
+    const last = this.before[index - 1];
+    const offset = pos - (last ? last.from + last.size : this.start);
+    return {
+      pos: assoc < 0 ? this.start : out,
+      deleted: true,
+      recover: packRecover(index, offset),
+    };
+  }
+
+  override recover(value: number): number {
+    const index = Math.floor(value / RANGE_UNIT);
+    const last = this.after[index - 1];
+    return (last ? last.to + last.size : this.start) + (value - index * RANGE_UNIT);
+  }
+
+  override breaks(from: number, to: number): boolean {
+    if (from >= to) return false;
+    const end = this.start + this.oldSize;
+    if (to <= this.start || from >= end || (from <= this.start && to >= end)) return false;
+    return this.moveAt(from, 1) !== this.moveAt(to, -1);
+  }
+
+  override invert(): StepMap {
+    const moves = this.moves.map(({ from, to, size }) => ({ from: to, to: from, size }));
+    return new MoveMap(this.start, this.newSize, this.oldSize, moves);
   }
 }
 
@@ -216,6 +318,20 @@ export class Mapping implements Mappable {
       });
     }
     return out;
+  }
+
+  /** @internal */
+  breaks(from: number, to: number): boolean {
+    for (let i = this.from; i < this.to; i++) {
+      const map = this.maps[i] as StepMap;
+      if (!(map instanceof MoveMap)) continue;
+      // Taken back and made again: what it put in is where it was.
+      const partner = this.mirror.get(i);
+      if (partner !== undefined && partner >= this.from && partner < this.to) continue;
+      const until = this.slice(this.from, i);
+      if (map.breaks(until.map(from, 1), until.map(to, -1))) return true;
+    }
+    return false;
   }
 
   map(pos: number, assoc = 1): number {

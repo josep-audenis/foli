@@ -22,11 +22,24 @@ import { changeName } from "./change.js";
 import { controlEdit } from "./controls.js";
 import type { Editor } from "./editor.js";
 import { type Field, fieldAround, fieldsIn } from "./fields.js";
+import {
+  cellValue,
+  evaluateFormula,
+  FormulaError,
+  type FormulaProblem,
+  formatFormulaValue,
+  inStyle,
+  type NumberStyle,
+  numberStyle,
+  plainPicture,
+  readTable,
+  tableScope,
+} from "./formula.js";
 import { closeHistory, joinHistory } from "./history.js";
 import { freshId, idsOf } from "./ids.js";
 import { marksAt, NodeSelection, TextSelection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
-import { CellSelection } from "./tables.js";
+import { CellSelection, cellDepth } from "./tables.js";
 import { trackState, trackTransaction, untracked } from "./track.js";
 import {
   otherTrees,
@@ -39,7 +52,7 @@ import {
   withEnvelope,
   wordContext,
 } from "./word.js";
-import { ensureStyle, languageScript, scriptOf } from "./wordformat.js";
+import { ensureStyle, languageAt, languageScript, scriptOf } from "./wordformat.js";
 
 // ---------- instructions ----------
 
@@ -385,7 +398,9 @@ export type FieldSkipReason =
   | "unsupported-switch"
   | "self-reference"
   | "failed"
-  | "untrackable";
+  | "untrackable"
+  /** A formula that cannot be worked out (`detail`: `syntax`, `zero-divide`, `no-cell`…). */
+  | "formula";
 
 /** A field left as it was, and why. */
 export interface FieldSkip {
@@ -684,6 +699,8 @@ interface Run {
   contents: boolean;
   /** Picks fields of this tree. */
   picked(field: Field): boolean;
+  /** The formulas of the tree as it is now, those they read worked out first. */
+  formulas?: Formulas;
   /** What may still be written, shared by the body's run and the stories'. */
   budget: { left: number };
 }
@@ -900,8 +917,174 @@ function refersBack(tree: Node, field: Field, mark: Bookmark): boolean {
   return false;
 }
 
+const isFormula = (field: Field) => field.instruction.startsWith("=");
+/** A formula and its switches: `=SUM(ABOVE) \# "0.00"`. */
+const formulaParts = (instruction: string) => {
+  const [, expression = "", switches = ""] = /^=([^\\]*)(.*)$/s.exec(instruction) ?? [];
+  return { expression, instruction: parseFieldInstruction(`= ${switches}`) };
+};
+
+/** The most cells the formulas of one update read: a column of totals over a long table is well under. */
+const MAX_CELLS_READ = 2_000_000;
+
+/**
+ * The formulas of one tree (53.5). One that reads a cell with another formula to be updated has
+ * that one worked out first, wherever it stands; one that comes back to itself has no result.
+ */
+class Formulas {
+  private readonly worked = new Map<number, string | { error: FormulaProblem }>();
+  private readonly tables = new Map<Node, ReturnType<typeof readTable>>();
+  private readonly texts = new Map<number, string>();
+  private readonly byStart = new Map<number, Field>();
+  /** Being worked out, outermost first. */
+  private readonly open: number[] = [];
+  private read = 0;
+
+  constructor(
+    private readonly run: Run,
+    fields: readonly Field[],
+  ) {
+    for (const field of fields) if (isFormula(field)) this.byStart.set(field.from, field);
+  }
+
+  /** What `field` shows, or why it cannot be worked out. */
+  result(field: Field): string | { error: FormulaProblem } {
+    const known = this.worked.get(field.from);
+    if (known !== undefined) return known;
+    const circle = this.open.indexOf(field.from);
+    // Every formula of the circle is without a result; one that only reads it goes on.
+    if (circle >= 0) {
+      for (const from of this.open.slice(circle)) this.worked.set(from, { error: "circular" });
+      return { error: "circular" };
+    }
+    this.open.push(field.from);
+    let made: string | { error: FormulaProblem };
+    try {
+      made = this.compute(field.from, field.instruction, fieldLanguage(this.run, field));
+    } catch (error) {
+      if (!(error instanceof FormulaError)) throw error;
+      made = { error: error.problem };
+    } finally {
+      this.open.pop();
+    }
+    const circular = this.worked.get(field.from);
+    if (circular !== undefined) return circular;
+    this.worked.set(field.from, made);
+    return made;
+  }
+
+  /** What `instruction` comes to at `pos`. */
+  compute(pos: number, instruction: string, language?: string): string {
+    const { run } = this;
+    const { doc } = run.tr;
+    const style = numberStyle(run.options.locale ?? language);
+    const parts = formulaParts(instruction);
+    const $pos = doc.resolve(pos);
+    const depth = cellDepth($pos);
+    const none = () => {
+      throw new FormulaError("no-table");
+    };
+    let table: ReturnType<typeof tableScope> = { cell: none, cells: none, towards: none };
+    if (depth >= 0) {
+      const node = $pos.node(depth - 2);
+      let rows = this.tables.get(node);
+      if (!rows) {
+        rows = readTable(node, $pos.before(depth - 2));
+        this.tables.set(node, rows);
+      }
+      const count = () => {
+        if (++this.read > MAX_CELLS_READ) throw new FormulaError("size");
+      };
+      const textAt = (cell: { pos: number; node: Node }) => this.textOf(cell.pos, cell.node);
+      table = tableScope(rows, $pos.before(depth), style, textAt, count);
+    }
+    const value = evaluateFormula(parts.expression, {
+      ...table,
+      style,
+      bookmark: (name) => {
+        const mark = bookmarkNamed(doc, name);
+        if (!mark) return undefined;
+        if (mark.from <= pos && pos <= mark.to) throw new FormulaError("circular");
+        const text = this.between(mark.from, mark.to);
+        return cellValue(text, style);
+      },
+    });
+    return this.written(value, parts.instruction, style);
+  }
+
+  private written(
+    value: ReturnType<typeof evaluateFormula>,
+    instruction: FieldInstruction,
+    style: NumberStyle,
+  ): string {
+    const picture = instruction.switches.get("#")?.[0];
+    if (picture !== undefined) {
+      const text = formatNumericPicture(value.value, plainPicture(picture, style));
+      if (text === null) throw new FormulaError("syntax");
+      return inStyle(text, style);
+    }
+    const plain = formatFormulaValue(value, style);
+    // `\* ROMAN` and the like write the number their own way.
+    const asNumber = formatted(Math.round(value.value), instruction);
+    const asText = formatted(plain, instruction);
+    if (asNumber === null || asText === null) throw new FormulaError("syntax");
+    return asNumber === String(Math.round(value.value)) ? asText : asNumber;
+  }
+
+  /** A cell's text as it shows, a formula in it with its new result. */
+  private textOf(pos: number, cell: Node): string {
+    let text = this.texts.get(pos);
+    if (text === undefined) {
+      text = this.between(pos + 1, pos + 1 + cell.content.size);
+      this.texts.set(pos, text);
+    }
+    return text;
+  }
+
+  private between(from: number, to: number): string {
+    const { doc } = this.run.tr;
+    let text = "";
+    let broke = false;
+    let skipTo = 0;
+    doc.nodesBetween(from, to, (node, pos) => {
+      // A table in a cell is not the cell's number.
+      if (node.type.name === "table" && pos >= from) return false;
+      if (node.isTextblock) {
+        if (text) broke = true;
+        return true;
+      }
+      if (!node.isInline || pos < skipTo) return !node.isInline;
+      const add = (more: string) => {
+        text += broke && more ? `\n${more}` : more;
+        if (more) broke = false;
+      };
+      if (node.type.name === "fieldStart") {
+        const field = this.byStart.get(pos);
+        if (field && !field.deleted && field.to <= to) {
+          skipTo = field.to;
+          const made = this.run.picked(field) && !lockedChain(field) ? this.result(field) : null;
+          add(typeof made === "string" ? made : field.result);
+        }
+        return false;
+      }
+      if (isGone(node) || inFieldCode(doc, pos)) return false;
+      if (node.isText) add((node.text ?? "").slice(Math.max(from - pos, 0), Math.max(to - pos, 0)));
+      else if (node.type.name === "tab" || node.type.name === "hardBreak") add(" ");
+      return false;
+    });
+    return text;
+  }
+}
+
 /** What `field` should show; null when it keeps its result (the reason reported). */
 function work(run: Run, field: Field, sequence: Map<Field, number>): Worked | null {
+  if (isFormula(field)) {
+    run.formulas ??= new Formulas(run, fieldsIn(run.tr.doc));
+    const made = run.formulas.result(field);
+    if (typeof made === "string") return { text: made };
+    skip(run, field, made.error === "circular" ? "self-reference" : "formula", made.error);
+    return null;
+  }
   const instruction = parseFieldInstruction(field.instruction);
   const { name, args, switches } = instruction;
   // Any other word is a bookmark's name standing for `REF`, or a field Foli does not know.
@@ -1136,9 +1319,17 @@ function contentsIn(tree: Node): Field[] {
   });
 }
 
-/** Which stage takes a field: nested in a code first, then values, references, contents. */
+/** Which stage takes a field: nested in a code first, then values, references, formulas, contents. */
 const stageOf = (field: Field) =>
-  field.inCode ? 0 : VALUE_FIELDS.has(field.name) ? 1 : field.name === "TOC" ? 3 : 2;
+  field.inCode
+    ? 0
+    : VALUE_FIELDS.has(field.name)
+      ? 1
+      : field.name === "TOC"
+        ? 4
+        : isFormula(field)
+          ? 3
+          : 2;
 
 /** Updates the fields of a tree in `run.tr`. */
 function updateTree(run: Run): void {
@@ -1155,7 +1346,8 @@ function updateTree(run: Run): void {
     reported.add(at);
     return false;
   };
-  for (const stage of [0, 1, 2]) {
+  for (const stage of [0, 1, 2, 3]) {
+    delete run.formulas;
     const fields = fieldsIn(tr.doc);
     if (!fields.length) return;
     const sequence = sequenceValues(run, fields);
@@ -1844,6 +2036,108 @@ export function insertField(instruction: string, options: InsertFieldOptions = {
       );
       tr.deleteSelection();
       const end = placeField(state, tr, tr.selection.from, instruction.trim(), marks, options);
+      tr.setSelection(TextSelection.create(tr.doc, end)).setMeta(closeHistory, true);
+    });
+  };
+}
+
+// ---------- formulas ----------
+
+/** The formula the selection is in (its text from the `=`, its number format), if any. */
+export function formulaAt(state: EditorState): { formula: string; format: string } | null {
+  let field = fieldAround(state.doc, state.selection.from);
+  while (field && !isFormula(field)) field = field.parent;
+  if (!field) return null;
+  const { expression, instruction } = formulaParts(field.instruction);
+  return { formula: `=${expression.trim()}`, format: instruction.switches.get("#")?.[0] ?? "" };
+}
+
+/** A run that only reads the document. */
+function readingRun(state: EditorState, locale?: string): Run | null {
+  const word = wordContext(state);
+  if (!word) return null;
+  const { tr } = state;
+  return {
+    state,
+    tr,
+    word,
+    story: null,
+    bodyTr: tr,
+    options: locale ? { locale } : {},
+    report: emptyReport(),
+    envelope: word.envelope,
+    numbers: new Map(),
+    contents: false,
+    picked: () => false,
+    budget: { left: Number.POSITIVE_INFINITY },
+  };
+}
+
+/**
+ * What `formula` (from its `=`) comes to where the selection is, written with the `\#` picture
+ * `format`, or why Word would show an error for it. Separators are the text's language's, or
+ * `locale`'s.
+ */
+export function formulaResult(
+  state: EditorState,
+  formula: string,
+  format = "",
+  locale?: string,
+): { text: string } | { error: FormulaProblem } {
+  const run = readingRun(state, locale);
+  if (!run) return { error: "no-table" };
+  try {
+    const own = fieldAround(state.doc, state.selection.from);
+    const at = own && isFormula(own) ? own.from : state.selection.from;
+    const code = formulaCode(formula, format);
+    if (!code) return { error: "syntax" };
+    return { text: new Formulas(run, []).compute(at, code, languageAt(state) ?? undefined) };
+  } catch (error) {
+    if (error instanceof FormulaError) return { error: error.problem };
+    throw error;
+  }
+}
+
+/** The field's code: null for what is not a formula (a switch or a quote in it). */
+const formulaCode = (formula: string, format: string): string | null => {
+  const text = formula.trim();
+  if (!/^=[^\\"]*[^\\"\s=]/.test(text) || /[\\"]/.test(text)) return null;
+  const picture = format.trim().replace(/["\\]/g, "");
+  return picture ? `${text} \\# "${picture}"` : text;
+};
+
+/** The formula Word's dialog offers: the numbers above, else those to the left, else none. */
+export function proposedFormula(state: EditorState): string {
+  for (const side of ["ABOVE", "LEFT"]) {
+    const sum = formulaResult(state, `=SUM(${side})`);
+    if ("text" in sum && /[1-9]/.test(sum.text)) return `=SUM(${side})`;
+  }
+  return "=";
+}
+
+/**
+ * Word's Formula (53.5): a field with `formula` (from its `=`) at the selection, its result worked
+ * out and written with the `\#` picture `format`; in a formula, that one changed. Not one that has
+ * no result (`formulaResult` says why).
+ */
+export function insertFormula(formula: string, format = "", locale?: string): Command {
+  return (state, dispatch) => {
+    if (!canInsert(state)) return false;
+    const code = formulaCode(formula, format);
+    if (!code || !("text" in formulaResult(state, formula, format, locale))) return false;
+    if (!dispatch) return true;
+    let own = fieldAround(state.doc, state.selection.from);
+    while (own && !isFormula(own)) own = own.parent;
+    const field = own;
+    if (field && (field.deleted || lockedChain(field))) return false;
+    return attempt(state, dispatch, (tr) => {
+      const marks = withoutReview(
+        (field ? field.resultMarks : state.storedMarks) ?? marksAt(state.selection.$from),
+      );
+      if (field) tr.delete(field.from, field.to);
+      else tr.deleteSelection();
+      const at = field ? field.from : tr.selection.from;
+      const end = placeField(state, tr, at, code, marks, locale ? { locale } : {});
       tr.setSelection(TextSelection.create(tr.doc, end)).setMeta(closeHistory, true);
     });
   };

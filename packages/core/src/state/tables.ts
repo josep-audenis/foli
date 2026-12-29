@@ -474,19 +474,25 @@ export function gridOf(table: Node, start: number): GridCell[] {
  * Cells selected as a rectangle (ADR-0006): `anchor` and `head` are the positions before two
  * cells of one table; the selection is every cell in the rectangle between them, widened until
  * no merged cell sticks out. `from` and `to` are the rectangle's first and last cell's edges.
+ * With `rows` it is all of the rows between them, however long each is (Select Row or Table in a
+ * table with rows of different lengths, where no two cells are such a rectangle's corners).
  */
 export class CellSelection extends Selection {
   /** The positions of the selected cells, in document order. */
   readonly cells: readonly number[];
 
-  constructor($anchorCell: ResolvedPos, $headCell: ResolvedPos) {
+  constructor(
+    $anchorCell: ResolvedPos,
+    $headCell: ResolvedPos,
+    readonly rows = false,
+  ) {
     super($anchorCell, $headCell);
-    this.cells = rectangle($anchorCell, $headCell);
+    this.cells = rectangle($anchorCell, $headCell, rows);
   }
 
   /** A cell selection from the cell at `anchor` to the one at `head` (positions before them). */
-  static create(doc: Node, anchor: number, head = anchor): CellSelection {
-    return new CellSelection(doc.resolve(anchor), doc.resolve(head));
+  static create(doc: Node, anchor: number, head = anchor, rows = false): CellSelection {
+    return new CellSelection(doc.resolve(anchor), doc.resolve(head), rows);
   }
 
   /** Whether `pos` is the position before a cell, and `other` before a cell of the same table. */
@@ -527,13 +533,15 @@ export class CellSelection extends Selection {
   map(doc: Node, mapping: Mappable): Selection {
     const anchor = mapping.mapResult(this.anchor, 1);
     const head = mapping.mapResult(this.head, 1);
-    if (!anchor.deleted && !head.deleted && CellSelection.valid(doc, anchor.pos, head.pos))
-      return CellSelection.create(doc, anchor.pos, head.pos);
+    const whole = !anchor.deleted && !head.deleted && !mapping.breaks?.(this.from, this.to);
+    if (whole && CellSelection.valid(doc, anchor.pos, head.pos))
+      return CellSelection.create(doc, anchor.pos, head.pos, this.rows);
     return Selection.near(doc.resolve(Math.min(head.pos, doc.content.size)));
   }
 
   toJSON(): SelectionJSON {
-    return { type: "cell", anchor: this.anchor, head: this.head };
+    const rows = this.rows ? { rows: true as const } : {};
+    return { type: "cell", anchor: this.anchor, head: this.head, ...rows };
   }
 }
 
@@ -574,7 +582,7 @@ export const coveringAt = (grid: readonly GridCell[], row: number, column: numbe
   );
 
 /** The cells (positions) of the rectangle between two cells of a table, merges widening it. */
-function rectangle($anchor: ResolvedPos, $head: ResolvedPos): number[] {
+function rectangle($anchor: ResolvedPos, $head: ResolvedPos, rows: boolean): number[] {
   const tableDepth = $anchor.depth - 1;
   const table = $anchor.node(tableDepth);
   const start = $anchor.before(tableDepth);
@@ -586,8 +594,8 @@ function rectangle($anchor: ResolvedPos, $head: ResolvedPos): number[] {
   if (!a || !h) return [$anchor.pos];
   let top = Math.min(a.row, h.row);
   let bottom = Math.max(a.row + a.rowSpan, h.row + h.rowSpan) - 1;
-  let left = Math.min(a.column, h.column);
-  let right = Math.max(a.column + a.span, h.column + h.span) - 1;
+  let left = rows ? 0 : Math.min(a.column, h.column);
+  let right = rows ? Number.POSITIVE_INFINITY : Math.max(a.column + a.span, h.column + h.span) - 1;
   const inside = (c: GridCell) =>
     c.row <= bottom &&
     c.row + c.rowSpan - 1 >= top &&
@@ -617,7 +625,7 @@ Selection.kinds.set("cell", (doc, json) => {
   const anchor = clamp(json.anchor);
   const head = clamp(json.head);
   return CellSelection.valid(doc, anchor, head)
-    ? CellSelection.create(doc, anchor, head)
+    ? CellSelection.create(doc, anchor, head, json.rows === true)
     : Selection.near(doc.resolve(head));
 });
 /**

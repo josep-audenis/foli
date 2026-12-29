@@ -8,6 +8,7 @@
  */
 import { deepEqual } from "../model/attrs.js";
 import type { Node } from "../model/index.js";
+import { recognized } from "../transform/rearrange.js";
 import type { Mappable } from "../transform/stepmap.js";
 import { AddMarkStep, RemoveMarkStep, Step, type StepJSON } from "../transform/steps.js";
 import type { CommentJSON } from "../v3/document.js";
@@ -24,6 +25,7 @@ import {
   deletedStyles,
   EnvelopeStep,
   missingDefinitions,
+  recognizedStoryEdit,
   removedDefinitions,
   removedPlaces,
   StoryEditStep,
@@ -311,8 +313,14 @@ function received(
     for (const inverse of (unconfirmed[i] as Unconfirmed).inverted) tr.step(inverse);
     ends[i] = tr.steps.length;
   }
-  for (const step of theirs) tr.step(step);
   const context = wordContext(state);
+  // What theirs only moved is found, so that this editor's own places and changes follow it.
+  for (const step of theirs)
+    tr.step(
+      step instanceof StoryEditStep
+        ? recognizedStoryEdit(step, context?.stories, tr.steps)
+        : recognized(step, tr.doc),
+    );
   // Styles that someone, or this editor, deleted while text uses them: they stay deleted.
   const taken = count
     ? new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)])

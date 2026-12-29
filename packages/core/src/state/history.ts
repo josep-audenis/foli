@@ -324,6 +324,20 @@ class RebaseMapping implements Mappable {
     return this.mapResult(pos, assoc).pos;
   }
 
+  breaks(from: number, to: number): boolean {
+    let [a, b] = [from, to];
+    for (let i = this.inverted.length - 1; i >= 0; i--) {
+      const map = this.inverted[i] as StepMap;
+      if (!this.rebased[i] && map.breaks(a, b)) return true;
+      const start = map.mapResult(a, 1);
+      const end = map.mapResult(b, -1);
+      // In what a step here puts in: it is put in again, whole.
+      if (this.rebased[i] && (start.recover !== null || end.recover !== null)) return false;
+      [a, b] = [start.pos, end.pos];
+    }
+    return this.base.breaks?.(a, b) ?? false;
+  }
+
   mapResult(pos: number, assoc = 1): MapResult {
     let deleted = false;
     let from = 0;
@@ -362,6 +376,11 @@ class RebaseMapping implements Mappable {
 
 /** Range ends stick to the content they bound (start leftwards, end rightwards); a caret sticks left. */
 function mapSelection(sel: SelectionJSON, mapping: Mappable): SelectionJSON {
+  const [from, to] = sel.anchor <= sel.head ? [sel.anchor, sel.head] : [sel.head, sel.anchor];
+  if (mapping.breaks?.(from, to)) {
+    const head = mapping.map(sel.head, -1);
+    return { ...sel, anchor: head, head };
+  }
   const anchorAssoc = sel.anchor <= sel.head ? -1 : 1;
   const headAssoc = sel.anchor === sel.head ? -1 : -anchorAssoc;
   return {

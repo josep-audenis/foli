@@ -99,7 +99,8 @@ export abstract class Step {
 
 /**
  * `from..to` moved through `mapping`, the start sticking right and the end left so the range
- * does not grow over content inserted at its edges. Null when the whole range was deleted.
+ * does not grow over content inserted at its edges. Null when the whole range was deleted, or
+ * its ends went to different places.
  */
 function mapRange(
   mapping: Mappable,
@@ -108,7 +109,9 @@ function mapRange(
 ): { from: number; to: number } | null {
   const start = mapping.mapResult(from, 1);
   const end = mapping.mapResult(to, -1);
-  return start.deleted && end.deleted ? null : { from: start.pos, to: end.pos };
+  if ((start.deleted && end.deleted) || mapping.breaks?.(from, to)) return null;
+  // One place stays one, on whichever side of what moved from there.
+  return { from: start.pos, to: from === to ? start.pos : end.pos };
 }
 
 /** `a` followed by `b`, for two slices that meet at closed edges. */
@@ -172,6 +175,8 @@ export class ReplaceStep extends Step {
    */
   merge(next: Step): ReplaceStep | null {
     if (!(next instanceof ReplaceStep) || this.structure || next.structure) return null;
+    // Not one that knows what it moved (`RearrangeStep`).
+    if ([this, next].some((step) => (step.constructor as unknown) !== ReplaceStep)) return null;
     const end = this.from + this.slice.size;
     // `next` continues right after what this step inserted.
     if (next.from === end && this.slice.openEnd === 0 && next.slice.openStart === 0) {
@@ -273,6 +278,7 @@ export class ReplaceAroundStep extends Step {
     const gapFrom = this.gapFrom === this.from ? range.from : mapping.map(this.gapFrom, -1);
     const gapTo = this.gapTo === this.to ? range.to : mapping.map(this.gapTo, 1);
     if (gapFrom < range.from || gapTo > range.to) return null;
+    if (mapping.breaks?.(this.gapFrom, this.gapTo)) return null;
     // The content it moves is gone: a lift would only split its ancestors around nothing.
     if (this.gapTo > this.gapFrom && gapTo <= gapFrom) return null;
     return new ReplaceAroundStep(
