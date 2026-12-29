@@ -2,7 +2,7 @@
 import type { EditorState, Transaction } from "@folijs/core";
 import { cellDepth } from "@folijs/core/internal";
 
-/** Where the start of the cell at `pos` is after `transactions`; null when that cell went. */
+/** Where the start of the cell at `pos` is after `transactions`; null when that cell went. @internal */
 export function cellAfter(pos: number, transactions: readonly Transaction[]): number | null {
   let at = pos + 1;
   for (const { mapping } of transactions) {
@@ -14,7 +14,7 @@ export function cellAfter(pos: number, transactions: readonly Transaction[]): nu
   return !doc || doc.resolve(at).parent.type.name === "tableCell" ? at - 1 : null;
 }
 
-/** The position of the cell the selection starts in, if any. */
+/** The position of the cell the selection starts in, if any. @internal */
 export function cellOf({ selection: { $from } }: EditorState): number | null {
   const depth = cellDepth($from);
   return depth < 0 ? null : $from.before(depth);
@@ -22,7 +22,7 @@ export function cellOf({ selection: { $from } }: EditorState): number | null {
 
 /**
  * Where column `column` of `state`'s table is after `transactions` (its cells as each row counts
- * them, as Sort does); null when none of its cells is left.
+ * them, as Sort does); null when none of its cells is left. @internal
  */
 export function columnAfter(
   state: EditorState,

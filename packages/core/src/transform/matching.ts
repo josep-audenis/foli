@@ -9,7 +9,7 @@
 import type { Fragment, Node } from "../model/index.js";
 import type { Move } from "./stepmap.js";
 
-/** Content moved: `from` in what was there, `to` in what is there now, from the range's start. */
+/** Content moved: `from` in what was there, `to` in what is there now, from the range's start. @internal */
 export interface Piece extends Move {
   /** Part of a paragraph's text: what is typed at its edges is typed in it. */
   readonly inline: boolean;
@@ -682,10 +682,10 @@ function within<T>(find: () => T[]): T[] {
   }
 }
 
-/** What of `was` is in `now`, at another place or the same. */
+/** What of `was` is in `now`, at another place or the same. @internal */
 export const piecesOf = (was: Fragment, now: Fragment): Piece[] =>
   within(() => new Matcher().pieces(was, now));
 
-/** Where what is typed in blank cells of `was` that `now` has merged with others goes. */
+/** Where what is typed in blank cells of `was` that `now` has merged with others goes. @internal */
 export const landingsOf = (was: Fragment, now: Fragment): Move[] =>
   within(() => new Matcher().landings(was, now));

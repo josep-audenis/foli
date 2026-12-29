@@ -3679,10 +3679,10 @@ export interface SortOptions {
 /**
  * Why there is no sort: changes are being tracked, cells merged down the table (as Word), a
  * comment, bookmark or field reaching from one row or paragraph into the next, a content control
- * holding some of them, a section's end or a table among the paragraphs, or nothing to put in
- * order.
+ * holding some of them, a section's end or a table among the paragraphs, nothing to put in order,
+ * or, where others edit too, more than one change can carry to them.
  */
-export type SortRefused = "tracking" | "merged" | "range" | "control" | "section" | "table" | "nothing";
+export type SortRefused = "tracking" | "merged" | "range" | "control" | "section" | "table" | "size" | "nothing";
 /** What a sort would sort, for a dialog. */
 export interface SortTarget {
     of: "rows" | "paragraphs";
@@ -3703,8 +3703,7 @@ export declare function sortTarget(state: EditorState, separator?: string): Sort
 /**
  * Word's Sort (53.2). The rows of the table around the caret (or of the cells selected), or the
  * paragraphs selected (the list around the caret), in the order of `keys`; ties keep the order
- * they had. Texts go by the language's rules, letters' case only telling ties apart, empty ones
- * first; numbers are read as formulas read them, and dates in the language's order of day and
+ * they had. Texts go by the language's rules, whatever their letters' case, empty ones first; numbers are read as formulas read them, and dates in the language's order of day and
  * month, with what is not one first. Descending turns all of it round. Header rows (repeated on
  * each page) stay, and so does the first with `header`. Items under a list's item go with it.
  * One undo step; refused as `sortTarget` says.
@@ -4284,10 +4283,10 @@ export declare function selectTablePart(part: "cell" | "column" | "row" | "table
 /**
  * Why text does not become a table, or a table text: changes are being tracked, or are left in it
  * to accept or reject; a field reaching out of it; a content control around some of it; a
- * section's end, a page or column break or a table in it; more than 63 columns; or nothing to
- * convert.
+ * section's end, a page or column break or a table in it; more than 63 columns; nothing to
+ * convert; or, where others edit too, more than one change can carry to them.
  */
-export type ConvertRefused = "tracking" | "changes" | "range" | "control" | "section" | "break" | "table" | "columns" | "nothing";
+export type ConvertRefused = "tracking" | "changes" | "range" | "control" | "section" | "break" | "table" | "columns" | "size" | "nothing";
 export interface TextToTableOptions {
     /** What parts the cells: one character, or `"\n"` for each paragraph a cell. Guessed without. */
     separator?: string;
@@ -5365,6 +5364,9 @@ export { type Mappable, Mapping, type MapResult, StepMap, type StoryMaps, } from
 export { AddMarkStep, NodeMarkupBatchStep, NodeMarkupStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Step, type StepJSON, type StepParser, StepResult, } from "./steps.js";
 export { canJoin, canSplit, findWrapping, liftTarget, type NodeTypeWithAttrs, } from "./structure.js";
 export { Transform, TransformError } from "./transform.js";
+
+// transform/matching.d.ts
+export {};
 
 // transform/rearrange.d.ts
 export {};
