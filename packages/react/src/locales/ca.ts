@@ -1575,6 +1575,9 @@ export const ca: CompleteLocale = {
     Type: "Tipus",
     "Type the character the text is separated at.": "Escriviu el caràcter que separa el text.",
     "View Gridlines": "Mostra les línies de quadrícula",
+    "Move table up": "Mou la taula amunt",
+    "Move table down": "Mou la taula avall",
+    "Move the selected table": "Mou la taula seleccionada",
   },
 };
 

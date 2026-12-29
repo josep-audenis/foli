@@ -1578,6 +1578,9 @@ export const it: CompleteLocale = {
     Type: "Tipo",
     "Type the character the text is separated at.": "Digitare il carattere che separa il testo.",
     "View Gridlines": "Visualizza griglia",
+    "Move table up": "Sposta tabella in alto",
+    "Move table down": "Sposta tabella in basso",
+    "Move the selected table": "Sposta la tabella selezionata",
   },
 };
 

@@ -8,10 +8,10 @@
 import { Fragment, type Node } from "../model/index.js";
 import { rearrange } from "../transform/rearrange.js";
 import { MARK_ATTRS } from "./mark.js";
-import { partsRanges } from "./outline.js";
+import { moveBlocks, partsRanges } from "./outline.js";
 import { textWidthAt } from "./sections.js";
 import { Selection, TextSelection } from "./selection.js";
-import type { Command, EditorState, Transaction } from "./state.js";
+import { type Command, type EditorState, Plugin, type Transaction } from "./state.js";
 import {
   type Around,
   apply,
@@ -31,7 +31,14 @@ import {
   tracking,
   WORD_LOOK,
 } from "./tablecommands.js";
-import { CellSelection, coveringAt, emptyRowLike, type GridCell, gridOf } from "./tables.js";
+import {
+  CellSelection,
+  coveringAt,
+  emptyRowLike,
+  type GridCell,
+  goToCell,
+  gridOf,
+} from "./tables.js";
 import { withEnvelope, wordContext } from "./word.js";
 import { ensureStyle } from "./wordformat.js";
 
@@ -1027,4 +1034,70 @@ export function eraseTableLine(
       replaceTable(tr, pos, table, next, Math.min(top, other.row), Math.min(left, other.column)),
     );
   };
+}
+
+// ---- Moving the table (53.7) ----------------------------------------------------------------------
+
+/**
+ * The table around the selection before the block above it (-1) or after the one below (1), as
+ * its handle on the page drags it. A table of the body itself (not one in a cell, a header or a
+ * note); where `moveBlocks` refuses it goes nowhere. While tracking it is recorded as
+ * `moveBlocks` does.
+ */
+export function moveTable(dir: -1 | 1): Command {
+  return (state, dispatch) => {
+    const found = around(state);
+    if (!found) return false;
+    const { doc } = state;
+    const { pos, table } = found;
+    const $pos = doc.resolve(pos);
+    const next = $pos.depth === 0 ? doc.maybeChild($pos.index() + (dir < 0 ? -1 : 1)) : null;
+    if (!next) return false;
+    const end = pos + table.nodeSize;
+    const at = dir < 0 ? pos - next.nodeSize : end + next.nodeSize;
+    return moveBlocks(
+      pos,
+      end,
+      at,
+    )(
+      state,
+      dispatch &&
+        ((tr) => {
+          // Still selected, to move on; tracked, what is selected is the one put in.
+          const to = dir < 0 ? at : at - table.nodeSize;
+          const moved = tracking(state) ? null : aroundCell(tr.doc, to + 2);
+          if (moved?.table.eq(table)) tr.setSelection(partSelection(tr.doc, moved, "table"));
+          dispatch(tr);
+        }),
+    );
+  };
+}
+
+/** `command` while all of a table is selected; else the key is the text's. */
+const whenTableSelected =
+  (command: Command): Command =>
+  (state, dispatch) => {
+    const found = state.selection instanceof CellSelection && around(state);
+    return (
+      !!found &&
+      state.selection.eq(partSelection(state.doc, found, "table")) &&
+      command(state, dispatch)
+    );
+  };
+
+/**
+ * Tab and Shift+Tab between cells: before the lists' Tab (in a cell Word moves, numbered or not).
+ * Word's Split Table; its Alt+Shift+Up and Down with all of the table selected.
+ * @internal
+ */
+export function tableKeymap(): Plugin {
+  return new Plugin({
+    keymap: {
+      Tab: goToCell(1),
+      "Shift-Tab": goToCell(-1),
+      "Mod-Shift-Enter": splitTable,
+      "Alt-Shift-ArrowUp": whenTableSelected(moveTable(-1)),
+      "Alt-Shift-ArrowDown": whenTableSelected(moveTable(1)),
+    },
+  });
 }

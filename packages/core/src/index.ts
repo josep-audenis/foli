@@ -327,6 +327,7 @@ export {
   moveInlineObject,
   moveObject,
   moveOutlineItem,
+  moveTable,
   type NavigationRequest,
   type NewPicture,
   type NewStyle,

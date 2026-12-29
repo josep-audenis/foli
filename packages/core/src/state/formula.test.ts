@@ -298,6 +298,14 @@ describe("the Formula command", () => {
     editor.select(pos);
   };
 
+  it("does not take one that reads the cell it goes in", () => {
+    const editor = editorOf([["5"], ["7"]]);
+    at(editor, "7");
+    expect(formulaResult(editor.state, "=SUM(A1:A2)")).toEqual({ error: "circular" });
+    expect(editor.run(insertFormula("=A2"))).toBe(false);
+    expect(formulaResult(editor.state, "=SUM(ABOVE)")).toEqual({ text: "5" });
+  });
+
   it("offers the numbers above, else to the left", () => {
     const editor = editorOf([
       ["1", "2", ""],

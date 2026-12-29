@@ -9,7 +9,7 @@ import type { Mappable } from "../transform/stepmap.js";
 import { attempt as attemptTr } from "./attempt.js";
 import { MARK_ATTRS } from "./mark.js";
 import { Selection, type SelectionJSON, TextSelection } from "./selection.js";
-import { type Command, type EditorState, Plugin, stateBefore, type Transaction } from "./state.js";
+import { type Command, type EditorState, stateBefore, type Transaction } from "./state.js";
 import { trackState, untracked } from "./track.js";
 
 const isTable = (node: Node) => node.type.name === "table";
@@ -416,13 +416,6 @@ function cellAtColumn(table: Node, tableStart: number, r: number, column: number
     cellPos += cell.nodeSize;
   }
   return null;
-}
-/**
- * Tab and Shift+Tab between cells: before the lists' Tab (in a cell Word moves, numbered or not).
- * @internal
- */
-export function tableKeymap(): Plugin {
-  return new Plugin({ keymap: { Tab: goToCell(1), "Shift-Tab": goToCell(-1) } });
 }
 
 // ---- Cell selections (10.6c) ---------------------------------------------------------------------

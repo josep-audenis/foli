@@ -10,11 +10,18 @@ import {
   type CellBorderPreset,
   CellSelection,
   type Command,
+  type ConvertRefused,
+  deleteCells as deleteCellsCommand,
   deleteColumns as deleteColumnsCommand,
   deleteRows as deleteRowsCommand,
   distributeColumns as distributeColumnsCommand,
+  type EditorState,
+  type FormulaProblem,
   Fragment,
+  formulaResult,
+  insertCells as insertCellsCommand,
   insertColumn,
+  insertFormula,
   insertRow,
   insertTable as insertTableCommand,
   joinHistory,
@@ -23,17 +30,28 @@ import {
   type Node,
   type ResolvedPos,
   Slice,
+  type SortKey,
+  type SortType,
   setCellBorders as setCellBordersCommand,
   setCellShading,
   setTableProperties as setTablePropertiesCommand,
   setTableStyle as setTableStyleCommand,
   setTableStyleOptions as setTableStyleOptionsCommand,
   setTextDirection,
+  sort as sortCommand,
+  sortTarget,
   splitCell as splitCellCommand,
+  splitCells as splitCellsCommand,
+  splitTable as splitTableCommand,
   type TablePropertiesChange,
   type TableStyleOptions,
+  TextSelection,
   tablePropertiesAt,
   tableStyles,
+  tableToText as tableToTextCommand,
+  tableToTextRefused,
+  textToTable as textToTableCommand,
+  textToTablePlan,
   toggleHeaderRow,
 } from "@folijs/core";
 import {
@@ -1068,7 +1086,7 @@ function untrackedEdit(
   handle: string,
   what: (table: string) => string,
   prepare: (table: Table) => readonly Step[] | Refusal,
-  failure: string,
+  failure: string | (() => string),
   instead = TRACKED_INSTEAD,
 ): Result<Changed> {
   const table = tableOf(context, handle);
@@ -1086,7 +1104,10 @@ function untrackedEdit(
     if (typeof command !== "function") return command;
     const changed = context.editor.state.doc !== before;
     if (!runUntracked(context, changed ? joined(command) : command))
-      return refuse("refused", `${failure} Nothing was changed.`);
+      return refuse(
+        "refused",
+        `${typeof failure === "string" ? failure : failure()} Nothing was changed.`,
+      );
     keepHandle(context, table);
   }
   return { ok: true, ...withUntracked(answer(context, table.handle), [label]) };
@@ -1223,12 +1244,16 @@ export function mergeCells(
   );
 }
 
-/** @internal Splits a merged cell back into its grid's cells; the text stays in the first. */
+/**
+ * @internal Splits a merged cell back into its grid's cells, the text staying in the first; or,
+ * with `into`, any cell into so many rows and columns, its paragraphs shared out over them.
+ */
 export function splitCell(
   context: Context,
   handle: string,
   row: number,
   column: number,
+  into?: { rows: number; columns: number },
 ): Result<Changed> {
   return untrackedEdit(
     context,
@@ -1237,14 +1262,24 @@ export function splitCell(
     (table) => {
       const cell = cellAt(table, row, column);
       if ("ok" in cell) return cell;
-      if (((cell.node.attrs.gridSpan as number | null) ?? 1) === 1 && !cell.node.attrs.vMerge)
-        return refuse("invalid", `The cell at row ${row}, column ${column} is not merged.`);
+      const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 1;
+      if (into && !(whole(into.rows) && whole(into.columns) && into.rows * into.columns > 1))
+        return refuse("invalid", "into is how many: { rows: 1, columns: 2 }, two cells or more.");
+      if (
+        !into &&
+        ((cell.node.attrs.gridSpan as number | null) ?? 1) === 1 &&
+        !cell.node.attrs.vMerge
+      )
+        return refuse(
+          "invalid",
+          `The cell at row ${row}, column ${column} is not merged: say into how many rows and columns to split it.`,
+        );
       const at = rowOf(table, cell).index;
       const changes = rowChangesIn(table, at, at, cell.column, cell.column + cell.span - 1);
       if (changes) return changes;
-      return [inCell(context, cell, splitCellCommand)];
+      return [inCell(context, cell, into ? splitCellsCommand(into) : splitCellCommand)];
     },
-    "The cell could not be split (a locked content control?).",
+    `The cell could not be split${into ? " so: a cell merged down rows splits into rows that divide them, a table has 63 columns at most, and none is split with changes in its rows, or" : ""} (a locked content control?).`,
   );
 }
 
@@ -1307,4 +1342,333 @@ export function autoFitTable(
       : "The table keeps no column widths of its own to fit (Word sizes it).",
     "Or, tracked: properties width and cellWidth.",
   );
+}
+
+// ---- The rest of Table Layout (Phase 53) -----------------------------------------------------------
+
+/** What to sort by: a column (or a paragraph's part between tabs) from 1. */
+export interface SortBy {
+  column: number;
+  /** As its texts look when left out. */
+  type?: SortType;
+  descending?: boolean;
+}
+export interface SortTableOptions {
+  /** The first row (or paragraph) stays: as it looks when left out. */
+  header?: boolean;
+  /** Of paragraphs, not a table: the last one's handle. */
+  to?: string;
+}
+
+const SORT_REFUSED: Record<string, string> = {
+  merged: "It has cells merged down its rows, which Word does not sort either.",
+  range: "A field or a range runs over what would be sorted.",
+  control: "A content control holds some of what would be sorted.",
+  section: "A section ends in what would be sorted.",
+  table: "There is a table among the paragraphs: sort it by its own handle.",
+  nothing: "There are not two rows or paragraphs to sort.",
+};
+
+/** The selection from block `first` to block `last`'s end, two paragraphs of one story. */
+function selectBlocks(context: Context, first: string, last: string): Refusal | null {
+  const [a, b] = [resolve(context, first), resolve(context, last)];
+  if ("ok" in a) return a;
+  if ("ok" in b) return b;
+  if (!a.node.isTextblock || !b.node.isTextblock || a.pos > b.pos)
+    return refuse(
+      "invalid",
+      `${first} to ${last} are not paragraphs, the first one's handle first.`,
+    );
+  const { editor } = context;
+  const { tr } = editor.state;
+  editor.dispatch(
+    tr.setSelection(TextSelection.create(tr.doc, a.pos + 1, b.pos + b.node.nodeSize - 1)),
+  );
+  return null;
+}
+
+/** The handles of the blocks the selection reaches into, each table's own line among them. */
+function selectedHandles(context: Context): string[] {
+  const { doc, selection } = context.editor.state;
+  const out: string[] = [];
+  doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+    if (node.isTextblock || node.type.name === "table") out.push(context.handles.at(pos, node));
+    return !node.isTextblock;
+  });
+  return out;
+}
+
+/**
+ * A change Word cannot track of the paragraphs `first` to `last`: `command` runs with tracking
+ * off, or `why` says, as the document is then, why it cannot.
+ */
+function untrackedBlocks(
+  context: Context,
+  first: string,
+  last: string,
+  what: string,
+  why: (state: EditorState) => string | null,
+  command: Command,
+  instead: string,
+): Result<Changed> {
+  if (!context.untracked) {
+    const refusal = untrackedRefusal([what]);
+    return { ...refusal, message: `${refusal.message} ${instead}` };
+  }
+  const refusal = selectBlocks(context, first, last);
+  if (refusal) return refusal;
+  let reason: string | null = null;
+  const done = runUntracked(context, (state, dispatch) => {
+    reason = why(state);
+    return reason === null && command(state, dispatch);
+  });
+  if (!done)
+    return refuse(
+      "refused",
+      `${reason ?? "A locked content control is in the way."} Nothing was changed.`,
+    );
+  return { ok: true, ...withUntracked(changed(context, selectedHandles(context)), [what]) };
+}
+
+/**
+ * @internal Word's Sort: a table's rows, or the paragraphs `handle` to `to` (a list's items with
+ * those under them), by one to three columns, in the order of the text's language.
+ */
+export function sortTable(
+  context: Context,
+  handle: string,
+  by: readonly SortBy[],
+  { header, to }: SortTableOptions = {},
+): Result<Changed> {
+  if (
+    !Array.isArray(by) ||
+    by.length < 1 ||
+    by.length > 3 ||
+    !by.every(
+      (k) =>
+        Number.isInteger(k?.column) &&
+        k.column >= 1 &&
+        (k.type === undefined || ["text", "number", "date"].includes(k.type)),
+    )
+  )
+    return refuse(
+      "invalid",
+      'Sort by one to three columns: [{ "column": 2, "type": "number", "descending": true }]; type is text, number or date.',
+    );
+  let reason: string | null = null;
+  const why = (state: EditorState) => {
+    const target = sortTarget(state);
+    if ("refused" in target) return SORT_REFUSED[target.refused] ?? "It cannot be sorted.";
+    const missing = by.find(
+      (k) => k.column > target.fields.length && k.column > target.types.length,
+    );
+    return missing ? `There is no column ${missing.column} to sort by.` : null;
+  };
+  const command: Command = (state, dispatch) => {
+    reason = why(state);
+    const target = sortTarget(state);
+    if (reason !== null || "refused" in target) return false;
+    const keys = by.map(
+      ({ column, type, descending }): SortKey => ({
+        field: column - 1,
+        type: type ?? target.types[column - 1] ?? "text",
+        ...(descending ? { descending } : {}),
+      }),
+    );
+    return sortCommand({ keys, header: header ?? target.header })(state, dispatch);
+  };
+  if (to !== undefined)
+    return untrackedBlocks(
+      context,
+      handle,
+      to,
+      `the paragraphs ${handle} to ${to} sorted`,
+      why,
+      command,
+      "Or, tracked: move the paragraphs one by one.",
+    );
+  return untrackedEdit(
+    context,
+    handle,
+    (t) => `the rows of table ${t} sorted`,
+    (table) => [inCell(context, table.rows[0]?.cells[0], command)],
+    () => reason ?? "It is sorted so already.",
+  );
+}
+
+const CONVERT_REFUSED: Record<ConvertRefused, string> = {
+  tracking: "Changes are being tracked.",
+  changes: "It holds tracked changes: they are accepted or rejected first.",
+  range: "A field reaches out of it.",
+  control: "A content control holds some of it.",
+  section: "A section ends in it.",
+  break: "A page or column break is in it.",
+  table: "There is a table among the paragraphs.",
+  columns: "That makes more than 63 columns.",
+  nothing: "There is nothing to convert.",
+};
+const separatorOf = (separator: unknown) =>
+  separator === undefined || (typeof separator === "string" && [...separator].length === 1)
+    ? null
+    : refuse(
+        "invalid",
+        'separator is one character: "\\t" (a tab), ";", ",", or "\\n" for a paragraph each cell.',
+      );
+
+/** @internal Word's Convert Text to Table: the paragraphs `first` to `last`, a row each. */
+export function textToTable(
+  context: Context,
+  first: string,
+  last: string,
+  separator?: string,
+): Result<Changed> {
+  const wrong = separatorOf(separator);
+  if (wrong) return wrong;
+  const options = separator === undefined ? {} : { separator };
+  return untrackedBlocks(
+    context,
+    first,
+    last,
+    `the paragraphs ${first} to ${last} made a table`,
+    (state) => {
+      const plan = textToTablePlan(state, options);
+      return "refused" in plan ? CONVERT_REFUSED[plan.refused] : null;
+    },
+    textToTableCommand(options),
+    "Or, tracked: insert_table with the cells you want, and delete the paragraphs.",
+  );
+}
+
+/** @internal Word's Convert Table to Text: a row's cells one after another, `separator` between. */
+export function tableToText(context: Context, handle: string, separator = "\t"): Result<Changed> {
+  const wrong = separatorOf(separator);
+  if (wrong) return wrong;
+  const table = tableOf(context, handle);
+  if ("ok" in table) return table;
+  const what = `table ${table.handle} made text`;
+  if (!context.untracked) return untrackedRefusal([what]);
+  const cell = table.rows[0]?.cells[0];
+  if (cell) caretIn(context, cell);
+  let reason: ConvertRefused | null = null;
+  const done = runUntracked(context, (state, dispatch) => {
+    reason = tableToTextRefused(state);
+    return reason === null && tableToTextCommand({ separator })(state, dispatch);
+  });
+  if (!done)
+    return refuse(
+      "refused",
+      `${reason ? CONVERT_REFUSED[reason] : "A locked content control is in the way."} Nothing was changed.`,
+    );
+  return { ok: true, ...withUntracked(changed(context, selectedHandles(context)), [what]) };
+}
+
+/** @internal Word's Split Table: the rows from `row` on become a table of their own. */
+export function splitTable(context: Context, handle: string, row: number): Result<Changed> {
+  const done = untrackedEdit(
+    context,
+    handle,
+    (t) => `table ${t} split in two`,
+    (table) => {
+      const at = rowAt(table, row);
+      if ("ok" in at) return at;
+      if (row === 1) return refuse("invalid", "row is the second table's first: 2 or more.");
+      return [inCell(context, at.cells[0], splitTableCommand)];
+    },
+    "The table could not be split there (a locked content control?).",
+  );
+  if (!done.ok) return done;
+  // The caret is between the two.
+  const { $from } = context.editor.state.selection;
+  const next = $from.after($from.depth);
+  const below = context.editor.state.doc.nodeAt(next);
+  if (below?.type.name !== "table") return done;
+  const second = answer(context, context.handles.at(next, below));
+  const [note = "", ...lines] = done.text.split("\n").reverse();
+  return {
+    ...done,
+    blocks: [...done.blocks, ...second.blocks],
+    text: [...lines.reverse(), second.text, note].join("\n"),
+  };
+}
+
+/** @internal Word's Insert Cells or Delete Cells: one cell, the others of its row or column shifted. */
+export function shiftCells(
+  context: Context,
+  handle: string,
+  row: number,
+  column: number,
+  change: "insert" | "delete",
+  shift: "row" | "column" = "row",
+): Result<Changed> {
+  return untrackedEdit(
+    context,
+    handle,
+    (t) => `the cell ${change === "insert" ? "inserted in" : "deleted from"} table ${t}`,
+    (table) => {
+      if (shift !== "row" && shift !== "column")
+        return refuse("invalid", ONE_OF("shift", ["row", "column"]));
+      const cell = cellAt(table, row, column);
+      if ("ok" in cell) return cell;
+      const at = rowOf(table, cell).index;
+      const last = shift === "row" ? at : table.node.childCount - 1;
+      const changes = rowChangesIn(table, at, last, cell.column, columnsOf(table));
+      if (changes) return changes;
+      return [
+        inCell(
+          context,
+          cell,
+          change === "insert"
+            ? insertCellsCommand(shift === "row" ? "right" : "down")
+            : deleteCellsCommand(shift === "row" ? "left" : "up"),
+        ),
+      ];
+    },
+    "The cells could not be shifted: a merged cell is in the way, or the row would pass Word's 63 columns (or a locked content control).",
+  );
+}
+
+const FORMULA_PROBLEMS: Record<FormulaProblem, string> = {
+  syntax: "That is no formula Word follows: =SUM(ABOVE), =B2*C2, =ROUND(AVERAGE(B2:B5),2).",
+  "zero-divide": "The formula divides by zero.",
+  "no-cell": "The formula names a cell the table does not have.",
+  "no-table": "The formula names a table or a bookmark that is not there.",
+  circular: "The formula reads its own cell, or one that reads it.",
+  size: "The formula is too long, or reads too many cells.",
+};
+
+/**
+ * @internal Word's Formula in a cell, in place of its text: `formula` from its `=`, its result
+ * written as the `format` picture says (`#,##0.00`). Tracked.
+ */
+export function setFormula(
+  context: Context,
+  handle: string,
+  row: number,
+  column: number,
+  formula: string,
+  format = "",
+): Result<Changed> {
+  if (typeof formula !== "string" || typeof format !== "string")
+    return refuse("invalid", FORMULA_PROBLEMS.syntax);
+  // Where the formula reads from: before the cell's text is taken out.
+  const emptied = setCells(context, handle, [{ row, column, text: "" }]);
+  if (!emptied.ok) return emptied;
+  const table = tableOf(context, handle);
+  if ("ok" in table) return table;
+  const cell = cellAt(table, row, column);
+  if ("ok" in cell) return cell;
+  caretIn(context, cell);
+  const { editor } = context;
+  const result = formulaResult(editor.state, formula, format);
+  if ("error" in result)
+    return refuse("invalid", `${FORMULA_PROBLEMS[result.error]} Nothing was changed.`);
+  if (!editor.run(joined(insertFormula(formula, format))))
+    return refuse(
+      "refused",
+      "The formula could not be inserted (a locked content control?). Nothing was changed.",
+    );
+  const now = tableOf(context, table.handle);
+  const at = "ok" in now ? now : cellAt(now, row, column);
+  const handles = "ok" in at ? undefined : paragraphsIn(context, at.pos, at.node);
+  return { ok: true, ...answer(context, table.handle, handles) };
 }

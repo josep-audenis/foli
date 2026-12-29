@@ -73,7 +73,7 @@ import type { StorySide, StoryVariant } from "./sections.js";
 import { Selection, TextSelection } from "./selection.js";
 import { type Command, EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
 import { callListener, StoryEditing } from "./stories.js";
-import { tableKeymap } from "./tables.js";
+import { tableKeymap } from "./tablelayout.js";
 import { textBoxesPlugin } from "./textboxes.js";
 import {
   type ReviewView,

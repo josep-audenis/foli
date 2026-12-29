@@ -995,8 +995,12 @@ class Formulas {
       const count = () => {
         if (++this.read > MAX_CELLS_READ) throw new FormulaError("size");
       };
-      const textAt = (cell: { pos: number; node: Node }) => this.textOf(cell.pos, cell.node);
-      table = tableScope(rows, $pos.before(depth), style, textAt, count);
+      const own = $pos.before(depth);
+      const textAt = (cell: { pos: number; node: Node }) => {
+        if (cell.pos === own) throw new FormulaError("circular");
+        return this.textOf(cell.pos, cell.node);
+      };
+      table = tableScope(rows, own, style, textAt, count);
     }
     const value = evaluateFormula(parts.expression, {
       ...table,

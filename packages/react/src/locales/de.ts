@@ -1571,6 +1571,9 @@ export const de: CompleteLocale = {
     "Type the character the text is separated at.":
       "Geben Sie das Zeichen ein, an dem der Text getrennt ist.",
     "View Gridlines": "Gitternetzlinien anzeigen",
+    "Move table up": "Tabelle nach oben verschieben",
+    "Move table down": "Tabelle nach unten verschieben",
+    "Move the selected table": "Markierte Tabelle verschieben",
   },
 };
 

@@ -22,6 +22,7 @@ import {
   drawTableLine,
   eraseTableLine,
   insertCells,
+  moveTable,
   type SplitCellsOptions,
   selectTablePart,
   splitCells,
@@ -566,6 +567,37 @@ describe("table to text", () => {
     const revision = { insertion: { id: 1, author: "x" } };
     expect(why(table([{ attrs: { revision }, cells: ["a"] }]))).toBe("changes");
     expect(why(table([["a"]]), { author: "Me", trackChanges: true })).toBe("tracking");
+  });
+});
+
+describe("move table (53.7)", () => {
+  it("goes past the block above or below, still selected, one undo step each", () => {
+    const editor = editorOf([p("One"), square(), p("Two"), p("End")]);
+    const order = () =>
+      editor.state.doc.content.content.map((n) => (n.type.name === "table" ? "[]" : n.textContent));
+    select(editor, "a1");
+    expect(editor.run(selectTablePart("table"))).toBe(true);
+    const key = (name: string) =>
+      editor.state.plugins.some((plugin) => {
+        const command = plugin.spec.keymap?.[name];
+        return !!command && editor.run(command);
+      });
+    expect(key("Alt-Shift-ArrowDown")).toBe(true);
+    expect(order()).toEqual(["One", "Two", "[]", "End"]);
+    expect(key("Alt-Shift-ArrowUp")).toBe(true);
+    expect(key("Alt-Shift-ArrowUp")).toBe(true);
+    expect(order()).toEqual(["[]", "One", "Two", "End"]);
+    // Nothing above.
+    expect(key("Alt-Shift-ArrowUp")).toBe(false);
+    undo(editor);
+    expect(order()).toEqual(["One", "[]", "Two", "End"]);
+    // The keys are the text's unless all of it is selected; the command is not.
+    select(editor, "a1");
+    expect(key("Alt-Shift-ArrowDown")).toBe(false);
+    expect(editor.run(moveTable(1))).toBe(true);
+    expect(order()).toEqual(["One", "Two", "[]", "End"]);
+    // Word's document ends with a paragraph.
+    expect(editor.can(moveTable(1))).toBe(false);
   });
 });
 

@@ -31,6 +31,8 @@ export type {
   CellText,
   InsertTableOptions,
   ShadeOptions,
+  SortBy,
+  SortTableOptions,
   TableFormat,
 } from "./tables.js";
 export type {

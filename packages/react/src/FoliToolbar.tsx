@@ -83,6 +83,7 @@ import {
   listKindAt,
   mergeCells,
   mirrorMargins,
+  moveTable,
   type NavigationRequest,
   type NoteKind,
   type NotePropertiesJSON,
@@ -3465,6 +3466,9 @@ const RIBBON_ITEMS: readonly Item[] = [
       { key: "selectColumn", label: "Select Column", command: selectTablePart("column") },
       { key: "selectRow", label: "Select Row", command: selectTablePart("row") },
       { key: "selectWholeTable", label: "Select Table", command: selectTablePart("table") },
+      // The keyboard's way to what the table's handle does on the page (53.7).
+      { key: "moveTableUp", label: "Move table up", command: moveTable(-1) },
+      { key: "moveTableDown", label: "Move table down", command: moveTable(1) },
     ],
   },
   {

@@ -496,6 +496,7 @@ export {
   drawTableLine,
   eraseTableLine,
   insertCells,
+  moveTable,
   type SplitCellsOptions,
   selectTablePart,
   splitCells,

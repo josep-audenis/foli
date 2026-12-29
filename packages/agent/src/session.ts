@@ -63,15 +63,23 @@ import {
   insertTable,
   mergeCells,
   type ShadeOptions,
+  type SortBy,
+  type SortTableOptions,
   setCellBorders,
   setCells,
   setColumnWidth,
+  setFormula,
   setHeaderRows,
   setTableProperties,
   setTableStyle,
   shadeCells,
+  shiftCells,
+  sortTable,
   splitCell,
+  splitTable,
   type TableFormat,
+  tableToText,
+  textToTable,
 } from "./tables.js";
 import {
   addControlItem,
@@ -321,8 +329,49 @@ export interface Session {
   deleteColumns(handle: string, column: number, count?: number): Result<Changed>;
   /** Merges the cells from the first of `cells` to the last (the two), untracked. */
   mergeCells(handle: string, cells: readonly CellPlace[]): Result<Changed>;
-  /** Splits a merged cell back into its grid's cells, untracked. */
-  splitCell(handle: string, row: number, column: number): Result<Changed>;
+  /** Splits a merged cell back into its grid's cells, or any cell `into` so many; untracked. */
+  splitCell(
+    handle: string,
+    row: number,
+    column: number,
+    into?: { rows: number; columns: number },
+  ): Result<Changed>;
+  /**
+   * Puts a formula in a cell in place of its text, as Word's Formula: `=SUM(ABOVE)`, `=B2*C2`;
+   * `format` is the result's number format (`#,##0.00`). A tracked change.
+   */
+  setFormula(
+    handle: string,
+    row: number,
+    column: number,
+    formula: string,
+    format?: string,
+  ): Result<Changed>;
+  /**
+   * Sorts a table's rows by one to three columns; with `to`, the paragraphs from `handle` to it,
+   * by their parts between tabs. In the order of the text's language; untracked.
+   */
+  sortTable(handle: string, by: readonly SortBy[], options?: SortTableOptions): Result<Changed>;
+  /** Makes the paragraphs `first` to `last` a table, parted at `separator` (guessed); untracked. */
+  textToTable(first: string, last: string, separator?: string): Result<Changed>;
+  /** Makes a table text, `separator` (a tab) between its cells; untracked. */
+  tableToText(handle: string, separator?: string): Result<Changed>;
+  /** Makes the rows from `row` on a table of their own, untracked. */
+  splitTable(handle: string, row: number): Result<Changed>;
+  /** Inserts an empty cell at a place, the others of its row (or column) shifted on; untracked. */
+  insertCell(
+    handle: string,
+    row: number,
+    column: number,
+    shift?: "row" | "column",
+  ): Result<Changed>;
+  /** Deletes the cell at a place, the others of its row (or column) shifted back; untracked. */
+  deleteCell(
+    handle: string,
+    row: number,
+    column: number,
+    shift?: "row" | "column",
+  ): Result<Changed>;
   /** Sets a grid column's width in points (the table widens or narrows), untracked. */
   setColumnWidth(handle: string, column: number, width: number): Result<Changed>;
   /**
@@ -736,8 +785,22 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     deleteColumns: (handle, column, count) =>
       whole(() => deleteColumns(contextOf(handle), handle, column, count)),
     mergeCells: (handle, cells) => whole(() => mergeCells(contextOf(handle), handle, cells)),
-    splitCell: (handle, row, column) =>
-      whole(() => splitCell(contextOf(handle), handle, row, column)),
+    splitCell: (handle, row, column, into) =>
+      whole(() => splitCell(contextOf(handle), handle, row, column, into)),
+    setFormula: (handle, row, column, formula, format) =>
+      whole(() => setFormula(contextOf(handle), handle, row, column, formula, format)),
+    sortTable: (handle, by, options) =>
+      oneStory([handle, options?.to ?? handle]) ??
+      whole(() => sortTable(contextOf(handle), handle, by, options)),
+    textToTable: (first, last, separator) =>
+      oneStory([first, last]) ?? whole(() => textToTable(contextOf(first), first, last, separator)),
+    tableToText: (handle, separator) =>
+      whole(() => tableToText(contextOf(handle), handle, separator)),
+    splitTable: (handle, row) => whole(() => splitTable(contextOf(handle), handle, row)),
+    insertCell: (handle, row, column, shift) =>
+      whole(() => shiftCells(contextOf(handle), handle, row, column, "insert", shift)),
+    deleteCell: (handle, row, column, shift) =>
+      whole(() => shiftCells(contextOf(handle), handle, row, column, "delete", shift)),
     setColumnWidth: (handle, column, width) =>
       whole(() => setColumnWidth(contextOf(handle), handle, column, width)),
     autoFitTable: (handle, mode) => whole(() => autoFitTable(contextOf(handle), handle, mode)),
