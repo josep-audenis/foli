@@ -784,7 +784,7 @@ describe("draw and rub out lines", () => {
     run(editor, insertTable(1, 1, { width: 3000, height: 900 }));
     expect(attrsOf(editor).grid).toEqual([3000]);
     const made = editorOf([square(), p()]);
-    expect(run(made, drawTableLine(cells(made, "b1", "b2"), "column", 2500))[0]).toEqual([
+    expect(run(made, drawTableLine(cells(made, "b1", "b2"), "column", 0.25))[0]).toEqual([
       "a1 b1  c1",
       "a2 b2  c2",
       "a3 b3*2 c3",
@@ -797,7 +797,7 @@ describe("draw and rub out lines", () => {
       " ^*2 ^",
     ]);
     // Too near an edge to be a cell.
-    refused(made, drawTableLine(cells(made, "a1"), "column", 30));
+    refused(made, drawTableLine(cells(made, "a1"), "column", 0.02));
   });
 
   it("makes two cells one, and hides a line that cannot go", () => {

@@ -108,6 +108,29 @@ export function around(state: EditorState): Around | null {
   };
 }
 
+/**
+ * The table around the cell at `pos`, as `around` gives it for a caret in it.
+ * @internal
+ */
+export function aroundCell(doc: Node, pos: number): Around | null {
+  if (pos < 0 || pos > doc.content.size || doc.nodeAt(pos)?.type.name !== "tableCell") return null;
+  const $cell = doc.resolve(pos);
+  const table = $cell.node($cell.depth - 1);
+  const start = $cell.before($cell.depth - 1);
+  const grid = gridOf(table, start);
+  const at = grid.find((c) => c.pos === pos);
+  if (!at) return null;
+  return {
+    table,
+    pos: start,
+    grid,
+    top: at.row,
+    bottom: at.row + at.rowSpan - 1,
+    left: at.column,
+    right: at.column + at.span - 1,
+  };
+}
+
 /** A row's cells with the grid column each starts at. */
 export function placed(row: Node): { cell: Node; column: number; span: number }[] {
   const out: { cell: Node; column: number; span: number }[] = [];
@@ -246,11 +269,12 @@ export const insertHorizontalRule: Command = (state, dispatch) => {
 /**
  * Inserts an empty row above the selection's first row (`dir` -1) or below its last (1), like
  * that row (its cells' properties, no content); a vertical merge running across it goes on
- * through the new row. While tracking, the row is a tracked insertion.
+ * through the new row. While tracking, the row is a tracked insertion. `cell`: beside the cell at
+ * that position, not the selection.
  */
-export function insertRow(dir: -1 | 1): Command {
+export function insertRow(dir: -1 | 1, cell?: number): Command {
   return (state, dispatch) => {
-    const found = around(state);
+    const found = cell === undefined ? around(state) : aroundCell(state.doc, cell);
     if (!found) return false;
     const { table, pos } = found;
     const index = dir < 0 ? found.top : found.bottom;
@@ -391,12 +415,12 @@ export function replaceTable(
  * Inserts an empty column left of the selection's first column (`dir` -1) or right of its last
  * (1), as wide as that column: a cell spanning the boundary grows by it; the new cells take
  * their neighbour's properties (a vertical merge too). Not while tracking (Foli does not
- * record column changes yet).
+ * record column changes yet). `cell`: beside the cell at that position, not the selection.
  */
-export function insertColumn(dir: -1 | 1): Command {
+export function insertColumn(dir: -1 | 1, cell?: number): Command {
   return (state, dispatch) => {
     if (tracking(state)) return false;
-    const found = around(state);
+    const found = cell === undefined ? around(state) : aroundCell(state.doc, cell);
     const paragraph = state.schema.nodes.paragraph;
     if (!found || !paragraph) return false;
     const { table, pos, top } = found;

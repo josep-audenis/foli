@@ -16,6 +16,7 @@ import {
   type Around,
   apply,
   around,
+  aroundCell,
   blank,
   deleteTable,
   emptyLike,
@@ -955,13 +956,13 @@ export function splitCells(options: SplitCellsOptions): Command {
 
 /**
  * Word's Draw Table inside a table (53.6): a line down (`"column"`) or across (`"row"`) the
- * cells at positions `cells` of one table. A line down parts each at `at` twips from the table's
- * left; one across parts the cells' row in two. One undo step; not while tracking.
+ * cells at positions `cells` of one table. A line down goes at `at` of the first's width (0 to 1),
+ * and parts each it crosses; one across parts the cells' row in two. Their text stays in the first part. One undo step; not while tracking.
  */
 export function drawTableLine(
   cells: readonly number[],
   direction: "column" | "row",
-  at = 0,
+  at = 0.5,
 ): Command {
   return (state, dispatch) => {
     if (tracking(state)) return false;
@@ -969,13 +970,15 @@ export function drawTableLine(
     if (!found) return false;
     const edges = edgesOf(found.table, found.grid);
     const divisions = new Map<number, Division>();
+    const [from, to] = [edges[found.left] as number, edges[found.right + 1] as number];
+    const line = Math.round(from + (to - from) * at);
     let row = found.top;
     for (const c of found.grid) {
       if (!cells.includes(c.pos)) continue;
       const [a, b] = [edges[c.column] as number, edges[c.column + c.span] as number];
       if (direction === "row") divisions.set(c.pos, { edges: [], rows: 2 });
-      else if (at - a >= MIN_COLUMN / 2 && b - at >= MIN_COLUMN / 2)
-        divisions.set(c.pos, { edges: [Math.round(at)], rows: 1 });
+      else if (line - a >= MIN_COLUMN / 2 && b - line >= MIN_COLUMN / 2)
+        divisions.set(c.pos, { edges: [line], rows: 1 });
       else continue;
       row = Math.min(row, c.row);
     }
@@ -983,26 +986,6 @@ export function drawTableLine(
     const lines = divided(found, linesOf(found.table, edges), divisions, false);
     if (typeof lines === "string") return false;
     return relined(state, dispatch, found, lines, edges, row, () => found.left);
-  };
-}
-
-/** The table around the cell at `pos`, as `around` gives it for that cell. */
-function aroundCell(doc: Node, pos: number): Around | null {
-  if (pos < 0 || pos > doc.content.size || doc.nodeAt(pos)?.type.name !== "tableCell") return null;
-  const $cell = doc.resolve(pos);
-  const table = $cell.node($cell.depth - 1);
-  const start = $cell.before($cell.depth - 1);
-  const grid = gridOf(table, start);
-  const at = grid.find((c) => c.pos === pos);
-  if (!at) return null;
-  return {
-    table,
-    pos: start,
-    grid,
-    top: at.row,
-    bottom: at.row + at.rowSpan - 1,
-    left: at.column,
-    right: at.column + at.span - 1,
   };
 }
 

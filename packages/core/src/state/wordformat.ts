@@ -2448,6 +2448,16 @@ function viewSwitch(name: string, next: (tr: Transaction, value: boolean) => boo
 
 const marks = viewSwitch("formattingMarks");
 const ruler = viewSwitch("ruler");
+const gridlines = viewSwitch("gridlines");
+
+/** @internal Whether gridlines show (built in; a story asks its body's). */
+export const gridlinesPlugin = gridlines.plugin;
+
+/** Whether the view shows the edges of table cells that have no border (Word's View Gridlines). */
+export const gridlinesShown = gridlines.shown;
+
+/** Word's View Gridlines (53.1): shows them, or stops; on the screen only, not in the document. */
+export const toggleGridlines: Command = gridlines.set(null);
 
 /** @internal Whether formatting marks show (built in; a story asks its body's). */
 export const formattingMarksPlugin = marks.plugin;

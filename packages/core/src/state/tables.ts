@@ -429,7 +429,6 @@ export function tableKeymap(): Plugin {
 
 /**
  * A cell where a table's grid has it: its position and the rows and grid columns it covers.
- * @internal
  */
 export interface GridCell {
   pos: number;
@@ -441,7 +440,6 @@ export interface GridCell {
 
 /**
  * A table's cells on its grid (a merge's first cell spans the rows its merge covers).
- * @internal
  */
 export function gridOf(table: Node, start: number): GridCell[] {
   const out: GridCell[] = [];
