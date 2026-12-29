@@ -1,8 +1,7 @@
 /**
  * The list of undo steps and Repeat (Phase 52, ADR-0028), over the history plugin's own events.
  */
-import type { Node } from "../model/index.js";
-import { ReplaceStep, type Step } from "../transform/steps.js";
+import { RemoveMarkStep, ReplaceStep, type Step } from "../transform/steps.js";
 import { making } from "./change.js";
 import { insertText, splitBlock } from "./commands.js";
 import { chainCommands } from "./dialogs.js";
@@ -80,7 +79,14 @@ export const repeat: Command = (state, dispatch) => {
   const from = storyBody(state)?.state ?? state;
   const done = historyKey.getState(from)?.done ?? [];
   const last = done[done.length - 1];
-  const again = last && (last.repeat ? chainCommands(last.repeat) : typedAgain(from, last));
+  // One command as it is: repeated again and again it would be wrapped once more each time.
+  const again =
+    last &&
+    (last.repeat?.length === 1
+      ? last.repeat[0]
+      : last.repeat
+        ? chainCommands(last.repeat)
+        : typedAgain(from, last));
   if (!last || !again) return false;
   if (!dispatch) return again(state);
   return making({ name: last.name, repeat: again }, () =>
@@ -92,17 +98,24 @@ export const repeat: Command = (state, dispatch) => {
 export const redoOrRepeat: Command = (state, dispatch) =>
   redo(state, dispatch) || repeat(state, dispatch);
 
-/** The text a "Typing" step typed, typed again; null for a step that did something else too. */
+/**
+ * The text a "Typing" step typed, typed again; null for a step that did something else too, but
+ * for taking out (or striking, while tracking) what was selected when it was typed.
+ */
 function typedAgain(state: EditorState, event: HistoryEvent): Command | null {
-  if (event.name !== TYPING || event.mixed || event.steps.length !== 1) return null;
-  let doc: Node | undefined = state.doc;
-  let step = event.steps[0] as Step;
-  if (step instanceof StoryEditStep) {
-    doc = wordContext(state)?.stories.get(step.id)?.doc;
-    if (step.steps.length !== 1) return null;
-    step = step.steps[0] as Step;
-  }
+  if (event.name !== TYPING || event.mixed) return null;
+  const [first] = event.steps;
+  const id = first instanceof StoryEditStep ? first.id : null;
+  if (event.steps.some((s) => (s instanceof StoryEditStep ? s.id : null) !== id)) return null;
+  const doc = id === null ? state.doc : wordContext(state)?.stories.get(id)?.doc;
+  // Undo takes the typed text out first, then gives back what it took the place of.
+  const [step, ...rest] = event.steps.flatMap((s) => (s instanceof StoryEditStep ? s.steps : [s]));
+  const givesBack = (s: Step) =>
+    s instanceof ReplaceStep
+      ? s.from === s.to
+      : s instanceof RemoveMarkStep && s.mark.type.name === "deletion";
   if (!doc || !(step instanceof ReplaceStep) || step.to > doc.content.size) return null;
+  if (!rest.every(givesBack)) return null;
   let text = true;
   doc.nodesBetween(step.from, step.to, (node) => {
     text &&= node.isText || !node.isLeaf;

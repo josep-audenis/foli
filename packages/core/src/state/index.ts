@@ -4,6 +4,7 @@ export {
   autoFormat,
   autoFormatRules,
   autoFormatted,
+  dismissAutoFormat,
   setAutoFormatRule,
   typedText,
   undoAutoFormat,

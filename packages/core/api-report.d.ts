@@ -170,7 +170,7 @@ export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 export { equationText } from "./state/find.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
-export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, making, noteKindOf, onBody, type PasteLook, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
+export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, dismissAutoFormat, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, making, noteKindOf, onBody, type PasteLook, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
@@ -881,6 +881,8 @@ export declare function autoFormatted(state: EditorState): {
  * since: a change of its own, which undo takes back.
  */
 export declare const undoAutoFormat: Command;
+/** Stops offering to take the last AutoFormat back (Escape at its button). */
+export declare const dismissAutoFormat: Command;
 /** AutoFormat's rules and whether each is on; empty without `autoFormat()`. */
 export declare function autoFormatRules(state: EditorState): {
     rule: AutoFormatRule;
@@ -2410,7 +2412,7 @@ export declare const idSlotPlugin: (clientID: string | number) => Plugin<{
 }>;
 
 // state/index.d.ts
-export { type AutoFormatOptions, type AutoFormatRule, autoFormat, autoFormatRules, autoFormatted, setAutoFormatRule, typedText, undoAutoFormat, } from "./autoformat.js";
+export { type AutoFormatOptions, type AutoFormatRule, autoFormat, autoFormatRules, autoFormatted, dismissAutoFormat, setAutoFormatRule, typedText, undoAutoFormat, } from "./autoformat.js";
 export { changeName, making, named } from "./change.js";
 export { type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, chartData, chartDataProblem, setChartData, setChartTitle, } from "./charts.js";
 export { type BroadcastJSON, type CollabOptions, collab, getVersion, type Presence, type PresenceMessage, presence, presenceMessage, type ReceivedBroadcast, receiveBroadcast, receivePresence, receiveTransaction, removePresence, type SendableSteps, sendableSteps, } from "./collab.js";

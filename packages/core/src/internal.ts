@@ -15,6 +15,7 @@ export {
   controlSpot,
   copiedDefinitions,
   deleteSelectionKeepingTables,
+  dismissAutoFormat,
   documentJSON,
   EnvelopeStep,
   editorCommand,

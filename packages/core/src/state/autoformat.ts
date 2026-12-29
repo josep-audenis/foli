@@ -299,7 +299,7 @@ export function autoFormat({ off = [], onChange }: AutoFormatOptions = {}): Plug
       init: () => ({ last: null, settings }),
       apply(tr, value) {
         const made = tr.getMeta(madeBy) as Omit<Made, "tr"> | null | undefined;
-        // Taken back (`undoAutoFormat`).
+        // Taken back (`undoAutoFormat`), or put away.
         if (made === null) return { settings, last: null };
         if (made) {
           // A list's or a style's definition stays in the document: others may use it by now.
@@ -372,6 +372,13 @@ export const undoAutoFormat: Command = (state, dispatch) => {
       .setMeta(madeBy, null);
     dispatch(tr);
   }
+  return true;
+};
+
+/** Stops offering to take the last AutoFormat back (Escape at its button). */
+export const dismissAutoFormat: Command = (state, dispatch) => {
+  if (!lastOf(state)) return false;
+  dispatch?.(state.tr.setMeta(madeBy, null));
   return true;
 };
 

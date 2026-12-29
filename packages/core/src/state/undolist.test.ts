@@ -6,7 +6,7 @@ import { changeName, named } from "./change.js";
 import { insertText, splitBlock, toggleMark } from "./commands.js";
 import { chainCommands } from "./dialogs.js";
 import { createEditor, type Editor, type EditorOptions } from "./editor.js";
-import { closeHistory, joinHistory, redo, undo } from "./history.js";
+import { closeHistory, historyKey, joinHistory, redo, undo } from "./history.js";
 import { toggleList } from "./lists.js";
 import { setSectionSetup } from "./sections.js";
 import { type Command, Plugin, type Transaction } from "./state.js";
@@ -227,6 +227,40 @@ describe("repeat (52.3)", () => {
     head.select(1);
     head.run(repeat);
     expect(lines(head)).toEqual(["erheader"]);
+  });
+
+  it("types over what is selected when that is how it was typed", () => {
+    for (const trackChanges of [false, true]) {
+      const editor = editorOf({ trackChanges, author: "Ana" }, "one two three");
+      editor.select(1, 4);
+      editor.commands.insertText("X");
+      editor.commands.insertText("Y");
+      expect(names(editor)).toEqual(["Typing"]);
+      const { doc } = editor.state;
+      const at = doc.textBetween(0, doc.content.size).indexOf("three") + 1;
+      editor.select(at, at + 5);
+      expect(editor.run(repeat)).toBe(true);
+      const live = () =>
+        editor.state.doc.firstChild?.content.content
+          .filter((n) => !n.marks.some((m) => m.type.name === "deletion"))
+          .map((n) => n.text)
+          .join("");
+      expect(live()).toBe("XY two XY");
+      editor.run(undo);
+      expect(live()).toBe("XY two three");
+    }
+  });
+
+  it("keeps the command itself, not wrapped once more each time", () => {
+    const editor = editorOf();
+    const command: Command = (state, dispatch) => {
+      dispatch?.(state.tr.insertText("x", 1));
+      return true;
+    };
+    editor.run(named("Stamp", command));
+    for (let i = 0; i < 3; i++) editor.run(repeat);
+    expect(historyKey.getState(editor.state)?.done.at(-1)?.repeat).toEqual([command]);
+    expect(lines(editor)[0]).toBe("xxxxone two");
   });
 
   it("does not type what someone else wrote inside it", () => {

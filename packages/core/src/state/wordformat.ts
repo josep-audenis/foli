@@ -1420,6 +1420,19 @@ function newList(
 }
 
 /**
+ * What Repeat makes of a list button: the same list, or out of one, never the other way. Made here,
+ * away from the state it was first pressed in, which history would keep with it.
+ */
+const turnList =
+  (kind: ListKind, on: boolean): Command =>
+  (state, dispatch) =>
+    on
+      ? wordListKindAt(state) !== kind && wrapInWordList(kind)(state, dispatch)
+      : updateParagraphs(state, dispatch, (node) =>
+          withoutNumbering(wordContext(state) as WordContext, node),
+        );
+
+/**
  * The list buttons on a v3 document: when every selected paragraph is in a list of `kind`, takes
  * them out; otherwise numbers them as `kind` (a numbered paragraph keeps its level). A list of
  * that kind right before the selection goes on; otherwise a new one starts. Paragraphs in the
@@ -1430,14 +1443,7 @@ export function toggleWordList(kind: ListKind): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context || !paragraphsIn(state).length) return false;
-    // Repeat makes the same list, or takes out of one: never the other way.
-    const change: Command =
-      wordListKindAt(state) === kind
-        ? (at, run) =>
-            updateParagraphs(at, run, (node) =>
-              withoutNumbering(wordContext(at) as WordContext, node),
-            )
-        : (at, run) => wordListKindAt(at) !== kind && wrapInWordList(kind)(at, run);
+    const change = turnList(kind, wordListKindAt(state) !== kind);
     return making({ repeat: change }, () => change(state, dispatch));
   };
 }
