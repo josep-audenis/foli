@@ -7804,8 +7804,9 @@ export class EditorView {
     const last = this.lastPaste;
     if (!last || state.doc === last.doc) return;
     // A story changed from outside its editor (undo, someone else): not told where, so it is over.
+    // The same again, when others' changes elsewhere came before it, is no change.
     if (!transactions.some((tr) => tr.docChanged)) {
-      this.lastPaste = null;
+      this.lastPaste = state.doc.eq(last.doc) ? { ...last, doc: state.doc } : null;
       return;
     }
     let { from, to } = last;

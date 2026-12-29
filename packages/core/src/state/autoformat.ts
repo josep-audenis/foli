@@ -259,9 +259,12 @@ interface AutoFormatState {
 const key = new PluginKey<AutoFormatState>("autoFormat");
 const madeBy = "autoFormatted";
 
+/** Whether `doc` is the one `last` is in; made again the same, it is (a story, after a rebase). */
+const isIn = (last: Last, doc: Node) => last.doc === doc || last.doc.eq(doc);
+
 /** `last` after `tr`: moved with it, or null when `tr` changed what it made or the caret left. */
 function follow(last: Last, tr: Transaction): Last | null {
-  if (tr.getMeta(historyOp) || last.doc !== tr.before) return null;
+  if (tr.getMeta(historyOp) || !isIn(last, tr.before)) return null;
   const { $from } = tr.selection;
   const inText = $from.parent.isTextblock;
   if (!tr.docChanged) return inText && $from.start() === last.caret ? last : null;
@@ -332,7 +335,7 @@ export function autoFormat({ off = [], onChange }: AutoFormatOptions = {}): Plug
 
 const lastOf = (state: EditorState): Last | null => {
   const last = key.getState(state)?.last;
-  return last?.doc === state.doc ? last : null;
+  return last && isIn(last, state.doc) ? last : null;
 };
 
 /**

@@ -584,15 +584,15 @@ bar (the second with the title bar too), 2026-12-29, one machine, the commit the
 and this one measured within the same hour. A paste is ten formatted paragraphs; a switch is that
 paste undone and pasted again; the undo list has 100 steps. Medians, in ms.
 
-| Done                              | Chromium before | after | WebKit before | after | Firefox after |
-| --------------------------------- | --------------: | ----: | ------------: | ----: | ------------: |
-| A key, its handler                |             7.3 |   7.6 |             9 |     9 |             8 |
-| A key, painted                    |             9.4 |   9.7 |            16 |    16 |            14 |
-| Pasted                            |            31.6 |  30.7 |            56 |    57 |             — |
-| The paste given another look      |               — |  46.3 |             — |    88 |             — |
-| The undo list opened              |               — |   3.2 |             — |     4 |             5 |
-| The search opened                 |               — |     1 |             — |     2 |             2 |
-| A word typed in it, its list drawn |              — |   2.1 |             — |     3 |             3 |
+| Done                               | Chromium before | after | WebKit before | after | Firefox after |
+| ---------------------------------- | --------------: | ----: | ------------: | ----: | ------------: |
+| A key, its handler                 |             7.3 |   7.6 |             9 |     9 |             8 |
+| A key, painted                     |             9.4 |   9.7 |            16 |    16 |            14 |
+| Pasted                             |            31.6 |  30.7 |            56 |    57 |             — |
+| The paste given another look       |               — |  46.3 |             — |    88 |             — |
+| The undo list opened               |               — |   3.2 |             — |     4 |             5 |
+| The search opened                  |               — |     1 |             — |     2 |             2 |
+| A word typed in it, its list drawn |               — |   2.1 |             — |     3 |             3 |
 
 Firefox gives a paste made by a page no data, so there it is not measured; before this phase its key
 was not measured on that machine.

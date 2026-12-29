@@ -443,6 +443,31 @@ describe("two people (52.4)", () => {
     expect(theirs.state.doc.textContent).toBe("aTiXtleb");
   });
 
+  it("in a header goes on while the other writes elsewhere, and is over once they write there", () => {
+    const { mine, theirs, settle } = session(TARGET(p({}, text("ab"))));
+    mine.editor.storyView?.edit("header");
+    settle();
+    const view = mine.editor.storyView;
+    const id = view?.open?.id ?? "";
+    view?.paste?.({ getData: (type: string) => html[type] ?? "", files: [] } as never);
+    theirs.select(3);
+    theirs.commands.insertText("THEIRS");
+    settle();
+    expect(view?.pasteOffer?.mode).toBe("styles");
+    expect(view?.switchPaste?.("text")).toBe(true);
+    settle();
+    const header = theirs.story(id) as Editor;
+    expect(header.state.doc.textContent).toBe("Red bold");
+    header.select(1);
+    header.commands.insertText("X");
+    settle();
+    expect(view?.pasteOffer).toBeNull();
+    expect(view?.switchPaste?.("source")).toBe(false);
+    settle();
+    expect(theirs.story(id)?.state.doc.textContent).toBe("XRed bold");
+    expect(theirs.state.doc.textContent).toBe("abTHEIRS");
+  });
+
   /** Another document: a picture, and a style of its own on a paragraph and on words. */
   const PICTURED: FoliDocument = {
     ...documentOf(
@@ -517,7 +542,7 @@ describe("in a header (52.4)", () => {
     const { editor } = mount(TARGET(p({}, text("body"))));
     editor.storyView?.edit("header");
     const view = editor.storyView;
-    view?.paste?.({ getData: (type: string) => ({ ...html })[type] ?? "", files: [] } as never);
+    view?.paste?.({ getData: (type: string) => html[type] ?? "", files: [] } as never);
     expect(view?.pasteOffer?.mode).toBe("styles");
     expect(JSON.stringify(editor.getDocument())).toContain("Red ");
     expect(view?.switchPaste?.("text")).toBe(true);
