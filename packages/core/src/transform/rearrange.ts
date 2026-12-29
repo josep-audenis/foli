@@ -5,15 +5,10 @@
  * with the text; mapped over what someone else typed, the step moves the text as it is now; and
  * where someone changed what it does not move, it does not apply at all, rather than half.
  */
-import { Fragment, type Node, Slice } from "../model/index.js";
+import { FoliDocumentError, Fragment, type Node, Slice } from "../model/index.js";
+import { landingsOf, type Piece, piecesOf } from "./matching.js";
 import { type Mappable, type Move, MoveMap, type StepMap } from "./stepmap.js";
 import { ReplaceStep, type Step, StepResult } from "./steps.js";
-
-/** Content moved: `from` in what was there, `to` in what is there now, from the range's start. */
-interface Piece extends Move {
-  /** Part of a paragraph's text: what is typed at its edges is typed in it. */
-  readonly inline: boolean;
-}
 
 /** `content` in place of the flat range `from..to` of a fragment. */
 interface Swap {
@@ -67,6 +62,8 @@ export class RearrangeStep extends ReplaceStep {
     private readonly old: Fragment,
     /** Mapped: the pieces where they are now, `slice` still with the text as it was. */
     private readonly pending: readonly Piece[] | null = null,
+    /** Someone else's step: where what this editor typed in cells it leaves out goes. */
+    private readonly landings: readonly Move[] = [],
   ) {
     super(from, to, slice);
   }
@@ -103,13 +100,22 @@ export class RearrangeStep extends ReplaceStep {
       .map(({ to, size }, i) => ({ from: to, to: to + size, content: contents[i] as Fragment }))
       .sort((a, b) => a.from - b.from || a.to - b.to);
     const content = swapped(this.slice.content, fill);
+    // Rows or paragraphs it moves may be gone, and a table without any left where they went.
+    try {
+      content.forEach((node) => {
+        node.check();
+      });
+    } catch (error) {
+      if (error instanceof FoliDocumentError) return null;
+      throw error;
+    }
     return { slice: new Slice(content, 0, 0), old: range.content, pieces: now };
   }
 
   override getMap(): StepMap {
     const pieces = this.pending ?? this.pieces;
     const grown = pieces.reduce((sum, p, i) => sum + p.size - (this.pieces[i] as Piece).size, 0);
-    const moves = pieces.map(({ from, to, size }) => ({
+    const moves = [...pieces, ...this.landings].map(({ from, to, size }) => ({
       from: this.from + from,
       to: this.from + to,
       size,
@@ -164,223 +170,6 @@ export class RearrangeStep extends ReplaceStep {
   }
 }
 
-/** A block in a fragment, for matching. */
-interface Found {
-  node: Node;
-  pos: number;
-  /** The block it is in. */
-  up: Found | null;
-  /** The texts around its cell (left, right, above, below): what tells blank ones apart. */
-  around: readonly (string | undefined)[];
-}
-
-/** The blocks of `content`, by depth. */
-function blocksOf(content: Fragment): Found[][] {
-  const levels: Found[][] = [];
-  const add = (depth: number, found: Found): Found => {
-    const list = levels[depth];
-    if (list) list.push(found);
-    else levels[depth] = [found];
-    return found;
-  };
-  const visit = (
-    parent: Fragment,
-    start: number,
-    depth: number,
-    up: Found | null,
-    around: Found["around"],
-  ) => {
-    parent.forEach((node, offset) => {
-      if (node.isInline) return;
-      const pos = start + offset;
-      const own = add(depth, { node, pos, up, around });
-      if (node.isTextblock || node.isLeaf) return;
-      if (node.type.name !== "table") {
-        visit(node.content, pos + 1, depth + 1, own, around);
-        return;
-      }
-      const texts = node.content.content.map((row) =>
-        row.content.content.map((cell) => cell.textContent),
-      );
-      let rowPos = pos + 1;
-      node.forEach((row, _o, r) => {
-        const inRow = add(depth + 1, { node: row, pos: rowPos, up: own, around: [] });
-        let cellPos = rowPos + 1;
-        row.forEach((cell, _p, c) => {
-          const line = texts[r] as string[];
-          const near = [line[c - 1], line[c + 1], texts[r - 1]?.[c], texts[r + 1]?.[c]];
-          const inCell = add(depth + 2, { node: cell, pos: cellPos, up: inRow, around: near });
-          visit(cell.content, cellPos + 1, depth + 3, inCell, near);
-          cellPos += cell.nodeSize;
-        });
-        rowPos += row.nodeSize;
-      });
-    });
-  };
-  visit(content, 0, 0, null, []);
-  return levels;
-}
-
-/** How many blocks alike are told apart by what is around them; more go in order. */
-const MAX_ALIKE = 400;
-
-/** `was` and `now`, blocks that are the same: which is which. In order when as many are there. */
-function pairUp(was: readonly Found[], now: readonly Found[]): [Found, Found][] {
-  if (was.length === now.length || was.length * now.length > MAX_ALIKE ** 2)
-    return was.slice(0, now.length).map((w, i) => [w, now[i] as Found]);
-  const free = new Set(now);
-  return was.flatMap((w): [Found, Found][] => {
-    let best: Found | undefined;
-    let most = -1;
-    for (const n of free) {
-      const same = w.around.reduce((sum, t, i) => sum + (t && t === n.around[i] ? 1 : 0), 0);
-      if (same > most) [best, most] = [n, same];
-    }
-    if (!best) return [];
-    free.delete(best);
-    return [[w, best]];
-  });
-}
-
-/** `block`'s text, one character for each position in it. */
-function characters(block: Node): string {
-  let out = "";
-  for (const node of block.content.content)
-    out += node.isText ? node.textContent : "\ufffc".repeat(node.nodeSize);
-  return out;
-}
-
-/** What of `was` is in `now`, at another place or the same: whole blocks, else parts of text. */
-function piecesOf(was: Fragment, now: Fragment): Piece[] {
-  const pieces: Piece[] = [];
-  const olds = blocksOf(was);
-  const news = blocksOf(now);
-  /** Positions of the blocks matched, in one that is, or (of the old ones) around one. */
-  const usedOld = new Set<number>();
-  const usedNew = new Set<number>();
-  const mark = (used: Set<number>, { node, pos }: Found) => {
-    used.add(pos);
-    node.content.nodesBetween(
-      0,
-      node.content.size,
-      (child, at) => {
-        if (child.isInline) return false;
-        used.add(at);
-        return true;
-      },
-      pos + 1,
-    );
-  };
-  const free = (list: readonly Found[], used: Set<number>) => list.filter((f) => !used.has(f.pos));
-  const oldAll = olds.flat();
-  for (const level of news) {
-    for (const same of ["itself", "alike"] as const) {
-      const key = ({ node }: Found): unknown =>
-        same === "itself" ? node : `${node.type.name}:${node.nodeSize}:${node.textContent}`;
-      const groups = new Map<unknown, Found[]>();
-      for (const f of free(level, usedNew)) {
-        const list = groups.get(key(f));
-        if (list) list.push(f);
-        else groups.set(key(f), [f]);
-      }
-      const from = new Map<unknown, Found[]>();
-      for (const f of free(oldAll, usedOld)) {
-        const k = key(f);
-        if (!groups.has(k)) continue;
-        const list = from.get(k);
-        if (list) list.push(f);
-        else from.set(k, [f]);
-      }
-      for (const [k, list] of from) {
-        let left = list;
-        let right = groups.get(k) as Found[];
-        // Alike by their text: those that are the same in all, kind by kind.
-        while (left.length && right.length) {
-          const first = left[0] as Found;
-          const equal = (f: Found) => f.node === first.node || f.node.eq(first.node);
-          for (const [w, n] of pairUp(left.filter(equal), right.filter(equal))) {
-            if (usedOld.has(w.pos) || usedNew.has(n.pos)) continue;
-            pieces.push({ from: w.pos, to: n.pos, size: w.node.nodeSize, inline: false });
-            mark(usedOld, w);
-            for (let up = w.up; up; up = up.up) usedOld.add(up.pos);
-            mark(usedNew, n);
-          }
-          left = left.filter((f) => !equal(f));
-          right = right.filter((f) => !equal(f));
-        }
-      }
-    }
-  }
-  pieces.push(...partsOf(olds.flat(), usedOld, news.flat(), usedNew));
-  // Blocks that stay side by side are one piece: what someone puts between them stays there.
-  const out: Piece[] = [];
-  for (const piece of pieces.sort((x, y) => x.from - y.from || x.size - y.size)) {
-    const last = out[out.length - 1];
-    if (
-      last &&
-      !last.inline &&
-      !piece.inline &&
-      last.from + last.size === piece.from &&
-      last.to + last.size === piece.to
-    )
-      out[out.length - 1] = { ...last, size: last.size + piece.size };
-    else out.push(piece);
-  }
-  return out;
-}
-
-const WORD_CHARACTER = /^[\p{L}\p{N}]/u;
-
-/**
- * The parts of the paragraphs left of `olds` that the paragraphs left of `news` hold, in order:
- * one cut at its separators into several (text made a table), or several joined by them.
- */
-function partsOf(
-  olds: readonly Found[],
-  usedOld: ReadonlySet<number>,
-  news: readonly Found[],
-  usedNew: ReadonlySet<number>,
-): Piece[] {
-  const texts = (list: readonly Found[], used: ReadonlySet<number>) =>
-    list
-      .filter((f) => f.node.isTextblock && !used.has(f.pos))
-      .sort((x, y) => x.pos - y.pos)
-      .map((f) => ({ pos: f.pos + 1, text: characters(f.node) }));
-  const left = texts(olds, usedOld);
-  const right = texts(news, usedNew);
-  const pieces: Piece[] = [];
-  let separator: string | null = null;
-  let [i, j, a, b] = [0, 0, 0, 0];
-  while (i < left.length && j < right.length) {
-    const w = left[i] as { pos: number; text: string };
-    const n = right[j] as { pos: number; text: string };
-    const size = Math.min(w.text.length - a, n.text.length - b);
-    const longer = w.text.length - a > size ? w.text[a + size] : n.text[b + size];
-    if (longer !== undefined) {
-      const fits: boolean = separator ? longer === separator : !WORD_CHARACTER.test(longer);
-      // A blank one that only one of them has: a row's cell past its text's last part.
-      if (!fits && !size && !a && n.text === "") {
-        j++;
-        continue;
-      }
-      if (!fits && !size && !b && w.text === "") {
-        i++;
-        continue;
-      }
-      if (!fits) break;
-      separator = longer;
-    }
-    if (w.text.slice(a, a + size) !== n.text.slice(b, b + size)) break;
-    pieces.push({ from: w.pos + a, to: n.pos + b, size, inline: true });
-    // One character between two parts: the separator.
-    if (w.text.length === a + size) [i, a] = [i + 1, 0];
-    else a += size + 1;
-    if (n.text.length === b + size) [j, b] = [j + 1, 0];
-    else b += size + 1;
-  }
-  return pieces;
-}
-
 /**
  * The step that replaces `from..to` of `doc`, whole blocks, with `content`, blocks of `doc` in
  * another order or another structure among it: what only moves is found, by itself.
@@ -407,6 +196,10 @@ export function recognized(step: Step, doc: Node): Step {
   if (structure || slice.openStart || slice.openEnd || to > doc.content.size) return step;
   if (!slice.size || from === to || slice.size + to - from > MAX_LOOKED) return step;
   if (slice.content.firstChild?.isInline) return step;
-  const next = rearrange(doc, from, to, slice.content);
-  return next instanceof RearrangeStep && next.pieces.length ? next : step;
+  const old = doc.slice(from, to);
+  if (old.openStart || old.openEnd) return step;
+  const pieces = piecesOf(old.content, slice.content);
+  if (!pieces.length) return step;
+  const landings = landingsOf(old.content, slice.content);
+  return new RearrangeStep(from, to, slice, pieces, old.content, null, landings);
 }

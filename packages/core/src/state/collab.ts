@@ -29,6 +29,7 @@ import {
   removedDefinitions,
   removedPlaces,
   StoryEditStep,
+  StoryStep,
   stepDefinitions,
   storyStepsApply,
   type WordEnvelope,
@@ -280,16 +281,36 @@ export function receiveTransaction(
   clientIDs: readonly (string | number)[],
   from?: number,
 ): Transaction {
-  return received(state, steps, clientIDs, from, new Map());
+  return received(state, steps, clientIDs, from, new Map(), []);
 }
 
-/** `receiveTransaction`, this editor's unconfirmed changes of the definitions in `keep` left out. */
+/** How many steps before a dropped one its undo may take back with it. */
+const MAX_TOGETHER = 20;
+
+/**
+ * The unconfirmed steps around the dropped one `at` that come to nothing together: it and its undo
+ * (its redo, and what else one undo took back). `docs[i]` is the document before step `i`.
+ */
+function undoneWith(at: number, docs: readonly Node[]): [number, number] | null {
+  for (let end = at + 2; end < docs.length; end++)
+    for (let start = at; start >= Math.max(0, at - MAX_TOGETHER); start--) {
+      const [a, b] = [docs[start] as Node, docs[end] as Node];
+      if (a.content.size === b.content.size && a.eq(b)) return [start, end];
+    }
+  return null;
+}
+
+/**
+ * `receiveTransaction`, this editor's unconfirmed changes of the definitions in `keep` left out,
+ * and its unconfirmed steps `undone` (from, to: each some that came to nothing together).
+ */
 function received(
   state: EditorState,
   steps: readonly Step[],
   clientIDs: readonly (string | number)[],
   from: number | undefined,
   keep: Definitions,
+  undone: readonly (readonly [number, number])[],
 ): Transaction {
   const current = stateOf(state);
   if (from !== undefined && from !== current.version)
@@ -309,9 +330,13 @@ function received(
   const count = unconfirmed.length;
   // Ours taken back, last first; where each one's inverse ends in the mapping.
   const ends: number[] = [];
+  /** The document before each of ours. */
+  const docs: Node[] = [];
+  docs[count] = tr.doc;
   for (let i = count - 1; i >= 0; i--) {
     for (const inverse of (unconfirmed[i] as Unconfirmed).inverted) tr.step(inverse);
     ends[i] = tr.steps.length;
+    docs[i] = tr.doc;
   }
   const context = wordContext(state);
   // What theirs only moved is found, so that this editor's own places and changes follow it.
@@ -327,7 +352,31 @@ function received(
     : new Map();
   const deleted = [...deletedStyles(state, state.tr, taken), ...deletedStyles(state, tr, taken)];
   const rebased: Step[] = [];
+  /** Steps that do not apply any more, and those that come to nothing with them. */
+  const gone = new Set<number>();
+  const leave = ([start, end]: readonly [number, number]) => {
+    for (let k = start; k < end; k++) gone.add(k);
+    // What the one took away the other put back: a later step of ours still finds it.
+    for (let [i, j] = [start, end - 1]; i < j; i++, j--) {
+      const back = (unconfirmed[i] as Unconfirmed).inverted;
+      const { step, inverted } = unconfirmed[j] as Unconfirmed;
+      if (back.length !== 1 || inverted.length !== 1) return;
+      if (!deepEqual((back[0] as Step).getMap().ranges, step.getMap().ranges)) return;
+      tr.mapping.setMirror((ends[j] as number) - 1, (ends[i] as number) - 1);
+    }
+  };
+  undone.forEach(leave);
+  const groups = [...undone];
+  // Of the document only: a comment, a style or a story's change is no part of it.
+  const ofDocument = (step: Step) =>
+    !(
+      step instanceof EnvelopeStep ||
+      step instanceof CommentStep ||
+      step instanceof StoryStep ||
+      step instanceof StoryEditStep
+    );
   unconfirmed.forEach(({ step, inverted }, i) => {
+    if (gone.has(i) && ofDocument(step)) return;
     const end = ends[i] as number;
     let mapped: Step | null = changesDefinition(step, keep)
       ? null
@@ -362,8 +411,15 @@ function received(
       // Mirrored when its inverse was one step: a position it took back is found again.
       if (inverted.length === 1) tr.mapping.setMirror(end - 1, tr.steps.length - 1);
       rebased.push(mapped);
+      return;
     }
+    // Its undo would still put back what it took away, a second time.
+    const together = ofDocument(step) ? undoneWith(i, docs) : null;
+    if (!together) return;
+    leave(together);
+    groups.push(together);
   });
+  if (groups.length > undone.length) return received(state, steps, clientIDs, from, keep, groups);
   const start = tr.steps.length - rebased.length;
   if (context && count) {
     // Two people's pictures can use one image, their text one style, and one of them undo theirs
@@ -376,7 +432,7 @@ function received(
       [...missing.keys()].some((name) => !keep.has(name)) &&
       unconfirmed.some(({ step }) => changesDefinition(step, missing))
     )
-      return received(state, steps, clientIDs, from, new Map([...keep, ...missing]));
+      return received(state, steps, clientIDs, from, new Map([...keep, ...missing]), undone);
     addDefinitions(state, tr, missing);
     rebased.push(...tr.steps.slice(start + rebased.length));
   }

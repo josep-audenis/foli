@@ -448,6 +448,8 @@ export class NodeMarkupStep extends Step {
     // this check the step would land on whatever node follows.
     const inside = mapping.mapResult(this.pos + 1, -1);
     if (pos.deleted || inside.deleted || inside.pos <= pos.pos) return null;
+    // Its content moved into another node: the old one's attributes (a cell's span) are not its.
+    if (mapping.breaks?.(this.pos, this.pos + 1)) return null;
     return new NodeMarkupStep(pos.pos, this.type, this.attrs, this.marks);
   }
 }

@@ -1,15 +1,28 @@
 import {
+  CellSelection,
+  type Command,
   createDocument,
+  createEditor,
+  deleteCells,
+  deleteRows,
   type Editor,
+  insertCells,
   insertFormula,
   insertText,
+  mergeCells,
   type NodeJSON,
+  redo,
+  setCellShading,
   sort,
   splitCells,
+  splitTable,
+  TextSelection,
   tableToText,
+  textToTable,
   undo,
   updateFields,
 } from "@folijs/core";
+import { gridOf } from "@folijs/core/internal";
 import { describe, expect, it } from "vitest";
 import { sessionOf } from "./testing/session.js";
 
@@ -111,5 +124,201 @@ describe("Table Layout with two people (Phase 53)", () => {
     a.run(undo);
     settle();
     expect(rows(b)[1]).toBe("Apples|19");
+  });
+});
+
+/** Cells by a comma, rows by `/`, paragraphs in a cell by `|`; `*2`: across two columns. */
+const shapeOf = ({ state }: Editor): string => {
+  const shape = (node: typeof state.doc): string =>
+    node.isTextblock
+      ? node.content.content.map((n) => (n.type.name === "tab" ? "→" : n.textContent)).join("")
+      : node.type.name === "table"
+        ? `[${node.content.content.map((row) => row.content.content.map((cell) => `${cell.attrs.gridSpan ? `*${cell.attrs.gridSpan}` : ""}${cell.content.content.map(shape).join("|")}`).join(", ")).join(" / ")}]`
+        : node.content.content.map(shape).join(" ; ");
+  return shape(state.doc);
+};
+const line = (text: string): NodeJSON => ({
+  type: "paragraph",
+  content: text
+    .split(/(\t)/)
+    .filter(Boolean)
+    .map((t) => (t === "\t" ? { type: "tab" } : { type: "text", text: t })),
+});
+const sessionWith = (...content: NodeJSON[]) => sessionOf(createDocument({ type: "doc", content }));
+/** Selects the cells from the one at `row`, `column` of the table that is the document's `block`. */
+const cells = (editor: Editor, block: number, from: [number, number], to = from) => {
+  const { doc } = editor.state;
+  let pos = 0;
+  for (let i = 0; i < block; i++) pos += doc.child(i).nodeSize;
+  const grid = gridOf(doc.child(block), pos);
+  const at = ([row, column]: [number, number]) =>
+    grid.find((c) => c.row === row && c.column === column)?.pos ?? -1;
+  editor.dispatch(
+    editor.state.tr.setSelection(CellSelection.create(editor.state.doc, at(from), at(to))),
+  );
+};
+const typeIn = (editor: Editor, block: number, at: [number, number], text: string) => {
+  cells(editor, block, at);
+  editor.select(((editor.state.selection as CellSelection).cells[0] as number) + 2);
+  editor.run(insertText(text));
+};
+
+describe("changes of one table that meet", () => {
+  it("a split at a row someone deletes, and text whose line they delete, give way", () => {
+    const table1 = sessionWith(table(["a1", "b1"], ["a2", "b2"]), p("end"));
+    cells(table1.b, 0, [1, 0]);
+    expect(table1.b.run(deleteRows)).toBe(true);
+    cells(table1.a, 0, [1, 0]);
+    expect(table1.a.run(splitTable)).toBe(true);
+    table1.settle();
+    expect(shapeOf(table1.a)).toBe("[a1, b1] ; end");
+    // It still sends: the next change arrives.
+    typeIn(table1.a, 0, [0, 0], "Z");
+    table1.settle();
+    expect(shapeOf(table1.b)).toBe("[Za1, b1] ; end");
+
+    const text = sessionWith(line("a\tb"), line("c\td"), p("end"));
+    text.b.dispatch(text.b.state.tr.delete(5, 10));
+    text.a.dispatch(text.a.state.tr.setSelection(TextSelection.create(text.a.state.doc, 1, 7)));
+    expect(text.a.run(textToTable())).toBe(true);
+    text.settle();
+    text.a.select(1);
+    text.a.run(insertText("Z"));
+    text.settle();
+    expect(shapeOf(text.b)).toContain("Z");
+  });
+
+  it.each<[string, Command]>([
+    ["merge", mergeCells],
+    ["split", splitCells({ rows: 1, columns: 2 })],
+  ])("a cell shaded while a %s changes its span keeps the span", (name, command) => {
+    for (const first of ["shade", "change"]) {
+      const { a, b, settle } = sessionWith(table(["a1", "b1", "c1"], ["a2", "b2", "c2"]), p("end"));
+      const shade = () => {
+        cells(b, 0, name === "merge" ? [0, 1] : [1, 1]);
+        expect(b.run(setCellShading("FF0000"))).toBe(true);
+      };
+      if (first === "shade") shade();
+      cells(a, 0, [0, 1], name === "merge" ? [0, 2] : [0, 1]);
+      expect(a.run(command)).toBe(true);
+      if (first === "change") shade();
+      settle();
+      const { doc } = b.state;
+      const widths = doc
+        .child(0)
+        .content.content.map((row) =>
+          row.content.content.reduce((sum, c) => sum + ((c.attrs.gridSpan as number) ?? 1), 0),
+        );
+      const columns = (doc.child(0).attrs.grid as number[]).length;
+      expect(widths, `${first} first: ${shapeOf(b)}`).toEqual([columns, columns]);
+    }
+  });
+
+  it("typing goes on where it was when a table becomes text and text a table, blanks or not", () => {
+    const text = sessionWith(
+      {
+        ...table(["", ""], ["a2", "b2"]),
+        content: [
+          {
+            type: "tableRow",
+            content: [
+              { type: "tableCell", content: [p()] },
+              { type: "tableCell", content: [p("b1"), p()] },
+            ],
+          },
+          ...(table(["a2", "b2"]).content as NodeJSON[]),
+        ],
+      },
+      p("end"),
+    );
+    cells(text.a, 0, [0, 0]);
+    expect(text.a.run(tableToText())).toBe(true);
+    typeIn(text.b, 0, [1, 0], "X");
+    typeIn(text.b, 0, [1, 1], "Y");
+    text.settle();
+    expect(shapeOf(text.a)).toBe("→b1 ;  ; Xa2→Yb2 ; end");
+
+    const lines = sessionWith(p(), line("\tJan"), line("Rent\t10"), p("end"));
+    const { doc } = lines.a.state;
+    lines.a.dispatch(lines.a.state.tr.setSelection(TextSelection.create(doc, 1, 14)));
+    expect(lines.a.run(textToTable())).toBe(true);
+    goTo(lines.b, "Rent10");
+    lines.b.run(insertText("X"));
+    lines.settle();
+    expect(shapeOf(lines.a)).toBe("[,  / , Jan / XRent, 10] ; end");
+  });
+
+  it.each<[string, Command]>([
+    ["cells split", splitCells({ rows: 1, columns: 2 })],
+    ["cells put in, down", insertCells("down")],
+    ["cells put in, right", insertCells("right")],
+    ["a table split", splitTable],
+  ])("typing stays in its row where figures repeat: %s", (_, command) => {
+    // Each row's cells in turn, against typing in each cell of the other row.
+    for (const row of [0, 1])
+      for (const column of [1, 2])
+        for (const other of [1, 2]) {
+          const rows = [
+            ["Item0", "0", "0"],
+            ["Item1", "0", "0"],
+          ];
+          const { a, b, settle } = sessionWith(table(...rows), p("end"));
+          cells(a, 0, [row, column]);
+          expect(a.run(command)).toBe(true);
+          typeIn(b, 0, [1 - row, other], "Z");
+          settle();
+          const found = shapeOf(b);
+          const [first, second] = found.split("Item1");
+          expect((row ? first : second)?.split("Z"), found).toHaveLength(2);
+        }
+  });
+
+  it("typing in a blank cell that is merged goes on in the merged cell", () => {
+    const { a, b, settle } = sessionWith(table(["a", "", "c"]), p("end"));
+    cells(a, 0, [0, 0], [0, 2]);
+    expect(a.run(mergeCells)).toBe(true);
+    typeIn(b, 0, [0, 1], "Z");
+    settle();
+    expect(shapeOf(b)).toBe("[*3a|cZ] ; end");
+  });
+
+  it.each<[string, readonly Command[], string]>([
+    ["undone", [undo], "a2"],
+    ["undone and made again", [undo, redo], ""],
+    ["undone, made again and undone", [undo, redo, undo], "a2"],
+  ])("a row's deletion %s, while its cells are merged, is never two rows", (_, then, kept) => {
+    for (const command of [mergeCells, deleteCells("left")]) {
+      const rows = [
+        ["a1", "b1", "c1"],
+        ["a2", "b2", "c2"],
+        ["a3", "b3", "c3"],
+      ];
+      const { a, b, settle } = sessionWith(table(...rows), p("end"));
+      cells(b, 0, [1, 1], [1, 2]);
+      expect(b.run(command)).toBe(true);
+      cells(a, 0, [1, 0]);
+      expect(a.run(deleteRows)).toBe(true);
+      for (const next of then) a.run(next);
+      settle();
+      const found = shapeOf(a);
+      // Merged meanwhile, the row is not the one deleted: it stays.
+      expect(found.split("a2"), found).toHaveLength(2);
+      if (kept) expect(a.state.doc.child(0).childCount).toBe(3);
+    }
+  });
+
+  it("a step made to take long to compare does not", () => {
+    const blank = (left: number): NodeJSON => ({ type: "paragraph", attrs: { indent: { left } } });
+    const content = Array.from({ length: 8000 }, (_, i) => blank(i + 1));
+    const { a, b, settle } = sessionWith(...content);
+    const back = createEditor({
+      document: createDocument({ type: "doc", content: [...content].reverse() }),
+    });
+    const { size } = a.state.doc.content;
+    a.dispatch(a.state.tr.replace(0, size, back.state.doc.slice(0, size)));
+    const start = performance.now();
+    settle();
+    expect(performance.now() - start).toBeLessThan(10_000);
+    expect(b.state.doc.child(0).attrs.indent).toEqual({ left: 8000 });
   });
 });
