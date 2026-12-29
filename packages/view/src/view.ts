@@ -1120,7 +1120,7 @@ export class EditorView {
         const pos = this.topLevel(table);
         if (pos === null) return;
         this.takeFocus();
-        this.run(moveBlocks(pos, pos + table.nodeSize, to), "Move Table");
+        this.run(moveBlocks(pos, pos + table.nodeSize, to), "Move");
       },
     });
     this.controlChrome = new ControlChrome({
@@ -1460,6 +1460,7 @@ export class EditorView {
   private update(state: EditorState): void {
     // Its place on the screen, and what it would do, are of the document as it was.
     if (state.doc !== this.state.doc) this.tableChrome.hide();
+    if (this.tableMode && !this.drawsTables(state)) this.drawTable(null);
     this.showGridlines(gridlinesShown(state));
     const marks = formattingMarksShown(state);
     const marksChanged = marks !== this.marksShown;
@@ -3652,6 +3653,8 @@ export class EditorView {
     focus = true,
   ): void {
     const { region } = place;
+    this.tableChrome.hide();
+    this.drawTable(null);
     injectStyles(this.host);
     this.observer.disconnect();
     this.host.setAttribute("contenteditable", "false");
@@ -6764,6 +6767,7 @@ export class EditorView {
 
   /** Starts (`pen`) or stops (null) painting table cell edges. */
   private paintBorders(pen: BorderJSON | null, ended?: () => void): void {
+    if (pen) this.drawTable(null);
     const was = this.painter;
     this.painter = pen ? { pen, ended } : null;
     this.host.style.cursor = pen ? "crosshair" : "";
@@ -6872,8 +6876,8 @@ export class EditorView {
     );
     if (!cell) return;
     this.takeFocus();
-    if (axis === "row") this.run(insertRow(1, cell.pos), "Insert Row");
-    else this.run(insertColumn(1, cell.pos), "Insert Column");
+    if (axis === "row") this.run(insertRow(1, cell.pos), "Insert row below");
+    else this.run(insertColumn(1, cell.pos), "Insert column right");
     this.writeSelection(true);
   }
 
@@ -6926,14 +6930,18 @@ export class EditorView {
   /** Draw Table or its eraser, while on (53.6). */
   private tableMode: { mode: "draw" | "erase"; ended?: () => void; stop: () => void } | null = null;
 
+  /** Whether lines of tables can be drawn: not where nothing can be written, nor while tracking. */
+  private drawsTables(state: EditorState): boolean {
+    return this.editable && !isCommentOnly(state) && trackState(state)?.on !== true;
+  }
+
   /** Word's Draw Table and Eraser on (until Escape, or null). Whether one is on. */
   private drawTable(mode: "draw" | "erase" | null, ended?: () => void): boolean {
     const was = this.tableMode;
     this.tableMode = null;
     was?.stop();
     if (was?.ended && (!mode || was.ended !== ended)) was.ended();
-    if (!mode || !this.editable || isCommentOnly(this.state)) return false;
-    if (this.mount || this.destroyed) return false;
+    if (!mode || this.mount || this.destroyed || !this.drawsTables(this.state)) return false;
     if (this.painter) this.paintBorders(null);
     this.tableChrome.hide();
     const doc = this.host.ownerDocument;

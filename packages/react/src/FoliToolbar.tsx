@@ -16,6 +16,7 @@ import {
   type Command,
   type ControlJSON,
   canOutdent,
+  canSort,
   cellsHaveBorder,
   chainCommands,
   changeCase,
@@ -51,6 +52,7 @@ import {
   formatPainterState,
   formattingMarksShown,
   gradientVariation,
+  gridlinesShown,
   insertBlankPage,
   insertCaption,
   insertColumn,
@@ -132,6 +134,7 @@ import {
   selectedObject,
   selectedPicture,
   selectedTextBox,
+  selectTablePart,
   setAlign,
   setAutoFormatRule,
   setAutoHyphenation,
@@ -179,6 +182,7 @@ import {
   setWatermark,
   spellingShown,
   splitCell,
+  splitTable,
   stepFontSize,
   stopFormatPainter,
   stylesPaneShown,
@@ -193,6 +197,7 @@ import {
   toggleCrop,
   toggleFieldCodes,
   toggleFormattingMarks,
+  toggleGridlines,
   toggleHeaderRow,
   toggleList,
   toggleMark,
@@ -302,8 +307,20 @@ import { ShapeGallery } from "./ShapeGallery.js";
 import { ShortcutsDialog } from "./ShortcutsDialog.js";
 import { StyleDialog } from "./StyleDialog.js";
 import { StyleGallery, styleName } from "./StyleGallery.js";
-import { BorderPainterButton, TableOptionsDialog, TablePen, tablePen } from "./TableBorders.js";
+import {
+  BorderPainterButton,
+  canDrawTable,
+  DrawTableButton,
+  EraserButton,
+  TableCellSizeBox,
+  TableOptionsDialog,
+  TablePen,
+  tablePen,
+  tablePenMode,
+  toggleTablePen,
+} from "./TableBorders.js";
 import { TablePropertiesDialog } from "./TableDialogs.js";
+import { TableLayoutDialog, type TableLayoutDialogName } from "./TableLayoutDialogs.js";
 import { TableStyleGallery } from "./TableStyleGallery.js";
 import { defaultUnit, formatLength, type LengthUnit, parseLength } from "./units.js";
 import {
@@ -744,9 +761,18 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * Special, 52.4) and `"style"` (Word's Create New
  * Style from the selection, 50.4; `openStyleDialog` asks for the one that changes a style), and
  * the lists' (Phase 51): `"bullet"`, `"numberFormat"` and `"multilevelList"` (Word's Define New
- * Bullet, Number Format and Multilevel List), `"listIndents"` and `"numberingValue"`.
+ * Bullet, Number Format and Multilevel List), `"listIndents"` and `"numberingValue"`; the table's
+ * (Phase 53): `"sort"` (paragraphs or a table's rows), `"textToTable"`, `"tableToText"`,
+ * `"splitCells"`, `"insertCells"`, `"deleteCells"` and `"formula"`.
  */
 export type ToolbarDialogName =
+  | "sort"
+  | "textToTable"
+  | "tableToText"
+  | "splitCells"
+  | "insertCells"
+  | "deleteCells"
+  | "formula"
   | "bullet"
   | "numberFormat"
   | "multilevelList"
@@ -1171,6 +1197,17 @@ const TABLE_ACTIONS: readonly Action[] = [
   { key: "deleteTable", label: "Delete table", command: deleteTable },
   { key: "mergeCells", label: "Merge cells", command: mergeCells },
   { key: "splitCell", label: "Split cell", command: splitCell },
+  { key: "splitCells", label: "Split cells…", command: canFormatTable, dialog: "splitCells" },
+  {
+    key: "textToTable",
+    label: "Convert text to table…",
+    dialog: "textToTable",
+    command: (state) =>
+      isWord(state) &&
+      trackState(state)?.on !== true &&
+      !state.selection.empty &&
+      !(state.selection instanceof CellSelection),
+  },
   {
     key: "columnWidth",
     label: "Column width…",
@@ -2198,6 +2235,25 @@ function storyActions(body: Editor): readonly Action[] {
 }
 
 /**
+ * Insert ▸ Table's Draw Table (53.6), out of a table too: a drag on the body's page draws one. The
+ * keyboard's way is Insert table.
+ */
+function drawTableActions(body: Editor): readonly Action[] {
+  return [
+    {
+      key: "drawTable",
+      label: "Draw Table",
+      checked: () => tablePenMode(body) === "draw",
+      command: (state, dispatch) => {
+        if (state.doc !== body.state.doc || !canDrawTable(body)) return false;
+        if (dispatch) toggleTablePen(body, "draw");
+        return true;
+      },
+    },
+  ];
+}
+
+/**
  * Table Layout ▸ Cell Size's Distribute Rows (36.4): the rows even out at their heights as the
  * body's pages draw them; a table they do not draw (in a header, a footer or a note, or nested)
  * at the heights its rows set.
@@ -3030,7 +3086,7 @@ const GROUPS: Item[][] = [
       text: "Table",
       enabled: (state) => wordContext(state) !== null && "table" in state.schema.nodes,
       columns: GRID_COLUMNS,
-      actions: [...TABLE_GRID, ...TABLE_ACTIONS],
+      actions: (body) => [...TABLE_GRID, ...TABLE_ACTIONS, ...drawTableActions(body)],
     },
     {
       key: "tableStyle",
@@ -3358,9 +3414,12 @@ const RIBBON_ITEMS: readonly Item[] = [
     label: "Delete",
     text: "Delete",
     enabled: inTable,
-    actions: ["deleteColumns", "deleteRows", "deleteTable"].map(
-      (key) => TABLE_ACTIONS.find((action) => action.key === key) as Action,
-    ),
+    actions: [
+      { key: "deleteCells", label: "Delete cells…", command: inTable, dialog: "deleteCells" },
+      ...["deleteColumns", "deleteRows", "deleteTable"].map(
+        (key) => TABLE_ACTIONS.find((action) => action.key === key) as Action,
+      ),
+    ],
   },
   {
     key: "altText",
@@ -3393,6 +3452,59 @@ const RIBBON_ITEMS: readonly Item[] = [
   fromEntry(TABLE_ACTIONS, "splitCell", {
     enabled: (state) => canFormatTable(state) && splitCell(state),
   }),
+  fromEntry(TABLE_ACTIONS, "splitCells", { text: "Split Cells" }),
+  fromEntry(TABLE_ACTIONS, "textToTable", { text: "Text to Table" }),
+  // Table Layout (Phase 53).
+  {
+    key: "selectTable",
+    label: "Select in table",
+    text: "Select",
+    enabled: inTable,
+    actions: [
+      { key: "selectCell", label: "Select Cell", command: selectTablePart("cell") },
+      { key: "selectColumn", label: "Select Column", command: selectTablePart("column") },
+      { key: "selectRow", label: "Select Row", command: selectTablePart("row") },
+      { key: "selectWholeTable", label: "Select Table", command: selectTablePart("table") },
+    ],
+  },
+  {
+    key: "gridlines",
+    label: "View Gridlines",
+    enabled: isWord,
+    pressed: gridlinesShown,
+    command: toggleGridlines,
+  },
+  { key: "drawTable", label: "Draw Table", enabled: canFormatTable, render: DrawTableButton },
+  { key: "eraser", label: "Eraser", enabled: canFormatTable, render: EraserButton },
+  {
+    key: "splitTable",
+    label: "Split table",
+    text: "Split Table",
+    enabled: canFormatTable,
+    command: splitTable,
+  },
+  {
+    key: "tableRowHeight",
+    label: "Table row height",
+    enabled: inTable,
+    render: (props) => <TableCellSizeBox {...props} side="height" label="Height" />,
+  },
+  {
+    key: "tableColumnWidth",
+    label: "Table column width",
+    enabled: canFormatTable,
+    render: (props) => <TableCellSizeBox {...props} side="width" label="Width" />,
+  },
+  { key: "insertCells", label: "Insert cells…", text: "Insert Cells", dialog: "insertCells" },
+  { key: "deleteCells", label: "Delete cells…", text: "Delete Cells", dialog: "deleteCells" },
+  { key: "sort", label: "Sort", text: "Sort", dialog: "sort" },
+  {
+    key: "tableToText",
+    label: "Convert table to text…",
+    text: "Convert to Text",
+    dialog: "tableToText",
+  },
+  { key: "formula", label: "Formula", text: "Formula", dialog: "formula" },
   fromEntry(TABLE_ACTIONS, "columnWidth", {}),
   fromEntry(TABLE_ACTIONS, "tableProperties", { text: "Properties" }),
   fromEntry(TABLE_ACTIONS, "headerRow", { text: "Repeat Header Rows", ...rowsOf }),
@@ -4155,6 +4267,20 @@ export type ToolbarItemName =
   | "deleteTable"
   | "mergeCells"
   | "splitCell"
+  | "splitCells"
+  | "textToTable"
+  | "tableToText"
+  | "selectTable"
+  | "gridlines"
+  | "drawTable"
+  | "eraser"
+  | "splitTable"
+  | "tableRowHeight"
+  | "tableColumnWidth"
+  | "insertCells"
+  | "deleteCells"
+  | "sort"
+  | "formula"
   | "columnWidth"
   | "tableProperties"
   | "headerRow"
@@ -4289,6 +4415,7 @@ export type ToolbarItemName =
 
 /** The built-in menu buttons of `actions`. */
 type ToolbarMenuName =
+  | "selectTable"
   | "selectMenu"
   | "header"
   | "footer"
@@ -4320,6 +4447,13 @@ type ToolbarMenuName =
 type ToolbarSelectName = "style" | "font" | "size" | "lineSpacing" | "reviewView" | "tableStyle";
 type ToolbarColorName = "textColor" | "highlight" | "cellShading" | "pageColor" | "shading";
 type ToolbarDialogItemName =
+  | "splitCells"
+  | "textToTable"
+  | "tableToText"
+  | "insertCells"
+  | "deleteCells"
+  | "sort"
+  | "formula"
   | "wordCount"
   | "compare"
   | "altText"
@@ -4364,6 +4498,10 @@ export const toolbarItems = Object.fromEntries(
                 | "stylesPane"
                 | "tableStyleGallery"
                 | "tablePen"
+                | "drawTable"
+                | "eraser"
+                | "tableRowHeight"
+                | "tableColumnWidth"
                 | "borderPainter"
                 | "fullScreen"
                 | "zoom100"
@@ -4459,7 +4597,7 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "changeCase:7 clearFormatting:E bold:1 italic:2 underline:3 strike:4 subscript:5 " +
     "superscript:6 highlight:I textColor:FC fontSettings:FN bulletList:U orderedList:N multilevelList:M " +
     "outdent:AO indent:AI formattingMarks:8 align-start:AL align-center:AC align-end:AR " +
-    "align-justify:AJ lineSpacing:K shading:H borders:B paragraphSettings:PG styleGallery:L stylesPane:FY " +
+    "align-justify:AJ lineSpacing:K shading:H borders:B sort:SO paragraphSettings:PG styleGallery:L stylesPane:FY " +
     "find:FD replace:R selectMenu:SL",
   insert:
     "coverPage:V blankPage:NP pageBreak:B table:T picture:P shapes:SH link:I bookmark:K " +
@@ -4486,10 +4624,12 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "tableStyleGallery:S cellShading:H cellBorders:B borderPainter:P",
   tableLayout:
     "tableProperties:O tableDelete:D rowAbove:A rowBelow:BE columnLeft:L columnRight:R " +
-    "mergeCells:M splitCell:P autoFit:F columnWidth:W distributeRows:UR distributeColumns:UC " +
+    "selectTable:K gridlines:TG drawTable:E eraser:X insertCells:I " +
+    "mergeCells:M splitCells:P splitTable:Q autoFit:F tableRowHeight:H tableColumnWidth:W " +
+    "distributeRows:UR distributeColumns:UC " +
     "cellTopLeft:TL cellTopCenter:TC cellTopRight:TR cellCenterLeft:CL cellCenter:CC " +
     "cellCenterRight:CR cellBottomLeft:BL cellBottomCenter:BC cellBottomRight:BR " +
-    "textDirection:G cellMargins:N headerRow:J",
+    "textDirection:G cellMargins:N sort:SO headerRow:J tableToText:V formula:UL",
   pictureFormat:
     "picture:E2 altText:AT position:PO wrapText:TW bringForward:AF sendBackward:AE " +
     "alignObject:AA rotate:AY crop:V objectHeight:H objectWidth:W objectSize:SZ",
@@ -4555,7 +4695,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
     insert: ["Links", "Pages", "Text", "Symbols", "Illustrations", "Header & Footer", "Tables"],
     layout: ["Arrange", "Paragraph", "Page Setup"],
     review: ["Language", "Comments", "Compare", "Tracking", "Proofing"],
-    tableLayout: ["Data", "Table", "Cell Size", "Merge", "Alignment", "Rows & Columns"],
+    tableLayout: ["Draw", "Data", "Table", "Merge", "Cell Size", "Alignment", "Rows & Columns"],
   };
   const drawIcons = (tab: ToolbarTab): ToolbarTab => {
     const order = turns[tab.key] ?? [];
@@ -4673,6 +4813,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
             t.lineSpacing,
             press(t.shading, null),
             t.borders,
+            t.sort,
           ),
           wrapBefore: "align-start",
           launcher: t.paragraphSettings,
@@ -4822,24 +4963,35 @@ const RIBBON: readonly ToolbarTab[] = (() => {
       contextual: true,
       visible: inTable,
       items: [
-        group("Table", t.tableProperties),
+        group("Table", t.selectTable, t.gridlines, t.tableProperties),
+        group("Draw", t.drawTable, t.eraser),
+        {
+          ...group(
+            "Rows & Columns",
+            large(t.tableDelete),
+            large(t.rowAbove),
+            large(t.rowBelow),
+            large(t.columnLeft),
+            large(t.columnRight),
+          ),
+          launcher: t.insertCells,
+        },
+        group("Merge", t.mergeCells, t.splitCells, t.splitTable),
         group(
-          "Rows & Columns",
-          large(t.tableDelete),
-          large(t.rowAbove),
-          large(t.rowBelow),
-          large(t.columnLeft),
-          large(t.columnRight),
+          "Cell Size",
+          large(t.autoFit),
+          t.tableRowHeight,
+          t.tableColumnWidth,
+          t.distributeRows,
+          t.distributeColumns,
         ),
-        group("Merge", t.mergeCells, t.splitCell),
-        group("Cell Size", large(t.autoFit), t.columnWidth, t.distributeRows, t.distributeColumns),
         group(
           "Alignment",
           ...CELL_PLACES.map((item) => item as unknown as ToolbarItem),
           large(t.textDirection),
           large(t.cellMargins),
         ),
-        group("Data", t.headerRow),
+        group("Data", t.sort, t.headerRow, t.tableToText, t.formula),
       ],
     },
     {
@@ -5000,6 +5152,15 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   columnWidth: canFormatTable,
   tableProperties: inTable,
   tableOptions: inTable,
+  sort: canSort,
+  textToTable: (state) =>
+    TABLE_ACTIONS.find((action) => action.key === "textToTable")?.command(state) === true,
+  tableToText: canFormatTable,
+  splitCells: canFormatTable,
+  insertCells: inTable,
+  deleteCells: inTable,
+  // Where a field goes: the caret, or a formula to change.
+  formula: (state) => isWord(state) && insertHardBreak(state),
   chartData: (state) => selectedChart(state),
   paragraph: isWord,
   font: isWord,
@@ -5034,6 +5195,17 @@ const LIST_DIALOGS: ReadonlySet<string> = new Set<ListDialogName>([
   "numberingValue",
 ]);
 const isListDialog = (name: string): name is ListDialogName => LIST_DIALOGS.has(name);
+/** Table Layout's (Phase 53): each acts on the selection as it is when OK is pressed. */
+const TABLE_DIALOGS: ReadonlySet<string> = new Set<TableLayoutDialogName>([
+  "sort",
+  "textToTable",
+  "tableToText",
+  "splitCells",
+  "insertCells",
+  "deleteCells",
+  "formula",
+]);
+const isTableDialog = (name: string): name is TableLayoutDialogName => TABLE_DIALOGS.has(name);
 
 /** What there is only with a comments pane. */
 const COMMENT_ITEMS: ReadonlySet<string> = new Set(["newComment", "showComments"]);
@@ -6162,7 +6334,8 @@ export function FoliToolbar({
               current &&
               ((current.name === "style" && typeof current.style !== "string") ||
                 current.name === "pasteSpecial" ||
-                LIST_DIALOGS.has(current.name)) &&
+                LIST_DIALOGS.has(current.name) ||
+                TABLE_DIALOGS.has(current.name)) &&
               !replaced
                 ? followed(current.selection, transactions)
                 : null;
@@ -6293,6 +6466,7 @@ export function FoliToolbar({
       | "pasteSpecial"
       | "style"
       | ListDialogName
+      | TableLayoutDialogName
       | "language"
       | "symbol"
       | "equation"
@@ -6330,7 +6504,9 @@ export function FoliToolbar({
       current &&
       (current.name === "style"
         ? current.document !== documentId || (!current.style && current.editor !== editor)
-        : (isListDialog(current.name) || current.name === "pasteSpecial") &&
+        : (isListDialog(current.name) ||
+            isTableDialog(current.name) ||
+            current.name === "pasteSpecial") &&
           current.editor !== editor)
         ? null
         : current,
@@ -6458,6 +6634,7 @@ export function FoliToolbar({
         name === "pasteSpecial" ||
         name === "style" ||
         isListDialog(name) ||
+        isTableDialog(name) ||
         name === "language" ||
         name === "symbol" ||
         name === "equation" ||
@@ -7927,6 +8104,18 @@ export function FoliToolbar({
             )}
             {wordDialog?.name === "chartData" && !disabled && (
               <ChartDataDialog
+                editor={editor}
+                onClose={(applied) => {
+                  const { restore } = wordDialog;
+                  setWordDialog(null);
+                  closed(applied, restore);
+                }}
+              />
+            )}
+            {wordDialog && isTableDialog(wordDialog.name) && !disabled && (
+              <TableLayoutDialog
+                key={wordDialog.name}
+                name={wordDialog.name}
                 editor={editor}
                 onClose={(applied) => {
                   const { restore } = wordDialog;

@@ -838,6 +838,84 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
   cellTopRight: cell(7, "9-18", "12-18"),
   cellCenterRight: cell(10.25, "9-18", "12-18"),
   cellBottomRight: cell(13.5, "9-18", "12-18"),
+  // Table Layout (Phase 53).
+  selectTable: [
+    ["path", { d: "M3 10V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" }],
+    ["path", { d: "M3 9h18" }],
+    ["path", { d: "M9 3v6" }],
+    ["path", { d: "M15 3v6" }],
+    ["path", { d: "M12 13v8l2.5-2.5H18z" }],
+  ],
+  gridlines: [
+    ["path", { d: "M4 4h.01M8 4h.01M12 4h.01M16 4h.01M20 4h.01" }],
+    ["path", { d: "M4 12h.01M8 12h.01M12 12h.01M16 12h.01M20 12h.01" }],
+    ["path", { d: "M4 20h.01M8 20h.01M12 20h.01M16 20h.01M20 20h.01" }],
+    ["path", { d: "M4 8h.01M12 8h.01M20 8h.01" }],
+    ["path", { d: "M4 16h.01M12 16h.01M20 16h.01" }],
+  ],
+  drawTable: [
+    ["path", { d: "M11 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v4" }],
+    ["path", { d: "M3 9h17" }],
+    ["path", { d: "M10 3v17" }],
+    ["path", { d: "m14 20 .8-3.2 5-5a1.4 1.4 0 0 1 2 2l-5 5z" }],
+  ],
+  eraser: [
+    [
+      "path",
+      { d: "m8 20-4.4-4.4a2 2 0 0 1 0-2.8l8.2-8.2a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L12.4 20z" },
+    ],
+    ["path", { d: "m7.5 9 7.5 7.5" }],
+    ["path", { d: "M8 20h13" }],
+  ],
+  splitCells: [
+    ["path", { d: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" }],
+    ["path", { d: "M12 3v18" }],
+    ["path", { d: "M3 12h3M9 12h.01M15 12h.01M18 12h3" }],
+  ],
+  splitTable: [
+    ["path", { d: "M3 9V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4z" }],
+    ["path", { d: "M3 15h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" }],
+    ["path", { d: "M12 3v6M12 15v6" }],
+  ],
+  insertCells: [
+    ["path", { d: "M3 5h8v6H3z" }],
+    ["path", { d: "M3 15h8v6H3z" }],
+    ["path", { d: "M15 8h6" }],
+    ["path", { d: "M18 5v6" }],
+    ["path", { d: "M15 18h6" }],
+  ],
+  deleteCells: [
+    ["path", { d: "M3 5h8v6H3z" }],
+    ["path", { d: "M3 15h8v6H3z" }],
+    ["path", { d: "m15.5 5.5 5 5" }],
+    ["path", { d: "m20.5 5.5-5 5" }],
+    ["path", { d: "M15 18h6" }],
+  ],
+  sort: [
+    ["path", { d: "M4 10 7 3l3 7" }],
+    ["path", { d: "M5 8h4" }],
+    ["path", { d: "M4 14h6l-6 7h6" }],
+    ["path", { d: "M17 4v16" }],
+    ["path", { d: "m13.5 16.5 3.5 3.5 3.5-3.5" }],
+  ],
+  tableToText: [
+    ["path", { d: "M3 4h9v7H3z" }],
+    ["path", { d: "M3 7.5h9M7.5 4v7" }],
+    ["path", { d: "M16 5h5M16 9h5" }],
+    ["path", { d: "M3 15h18M3 19h12" }],
+  ],
+  textToTable: [
+    ["path", { d: "M3 5h18M3 9h9" }],
+    ["path", { d: "M12 13h9v8h-9z" }],
+    ["path", { d: "M12 17h9M16.5 13v8" }],
+    ["path", { d: "M3 14h5M3 18h5" }],
+  ],
+  formula: [
+    ["path", { d: "M9 20c-2.5 0-2.5-2-2-5l1.5-7C9 5 10 4 12.5 4" }],
+    ["path", { d: "M6 11h6" }],
+    ["path", { d: "m14 13 6 7" }],
+    ["path", { d: "m20 13-6 7" }],
+  ],
 };
 
 const icon = (shapes: readonly Shape[]): ReactElement =>

@@ -8,6 +8,8 @@ export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 // Word's equations (35.5): their characters, as find and the agent read them.
 export { equationText } from "./state/find.js";
+// A language's separators and currency (53.5), as formulas are read and written.
+export { numberStyle } from "./state/formula.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
 export {
   CommentStep,

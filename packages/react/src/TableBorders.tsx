@@ -1,7 +1,7 @@
 /**
  * Table Design's Borders group (36.5): Word's pen (line style, weight, color) the Borders menu
  * and the Border Painter draw with, the Border Painter itself, and Table Layout's Cell Margins
- * (Word's Table Options dialog).
+ * (Word's Table Options dialog), Draw Table and the Eraser, and the Height and Width boxes (53.6, 53.1).
  */
 import {
   type BorderJSON,
@@ -10,12 +10,15 @@ import {
   named,
   setTableProperties,
   tablePropertiesAt,
+  trackState,
 } from "@folijs/core";
 import { type FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
+import { toolbarIcons } from "./icons.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
-import { Field, TriCheck } from "./WordDialogs.js";
+import { Field, LengthBox, TriCheck } from "./WordDialogs.js";
 
 /** A message passed on to be shown (`t` shows it): listed by `scripts/toolbar-messages.mjs`. */
 const tr = (message: string) => message as ToolbarMessage;
@@ -202,6 +205,133 @@ export function BorderPainterButton({
     >
       {t("Border Painter")}
     </button>
+  );
+}
+
+// ---------- Draw Table and Eraser (53.6) ----------
+
+type PenMode = "draw" | "erase";
+const modes = new WeakMap<Editor, PenMode>();
+
+/** What the pointer does on the pages now: Draw Table, the Eraser, or neither. */
+export const tablePenMode = (editor: Editor): PenMode | null => modes.get(editor) ?? null;
+/** Whether `editor` is one on pages (not a header's or a note's), and nothing is tracked. */
+export const canDrawTable = (editor: Editor): boolean =>
+  !!editor.storyView?.drawTable && trackState(editor.state)?.on !== true;
+
+/** Turns `mode` on until Escape, or off. */
+export function toggleTablePen(editor: Editor, mode: PenMode): void {
+  const view = editor.storyView;
+  if (modes.get(editor) === mode) {
+    view?.drawTable?.(null);
+    return;
+  }
+  const ended = () => {
+    modes.delete(editor);
+    changed();
+  };
+  if (view?.drawTable?.(mode, ended)) modes.set(editor, mode);
+  changed();
+}
+
+/** A toggle of what the pointer does on the pages; the keyboard has other ways to the same. */
+function PenModeButton({
+  editor,
+  disabled,
+  tabIndex,
+  ref,
+  onFocus,
+  mode,
+  label,
+}: ToolbarCustomProps & { mode: PenMode; label: ToolbarMessage }) {
+  const t = useT();
+  const on = useSyncExternalStore(
+    subscribe,
+    () => modes.get(editor) === mode,
+    () => false,
+  );
+  const off = disabled || !canDrawTable(editor);
+  useEffect(() => {
+    if (off && modes.get(editor) === mode) editor.storyView?.drawTable?.(null);
+  }, [off, editor, mode]);
+  const key = mode === "draw" ? "drawTable" : "eraser";
+  return (
+    <button
+      ref={ref}
+      type="button"
+      tabIndex={tabIndex}
+      onFocus={onFocus}
+      className={`foli-toolbar-button foli-toolbar-medium foli-toolbar-${key}`}
+      aria-pressed={on}
+      aria-disabled={off || undefined}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        if (!off) toggleTablePen(editor, mode);
+      }}
+    >
+      <span className="foli-toolbar-medium-icon" aria-hidden="true">
+        {toolbarIcons[key]}
+      </span>
+      <span className="foli-toolbar-medium-text">{t(label)}</span>
+    </button>
+  );
+}
+/** @internal `toolbarItems.drawTable` is how apps use it. */
+export const DrawTableButton = (props: ToolbarCustomProps) => (
+  <PenModeButton {...props} mode="draw" label={tr("Draw Table")} />
+);
+/** @internal `toolbarItems.eraser` is how apps use it. */
+export const EraserButton = (props: ToolbarCustomProps) => (
+  <PenModeButton {...props} mode="erase" label={tr("Eraser")} />
+);
+
+// ---------- Cell Size's Height and Width (53.1) ----------
+
+/**
+ * Table Layout's Height and Width boxes: the selected rows' height (at least, as Word's box, or
+ * the rule they have) and columns' width; blank when they differ. Enter sets, the arrows step a tenth of an
+ * inch. @internal
+ */
+export function TableCellSizeBox({
+  editor,
+  side,
+  ...props
+}: ToolbarCustomProps & { side: "height" | "width"; label: ToolbarMessage }) {
+  const at = useEditorState(
+    (state) => {
+      const found = tablePropertiesAt(state);
+      return {
+        in: found !== null,
+        twips: (side === "height" ? found?.rowHeight?.value : found?.columnWidth) ?? null,
+        exact: found?.rowHeight?.rule === "exact",
+      };
+    },
+    {
+      editor,
+      isEqual: (a, b) => a.in === b.in && a.twips === b.twips && a.exact === b.exact,
+    },
+  );
+  return (
+    <LengthBox
+      {...props}
+      className={`foli-toolbar-table-${side}-box`}
+      off={!at.in}
+      twips={at.twips}
+      // A row without a height starts at its smallest.
+      step={(twips, by) => Math.max(side === "width" ? 144 : 1, (twips ?? 0) + by)}
+      onCommit={(twips) =>
+        editor.run(
+          side === "height"
+            ? named(
+                "Row height",
+                setTableProperties({
+                  rowHeight: { value: twips, rule: at.exact ? "exact" : "atLeast" },
+                }),
+              )
+            : named("Column width", setTableProperties({ columnWidth: Math.max(144, twips) })),
+        )
+      }
+    />
   );
 }
 
