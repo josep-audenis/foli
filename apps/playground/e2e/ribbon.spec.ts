@@ -179,7 +179,7 @@ test("Tab goes from the tabs into the toolbar, then to the collapse button", asy
   await open(page);
   await tab(page, "Home").focus();
   await page.keyboard.press("Tab");
-  await expect(toolbar(page).getByRole("button", { name: "Undo" })).toBeFocused();
+  await expect(toolbar(page).getByRole("button", { name: "Undo", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Collapse the ribbon" })).toBeFocused();
 });
