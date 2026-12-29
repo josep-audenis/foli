@@ -10,7 +10,7 @@ import { cellValue, isNumberAlone, numberStyle } from "./formula.js";
 import { partsRanges } from "./outline.js";
 import { TextSelection } from "./selection.js";
 import type { Command, EditorState } from "./state.js";
-import { apply, around, rowPos, tracking } from "./tablecommands.js";
+import { apply, around, rowPos, tooLargeToShare, tracking } from "./tablecommands.js";
 import { CellSelection } from "./tables.js";
 import { wordContext } from "./word.js";
 import { languageAt } from "./wordformat.js";
@@ -39,8 +39,8 @@ export interface SortOptions {
 /**
  * Why there is no sort: changes are being tracked, cells merged down the table (as Word), a
  * comment, bookmark or field reaching from one row or paragraph into the next, a content control
- * holding some of them, a section's end or a table among the paragraphs, or nothing to put in
- * order.
+ * holding some of them, a section's end or a table among the paragraphs, nothing to put in order,
+ * or, where others edit too, more than one change can carry to them.
  */
 export type SortRefused =
   | "tracking"
@@ -49,6 +49,7 @@ export type SortRefused =
   | "control"
   | "section"
   | "table"
+  | "size"
   | "nothing";
 
 /** What a sort would sort, for a dialog. */
@@ -204,6 +205,7 @@ function target(state: EditorState, separator: string): Target | { refused: Sort
   if (found.units.length < 2) return { refused: "nothing" };
   if (found.units.some(({ nodes }) => partsRanges(nodes))) return { refused: "range" };
   if (partsControls(found.units)) return { refused: "control" };
+  if (tooLargeToShare(state, found.from, found.to)) return { refused: "size" };
   return found;
 }
 
@@ -271,8 +273,7 @@ function reader(type: SortType, language: string): (text: string) => number | nu
 /**
  * Word's Sort (53.2). The rows of the table around the caret (or of the cells selected), or the
  * paragraphs selected (the list around the caret), in the order of `keys`; ties keep the order
- * they had. Texts go by the language's rules, letters' case only telling ties apart, empty ones
- * first; numbers are read as formulas read them, and dates in the language's order of day and
+ * they had. Texts go by the language's rules, whatever their letters' case, empty ones first; numbers are read as formulas read them, and dates in the language's order of day and
  * month, with what is not one first. Descending turns all of it round. Header rows (repeated on
  * each page) stay, and so does the first with `header`. Items under a list's item go with it.
  * One undo step; refused as `sortTarget` says.
@@ -289,7 +290,7 @@ export function sort(options: SortOptions): Command {
     if (units.length < 2) return false;
     if (!dispatch) return true;
     const language = languageOf(state, options.language);
-    const collator = new Intl.Collator(language, { usage: "sort", caseFirst: "lower" });
+    const collator = new Intl.Collator(language, { usage: "sort", sensitivity: "accent" });
     const read = keys.map(({ type }) => (type === "text" ? null : reader(type, language)));
     const rows = units.map((unit) => ({
       unit,
@@ -356,7 +357,11 @@ function wordsOf(language: string): DateWords {
     .map((p) => p.type)
     .filter((t) => t === "day" || t === "month" || t === "year");
   const months = new Map<string, number>();
-  const other = new Set(["st", "nd", "rd", "th", "am", "pm", "a", "p", "m", "t", "z"]);
+  const other = new Set(
+    // 1st, 1er, 1º, 1.º; del 2026; 10 p. m.
+    "st nd rd th er re º ª o de del d den le am pm a p m t z".split(" "),
+  );
+  const named = new Map<string, Set<number>>();
   for (let m = 0; m < 12; m++)
     for (const month of ["long", "short"] as const)
       for (const tag of [language, "en"]) {
@@ -368,9 +373,15 @@ function wordsOf(language: string): DateWords {
         // One written as a figure and a sign (3月) is read by its figure.
         for (const word of wordsIn(name ?? "")) {
           if (/\d/.test(name ?? "")) other.add(word);
-          else if (!months.has(word)) months.set(word, m + 1);
+          else named.set(word, (named.get(word) ?? new Set()).add(m + 1));
         }
       }
+  // A word that goes with several months ("de març", "d’abril") names none of them.
+  for (const [word, which] of named) {
+    const [month] = which;
+    if (which.size === 1 && month && !other.has(word)) months.set(word, month);
+    else other.add(word);
+  }
   for (let d = 0; d < 7; d++)
     for (const weekday of ["long", "short"] as const)
       for (const part of at(
@@ -411,12 +422,14 @@ export function dateReader(language: string, now = new Date()): (text: string) =
       time = ((hour * 60 + minute) * 60 + second) * 1000;
       rest = rest.replace(clock[0], " ");
     }
-    let month = 0;
-    for (const word of wordsIn(rest)) {
-      const named = months.get(word);
-      if (named && !month) month = named;
-      else if (!other.has(word)) return null;
-    }
+    const words = wordsIn(rest);
+    if (words.some((word) => !months.has(word) && !other.has(word))) return null;
+    const all = words.filter((word) => months.has(word));
+    // Tuesday is March too in some ("mar, 7 abr"): the one that is only a month's.
+    const only = all.filter((word) => !other.has(word));
+    const named = only.length ? only : all;
+    if (new Set(named.map((word) => months.get(word))).size > 1) return null;
+    const month = months.get(named[0] ?? "") ?? 0;
     const figures = rest.match(/\d+/g) ?? [];
     if (!figures.length && !month && clock)
       return Date.UTC(year, now.getMonth(), now.getDate()) + time;

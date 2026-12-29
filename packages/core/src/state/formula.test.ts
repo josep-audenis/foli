@@ -280,6 +280,44 @@ describe("a formula in a table", () => {
     expect(updated([["1\u00a0234,5"], ["=SUM(ABOVE)"]], "fr-FR").results).toEqual(["1\u00a0234,5"]);
   });
 
+  it("keeps the digits of a figure with many places: never 0 for a sum there is", () => {
+    // As Word: fourteen digits.
+    const sum = (...cells: string[]) => updated([...cells.map((c) => [c]), ["=SUM(ABOVE)"]]);
+    expect(sum("12345,3", "0,30000000000000004").results).toEqual(["12345,6"]);
+    expect(sum("1234567,5", "0,123456789012345").results).toEqual(["1234567,6234568"]);
+    expect(sum("0,123456789012345", "0").results).toEqual(["0,12345678901235"]);
+    expect(updated([["=ROUND(12,5;20)"], ["=ROUND(2/3;13)"], ["=ROUND(-2,5;0)"]]).results).toEqual([
+      "12,5",
+      "0,6666666666667",
+      "-3",
+    ]);
+  });
+
+  it("takes a typed space between figures for two numbers, as Word", () => {
+    expect(updated([["1 234,50"], ["1 000"], ["=SUM(ABOVE)"]], "fr-FR").results).toEqual(["236,5"]);
+  });
+
+  it("works out formulas that each read the next, however many", () => {
+    const next = Array.from({ length: 3000 }, (_, i) => [i < 2999 ? `=A${i + 2}+1` : "1"]);
+    const chain = updated(next);
+    expect(chain.skipped).toEqual([]);
+    expect(chain.results[0]).toBe("3000");
+    const below = updated([...Array.from({ length: 400 }, () => ["=SUM(BELOW)"]), ["1"]]);
+    expect(below.skipped).toEqual([]);
+    expect(below.results.slice(-3)).toEqual(["4", "2", "1"]);
+    const ring = updated([["=A2"], ["=A3"], ["=A1"], ["=A1+2"]]);
+    expect(ring.skipped).toEqual(["circular", "circular", "circular"]);
+  }, 20_000);
+
+  it("reads a cell once, however long and however often it is asked for", () => {
+    const long = "1 ".repeat(2000);
+    const rows = Array.from({ length: 60 }, () => [long, "x"]);
+    const formula = `=SUM(${Array.from({ length: 200 }, () => "A:A").join(";")})`;
+    const start = performance.now();
+    expect(updated([...rows, ["x", formula]]).results).toEqual([String(60 * 2000 * 200)]);
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
   it("does not take long over a long table of formulas, and stops one that reads too much", () => {
     const rows = Array.from({ length: 600 }, (_, i) => [String(i), "=SUM(A1:A600)"]);
     const { results } = updated(rows);

@@ -72,6 +72,7 @@ const REASONS: Readonly<Record<Refused, ToolbarMessage>> = {
   table: tr("A table is in the selection."),
   columns: tr("A table has 1 to 63 columns."),
   rows: tr("Merged cells split only into as many rows as they cover, or a part of them."),
+  size: tr("This is too long for one change while others edit the document: do a part at a time."),
   nothing: tr("There is nothing here to do this with."),
 };
 

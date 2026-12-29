@@ -4,7 +4,7 @@
  */
 import type { Node } from "../model/index.js";
 import type { Mappable } from "../transform/index.js";
-import { rearrange } from "../transform/rearrange.js";
+import { rearrange, tooLargeToCarry } from "../transform/rearrange.js";
 import { chainCommands } from "./dialogs.js";
 import { headingLevel } from "./fieldupdate.js";
 import { closeHistory } from "./history.js";
@@ -351,13 +351,6 @@ function planned(
   }
 }
 
-/**
- * shortcut: a move across more than this (about 100 pages) goes out as a deletion and an
- * insertion, which lose what someone types in the moved blocks at that moment, as the one step
- * would send all the text between; a step that names the two places would do for both.
- */
-const MAX_REARRANGED = 400_000;
-
 function relocate(
   state: EditorState,
   from: number,
@@ -388,7 +381,10 @@ function relocate(
   const slice = doc.slice(from, to).content;
   const tr = state.tr;
   const [start0, end0] = span as [number, number];
-  if (!trackState(state)?.on && end0 - start0 <= MAX_REARRANGED) {
+  // shortcut: a move across more than one step can carry goes out as a deletion and an insertion,
+  // which lose what someone types in the moved blocks at that moment; a step that names the two
+  // places would do for both.
+  if (!trackState(state)?.on && !tooLargeToCarry(doc, start0, end0)) {
     // One step that knows what moved: what someone types in it meanwhile goes with it.
     const [before, after] = [doc.slice(start0, from).content, doc.slice(to, end0).content];
     const content = direction < 0 ? slice.append(before) : after.append(slice);

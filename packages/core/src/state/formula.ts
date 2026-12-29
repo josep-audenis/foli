@@ -63,7 +63,8 @@ export function numberStyle(language?: string | null): NumberStyle {
       // Not a tag: English.
     }
     const currency = EURO.has(region) ? "€" : (SIGNS[region] ?? "$");
-    // Languages that group by spaces write a no-break one; a typed one counts the same.
+    // Languages that group by spaces write a no-break one, a narrow one or not. A typed one parts
+    // two numbers, as in Word: `1 234` is 1 and 234.
     const group = /\s/.test(part.group) ? "\u00a0" : part.group;
     found = { ...part, group, list: part.decimal === "," ? ";" : ",", currency, before };
     styles.set(key, found);
@@ -239,12 +240,18 @@ const columnNumber = (letters: string) =>
 /** Fourteen digits, as Word keeps: 0.1 + 0.2 is 0.3. */
 const kept = (value: number) => Number(value.toPrecision(14));
 
+/** The place of `value`'s first digit: 0 for units, 1 for tens, -1 for tenths. */
+const magnitude = (value: number) =>
+  value ? Number(Math.abs(value).toExponential(14).split("e")[1]) : 0;
+
 /** `value` to `places` (tens, hundreds when negative), halves away from zero. */
 function rounded(value: number, places: number): number {
-  const [digits = "0", power = "0"] = Math.abs(value).toPrecision(15).split("e");
-  const shift = Number(power) + places;
-  const whole = Math.round(Number(`${digits}e${shift}`));
-  return Math.sign(value) * Number(`${whole}e${-places}`) || 0;
+  // Nothing to round past the digits a number keeps.
+  if (magnitude(value) + places >= 15) return value;
+  const [digits = "0", power = "0"] = Math.abs(value).toExponential(14).split("e");
+  const whole = Math.round(Number(`${digits}e${Number(power) + places}`));
+  // (Adding 0: never -0.)
+  return Math.sign(value) * Number(`${whole}e${-places}`) + 0;
 }
 
 const LISTS: Readonly<Record<string, (values: readonly number[]) => number>> = {
@@ -435,7 +442,7 @@ class Parser {
     const work = LISTS[name];
     if (work) {
       const found: FormulaValue[] = [];
-      do found.push(...this.several());
+      do for (const value of this.several()) found.push(value);
       while (this.sign(list));
       this.expect(")");
       const shown = found.reduce((s, v) => joined(s, v.shown), PLAIN);
@@ -558,6 +565,13 @@ export function cellValue(text: string, style: NumberStyle): FormulaValue | null
   }
 }
 
+/** What a formula makes of a cell. @internal */
+export interface CellReading {
+  value: FormulaValue | null;
+  /** A number and nothing else. */
+  alone: boolean;
+}
+
 /** Whether a cell holds a number and nothing else, which `ABOVE` and the like go on over. @internal */
 export function isNumberAlone(text: string, style: NumberStyle): boolean {
   const bare = text.trim().replace(style.currency, "").trim();
@@ -574,9 +588,9 @@ function digitsOf(value: number, decimals: number): [string, string] {
     const [digits = "", power = "0"] = size.toExponential(13).split("e");
     return [digits.replace(".", "").padEnd(Number(power) + 1, "0"), ""];
   }
-  const [whole = "0", fraction = ""] = rounded(size, decimals)
-    .toFixed(Math.min(decimals, 20))
-    .split(".");
+  // Fourteen digits in all, as Word; two decimals at least where money is written with them.
+  const places = Math.min(decimals, Math.max(13 - magnitude(size), 2), 20);
+  const [whole = "0", fraction = ""] = rounded(size, places).toFixed(places).split(".");
   return [whole, fraction];
 }
 
@@ -645,21 +659,16 @@ export function readTable(table: Node, start: number): ReadCell[][] {
 }
 
 /**
- * What a formula in the cell at `cellPos` reads of its table. `textAt` gives a cell's text as it
- * shows; `count` is told of each cell read, and stops a formula that reads too many.
+ * What a formula in the cell at `cellPos` reads of its table. `look` gives what a cell holds, and
+ * stops a formula that reads too many.
  * @internal
  */
 export function tableScope(
   rows: readonly (readonly ReadCell[])[],
   cellPos: number,
-  style: NumberStyle,
-  textAt: (cell: { pos: number; node: Node }) => string,
-  count: () => void,
+  look: (cell: { pos: number; node: Node }) => CellReading,
 ): Pick<FormulaScope, "cells" | "cell" | "towards"> {
-  const read = (cell: ReadCell) => {
-    count();
-    return cellValue(textAt(cell), style);
-  };
+  const read = (cell: ReadCell) => look(cell).value;
   const row = rows.findIndex((cells) => cells.some((c) => c.pos === cellPos));
   const index = rows[row]?.findIndex((c) => c.pos === cellPos) ?? -1;
   const own = rows[row]?.[index];
@@ -696,11 +705,10 @@ export function tableScope(
       const found: FormulaValue[] = [];
       let numbers = false;
       for (const cell of line) {
-        const text = textAt(cell);
-        const alone = isNumberAlone(text, style);
+        const { value, alone } = look(cell);
         if (numbers && !alone) break;
         numbers ||= alone;
-        found.push(read(cell) ?? { value: 0, shown: PLAIN });
+        found.push(value ?? { value: 0, shown: PLAIN });
         if (cell.covered) break;
       }
       return found;

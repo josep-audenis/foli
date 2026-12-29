@@ -1366,6 +1366,7 @@ const SORT_REFUSED: Record<string, string> = {
   control: "A content control holds some of what would be sorted.",
   section: "A section ends in what would be sorted.",
   table: "There is a table among the paragraphs: sort it by its own handle.",
+  size: "It is too long for one change of a shared document: sort a part of it at a time.",
   nothing: "There are not two rows or paragraphs to sort.",
 };
 
@@ -1505,6 +1506,7 @@ const CONVERT_REFUSED: Record<ConvertRefused, string> = {
   break: "A page or column break is in it.",
   table: "There is a table among the paragraphs.",
   columns: "That makes more than 63 columns.",
+  size: "It is too long for one change of a shared document: convert a part of it at a time.",
   nothing: "There is nothing to convert.",
 };
 const separatorOf = (separator: unknown) =>

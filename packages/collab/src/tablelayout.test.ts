@@ -10,15 +10,18 @@ import {
   insertFormula,
   insertText,
   mergeCells,
+  moveBlocks,
   type NodeJSON,
   redo,
   setCellShading,
   sort,
+  sortTarget,
   splitCells,
   splitTable,
   TextSelection,
   tableToText,
   textToTable,
+  textToTablePlan,
   undo,
   updateFields,
 } from "@folijs/core";
@@ -306,6 +309,33 @@ describe("changes of one table that meet", () => {
       if (kept) expect(a.state.doc.child(0).childCount).toBe(3);
     }
   });
+
+  it("a change too large for one message is made in parts, or refused with the reason", () => {
+    const mixed = (n: number): NodeJSON => ({
+      type: "paragraph",
+      content: Array.from({ length: n }, (_, i) => ({
+        type: "text",
+        text: "word ",
+        ...(i % 2 ? { marks: [{ type: "bold" }] } : {}),
+      })),
+    });
+    const long = Array.from({ length: 48 }, () => mixed(1000));
+    const { a, b, settle } = sessionWith(p("first"), ...long, p("last"));
+    const { size } = a.state.doc.content;
+    expect(a.run(moveBlocks(0, 7, size - 6))).toBe(true);
+    settle();
+    expect(b.state.doc.child(48).textContent).toBe("first");
+    a.dispatch(
+      a.state.tr.setSelection(TextSelection.create(a.state.doc, 1, a.state.doc.content.size - 1)),
+    );
+    expect(sortTarget(a.state)).toEqual({ refused: "size" });
+    expect(textToTablePlan(a.state)).toEqual({ refused: "size" });
+    expect(a.run(sort({ keys: [{ field: 0, type: "text" }] }))).toBe(false);
+    // Alone there is nobody to carry it to.
+    const alone = createEditor({ document: a.getDocument() });
+    alone.dispatch(alone.state.tr.setSelection(TextSelection.create(alone.state.doc, 1, size - 1)));
+    expect(sortTarget(alone.state)).toMatchObject({ of: "paragraphs" });
+  }, 30_000);
 
   it("a step made to take long to compare does not", () => {
     const blank = (left: number): NodeJSON => ({ type: "paragraph", attrs: { indent: { left } } });

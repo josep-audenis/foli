@@ -242,10 +242,27 @@ describe("sort", () => {
     );
   };
 
-  it("texts by the language, empty ones first, case only telling ties apart", () => {
+  it("texts by the language, empty ones first, whatever their case", () => {
     expect(
       column(["beta", "Alfa", "", "ñu", "nube", "alfa", "Zeta", "10", "9", "-x", "álamo"]),
-    ).toEqual(["", "-x", "10", "9", "álamo", "alfa", "Alfa", "beta", "nube", "ñu", "Zeta"]);
+    ).toEqual(["", "-x", "10", "9", "álamo", "Alfa", "alfa", "beta", "nube", "ñu", "Zeta"]);
+    // As Word: ties, for the second key to tell apart.
+    const editor = editorOf([
+      table([
+        ["apple", "2"],
+        ["Apple", "1"],
+        ["apple", "3"],
+        ["APPLE", "0"],
+      ]),
+      p(),
+    ]);
+    editor.select(4);
+    expect(run(editor, sort({ keys: [by(0), by(1, "number")] }))[0]).toEqual([
+      "APPLE 0",
+      "Apple 1",
+      "apple 2",
+      "apple 3",
+    ]);
     // Swedish puts ä after z, English with a.
     expect(column(["z", "ä", "b"], {}, "sv-SE")).toEqual(["b", "z", "ä"]);
     expect(column(["z", "ä", "b"], {}, "en-US")).toEqual(["ä", "b", "z"]);
@@ -385,6 +402,35 @@ describe("sort", () => {
     const editor = editorOf([table([["#m;b#/m;"], ["a"]]), p()]);
     select(editor, "a");
     expect(run(editor, sort({ keys: [by(0)] }))[0]).toEqual(["a", "b"]);
+  });
+
+  it.each(["en-US", "en-GB", "es-ES", "ca-ES", "fr-FR", "de-DE", "it-IT", "pt-BR", "pt-PT"])(
+    "reads each date %s writes",
+    (language) => {
+      const read = dateReader(language);
+      for (const dateStyle of ["full", "long", "medium", "short"] as const)
+        for (let month = 0; month < 12; month++)
+          for (const day of [1, 3, 14, 28]) {
+            const date = Date.UTC(2026, month, day);
+            const format = new Intl.DateTimeFormat(language, { dateStyle, timeZone: "UTC" });
+            expect(read(format.format(date)), format.format(date)).toBe(date);
+          }
+    },
+  );
+
+  it("reads dates as people write them", () => {
+    const first: [string, string, number][] = [
+      ["fr-FR", "1er janvier 2026", 0],
+      ["it-IT", "1º maggio 2026", 4],
+      ["pt-BR", "1.º de maio de 2026", 4],
+      ["es-ES", "1 de enero del 2026", 0],
+      ["ca-ES", "1 d'abril del 2026", 3],
+    ];
+    for (const [language, text, month] of first)
+      expect(dateReader(language)(text), text).toBe(Date.UTC(2026, month, 1));
+    // Tuesday and March, in short.
+    expect(dateReader("es-ES")("mar, 7 abr 2026")).toBe(Date.UTC(2026, 3, 7));
+    expect(dateReader("es-ES")("mar, 3 mar 2026")).toBe(Date.UTC(2026, 2, 3));
   });
 
   it("reads dates and nothing else", () => {

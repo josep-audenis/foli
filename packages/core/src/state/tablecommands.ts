@@ -8,11 +8,12 @@
  * while tracking.
  */
 import { FoliDocumentError, Fragment, type Node, type NodeType, Slice } from "../model/index.js";
-import { rearrange } from "../transform/rearrange.js";
+import { rearrange, tooLargeToCarry } from "../transform/rearrange.js";
 import type { BorderJSON, MeasureJSON } from "../v3/document.js";
 import { attempt } from "./attempt.js";
 import { deleteSelectionKeepingTables } from "./commands.js";
 import { closeHistory } from "./history.js";
+import { isShared } from "./ids.js";
 import { MARK_ATTRS } from "./mark.js";
 import { textWidthAt } from "./sections.js";
 import { Selection } from "./selection.js";
@@ -396,6 +397,14 @@ function widthFor(attrs: Node["attrs"], grid: readonly number[], column: number,
   const value = grid.slice(column, column + span).reduce((a, b) => a + b, 0);
   return { ...attrs, width: { value: Math.min(Math.max(value, 0), MAX_TWIPS), type: "dxa" } };
 }
+
+/**
+ * Whether `from..to` is too much for one change to carry to the others who edit `state`: their
+ * session would refuse it, and this editor would send nothing any more.
+ * @internal
+ */
+export const tooLargeToShare = (state: EditorState, from: number, to: number): boolean =>
+  isShared(state) && tooLargeToCarry(state.doc, from, to);
 
 /** Replaces the table at `pos` with `next` and puts the caret in its cell at `row`, `column`. @internal */
 export function replaceTable(

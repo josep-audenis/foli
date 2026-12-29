@@ -203,3 +203,17 @@ export function recognized(step: Step, doc: Node): Step {
   const landings = landingsOf(old.content, slice.content);
   return new RearrangeStep(from, to, slice, pieces, old.content, null, landings);
 }
+
+/**
+ * The most a step that carries what it moves may weigh, in characters of its JSON: half of what an
+ * authority takes in one message by default (4 000 000), as other steps go with it.
+ */
+const MAX_CARRIED = 2_000_000;
+
+/** Whether `from..to` of `doc` is more than one step can carry to others. @internal */
+export function tooLargeToCarry(doc: Node, from: number, to: number): boolean {
+  if (to - from > MAX_CARRIED) return true;
+  // No need to write out what is short: a position is seldom over forty characters.
+  if (to - from < MAX_CARRIED / 100) return false;
+  return JSON.stringify(doc.slice(from, to).toJSON()).length > MAX_CARRIED;
+}

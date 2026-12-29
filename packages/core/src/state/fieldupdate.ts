@@ -23,12 +23,14 @@ import { controlEdit } from "./controls.js";
 import type { Editor } from "./editor.js";
 import { type Field, fieldAround, fieldsIn } from "./fields.js";
 import {
+  type CellReading,
   cellValue,
   evaluateFormula,
   FormulaError,
   type FormulaProblem,
   formatFormulaValue,
   inStyle,
+  isNumberAlone,
   type NumberStyle,
   numberStyle,
   plainPicture,
@@ -935,9 +937,18 @@ class Formulas {
   private readonly worked = new Map<number, string | { error: FormulaProblem }>();
   private readonly tables = new Map<Node, ReturnType<typeof readTable>>();
   private readonly texts = new Map<number, string>();
+  /** What the cells and the bookmarks read hold, by the way numbers are written. */
+  private readonly cells = new Map<NumberStyle, Map<number, CellReading>>();
+  private readonly marks = new Map<NumberStyle, Map<string, CellReading>>();
   private readonly byStart = new Map<number, Field>();
-  /** Being worked out, outermost first. */
-  private readonly open: number[] = [];
+  /** At work, each waiting for the next: its place among them. */
+  private readonly open = new Map<number, number>();
+  /** Not worked out yet when the formula at hand read them. */
+  private readonly missing = new Set<Field>();
+  /** How often one was. */
+  private misses = 0;
+  /** Takes back what was kept while something was missing. */
+  private forget: (() => void)[] = [];
   private read = 0;
 
   constructor(
@@ -949,28 +960,51 @@ class Formulas {
 
   /** What `field` shows, or why it cannot be worked out. */
   result(field: Field): string | { error: FormulaProblem } {
+    // A stack of its own: a long table may have each formula read the next.
+    const waiting = [field];
+    for (let next = waiting.pop(); next; next = waiting.pop()) {
+      const { from } = next;
+      if (this.worked.has(from)) {
+        this.open.delete(from);
+        continue;
+      }
+      if (!this.open.has(from)) this.open.set(from, this.open.size);
+      let made: string | { error: FormulaProblem };
+      try {
+        made = this.compute(from, next.instruction, fieldLanguage(this.run, next));
+      } catch (error) {
+        if (!(error instanceof FormulaError)) throw error;
+        made = { error: error.problem };
+      }
+      const missing = [...this.missing];
+      this.missing.clear();
+      for (const undo of this.forget.splice(0)) undo();
+      // It comes back to itself (`known`), or has all it reads; else again once it has.
+      if (missing.length && !this.worked.has(from)) {
+        waiting.push(next);
+        for (const other of missing) waiting.push(other);
+        continue;
+      }
+      if (!this.worked.has(from)) this.worked.set(from, made);
+      this.open.delete(from);
+    }
+    return this.worked.get(field.from) as string | { error: FormulaProblem };
+  }
+
+  /** `field`'s result as the formula at hand reads it; null when it has to wait for it. */
+  private known(field: Field): string | { error: FormulaProblem } | null {
     const known = this.worked.get(field.from);
     if (known !== undefined) return known;
-    const circle = this.open.indexOf(field.from);
+    const circle = this.open.get(field.from);
+    if (circle === undefined) {
+      this.missing.add(field);
+      this.misses++;
+      return null;
+    }
     // Every formula of the circle is without a result; one that only reads it goes on.
-    if (circle >= 0) {
-      for (const from of this.open.slice(circle)) this.worked.set(from, { error: "circular" });
-      return { error: "circular" };
-    }
-    this.open.push(field.from);
-    let made: string | { error: FormulaProblem };
-    try {
-      made = this.compute(field.from, field.instruction, fieldLanguage(this.run, field));
-    } catch (error) {
-      if (!(error instanceof FormulaError)) throw error;
-      made = { error: error.problem };
-    } finally {
-      this.open.pop();
-    }
-    const circular = this.worked.get(field.from);
-    if (circular !== undefined) return circular;
-    this.worked.set(field.from, made);
-    return made;
+    for (const [from, place] of this.open)
+      if (place >= circle) this.worked.set(from, { error: "circular" });
+    return { error: "circular" };
   }
 
   /** What `instruction` comes to at `pos`. */
@@ -992,15 +1026,12 @@ class Formulas {
         rows = readTable(node, $pos.before(depth - 2));
         this.tables.set(node, rows);
       }
-      const count = () => {
-        if (++this.read > MAX_CELLS_READ) throw new FormulaError("size");
-      };
       const own = $pos.before(depth);
-      const textAt = (cell: { pos: number; node: Node }) => {
+      table = tableScope(rows, own, (cell) => {
+        this.count(1);
         if (cell.pos === own) throw new FormulaError("circular");
-        return this.textOf(cell.pos, cell.node);
-      };
-      table = tableScope(rows, own, style, textAt, count);
+        return this.reading(this.cells, style, cell.pos, () => this.textOf(cell.pos, cell.node));
+      });
     }
     const value = evaluateFormula(parts.expression, {
       ...table,
@@ -1009,11 +1040,39 @@ class Formulas {
         const mark = bookmarkNamed(doc, name);
         if (!mark) return undefined;
         if (mark.from <= pos && pos <= mark.to) throw new FormulaError("circular");
-        const text = this.between(mark.from, mark.to);
-        return cellValue(text, style);
+        this.count(1);
+        return this.reading(this.marks, style, name, () => this.between(mark.from, mark.to)).value;
       },
     });
     return this.written(value, parts.instruction, style);
+  }
+
+  /** What `text` reads as, kept under `key` for the formulas after this one. */
+  private reading<K>(
+    kept: Map<NumberStyle, Map<K, CellReading>>,
+    style: NumberStyle,
+    key: K,
+    text: () => string,
+  ): CellReading {
+    const held = kept.get(style) ?? new Map<K, CellReading>();
+    kept.set(style, held);
+    let found = held.get(key);
+    if (!found) {
+      const before = this.misses;
+      const shown = text();
+      if (this.misses > before) {
+        // Read again once what it waits for is there; till then not a second time.
+        found = { value: null, alone: false };
+        this.forget.push(() => held.delete(key));
+      } else found = { value: cellValue(shown, style), alone: isNumberAlone(shown, style) };
+      held.set(key, found);
+    }
+    return found;
+  }
+
+  private count(cells: number): void {
+    this.read += cells;
+    if (this.read > MAX_CELLS_READ) throw new FormulaError("size");
   }
 
   private written(
@@ -1039,8 +1098,9 @@ class Formulas {
   private textOf(pos: number, cell: Node): string {
     let text = this.texts.get(pos);
     if (text === undefined) {
+      const before = this.misses;
       text = this.between(pos + 1, pos + 1 + cell.content.size);
-      this.texts.set(pos, text);
+      if (this.misses === before) this.texts.set(pos, text);
     }
     return text;
   }
@@ -1066,7 +1126,7 @@ class Formulas {
         const field = this.byStart.get(pos);
         if (field && !field.deleted && field.to <= to) {
           skipTo = field.to;
-          const made = this.run.picked(field) && !lockedChain(field) ? this.result(field) : null;
+          const made = this.run.picked(field) && !lockedChain(field) ? this.known(field) : null;
           add(typeof made === "string" ? made : field.result);
         }
         return false;

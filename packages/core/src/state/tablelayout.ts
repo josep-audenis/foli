@@ -27,6 +27,7 @@ import {
   placed,
   replaceTable,
   setCellBorder,
+  tooLargeToShare,
   tracking,
   WORD_LOOK,
 } from "./tablecommands.js";
@@ -77,8 +78,8 @@ function partSelection(doc: Node, found: Around, part: "cell" | "column" | "row"
 /**
  * Why text does not become a table, or a table text: changes are being tracked, or are left in it
  * to accept or reject; a field reaching out of it; a content control around some of it; a
- * section's end, a page or column break or a table in it; more than 63 columns; or nothing to
- * convert.
+ * section's end, a page or column break or a table in it; more than 63 columns; nothing to
+ * convert; or, where others edit too, more than one change can carry to them.
  */
 export type ConvertRefused =
   | "tracking"
@@ -89,6 +90,7 @@ export type ConvertRefused =
   | "break"
   | "table"
   | "columns"
+  | "size"
   | "nothing";
 
 export interface TextToTableOptions {
@@ -143,6 +145,7 @@ function selectedText(state: EditorState): Text | { refused: ConvertRefused } {
       broken ||= node.type.name === "pageBreak" || node.type.name === "columnBreak";
     });
   if (broken) return { refused: "break" };
+  if (tooLargeToShare(state, from, to)) return { refused: "size" };
   return { from, to, parent, index, blocks };
 }
 
@@ -308,7 +311,9 @@ function held(table: Node): ConvertRefused | null {
 export function tableToTextRefused(state: EditorState): ConvertRefused | null {
   if (tracking(state)) return "tracking";
   const found = around(state);
-  return found ? held(found.table) : "nothing";
+  if (!found) return "nothing";
+  const { table, pos } = found;
+  return held(table) ?? (tooLargeToShare(state, pos, pos + table.nodeSize) ? "size" : null);
 }
 
 /**
