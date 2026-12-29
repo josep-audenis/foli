@@ -14,10 +14,14 @@ import {
   controlsIn,
   type Editor,
   type EditorState,
+  named,
   setControlValue,
   TextSelection,
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
+
+/** What a control's own change is called among the undo steps (52.2). */
+const NAME = "Content control";
 
 /** @internal */
 export const CONTROL_UI_ATTR = "data-foli-control-ui";
@@ -214,7 +218,7 @@ export class ControlChrome {
         view.editor.can(addRepeatingItem())
       ) {
         const add = tab("+", "add", () => {
-          view.editor.run(addRepeatingItem());
+          view.editor.run(named(NAME, addRepeatingItem(), { repeat: false }));
           view.focus();
         });
         add.style.right = "-1px";
@@ -265,7 +269,9 @@ export class ControlChrome {
     // On its line but beside it is a click on the line.
     const on = (box: Box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
     if (!this.view.contentRects(range).some(on)) return false;
-    this.view.editor.run(setControlValue(range.id, !control.checked));
+    this.view.editor.run(
+      named(NAME, setControlValue(range.id, !control.checked), { repeat: false }),
+    );
     return true;
   }
 
@@ -341,7 +347,7 @@ export class ControlChrome {
 
   private choose(range: ControlRange, value: string | Date): void {
     this.close(false);
-    this.view.editor.run(setControlValue(range.id, value));
+    this.view.editor.run(named(NAME, setControlValue(range.id, value), { repeat: false }));
     this.view.focus();
   }
 

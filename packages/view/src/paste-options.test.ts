@@ -7,6 +7,7 @@ import {
   type FoliDocument,
   type MarkJSON,
   type NodeJSON,
+  named,
   type PasteMode,
   receiveTransaction,
   redo,
@@ -14,8 +15,10 @@ import {
   type StyleJSON,
   sendableSteps,
   setAlign,
+  setFontSize,
   undo,
   undoSteps,
+  wordKeymap,
 } from "@folijs/core";
 import { type WordContext, wordContext } from "@folijs/core/internal";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -320,6 +323,50 @@ describe("switching a paste (52.4)", () => {
     editor.run(redo);
     switchTo("merge");
     expect(webImage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("names and Repeat in the view (52.2, 52.3)", () => {
+  const key = (host: HTMLElement, init: KeyboardEventInit) =>
+    host.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+
+  it("names what the pointer and the clipboard do; a key's command is made again, a paste not", () => {
+    const { editor, view, paste } = mount(
+      TARGET(p({}, text("one two"))),
+      {},
+      {
+        plugins: [wordKeymap()],
+      },
+    );
+    editor.select(1, 4);
+    key(view.host, { key: "b", ctrlKey: true });
+    editor.select(5, 8);
+    key(view.host, { key: "F4" });
+    const names = () => undoSteps(editor.state).map(({ name }) => name);
+    expect(names()).toEqual(["Bold", "Bold"]);
+    paste(copied(SOURCE, 1, 6));
+    const { doc } = editor.state;
+    key(view.host, { key: "F4" });
+    expect(editor.state.doc).toBe(doc);
+    expect(names()[0]).toBe("Paste");
+  });
+
+  it("repeats nothing in a read-only document", () => {
+    const { editor, view } = mount(
+      TARGET(p({}, text("one two"))),
+      {},
+      {
+        plugins: [wordKeymap()],
+      },
+    );
+    editor.select(1, 4);
+    editor.run(named("Font size", setFontSize(20)));
+    editor.select(5, 8);
+    view.setOptions({ editable: false });
+    const { doc } = editor.state;
+    key(view.host, { key: "F4" });
+    expect(editor.state.doc).toBe(doc);
+    expect(undoSteps(editor.state)).toHaveLength(1);
   });
 });
 

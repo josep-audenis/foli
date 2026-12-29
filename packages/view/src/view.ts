@@ -3385,7 +3385,13 @@ export class EditorView {
       return true;
     }
     this.closeStory(false);
-    if (!before && (!create || !this.editor.run(ensureStory(side, variant, page.section))))
+    if (
+      !before &&
+      (!create ||
+        !making({ name: side === "header" ? "Header" : "Footer" }, () =>
+          this.editor.run(ensureStory(side, variant, page.section)),
+        ))
+    )
       return false;
     const found = storyOfSection(this.sections(), page.section, side, variant);
     const editor = found && this.editor.story(found.id);
@@ -4681,7 +4687,9 @@ export class EditorView {
       ...(line && !clicked && box.flipH ? { flipH: true } : {}),
       ...(line && !clicked && box.flipV ? { flipV: true } : {}),
     };
-    insertShape(geometry, options)(this.state, (tr) => this.editor.dispatch(tr));
+    making({ name: "Shapes" }, () =>
+      insertShape(geometry, options)(this.state, (tr) => this.editor.dispatch(tr)),
+    );
   }
 
   /** Where the picture or text box at `pos` is drawn on the screen (viewport px), or null. */
@@ -4888,8 +4896,15 @@ export class EditorView {
 
   // ---------- input ----------
 
-  private run(command: Command): boolean {
+  /** `name`: what its undo step is called (52.2); made of a place, F4 does not make it again. */
+  private run(command: Command, name?: string): boolean {
+    if (name) return making({ name }, () => this.run(command));
     return command(this.state, (tr) => this.dispatch(tr));
+  }
+
+  /** `run`, for a key's or the browser's own command: Repeat makes it again (52.3). */
+  private runRepeatable(command: Command): boolean {
+    return making({ repeat: command }, () => this.run(command));
   }
 
   /** What the keyboard is typing (`typedText`, for `autoFormat()`), while `run` runs. */
@@ -5000,12 +5015,12 @@ export class EditorView {
       case "formatUnderline":
       case "formatStrikeThrough": {
         const mark = type === "formatStrikeThrough" ? "strike" : type.slice(6).toLowerCase();
-        this.run(toggleMark(mark));
+        this.runRepeatable(toggleMark(mark));
         return;
       }
       case "formatIndent":
       case "formatOutdent":
-        this.run(changeIndent(type === "formatIndent" ? 1 : -1));
+        this.runRepeatable(changeIndent(type === "formatIndent" ? 1 : -1));
         return;
     }
     if (!type.startsWith("delete")) {
@@ -5059,9 +5074,7 @@ export class EditorView {
       const command = plugin.spec.keymap?.[name];
       if (!command) return false;
       // Repeat does it again (52.3); what is typed is typed again.
-      return this.typing === null
-        ? making({ repeat: command }, () => this.run(command))
-        : this.run(command);
+      return this.typing === null ? this.runRepeatable(command) : this.run(command);
     });
   }
 
@@ -5415,11 +5428,12 @@ export class EditorView {
           drag.width + moved / drag.perTwip,
           this.fitted.get(drag.table),
         ),
+        "Column width",
       );
     else if (drag.kind === "row") {
       // A row cut across pages: all of its pieces' height, not this page's alone.
       const whole = this.rowHeights(pos)[drag.row] ?? drag.width;
-      this.run(setRowHeight(pos, drag.row, whole + down / drag.perTwip));
+      this.run(setRowHeight(pos, drag.row, whole + down / drag.perTwip), "Row height");
     } else {
       // The rows drawn on its page grow or shrink with the table's height, when it moved (all
       // of a row cut across pages); the columns only when the width moved.
@@ -5431,7 +5445,7 @@ export class EditorView {
       const drawn = this.fitted.get(drag.table) ?? (drag.table.attrs.grid as number[]);
       const grid = drawn.reduce((a, b) => a + b, 0);
       const width = Math.abs(moved) < 2 ? grid : grid + moved / drag.perTwip;
-      this.run(resizeTable(pos, width, heights));
+      this.run(resizeTable(pos, width, heights), "Table size");
     }
   };
 
@@ -5829,7 +5843,7 @@ export class EditorView {
     // No real move: nothing changes (a jiggle drawn while moving goes back).
     const moved = Math.abs(event.clientX - r.x) >= 2 || Math.abs(event.clientY - r.y) >= 2;
     if (r.crop) {
-      if (moved && crop) this.run(setPictureCrop(r.pos, crop));
+      if (moved && crop) this.run(setPictureCrop(r.pos, crop), "Crop");
       return;
     }
     const emu = (px: number) => Math.round(px * EMU_PER_PX);
@@ -5837,7 +5851,7 @@ export class EditorView {
     r.img.style.translate = "";
     const applied =
       moved &&
-      this.run(resizeObject(r.pos, emu(width), emu(height), emu(dx), emu(dy), r.placement));
+      this.run(resizeObject(r.pos, emu(width), emu(height), emu(dx), emu(dy), r.placement), "Size");
     // Not applied (no move, tracking, the picture gone): as it was.
     if (!applied) this.restoreResized(r);
   };
@@ -6030,12 +6044,15 @@ export class EditorView {
           this.objectPlacement(g.pos) ?? undefined,
           anchor,
         ),
+        "Move",
       );
     } else if (result && "rotation" in result)
       applied = this.run(
         setObjectSize(g.pos, Number(g.attrs.width), Number(g.attrs.height), result.rotation),
+        "Rotate",
       );
-    else if (result && "adjust" in result) applied = this.run(setShapeAdjust(g.pos, result.adjust));
+    else if (result && "adjust" in result)
+      applied = this.run(setShapeAdjust(g.pos, result.adjust), "Shape");
     if (!applied) this.restoreShape(g);
     else if (event.type === "pointerup") this.writeSelection(true);
   };
@@ -6196,7 +6213,7 @@ export class EditorView {
     if (!d?.caret || d.at === null) return;
     // Changed under the drag (a remote edit): nothing.
     if (this.state.doc.nodeAt(d.pos) !== d.node) return;
-    if (this.run(moveInlineObject(d.pos, d.at, EditorView.copies(event))))
+    if (this.run(moveInlineObject(d.pos, d.at, EditorView.copies(event)), "Move"))
       this.writeSelection(true);
   };
 
@@ -6293,6 +6310,7 @@ export class EditorView {
         move[1],
         this.objectPlacement(selection.from) ?? undefined,
       ),
+      "Move",
     );
     if (moved) event.preventDefault();
     return moved;
@@ -6318,7 +6336,7 @@ export class EditorView {
       return false;
     const pos = selection.from;
     // No text can be made (a line, tracking): the key is not typed over the shape either.
-    if (!selection.node.attrs.story && !this.run(addShapeText(pos))) {
+    if (!selection.node.attrs.story && !this.run(addShapeText(pos), "Typing")) {
       if (!composing) event.preventDefault();
       return true;
     }
@@ -6444,7 +6462,7 @@ export class EditorView {
         const elsewhere = !here && !(selection.empty && selection.from === pos);
         user = elsewhere ? selection : null;
         if (!here) this.dispatch(this.state.tr.setSelection(TextSelection.near(doc.resolve(pos))));
-        if (this.run(insertPicture(picture, { requireAlt: false }))) inserted++;
+        if (this.run(insertPicture(picture, { requireAlt: false }), "Insert image")) inserted++;
         if (user) this.dispatch(this.state.tr.setSelection(user));
         user = null;
       }
@@ -6468,7 +6486,7 @@ export class EditorView {
       const armed = formatPainterState(this.state).armed;
       if (this.destroyed || !armed) return;
       this.syncSelection();
-      this.run(pasteFormat);
+      this.run(pasteFormat, "Format painter");
       // Dropped (comment-only, a locked control): the painter is put away all the same.
       if (armed === "once" && formatPainterState(this.state).armed) this.run(stopFormatPainter);
     });
@@ -6707,7 +6725,7 @@ export class EditorView {
     const depth = cells[outer] ?? cellDepth($pos);
     if (depth < 0) return false;
     event.preventDefault();
-    this.run(setCellBorder($pos.before(depth), side, this.painter.pen));
+    this.run(setCellBorder($pos.before(depth), side, this.painter.pen), "Borders");
     return true;
   }
 
@@ -7026,7 +7044,10 @@ export class EditorView {
     if (name === NOTE_KEY) return this.openNote();
     const kind = name === "Mod-Alt-f" ? "footnote" : name === "Mod-Alt-d" ? "endnote" : null;
     if (!kind || !this.editable || !this.notes) return false;
-    return this.run(insertNote(kind)) && this.openNote();
+    return (
+      this.run(insertNote(kind), kind === "footnote" ? "Insert footnote" : "Insert endnote") &&
+      this.openNote()
+    );
   }
 
   /**
@@ -7631,7 +7652,7 @@ export class EditorView {
     }
     this.dispatch(this.state.tr.setSelection(TextSelection.near(this.state.doc.resolve(pos))));
     if (!move) {
-      this.paste(data as DataTransfer);
+      this.pasteAs(data as DataTransfer, true, this.pasteMode, new Map(), "Drag and drop");
       return;
     }
     // The dragged range, followed through the paste's transactions.
@@ -7644,7 +7665,7 @@ export class EditorView {
       }
     });
     try {
-      this.paste(data as DataTransfer, false);
+      this.pasteAs(data as DataTransfer, false, this.pasteMode, new Map(), "Drag and drop");
     } finally {
       unsubscribe();
     }
@@ -7668,7 +7689,11 @@ export class EditorView {
     this.onCopy(event);
     if (!event.defaultPrevented) return;
     // Its own undo step, not merged with the typing before it.
-    deleteSelection(this.state, (tr) => this.dispatch(tr.setMeta(closeHistory, true)));
+    this.run(
+      (state, dispatch) =>
+        deleteSelection(state, dispatch && ((tr) => dispatch(tr.setMeta(closeHistory, true)))),
+      "Cut",
+    );
   };
 
   private onPaste = (event: ClipboardEvent): void => {
@@ -7832,8 +7857,9 @@ export class EditorView {
     autolink: boolean,
     mode: PasteMode,
     images: PastedImages,
+    name = "Paste",
   ): boolean | "whole" {
-    return making({ name: "Paste" }, () => this.pasteLooking(data, autolink, mode, images));
+    return making({ name }, () => this.pasteLooking(data, autolink, mode, images));
   }
 
   private pasteLooking(
