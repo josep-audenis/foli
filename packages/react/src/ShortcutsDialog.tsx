@@ -9,6 +9,8 @@ import { type ToolbarMessage, useT } from "./messages.js";
 interface Shortcut {
   readonly label: string;
   readonly keys: string;
+  /** The toolbar's command it is the key of (its own key there), for the search for a command. */
+  readonly command?: string;
   /** A key `wordKeymap()` gives another meaning: not listed with Word's keys. */
   readonly notWord?: boolean;
   /** Apple's keyboards type a letter with it: not theirs. */
@@ -31,16 +33,16 @@ export const SHORTCUTS: readonly Section[] = [
   {
     name: "Format text",
     items: [
-      { label: "Bold", keys: "Ctrl+B" },
-      { label: "Italic", keys: "Ctrl+I" },
-      { label: "Underline", keys: "Ctrl+U" },
-      { label: "Superscript", keys: "Ctrl+Shift+=" },
-      { label: "Subscript", keys: "Ctrl+=" },
+      { label: "Bold", keys: "Ctrl+B", command: "bold" },
+      { label: "Italic", keys: "Ctrl+I", command: "italic" },
+      { label: "Underline", keys: "Ctrl+U", command: "underline" },
+      { label: "Superscript", keys: "Ctrl+Shift+=", command: "superscript" },
+      { label: "Subscript", keys: "Ctrl+=", command: "subscript" },
       { label: "Clear character formatting", keys: "Ctrl+Space" },
-      { label: "Grow font", keys: "Ctrl+Shift+>" },
-      { label: "Shrink font", keys: "Ctrl+Shift+<" },
-      { label: "Numbered list", keys: "Ctrl+Shift+7" },
-      { label: "Bulleted list", keys: "Ctrl+Shift+8", notWord: true },
+      { label: "Grow font", keys: "Ctrl+Shift+>", command: "growFont" },
+      { label: "Shrink font", keys: "Ctrl+Shift+<", command: "shrinkFont" },
+      { label: "Numbered list", keys: "Ctrl+Shift+7", command: "orderedList" },
+      { label: "Bulleted list", keys: "Ctrl+Shift+8", command: "bulletList", notWord: true },
       { label: "Increase list level", keys: "Tab" },
       { label: "Decrease list level", keys: "Shift+Tab" },
     ],
@@ -48,13 +50,13 @@ export const SHORTCUTS: readonly Section[] = [
   {
     name: "Edit",
     items: [
-      { label: "Undo", keys: "Ctrl+Z" },
-      { label: "Redo", keys: "Ctrl+Y | Ctrl+Shift+Z" },
+      { label: "Undo", keys: "Ctrl+Z", command: "undo" },
+      { label: "Redo", keys: "Ctrl+Y | Ctrl+Shift+Z", command: "redo" },
       { label: "Repeat", keys: "Ctrl+Y" },
-      { label: "Select all", keys: "Ctrl+A" },
+      { label: "Select all", keys: "Ctrl+A", command: "selectAll" },
       { label: "Line break", keys: "Shift+Enter" },
-      { label: "Page break", keys: "Ctrl+Enter" },
-      { label: "Insert a link", keys: "Ctrl+K" },
+      { label: "Page break", keys: "Ctrl+Enter", command: "pageBreak" },
+      { label: "Insert a link", keys: "Ctrl+K", command: "link" },
       { label: "Em dash", keys: "Ctrl+Alt+Num -" },
       { label: "Nonbreaking hyphen", keys: "Ctrl+Shift+_" },
       { label: "Nonbreaking space", keys: "Ctrl+Shift+Space" },
@@ -62,7 +64,7 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Registered symbol", keys: "Ctrl+Alt+R" },
       { label: "Trademark symbol", keys: "Ctrl+Alt+T" },
       { label: "Ellipsis", keys: "Ctrl+Alt+." },
-      { label: "Paste as plain text", keys: "Ctrl+Shift+V" },
+      { label: "Paste as plain text", keys: "Ctrl+Shift+V", command: "pasteText" },
       { label: "Paste or AutoFormat options", keys: "Alt+Shift+F10" },
     ],
   },
@@ -79,23 +81,23 @@ export const SHORTCUTS: readonly Section[] = [
     items: [
       { label: "Start of the document", keys: "Ctrl+Home" },
       { label: "End of the document", keys: "Ctrl+End" },
-      { label: "Find", keys: "Ctrl+F" },
-      { label: "Replace", keys: "Ctrl+H" },
-      { label: "Go to", keys: "Ctrl+G" },
+      { label: "Find", keys: "Ctrl+F", command: "find" },
+      { label: "Replace", keys: "Ctrl+H", command: "replace" },
+      { label: "Go to", keys: "Ctrl+G", command: "goTo" },
       { label: "Next result", keys: "F3" },
       { label: "Previous result", keys: "Shift+F3", notWord: true },
-      { label: "Bookmarks", keys: "Ctrl+Shift+F5" },
+      { label: "Bookmarks", keys: "Ctrl+Shift+F5", command: "bookmark" },
       { label: "Leave the document", keys: "Esc, Tab" },
     ],
   },
   {
     name: "References and fields",
     items: [
-      { label: "Insert footnote", keys: "Ctrl+Alt+F" },
-      { label: "Insert endnote", keys: "Ctrl+Alt+D" },
-      { label: "Between a note and its reference", keys: "Shift+Alt+N" },
-      { label: "Update fields", keys: "F9" },
-      { label: "Show field codes", keys: "Alt+F9" },
+      { label: "Insert footnote", keys: "Ctrl+Alt+F", command: "footnote" },
+      { label: "Insert endnote", keys: "Ctrl+Alt+D", command: "endnote" },
+      { label: "Between a note and its reference", keys: "Shift+Alt+N", command: "goToNote" },
+      { label: "Update fields", keys: "F9", command: "updateSelected" },
+      { label: "Show field codes", keys: "Alt+F9", command: "fieldCodes" },
       { label: "Open a content control's list", keys: "Alt+Down" },
     ],
   },
@@ -105,8 +107,8 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Search for a command", keys: "Alt+Q", notApple: true },
       { label: "Show KeyTips", keys: "Alt" },
       { label: "Collapse or pin the ribbon", keys: "Ctrl+F1" },
-      { label: "Keyboard shortcuts", keys: "Ctrl+/ | Ctrl+Num /" },
-      { label: "Styles pane", keys: "Ctrl+Alt+Shift+S" },
+      { label: "Keyboard shortcuts", keys: "Ctrl+/ | Ctrl+Num /", command: "keyboardShortcuts" },
+      { label: "Styles pane", keys: "Ctrl+Alt+Shift+S", command: "stylesPane" },
       { label: "Applied formatting", keys: "Shift+F1" },
     ],
   },
@@ -114,15 +116,15 @@ export const SHORTCUTS: readonly Section[] = [
     name: "Word's keys",
     word: true,
     items: [
-      { label: "Keyboard shortcuts", keys: "F1" },
-      { label: "Change case", keys: "Shift+F3" },
-      { label: "Bulleted list", keys: "Ctrl+Shift+L" },
-      { label: "Copy formatting", keys: "Ctrl+Shift+C" },
+      { label: "Keyboard shortcuts", keys: "F1", command: "keyboardShortcuts" },
+      { label: "Change case", keys: "Shift+F3", command: "changeCase" },
+      { label: "Bulleted list", keys: "Ctrl+Shift+L", command: "bulletList" },
+      { label: "Copy formatting", keys: "Ctrl+Shift+C", command: "formatPainter" },
       { label: "Paste formatting", keys: "Ctrl+Shift+V" },
-      { label: "Show formatting marks", keys: "Ctrl+Shift+8" },
-      { label: "Font dialog", keys: "Ctrl+D" },
+      { label: "Show formatting marks", keys: "Ctrl+Shift+8", command: "formattingMarks" },
+      { label: "Font dialog", keys: "Ctrl+D", command: "fontSettings" },
       { label: "Repeat", keys: "F4" },
-      { label: "Paste Special", keys: "Ctrl+Alt+V" },
+      { label: "Paste Special", keys: "Ctrl+Alt+V", command: "pasteSpecial" },
     ],
   },
 ];
@@ -191,16 +193,15 @@ export const keyText = (t: T, keys: string): string =>
     )
     .join(", ");
 
-/** The shortcuts by what they do, in the locale's words, for `editor`'s keys. @internal */
+/** The key of each of the toolbar's commands that has one, for `editor`'s keys. @internal */
 export function shortcutsOf(editor: Editor, t: T): ReadonlyMap<string, string> {
   const word = hasWordKeys(editor);
   return new Map(
     SHORTCUTS.filter((section) => !section.word || word)
       .flatMap((section) => section.items.filter((item) => listed(item, word)))
-      .map((item) => [
-        t(item.label as ToolbarMessage),
-        keyText(t, item.keys.split(" | ")[0] as string),
-      ]),
+      .flatMap(({ command, keys }) =>
+        command ? [[command, keyText(t, keys.split(" | ")[0] as string)]] : [],
+      ),
   );
 }
 

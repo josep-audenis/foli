@@ -7,7 +7,8 @@ import {
   setAutoFormatRule,
   undoAutoFormat,
 } from "@folijs/core";
-import { useEffect, useRef, useState } from "react";
+import { dismissAutoFormat } from "@folijs/core/internal";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useActiveEditor, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
 import { type Action, FoliToolbar, QuickAccessContext, type ToolbarMenu } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
@@ -34,6 +35,14 @@ const STOP_LABELS: Readonly<Record<AutoFormatRule, ToolbarMessage>> = {
   dashes: "Stop making dashes automatically",
 };
 
+/** Its button, as long as there is one: `onGone` just before it goes. */
+function Shown({ onGone, children }: { onGone: () => void; children: ReactNode }) {
+  const gone = useRef(onGone);
+  gone.current = onGone;
+  useIsomorphicLayoutEffect(() => () => gone.current(), []);
+  return children;
+}
+
 /**
  * Word's button beside what was just changed (Phase 52, `.foli-change-options`): Paste Options after
  * a paste (how it looks, switched in place), AutoCorrect Options after an automatic change (take it
@@ -48,13 +57,7 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
   useEditorState(offer, { editor, isEqual: same });
   const paste = offer();
   const made = useEditorState((state) => autoFormatted(state), { editor, isEqual: same });
-  // Escape puts an automatic change's away (the view does a paste's).
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const autoKey = made && `${made.rule}/${made.from}`;
-  const auto = !paste && autoKey !== dismissed ? made : null;
-  useEffect(() => {
-    if (autoKey === null) setDismissed(null);
-  }, [autoKey]);
+  const auto = paste ? null : made;
   const pos = disabled ? null : (paste?.pos ?? auto?.to ?? null);
   const box = useRef<HTMLDivElement>(null);
   /** The document's element, whose pages it is on. */
@@ -116,6 +119,14 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
     return () => doc.removeEventListener("keydown", onKeyDown);
   }, [at]);
   const focus = () => body.storyView?.focus();
+  // The button gone with the focus in it (its menu open while someone else changes that text): the
+  // document has it, not nothing.
+  const had = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (!had.current) return;
+    had.current = false;
+    focus();
+  });
   /** The document takes the focus back: the button may go with what it did. */
   const pick = (work: () => unknown) => ({
     movesFocus: true,
@@ -188,15 +199,22 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
         if (event.key !== "Escape") return;
         event.preventDefault();
         if (paste) view?.dismissPaste?.();
-        else setDismissed(autoKey);
+        else editor.run(dismissAutoFormat);
         focus();
       }}
     >
       {at && (paste || auto) && (
-        // It opens no dialogs of the document's.
-        <QuickAccessContext.Provider value={true}>
-          <FoliToolbar editor={body} items={[[item]]} label={item.label} messages={messages} />
-        </QuickAccessContext.Provider>
+        <Shown
+          key={item.key}
+          onGone={() => {
+            had.current = !!box.current?.contains(box.current.ownerDocument.activeElement);
+          }}
+        >
+          {/* It opens no dialogs of the document's. */}
+          <QuickAccessContext.Provider value="alone">
+            <FoliToolbar editor={body} items={[[item]]} label={item.label} messages={messages} />
+          </QuickAccessContext.Provider>
+        </Shown>
       )}
     </div>
   );

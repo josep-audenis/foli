@@ -2259,6 +2259,15 @@
   background: var(--foli-toolbar-hover, rgb(0 0 0 / 0.06));
 }
 
+/* Forced colors take the backgrounds away: a bar at their start. */
+@media (forced-colors: active) {
+  .foli-menu-of-undo-menu > .foli-menu-item:is(:hover, :focus-visible),
+  .foli-menu-of-undo-menu > .foli-menu-item:has(~ .foli-menu-item:is(:hover, :focus-visible)) {
+    border-inline-start: 4px solid Highlight;
+    padding-inline-start: 4px;
+  }
+}
+
 /* Word's mini toolbar (FoliMiniToolbar): faded until the pointer comes to it. */
 .foli-mini-toolbar {
   z-index: 15;

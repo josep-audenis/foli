@@ -157,6 +157,47 @@ test("the list of undo steps goes back to one, F4 makes the last again", async (
   await expect.poll(async () => (await saved(page)).split('"bold"').length - 1).toBe(1);
 });
 
+test("a border found by its name, then Ctrl+Y on another paragraph; never off", async ({
+  page,
+}) => {
+  await open(page);
+  await page.keyboard.press("Alt+q");
+  await page.keyboard.type("bottom border");
+  await page.keyboard.press("Enter");
+  const bordered = () =>
+    page.evaluate(() =>
+      (window.foliEdit.editor.getDocument().content.content ?? []).map((p) =>
+        JSON.stringify(p.attrs ?? {}).includes('"bottom"'),
+      ),
+    );
+  await expect.poll(bordered).toEqual([true, false]);
+  await page.keyboard.press(`${MOD}+y`);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press(`${MOD}+y`);
+  await expect.poll(bordered).toEqual([true, true]);
+});
+
+test("the steps an undo takes back show with forced colors too", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Playwright forces colors as Windows does only there");
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page);
+  await page.keyboard.type("New ");
+  await page.keyboard.press(`${MOD}+Shift+ArrowRight`);
+  await page.keyboard.press(`${MOD}+b`);
+  await page.keyboard.press(`${MOD}+i`);
+  await page
+    .getByRole("toolbar", { name: "Formatting" })
+    .getByRole("button", { name: "Undo back to" })
+    .press("Enter");
+  await expect.poll(() => entries(page)).toEqual(["*Italic", "Bold", "Typing"]);
+  await page.keyboard.press("ArrowDown");
+  const marks = () =>
+    menu(page)
+      .locator(".foli-menu-item")
+      .evaluateAll((all) => all.map((one) => getComputedStyle(one).borderInlineStartWidth));
+  await expect.poll(marks).toEqual(["4px", "4px", "0px"]);
+});
+
 test("a paste is switched to text only without undoing it", async ({ page }) => {
   await open(page);
   await page.keyboard.press("End");
@@ -179,6 +220,21 @@ test("a paste is switched to text only without undoing it", async ({ page }) => 
   await page.keyboard.press(`${MOD}+z`);
   await expect.poll(() => texts(page)).toEqual(["One two!", "Three"]);
   await expect(button).toHaveCount(0);
+});
+
+test("the button gone while its menu is open gives the document the focus", async ({ page }) => {
+  await open(page);
+  await paste(page);
+  await expect(page.locator(".foli-change-options").getByRole("button")).toBeVisible();
+  await page.keyboard.press("Alt+Shift+F10");
+  await expect.poll(async () => (await entries(page))[0]).toBe("*Keep source formatting");
+  // Someone else's, inside what was pasted.
+  await page.evaluate(() => {
+    const { editor } = window.foliEdit;
+    editor.dispatch(editor.state.tr.insertText("X", 3).setMeta("addToHistory", false));
+  });
+  await expect(page.locator(".foli-change-options").getByRole("button")).toHaveCount(0);
+  await expect(editor(page)).toBeFocused();
 });
 
 test("a paste in a header is switched there; typing puts the button away", async ({ page }) => {

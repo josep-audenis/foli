@@ -6,6 +6,7 @@ import {
   type FoliDocument,
   insertTable,
   type NodeJSON,
+  wordKeymap,
 } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
@@ -14,6 +15,7 @@ import { findCommands } from "./FoliCommandSearch.js";
 import { commandsOf } from "./FoliToolbar.js";
 import { FoliEditor, type FoliEditorHandle, FoliToolbar, wordRibbonTabs } from "./index.js";
 import { es } from "./locales/es.js";
+import { SHORTCUTS } from "./ShortcutsDialog.js";
 
 afterEach(cleanup);
 
@@ -180,6 +182,115 @@ describe("the search for a command (52.1)", () => {
     expect(active()).toContain("Not available now");
   });
 
+  it("says so of what a document only read does not allow, and as that changes under it", () => {
+    const content = word(p("One two"));
+    const of = (more: object) => (
+      <FoliEditor
+        initialContent={content}
+        toolbar={wordRibbonTabs}
+        titleBar={{ name: "Offer.docx" }}
+        {...more}
+      />
+    );
+    const { rerender } = render(of({ readOnly: true }));
+    act(() => box().focus());
+    type("bold");
+    expect(active()).toMatch(/^Bold.*Not available now/);
+    rerender(of({}));
+    expect(active()).not.toContain("Not available now");
+    rerender(of({ commentOnly: true }));
+    expect(active()).toContain("Not available now");
+  });
+
+  it("knows a tab that came while it was open", () => {
+    const editor = open();
+    act(() => box().focus());
+    type("distribute rows");
+    expect(active()).toContain("Not available now");
+    act(() => {
+      editor.run(insertTable(2, 2));
+    });
+    expect(active()).not.toContain("Not available now");
+  });
+
+  it("shows the key of what has one, in the words of the ribbon", () => {
+    const editor = open({ plugins: [wordKeymap()] });
+    act(() => editor.select(1, 4));
+    act(() => box().focus());
+    const keyOf = (name: string) => {
+      type(name);
+      return document.querySelector(".foli-search-option kbd")?.textContent;
+    };
+    expect(keyOf("increase font size")).toBe("Ctrl+Shift+>");
+    expect(keyOf("decrease font size")).toBe("Ctrl+Shift+<");
+    expect(keyOf("link")).toBe("Ctrl+K");
+    expect(keyOf("go to…")).toBe("Ctrl+G");
+    expect(keyOf("font settings")).toBe("Ctrl+D");
+    expect(keyOf("paste special")).toBe("Ctrl+Alt+V");
+    expect(keyOf("keep text only")).toBe("Ctrl+Shift+V");
+    expect(keyOf("clear all formatting")).toBeUndefined();
+    // Every command the help names is one of the toolbar's.
+    const known = new Set(commandsOf(editor).map((c) => c.key.split("/").at(-1)));
+    const named = SHORTCUTS.flatMap((s) => s.items.flatMap((i) => i.command ?? []));
+    expect(named.filter((command) => !known.has(command))).toEqual([]);
+  });
+
+  it("with a title bar alone has what is on it, not the menu that arranges it", () => {
+    const editor = open({ toolbar: false });
+    act(() => box().focus());
+    type("track changes");
+    expect(answers()).toEqual(["Find “track changes” in the document"]);
+    type("undo");
+    expect(answers()[0]).toMatch(/^Undo/);
+    expect(commandsOf(editor).some((c) => c.key.startsWith("quickAccessMenu"))).toBe(false);
+  });
+
+  it("leaves the Enter that ends a composition alone, Safari's too", () => {
+    const editor = open();
+    act(() => editor.select(1, 4));
+    act(() => box().focus());
+    type("bold");
+    fireEvent.keyDown(box(), { key: "Enter", keyCode: 229 });
+    expect(JSON.stringify(editor.getDocument().content)).not.toContain("bold");
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("opens by the key's place on a Cyrillic layout, and not by another layout's Q key", () => {
+    open();
+    act(() => content().focus());
+    fireEvent.keyDown(content(), { key: "a", code: "KeyQ", altKey: true });
+    expect(document.activeElement).toBe(content());
+    fireEvent.keyDown(content(), { key: "й", code: "KeyQ", altKey: true });
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("finds an app's items without a label, or with one letter", () => {
+    open({
+      toolbar: [
+        {
+          key: "own",
+          label: "Mine",
+          items: [
+            [
+              { key: "nameless", command: () => true, enabled: () => true } as never,
+              {
+                key: "sizes",
+                label: "Shirt",
+                enabled: () => true,
+                actions: [{ key: "s", label: "S", command: () => true }],
+              },
+            ],
+          ],
+        },
+      ],
+    });
+    act(() => box().focus());
+    type("nameless");
+    expect(answers()[0]).toContain("nameless");
+    type("s");
+    expect(answers()[0]).toContain("S Mine › Shirt");
+  });
+
   it("goes to the box of the editor that has the focus", () => {
     render(
       <>
@@ -228,8 +339,25 @@ describe("the search for a command (52.1)", () => {
     const all = commandsOf(editor);
     const keys = all.map((command) => command.key);
     expect(new Set(keys).size).toBe(keys.length);
-    for (const wanted of ["bold", "orientation/landscape", "size/12", "paste/pasteSpecial", "find"])
+    // Every button shown on every tab is among them, by its name.
+    const names = new Set(all.flatMap(({ label, text = label }) => [label, text]));
+    for (const tab of screen.getAllByRole("tab")) {
+      fireEvent.click(tab);
+      const panel = screen.getByRole("tabpanel");
+      const shown = within(panel).queryAllByRole("button");
+      expect(shown.length).toBeGreaterThan(0);
+      const missing = shown
+        // The arrows of a button in two are found by their menus' entries.
+        .filter((button) => !/-menu(\s|$)/.test(button.className))
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent ?? "")
+        .filter((name) => !names.has(name));
+      expect({ tab: tab.textContent, missing }).toEqual({ tab: tab.textContent, missing: [] });
+    }
+    for (const wanted of ["orientation/landscape", "size/12", "paste/pasteSpecial"])
       expect(keys).toContain(wanted);
+    // Of the same deed in two menus, one.
+    const deeds = all.map(({ key, label }) => `${key.split("/").at(-1)} ${label.replace("…", "")}`);
+    expect(deeds.filter((deed, i) => deeds.indexOf(deed) !== i)).toEqual([]);
     expect(all.every((command) => command.label.trim() !== "")).toBe(true);
     // Each can say whether it applies.
     for (const command of all) expect(typeof command.enabled()).toBe("boolean");
@@ -253,6 +381,10 @@ describe("findCommands", () => {
     expect(keys("table del")).toEqual(["a", "e"]);
     expect(keys("TÁBLE")[0]).toBe("b");
     expect(keys("zzz")).toEqual([]);
+    // Whatever the browser's language makes of a capital I (Turkish: a dotless one).
+    const lower = vi.spyOn(String.prototype, "toLocaleLowerCase").mockReturnValue("?");
+    expect(findCommands([command("i", "Italic")], "italic", [])).toHaveLength(1);
+    lower.mockRestore();
   });
 
   it("puts the last used first among equals, and alone with nothing typed", () => {

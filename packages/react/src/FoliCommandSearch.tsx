@@ -1,7 +1,8 @@
 import type { Editor } from "@folijs/core";
+import { keyName } from "@folijs/view";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useActiveEditor, useEditorOrContext, useEditorState } from "./editor.js";
-import { commandsOf, type ToolbarCommand } from "./FoliToolbar.js";
+import { commandsOf, onToolbarChange, type ToolbarCommand } from "./FoliToolbar.js";
 import { type ToolbarMessages, translator, useLang, useMessages } from "./messages.js";
 import { IS_APPLE, keyText, shortcutsOf } from "./ShortcutsDialog.js";
 
@@ -19,7 +20,7 @@ const SHOWN = 10;
 const KEPT = 5;
 
 /** As typed without its accents and capitals. */
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
  * The commands `query` names, the best first: by the whole name, its start, a word's start, inside
@@ -101,8 +102,9 @@ export function FoliCommandSearch({
   const input = useRef<HTMLInputElement>(null);
   // What applies, as the document changes under it; only while it is open.
   useEditorState((state) => (open ? state : null), { editor });
-  // Asked again when there were none: the box had the focus before the toolbar was there.
+  // Asked again when the toolbar comes, or what it allows changes, while this is open.
   const [asked, setAsked] = useState(0);
+  useEffect(() => (open ? onToolbarChange(() => setAsked((n) => n + 1)) : undefined), [open]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: named again in another language.
   const commands = useMemo(() => (open ? commandsOf(editor) : []), [open, editor, messages, asked]);
   const keys = useMemo(
@@ -124,8 +126,8 @@ export function FoliCommandSearch({
     boxes.push(element);
     const doc = element.ownerDocument;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "q" || !event.altKey || IS_APPLE) return;
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+      // By its place on a layout without a Q (Cyrillic), as the document's keys.
+      if (IS_APPLE || event.defaultPrevented || keyName(event) !== "Alt-q") return;
       const from = doc.activeElement;
       // Not from a dialog over the page (the backstage), nor to a bar that is not shown (Focus).
       if (from?.closest('[aria-modal="true"]') || element.closest("[hidden], [inert]")) return;
@@ -160,7 +162,8 @@ export function FoliCommandSearch({
     else body.navigation?.("find", words);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return;
+    // 229: Safari's Enter that ends a composition comes after it.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (move !== undefined) {
       event.preventDefault();
@@ -205,7 +208,6 @@ export function FoliCommandSearch({
         onFocus={() => setOpen(true)}
         onChange={(event) => {
           setQuery(event.target.value);
-          if (!commands.length) setAsked(asked + 1);
           setActive(0);
           setOpen(true);
         }}
@@ -216,7 +218,7 @@ export function FoliCommandSearch({
           <div id={`${id}-list`} role="listbox" aria-label={t("Commands")}>
             {found.map((command, i) => {
               const enabled = command.enabled();
-              const shortcut = keys.get(command.label) ?? (command.text && keys.get(command.text));
+              const shortcut = keys.get(command.key.slice(command.key.lastIndexOf("/") + 1));
               return (
                 // biome-ignore lint/a11y/useKeyWithClickEvents: the box has the keys (aria-activedescendant).
                 <div
