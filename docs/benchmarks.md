@@ -594,6 +594,12 @@ paste undone and pasted again; the undo list has 100 steps. Medians, in ms.
 | The search opened                  |               — |     1 |             — |     2 |             2 |
 | A word typed in it, its list drawn |               — |   2.1 |             — |     3 |             3 |
 
+The table was measured before the phase's last change to the editor (what a paste in a header is
+compared with). After it, on the same machine under other load, Chromium ran both in turns, three
+times each: before and after, a key's handler 13.4 and 13.0, painted 17.6 and 17.0, a paste 61.7 and
+58.8; the undo list opened in 8.5, the search in 2.4, and a paste's switch took 98. The times follow
+the machine's load; typing and pasting were not slower than before the phase.
+
 Firefox gives a paste made by a page no data, so there it is not measured; before this phase its key
 was not measured on that machine.
 
