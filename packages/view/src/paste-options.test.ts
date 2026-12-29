@@ -265,6 +265,27 @@ describe("switching a paste (52.4)", () => {
     }
   });
 
+  it("is over once a switch was refused, the paste as it was", () => {
+    const cell = (value: string): NodeJSON => ({
+      type: "tableCell",
+      content: [p({}, text(value))],
+    });
+    const { editor, offer, paste, switchTo } = mount(
+      TARGET(
+        { type: "table", content: [{ type: "tableRow", content: ["one", "two"].map(cell) }] },
+        p({}),
+      ),
+    );
+    // From one cell into another, as text: only code selects so.
+    editor.select(5, 11);
+    paste(copied(SOURCE, 1, 6));
+    expect(offer()).not.toBeNull();
+    const { doc } = editor.state;
+    expect(switchTo("text")).toBe(false);
+    expect(editor.state.doc.eq(doc)).toBe(true);
+    expect(offer()).toBeNull();
+  });
+
   it("is over after any other change of one's own, Escape, and in a read-only document", () => {
     const after = (then: (target: ReturnType<typeof mount>) => void) => {
       const target = mount(TARGET(p({}, text("ab")), p({}, text("cd"))));

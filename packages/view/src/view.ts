@@ -7879,11 +7879,8 @@ export class EditorView {
     if (doc.slice(here.from, here.to).eq(last.replaced))
       this.pasteKept(last.kept, mode, false, last.images);
     if (this.state.doc !== doc) return true;
+    // As it was, its offer over: undo ended it.
     this.run(redo);
-    if (step() === last.event) {
-      this.lastPaste = { ...last, doc: this.state.doc };
-      this.editor.storyChanged();
-    }
     return false;
   }
 
