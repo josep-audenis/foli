@@ -26,16 +26,23 @@
 4. **Repeat runs the command again, not the steps.** Steps belong to their place. A command asks the
    state what applies, as its button does, so read-only and comment-only modes, locked controls and
    tracking need no second rule, and one that cannot run does nothing and leaves no undo step. A
-   toggle repeated turns on what was turned on, never back. Typing is typed again. What is of one place
-   (a paste, a drag, a picture's size, an answer to a comment) and AutoFormat are not repeated.
+   toggle repeated turns on what was turned on, never back: the toolbar runs every item that shows as
+   pressed, and every entry that shows as checked, in one function that remembers how the first run
+   left it, and a test repeats each of the ribbon's. Typing is typed again, over the selection as it
+   was the first time. What is of one place (a paste, a drag, a picture's size, an answer to a
+   comment, a cross-reference to a heading, known by its position) and AutoFormat are not repeated.
 5. **Another look for a paste is that paste undone and made again**, at the place where it was, with
    what the clipboard held then. Pasting is the only code that knows how to fit content to the
    document (its styles, lists, notes, images: #474, #476, #477), and it runs whole each time, so a
    switched paste is one that was pasted so. It is one undo step, before and after.
    - The offer lasts until its user changes anything else, undo included, or somebody changes the
-     pasted text: pasting again would take their words away. What others write beside it stays where
-     it is, and the offer with it. In a header, footer or note, any change made there by somebody
-     else ends it, as its editor is not told where the change was.
+     pasted text, or a comment, note, text box, style or list that came with it: pasting again would
+     take their work away. What others write elsewhere stays, and the offer with it; so does what
+     they write right beside it, unless the paste took the place of selected text: undoing it would
+     put that text back, and nothing says on which side of theirs. In a header, footer or note, any
+     change made there by somebody else ends it, as its editor is not told where the change was.
+   - It is checked once more when it is switched. If undo does not give back the very text that was
+     selected, the paste stays as it was and the offer ends: a look less, never a word of theirs.
    - Four looks: as copied (`"source"`), this document's styles (`"styles"`), as the text around it
      with its bold, italic and underlined words (`"merge"`), text only (`"text"`). `"styles"` is what
      Foli did before and stays the default; the app is told of another choice, and keeps it.
@@ -47,7 +54,8 @@
 7. **The search has no list of its own.** It asks the toolbar on the page, when it opens, for its
    items and their menus' entries, and presses them as a click or a KeyTip does. So an app's items are
    in it, by the names shown, and an entry is on when its button is. The toolbar keeps nothing for it
-   until then. The words typed can also be looked for in the document: the last answer.
+   until then. What two menus have is there once. A key is shown by the command it belongs to, not by
+   its name. The words typed can also be looked for in the document: the last answer.
 8. **Keys**: Ctrl+Y repeats when there is nothing to redo, for everybody (it did nothing then). F4 and
    Ctrl+Alt+V are browsers' or keyboards' in places, so they come with `wordKeymap()`. Alt+Q is the
    title bar's, only with the focus in its page and not on Apple's keyboards, where Option+Q types a

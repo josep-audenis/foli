@@ -133,8 +133,9 @@ checklist in [testing/ime.md](testing/ime.md)):
   a table fills its cells from there: columns past the table's last are left out.
 - Paste options (52.4): offered after a paste of formatted text, not for plain text, a picture alone,
   a link made from an address, or text into a content control. The button goes with the user's next
-  change, undo included; when somebody changes the pasted text; and in a header, footer or note when
-  somebody changes anything there. Others see a switched paste taken away and pasted again: a caret
+  change, undo included; when somebody changes the pasted text, or a comment, note, text box, style or
+  list that came with it; when somebody writes right beside a paste that took the place of selected
+  text; and in a header, footer or note when somebody changes anything there. Others see a switched paste taken away and pasted again: a caret
   of theirs inside it goes to its edge. Keep source formatting writes the difference as direct
   formatting, not a second style of the same name; a table style of a name the document has shows as
   the document's. Text dragged inside the document keeps its look whatever the default is.
@@ -229,10 +230,13 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   list at Redo, as in Word.
 - Repeat (52.3) is Ctrl+Y, and F4 with `wordKeymap()`; it has no button. Not repeated: a paste, a
   drag, AutoFormat, and what was done to one object or place (a picture's size, a comment's answer, a
-  dialog's change of one style or list).
+  cross-reference to a heading, a dialog's change of one style or list), nor typing in which somebody
+  else has written. When they replaced some of it by as much text of theirs, that is not noticed, and
+  Repeat types theirs.
 - The search for a command (52.1) has the items of the toolbar on the page and their menus' entries;
   not the File tab's, the symbols' and tables' grids, nor right-click menus'. A box or a gallery is
-  shown in its tab, not used from the search. The last used are kept while the page is open. Alt+Q
+  shown in its tab, not used from the search; a list's choices are ("Font size: 24"). With a title
+  bar alone it has quick access's buttons. The last used are kept while the page is open. Alt+Q
   does not open it on Apple's keyboards, which type a letter with it, nor in a browser or system
   that takes that key.
 - One English text is one message wherever the toolbar shows it: a language that would say it in

@@ -124,7 +124,8 @@ around `FoliCanvas` or an `EditorView`: render it once, anywhere on the page.
 
 Word's search for a command (52.1), a combobox (`.foli-search`), which `FoliTitleBar` has. Type, and it
 lists what the toolbar on the page can do: its items and their menus' entries, the app's own too, by
-the names shown, each with its tab, group and key; "Not available now" for what is off. With nothing
+the names shown, each with its tab, group and key; "Not available now" for what is off, all of it in
+a read-only document. With nothing
 typed, the last ones used. Enter does it, as a press of the button would; the last answer looks for
 the words in the document (`editor.navigation`). Alt+Q goes to it (not on macOS). It asks the toolbar
 only when it opens. Props: `editor` (else the provider's), `messages` (the toolbar's),
@@ -1930,7 +1931,8 @@ Stable, for plugins and code that edits documents directly:
   to one, that one included, as one change. A name comes from `named(name, command, { repeat? })`, or
   from `tr.setMeta(changeName, name)`, else from what the steps did; in English, for the UI to
   translate; never sent to others. `repeat` makes the last change again on the selection (a command
-  made for one position or id is named with `repeat: false`), `redoOrRepeat` redoes first. The
+  made for one position or id is named with `repeat: false`; a toolbar item with `pressed`, or an
+  action with `checked`, is never turned back by it), `redoOrRepeat` redoes first. The
   plugin's state is internal. Of the built-in plugins only
   `history()`, `baseKeymap()` and `listKeymap()` are exported (ADR-0008).
 - The option, result and JSON types of the functions on this page are stable with them:
@@ -2009,7 +2011,7 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   nothing says, `onPasteMode(mode)` is called when the user makes another the default.
   `editor.storyView` has, for the open story or the body: `paste(data, mode?)`; `pasteOffer`, the last
   paste while it can be switched (`PasteOffer`: `mode`, `modes`, `pos`), else null; `switchPaste(mode)`,
-  in place, still one undo step; `dismissPaste()`; `pasteMode` and `setPasteMode(mode)`; and
+  in place, still one undo step, or false, nothing changed; `dismissPaste()`; `pasteMode` and `setPasteMode(mode)`; and
   `caretRect(pos)`, where a caret is drawn (viewport px).
 - `view.wideTables()` (47.3): the body's tables drawn past their text's edge, as Word draws them
   too (fixed columns, or a width of their own wider than the page), each `{ index, page, by }`:
