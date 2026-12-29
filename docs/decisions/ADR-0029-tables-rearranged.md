@@ -17,11 +17,22 @@
      follow a cell to its new place;
    - mapped over what someone else typed in moved text, the step moves the text as it is then;
    - mapped over a change of anything it does not move (a row put in or taken out, a cell merged),
-     it does not apply, whole. The same for its undo. Never half of each.
+     it does not apply, whole. The same for its undo. Never half of each;
+   - what a mapped step would make is checked before it is applied: one that would leave a table with
+     no rows, say, is left out by its sender, whom the authority would otherwise stop;
+   - a format of a cell (its shading) does not go with the text into a cell of another span: the format
+     is left out, as it holds the old cell's span.
      Every table command that is not row insertion or deletion is this one step now: sort, both
      conversions, Split Table, Split Cells, Insert and Delete Cells, a line drawn or rubbed out, and
      those that were there (merge, split, columns, AutoFit). Moving blocks
      (`moveBlocks`) untracked is one too, so a table dragged by its handle keeps what is typed in it.
+     **How what moved is found** (`matching.ts`): by the change's own shape, not by looking for equal
+     text anywhere. Each side's cells and paragraphs are laid out in reading order, and the few ways a table
+     command can go from one to the other are tried: rows in another order, the same rows with cells put in or
+     taken out along them or by columns, a table made of paragraphs or paragraphs of a table (replayed with the
+     separator the text itself shows). The one that explains most is taken. So figures that
+     repeat, and blanks, are told apart by where they are. The comparisons are counted, not timed: past
+     four million of them, or over two million positions, nothing is matched, by every client alike, and the step is an ordinary replace.
 2. **On the wire it is an ordinary replace.** No new step type, key or schema version: released
    clients and authorities take it as they take any replace. A client of this release that reads one
    works the moves out again from the two contents, which it has. A client of an earlier release does
@@ -29,24 +40,34 @@
    with every table command until now. The other way round nothing is lost: the sender has this release.
    A client of this release can only find a move that is really there, so a hostile step can do no more
    than a replace can.
-3. **What cannot be merged.** Blank cells are alike: they are told apart by the texts around them, and
-   a word typed in one of two that have the same neighbours can come out in the other. A deletion or
-   a format over several cells or rows that a step moves apart is left out. A step from
-   someone else over more than two million positions is not compared, and a block moved past more than
-   400,000 is deleted and inserted, as before. The collaboration guide says it to apps.
+3. **What cannot be merged.** Where the two contents allow two readings, the one taken can be wrong: of
+   several equal cells beside each other, which one was deleted cannot be told, nor which blank paragraph
+   of a merge was which once the merge is undone. A word typed there at that moment comes out in the equal
+   neighbour. A deletion or a format over several cells or rows that a step moves apart is left out.
+   The collaboration guide says it to apps.
+   - **A step left out takes with it what was made in it** and not sent yet: a cell put in, what was typed in
+     it, a comment on that. The comment's entry in the list goes too. A change and its undo that are both
+     unsent are left out together, or the undo alone would put a row back a second time.
+   - **A step carries what it moves**, so it has a size: two million characters of its JSON, half of what an
+     authority takes in one message by default. A block moved past more than that is deleted and
+     inserted, as before. A sort and both conversions are refused with a reason, in a shared document
+     only, before the authority would refuse them and stop the sender.
 4. **The order is decided once, by who sorts.** The texts are read in the document's language there and
    the rows go out in their order. Nobody else sorts, so another language, browser or version of its
-   collation tables changes nothing. Ties keep the order they had.
+   collation tables changes nothing. Ties keep the order they had, and
+   letters' case is a tie, as in Word, so that a second key decides there.
 5. **While tracking, none of them.** Word records some of these (a sort as the rows deleted and
    inserted again, cells as `w:cellIns` and `w:cellDel`) and makes others without a word (Split Cells).
-   Foli's rule for columns and merges holds: the commands are off and their dialogs say why. A formula,
+   Foli's rule for columns and merges holds: the commands are off. The dialogs of Insert and
+   Delete Cells open, as entire rows are recorded, and say why cells do not shift. A formula,
    a table moved and rows inserted or deleted are recorded as before.
 6. **Formulas are read by a parser of Foli's own**, as data, with limits: 4000 characters, 64 levels,
    two million cells for one update. No `eval`, no `Function`. What a formula comes to, how a cell's
    text is read as a number and how the result is written (decimals, brackets, currency) were taken
    from some 250 cases given to Word 16; the tests hold most of them.
-   - A formula that reads others has those worked out first; one that reads itself, or a circle, has
-     no result.
+   - A formula that reads others has those worked out first, each once, however long the chain; one that
+     reads itself, or a circle, has no result. What a cell holds is read once for all that ask for it.
+   - Results are written to 14 significant digits, as Word's are.
    - **What is not followed keeps its result**, and the update's report says which and why. Word writes
      `!Syntax Error` into the document there; a figure somebody had is worth more. The dialog says what
      is wrong before anything is inserted.

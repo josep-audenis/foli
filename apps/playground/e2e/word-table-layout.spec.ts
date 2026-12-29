@@ -102,7 +102,7 @@ const axe = async (page: Page, part: string) => {
   expect(violations).toEqual([]);
 };
 const cell = (page: Page, text: string) =>
-  page.locator(".foli-page td", { hasText: new RegExp(`^${text}$`) }).first();
+  page.locator("#editor td", { hasText: new RegExp(`^${text}$`) }).first();
 const box = async (page: Page, text: string) => {
   const rect = await cell(page, text).boundingBox();
   if (!rect) throw new Error(`no cell ${text}`);
@@ -312,6 +312,28 @@ test.describe("what the pointer has over a table (53.7)", () => {
     await expect(handle(page)).toHaveCount(0);
     await expect(plus(page)).toHaveCount(0);
   });
+});
+
+test("Draw Table and Eraser work in Web Layout, on its one sheet", async ({ page }) => {
+  await open(page, [p("One"), table(SQUARE), p("Two"), p("End")]);
+  await page.evaluate(() => {
+    const { editor, commands } = window.foliEdit;
+    editor.run(commands.setViewLayout("web"));
+  });
+  await expect(page.locator("#editor .foli-page")).toHaveCount(0);
+  await cell(page, "a1").click();
+  await page.getByRole("tab", { name: "Table Layout" }).click();
+  await page.getByRole("button", { name: "Draw Table" }).click();
+  const b1 = await box(page, "b1");
+  await page.mouse.move(b1.x + b1.width / 2, b1.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(b1.x + b1.width / 2 + 2, b1.y + b1.height * 2 - 3, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await body(page))[1]).toEqual(["a1|b1|", "a2|b2|"]);
+  await page.getByRole("button", { name: "Eraser" }).click();
+  const a1 = await box(page, "a1");
+  await page.mouse.click(a1.x + a1.width, a1.y + a1.height / 2);
+  await expect.poll(async () => (await body(page))[1]).toEqual(["a1b1|", "a2|b2|"]);
 });
 
 test("Draw Table parts cells and draws a table, Eraser joins cells, Escape puts them down", async ({

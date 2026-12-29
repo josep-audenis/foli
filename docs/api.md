@@ -1740,7 +1740,8 @@ none while tracking changes but `moveTable` and `insertFormula`.
   items with those under them), by one to three `SortKey`s `{ field, type: "text" | "number" | "date",
   descending? }` (`field` from 0: a column, or a paragraph's part between `separator`s, a tab).
   `sortTarget(state, separator?)` says what would be sorted (`of`, `fields`, `types` as they look, `header`,
-  `language`) or `{ refused }`; `canSort(state)` is cheap, for a button.
+  `language`) or `{ refused }` (`SortRefused`; `size`: more than one change can carry to the others in a shared
+  document); `canSort(state)` is cheap, for a button.
 - `textToTable({ separator?, columns? })` (the separator guessed: tabs, semicolons, commas, else a
   paragraph a cell) and `tableToText({ separator?, nested? })`; `textToTablePlan(state, options?)` and
   `tableToTextRefused(state)` say what would come of it, or why not (`ConvertRefused`).

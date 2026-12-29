@@ -81,7 +81,8 @@ The code is Foli's own.
   `ReplaceStep` that also knows which blocks and texts of the range are in `content` at another place.
   Its map (`MoveMap`) takes a position in moved text to its new place; mapped, the step moves the text as it is
   then, or is null when what it does not move was changed. In JSON it is the plain replace:
-  `receiveTransaction` finds the moves again (`recognized`).
+  `receiveTransaction` finds the moves again (`recognized`). `matching.ts` finds them by the change's shape: rows in
+  another order, cells put in or taken out, a table made of paragraphs or the reverse, in a counted number of comparisons.
 - **Mapping**: each step has a `StepMap` (one changed range, or two for `ReplaceAroundStep`).
   `Mapping` chains them, with association bias, deletion detection, and mirrored maps that
   recover positions inside re-inserted content.
