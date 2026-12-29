@@ -1,6 +1,7 @@
 import {
   type BorderJSON,
   type EditorState,
+  named,
   setTableStyle,
   tableStyleAt,
   tableStyleGallery,
@@ -168,7 +169,7 @@ export function TableStyleGallery({
   }, [open]);
   const apply = (name: string) => {
     if (disabled) return;
-    editor.run(setTableStyle(name));
+    editor.run(named("Table style", setTableStyle(name)));
     setOpen(false);
   };
   const onKeyDown = (event: KeyboardEvent) => {

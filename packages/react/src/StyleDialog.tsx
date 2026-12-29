@@ -10,6 +10,7 @@ import {
   documentStyles,
   type Editor,
   type NewStyle,
+  named,
   type StyleDefinition,
   type StyleProblem,
   styleDefinition,
@@ -159,7 +160,11 @@ export function StyleDialog({
         next: character ? null : next,
       };
       const why = styleProblem(editor.state, null, made);
-      if (why || !editor.run(createStyle(made, { apply: true }))) return refused(why);
+      if (
+        why ||
+        !editor.run(named("New style", createStyle(made, { apply: true }), { repeat: false }))
+      )
+        return refused(why);
       return onClose(true);
     }
     const change: Partial<StyleDefinition> = {
@@ -174,7 +179,9 @@ export function StyleDialog({
     const why = styleProblem(editor.state, style, change);
     if (why) return refused(why);
     // Someone else may have made the very same change: nothing is left to do.
-    onClose(editor.run(changeStyle(style, change, { from })));
+    onClose(
+      editor.run(named("Modify style", changeStyle(style, change, { from }), { repeat: false })),
+    );
   };
 
   const options = all.filter((s) => s.inDocument);
@@ -184,7 +191,7 @@ export function StyleDialog({
       s.type === type &&
       (style === null || styleProblem(editor.state, style, { basedOn: s.id }) === null),
   );
-  const named = (s: { name: string }) => styleName(t, s.name);
+  const shownName = (s: { name: string }) => styleName(t, s.name);
   const closePart = () => {
     const was = part;
     setPart(null);
@@ -255,7 +262,7 @@ export function StyleDialog({
                 <option value="">{t("(no style)")}</option>
                 {bases.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {named(s)}
+                    {shownName(s)}
                   </option>
                 ))}
               </select>
@@ -272,7 +279,7 @@ export function StyleDialog({
                     .filter((s) => s.type === "paragraph" && s.id !== style)
                     .map((s) => (
                       <option key={s.id} value={s.id}>
-                        {named(s)}
+                        {shownName(s)}
                       </option>
                     ))}
                 </select>

@@ -220,6 +220,7 @@ const NAMES = {
   tableOfFigures: 1,
   language: 1,
   spelling: 1,
+  autoFormat: 1,
   hyphenation: 1,
   keyboardShortcuts: 1,
   paste: 1,

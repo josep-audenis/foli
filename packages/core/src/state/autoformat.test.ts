@@ -11,6 +11,7 @@ import {
 import { insertText, splitBlock } from "./commands.js";
 import { type Editor as AnyEditor, createEditor } from "./editor.js";
 import { undo } from "./history.js";
+import { toggleList } from "./lists.js";
 import type { Command } from "./state.js";
 
 function editorOf(plugins = [autoFormat()], trackChanges = false) {
@@ -205,6 +206,22 @@ describe("the last AutoFormat (52.5)", () => {
   const others = (editor: Editor, text: string, at: number) =>
     editor.dispatch(editor.state.tr.insertText(text, at).setMeta("addToHistory", false));
   const undoIt = (editor: Editor) => editor.run(undoAutoFormat);
+
+  it("goes once its list was taken back, or taken away", () => {
+    const list = () => {
+      const editor = editorOf();
+      type(editor, "* ");
+      expect(autoFormatted(editor.state)?.rule).toBe("lists");
+      return editor;
+    };
+    const back = list();
+    undoIt(back);
+    expect(textOf(back)).toBe("* ");
+    expect(autoFormatted(back.state)).toBeNull();
+    const off = list();
+    off.run(toggleList("bulletList"));
+    expect(autoFormatted(off.state)).toBeNull();
+  });
 
   it("is taken back alone, with what was typed since kept; undo gives it again", () => {
     for (const [typed, made, back, rule] of [

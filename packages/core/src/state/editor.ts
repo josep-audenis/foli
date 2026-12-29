@@ -328,10 +328,14 @@ export interface StoryView {
   paste?(data: DataTransfer, plain?: boolean | PasteMode): void;
   /**
    * The last paste while it can be switched to another look: until the user changes anything else,
-   * or anyone changes what was pasted. Optional, with the two below: a view made before Phase 52
-   * has none.
+   * or anyone changes what was pasted. Optional, with the ones below: a view made before Phase
+   * 52 has none.
    */
   readonly pasteOffer?: PasteOffer | null;
+  /** How a paste looks when nothing says (the view's `pasteMode`, `"styles"` at first). */
+  readonly pasteMode?: PasteMode;
+  /** Makes `mode` that one, and tells the app (the view's `onPasteMode`). */
+  setPasteMode?(mode: PasteMode): void;
   /** Gives the last paste (`pasteOffer`) another look, still one undo step. */
   switchPaste?(mode: PasteMode): boolean;
   /** Takes the offer away (Escape at its button). */

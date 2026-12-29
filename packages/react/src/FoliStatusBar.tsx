@@ -3,6 +3,7 @@ import {
   type Editor,
   type EditorState,
   languageAt,
+  named,
   openDialog,
   setTrackChanges,
   trackState,
@@ -206,7 +207,9 @@ export function FoliStatusBar({
           type="button"
           className="foli-status-track"
           aria-pressed={tracking}
-          onClick={() => editor.run(setTrackChanges(!tracking))}
+          onClick={() =>
+            editor.run(named("Track changes", setTrackChanges(!tracking), { repeat: false }))
+          }
         >
           {t(tracking ? "Track changes: on" : "Track changes: off")}
         </button>

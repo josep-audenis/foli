@@ -8,6 +8,7 @@ import {
   chainCommands,
   type Editor,
   type EditorState,
+  named,
   paragraphBordersAt,
   sectionAt,
   setPageBorders,
@@ -170,7 +171,7 @@ export function PageBordersDialog({
             ),
           };
     const scope = applyTo === "document" ? "document" : "section";
-    onClose(editor.run(setPageBorders(borders, scope)));
+    onClose(editor.run(named("Page borders", setPageBorders(borders, scope))));
   };
 
   const settingRadio = (value: Setting, label: ToolbarMessage) => (
@@ -482,7 +483,7 @@ export function WatermarkDialog({
 
   const apply = async (event: FormEvent) => {
     event.preventDefault();
-    if (kind === "none") return onClose(editor.run(setWatermark(null)));
+    if (kind === "none") return onClose(editor.run(named("Watermark", setWatermark(null))));
     if (kind === "text") {
       if (!text.trim()) return setError("Text");
       const made = textWatermark(editor.state, {
@@ -497,12 +498,12 @@ export function WatermarkDialog({
         initial?.kind === "text" && !boxChanged
           ? { ...made, width: initial.width, height: initial.height }
           : made;
-      return onClose(editor.run(setWatermark(watermark)));
+      return onClose(editor.run(named("Watermark", setWatermark(watermark))));
     }
     if (!file) {
       // The picture it has, with the scale and washout changed.
       if (initial?.kind !== "picture") return setError("Select picture…");
-      return onClose(editor.run(setWatermark({ ...initial, washout })));
+      return onClose(editor.run(named("Watermark", setWatermark({ ...initial, washout }))));
     }
     if (!upload || !file.type.startsWith("image/")) return setError("Select picture…");
     setBusy(true);
@@ -518,14 +519,17 @@ export function WatermarkDialog({
       const height = (width * measured.height) / measured.width;
       const type = /^data:([^;,]+)/i.exec(src)?.[1]?.toLowerCase() ?? file.type;
       const done = editor.run(
-        setWatermark(
-          {
-            kind: "picture",
-            ...(washout ? { washout: true } : {}),
-            width: Math.max(1, Math.min(Math.round(width), 31_680)),
-            height: Math.max(1, Math.min(Math.round(height), 31_680)),
-          },
-          { contentType: type, ...(src.startsWith("data:") ? { data: src } : { url: src }) },
+        named(
+          "Watermark",
+          setWatermark(
+            {
+              kind: "picture",
+              ...(washout ? { washout: true } : {}),
+              width: Math.max(1, Math.min(Math.round(width), 31_680)),
+              height: Math.max(1, Math.min(Math.round(height), 31_680)),
+            },
+            { contentType: type, ...(src.startsWith("data:") ? { data: src } : { url: src }) },
+          ),
         ),
       );
       onClose(done);
@@ -839,7 +843,7 @@ export function BordersShadingDialog({
         ),
       );
     if (!commands.length) return onClose(false);
-    onClose(editor.run(chainCommands(commands)));
+    onClose(editor.run(named("Borders and shading", chainCommands(commands))));
   };
 
   const colorOptions = (value: string, automatic: ToolbarMessage) => (
@@ -1079,7 +1083,10 @@ export function LineNumbersDialog({
 
   const apply = (event: FormEvent) => {
     event.preventDefault();
-    if (!on) return onClose(editor.run(setSectionSetup({ lineNumbers: undefined })));
+    if (!on)
+      return onClose(
+        editor.run(named("Line numbers", setSectionSetup({ lineNumbers: undefined }))),
+      );
     const startAt = Number(start);
     if (!Number.isInteger(startAt) || startAt < 1 || startAt > 32_767) return setError("Start at");
     const by = Number(countBy);
@@ -1090,14 +1097,17 @@ export function LineNumbersDialog({
       return setError("From text");
     onClose(
       editor.run(
-        setSectionSetup({
-          lineNumbers: {
-            countBy: by,
-            ...(startAt > 1 ? { start: startAt - 1 } : {}),
-            ...(twips !== undefined && twips !== null ? { distance: twips } : {}),
-            ...(restart === "continuous" ? {} : { restart: restart as "newPage" | "newSection" }),
-          },
-        }),
+        named(
+          "Line numbers",
+          setSectionSetup({
+            lineNumbers: {
+              countBy: by,
+              ...(startAt > 1 ? { start: startAt - 1 } : {}),
+              ...(twips !== undefined && twips !== null ? { distance: twips } : {}),
+              ...(restart === "continuous" ? {} : { restart: restart as "newPage" | "newSection" }),
+            },
+          }),
+        ),
       ),
     );
   };

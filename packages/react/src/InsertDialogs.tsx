@@ -19,6 +19,7 @@ import {
   insertText,
   isDisplayEquation,
   languageAt,
+  named,
   parseFieldInstruction,
   selectedEquation,
   sequenceName,
@@ -202,7 +203,7 @@ export function SymbolDialog({
   const insert = (symbol: { text: string; font: string | null }) => {
     dialogInsert = true;
     try {
-      if (editor.run(symbolCommand(symbol))) setInserted(true);
+      if (editor.run(named("Symbol", symbolCommand(symbol)))) setInserted(true);
     } finally {
       dialogInsert = false;
     }
@@ -584,9 +585,12 @@ export function DateTimeDialog({
     event?.preventDefault();
     onClose(
       editor.run(
-        field
-          ? insertDate(picture, picked || language === textLanguage ? { locale: language } : {})
-          : insertText(formatDatePicture(now, picture, language)),
+        named(
+          "Date & Time",
+          field
+            ? insertDate(picture, picked || language === textLanguage ? { locale: language } : {})
+            : insertText(formatDatePicture(now, picture, language)),
+        ),
       ),
     );
   };
@@ -780,14 +784,17 @@ export function CaptionDialog({
     if (newLabel !== null) return addLabel();
     onClose(
       editor.run(
-        insertCaption({
-          label,
-          text,
-          position,
-          numbering,
-          excludeLabel: exclude,
-          layout: layout(),
-        }),
+        named(
+          "Caption",
+          insertCaption({
+            label,
+            text,
+            position,
+            numbering,
+            excludeLabel: exclude,
+            layout: layout(),
+          }),
+        ),
       ),
     );
   };
@@ -1082,7 +1089,11 @@ export function EquationDialog({
       display === isDisplayEquation(String(selected.node.attrs.xml))
     )
       return onClose(false);
-    const done = editor.run(selected ? setEquation(selected.pos, xml) : insertEquation(xml));
+    const done = editor.run(
+      named("Equation", selected ? setEquation(selected.pos, xml) : insertEquation(xml), {
+        repeat: false,
+      }),
+    );
     if (!done) return setError(true);
     onClose(true);
   };

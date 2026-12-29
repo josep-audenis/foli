@@ -9,6 +9,7 @@ import {
   editComment,
   mentionText,
   type NodeJSON,
+  named,
   replyToComment,
   resolveComment,
   trackState,
@@ -439,7 +440,8 @@ export function FoliComments({
     };
   }, [marked, doc]);
 
-  const run = (command: Parameters<Editor["run"]>[0]) => editor.run(command);
+  const run = (command: Parameters<Editor["run"]>[0]) =>
+    editor.run(named("Comment", command, { repeat: false }));
   const commentsNow = () => wordContext(editor.state)?.envelope.comments ?? EMPTY;
   /** Tells `onMention` whom `saved` newly tags. */
   const tell = (before: CommentJSON | undefined, saved: CommentJSON | undefined) => {

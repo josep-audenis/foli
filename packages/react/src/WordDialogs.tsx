@@ -17,6 +17,7 @@ import {
   joinHistory,
   type LineRule,
   languageAt,
+  named,
   noProofAt,
   type ObjectAxis,
   type ObjectFloat,
@@ -73,9 +74,9 @@ export const LIVE_DIALOG = "foliLiveDialog";
 /**
  * A dialog that applies its changes as they are made: `schedule` (from an effect on the dialog's
  * values) applies them a moment after the last one, `run` at once. Every run joins the first's
- * undo step; `revert` undoes it.
+ * undo step, called `name`; `revert` undoes it.
  */
-function useLiveApply(editor: Editor) {
+function useLiveApply(editor: Editor, name: string) {
   const ran = useRef(false);
   const [applied, setApplied] = useState(false);
   const mounted = useRef(false);
@@ -83,14 +84,16 @@ function useLiveApply(editor: Editor) {
     if (!commands.length) return false;
     const join = ran.current;
     const chained = chainCommands(commands);
-    const done = editor.run((state, dispatch) =>
-      chained(
-        state,
-        dispatch &&
-          ((tr) =>
-            dispatch(
-              tr.setMeta(LIVE_DIALOG, true).setMeta(join ? joinHistory : closeHistory, true),
-            )),
+    const done = editor.run(
+      named(name, (state, dispatch) =>
+        chained(
+          state,
+          dispatch &&
+            ((tr) =>
+              dispatch(
+                tr.setMeta(LIVE_DIALOG, true).setMeta(join ? joinHistory : closeHistory, true),
+              )),
+        ),
       ),
     );
     if (done && !join) {
@@ -348,7 +351,7 @@ export function ParagraphDialog({
   const [error, setError] = useState<ParagraphField | null>(null);
   const first = useRef<HTMLSelectElement>(null);
   useEffect(() => first.current?.focus(), []);
-  const live = useLiveApply(editor);
+  const live = useLiveApply(editor, "Paragraph");
   // The values last applied: a change is what differs from them.
   const base = useRef(initial);
   // biome-ignore lint/correctness/useExhaustiveDependencies: applied when a value changes.
@@ -774,7 +777,7 @@ export function FontDialog({
   const [error, setError] = useState<FontField | null>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
-  const live = useLiveApply(editor);
+  const live = useLiveApply(editor, "Font");
   // The values last applied: a change is what differs from them.
   const base = useRef(initial);
   // biome-ignore lint/correctness/useExhaustiveDependencies: applied when a value changes.
@@ -1306,7 +1309,7 @@ export function TabsDialog({
       );
     if (every !== null) commands.push(setDefaultTabStop(every));
     // One undo step, as Word's OK.
-    onClose(editor.run(chainCommands(commands)));
+    onClose(editor.run(named("Tabs", chainCommands(commands))));
   };
 
   const picked = at;
@@ -1486,9 +1489,12 @@ export function ParagraphBox({
     const max = 31_680;
     const clamped = Math.max(indent ? -max : 0, Math.min(max, value));
     editor.run(
-      indent
-        ? setIndent({ [field]: clamped / 20 })
-        : setParagraphSpacing({ [field]: clamped / 20 }),
+      named(
+        indent ? "Indent" : "Paragraph spacing",
+        indent
+          ? setIndent({ [field]: clamped / 20 })
+          : setParagraphSpacing({ [field]: clamped / 20 }),
+      ),
     );
   };
   const set = () => {
@@ -1769,7 +1775,10 @@ export function LayoutDialog({
         ? { rotation: Math.round(degrees * 60_000) }
         : {}),
     };
-    if (!floating) return onClose(editor.run(setObjectFloat(object.pos, null, sized)));
+    if (!floating)
+      return onClose(
+        editor.run(named("Layout", setObjectFloat(object.pos, null, sized), { repeat: false })),
+      );
     const axis = (
       form: AxisForm,
       field: ToolbarMessage,
@@ -1811,18 +1820,22 @@ export function LayoutDialog({
     }
     onClose(
       editor.run(
-        setObjectFloat(
-          object.pos,
-          {
-            horizontal: h,
-            vertical: v,
-            wrap,
-            side: side as NonNullable<ObjectFloat["side"]>,
-            distance: gaps,
-            allowOverlap: overlap,
-            layoutInCell: inCell,
-          },
-          sized,
+        named(
+          "Layout",
+          setObjectFloat(
+            object.pos,
+            {
+              horizontal: h,
+              vertical: v,
+              wrap,
+              side: side as NonNullable<ObjectFloat["side"]>,
+              distance: gaps,
+              allowOverlap: overlap,
+              layoutInCell: inCell,
+            },
+            sized,
+          ),
+          { repeat: false },
         ),
       ),
     );
@@ -2183,10 +2196,14 @@ export function ObjectSizeBox({
     const other = side === "height" ? "width" : "height";
     const scaled = size.picture ? Math.round((size[other] * value) / size[side]) : size[other];
     editor.run(
-      setObjectSize(
-        size.pos,
-        side === "width" ? value : Math.max(1, scaled),
-        side === "height" ? value : Math.max(1, scaled),
+      named(
+        "Size",
+        setObjectSize(
+          size.pos,
+          side === "width" ? value : Math.max(1, scaled),
+          side === "height" ? value : Math.max(1, scaled),
+        ),
+        { repeat: false },
       ),
     );
   };
@@ -2280,7 +2297,7 @@ export function LanguageDialog({
     const commands: Command[] = [];
     if (language && language !== current) commands.push(setLanguage(language));
     if (noProof !== null && noProof !== checked) commands.push(setNoProof(noProof));
-    onClose(commands.length > 0 && editor.run(chainCommands(commands)));
+    onClose(commands.length > 0 && editor.run(named("Language", chainCommands(commands))));
   };
   return (
     <div

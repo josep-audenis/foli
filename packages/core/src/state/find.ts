@@ -13,6 +13,7 @@
 import { Fragment, type Node, Slice } from "../model/index.js";
 import { Transform } from "../transform/index.js";
 import type { CommentJSON, ControlJSON } from "../v3/document.js";
+import { making } from "./change.js";
 import { controlAt, controlsIn, readOnlyAt } from "./controls.js";
 import { createEditor, type Editor, type EditorDocument } from "./editor.js";
 import { fieldAround, fieldCodesShown, fieldsIn, isUnseen } from "./fields.js";
@@ -510,7 +511,9 @@ function replaceHits(
       for (const hit of [...list].reverse()) caret = applyHit(tr, hit, textOf(hit));
       if (caretAfter) tr.setSelection(TextSelection.create(tr.doc, caret));
     });
-  const failed = edits.size ? editTrees(editor, edits, { tracked: true }) : new Set();
+  const failed = edits.size
+    ? making({ name: "Replace" }, () => editTrees(editor, edits, { tracked: true }))
+    : new Set();
   for (const [story, list] of byTree) {
     if (failed.has(story))
       report.refused.push(...list.map((hit) => ({ match: hit.match, reason: "refused" as const })));

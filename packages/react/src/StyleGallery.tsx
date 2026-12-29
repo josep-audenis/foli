@@ -6,6 +6,7 @@ import {
   documentStyles,
   type Editor,
   type EditorState,
+  named,
   openStyleDialog,
   paragraphStyleAt,
   type StyleInfo,
@@ -133,7 +134,8 @@ export const styleMenu = (t: Translate, style: StyleInfo, dialogs = true): Conte
     {
       key: "updateStyle",
       label: t("Update {name} to match the selection", { name }),
-      run: (editor) => editor.run(updateStyleToSelection(style.id)),
+      run: (editor) =>
+        editor.run(named("Modify style", updateStyleToSelection(style.id), { repeat: false })),
       enabled: updateStyleToSelection(style.id),
     },
     ...(dialogs
@@ -148,13 +150,16 @@ export const styleMenu = (t: Translate, style: StyleInfo, dialogs = true): Conte
     {
       key: "quickStyle",
       label: style.quick ? t("Remove from the Styles gallery") : t("Add to the Styles gallery"),
-      run: (editor) => editor.run(changeStyle(style.id, { quick: !style.quick })),
+      run: (editor) =>
+        editor.run(
+          named("Modify style", changeStyle(style.id, { quick: !style.quick }), { repeat: false }),
+        ),
       separator: true,
     },
     {
       key: "deleteStyle",
       label: t("Delete {name}", { name }),
-      run: (editor) => editor.run(deleteStyle(style.id)),
+      run: (editor) => editor.run(named("Delete style", deleteStyle(style.id), { repeat: false })),
       enabled: deleteStyle(style.id),
     },
   ];
@@ -209,7 +214,7 @@ export function StyleGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
   }, [open]);
   const apply = (style: string) => {
     if (disabled) return;
-    editor.run(applyStyle(style));
+    editor.run(named("Style", applyStyle(style)));
     setOpen(false);
   };
   const onKeyDown = (event: KeyboardEvent) => {

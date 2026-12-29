@@ -2164,6 +2164,27 @@
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.14);
 }
 
+/* Word's Paste Options and AutoCorrect Options, beside what was just changed (Phase 52). */
+.foli-change-options {
+  z-index: 15;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+  background: var(--foli-toolbar-background);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.14);
+}
+
+/* The list of undo steps: the ones a pick takes back light up together, as Word's. */
+.foli-menu-of-undo-menu {
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+}
+.foli-menu-of-undo-menu > .foli-menu-item {
+  flex: none;
+}
+.foli-menu-of-undo-menu > .foli-menu-item:has(~ .foli-menu-item:is(:hover, :focus-visible)) {
+  background: var(--foli-toolbar-hover, rgb(0 0 0 / 0.06));
+}
+
 /* Word's mini toolbar (FoliMiniToolbar): faded until the pointer comes to it. */
 .foli-mini-toolbar {
   z-index: 15;
@@ -2847,6 +2868,7 @@
     .foli-menu,
     .foli-context-menu,
     .foli-layout-options,
+    .foli-change-options,
     .foli-mini-toolbar,
     .foli-status-dialog,
     .foli-find-panel,

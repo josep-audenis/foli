@@ -1,4 +1,4 @@
-import { insertShape } from "@folijs/core";
+import { insertShape, named } from "@folijs/core";
 import { SHAPE_GALLERY, shapePreview } from "@folijs/view";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
@@ -65,7 +65,7 @@ export function ShapeGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
     // The body's view draws it (a story's editor has none: a shape goes in the body).
     const view = editor.storyView;
     if (!byKeyboard && view?.drawShape?.(geometry)) return;
-    editor.run(insertShape(geometry));
+    editor.run(named("Shapes", insertShape(geometry)));
   };
   const onMenuKey = (event: KeyboardEvent) => {
     const at = items.current.indexOf(event.target as HTMLButtonElement);

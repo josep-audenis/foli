@@ -23,6 +23,8 @@ export function wordKeymap(): Plugin {
       "Mod-Shift-8": toggleFormattingMarks,
       // Word's Repeat (52.3); after an undo it redoes, as Ctrl+Y.
       F4: redoOrRepeat,
+      // Word's Paste Special (52.4; the toolbar opens it).
+      "Mod-Alt-v": openDialog("pasteSpecial"),
       // Word's Font dialog (the toolbar opens it; the browser's bookmark key otherwise).
       "Mod-d": openDialog("font"),
       // Word's Help: here the keyboard shortcuts' help (39.2), not the browser's.

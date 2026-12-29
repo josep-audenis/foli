@@ -23,6 +23,7 @@ export {
   type FoliCanvasHandle,
   type FoliCanvasProps,
 } from "./FoliCanvas.js";
+export { FoliChangeOptions, type FoliChangeOptionsProps } from "./FoliChangeOptions.js";
 export {
   type CommentsMessages,
   commentsMessages,

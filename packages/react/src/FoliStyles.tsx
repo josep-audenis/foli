@@ -13,6 +13,7 @@ import {
   type FormattingLevel,
   formattingAt,
   formattingPaneShown,
+  named,
   openDialog,
   type StyleInfo,
   stylesPaneShown,
@@ -242,7 +243,7 @@ function StyleList({
             current={isCurrent(style, current)}
             onApply={() => {
               setActive(null);
-              if (editor.run(applyStyle(style.id))) onClickCommand?.();
+              if (editor.run(named("Style", applyStyle(style.id)))) onClickCommand?.();
             }}
             onMenu={(point) => openMenu(style, i, point)}
           />
@@ -452,7 +453,8 @@ function Applied({
             onBlur={() => setInside(false)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
-              if (!applies || !editor.run(clearFormattingOf(level))) return;
+              if (!applies || !editor.run(named("Clear formatting", clearFormattingOf(level))))
+                return;
               // From the keyboard the focus stays, to clear the next.
               if (event.detail) onClickCommand?.();
             }}

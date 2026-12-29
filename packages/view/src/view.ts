@@ -364,6 +364,11 @@ export interface EditorViewOptions {
    */
   pasteMode?: PasteMode;
   /**
+   * The user made another way the default (`StoryView.setPasteMode`: a UI's "Use as default"). The
+   * view pastes that way from now on; an app keeps it, to give as `pasteMode` the next time.
+   */
+  onPasteMode?: ((mode: PasteMode) => void) | null;
+  /**
    * `false`: the content in one flow, without pages, headers or print rules (a story being edited
    * on its page, ADR-0007). Set when the view is made. Default true.
    */
@@ -905,6 +910,7 @@ export class EditorView {
   private webImage: EditorViewOptions["webImage"];
   /** How a paste looks when nothing says (`EditorViewOptions.pasteMode`). */
   private pasteMode: PasteMode = "styles";
+  private onPasteMode: EditorViewOptions["onPasteMode"] = null;
   /** The last paste, while it can be switched (`pasteOffer`). */
   private lastPaste: LastPaste | null = null;
   /** The selected picture's span (with its resize handle). */
@@ -1337,6 +1343,7 @@ export class EditorView {
     if (options.upload !== undefined) this.upload = options.upload ?? undefined;
     if (options.webImage !== undefined) this.webImage = options.webImage ?? undefined;
     if (options.pasteMode !== undefined) this.pasteMode = options.pasteMode;
+    if (options.onPasteMode !== undefined) this.onPasteMode = options.onPasteMode;
     this.mount?.view.setOptions({
       ...(options.upload !== undefined ? { upload: options.upload } : {}),
       ...(options.webImage !== undefined ? { webImage: options.webImage } : {}),
@@ -2400,6 +2407,16 @@ export class EditorView {
     rulerGeometry: () => view.rulerGeometry(),
     print: () => view.print(),
     paste: (data, plain) => (view.mount?.view ?? view).pasteData(data, plain),
+    get pasteMode() {
+      return view.pasteMode;
+    },
+    setPasteMode: (pasteMode) => {
+      if (pasteMode === view.pasteMode) return;
+      view.setOptions({ pasteMode });
+      view.onPasteMode?.(pasteMode);
+      // The menus that say which is the default.
+      view.editor.storyChanged();
+    },
     get pasteOffer() {
       return (view.mount?.view ?? view).pasteOffer();
     },

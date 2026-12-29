@@ -267,6 +267,9 @@ function follow(last: Last, tr: Transaction): Last | null {
   const [from, to] = [mapping.map(last.from, 1), mapping.map(last.to, -1)];
   const text = (doc: Node, a: number, b: number) => (a < b ? doc.textBetween(a, b, "\n") : "");
   if (text(tr.before, last.from, last.to) !== text(tr.doc, from, to)) return null;
+  // Nor its paragraph's list or border, which are what the rule made of an empty one.
+  const block = (doc: Node, pos: number) => doc.resolve(pos).parent;
+  if (!block(tr.before, last.from).sameMarkup(block(tr.doc, from))) return null;
   const caret = mapping.map(last.caret, -1);
   if (!inText || $from.start() !== caret) return null;
   return { ...last, from, to, caret, since: { before: last.since, mapping } };
@@ -290,7 +293,9 @@ export function autoFormat({ off = [], onChange }: AutoFormatOptions = {}): Plug
     state: {
       init: () => ({ last: null, settings }),
       apply(tr, value) {
-        const made = tr.getMeta(madeBy) as Omit<Made, "tr"> | undefined;
+        const made = tr.getMeta(madeBy) as Omit<Made, "tr"> | null | undefined;
+        // Taken back (`undoAutoFormat`).
+        if (made === null) return { settings, last: null };
         if (made) {
           // A list's or a style's definition stays in the document: others may use it by now.
           const steps = tr.steps
@@ -351,7 +356,10 @@ export const undoAutoFormat: Command = (state, dispatch) => {
     const tr = state.tr;
     for (const step of steps) tr.step(step);
     // The steps of a tracked change taken back leave what was there: none of their own.
-    tr.setMeta(untracked, true).setMeta(closeHistory, true).setMeta(changeName, "Undo AutoFormat");
+    tr.setMeta(untracked, true)
+      .setMeta(closeHistory, true)
+      .setMeta(changeName, "Undo AutoFormat")
+      .setMeta(madeBy, null);
     dispatch(tr);
   }
   return true;

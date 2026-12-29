@@ -18,6 +18,7 @@ import { TransformError } from "../transform/transform.js";
 import type { SectionJSON } from "../v3/document.js";
 import { formatNumber, type ListMarker } from "../v3/resolve.js";
 import { attempt } from "./attempt.js";
+import { changeName } from "./change.js";
 import { controlEdit } from "./controls.js";
 import type { Editor } from "./editor.js";
 import { type Field, fieldAround, fieldsIn } from "./fields.js";
@@ -1655,7 +1656,7 @@ function storyRun(editor: Editor, id: string, story: Story, body: Run, out: Tran
   const storyEditor = editor.story(id);
   if (!storyEditor || !fieldsIn(story.doc).length) return;
   const { state } = storyEditor;
-  const tr = state.tr.setMeta(controlEdit, "fields");
+  const tr = state.tr.setMeta(controlEdit, "fields").setMeta(changeName, "Update fields");
   const { updated, unchanged } = body.report;
   updateTree({ ...body, state, tr, story: id, bodyTr: body.tr });
   if (!tr.docChanged) return;

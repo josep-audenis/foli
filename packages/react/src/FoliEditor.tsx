@@ -37,6 +37,7 @@ import {
   useIsomorphicLayoutEffect,
 } from "./editor.js";
 import { FoliCanvas, type FoliCanvasHandle, type FoliCanvasProps } from "./FoliCanvas.js";
+import { FoliChangeOptions } from "./FoliChangeOptions.js";
 import { FoliComments, type MentionEvent, type MentionSource } from "./FoliComments.js";
 import { FoliContextMenu, type FoliContextMenuProps } from "./FoliContextMenu.js";
 import { FoliLayoutOptions } from "./FoliLayoutOptions.js";
@@ -178,6 +179,11 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
    */
   layoutOptions?: boolean | undefined;
   /**
+   * Word's button beside what was just pasted or changed by `autoFormat()` (`FoliChangeOptions`,
+   * Phase 52). Default true.
+   */
+  changeOptions?: boolean | undefined;
+  /**
    * The comments pane edits and deletes only `author`'s comments (`FoliComments`). Default:
    * `commentOnly`'s value.
    */
@@ -245,6 +251,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     contextMenu = false,
     miniToolbar = false,
     layoutOptions = true,
+    changeOptions = true,
     locale: givenLocale,
     ...canvas
   },
@@ -550,6 +557,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             messages={toolbarProps?.messages}
             disabled={readOnly || commentOnly}
             onClickCommand={() => canvasRef.current?.focus()}
+          />
+        )}
+        {changeOptions !== false && layout !== "outline" && (
+          <FoliChangeOptions
+            editor={editor}
+            messages={toolbarProps?.messages}
+            disabled={readOnly || commentOnly}
           />
         )}
         {miniAt && (
