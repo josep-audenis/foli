@@ -5,6 +5,7 @@
  * what the view marks as typed (`typedText`): IME composition, paste, drops, undo and other
  * editors' steps never fire it.
  */
+import { changeName } from "./change.js";
 import { closeHistory } from "./history.js";
 import { TextSelection } from "./selection.js";
 import { type EditorState, isRemote, Plugin, type Transaction } from "./state.js";
@@ -217,7 +218,7 @@ export function autoFormat(): Plugin {
       const tr = rule(state, typed);
       // Recorded as tracked changes while tracking, as the typing it follows (none it cannot be).
       const tracked = tr && trackTransaction(state, tr);
-      return tracked ? tracked.setMeta(closeHistory, true) : null;
+      return tracked ? tracked.setMeta(closeHistory, true).setMeta(changeName, "AutoFormat") : null;
     },
   });
 }

@@ -1,4 +1,5 @@
 export { autoFormat, typedText } from "./autoformat.js";
+export { changeName, making, named } from "./change.js";
 export {
   type ChartData,
   type ChartDataEdit,
@@ -485,6 +486,7 @@ export {
   trackTransaction,
   untracked,
 } from "./track.js";
+export { redoOrRepeat, repeat, type UndoStep, undoSteps, undoTo } from "./undolist.js";
 export { LinearFormError, unicodeMathToOmml } from "./unicodemath.js";
 export {
   focusModeOn,

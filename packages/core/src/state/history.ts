@@ -1,7 +1,15 @@
 import type { Node } from "../model/index.js";
 import { type Mappable, Mapping, type MapResult, type StepMap } from "../transform/stepmap.js";
-import { AddMarkStep, RemoveMarkStep, ReplaceStep, type Step } from "../transform/steps.js";
+import {
+  AddMarkStep,
+  NodeMarkupBatchStep,
+  NodeMarkupStep,
+  RemoveMarkStep,
+  ReplaceStep,
+  type Step,
+} from "../transform/steps.js";
 import { TransformError } from "../transform/transform.js";
+import { changeName, making, runningChange } from "./change.js";
 import { isShared } from "./ids.js";
 import { Selection, type SelectionJSON } from "./selection.js";
 import {
@@ -30,14 +38,26 @@ import {
   wordContext,
 } from "./word.js";
 
-/** One undoable unit: inverted steps in the order they apply, and the selection to restore. */
-interface HistoryEvent {
+/**
+ * One undoable unit: inverted steps in the order they apply, and the selection to restore.
+ * @internal
+ */
+export interface HistoryEvent {
+  /** The same through undo, redo and what others change meanwhile: what a list of them goes by. */
+  readonly id: number;
+  readonly name: string;
+  /** What makes it again (`repeat`), in order; none: typing is typed again, the rest is not. */
+  readonly repeat?: readonly Command[] | undefined;
+  /** Someone else wrote inside what this typed: typed again it would be their text too. */
+  readonly mixed?: boolean;
   readonly steps: readonly Step[];
   readonly selection: SelectionJSON;
 }
 
+let lastId = 0;
+
 /** @internal The history plugin's state; its shape will change (collaboration, Phase 12). */
-interface HistoryState {
+export interface HistoryState {
   /** Undo stack, oldest first. The last event applies to the current document. */
   readonly done: readonly HistoryEvent[];
   /** Redo stack, oldest first. */
@@ -63,9 +83,10 @@ export interface HistoryOptions {
   depth?: number;
 }
 
-const historyKey = new PluginKey<HistoryState>("history");
-/** Meta set on undo/redo transactions: which operation produced them. */
-const historyOp = "historyOp";
+/** @internal */
+export const historyKey = new PluginKey<HistoryState>("history");
+/** @internal Meta set on undo/redo transactions: which operation produced them. */
+export const historyOp = "historyOp";
 
 /** Set this meta on a transaction to make it an undo step of its own (no merging either side). */
 export const closeHistory = "closeHistory";
@@ -107,17 +128,24 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
         const root = tr.getMeta("appendedTransaction") as Transaction | undefined;
         const rootOp = root?.getMeta(historyOp) as "undo" | "redo" | undefined;
         const inverted = invertedSteps(oldState, tr);
+        const opened = (): HistoryEvent => {
+          const { repeat } = runningChange();
+          return {
+            id: ++lastId,
+            name: nameOf(tr, root),
+            ...(repeat && !root ? { repeat: [repeat] } : {}),
+            steps: inverted,
+            selection: oldState.selection.toJSON(),
+          };
+        };
 
         if (rootOp) {
           // A plugin reacted to undo/redo: undoing that undo/redo must also revert the reaction.
           const stack = rootOp === "undo" ? hist.undone : hist.done;
           const top = stack[stack.length - 1];
           const merged = top
-            ? [
-                ...stack.slice(0, -1),
-                { steps: prepend(inverted, top.steps), selection: top.selection },
-              ]
-            : [...stack, { steps: inverted, selection: oldState.selection.toJSON() }];
+            ? [...stack.slice(0, -1), { ...top, steps: prepend(inverted, top.steps) }]
+            : [...stack, opened()];
           // The other stack still applies to the document before the reaction: move it past it.
           return rootOp === "undo"
             ? { ...hist, undone: merged, done: rebase(hist.done, tr.mapping, tr.doc) }
@@ -158,12 +186,21 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
               tr.time - hist.prevTime < newGroupDelay &&
               (hist.prevStory ?? null) === (story?.id ?? null) &&
               isAdjacent(hist.prevRanges, story?.tr ?? tr)));
+        // A dialog's changes, one step together: all of them are made again.
+        const also = !root && tr.getMeta(joinHistory) === true ? runningChange().repeat : undefined;
+        // Text typed on after a tab: what was typed is typed again, not the tab's key alone.
+        const typing = merge && !root && !tr.getMeta(joinHistory) && last.name === TYPING;
+        const again = typing ? undefined : last?.repeat;
         const done = merge
           ? [
               ...hist.done.slice(0, -1),
-              { steps: prepend(inverted, last.steps), selection: last.selection },
+              {
+                ...last,
+                repeat: also && last.repeat ? [...last.repeat, also] : again,
+                steps: prepend(inverted, last.steps),
+              },
             ]
-          : [...hist.done, { steps: inverted, selection: oldState.selection.toJSON() }];
+          : [...hist.done, opened()];
         return {
           // `slice(-0)` is everything.
           done: depth > 0 ? done.slice(-depth) : [],
@@ -346,6 +383,7 @@ function rebase(events: readonly HistoryEvent[], mapping: Mappable, doc: Node): 
   for (let e = events.length - 1; e >= 0; e--) {
     const event = events[e] as HistoryEvent;
     const steps: Step[] = [];
+    let mixed = event.mixed;
     for (const step of event.steps) {
       const mapped = step.map(remap);
       const result = mapped?.apply(current);
@@ -353,12 +391,25 @@ function rebase(events: readonly HistoryEvent[], mapping: Mappable, doc: Node): 
       if (applied && result?.doc) {
         current = result.doc;
         steps.push(applied);
+        mixed ||= replaced(applied) > replaced(step);
       }
       remap.push(step, applied);
     }
-    if (steps.length) out.unshift({ steps, selection: mapSelection(event.selection, remap) });
+    if (steps.length)
+      out.unshift({
+        ...event,
+        ...(mixed ? { mixed } : {}),
+        steps,
+        selection: mapSelection(event.selection, remap),
+      });
   }
   return out;
+}
+
+/** How much a step takes out. */
+function replaced(step: Step): number {
+  if (step instanceof StoryEditStep) return step.steps.reduce((sum, s) => sum + replaced(s), 0);
+  return step instanceof ReplaceStep ? step.to - step.from : 0;
 }
 
 /**
@@ -438,6 +489,7 @@ function historyCommand(redo: boolean): Command {
       // Story edits mapped on the way have no tree to invert against yet.
       if (context) storyStepsApply(context.stories, tr.steps);
       const reverse: HistoryEvent = {
+        ...event,
         steps: invertedSteps(state, tr),
         selection: state.selection.toJSON(),
       };
@@ -469,3 +521,52 @@ export function undoDepth(state: EditorState): number {
 export function redoDepth(state: EditorState): number {
   return historyKey.getState(storyBody(state)?.state ?? state)?.undone.length ?? 0;
 }
+
+/** @internal */
+export const TYPING = "Typing";
+const FORMATTING = "Formatting";
+/** What a change of one kind of formatting alone is called. */
+const MARKS: Readonly<Record<string, string>> = {
+  bold: "Bold",
+  italic: "Italic",
+  underline: "Underline",
+  strike: "Strikethrough",
+  font: "Font",
+  fontSize: "Font size",
+  color: "Font color",
+  highlight: "Highlight color",
+  link: "Link",
+  characterStyle: "Style",
+  // While tracking.
+  insertion: TYPING,
+  deletion: "Delete",
+};
+
+/** A change's name: given, or after what its steps do. */
+function nameOf(tr: Transaction, root: Transaction | undefined): string {
+  const given = (tr.getMeta(changeName) ?? root?.getMeta(changeName)) as string | undefined;
+  const name = given ?? runningChange().name;
+  if (name) return name;
+  const steps = tr.steps.flatMap((step) => (step instanceof StoryEditStep ? step.steps : [step]));
+  const kinds = new Set<string>();
+  let typed = false;
+  for (const step of steps) {
+    if (step instanceof AddMarkStep || step instanceof RemoveMarkStep)
+      kinds.add(step.mark.type.name);
+    else if (step instanceof NodeMarkupStep || step instanceof NodeMarkupBatchStep) kinds.add("");
+    else if (step instanceof ReplaceStep) {
+      typed ||= step.slice.size > 0;
+      kinds.add(step.slice.content.content.some((node) => !plainText(node)) ? "change" : "text");
+    } else kinds.add("change");
+  }
+  // What tracking adds to a change of formatting.
+  kinds.delete("formatChange");
+  if (kinds.has("change")) return "Change";
+  if (kinds.has("text")) return typed || kinds.has("insertion") ? TYPING : "Delete";
+  const [only] = kinds;
+  return (kinds.size === 1 && only && MARKS[only]) || FORMATTING;
+}
+
+/** Text, or paragraphs of text: what typing makes. */
+const plainText = (node: Node): boolean =>
+  node.isText || (node.isTextblock && node.content.content.every((child) => child.isText));

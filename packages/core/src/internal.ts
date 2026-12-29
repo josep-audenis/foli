@@ -23,6 +23,7 @@ export {
   fitPaste,
   fitPastedV2,
   keepTablesApart,
+  making,
   noteKindOf,
   onBody,
   referencesIn,

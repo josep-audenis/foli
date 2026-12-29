@@ -31,6 +31,7 @@ import {
   TAB_LEADERS,
 } from "../v3/schema.js";
 import { attempt } from "./attempt.js";
+import { making } from "./change.js";
 import { chainCommands } from "./dialogs.js";
 import { listNumber, textHash } from "./ids.js";
 import { formattedState, orNumbers, selectedNumbers } from "./numbering.js";
@@ -1429,9 +1430,15 @@ export function toggleWordList(kind: ListKind): Command {
   return (state, dispatch) => {
     const context = wordContext(state);
     if (!context || !paragraphsIn(state).length) return false;
-    if (wordListKindAt(state) === kind)
-      return updateParagraphs(state, dispatch, (node) => withoutNumbering(context, node));
-    return wrapInWordList(kind)(state, dispatch);
+    // Repeat makes the same list, or takes out of one: never the other way.
+    const change: Command =
+      wordListKindAt(state) === kind
+        ? (at, run) =>
+            updateParagraphs(at, run, (node) =>
+              withoutNumbering(wordContext(at) as WordContext, node),
+            )
+        : (at, run) => wordListKindAt(at) !== kind && wrapInWordList(kind)(at, run);
+    return making({ repeat: change }, () => change(state, dispatch));
   };
 }
 
@@ -1598,10 +1605,8 @@ export type VerticalAlign = "superscript" | "subscript";
  */
 export function toggleVerticalAlign(value: VerticalAlign): Command {
   return (state, dispatch) => {
-    const want = verticalAlignAt(state) === value ? "baseline" : value;
-    return setRunMark("verticalAlign", (_existing, inherited, type) =>
-      inherited.verticalAlign === want ? null : type.create({ value: want }),
-    )(state, dispatch);
+    const change = setVerticalAlign(verticalAlignAt(state) === value ? "baseline" : value);
+    return making({ repeat: change }, () => change(state, dispatch));
   };
 }
 

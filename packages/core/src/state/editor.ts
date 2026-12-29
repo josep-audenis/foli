@@ -11,6 +11,7 @@ import {
 } from "../v3/document.js";
 import { type Extension, schemaWith, writeCustom } from "../v3/extensions.js";
 import { twipsToMm as mm } from "../v3/units.js";
+import { making } from "./change.js";
 import {
   baseKeymap,
   type DeleteUnit,
@@ -636,7 +637,7 @@ function makeEditor(parts: EditorParts): Editor {
       const state = parts.state();
       return state.plugins.some((plugin) => {
         const command = plugin.spec.keymap?.[key];
-        return command ? command(state, dispatch) : false;
+        return command ? making({ repeat: command }, () => command(state, dispatch)) : false;
       });
     },
     select(anchor, head = anchor) {

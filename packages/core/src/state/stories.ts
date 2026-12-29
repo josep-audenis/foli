@@ -8,6 +8,7 @@
 import { FoliDocumentError, type Node } from "../model/index.js";
 import type { StoryJSON } from "../v3/document.js";
 import { storyRules } from "../v3/document.js";
+import { changeName } from "./change.js";
 import type { Editor, EditorListener } from "./editor.js";
 import { closeHistory, joinHistory, type StoryEdit, storyEdit } from "./history.js";
 import { Selection, type SelectionJSON } from "./selection.js";
@@ -303,6 +304,7 @@ export class StoryEditing {
       if (!tracked.addToHistory) bodyTr.setMeta("addToHistory", false);
       if (tracked.getMeta(closeHistory)) bodyTr.setMeta(closeHistory, true);
       if (tracked.getMeta(joinHistory)) bodyTr.setMeta(joinHistory, true);
+      if (tracked.getMeta(changeName)) bodyTr.setMeta(changeName, tracked.getMeta(changeName));
       this.own = true;
       try {
         host.dispatch(bodyTr);
