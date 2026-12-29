@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createDocument, SCHEMA_VERSION } from "../v3/document.js";
-import { autoFormat, typedText } from "./autoformat.js";
+import {
+  autoFormat,
+  autoFormatRules,
+  autoFormatted,
+  setAutoFormatRule,
+  typedText,
+  undoAutoFormat,
+} from "./autoformat.js";
 import { insertText, splitBlock } from "./commands.js";
 import { type Editor as AnyEditor, createEditor } from "./editor.js";
 import { undo } from "./history.js";
@@ -191,5 +198,91 @@ describe("autoFormat (38.5)", () => {
     expect(story.state.doc.textContent).toBe("ab”");
     expect(editor.run(undo)).toBe(true);
     expect(story.state.doc.textContent).toBe('ab"');
+  });
+});
+
+describe("the last AutoFormat (52.5)", () => {
+  const others = (editor: Editor, text: string, at: number) =>
+    editor.dispatch(editor.state.tr.insertText(text, at).setMeta("addToHistory", false));
+  const undoIt = (editor: Editor) => editor.run(undoAutoFormat);
+
+  it("is taken back alone, with what was typed since kept; undo gives it again", () => {
+    for (const [typed, made, back, rule] of [
+      ["(c) next", "© next", "(c) next", "symbols"],
+      ['"next', "“next", '"next', "quotes"],
+      ["a -- b c", "a – b c", "a -- b c", "dashes"],
+    ] as const) {
+      const editor = editorOf();
+      type(editor, typed);
+      expect(textOf(editor)).toBe(made);
+      expect(autoFormatted(editor.state)?.rule).toBe(rule);
+      expect(undoIt(editor)).toBe(true);
+      expect(textOf(editor)).toBe(back);
+      expect(autoFormatted(editor.state)).toBeNull();
+      editor.run(undo);
+      expect(textOf(editor)).toBe(made);
+    }
+  });
+
+  it("a list and a border too, others' changes kept", () => {
+    const editor = editorOf();
+    type(editor, "1. Item");
+    others(editor, "THEIRS ", 1);
+    expect(undoIt(editor)).toBe(true);
+    expect(textOf(editor)).toBe("1. THEIRS Item");
+    expect(paragraphs(editor)[0]?.attrs?.numbering).toBeUndefined();
+    const line = editorOf();
+    type(line, "---\nafter");
+    expect(paragraphs(line)[0]?.attrs?.borders).toBeDefined();
+    expect(undoIt(line)).toBe(true);
+    expect(textOf(line)).toBe("---\nafter");
+    expect(paragraphs(line)[0]?.attrs?.borders).toBeUndefined();
+  });
+
+  it("while tracking leaves what was typed, inserted", () => {
+    const editor = editorOf([autoFormat()], true);
+    type(editor, "(c) x");
+    undoIt(editor);
+    expect(textOf(editor)).toBe("(c) x");
+    const marks = paragraphs(editor)[0]?.content?.map((n) => n.marks?.map((m) => m.type));
+    expect(new Set(marks?.flat())).toEqual(new Set(["insertion"]));
+  });
+
+  it("is over when the caret leaves its paragraph, it is changed, or it is undone", () => {
+    const after = (then: (editor: Editor) => void) => {
+      const editor = editorOf();
+      type(editor, "x\n(c) y");
+      expect(autoFormatted(editor.state)).toEqual({ rule: "symbols", from: 4, to: 5 });
+      then(editor);
+      return autoFormatted(editor.state);
+    };
+    expect(after((editor) => editor.select(6))).not.toBeNull();
+    expect(after((editor) => others(editor, "more", 1))).toEqual({
+      rule: "symbols",
+      from: 8,
+      to: 9,
+    });
+    expect(after((editor) => editor.select(1))).toBeNull();
+    expect(after((editor) => type(editor, "\n"))).toBeNull();
+    expect(after((editor) => editor.dispatch(editor.state.tr.delete(4, 5)))).toBeNull();
+    expect(after((editor) => (editor.run(undo), editor.run(undo)))).toBeNull();
+  });
+
+  it("stops a rule, tells the app, and goes on with it again; a header's editor too", () => {
+    const kept: string[][] = [];
+    const plugin = autoFormat({ off: ["quotes"], onChange: (off) => kept.push(off) });
+    const editor = editorOf([plugin]);
+    type(editor, '"(c)');
+    expect(textOf(editor)).toBe('"©');
+    expect(editor.run(setAutoFormatRule("symbols", false))).toBe(true);
+    expect(editor.run(setAutoFormatRule("symbols", false))).toBe(false);
+    type(editor, "(c)");
+    expect(textOf(editor)).toBe('"©(c)');
+    expect(kept).toEqual([["quotes", "symbols"]]);
+    expect(autoFormatRules(editor.state).filter(({ on }) => !on)).toHaveLength(2);
+    editor.run(setAutoFormatRule("quotes", true));
+    type(editor, ' "');
+    expect(textOf(editor)).toBe('"©(c) “');
+    expect(autoFormatRules(editorOf([]).state)).toEqual([]);
   });
 });

@@ -9,7 +9,7 @@ import {
   type Step,
 } from "../transform/steps.js";
 import { TransformError } from "../transform/transform.js";
-import { changeName, making, runningChange } from "./change.js";
+import { changeName, runningChange } from "./change.js";
 import { isShared } from "./ids.js";
 import { Selection, type SelectionJSON } from "./selection.js";
 import {
@@ -376,7 +376,13 @@ function mapSelection(sel: SelectionJSON, mapping: Mappable): SelectionJSON {
  * rebased step is applied to a running copy of the document; a step that no longer applies is
  * dropped and its map left out, so the remaining steps stay positioned for what undo will really do.
  */
-function rebase(events: readonly HistoryEvent[], mapping: Mappable, doc: Node): HistoryEvent[] {
+function rebase(
+  events: readonly HistoryEvent[],
+  mapping: Mappable,
+  doc: Node,
+  /** What a step puts in goes before what was typed at its place since. */
+  left = false,
+): HistoryEvent[] {
   const remap = new RebaseMapping(mapping);
   let current = doc;
   const out: HistoryEvent[] = [];
@@ -385,7 +391,10 @@ function rebase(events: readonly HistoryEvent[], mapping: Mappable, doc: Node): 
     const steps: Step[] = [];
     let mixed = event.mixed;
     for (const step of event.steps) {
-      const mapped = step.map(remap);
+      const at = left && step instanceof ReplaceStep && step.from === step.to ? step : null;
+      const mapped = at
+        ? new ReplaceStep(remap.map(at.from, -1), remap.map(at.from, -1), at.slice, at.structure)
+        : step.map(remap);
       const result = mapped?.apply(current);
       const applied = result?.doc ? mapped : null;
       if (applied && result?.doc) {
@@ -404,6 +413,16 @@ function rebase(events: readonly HistoryEvent[], mapping: Mappable, doc: Node): 
       });
   }
   return out;
+}
+
+/**
+ * `steps`, which apply to the document `mapping` starts from, as they apply to `doc`, which it leads
+ * to: what they put in before what was typed after it, and those that no longer apply left out.
+ * @internal
+ */
+export function rebaseSteps(steps: readonly Step[], mapping: Mappable, doc: Node): readonly Step[] {
+  const event = { id: 0, name: "", steps, selection: Selection.atStart(doc).toJSON() };
+  return rebase([event], mapping, doc, true)[0]?.steps ?? [];
 }
 
 /** How much a step takes out. */

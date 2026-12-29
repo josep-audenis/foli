@@ -1,4 +1,13 @@
-export { autoFormat, typedText } from "./autoformat.js";
+export {
+  type AutoFormatOptions,
+  type AutoFormatRule,
+  autoFormat,
+  autoFormatRules,
+  autoFormatted,
+  setAutoFormatRule,
+  typedText,
+  undoAutoFormat,
+} from "./autoformat.js";
 export { changeName, making, named } from "./change.js";
 export {
   type ChartData,
