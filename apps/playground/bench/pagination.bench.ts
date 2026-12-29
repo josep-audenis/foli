@@ -68,6 +68,12 @@ test("61-page document in the whole editor", async ({ page, browserName }) => {
   let at = 0;
   const typed = await keysOf(page, () => page.keyboard.type(TYPED[at++] ?? ""), TYPED.length);
   const count = await page.evaluate(() => window.foliBench.wordCount());
+  const size = () => page.locator('[role="textbox"]').evaluate((e) => e.textContent?.length ?? 0);
+  const before = await size();
+  const pastes: number[] = [];
+  for (let i = 0; i < 10; i++) pastes.push(await page.evaluate(() => window.foliBench.paste()));
+  // They did arrive (else this measured nothing).
+  expect(await size()).toBeGreaterThan(before + 2000);
   const result = {
     bench: "editor",
     browser: browserName,
@@ -82,6 +88,7 @@ test("61-page document in the whole editor", async ({ page, browserName }) => {
       ),
     ),
     wordCountMs: Math.round(count.ms * 1000) / 1000,
+    pasteP50: round(median(pastes)),
   };
   console.log(`BENCH ${JSON.stringify(result)}`);
   test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });

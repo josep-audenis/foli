@@ -249,6 +249,23 @@ const bench = {
     const now = [...document.querySelectorAll(".foli-page p, .foli-page h2")];
     return { ms, drawn: now.filter((e) => !before.has(e)).length };
   },
+  /** Ten formatted paragraphs pasted at the caret (52.4), laid out: the time of the event. */
+  paste(): number {
+    const data = new DataTransfer();
+    data.setData(
+      "text/html",
+      '<p style="font-family:Arial">A <b>pasted</b> paragraph of <i>some</i> words.</p>'.repeat(10),
+    );
+    data.setData("text/plain", "A pasted paragraph of some words.\n".repeat(10));
+    const start = performance.now();
+    document
+      .querySelector('[role="textbox"]')
+      ?.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    document.body.getBoundingClientRect();
+    return performance.now() - start;
+  },
   /** The ribbon's menu that `name` opens: the time of the press, with the menu laid out. */
   async menu(name: string): Promise<number> {
     const button = document.querySelector<HTMLElement>(`[aria-label="${name}"]`);
