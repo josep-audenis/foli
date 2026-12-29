@@ -18,10 +18,10 @@
    - mapped over what someone else typed in moved text, the step moves the text as it is then;
    - mapped over a change of anything it does not move (a row put in or taken out, a cell merged),
      it does not apply, whole. The same for its undo. Never half of each.
-   Every table command that is not row insertion or deletion is this one step now: sort, both
-   conversions, Split Table, Split Cells, Insert and Delete Cells, a line drawn or rubbed out, and
-   those that were there (merge, split, columns, AutoFit). Moving blocks
-   (`moveBlocks`) untracked is one too, so a table dragged by its handle keeps what is typed in it.
+     Every table command that is not row insertion or deletion is this one step now: sort, both
+     conversions, Split Table, Split Cells, Insert and Delete Cells, a line drawn or rubbed out, and
+     those that were there (merge, split, columns, AutoFit). Moving blocks
+     (`moveBlocks`) untracked is one too, so a table dragged by its handle keeps what is typed in it.
 2. **On the wire it is an ordinary replace.** No new step type, key or schema version: released
    clients and authorities take it as they take any replace. A client of this release that reads one
    works the moves out again from the two contents, which it has. A client of an earlier release does

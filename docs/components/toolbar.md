@@ -604,15 +604,15 @@ for it.
 
 Word's groups and order, complete since Phase 53:
 
-| Group          | Items (`toolbarItems`)                                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Table          | `selectTable` (cell, column, row, table; move the table up or down), `gridlines`, `tableProperties`                                                    |
-| Draw           | `drawTable`, `eraser`: on until pressed again or Escape; the body's pages only, not while tracking                                                      |
-| Rows & Columns | Delete's menu (with Delete cells…), the four inserts; the launcher: `insertCells`                                                                      |
-| Merge          | `mergeCells`, `splitCells`, `splitTable`                                                                                                               |
+| Group          | Items (`toolbarItems`)                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table          | `selectTable` (cell, column, row, table; move the table up or down), `gridlines`, `tableProperties`                                                            |
+| Draw           | `drawTable`, `eraser`: on until pressed again or Escape; the body's pages only, not while tracking                                                             |
+| Rows & Columns | Delete's menu (with Delete cells…), the four inserts; the launcher: `insertCells`                                                                              |
+| Merge          | `mergeCells`, `splitCells`, `splitTable`                                                                                                                       |
 | Cell Size      | `autoFit`, `tableRowHeight` and `tableColumnWidth` (boxes in the document's unit; empty where the selected ones differ), `distributeRows`, `distributeColumns` |
-| Alignment      | the nine places, `textDirection`, `cellMargins`                                                                                                        |
-| Data           | `sort` (also Home ▸ Paragraph), `headerRow`, `tableToText`, `formula`                                                                                 |
+| Alignment      | the nine places, `textDirection`, `cellMargins`                                                                                                                |
+| Data           | `sort` (also Home ▸ Paragraph), `headerRow`, `tableToText`, `formula`                                                                                          |
 
 Convert text to table… is in Insert ▸ Table. The dialogs (`"sort"`, `"textToTable"`, `"tableToText"`,
 `"splitCells"`, `"insertCells"`, `"deleteCells"`, `"formula"`) act on the selection as it is when OK is pressed: while one is open
