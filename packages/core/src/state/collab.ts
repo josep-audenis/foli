@@ -284,6 +284,16 @@ export function receiveTransaction(
   return received(state, steps, clientIDs, from, new Map(), []);
 }
 
+/** Whether `doc` has the reference of comment `id`. */
+function refersTo(doc: Node, id: number): boolean {
+  let found = false;
+  doc.descendants((node) => {
+    found ||= node.type.name === "commentReference" && node.attrs.id === id;
+    return !found;
+  });
+  return found;
+}
+
 /** How many steps before a dropped one its undo may take back with it. */
 const MAX_TOGETHER = 20;
 
@@ -397,7 +407,11 @@ function received(
       if (mapped instanceof CommentStep && mapped.comment) {
         const id = mapped.id;
         const now = applyCommentSteps(context.envelope.comments, tr.steps).find((c) => c.id === id);
-        mapped = new CommentStep(id, mapped.comment, now ?? null, mapped.index);
+        // A new comment whose text went with a step left out goes with it: nowhere to show it.
+        mapped =
+          !now && refersTo(docs[i] as Node, id) && !refersTo(tr.doc, id)
+            ? null
+            : new CommentStep(id, mapped.comment, now ?? null, mapped.index);
       }
       // A story edit whose steps no longer apply to the story: left out (an edit lost, as
       // typing into text someone deleted is), never a receive the word plugin would refuse.

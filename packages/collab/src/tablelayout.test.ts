@@ -1,4 +1,5 @@
 import {
+  addComment,
   CellSelection,
   type Command,
   createDocument,
@@ -7,12 +8,14 @@ import {
   deleteRows,
   type Editor,
   insertCells,
+  insertColumn,
   insertFormula,
   insertText,
   mergeCells,
   moveBlocks,
   type NodeJSON,
   redo,
+  resolveComment,
   setCellShading,
   sort,
   sortTarget,
@@ -308,6 +311,27 @@ describe("changes of one table that meet", () => {
       expect(found.split("a2"), found).toHaveLength(2);
       if (kept) expect(a.state.doc.child(0).childCount).toBe(3);
     }
+  });
+
+  it("a comment on text that goes with a step left out goes too", () => {
+    const { a, b, settle } = sessionWith(table(["a1", "b1"], ["a2", "b2"]), p("last"));
+    // B's is the first to arrive.
+    cells(b, 0, [1, 1]);
+    b.run(insertColumn(1));
+    cells(a, 0, [1, 1]);
+    a.run(insertCells("right"));
+    typeIn(a, 0, [1, 1], "MINE");
+    const { from } = a.state.selection;
+    a.select(from - 4, from);
+    expect(a.run(addComment([p("why")]))).toBe(true);
+    // Changed too, before it is sent.
+    const [comment] = a.getDocument().comments;
+    expect(a.run(resolveComment(comment?.id as number, true))).toBe(true);
+    settle();
+    expect(shapeOf(a)).toBe(shapeOf(b));
+    expect(shapeOf(a)).not.toContain("MINE");
+    expect(a.getDocument().comments).toEqual([]);
+    expect(b.getDocument().comments).toEqual([]);
   });
 
   it("a change too large for one message is made in parts, or refused with the reason", () => {
