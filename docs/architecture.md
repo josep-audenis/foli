@@ -77,6 +77,11 @@ The code is Foli's own.
   lift) fail instead of deleting content that, after mapping, now sits in their range. A
   failing step returns a failed `StepResult`; `Transform.step` throws `TransformError` and
   leaves the transform unchanged.
+- **Rearranging** (`transform/rearrange.ts`, ADR-0029): `rearrange(doc, from, to, content)` is a
+  `ReplaceStep` that also knows which blocks and texts of the range are in `content` at another place.
+  Its map (`MoveMap`) takes a position in moved text to its new place; mapped, the step moves the text as it is
+  then, or is null when what it does not move was changed. In JSON it is the plain replace:
+  `receiveTransaction` finds the moves again (`recognized`).
 - **Mapping**: each step has a `StepMap` (one changed range, or two for `ReplaceAroundStep`).
   `Mapping` chains them, with association bias, deletion detection, and mirrored maps that
   recover positions inside re-inserted content.
@@ -890,6 +895,17 @@ inches), and the selection stays. None of them applies while tracking. New empty
 take a cell's last paragraph's properties without its identity or revision. Every table
 command (10.7a and b) is its own undo step. Export writes a new table style (Table Grid) from
 the model; a table style read from a file and then changed is still refused.
+
+The rest of Table Layout (Phase 53, ADR-0029). `tablelayout.ts`: `selectTablePart`, `textToTable`,
+`tableToText`, `splitTable`, `insertCells`, `deleteCells`, `splitCells`, `drawTableLine`,
+`eraseTableLine`, `moveTable`, each one `rearrange` step, with a function beside it that says why it would refuse
+(`textToTablePlan`, `tableToTextRefused`, `splitCellsRefused`). `sort.ts`: the keys read once as text
+(`Intl.Collator`), numbers (as formulas read them) or dates, in the text's language. `formula.ts`: a
+cell's text as a number, the expression's parser and Word's way of writing a result; `fieldupdate.ts` works a
+tree's formulas out in the order they read each other. In the view, `word/tablechrome.ts` draws the
+gridlines (backgrounds, screen media), the "+", the handle and the line where a table would go; `view.ts`
+turns what is drawn with the pencil into `drawTableLine`, `eraseTableLine` or a new table
+(`storyView.drawTable(mode, ended?)`).
 
 Column borders in the editable view (10.7c): over a border of a top-level table (within 4 px of
 an edge of the cell under the pointer, or of the table's right edge from outside it; a grid line

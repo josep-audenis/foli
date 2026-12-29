@@ -594,11 +594,30 @@ for it.
 | View           | Views, Immersive, Show, Zoom                                                  |
 | Help           | Help                                                                          |
 | Table Design   | In a table: Table Style Options, Table Styles, Borders                        |
-| Table Layout   | In a table: Table, Rows & Columns, Merge, Cell Size, Alignment, Data          |
+| Table Layout   | In a table: Table, Draw, Rows & Columns, Merge, Cell Size, Alignment, Data    |
 | Picture Format | On a picture: Adjust, Accessibility, Arrange, Size                            |
 | Shape Format   | On a text box or a shape: Insert Shapes, Shape Styles, Arrange, Size          |
 | Chart Design   | On a chart: Data                                                              |
 | Format         | On a chart or a SmartArt graphic: Arrange, Size                               |
+
+### Table Layout
+
+Word's groups and order, complete since Phase 53:
+
+| Group          | Items (`toolbarItems`)                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Table          | `selectTable` (cell, column, row, table; move the table up or down), `gridlines`, `tableProperties`                                                    |
+| Draw           | `drawTable`, `eraser`: on until pressed again or Escape; the body's pages only, not while tracking                                                      |
+| Rows & Columns | Delete's menu (with Delete cells…), the four inserts; the launcher: `insertCells`                                                                      |
+| Merge          | `mergeCells`, `splitCells`, `splitTable`                                                                                                               |
+| Cell Size      | `autoFit`, `tableRowHeight` and `tableColumnWidth` (boxes in the document's unit; empty where the selected ones differ), `distributeRows`, `distributeColumns` |
+| Alignment      | the nine places, `textDirection`, `cellMargins`                                                                                                        |
+| Data           | `sort` (also Home ▸ Paragraph), `headerRow`, `tableToText`, `formula`                                                                                 |
+
+Convert text to table… is in Insert ▸ Table. The dialogs (`"sort"`, `"textToTable"`, `"tableToText"`,
+`"splitCells"`, `"insertCells"`, `"deleteCells"`, `"formula"`) act on the selection as it is when OK is pressed: while one is open
+and somebody else changes the document, it follows; it closes when the selection it was opened on is gone. What
+cannot be done is said in the dialog, and OK does nothing.
 
 Thirty everyday commands, each in the same tab and group in Word 16 and in Foli, and in the same
 order there (`apps/playground/e2e/places.spec.ts` checks Foli's side):

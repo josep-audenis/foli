@@ -4,6 +4,7 @@
  * run with `pnpm bench:layout` (`pnpm bench` runs the 100- and 200-section documents and compares
  * them with a baseline) and read docs/benchmarks.md for the method.
  */
+
 import { expect, type Page, test } from "@playwright/test";
 import { benchDocument, loadTestFont, routeTestFont, wordyDocument } from "../e2e/fixtures.js";
 
@@ -190,6 +191,80 @@ test("lists changed in the whole editor, 100 sections", async ({ page, browserNa
   for (let i = 0; i < 10; i++)
     runs.push(await page.evaluate((letters) => window.foliBench.relist(letters), i % 2 === 0));
   result.level = { ms: round(median(runs.map((run) => run.ms))), drawn: runs[2]?.drawn };
+  console.log(`BENCH ${JSON.stringify(result)}`);
+  test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
+});
+
+// 53.9: a key in a table of 500 rows with Table Layout's tab shown, whose boxes and buttons ask about the
+// table at each key; and that table sorted from its dialog, until the pages are painted.
+test("500-row table in the whole editor", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await routeTestFont(page);
+  await page.goto("/bench.html");
+  await loadTestFont(page);
+  const cell = (text: string) => ({
+    type: "tableCell",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  const rows = Array.from({ length: 500 }, (_, i) => ({
+    type: "tableRow",
+    content: [`Row ${(i * 7919) % 500}`, "some words", `${(i * 37) % 991}`, "12.50"].map(cell),
+  }));
+  const table = { type: "table", attrs: { grid: [2200, 2200, 2200, 2200] }, content: rows };
+  const font = { type: "font", attrs: { ascii: "Foli Test", hAnsi: "Foli Test" } };
+  const size = { type: "fontSize", attrs: { value: 22 } };
+  const json = {
+    schemaVersion: 4,
+    section: {
+      pageSize: { width: 11906, height: 16838 },
+      margins: { top: 1440, right: 1440, bottom: 1440, left: 1440, header: 708, footer: 708 },
+    },
+    defaults: {},
+    styles: [{ id: "Normal", type: "paragraph", isDefault: true, run: [font, size] }],
+    numbering: { abstracts: [], instances: [] },
+    comments: [],
+    content: { type: "doc", content: [table, { type: "paragraph" }] },
+  };
+  const mount = await page.evaluate((doc) => window.foliBench.mount(doc, 0, true), json);
+  await page
+    .locator('[role="textbox"] td')
+    .nth(9)
+    .click({ position: { x: 20, y: 8 } });
+  await page.getByRole("tab", { name: "Table Layout", exact: true }).click();
+  await page
+    .locator('[role="textbox"] td')
+    .nth(9)
+    .click({ position: { x: 20, y: 8 } });
+  let at = 0;
+  const typed = await keysOf(page, () => page.keyboard.type(TYPED[at++] ?? ""), 60);
+  const result: Record<string, unknown> = {
+    bench: "table",
+    browser: browserName,
+    pages: mount.pages,
+    typeHandlerP50: round(median(typed.map((s) => s.handlerMs))),
+    typePaintP50: round(median(typed.map((s) => s.paintMs))),
+    typePaintP95: round(
+      percentile(
+        typed.map((s) => s.paintMs),
+        95,
+      ),
+    ),
+  };
+  const sort = page.getByRole("button", { name: "Sort", exact: true });
+  // (Not in the releases this one is compared with.)
+  if (await sort.isVisible()) {
+    await sort.click();
+    const ok = page.getByRole("dialog").getByRole("button", { name: "OK", exact: true });
+    await expect(ok).toBeVisible();
+    result.sortMs = await ok.evaluate(async (button: HTMLElement) => {
+      const start = performance.now();
+      button.click();
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      return Math.round(performance.now() - start);
+    });
+    await expect(page.locator('[role="textbox"] td').first()).toHaveText("Row 0");
+  }
   console.log(`BENCH ${JSON.stringify(result)}`);
   test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
 });

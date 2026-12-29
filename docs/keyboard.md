@@ -67,6 +67,8 @@ command that applies wins.
 | Enter                      | Return                   | `Enter`                      | in a control: a line break (multi-line text) or nothing (controls plugin)                                         |
 | Space                      | Space                    | `" "`                        | on a check box control: checks or unchecks it (`setControlValue`)                                                 |
 | Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a table: the next or previous cell (`goToCell(1)`, `goToCell(-1)`)                                             |
+| Ctrl+Shift+Enter           | Cmd+Shift+Return         | `Mod-Shift-Enter`            | in a table: `splitTable`, Word's key (outside one Word's column break: not bound)                                 |
+| Alt+Shift+Up, Down         | Option+Shift+Up, Down    | `Alt-Shift-ArrowUp`…         | with all of a table selected: `moveTable(-1)`, `moveTable(1)`; else the browser's                                  |
 | Enter                      | Return                   | `Enter`                      | in a list: `splitListItem` (an empty item ends the list)                                                          |
 | Backspace                  | Delete                   | `Backspace`                  | at a numbered paragraph's start: `liftListItemAtStart`                                                            |
 | Tab, Shift+Tab             | the same                 | `Tab`, `Shift-Tab`           | in a list: `sinkListItem`, `liftListItem`                                                                         |

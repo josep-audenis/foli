@@ -3478,7 +3478,14 @@ const RIBBON_ITEMS: readonly Item[] = [
     pressed: gridlinesShown,
     command: toggleGridlines,
   },
-  { key: "drawTable", label: "Draw Table", enabled: canFormatTable, render: DrawTableButton },
+  {
+    key: "drawTable",
+    label: "Draw Table",
+    // For its group folded into one button.
+    icon: toolbarIcons.drawTable,
+    enabled: canFormatTable,
+    render: DrawTableButton,
+  },
   { key: "eraser", label: "Eraser", enabled: canFormatTable, render: EraserButton },
   {
     key: "splitTable",

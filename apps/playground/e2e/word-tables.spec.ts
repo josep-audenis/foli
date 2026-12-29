@@ -448,9 +448,9 @@ test("dragging a column border sets the column's width; the next column gives it
     .toBe("col-resize");
   await page.mouse.down();
   await page.mouse.move(before.x + 40, before.y, { steps: 4 });
-  await expect(page.locator("body > div[aria-hidden=true]")).toHaveCount(1);
+  await expect(page.locator("body > div[aria-hidden=true][style*=dashed]")).toHaveCount(1);
   await page.mouse.up();
-  await expect(page.locator("body > div[aria-hidden=true]")).toHaveCount(0);
+  await expect(page.locator("body > div[aria-hidden=true][style*=dashed]")).toHaveCount(0);
   const after = await firstBorder(page);
   const moved = (after.grid[0] ?? 0) - (before.grid[0] ?? 0);
   // 40 px, in twips (within rounding).

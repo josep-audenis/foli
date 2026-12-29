@@ -64,7 +64,7 @@ place that says what is in progress; check it before starting work.
 | 50 Styles made and changed    | ✅ Done                  | —                 | 50.1–50.8 merged (#478); open for a person: visible Word's gallery and menus, screen readers; not released yet                                                                                                       |
 | 51 Lists as Word's            | ✅ Done                  | —                 | 51.1–51.6 merged (#479); open for a person: visible Word's menus, screen readers; not released yet                                                                                                                   |
 | 52 Search, undo list, paste   | ✅ Done                  | —                 | 52.1–52.6 merged (#481); open for a person: screen readers, real browsers' clipboards, a visible Word; not released yet                                                                                              |
-| 53 Tables: the rest           | In progress              | `phase-53/tables` | Claimed 2026-12-29                                                                                                                                                                                                   |
+| 53 Tables: the rest           | In review                | `phase-53/tables` | 53.1–53.7 and 53.9; floating tables: 64                                                                                                                                                                              |
 | 54 Find and select            | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 55 Themes and style sets      | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 56 Review and protection      | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -75,6 +75,7 @@ place that says what is in progress; check it before starting work.
 | 61 Sources and index          | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 62 View: the rest             | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 63 Right-to-left text         | Ready                    | —                 | Planned 2026-12-26; last in the order, waits for no phase                                                                                                                                                            |
+| 64 Floating tables            | Ready                    | —                 | Planned 2026-12-29, from 53.8; may go before 63                                                                                                                                                                      |
 
 Status values: `Ready` (dependencies met, nobody on it) · `In progress` · `In review` (PR open) ·
 `✅ Done` (merged, acceptance criteria met) · `Blocked by …`.
@@ -7011,26 +7012,44 @@ document: [benchmarks](benchmarks.md#search-undo-list-paste-526).
 **Starts from:** Phases 36 and 47. While tracking, columns, merges and widths are refused (Word
 records them in ways Foli does not model): the new commands follow the same rule.
 
+**Plan:** Word's own behaviour first (hidden Word, some 350 cases: sorts, formulas, conversions, shifts),
+then a step that knows what it moves ([ADR-0029](decisions/ADR-0029-tables-rearranged.md)), so that two
+people can work in a table that one of them rearranges; the commands on it; the view; the ribbon and
+its dialogs; docx, shared sessions and the agent; then the acceptance in three engines and in Word.
+
 ### Tasks
 
-- [ ] 53.1 Select cell, column, row or table; Height and Width boxes; View Gridlines (borderless
+- [x] 53.1 Select cell, column, row or table; Height and Width boxes; View Gridlines (borderless
   tables' edges on screen only).
-- [ ] 53.2 Sort: paragraphs, lists and table rows, three keys, text, number or date in the
-  document's language, a header row left out; refused with merged cells, as Word.
-- [ ] 53.3 Text to table and table to text, the separator guessed or given.
-- [ ] 53.4 Split Table; Split Cells into rows and columns; Insert and Delete Cells with their shift.
-- [ ] 53.5 Formula: `=SUM(ABOVE)` and Word's other functions, cell references, number formats,
+- [x] 53.2 Sort: paragraphs, lists and table rows, three keys, text, number or date in the
+  document's language, a header row left out; refused with cells merged down the table, as Word.
+- [x] 53.3 Text to table and table to text, the separator guessed or given.
+- [x] 53.4 Split Table; Split Cells into rows and columns; Insert and Delete Cells with their shift.
+- [x] 53.5 Formula: `=SUM(ABOVE)` and Word's other functions, cell references, number formats,
   updated with the fields; what is not followed keeps its result.
-- [ ] 53.6 Draw Table and Eraser.
-- [ ] 53.7 A "+" between rows and columns under the pointer, and the table moved by its corner.
-- [ ] 53.8 Floating tables placed from Table Properties (Positioning), cell spacing and default
-  margins (Options), if 53.1 to 53.7 leave room; else a phase of their own.
-- [ ] 53.9 Agent, docs, close.
+- [x] 53.6 Draw Table and Eraser.
+- [x] 53.7 A "+" between rows and columns under the pointer, and the table moved by its corner; the same
+  from the keyboard.
+- [x] 53.8 Moved to a phase of its own, [64](#phase-64--floating-tables--m--next-minor): floating tables placed from
+  Table Properties (Positioning). Cell spacing and default margins (Options) are in Table Layout ▸ Cell
+  Margins since 36.5.
+- [x] 53.9 Agent, docs, close.
+
+**Left out, each in limitations.md:** these commands recorded as tracked changes, Sort's options, formulas
+over a named table in another place, the pencil in headers and notes.
+
+**Open, for a person:** the new dialogs and the Height and Width boxes with NVDA, JAWS and VoiceOver; Draw Table with
+a pen and on a touch screen; what only a visible Word shows.
 
 ### Acceptance
 
 - A list typed with tabs becomes a table, is sorted by its second column and totalled by a formula;
   Word updates the formula to the same figure.
+
+Checked on 2026-12-29 in three engines, from the keyboard (`word-table-layout.spec.ts`), in English
+and in Spanish. The Spanish one's `.docx` opened in hidden Word 16 on a computer in Spanish: its
+fields updated give Foli's total, 1.051,75, and 1.061,75 after a figure was changed there. The English one's gives another figure
+on that computer, whose decimals are commas (ADR-0029, 6).
 
 ## Phase 54 — Find and select · M → next minor
 
@@ -7249,6 +7268,26 @@ followed (limitations.md: arrows, ruler, tab stops, columns). In After 1.0's bac
 
 - 63.1's documents have Word's lines and pages within the corpus's tolerance and are edited without
   the caret jumping.
+
+## Phase 64 — Floating tables · M → next minor
+
+**Starts from:** a floating table (`w:tblpPr`) is kept as read, drawn in the text's flow, and Table
+Properties says that it floats without a way to change it (53.8; limitations.md). Pictures and text boxes
+already have text around them.
+
+### Tasks
+
+- [ ] 64.1 What Word does with the tables of the corpus and made ones: where they stand, what text goes
+  beside them, over pages: reference data as the corpus has it.
+- [ ] 64.2 The model: `w:tblpPr` read, written and changed as its own attribute; its schema version.
+- [ ] 64.3 Drawn where it stands, the text around it, in both renderers.
+- [ ] 64.4 Table Properties: Text wrapping, Positioning…; the handle drags a floating table to a spot.
+- [ ] 64.5 Agent, docs, close.
+
+### Acceptance
+
+- A table placed at the right margin with text around it has Word's lines and page, and comes back from
+  Word as it went.
 
 ## After 1.0
 

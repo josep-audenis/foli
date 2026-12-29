@@ -2,7 +2,7 @@
  * Word's formulas (`{ =SUM(ABOVE) }`, 53.5): numbers read from a table's cells, an expression
  * worked out from its text, and the result written as Word writes it. The expression is parsed as
  * data by the parser here (nothing is evaluated as code), with limits on its length, its nesting
- * and how many cells it reads. Checked against Word 16 (docs/adr/0029).
+ * and how many cells it reads. Checked against Word 16 (ADR-0029).
  *
  * Decimal, thousands and list separators are those of the text's language: Word takes the
  * computer's, and ignores the ones a file names (`w:decimalSymbol`, `w:listSeparator`).
