@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type SaveResult, saveWith, useEditorOrContext, useEditorState } from "./editor.js";
+import { FoliCommandSearch } from "./FoliCommandSearch.js";
 import {
   FoliToolbar,
   type FoliToolbarProps,
@@ -66,6 +67,8 @@ export interface FoliTitleBarProps {
   /** Its strings in another language, by their English text (`toolbarMessages`). */
   messages?: Partial<Readonly<Record<ToolbarMessage, string>>> | undefined;
   className?: string | undefined;
+  /** The search for a command (`FoliCommandSearch`, 52.1; Alt+Q). Default true. */
+  search?: boolean | undefined;
   /** Not shown, but kept: what the user chose stays (Focus). */
   hidden?: boolean | undefined;
 }
@@ -121,6 +124,7 @@ export function FoliTitleBar({
   onClickCommand,
   messages: ownMessages,
   className,
+  search = true,
   hidden = false,
 }: FoliTitleBarProps) {
   const messages = useMessages(ownMessages);
@@ -244,6 +248,9 @@ export function FoliTitleBar({
           </span>
         )}
       </div>
+      {search && (
+        <FoliCommandSearch editor={editor} messages={ownMessages} onClickCommand={onClickCommand} />
+      )}
       {end !== undefined && <div className="foli-title-end">{end}</div>}
     </div>
   );

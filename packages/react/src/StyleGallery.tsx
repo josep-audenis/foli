@@ -135,7 +135,7 @@ export const styleMenu = (t: Translate, style: StyleInfo, dialogs = true): Conte
       key: "updateStyle",
       label: t("Update {name} to match the selection", { name }),
       run: (editor) =>
-        editor.run(named("Modify style", updateStyleToSelection(style.id), { repeat: false })),
+        editor.run(named("Modify Style", updateStyleToSelection(style.id), { repeat: false })),
       enabled: updateStyleToSelection(style.id),
     },
     ...(dialogs
@@ -152,7 +152,7 @@ export const styleMenu = (t: Translate, style: StyleInfo, dialogs = true): Conte
       label: style.quick ? t("Remove from the Styles gallery") : t("Add to the Styles gallery"),
       run: (editor) =>
         editor.run(
-          named("Modify style", changeStyle(style.id, { quick: !style.quick }), { repeat: false }),
+          named("Modify Style", changeStyle(style.id, { quick: !style.quick }), { repeat: false }),
         ),
       separator: true,
     },

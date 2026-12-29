@@ -144,7 +144,9 @@ const KEY_NAMES = new Map<string, string>([
   ["Num -", "Num -"],
 ]);
 
-const IS_APPLE = typeof navigator !== "undefined" && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+/** @internal */
+export const IS_APPLE =
+  typeof navigator !== "undefined" && /Mac|iP(hone|[oa]d)/.test(navigator.platform);
 /** A key's name on Apple platforms: Cmd for Ctrl, Option for Alt, Return for Enter. */
 const APPLE: Readonly<Record<string, string>> = { Ctrl: "Cmd", Alt: "Option", Enter: "Return" };
 /** Chords that are Ctrl on every platform (docs/keyboard.md). */
@@ -157,6 +159,41 @@ const hasWordKeys = (editor: Editor) =>
       plugin.spec.keymap?.F1 !== undefined && plugin.spec.keymap["Mod-Shift-l"] !== undefined,
   );
 
+type T = ReturnType<typeof useT>;
+
+/** `keys` (one of a shortcut's alternatives) with its keys' names in the locale's words. @internal */
+export const keyText = (t: T, keys: string): string =>
+  keys
+    .split(", ")
+    .map((chord) =>
+      chord
+        .split(/\+(?=.)/)
+        .map((key) => {
+          const name =
+            IS_APPLE && APPLE[key] && !CTRL_EVERYWHERE.has(chord) ? (APPLE[key] as string) : key;
+          const known = KEY_NAMES.get(name);
+          if (!known) return name;
+          // In English the key's own short name ("Home", not "Home key").
+          const translated = t(known as ToolbarMessage);
+          return translated === known ? name : translated;
+        })
+        .join("+"),
+    )
+    .join(", ");
+
+/** The shortcuts by what they do, in the locale's words, for `editor`'s keys. @internal */
+export function shortcutsOf(editor: Editor, t: T): ReadonlyMap<string, string> {
+  const word = hasWordKeys(editor);
+  return new Map(
+    SHORTCUTS.filter((section) => !section.word || word)
+      .flatMap((section) => section.items.filter((item) => !(word && item.notWord)))
+      .map((item) => [
+        t(item.label as ToolbarMessage),
+        keyText(t, item.keys.split(" | ")[0] as string),
+      ]),
+  );
+}
+
 /**
  * The keyboard shortcuts' help (39.2): every key the editor handles by what it does, searchable
  * by its name or its keys. Opened by Ctrl+/ (F1 with `wordKeymap()`) through `openDialog`.
@@ -168,24 +205,6 @@ export function ShortcutsDialog({ editor, onClose }: { editor: Editor; onClose: 
   const [query, setQuery] = useState("");
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => field.current?.focus(), []);
-  const keyText = (keys: string) =>
-    keys
-      .split(", ")
-      .map((chord) =>
-        chord
-          .split(/\+(?=.)/)
-          .map((key) => {
-            const name =
-              IS_APPLE && APPLE[key] && !CTRL_EVERYWHERE.has(chord) ? (APPLE[key] as string) : key;
-            const known = KEY_NAMES.get(name);
-            if (!known) return name;
-            // In English the key's own short name ("Home", not "Home key").
-            const translated = t(known as ToolbarMessage);
-            return translated === known ? name : translated;
-          })
-          .join("+"),
-      )
-      .join(", ");
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const word = hasWordKeys(editor);
   const shown = SHORTCUTS.filter((section) => !section.word || word)
@@ -195,7 +214,7 @@ export function ShortcutsDialog({ editor, onClose }: { editor: Editor; onClose: 
         .filter((item) => !(word && item.notWord))
         .map((item) => ({
           label: t(item.label as ToolbarMessage),
-          keys: item.keys.split(" | ").map(keyText),
+          keys: item.keys.split(" | ").map((keys) => keyText(t, keys)),
         }))
         .filter((item) => {
           const text = `${item.label} ${item.keys.join(" ")}`.toLocaleLowerCase();

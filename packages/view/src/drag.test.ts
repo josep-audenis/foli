@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
-import { createDocument, createEditor, type NodeJSON, TextSelection } from "@folijs/core";
+import {
+  createDocument,
+  createEditor,
+  type NodeJSON,
+  TextSelection,
+  toggleMark,
+} from "@folijs/core";
+import { type WordContext, wordContext } from "@folijs/core/internal";
 import { afterEach, describe, expect, it } from "vitest";
+import { serializeRange } from "./clipboard.js";
 import { EditorView } from "./view.js";
 
 /** Drops of text (19.6) the target refuses: the dragged text stays where it was. */
@@ -49,13 +57,39 @@ function dragEvent(type: string, data: Record<string, string>) {
 }
 
 describe("a drop of text", () => {
+  it("keeps its formatting whatever a paste's default is (52.4)", () => {
+    const { host, editor, view } = setup();
+    view.setOptions({ pasteMode: "text" });
+    editor.select(7, 12);
+    editor.run(toggleMark("bold"));
+    const internals = view as unknown as { dragged: unknown; posAtPoint: () => number };
+    internals.dragged = {
+      from: 7,
+      to: 12,
+      doc: editor.state.doc,
+      selection: editor.state.selection,
+    };
+    internals.posAtPoint = () => 20;
+    const { html } = serializeRange(editor.state.doc, 7, 12, document, {
+      context: wordContext(editor.state) as WordContext,
+      ratio: () => 1.2,
+    });
+    host.dispatchEvent(dragEvent("drop", { "text/html": html, "text/plain": "beta " }));
+    const bold: string[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.marks.some((mark) => mark.type.name === "bold")) bold.push(node.textContent);
+    });
+    expect(editor.state.doc.textContent).toContain("gammadbeta elta");
+    expect(bold).toEqual(["beta "]);
+  });
+
   it("that the target refuses moves nothing: the dragged text stays (19.6)", () => {
     const { host, editor, view } = setup();
     editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 7, 12)));
     const internals = view as unknown as {
       dragged: unknown;
       posAtPoint: () => number;
-      paste: () => boolean;
+      pasteAs: () => boolean;
     };
     internals.dragged = {
       from: 7,
@@ -65,7 +99,7 @@ describe("a drop of text", () => {
     };
     // A drop in the second paragraph whose paste the target refuses (it says it applied).
     internals.posAtPoint = () => 20;
-    internals.paste = () => true;
+    internals.pasteAs = () => true;
     host.dispatchEvent(dragEvent("drop", { "text/plain": "beta " }));
     expect(editor.state.doc.textContent).toBe("alpha beta gammadelta");
     expect([editor.state.selection.from, editor.state.selection.to]).toEqual([7, 12]);

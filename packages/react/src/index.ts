@@ -24,6 +24,7 @@ export {
   type FoliCanvasProps,
 } from "./FoliCanvas.js";
 export { FoliChangeOptions, type FoliChangeOptionsProps } from "./FoliChangeOptions.js";
+export { FoliCommandSearch, type FoliCommandSearchProps } from "./FoliCommandSearch.js";
 export {
   type CommentsMessages,
   commentsMessages,

@@ -5106,6 +5106,12 @@ function keyTipsFor(
   });
 }
 
+/** What has the focus, for a dialog to give it back to. */
+const focusedElement = () => {
+  const active = document.activeElement;
+  return active instanceof HTMLElement ? active : null;
+};
+
 /** The mounted ribbons, in order: Ctrl+F1 is the focused one's, else the first one's. */
 const ribbons: { holds: (node: Node | null) => boolean }[] = [];
 
@@ -5145,7 +5151,32 @@ const ownersOf = (editor: Editor): readonly LinkOwner[] => {
   const others = all.filter((owner) => !owner.quick);
   return others.length ? others : all;
 };
+/** An item of the toolbar, or an entry of one's menu, as the search for a command shows it (52.1). */
+export interface ToolbarCommand {
+  /** Unique in its toolbar: its item's key, and its own in a menu. */
+  readonly key: string;
+  readonly label: string;
+  /** Another name of it, to find it by (the ribbon's shorter text). */
+  readonly text?: string | undefined;
+  /** Where it is: its tab, group and menu. */
+  readonly where: readonly string[];
+  /** Whether it applies now; read when it is shown, not for all of them. */
+  enabled(): boolean;
+  /** A toggle's or a choice's: whether it is on now. */
+  on?(): boolean;
+  /** Does what a press of it does; what opens only in its place, there. */
+  run(): void;
+}
+/**
+ * What the search for a command finds in `editor`'s toolbar (the one its dialogs open in), made
+ * when asked: nothing is kept for it. @internal
+ */
+export const commandsOf = (editor: Editor): readonly ToolbarCommand[] =>
+  ownersOf(editor)[0]?.commands() ?? [];
+
 type LinkOwner = {
+  /** Every item and menu entry it has (`commandsOf`). */
+  commands: () => readonly ToolbarCommand[];
   readonly quick: boolean;
   holds: (node: Node | null) => boolean;
   disabled: boolean;
@@ -5717,32 +5748,38 @@ export function FoliToolbar({
     setFloating(false);
     setOpenGroup(null);
   };
+  /**
+   * What a press of `item` does wherever it is shown, `restore` taking the focus back from a dialog;
+   * undefined when it does nothing by itself (it opens a menu, a palette or the app's own dialog).
+   */
+  const pressItem = (item: Item, restore: HTMLElement | null, double = false) => {
+    const action = item.entry?.(body);
+    const opens = action ? action.dialog : item.dialog;
+    if (typeof opens === "string") {
+      openBuiltIn(opens, restore);
+      return "opened";
+    }
+    const command =
+      item.colors && item.half === "press"
+        ? item.colors.pick(pressColor(item))
+        : (action?.command ?? (double && item.double ? item.double : item.command));
+    if (!command || item.actions || typeof opens === "function") return;
+    runHere(command, item.label);
+    return action?.movesFocus ? "moved" : "done";
+  };
   const run = (index: number, event: MouseEvent) => {
     const item = items[index];
     if (!item || disabled || !states[index]?.enabled) return;
-    if (item.colors && item.half === "press") {
-      runHere(item.colors.pick(pressColor(item)), item.label);
-      if (event.detail > 0) onClickCommand();
-      return;
-    }
-    if (typeof item.dialog === "string") {
-      openBuiltIn(item.dialog, buttons.current[index] ?? null);
+    const done = pressItem(item, buttons.current[index] ?? null, event.detail === 2);
+    if (done) {
+      if (done === "moved") putAway();
+      // `detail` counts pointer clicks; Enter and Space on a button give 0.
+      else if (done === "done" && event.detail > 0) onClickCommand?.();
       return;
     }
     if (typeof item.dialog === "function") {
       closeDialogs();
       setAppDialog({ key: item.key });
-      return;
-    }
-    if (item.entry) {
-      const action = item.entry(body);
-      if (action.dialog) {
-        openBuiltIn(action.dialog, buttons.current[index] ?? null);
-        return;
-      }
-      runHere(action.command, item.label);
-      if (action.movesFocus) putAway();
-      else if (event.detail > 0) onClickCommand?.();
       return;
     }
     if (item.actions && !actionsOf(item, body).length) return;
@@ -5756,12 +5793,126 @@ export function FoliToolbar({
       setMenu(null);
       if (event.detail > 0 && givenClickCommand) givenClickCommand();
       else buttons.current[index]?.focus();
-      return;
     }
-    if (!item.command) return;
-    runHere(item.double && event.detail === 2 ? item.double : item.command, item.label);
-    // `detail` counts pointer clicks; Enter and Space on a button give 0.
-    if (event.detail > 0) onClickCommand?.();
+  };
+  /** An entry of `item`'s menu picked: "moved" when it took the focus, or opened a dialog. */
+  const pickAction = (item: Item, action: Action, restore: HTMLElement | null) => {
+    if (action.dialog) openBuiltIn(action.dialog, restore);
+    else runHere(action.command, changeOf(item, action));
+    return Boolean(action.dialog || action.movesFocus);
+  };
+  /** Presses the item at `index`, or focuses it, in the More panel or a collapsed group too. */
+  const pressAt = (index: number, click = true) => {
+    const { firstInMore: inMoreFrom, moreOpen: open, foldedGroupOf } = tipsNow.current;
+    const press = () => {
+      const element = buttons.current[index];
+      if (!element) return;
+      element.focus();
+      if (click && !(element instanceof HTMLSelectElement)) element.click();
+    };
+    const fold = foldedGroupOf(index);
+    if (index >= inMoreFrom && !open) {
+      setMoreOpen(true);
+      setTimeout(press);
+    } else if (fold !== null) {
+      setOpenGroup(fold);
+      setTimeout(press);
+    } else press();
+  };
+  const pressAtNow = useRef(pressAt);
+  pressAtNow.current = pressAt;
+  /** Shows the item of `key` in its tab and presses it there, or focuses it: a box, the app's own. */
+  const reveal = (to: ToolbarTab | undefined, key: string, click: boolean) => {
+    if (to) {
+      showTabNow.current(to);
+      if (collapsed) setFloating(true);
+    }
+    // Once the tab is drawn.
+    setTimeout(() => {
+      const index = shown.current.findIndex((item) => item.key === key);
+      if (index >= 0) pressAtNow.current(index, click);
+    });
+  };
+  /** For the search for a command (52.1): all the tabs' items and their menus', by their names. */
+  const commands = (): readonly ToolbarCommand[] => {
+    const found = new Map<string, ToolbarCommand>();
+    const add = (command: ToolbarCommand) => {
+      if (!found.has(command.key)) found.set(command.key, command);
+    };
+    const places: readonly (readonly [ToolbarTab | undefined, ToolbarGroups])[] = allTabs
+      ? allTabs.map((t) => [t, t.items] as const)
+      : [[undefined, (stableGroups ?? GROUPS) as ToolbarGroups]];
+    // The tabs that show now first: an item another one has too is found there.
+    const here = ([t]: (typeof places)[number]) => t === undefined || shownTabs.has(t.key);
+    for (const place of [...places.filter(here), ...places.filter((p) => !here(p))]) {
+      const [to, inTab] = place;
+      for (const group of inTab) {
+        const launcher = launcherOf(group);
+        const caption = labelOf(group);
+        const where = [to?.label, caption].flatMap((name) => (name ? [trLabel(name)] : []));
+        for (const whole of [...itemsOf(group), ...(launcher ? [launcher] : [])] as Item[]) {
+          if (!itemShown(whole.key, comments, comparable, autoFormats)) continue;
+          for (const item of halves(whole)) {
+            const state = () =>
+              statesOf(
+                [item],
+                body,
+                commentOnly,
+                onlyOwnComments,
+              )(editor.state, editor)[0] as ItemState;
+            const enabled = () => {
+              if (linkOwner.current.disabled || !here(place)) return false;
+              const now = state();
+              return (
+                now.enabled && !(item.dialog === "picture" && now.value === "insert" && !upload)
+              );
+            };
+            const arrow = item.half === "arrow";
+            const label = trLabel(item.label);
+            // Undo's arrow lists steps, not commands.
+            const actions = whole.key === "undo" && arrow ? [] : actionsOf(item, body);
+            // An arrow is found by its entries, unless its menu has more than those.
+            if (!arrow || item.colors || listMenuOf(item))
+              add({
+                key: item.key,
+                label: arrow && !item.text ? tr("{name}, more options", { name: label }) : label,
+                text: item.text && trLabel(item.text),
+                where,
+                enabled,
+                ...(item.pressed ? { on: () => Boolean(state().pressed) } : {}),
+                run: () => {
+                  if (item.render || item.select) reveal(to, item.key, false);
+                  else if (!pressItem(item, focusedElement())) reveal(to, item.key, true);
+                },
+              });
+            const { select } = item;
+            for (const option of select?.options(editor.state) ?? [])
+              add({
+                key: `${item.key}/${option.value}`,
+                label: `${label}: ${trLabel(option.label)}`,
+                where,
+                enabled,
+                on: () => state().value === option.value,
+                run: () => select && runHere(select.pick(option.value), item.label),
+              });
+            for (const action of actions) {
+              // The table picker's squares and the symbols' grid are for the pointer.
+              if (action.grid || [...action.label].length < 2) continue;
+              const { checked } = action;
+              add({
+                key: `${givenKey(item)}/${action.key}`,
+                label: trLabel(action.label),
+                where: [...where, label, ...(action.heading ? [trLabel(action.heading)] : [])],
+                enabled: () => enabled() && action.command(editor.state),
+                ...(checked ? { on: () => checked(editor.state, editor) } : {}),
+                run: () => void pickAction(item, action, focusedElement()),
+              });
+            }
+          }
+        }
+      }
+    }
+    return [...found.values()];
   };
 
   // The link dialog opens on a request from the link button or Mod-K in the document, and
@@ -5773,6 +5924,7 @@ export function FoliToolbar({
   // whose button asked, else the one that has the focus, else the first enabled one mounted's.
   const quick = useContext(QuickAccessContext);
   const linkOwner = useRef<LinkOwner>({
+    commands: () => [],
     quick,
     holds: (node: Node | null) => !!(ribbon.current ?? bar.current)?.contains(node),
     disabled,
@@ -5780,6 +5932,7 @@ export function FoliToolbar({
     open: false,
     here: false,
   });
+  linkOwner.current.commands = commands;
   linkOwner.current.disabled = disabled;
   linkOwner.current.commentOnly = commentOnly;
   linkOwner.current.open = dialog !== null;
@@ -6477,23 +6630,6 @@ export function FoliToolbar({
       const owner = ribbons.find((o) => o.holds(focused)) ?? (editable ? ribbons[0] : undefined);
       return owner !== undefined && owner === ribbonOwner.current;
     };
-    const press = (index: number) => {
-      const { firstInMore: inMoreFrom, moreOpen: open, foldedGroupOf } = tipsNow.current;
-      const press = () => {
-        const element = buttons.current[index];
-        if (!element) return;
-        element.focus();
-        if (!(element instanceof HTMLSelectElement)) element.click();
-      };
-      const fold = foldedGroupOf(index);
-      if (index >= inMoreFrom && !open) {
-        setMoreOpen(true);
-        setTimeout(press);
-      } else if (fold !== null) {
-        setOpenGroup(fold);
-        setTimeout(press);
-      } else press();
-    };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const now = tipsNow.current;
       // The backstage is modal: no KeyTips for the ribbon behind it.
@@ -6570,7 +6706,7 @@ export function FoliToolbar({
       if (index < 0) return;
       keepGroup.current = true;
       setTips(null);
-      press(now.pressedByTip(index));
+      pressAtNow.current(now.pressedByTip(index));
     };
     const onKeyUp = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Alt" || !armed) return;
@@ -7167,12 +7303,9 @@ export function FoliToolbar({
                         const lists = listMenuOf(item);
                         const onPick = (action: Action, pointer: boolean) => {
                           setMenu(null);
-                          if (action.dialog) {
-                            openBuiltIn(action.dialog, buttons.current[i] ?? null);
-                            return;
-                          }
-                          editor.run(named(changeOf(item, action), action.command));
-                          if (action.movesFocus) putAway();
+                          const moved = pickAction(item, action, buttons.current[i] ?? null);
+                          if (action.dialog) return;
+                          if (moved) putAway();
                           else if (pointer) onClickCommand?.();
                           else buttons.current[i]?.focus();
                         };
@@ -7575,7 +7708,7 @@ export function FoliToolbar({
                   const view = editor.storyView;
                   const done = editor.run(
                     named(
-                      "Table of figures",
+                      "Table of Figures",
                       insertTableOfFigures({ ...options, layout: view?.fieldLayout ?? null }),
                     ),
                   );

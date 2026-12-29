@@ -498,7 +498,7 @@ export interface Editor {
    * Set by the app's navigation UI: what Word's keys for it do. The view asks it first and leaves
    * a key to the browser when it answers false, or when there is none.
    */
-  navigation: ((request: NavigationRequest) => boolean) | null;
+  navigation: ((request: NavigationRequest, query?: string) => boolean) | null;
   /**
    * The extensions it was made with (`EditorOptions.extensions`), the same list on its stories'
    * editors: a view reads its view hooks from them (`ViewExtension` in `@folijs/view`).

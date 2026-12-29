@@ -281,7 +281,7 @@ export function FoliNavigation({
       if (target) goTo(body, target, { focus: true });
       return true;
     };
-    const handler = (asked: NavigationRequest): boolean => {
+    const handler = (asked: NavigationRequest, query?: string): boolean => {
       if (asked === "next" || asked === "previous") {
         // With the panel open its own buttons' logic runs through the keys it handles.
         if (step(asked === "previous")) return true;
@@ -300,7 +300,8 @@ export function FoliNavigation({
         const { state } = activeState(body);
         const { from, to, empty } = state.selection;
         const text = empty ? "" : state.doc.textBetween(from, to, "\n");
-        if (text && text.length < 256 && !text.includes("\n")) setQuery(text);
+        if (query !== undefined) setQuery(query);
+        else if (text && text.length < 256 && !text.includes("\n")) setQuery(text);
         setPanel(asked === "replace" && readOnly ? "find" : asked);
         setRequest((n) => n + 1);
       }

@@ -180,7 +180,7 @@ export function StyleDialog({
     if (why) return refused(why);
     // Someone else may have made the very same change: nothing is left to do.
     onClose(
-      editor.run(named("Modify style", changeStyle(style, change, { from }), { repeat: false })),
+      editor.run(named("Modify Style", changeStyle(style, change, { from }), { repeat: false })),
     );
   };
 

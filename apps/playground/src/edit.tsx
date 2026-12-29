@@ -27,6 +27,7 @@ import {
 import { type DocxPackage, exportDocx, type PackageImages, packageImages } from "@folijs/docx";
 import {
   developerTab,
+  FoliChangeOptions,
   FoliComments,
   FoliContextMenu,
   FoliLayoutOptions,
@@ -40,6 +41,7 @@ import {
   type FoliRulerProps,
   FoliStatusBar,
   FoliStyles,
+  FoliTitleBar,
   FoliToolbar,
   type SaveFormat,
   useEditorState,
@@ -333,9 +335,20 @@ const backstageProps = () => ({
  */
 // Word's ribbon (25.x); `?toolbar`: the one-row toolbar most e2e specs drive.
 const ribbon = !new URLSearchParams(location.search).has("toolbar");
+const titled = new URLSearchParams(location.search).has("title");
 const showToolbar = () => {
   toolbar.render(
     <>
+      {/* Word's title bar with the search for a command (52.1): `?title`. */}
+      {titled && (
+        <FoliTitleBar
+          editor={editor}
+          name="Playground"
+          comments
+          commentOnly={commenting}
+          onClickCommand={() => view.focus()}
+        />
+      )}
       <FoliToolbar
         editor={editor}
         comments
@@ -348,6 +361,8 @@ const showToolbar = () => {
       />
       {/* Word's Layout Options beside a selected picture or text box (33.4). */}
       <FoliLayoutOptions editor={editor} disabled={commenting} />
+      {/* Its Paste Options and AutoCorrect Options, beside what was just changed (Phase 52). */}
+      <FoliChangeOptions editor={editor} disabled={commenting} />
     </>,
   );
   commentsPane.render(

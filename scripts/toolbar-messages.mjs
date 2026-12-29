@@ -30,6 +30,7 @@ const sources = [
   "packages/react/src/ShortcutsDialog.tsx",
   "packages/react/src/PasteDialog.tsx",
   "packages/react/src/FoliChangeOptions.tsx",
+  "packages/react/src/FoliCommandSearch.tsx",
 ];
 const source = sources.join(" and ");
 const target = "packages/react/src/messages.ts";
@@ -101,7 +102,7 @@ const CHANGES = [
   ..."Typing,Delete,Formatting,Change,Bold,Italic,Underline,Strikethrough,Font,Font size".split(
     ",",
   ),
-  ..."Font color,Highlight color,Link,Style,AutoFormat,Undo AutoFormat,Replace".split(","),
+  ..."Font color,Highlight,Link,Style,AutoFormat,Undo AutoFormat,Replace".split(","),
   ..."Update fields,Cut,Paste,Drag and drop,Column width,Row height,Table size,Crop".split(","),
   ..."Size,Move,Rotate,Shape,Shapes,Insert image,Format painter,Borders,Header,Footer".split(","),
   ..."Insert footnote,Insert endnote,Content control,Indent,Paragraph spacing".split(","),

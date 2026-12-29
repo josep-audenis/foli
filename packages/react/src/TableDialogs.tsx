@@ -215,7 +215,7 @@ export function TablePropertiesDialog({
     }
     if (wrapText !== undefined && wrapText !== initial.wrapText) change.wrapText = wrapText;
     if (!Object.keys(change).length) return onClose(false);
-    onClose(editor.run(named("Table properties", setTableProperties(change))));
+    onClose(editor.run(named("Table Properties", setTableProperties(change))));
   };
 
   const check = (

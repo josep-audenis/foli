@@ -442,4 +442,72 @@ describe("two people (52.4)", () => {
     settle();
     expect(theirs.state.doc.textContent).toBe("aTiXtleb");
   });
+
+  /** Another document: a picture, and a style of its own on a paragraph and on words. */
+  const PICTURED: FoliDocument = {
+    ...documentOf(
+      [
+        { id: "Normal", type: "paragraph", name: "Normal", isDefault: true },
+        { id: "Offer", type: "paragraph", name: "Offer", basedOn: "Normal", run: [size(36)] },
+        { id: "Term", type: "character", name: "Term", run: [{ type: "italic" }] },
+      ],
+      p({ style: "Offer" }, text("Offer")),
+      p({}, text("see "), text("term", { type: "characterStyle", attrs: { id: "Term" } }), {
+        type: "picture",
+        attrs: { resource: "r1", width: 9525, height: 9525, alt: "A dot" },
+      }),
+    ),
+    resources: { r1: { contentType: "image/png", data: "data:image/png;base64,AAAA" } },
+  };
+  /** What a document names and does not have: images, styles. */
+  const missing = (document: FoliDocument) => {
+    const styles = new Set(document.styles.map((style) => style.id));
+    const out: unknown[] = [];
+    const visit = (node: NodeJSON) => {
+      const { resource, style } = node.attrs ?? {};
+      if (node.type === "picture" && !document.resources?.[String(resource)]) out.push(resource);
+      if (typeof style === "string" && !styles.has(style)) out.push(style);
+      for (const mark of node.marks ?? [])
+        if (mark.type === "characterStyle" && !styles.has(String(mark.attrs?.id)))
+          out.push(mark.attrs?.id);
+      node.content?.forEach(visit);
+    };
+    visit(document.content);
+    return out;
+  };
+  const drawn = (editor: Editor) =>
+    JSON.stringify(editor.getDocument().content).split('"type":"picture"').length - 1;
+
+  it.each(["source", "styles", "merge", "text"] as const)(
+    "a picture and styles pasted as %s and switched to each other look stay whole for both",
+    (first) => {
+      for (const next of ["source", "styles", "merge", "text"] as const) {
+        const { mine, theirs, settle } = session(TARGET(p({}, text("ab")), p({}, text("cd"))));
+        const whole = () => {
+          settle();
+          expect(missing(mine.editor.getDocument())).toEqual([]);
+        };
+        mine.editor.select(2);
+        mine.paste(copied(PICTURED), first);
+        // At the same time the other writes, and takes its copy too.
+        theirs.select(6);
+        theirs.commands.insertText("THEIRS");
+        whole();
+        theirs.select(3);
+        theirs.commands.insertText("+");
+        expect(drawn(mine.editor)).toBe(first === "text" ? 0 : 1);
+        mine.switchTo(next);
+        whole();
+        expect(drawn(theirs)).toBe(next === "text" ? 0 : 1);
+        const after = mine.editor.getDocument().content;
+        mine.editor.run(undo);
+        whole();
+        expect(theirs.state.doc.textContent.replace("+", "")).toBe("abcTHEIRSd");
+        expect(drawn(theirs)).toBe(0);
+        mine.editor.run(redo);
+        whole();
+        expect(mine.editor.getDocument().content).toEqual(after);
+      }
+    },
+  );
 });

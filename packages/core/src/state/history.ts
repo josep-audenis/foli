@@ -553,7 +553,7 @@ const MARKS: Readonly<Record<string, string>> = {
   font: "Font",
   fontSize: "Font size",
   color: "Font color",
-  highlight: "Highlight color",
+  highlight: "Highlight",
   link: "Link",
   characterStyle: "Style",
   // While tracking.

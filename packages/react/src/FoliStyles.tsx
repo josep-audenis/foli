@@ -453,7 +453,7 @@ function Applied({
             onBlur={() => setInside(false)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
-              if (!applies || !editor.run(named("Clear formatting", clearFormattingOf(level))))
+              if (!applies || !editor.run(named("Clear all formatting", clearFormattingOf(level))))
                 return;
               // From the keyboard the focus stays, to clear the next.
               if (event.detail) onClickCommand?.();

@@ -7668,8 +7668,10 @@ export class EditorView {
       return;
     }
     this.dispatch(this.state.tr.setSelection(TextSelection.near(this.state.doc.resolve(pos))));
+    // Its own text stays as it looks: a default for pastes is not one for moving it.
+    const mode = dragged ? "styles" : this.pasteMode;
     if (!move) {
-      this.pasteAs(data as DataTransfer, true, this.pasteMode, new Map(), "Drag and drop");
+      this.pasteAs(data as DataTransfer, true, mode, new Map(), "Drag and drop");
       return;
     }
     // The dragged range, followed through the paste's transactions.
@@ -7682,7 +7684,7 @@ export class EditorView {
       }
     });
     try {
-      this.pasteAs(data as DataTransfer, false, this.pasteMode, new Map(), "Drag and drop");
+      this.pasteAs(data as DataTransfer, false, mode, new Map(), "Drag and drop");
     } finally {
       unsubscribe();
     }

@@ -843,7 +843,7 @@ export function BordersShadingDialog({
         ),
       );
     if (!commands.length) return onClose(false);
-    onClose(editor.run(named("Borders and shading", chainCommands(commands))));
+    onClose(editor.run(named("Borders and Shading", chainCommands(commands))));
   };
 
   const colorOptions = (value: string, automatic: ToolbarMessage) => (
