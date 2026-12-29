@@ -243,6 +243,8 @@ interface Last {
   /** Its steps taken back, for the document right after it, and what changed since. */
   steps: readonly Step[];
   since: Since | null;
+  /** The document it is in: a story changed from outside its editor (undo) is another one. */
+  doc: Node;
 }
 /** A chain, not a list: nothing is copied at each key typed on. */
 interface Since {
@@ -259,7 +261,7 @@ const madeBy = "autoFormatted";
 
 /** `last` after `tr`: moved with it, or null when `tr` changed what it made or the caret left. */
 function follow(last: Last, tr: Transaction): Last | null {
-  if (tr.getMeta(historyOp)) return null;
+  if (tr.getMeta(historyOp) || last.doc !== tr.before) return null;
   const { $from } = tr.selection;
   const inText = $from.parent.isTextblock;
   if (!tr.docChanged) return inText && $from.start() === last.caret ? last : null;
@@ -272,7 +274,7 @@ function follow(last: Last, tr: Transaction): Last | null {
   if (!block(tr.before, last.from).sameMarkup(block(tr.doc, from))) return null;
   const caret = mapping.map(last.caret, -1);
   if (!inText || $from.start() !== caret) return null;
-  return { ...last, from, to, caret, since: { before: last.since, mapping } };
+  return { ...last, from, to, caret, since: { before: last.since, mapping }, doc: tr.doc };
 }
 
 /**
@@ -303,7 +305,7 @@ export function autoFormat({ off = [], onChange }: AutoFormatOptions = {}): Plug
             .filter((step) => !(step instanceof EnvelopeStep))
             .reverse();
           const caret = tr.selection.$from.start();
-          return { settings, last: { ...made, caret, steps, since: null } };
+          return { settings, last: { ...made, caret, steps, since: null, doc: tr.doc } };
         }
         const last = value.last && follow(value.last, tr);
         return last === value.last ? value : { settings, last };
@@ -328,6 +330,11 @@ export function autoFormat({ off = [], onChange }: AutoFormatOptions = {}): Plug
   });
 }
 
+const lastOf = (state: EditorState): Last | null => {
+  const last = key.getState(state)?.last;
+  return last?.doc === state.doc ? last : null;
+};
+
 /**
  * What AutoFormat did last, and where, for Word's AutoCorrect Options button; null once the caret
  * leaves its paragraph, or what it made is changed or undone.
@@ -335,7 +342,7 @@ export function autoFormat({ off = [], onChange }: AutoFormatOptions = {}): Plug
 export function autoFormatted(
   state: EditorState,
 ): { rule: AutoFormatRule; from: number; to: number } | null {
-  const last = key.getState(state)?.last;
+  const last = lastOf(state);
   return last ? { rule: last.rule, from: last.from, to: last.to } : null;
 }
 
@@ -344,7 +351,7 @@ export function autoFormatted(
  * since: a change of its own, which undo takes back.
  */
 export const undoAutoFormat: Command = (state, dispatch) => {
-  const last = key.getState(state)?.last;
+  const last = lastOf(state);
   if (!last) return false;
   const mappings: Mapping[] = [];
   for (let at = last.since; at; at = at.before) mappings.unshift(at.mapping);

@@ -511,3 +511,24 @@ describe("two people (52.4)", () => {
     },
   );
 });
+
+describe("in a header (52.4)", () => {
+  it("is switched there, one undo step, its caret drawn", () => {
+    const { editor } = mount(TARGET(p({}, text("body"))));
+    editor.storyView?.edit("header");
+    const view = editor.storyView;
+    view?.paste?.({ getData: (type: string) => ({ ...html })[type] ?? "", files: [] } as never);
+    expect(view?.pasteOffer?.mode).toBe("styles");
+    expect(JSON.stringify(editor.getDocument())).toContain("Red ");
+    expect(view?.switchPaste?.("text")).toBe(true);
+    expect(view?.pasteOffer?.mode).toBe("text");
+    const saved = JSON.stringify(editor.getDocument());
+    expect(saved).toContain("Red bold");
+    editor.run(undo);
+    expect(JSON.stringify(editor.getDocument())).not.toContain("Red");
+  });
+});
+const html: Record<string, string> = {
+  "text/html": '<p style="color:#c00000">Red <b>bold</b></p>',
+  "text/plain": "Red bold",
+};

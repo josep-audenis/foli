@@ -1932,6 +1932,7 @@
 /* Word's status bar (FoliStatusBar): page, words, tracking on the left; zoom on the right. */
 /* Word's title bar (FoliTitleBar, 49.7). */
 .foli-title-bar {
+  position: relative;
   display: flex;
   /* No room for the name: the app's buttons go under it. */
   flex-wrap: wrap;
@@ -2005,6 +2006,16 @@
   border-radius: 4px;
   background: var(--foli-toolbar-background);
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+/* A narrow window: across it, wherever the box went. */
+@media (max-width: 40rem) {
+  .foli-search {
+    position: static;
+  }
+  .foli-search-list {
+    inset-inline: 8px;
+    width: auto;
+  }
 }
 .foli-search-option {
   display: flex;

@@ -101,8 +101,10 @@ export function FoliCommandSearch({
   const input = useRef<HTMLInputElement>(null);
   // What applies, as the document changes under it; only while it is open.
   useEditorState((state) => (open ? state : null), { editor });
+  // Asked again when there were none: the box had the focus before the toolbar was there.
+  const [asked, setAsked] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: named again in another language.
-  const commands = useMemo(() => (open ? commandsOf(editor) : []), [open, editor, messages]);
+  const commands = useMemo(() => (open ? commandsOf(editor) : []), [open, editor, messages, asked]);
   const keys = useMemo(
     () => (open ? shortcutsOf(body, t) : new Map<string, string>()),
     [open, body, t],
@@ -176,6 +178,7 @@ export function FoliCommandSearch({
   const key = IS_APPLE ? null : keyText(t, "Alt+Q");
   const option = (index: number) => `${id}-${index}`;
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: closed when the focus leaves it.
     <div
       ref={box}
       className="foli-search"
@@ -202,6 +205,7 @@ export function FoliCommandSearch({
         onFocus={() => setOpen(true)}
         onChange={(event) => {
           setQuery(event.target.value);
+          if (!commands.length) setAsked(asked + 1);
           setActive(0);
           setOpen(true);
         }}

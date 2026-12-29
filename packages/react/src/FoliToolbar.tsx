@@ -943,8 +943,8 @@ const givenKey = (item: Item) =>
 const changeOf = (item: Item, action: Action): string =>
   action.grid ? "Insert table" : action.checked ? item.label : action.label;
 
-/** A built-in menu's entry: it may open a dialog or move the focus. */
-interface Action extends ToolbarAction {
+/** A built-in menu's entry: it may open a dialog or move the focus. @internal */
+export interface Action extends ToolbarAction {
   /** With `dialog`, `command` says whether it applies: the dialog does the rest. */
   dialog?: Exclude<ToolbarDialogName, "link" | "picture">;
   /** It takes the focus where it belongs (into a story, or back to the body). */
@@ -5345,7 +5345,7 @@ export function FoliToolbar({
         console.warn(`FoliToolbar: two items have the key "${twice}"; each needs its own`);
     }
     return { groups, items, selectStates: statesOf(items, body, commentOnly, onlyOwnComments) };
-  }, [stableGroups, comments, comparable, onlyOwnComments, body, commentOnly]);
+  }, [stableGroups, comments, comparable, onlyOwnComments, body, commentOnly, autoFormats]);
   const [menu, setMenu] = useState<string | null>(null);
   const states = useEditorState(selectStates, { editor, isEqual: sameStates });
   // While the list of undo steps is open: drawn again when they change (others' changes come).

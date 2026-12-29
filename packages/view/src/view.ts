@@ -7775,6 +7775,7 @@ export class EditorView {
       event,
       ...range,
       content: this.state.doc.slice(range.from, range.to),
+      doc: this.state.doc,
     };
     // Its button shows: this transaction's listeners ran before.
     this.editor.storyChanged();
@@ -7801,7 +7802,12 @@ export class EditorView {
    */
   private followPaste(state: EditorState, transactions: readonly Transaction[]): void {
     const last = this.lastPaste;
-    if (!last || !transactions.some((tr) => tr.docChanged)) return;
+    if (!last || state.doc === last.doc) return;
+    // A story changed from outside its editor (undo, someone else): not told where, so it is over.
+    if (!transactions.some((tr) => tr.docChanged)) {
+      this.lastPaste = null;
+      return;
+    }
     let { from, to } = last;
     let settled = false;
     for (const tr of transactions) {
@@ -7813,7 +7819,7 @@ export class EditorView {
     const own = transactions.some((tr) => tr.docChanged && tr.addToHistory);
     // Its own images coming change it, and nothing else does.
     const kept = !own && content && (settled || content.eq(last.content));
-    this.lastPaste = kept ? { ...last, from, to, content } : null;
+    this.lastPaste = kept ? { ...last, from, to, content, doc: state.doc } : null;
   }
 
   /**
@@ -7839,7 +7845,12 @@ export class EditorView {
     // Over what it replaced, and nothing others wrote at its edges, which undo's selection may hold.
     const at = (pos: number, side: 1 | -1) =>
       this.state.doc.resolve(undone.reduce((p, tr) => tr.mapping.map(p, side), pos));
-    const [$from, $to] = [at(last.from, -1), at(last.to, 1)];
+    // In a story undo has just put the selection there (`followPaste`: nobody else changed it).
+    const told = undone.some((tr) => tr.docChanged);
+    const { selection } = this.state;
+    const [$from, $to] = told
+      ? [at(last.from, -1), at(last.to, 1)]
+      : [selection.$from, selection.$to];
     if (
       this.state.selection instanceof TextSelection &&
       $from.parent.inlineContent &&
@@ -7851,7 +7862,7 @@ export class EditorView {
     if (this.state.doc !== doc) return true;
     this.run(redo);
     if (step() === last.event) {
-      this.lastPaste = last;
+      this.lastPaste = { ...last, doc: this.state.doc };
       this.editor.storyChanged();
     }
     return false;
@@ -8198,6 +8209,8 @@ interface LastPaste {
   from: number;
   to: number;
   content: Slice;
+  /** The document it was last seen in. */
+  doc: ModelNode;
 }
 
 /**

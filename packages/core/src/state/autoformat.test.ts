@@ -46,6 +46,21 @@ const levelOf = (editor: Editor, index = 0) => {
   };
 };
 
+/** An empty document with an empty footer. */
+const withFooter = () =>
+  createEditor({
+    document: {
+      ...createDocument(),
+      schemaVersion: SCHEMA_VERSION,
+      section: { footers: { default: "f1" } },
+      content: { type: "doc", content: [{ type: "paragraph" }] },
+      stories: {
+        f1: { kind: "footer", content: { type: "doc", content: [{ type: "paragraph" }] } },
+      },
+    },
+    plugins: [autoFormat()],
+  });
+
 describe("autoFormat (38.5)", () => {
   it('starts a numbered list at "1. ", "3) ", "a) ", "iv. ", each undone by the next Ctrl+Z', () => {
     const editor = editorOf();
@@ -181,18 +196,7 @@ describe("autoFormat (38.5)", () => {
   });
 
   it("is its own undo step in a footer too (review)", () => {
-    const editor = createEditor({
-      document: {
-        ...createDocument(),
-        schemaVersion: SCHEMA_VERSION,
-        section: { footers: { default: "f1" } },
-        content: { type: "doc", content: [{ type: "paragraph" }] },
-        stories: {
-          f1: { kind: "footer", content: { type: "doc", content: [{ type: "paragraph" }] } },
-        },
-      },
-      plugins: [autoFormat()],
-    });
+    const editor = withFooter();
     const story = editor.story("f1") as AnyEditor;
     story.select(1);
     for (const char of 'ab"') as(story as Editor, insertText(char), char);
@@ -283,6 +287,20 @@ describe("the last AutoFormat (52.5)", () => {
     expect(after((editor) => type(editor, "\n"))).toBeNull();
     expect(after((editor) => editor.dispatch(editor.state.tr.delete(4, 5)))).toBeNull();
     expect(after((editor) => void (editor.run(undo) && editor.run(undo)))).toBeNull();
+  });
+
+  it("in a footer is taken back there, and is over once undone", () => {
+    const editor = withFooter().story("f1") as Editor;
+    editor.select(1);
+    for (const char of "* ") as(editor, insertText(char), char);
+    expect(autoFormatted(editor.state)?.rule).toBe("lists");
+    editor.run(undo);
+    expect(editor.state.doc.textContent).toBe("* ");
+    expect(autoFormatted(editor.state)).toBeNull();
+    expect(editor.run(undoAutoFormat)).toBe(false);
+    for (const char of '"') as(editor, insertText(char), char);
+    expect(editor.run(undoAutoFormat)).toBe(true);
+    expect(editor.state.doc.textContent).toBe('* "');
   });
 
   it("stops a rule, tells the app, and goes on with it again; a header's editor too", () => {

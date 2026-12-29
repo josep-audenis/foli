@@ -9,7 +9,7 @@ import {
 } from "@folijs/core";
 import { useEffect, useRef, useState } from "react";
 import { useActiveEditor, useEditorState } from "./editor.js";
-import { FoliToolbar, QuickAccessContext, type ToolbarMenu } from "./FoliToolbar.js";
+import { type Action, FoliToolbar, QuickAccessContext, type ToolbarMenu } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
 import type { ToolbarMessage, ToolbarMessages } from "./messages.js";
 import { PASTE_LABELS } from "./PasteDialog.js";
@@ -22,19 +22,9 @@ export interface FoliChangeOptionsProps {
   disabled?: boolean | undefined;
 }
 
-type Auto = NonNullable<ReturnType<typeof autoFormatted>>;
-interface Shown {
-  paste: PasteOffer | null;
-  auto: Auto | null;
-}
-
-const same = (a: Shown, b: Shown) =>
-  a.paste?.pos === b.paste?.pos &&
-  a.paste?.mode === b.paste?.mode &&
-  a.paste?.modes.join() === b.paste?.modes.join() &&
-  a.auto?.rule === b.auto?.rule &&
-  a.auto?.from === b.auto?.from &&
-  a.auto?.to === b.auto?.to;
+/** By value: a new object at every change of the document. */
+const same = <T extends object | null | undefined>(a: T, b: T) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 const STOP_LABELS: Readonly<Record<AutoFormatRule, ToolbarMessage>> = {
   lists: "Stop making lists automatically",
@@ -52,20 +42,23 @@ const STOP_LABELS: Readonly<Record<AutoFormatRule, ToolbarMessage>> = {
  */
 export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChangeOptionsProps) {
   const editor = useActiveEditor(body);
-  const shown = useEditorState<Shown>(
-    (state) => ({ paste: body.storyView?.pasteOffer ?? null, auto: autoFormatted(state) }),
-    { editor, isEqual: same },
-  );
-  const { paste } = shown;
+  // In a story too: its own changes are told there, an offer made or put away at the body's.
+  const offer = () => body.storyView?.pasteOffer ?? null;
+  useEditorState(offer, { editor: body, isEqual: same });
+  useEditorState(offer, { editor, isEqual: same });
+  const paste = offer();
+  const made = useEditorState((state) => autoFormatted(state), { editor, isEqual: same });
   // Escape puts an automatic change's away (the view does a paste's).
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const autoKey = shown.auto && `${shown.auto.rule}/${shown.auto.from}`;
-  const auto = !paste && autoKey !== dismissed ? shown.auto : null;
+  const autoKey = made && `${made.rule}/${made.from}`;
+  const auto = !paste && autoKey !== dismissed ? made : null;
   useEffect(() => {
     if (autoKey === null) setDismissed(null);
   }, [autoKey]);
   const pos = disabled ? null : (paste?.pos ?? auto?.to ?? null);
   const box = useRef<HTMLDivElement>(null);
+  /** The document's element, whose pages it is on. */
+  const pages = useRef<Element | null>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     if (pos === null) {
@@ -76,12 +69,13 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
     let frame = 0;
     const place = () => {
       frame = 0;
-      const rect = editor.storyView?.caretRect?.(pos);
+      const rect = body.storyView?.caretRect?.(pos);
       const width = doc.defaultView?.innerWidth ?? Number.POSITIVE_INFINITY;
       // Not over what covers the pages there (the ribbon, once it is scrolled under it).
       const hit = rect && doc.elementFromPoint?.(rect.left, (rect.top + rect.bottom) / 2);
-      const seen =
-        hit === undefined || !!hit?.closest(".foli-content") || !!box.current?.contains(hit);
+      const page = hit?.closest(".foli-page");
+      if (page) pages.current = page.closest("[role=textbox]");
+      const seen = hit === undefined || !!page || !!box.current?.contains(hit);
       setAt((old) => {
         const next =
           rect && seen ? { x: Math.min(rect.right + 4, width - 48), y: rect.bottom + 4 } : null;
@@ -101,7 +95,7 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
       doc.removeEventListener("scroll", later, true);
       doc.defaultView?.removeEventListener("resize", later);
     };
-  }, [editor, pos]);
+  }, [body, editor, pos]);
   useEffect(() => {
     if (!at) return;
     const doc = box.current?.ownerDocument ?? document;
@@ -109,9 +103,8 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "F10" || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey)
         return;
-      const target = event.target as Element | null;
-      const root = box.current?.parentElement;
-      if (!target?.closest?.(".foli-content") || !root?.contains(target)) return;
+      const text = (event.target as Element | null)?.closest?.("[role=textbox]");
+      if (!text || (pages.current && !pages.current.contains(text))) return;
       const button = box.current?.querySelector("button");
       if (!button) return;
       event.preventDefault();
@@ -123,38 +116,41 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
   }, [at]);
   const focus = () => body.storyView?.focus();
   /** The document takes the focus back: the button may go with what it did. */
-  const then =
-    (work: () => unknown, applies = true): Command =>
-    (_state, dispatch) => {
-      if (applies && dispatch) {
+  const pick = (work: () => unknown) => ({
+    movesFocus: true,
+    command: ((_state, dispatch) => {
+      if (dispatch) {
         work();
         focus();
       }
-      return applies;
-    };
+      return true;
+    }) satisfies Command,
+  });
   const view = body.storyView;
+  const looks = (paste: PasteOffer): readonly Action[] => {
+    const usual: Action = {
+      ...pick(() => view?.setPasteMode?.(paste.mode)),
+      key: "default",
+      label: "Use as default",
+    };
+    const other = view?.pasteMode !== undefined && view.pasteMode !== paste.mode;
+    return [
+      ...paste.modes.map((mode) => ({
+        ...pick(() => view?.switchPaste?.(mode)),
+        key: mode,
+        label: PASTE_LABELS[mode],
+        checked: () => view?.pasteOffer?.mode === mode,
+      })),
+      other ? usual : { ...usual, command: () => false },
+    ];
+  };
   const item: ToolbarMenu = paste
     ? {
         key: "pasteOptions",
         label: "Paste options",
         icon: toolbarIcons.paste,
         enabled: () => true,
-        actions: [
-          ...paste.modes.map((mode) => ({
-            key: mode,
-            label: PASTE_LABELS[mode],
-            checked: () => view?.pasteOffer?.mode === mode,
-            command: then(() => view?.switchPaste?.(mode)),
-          })),
-          {
-            key: "default",
-            label: "Use as default",
-            command: then(
-              () => view?.setPasteMode?.(paste.mode),
-              view?.pasteMode !== undefined && view.pasteMode !== paste.mode,
-            ),
-          },
-        ],
+        actions: looks(paste),
       }
     : {
         key: "autoFormatOptions",
@@ -164,14 +160,14 @@ export function FoliChangeOptions({ editor: body, messages, disabled }: FoliChan
         actions: auto
           ? [
               {
+                ...pick(() => editor.run(undoAutoFormat)),
                 key: "undoAutoFormat",
                 label: "Undo automatic formatting",
-                command: then(() => editor.run(undoAutoFormat)),
               },
               {
+                ...pick(() => editor.run(setAutoFormatRule(auto.rule, false))),
                 key: "stop",
                 label: STOP_LABELS[auto.rule],
-                command: then(() => editor.run(setAutoFormatRule(auto.rule, false))),
               },
             ]
           : [],

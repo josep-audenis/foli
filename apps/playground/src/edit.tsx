@@ -23,6 +23,7 @@ import {
   setSectionSetup,
   setViewLayout,
   viewLayout,
+  wordKeymap,
 } from "@folijs/core";
 import { type DocxPackage, exportDocx, type PackageImages, packageImages } from "@folijs/docx";
 import {
@@ -162,6 +163,8 @@ const plugins = [
   ...(commenting ? [commentOnly({ author: "Foli user" })] : []),
   // `?autoformat`: Word's AutoFormat As You Type (38.5), opt-in as in an app.
   ...(new URLSearchParams(location.search).has("autoformat") ? [autoFormat()] : []),
+  // `?keys=word`: Word's keys where a browser has others (`wordKeymap`), opt-in too.
+  ...(new URLSearchParams(location.search).get("keys") === "word" ? [wordKeymap()] : []),
   ...(new URLSearchParams(location.search).get("keys") === "override"
     ? [
         new Plugin({
