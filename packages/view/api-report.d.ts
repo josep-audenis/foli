@@ -1219,8 +1219,10 @@ export declare class EditorView {
     private dismissPaste;
     /**
      * After a change: the paste goes on being offered where it is now, unless the user made another
-     * change (undoing this one included) or somebody changed what was pasted: switching pastes it
-     * again, which would take theirs away. What they write beside it stays there.
+     * change (undoing this one included) or somebody changed what was pasted, a comment, a note or a
+     * style that came with it too: switching pastes it again, which would take theirs away. What they
+     * write beside it stays there; right beside one that replaced something it is over, as undo
+     * cannot tell their text from what comes back.
      */
     private followPaste;
     /**

@@ -1,21 +1,31 @@
 // @vitest-environment jsdom
 import {
+  addComment,
+  type Command,
+  changeStyle,
   collab,
   createEditor,
   type Editor,
   type EditorOptions,
+  editComment,
   type FoliDocument,
+  insertNote,
+  insertTextBox,
   type MarkJSON,
   type NodeJSON,
   named,
   type PasteMode,
   receiveTransaction,
   redo,
+  replyToComment,
+  resolveComment,
   Step,
   type StyleJSON,
   sendableSteps,
   setAlign,
   setFontSize,
+  setTrackChanges,
+  splitBlock,
   undo,
   undoSteps,
   wordKeymap,
@@ -55,6 +65,8 @@ const documentOf = (styles: StyleJSON[], ...content: NodeJSON[]): FoliDocument =
 });
 
 const views: EditorView[] = [];
+// jsdom lays nothing out: where notes and boxes ask, nothing is anywhere.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 afterEach(() => {
   for (const view of views.splice(0)) {
     view.destroy();
@@ -224,22 +236,32 @@ describe("switching a paste (52.4)", () => {
     expect(lines()[0]).toContain("X");
   });
 
-  it("pastes over what it replaced again, not over what others wrote at its edges", () => {
+  it("pastes over what it replaced again; is over once others write right beside that", () => {
     for (const trackChanges of [false, true]) {
-      const { editor, paste, offer, switchTo } = mount(
-        TARGET(p({}, text("a old b"))),
-        {},
-        { trackChanges, author: "Ana" },
-      );
-      editor.select(3, 6);
-      paste(copied(SOURCE, 1, 6));
-      others(editor, offer()?.pos ?? 0, "<right>");
-      others(editor, 3, "<left>");
+      const target = () => {
+        const mounted = mount(TARGET(p({}, text("a old b"))), {}, { trackChanges, author: "Ana" });
+        mounted.editor.select(3, 6);
+        mounted.paste(copied(SOURCE, 1, 6));
+        return mounted;
+      };
+      const struck = trackChanges ? "old" : "";
+      const { editor, switchTo } = target();
+      others(editor, 1, "<far>");
       expect(switchTo("text")).toBe(true);
-      const kept = editor.getDocument().content.content?.[0]?.content;
-      const struck = kept?.filter((n) => n.marks?.some((m) => m.type === "deletion"));
-      expect(struck?.map((n) => n.text)).toEqual(trackChanges ? ["old"] : []);
-      expect(editor.state.doc.textContent.replace("old", "")).toBe("a <left>Title<right> b");
+      expect(editor.state.doc.textContent).toBe(`<far>a ${struck}Title b`);
+      editor.run(undo);
+      expect(editor.state.doc.textContent).toBe("<far>a old b");
+      for (const right of [true, false]) {
+        const { editor, offer, switchTo } = target();
+        others(editor, right ? (offer()?.pos ?? 0) : 3, "<theirs>");
+        const { doc } = editor.state;
+        expect(offer()).toBeNull();
+        expect(switchTo("text")).toBe(false);
+        expect(editor.state.doc).toBe(doc);
+        expect(doc.textContent).toBe(
+          right ? `a ${struck}Title<theirs> b` : `a <theirs>${struck}Title b`,
+        );
+      }
     }
   });
 
@@ -467,6 +489,205 @@ describe("two people (52.4)", () => {
     expect(theirs.story(id)?.state.doc.textContent).toBe("XRed bold");
     expect(theirs.state.doc.textContent).toBe("abTHEIRS");
   });
+
+  /** `document` with `change` made in it, for what a paste brings. */
+  const changed = (document: FoliDocument, from: number, to: number, change: Command) => {
+    const editor = createEditor({ document, author: "Source" });
+    editor.select(from, to);
+    expect(editor.run(change)).toBe(true);
+    return editor.getDocument();
+  };
+
+  it("is over when the other writes in a note or a text box that came with it", () => {
+    for (const insert of [insertNote("footnote"), insertTextBox()]) {
+      const { mine, theirs, settle } = session(TARGET(p({}, text("ab"))));
+      mine.editor.select(2);
+      mine.paste(copied(changed(TARGET(p({}, text("hello"))), 3, 3, insert)));
+      settle();
+      const [id] = Object.keys(theirs.getDocument().stories ?? {});
+      const story = theirs.story(id as string) as Editor;
+      story.select(story.state.doc.content.size - 1);
+      story.commands.insertText("THEIRS");
+      settle();
+      expect(mine.offer()).toBeNull();
+      const before = mine.editor.getDocument();
+      expect(mine.switchTo("source")).toBe(false);
+      expect(mine.editor.getDocument()).toEqual(before);
+      expect(JSON.stringify(before.stories)).toContain("THEIRS");
+      expect(undoSteps(mine.editor.state)).toHaveLength(1);
+    }
+  });
+
+  it("is over when the other changes a comment, or a style, that came with it", () => {
+    const comment = changed(TARGET(p({}, text("hello"))), 1, 4, addComment("note this"));
+    const first = (editor: Editor) => editor.getDocument().comments[0]?.id as number;
+    const styled = documentOf(
+      [
+        { id: "Normal", type: "paragraph", name: "Normal", isDefault: true },
+        { id: "Offer", type: "paragraph", name: "Offer", run: [size(36)] },
+      ],
+      p({ style: "Offer" }, text("Offer")),
+      p({}, text("x")),
+    );
+    const offerStyle = (editor: Editor) =>
+      editor.getDocument().styles.find(({ name }) => name === "Offer")?.id as string;
+    const cases: [FoliDocument, (editor: Editor) => Command][] = [
+      [comment, (editor) => editComment(first(editor), "THEIRS")],
+      [comment, (editor) => resolveComment(first(editor), true)],
+      [comment, (editor) => replyToComment(first(editor), "THEIRS")],
+      [styled, (editor) => changeStyle(offerStyle(editor), { run: [size(50)] })],
+    ];
+    for (const [source, change] of cases) {
+      const { mine, theirs, settle } = session(TARGET(p({}, text("ab"))));
+      mine.editor.select(2);
+      mine.paste(copied(source));
+      settle();
+      expect(mine.offer()).not.toBeNull();
+      expect(theirs.run(change(theirs))).toBe(true);
+      settle();
+      expect(mine.offer()).toBeNull();
+      expect(mine.switchTo("source")).toBe(false);
+      settle();
+    }
+  });
+
+  it("is over after a change of one's own that leaves the text as it is", () => {
+    const { mine } = session(TARGET(p({}, text("ab"))));
+    mine.editor.select(2);
+    mine.paste(copied(changed(TARGET(p({}, text("hello"))), 1, 4, addComment("note this"))));
+    const [comment] = mine.editor.getDocument().comments;
+    expect(mine.editor.run(resolveComment(comment?.id as number, true))).toBe(true);
+    expect(mine.offer()).toBeNull();
+  });
+
+  it("goes on for one that replaced text while the other writes elsewhere, sent or not", () => {
+    const { mine, theirs, settle } = session(TARGET(p({}, text("a old b")), p({}, text("cd"))));
+    mine.editor.select(3, 6);
+    mine.paste(copied(SOURCE, 1, 6));
+    for (const mode of ["text", "source"] as const) {
+      theirs.select(1);
+      theirs.commands.insertText("1");
+      theirs.select(theirs.state.doc.content.size - 1);
+      theirs.commands.insertText("2");
+      settle();
+      expect(mine.switchTo(mode)).toBe(true);
+    }
+    settle();
+    expect(theirs.state.doc.textContent).toBe("11a Title bcd22");
+    mine.editor.run(undo);
+    settle();
+    expect(theirs.state.doc.textContent).toBe("11a old bcd22");
+  });
+
+  /** Digits are the other's, a to n were there, P to S are pasted. */
+  const cell = (value: string): NodeJSON => ({
+    type: "tableCell",
+    content: [p({}, ...(value ? [text(value)] : []))],
+  });
+  const row = (...cells: string[]): NodeJSON => ({
+    type: "table",
+    attrs: { grid: cells.map(() => 2000) },
+    content: [{ type: "tableRow", content: cells.map(cell) }],
+  });
+  const MIXED: FoliDocument = {
+    ...TARGET(
+      p({}, text("abcd")),
+      p({}),
+      row("ef", ""),
+      p({ controls: ["1"] }, text("gh")),
+      p({ justification: "center" }, text("ij")),
+      p({}, text("klmn")),
+    ),
+    controls: { "1": { kind: "richText" } },
+  };
+  const PASTES: Record<string, string>[] = [
+    copied(documentOf(heading([size(40)]), p({}, text("PQRS")))),
+    copied(
+      documentOf(
+        heading([size(40)], { justification: "center" }),
+        p({ style: "Heading1" }, text("PQ")),
+        p({}, text("R"), text("S", { type: "bold" })),
+      ),
+    ),
+    copied(documentOf([], p({}, text("PQ")), row("R", "S"), p({}))),
+    {
+      "text/html": "<h1>PQ</h1><ul><li>R</li></ul><p style='color:red'>S</p>",
+      "text/plain": "PQRS",
+    },
+  ];
+
+  it.each([
+    ["the body", false, false],
+    ["the body, tracked", true, false],
+    ["a text box", false, true],
+    ["a text box, tracked", true, true],
+  ])(
+    "at random in %s: never the other's text away, nor replaced text back",
+    (_where, tracked, box) => {
+      const SEEDS = 60;
+      const modes = ["source", "styles", "merge", "text"] as const;
+      let switched = 0;
+      for (let seed = 1; seed <= SEEDS; seed++) {
+        let state = seed * 7919 + 1;
+        const next = (n: number) => {
+          state = (state * 48271) % 2147483647;
+          return state % Math.max(1, n);
+        };
+        const { mine, theirs, settle } = session(MIXED);
+        let id = "";
+        if (box) {
+          mine.editor.select(2);
+          mine.editor.run(insertTextBox());
+          settle();
+          id = Object.keys(mine.editor.getDocument().stories ?? {})[0] as string;
+          expect(mine.editor.storyView?.editTextBox?.(id)).toBe(true);
+          mine.editor.story(id)?.commands.insertText("abcdefgh");
+        }
+        if (tracked) mine.editor.run(setTrackChanges(true));
+        settle();
+        const at = (editor: Editor) => (box ? (editor.story(id) as Editor) : editor);
+        const counted = () => {
+          const all = at(mine.editor).state.doc.textContent;
+          return [/\d/g, /[a-n]/g, /[P-S]/g].map((of) => (all.match(of) ?? []).sort().join(""));
+        };
+        const did: unknown[] = [seed];
+        for (let round = 0; round < 2; round++) {
+          const editor = at(mine.editor);
+          const { size } = editor.state.doc.content;
+          const from = next(size);
+          editor.select(from, next(3) ? next(size) : from);
+          const mode = modes[next(4)] as PasteMode;
+          did.push(["paste", editor.state.selection.toJSON(), mode]);
+          mine.paste(PASTES[next(PASTES.length)] as Record<string, string>, mode);
+          for (let i = 0; i < 3 && mine.offer(); i++) {
+            const other = at(theirs);
+            // Often right where it was pasted.
+            const near = next(2) ? (mine.offer()?.pos ?? 0) - next(6) : next(99);
+            other.select(Math.max(0, Math.min(near, other.state.doc.content.size)));
+            did.push(["theirs", other.state.selection.toJSON()]);
+            if (next(6)) other.commands.insertText(String(1 + next(9)));
+            else other.run(splitBlock);
+            if (next(3)) settle();
+            if (!mine.offer()) break;
+            const before = counted();
+            const steps = undoSteps(mine.editor.state).length;
+            const to = modes[next(4)] as PasteMode;
+            did.push(["switch", to]);
+            if (mine.switchTo(to)) switched++;
+            expect(counted(), JSON.stringify(did)).toEqual(before);
+            expect(undoSteps(mine.editor.state), JSON.stringify(did)).toHaveLength(steps);
+            settle();
+          }
+        }
+        for (const view of views.splice(0)) {
+          view.destroy();
+          view.host.remove();
+        }
+      }
+      expect(switched).toBeGreaterThan(SEEDS / 3);
+    },
+    60_000,
+  );
 
   /** Another document: a picture, and a style of its own on a paragraph and on words. */
   const PICTURED: FoliDocument = {

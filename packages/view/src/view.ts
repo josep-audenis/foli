@@ -7758,7 +7758,8 @@ export class EditorView {
     const stop = this.editor.subscribe((_state, transactions) => {
       seen.push(...transactions);
     });
-    const { selection } = this.state;
+    const { selection, doc } = this.state;
+    const had = partsOf(this.state);
     let pasted: ReturnType<EditorView["pasteAs"]>;
     try {
       pasted = this.pasteAs({ getData: (type) => kept[type] ?? "" }, autolink, mode, images);
@@ -7775,6 +7776,8 @@ export class EditorView {
       event,
       ...range,
       content: this.state.doc.slice(range.from, range.to),
+      replaced: doc.slice(selection.from, selection.to),
+      brought: new Map([...partsOf(this.state)].filter(([name]) => !had.has(name))),
       doc: this.state.doc,
     };
     // Its button shows: this transaction's listeners ran before.
@@ -7797,12 +7800,19 @@ export class EditorView {
 
   /**
    * After a change: the paste goes on being offered where it is now, unless the user made another
-   * change (undoing this one included) or somebody changed what was pasted: switching pastes it
-   * again, which would take theirs away. What they write beside it stays there.
+   * change (undoing this one included) or somebody changed what was pasted, a comment, a note or a
+   * style that came with it too: switching pastes it again, which would take theirs away. What they
+   * write beside it stays there; right beside one that replaced something it is over, as undo
+   * cannot tell their text from what comes back.
    */
   private followPaste(state: EditorState, transactions: readonly Transaction[]): void {
     const last = this.lastPaste;
-    if (!last || state.doc === last.doc) return;
+    if (!last) return;
+    if (undoSteps(state)[0]?.id !== last.event || !hasStill(state, last.brought)) {
+      this.lastPaste = null;
+      return;
+    }
+    if (state.doc === last.doc) return;
     // A story changed from outside its editor (undo, someone else): not told where, so it is over.
     // The same again, when others' changes elsewhere came before it, is no change.
     if (!transactions.some((tr) => tr.docChanged)) {
@@ -7811,15 +7821,19 @@ export class EditorView {
     }
     let { from, to } = last;
     let settled = false;
+    let beside = false;
     for (const tr of transactions) {
+      const edges = [tr.mapping.map(from, -1), tr.mapping.map(to, 1)];
       from = tr.mapping.map(from, 1);
       to = tr.mapping.map(to, -1);
+      beside ||= edges[0] !== from || edges[1] !== to;
       settled ||= tr.getMeta(PASTED_IMAGES) === true;
     }
     const content = from < to ? state.doc.slice(from, to) : null;
     const own = transactions.some((tr) => tr.docChanged && tr.addToHistory);
     // Its own images coming change it, and nothing else does.
-    const kept = !own && content && (settled || content.eq(last.content));
+    const kept =
+      !own && content && (settled || (content.eq(last.content) && !(beside && last.replaced.size)));
     this.lastPaste = kept ? { ...last, from, to, content, doc: state.doc } : null;
   }
 
@@ -7836,12 +7850,14 @@ export class EditorView {
     const stop = this.editor.subscribe((_state, transactions) => {
       undone.push(...transactions);
     });
+    const before = this.state.doc;
     let over: boolean;
     try {
-      over = step() === last.event && this.run(undo) && step() !== last.event;
+      over = step() === last.event && this.run(undo) && this.state.doc !== before;
     } finally {
       stop();
     }
+    // Undo gave the step up: what it brought is somebody else's by now.
     if (!over) return false;
     // Over what it replaced, and nothing others wrote at its edges, which undo's selection may hold.
     const at = (pos: number, side: 1 | -1) =>
@@ -7858,8 +7874,10 @@ export class EditorView {
       $to.parent.inlineContent
     )
       this.dispatch(this.state.tr.setSelection(TextSelection.between($from, $to)));
-    const { doc } = this.state;
-    this.pasteKept(last.kept, mode, false, last.images);
+    const { doc, selection: here } = this.state;
+    // Only over what it replaced: never over somebody's text, nor beside what came back.
+    if (doc.slice(here.from, here.to).eq(last.replaced))
+      this.pasteKept(last.kept, mode, false, last.images);
     if (this.state.doc !== doc) return true;
     this.run(redo);
     if (step() === last.event) {
@@ -8210,8 +8228,35 @@ interface LastPaste {
   from: number;
   to: number;
   content: Slice;
+  /** What was selected, which it took the place of. */
+  replaced: Slice;
+  /** The comments, stories, styles and lists it brought (`partsOf`). */
+  brought: ReadonlyMap<string, unknown>;
   /** The document it was last seen in. */
   doc: ModelNode;
+}
+
+/** The comments, stories, styles and lists of a document, by name. */
+function partsOf(state: EditorState): Map<string, unknown> {
+  const parts = new Map<string, unknown>();
+  const context = wordContext(state);
+  if (!context) return parts;
+  const { comments, styles, numbering } = context.envelope;
+  for (const [kind, list] of Object.entries({ comments, styles, ...numbering }))
+    for (const part of list) parts.set(`${kind}/${part.id}`, part);
+  for (const [id, story] of context.stories) parts.set(`stories/${id}`, story);
+  return parts;
+}
+
+/** Whether `state` has `parts` as they were. */
+function hasStill(state: EditorState, parts: ReadonlyMap<string, unknown>): boolean {
+  if (!parts.size) return true;
+  const now = partsOf(state);
+  // By value: others' changes sent before make the same ones again.
+  return [...parts].every(
+    ([name, part]) =>
+      now.get(name) === part || JSON.stringify(now.get(name)) === JSON.stringify(part),
+  );
 }
 
 /**
