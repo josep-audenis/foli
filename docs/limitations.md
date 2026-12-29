@@ -279,6 +279,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - A row splits across pages between its lines; a row in a vertical merge, or (in the editor and its
   print; `renderDocument` and `exportPdf` break it, as Word does) holding a nested table, moves whole
   to the next page.
+- Typing in a very long table is slow: the view draws all its rows again at each key (500 rows of four
+  cells: about half a second in the development build, [benchmarks.md](benchmarks.md#table-layout-539)).
 - **Table Layout's commands** (Phase 53, [ADR-0029](decisions/ADR-0029-tables-rearranged.md)): Sort,
   Convert Text to Table and Table to Text, Split Table, Split Cells, Insert and Delete Cells, Draw Table
   and Eraser are off while tracking changes; their dialogs say why. (Word records some of these and

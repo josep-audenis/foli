@@ -116,7 +116,7 @@ export type { Ok, Refusal, Result } from "./result.js";
 export { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 export { type Checkpoint, openSession, type ReadOptions, type ReadResult, type Session, type SessionOptions, } from "./session.js";
 export type { StyleChange, StyleItem } from "./styles.js";
-export type { CellBorders, CellPlace, CellText, InsertTableOptions, ShadeOptions, TableFormat, } from "./tables.js";
+export type { CellBorders, CellPlace, CellText, InsertTableOptions, ShadeOptions, SortBy, SortTableOptions, TableFormat, } from "./tables.js";
 export type { Control, ControlPropertiesChange, Unfilled, UpdateFieldsOptions, } from "./templates.js";
 export { AGENT_TOOLS, type AgentTool, agentTools, INSTRUCTIONS, READ_LIMIT, type ScriptMethod, type ToolAnswer, type ToolDefinition, type ToolHost, toolsFor, } from "./tools.js";
 
@@ -700,7 +700,7 @@ import { type ParagraphFormat } from "./paragraphs.js";
 import { type Block } from "./read.js";
 import { type Result } from "./result.js";
 import { type StyleChange, type StyleItem } from "./styles.js";
-import { type CellBorders, type CellPlace, type CellText, type InsertTableOptions, type ShadeOptions, type TableFormat } from "./tables.js";
+import { type CellBorders, type CellPlace, type CellText, type InsertTableOptions, type ShadeOptions, type SortBy, type SortTableOptions, type TableFormat } from "./tables.js";
 import { type Control, type ControlPropertiesChange, type Unfilled, type UpdateFieldsOptions } from "./templates.js";
 export interface SessionOptions {
     /** Whose tracked changes and comments the session's edits are. */
@@ -933,8 +933,31 @@ export interface Session {
     deleteColumns(handle: string, column: number, count?: number): Result<Changed>;
     /** Merges the cells from the first of `cells` to the last (the two), untracked. */
     mergeCells(handle: string, cells: readonly CellPlace[]): Result<Changed>;
-    /** Splits a merged cell back into its grid's cells, untracked. */
-    splitCell(handle: string, row: number, column: number): Result<Changed>;
+    /** Splits a merged cell back into its grid's cells, or any cell `into` so many; untracked. */
+    splitCell(handle: string, row: number, column: number, into?: {
+        rows: number;
+        columns: number;
+    }): Result<Changed>;
+    /**
+     * Puts a formula in a cell in place of its text, as Word's Formula: `=SUM(ABOVE)`, `=B2*C2`;
+     * `format` is the result's number format (`#,##0.00`). A tracked change.
+     */
+    setFormula(handle: string, row: number, column: number, formula: string, format?: string): Result<Changed>;
+    /**
+     * Sorts a table's rows by one to three columns; with `to`, the paragraphs from `handle` to it,
+     * by their parts between tabs. In the order of the text's language; untracked.
+     */
+    sortTable(handle: string, by: readonly SortBy[], options?: SortTableOptions): Result<Changed>;
+    /** Makes the paragraphs `first` to `last` a table, parted at `separator` (guessed); untracked. */
+    textToTable(first: string, last: string, separator?: string): Result<Changed>;
+    /** Makes a table text, `separator` (a tab) between its cells; untracked. */
+    tableToText(handle: string, separator?: string): Result<Changed>;
+    /** Makes the rows from `row` on a table of their own, untracked. */
+    splitTable(handle: string, row: number): Result<Changed>;
+    /** Inserts an empty cell at a place, the others of its row (or column) shifted on; untracked. */
+    insertCell(handle: string, row: number, column: number, shift?: "row" | "column"): Result<Changed>;
+    /** Deletes the cell at a place, the others of its row (or column) shifted back; untracked. */
+    deleteCell(handle: string, row: number, column: number, shift?: "row" | "column"): Result<Changed>;
     /** Sets a grid column's width in points (the table widens or narrows), untracked. */
     setColumnWidth(handle: string, column: number, width: number): Result<Changed>;
     /**
@@ -1063,7 +1086,7 @@ export interface StyleChange {
  * tracks it; what Word cannot track (columns, merging, widths) only untracked, where the session
  * allows it (`untrackedEdit`, ADR-0024).
  */
-import { type CellBorderPreset, type TableStyleOptions } from "@folijs/core";
+import { type CellBorderPreset, type SortType, type TableStyleOptions } from "@folijs/core";
 export interface InsertTableOptions {
     /** Next to the block: after it (default) or before it. */
     where?: "after" | "before";
@@ -1125,6 +1148,19 @@ export interface TableFormat extends Partial<TableStyleOptions> {
 export interface CellPlace {
     row: number;
     column: number;
+}
+/** What to sort by: a column (or a paragraph's part between tabs) from 1. */
+export interface SortBy {
+    column: number;
+    /** As its texts look when left out. */
+    type?: SortType;
+    descending?: boolean;
+}
+export interface SortTableOptions {
+    /** The first row (or paragraph) stays: as it looks when left out. */
+    header?: boolean;
+    /** Of paragraphs, not a table: the last one's handle. */
+    to?: string;
 }
 export {};
 

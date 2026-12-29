@@ -80,7 +80,7 @@ interface Shown {
   divided: boolean;
 }
 
-/** A number and how it is to be written. */
+/** A number and how it is to be written. @internal */
 export interface FormulaValue {
   value: number;
   shown: Shown;
@@ -111,6 +111,7 @@ export type FormulaProblem =
   | "circular"
   | "size";
 
+/** @internal */
 export class FormulaError extends Error {
   constructor(readonly problem: FormulaProblem) {
     super(problem);
@@ -213,13 +214,13 @@ function tokenize(text: string, style: NumberStyle, cell: boolean): Token[] {
   return out;
 }
 
-/** A place in a table: columns and rows from 1; a column or a row alone is 0 in the other. */
+/** A place in a table: columns and rows from 1; a column or a row alone is 0 in the other. @internal */
 export interface CellReference {
   column: number;
   row: number;
 }
 
-/** What a formula reads outside itself. Values are null for a cell without a number. */
+/** What a formula reads outside itself. Values are null for a cell without a number. @internal */
 export interface FormulaScope {
   style: NumberStyle;
   cells(from: CellReference, to: CellReference): readonly (FormulaValue | null)[];
@@ -532,7 +533,7 @@ function place(token: Token | undefined): CellReference | null {
   return COLUMN.test(token.text) ? { column: columnNumber(token.text), row: 0 } : null;
 }
 
-/** What `expression` (without its `=`) comes to in `scope`; throws `FormulaError`. */
+/** What `expression` (without its `=`) comes to in `scope`; throws `FormulaError`. @internal */
 export function evaluateFormula(expression: string, scope: FormulaScope): FormulaValue {
   const tokens = tokenize(expression, scope.style, false);
   const result = new Parser(tokens, scope).all();
@@ -543,6 +544,7 @@ export function evaluateFormula(expression: string, scope: FormulaScope): Formul
 /**
  * The number Word reads in a cell's text: its numbers added (`9 8` is 17), sums and products in it
  * worked out, `(3)` as -3, `5%` as 0.05, words passed over; null when there is none.
+ * @internal
  */
 export function cellValue(text: string, style: NumberStyle): FormulaValue | null {
   if (!/\d/.test(text)) return null;
@@ -556,7 +558,7 @@ export function cellValue(text: string, style: NumberStyle): FormulaValue | null
   }
 }
 
-/** Whether a cell holds a number and nothing else, which `ABOVE` and the like go on over. */
+/** Whether a cell holds a number and nothing else, which `ABOVE` and the like go on over. @internal */
 export function isNumberAlone(text: string, style: NumberStyle): boolean {
   const bare = text.trim().replace(style.currency, "").trim();
   const number = readNumber(bare.replace(/^[-$£¥]\s*/, ""), style);
@@ -578,7 +580,7 @@ function digitsOf(value: number, decimals: number): [string, string] {
   return [whole, fraction];
 }
 
-/** A result as Word writes it without a picture: as its operands were. */
+/** A result as Word writes it without a picture: as its operands were. @internal */
 export function formatFormulaValue({ value, shown }: FormulaValue, style: NumberStyle): string {
   const decimals = shown.currency ? 2 : Math.max(shown.decimals, shown.divided ? 2 : 0);
   const [whole, fraction] = digitsOf(value, decimals);
@@ -598,7 +600,7 @@ export function formatFormulaValue({ value, shown }: FormulaValue, style: Number
   return shown.brackets || shown.currency ? `(${sign})` : `-${sign}`;
 }
 
-/** A `\#` picture in a language's separators, as `formatNumericPicture` takes one. */
+/** A `\#` picture in a language's separators, as `formatNumericPicture` takes one. @internal */
 export function plainPicture(picture: string, { decimal, group }: NumberStyle): string {
   const grouped =
     group === "\u00a0" ? picture.replace(/(?<=[#0x])[ \u00a0\u202f](?=[#0x])/g, "\0") : picture;
@@ -607,7 +609,7 @@ export function plainPicture(picture: string, { decimal, group }: NumberStyle): 
     .join("");
 }
 
-/** What `formatNumericPicture` made of it, in the language's separators. */
+/** What `formatNumericPicture` made of it, in the language's separators. @internal */
 export const inStyle = (text: string, { decimal, group }: NumberStyle): string =>
   [...text].map((c) => (c === "." ? decimal : c === "," ? group : c)).join("");
 
@@ -622,7 +624,7 @@ interface ReadCell {
   covered: boolean;
 }
 
-/** The rows of `table` (at `start`), each cell with its place in the grid. */
+/** The rows of `table` (at `start`), each cell with its place in the grid. @internal */
 export function readTable(table: Node, start: number): ReadCell[][] {
   const rows: ReadCell[][] = [];
   let rowPos = start + 1;
@@ -645,6 +647,7 @@ export function readTable(table: Node, start: number): ReadCell[][] {
 /**
  * What a formula in the cell at `cellPos` reads of its table. `textAt` gives a cell's text as it
  * shows; `count` is told of each cell read, and stops a formula that reads too many.
+ * @internal
  */
 export function tableScope(
   rows: readonly (readonly ReadCell[])[],

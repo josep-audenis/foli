@@ -32,15 +32,17 @@ import { trackState } from "./track.js";
 import { splitAttrs, withEnvelope, wordContext } from "./word.js";
 import { ensureStyle } from "./wordformat.js";
 
-/** Word's limits: 63 columns; rows are bounded here to keep a table insert reasonable. */
+/** Word's limits: 63 columns; rows are bounded here to keep a table insert reasonable. @internal */
 export const MAX_COLUMNS = 63;
+/** @internal */
 export const MAX_ROWS = 1000;
 
+/** @internal */
 export const tracking = (state: EditorState) => trackState(state)?.on === true;
-/** Word's largest measure in twips (22 inches). */
+/** Word's largest measure in twips (22 inches). @internal */
 export const MAX_TWIPS = 31_680;
 
-/** `attempt`, as its own undo step (never joined with the typing or command before it). */
+/** `attempt`, as its own undo step (never joined with the typing or command before it). @internal */
 export const apply = (
   state: EditorState,
   dispatch: ((tr: Transaction) => void) | undefined,
@@ -54,6 +56,7 @@ export const apply = (
 /**
  * An empty paragraph like a cell's last one (a cell always ends with a paragraph): its
  * properties, not what only that paragraph has (its identity, revisions, section).
+ * @internal
  */
 export function emptyLike(cell: Node, paragraph: NodeType): Node {
   const last = cell.lastChild;
@@ -62,7 +65,7 @@ export function emptyLike(cell: Node, paragraph: NodeType): Node {
   return paragraph.create({ ...last.attrs, ...own, attributes: null });
 }
 
-/** The table around the selection and the rectangle of grid rows and columns it covers. */
+/** The table around the selection and the rectangle of grid rows and columns it covers. @internal */
 export interface Around {
   table: Node;
   /** The position before the table. */
@@ -74,6 +77,7 @@ export interface Around {
   right: number;
 }
 
+/** @internal */
 export function around(state: EditorState): Around | null {
   const { selection } = state;
   let cells: number[];
@@ -131,7 +135,7 @@ export function aroundCell(doc: Node, pos: number): Around | null {
   };
 }
 
-/** A row's cells with the grid column each starts at. */
+/** A row's cells with the grid column each starts at. @internal */
 export function placed(row: Node): { cell: Node; column: number; span: number }[] {
   const out: { cell: Node; column: number; span: number }[] = [];
   let column = (row.attrs.gridBefore as number | null) ?? 0;
@@ -143,14 +147,14 @@ export function placed(row: Node): { cell: Node; column: number; span: number }[
   return out;
 }
 
-/** The position before row `index` of the table at `pos`. */
+/** The position before row `index` of the table at `pos`. @internal */
 export function rowPos(table: Node, pos: number, index: number): number {
   let at = pos + 1;
   for (let i = 0; i < index; i++) at += table.child(i).nodeSize;
   return at;
 }
 
-/** The caret at the start of the first paragraph of the cell at `cellPos`. */
+/** The caret at the start of the first paragraph of the cell at `cellPos`. @internal */
 export const caretIn = (tr: Transaction, cellPos: number) =>
   tr.setSelection(Selection.near(tr.doc.resolve(cellPos + 1), 1));
 
@@ -355,7 +359,7 @@ export const deleteTable: Command = (state, dispatch) => {
   });
 };
 
-/** The table at `pos` rebuilt with each row passed through `row` (null: the row goes). */
+/** The table at `pos` rebuilt with each row passed through `row` (null: the row goes). @internal */
 export function rebuild(
   table: Node,
   attrs: Node["attrs"],
@@ -373,6 +377,7 @@ export function rebuild(
 /**
  * A cell's `width` set in twips to the grid columns it spans, whatever it was (a percent or auto
  * width would keep Word from showing a column set by a command: 36.4's review).
+ * @internal
  */
 export function twipsWidthFor(
   attrs: Node["attrs"],
@@ -392,7 +397,7 @@ function widthFor(attrs: Node["attrs"], grid: readonly number[], column: number,
   return { ...attrs, width: { value: Math.min(Math.max(value, 0), MAX_TWIPS), type: "dxa" } };
 }
 
-/** Replaces the table at `pos` with `next` and puts the caret in its cell at `row`, `column`. */
+/** Replaces the table at `pos` with `next` and puts the caret in its cell at `row`, `column`. @internal */
 export function replaceTable(
   tr: Transaction,
   pos: number,
@@ -537,7 +542,7 @@ export const deleteColumns: Command = (state, dispatch) => {
 
 // ---- Cells and properties (10.7b) --------------------------------------------------------------
 
-/** A cell holding only one empty paragraph. */
+/** A cell holding only one empty paragraph. @internal */
 export const blank = (cell: Node) =>
   cell.childCount === 1 && !!cell.firstChild?.isTextblock && !cell.firstChild.content.size;
 
@@ -767,7 +772,7 @@ export interface TableStyleOptions {
   bandedColumns: boolean;
 }
 
-/** What Word 16's Insert Table writes (`w:tblLook w:val="04A0"`). */
+/** What Word 16's Insert Table writes (`w:tblLook w:val="04A0"`). @internal */
 export const WORD_LOOK = {
   firstRow: true,
   lastRow: false,
@@ -852,7 +857,7 @@ export function setCellShading(fill: string | null): Command {
   };
 }
 
-/** The narrowest a column gets by dragging its border, in twips (0.1 inch). */
+/** The narrowest a column gets by dragging its border, in twips (0.1 inch). @internal */
 export const MIN_COLUMN = 144;
 
 /**

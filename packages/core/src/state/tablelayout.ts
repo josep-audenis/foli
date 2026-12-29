@@ -26,7 +26,6 @@ import {
   mergedTable,
   placed,
   replaceTable,
-  rowPos,
   setCellBorder,
   tracking,
   WORD_LOOK,

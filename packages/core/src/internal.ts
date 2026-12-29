@@ -9,7 +9,7 @@ export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 // Word's equations (35.5): their characters, as find and the agent read them.
 export { equationText } from "./state/find.js";
 // A language's separators and currency (53.5), as formulas are read and written.
-export { numberStyle } from "./state/formula.js";
+export { type NumberStyle, numberStyle } from "./state/formula.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
 export {
   CommentStep,
@@ -53,7 +53,7 @@ export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
 // A cell around a position (36.5: the Border Painter finds the cell it paints); a table's cells on
 // its grid (53.7: the cell a "+" is beside).
-export { cellDepth, gridOf } from "./state/tables.js";
+export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { untracked, withTrackState } from "./state/track.js";

@@ -134,7 +134,7 @@ export class StepMap implements Mappable {
   }
 }
 
-/** Content a step moved whole: `size` positions from `from` (before the step) to `to` (after it). */
+/** Content a step moved whole: `size` positions from `from` (before the step) to `to` (after it). @internal */
 export interface Move {
   readonly from: number;
   readonly to: number;

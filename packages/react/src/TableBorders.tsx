@@ -213,13 +213,13 @@ export function BorderPainterButton({
 type PenMode = "draw" | "erase";
 const modes = new WeakMap<Editor, PenMode>();
 
-/** What the pointer does on the pages now: Draw Table, the Eraser, or neither. */
+/** What the pointer does on the pages now: Draw Table, the Eraser, or neither. @internal */
 export const tablePenMode = (editor: Editor): PenMode | null => modes.get(editor) ?? null;
-/** Whether `editor` is one on pages (not a header's or a note's), and nothing is tracked. */
+/** Whether `editor` is one on pages (not a header's or a note's), and nothing is tracked. @internal */
 export const canDrawTable = (editor: Editor): boolean =>
   !!editor.storyView?.drawTable && trackState(editor.state)?.on !== true;
 
-/** Turns `mode` on until Escape, or off. */
+/** Turns `mode` on until Escape, or off. @internal */
 export function toggleTablePen(editor: Editor, mode: PenMode): void {
   const view = editor.storyView;
   if (modes.get(editor) === mode) {

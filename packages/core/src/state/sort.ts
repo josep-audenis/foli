@@ -78,7 +78,7 @@ interface Target {
   headers: number;
 }
 
-/** The text `block` shows: no field codes, nothing deleted by a tracked change. */
+/** The text `block` shows: no field codes, nothing deleted by a tracked change. @internal */
 export function shownText(block: Node): string {
   let text = "";
   /** For each field around: whether it is still its code. */
@@ -388,6 +388,7 @@ function wordsOf(language: string): DateWords {
  * Reads the dates `language` writes (`5/3/2026`, `5 mar 2026`, `2026-03-05`), with a time or
  * without, as milliseconds; one without a year is this year's, a time alone today's. Null for
  * what is not one: a number alone, a day no month has.
+ * @internal
  */
 export function dateReader(language: string, now = new Date()): (text: string) => number | null {
   const { order, months, other } = wordsOf(language);

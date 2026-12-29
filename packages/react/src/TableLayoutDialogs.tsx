@@ -44,7 +44,7 @@ import { Field } from "./WordDialogs.js";
 
 const tr = (message: string) => message as ToolbarMessage;
 
-/** What a dialog here is opened by. */
+/** What a dialog here is opened by. @internal */
 export type TableLayoutDialogName =
   | "sort"
   | "textToTable"

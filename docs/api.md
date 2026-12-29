@@ -1673,7 +1673,8 @@ text, four at the sides), `setParagraphBorders(borders)` and `setParagraphShadin
 paragraphs' own `borders` and `shading` when they share them).
 
 Tables (on the table around the selection: a cell selection's rectangle, or the caret's cell):
-`insertTable(rows, columns)` (Word's Table Grid style, up to 1000 rows and 63 columns),
+`insertTable(rows, columns, size?)` (Word's Table Grid style, up to 1000 rows and 63 columns; `size`:
+its `width` and least `height` in twips, else the text's width),
 `insertHorizontalRule` (Word's horizontal line, an empty paragraph with a bottom border, where
 a table would go),
 `insertRow(dir)`, `deleteRows`, `insertColumn(dir)`, `deleteColumns`, `deleteTable`,
