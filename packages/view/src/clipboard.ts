@@ -7,6 +7,7 @@ import {
   type MarkJSON,
   type Node as ModelNode,
   type ParagraphJSON,
+  type PasteMode,
   type ResourceJSON,
   type SimpleMarkName,
 } from "@folijs/core";
@@ -17,7 +18,7 @@ import {
   type WordEnvelope,
 } from "@folijs/core/internal";
 import { type PastedPicture, pictureOf, pictureSize, rtfPictures } from "./clipboard-pictures.js";
-import { type BlockNode, inlineSheet, readTable } from "./clipboard-table.js";
+import { type BlockNode, inlineSheet, lengthOf, readTable } from "./clipboard-table.js";
 import { PAGE_BREAK_ATTR } from "./render.js";
 import { opaqueParagraphsText, parseOpaque } from "./word/blocks.js";
 import { clipboardBlocks } from "./word/edit.js";
@@ -72,6 +73,8 @@ export interface Found {
    * document's own form (`fitPastedV2`), and the images those pictures name.
    */
   html?: boolean;
+  /** Plain text: nothing to look one way or another. */
+  plain?: boolean;
   pictures?: PastedPicture[];
   /** The definitions (styles, numbering, comments) a copy carries. */
   word?: unknown;
@@ -93,6 +96,8 @@ export interface Pasted {
    * content (whole blocks) replaces an empty block instead.
    */
   open: boolean;
+  /** Read from plain text. */
+  plain?: boolean;
 }
 
 /** @internal */
@@ -201,9 +206,11 @@ export function docFromClipboard(
   parse: (found: Found) => Omit<Pasted, "open">,
   /** The width of the text where it goes, in twips: what tables and pictures fit in. */
   textWidth = 9360,
+  /** How it is to look: `"text"` reads the text alone, `"source"` HTML's fonts and sizes too. */
+  mode: PasteMode = "styles",
 ): Pasted | null {
-  const json = data.getData(FOLI_MIME);
-  const html = data.getData("text/html");
+  const json = mode === "text" ? "" : data.getData(FOLI_MIME);
+  const html = mode === "text" ? "" : data.getData("text/html");
   const text = data.getData("text/plain");
   const candidates: (() => Found | null)[] = [
     () => (json ? foliJSON(json) : null),
@@ -226,7 +233,7 @@ export function docFromClipboard(
       return carried ? foliJSON(carried) : null;
     },
     () => {
-      const read = html ? readHTML(html, { width: textWidth }) : null;
+      const read = html ? readHTML(html, { width: textWidth, look: mode === "source" }) : null;
       if (!read) return null;
       // Word's HTML names its pictures as files; the RTF beside it has them, in the same order.
       const files = read.pictures.filter((picture) => picture.file);
@@ -235,13 +242,13 @@ export function docFromClipboard(
         for (const [i, picture] of files.entries()) if (held[i]) picture.src = held[i];
       return { ...read, html: true };
     },
-    () => (text ? { content: textToDoc(text, marks), open: true } : null),
+    () => (text ? { content: textToDoc(text, marks), open: true, plain: true } : null),
   ];
   for (const candidate of candidates) {
     try {
       const found = candidate();
       if (!found) continue;
-      return { ...parse(found), open: found.open };
+      return { ...parse(found), open: found.open, ...(found.plain ? { plain: true } : {}) };
     } catch {
       // Invalid or unreadable in this format: try the next one.
     }
@@ -433,9 +440,15 @@ export function parseColor(value: string): string | null {
  * from `a[href]` when the href is safe (`isSafeHref`; links inside the source page, `#…`, are
  * dropped); text color and highlight from inline elements only (a page's colored containers
  * are layout, not formatting) and a table's cells, black text and white highlight being the
- * defaults. In a `shaded` cell white text is read on its color.
+ * defaults. In a `shaded` cell white text is read on its color. With `look`, the font and size
+ * too (as the document's own marks), and a paragraph's color.
  */
-function marksOf(element: Element, inherited: Marks, shaded = false): Map<string, MarkJSON> {
+function marksOf(
+  element: Element,
+  inherited: Marks,
+  shaded = false,
+  look = false,
+): Map<string, MarkJSON> {
   const marks = new Map(inherited);
   const tag = element.localName;
   const tagMark = TAG_MARKS.get(tag);
@@ -458,7 +471,20 @@ function marksOf(element: Element, inherited: Marks, shaded = false): Map<string
   if (decoration.includes("underline")) marks.set("underline", { type: "underline" });
   if (decoration.includes("line-through")) marks.set("strike", { type: "strike" });
   // `text-decoration: none` on a child does not remove a parent's line in CSS: keep it.
-  const cell = shaded && (tag === "td" || tag === "th" || tag === "tr");
+  if (look) {
+    const font = fontOf(style.fontFamily || (tag === "font" ? element.getAttribute("face") : ""));
+    if (font) marks.set("font", { type: "font", attrs: { ascii: font, hAnsi: font, cs: font } });
+    const size = /^[\d.]+(?:pt|px)$/i.test(style.fontSize)
+      ? Math.round((lengthOf(style.fontSize)?.value ?? 0) / 10)
+      : tag === "font"
+        ? FONT_SIZES[Number(element.getAttribute("size"))]
+        : 0;
+    if (size && size > 1 && size <= 3276)
+      marks.set("fontSize", { type: "fontSize", attrs: { value: size, complexScript: size } });
+  }
+  const cell =
+    (shaded && (tag === "td" || tag === "th" || tag === "tr")) ||
+    (look && /^(?:p|li|h[1-6])$/.test(tag));
   if (!BLOCK_TAGS.has(tag) || cell) {
     const color = parseColor(
       style.color || (tag === "font" ? (element.getAttribute("color") ?? "") : ""),
@@ -473,6 +499,20 @@ function marksOf(element: Element, inherited: Marks, shaded = false): Map<string
     }
   }
   return marks;
+}
+
+/** `<font size>`'s 1 to 7, in half-points. */
+const FONT_SIZES = [0, 15, 20, 24, 27, 36, 48, 72];
+/** The first font a CSS `font-family` names, but not a generic one (`serif`, `system-ui`…). */
+function fontOf(family: string | null): string | null {
+  const name =
+    (family ?? "")
+      .split(",")[0]
+      ?.trim()
+      .replace(/^["']|["']$/g, "") ?? "";
+  const generic =
+    /^(?:serif|sans-serif|monospace|cursive|fantasy|inherit|initial|unset|-.*|ui-.*|system-ui)$/i;
+  return name && name.length <= 60 && !generic.test(name) ? writable(name) : null;
 }
 
 /** A block's own alignment (`text-align`, or the old `align` attribute), or undefined. */
@@ -590,10 +630,10 @@ const MAX_NESTING = 8;
  */
 function readHTML(
   html: string,
-  rich?: { width: number },
+  rich?: { width: number; look: boolean },
 ): { content: DocJSON; open: boolean; pictures: PastedPicture[] } | null {
   const parsed = new DOMParser().parseFromString(html, "text/html");
-  if (rich) inlineSheet(parsed);
+  if (rich) inlineSheet(parsed, rich.look);
   const pictures: PastedPicture[] = [];
   let nesting = 0;
   const doc: BlockNode = { type: "doc", content: [] };
@@ -821,7 +861,8 @@ function readHTML(
   const readCell = (cell: Element, row: Element, shaded: boolean, context: Context) => {
     const read: BlockNode = { type: "tableCell", content: [] };
     const outer = stack.splice(0, stack.length, { node: read, kind: "doc" });
-    const marks = marksOf(cell, marksOf(row, context.marks, shaded), shaded);
+    const outside = marksOf(row, context.marks, shaded, rich?.look);
+    const marks = marksOf(cell, outside, shaded, rich?.look);
     const bold = /^(normal|[1-5]00)$/.test((cell as HTMLElement).style?.fontWeight ?? "");
     const header = cell.localName === "th";
     if (header && !bold) marks.set("bold", { type: "bold" });
@@ -872,7 +913,7 @@ function readHTML(
     }
     const whiteSpace = (element as HTMLElement).style?.whiteSpace ?? "";
     const child: Context = {
-      marks: marksOf(element, context.marks, context.shaded),
+      marks: marksOf(element, context.marks, context.shaded, rich?.look),
       pre: context.pre || tag === "pre" || whiteSpace.startsWith("pre"),
       align: BLOCK_TAGS.has(tag) ? (alignOf(element) ?? context.align) : context.align,
       shaded: context.shaded,

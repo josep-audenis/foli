@@ -63,7 +63,10 @@ import {
   type ObjectAnchor,
   type ObjectPlacement,
   type OpenStory,
+  PASTE_MODES,
   type PageBordersJSON,
+  type PasteMode,
+  type PasteOffer,
   pageVariant,
   parseFieldInstruction,
   pasteCells,
@@ -104,6 +107,7 @@ import {
   typedText,
   type UpdateFieldsOptions,
   undo,
+  undoSteps,
   updateFields,
   type ViewLayout,
   type WatermarkJSON,
@@ -122,6 +126,7 @@ import {
   imageDataSize,
   isCommentOnly,
   keepTablesApart,
+  making,
   referencesIn,
   resolvedCommentIds,
   StoryStep,
@@ -352,6 +357,12 @@ export interface EditorViewOptions {
         url: string,
       ) => Promise<string | { src: string; alt?: string; decorative?: boolean } | null>)
     | null;
+  /**
+   * How a paste looks when it is not said (Word's default paste, 52.4): as where it was copied
+   * (`"source"`), its styles as this document has them (`"styles"`, the default), as the text
+   * around it (`"merge"`) or its text alone (`"text"`). After any, `StoryView.switchPaste` changes it.
+   */
+  pasteMode?: PasteMode;
   /**
    * `false`: the content in one flow, without pages, headers or print rules (a story being edited
    * on its page, ADR-0007). Set when the view is made. Default true.
@@ -892,6 +903,10 @@ export class EditorView {
   private upload: EditorViewOptions["upload"];
   /** What pasted HTML's web images are shown from (`EditorViewOptions.webImage`). */
   private webImage: EditorViewOptions["webImage"];
+  /** How a paste looks when nothing says (`EditorViewOptions.pasteMode`). */
+  private pasteMode: PasteMode = "styles";
+  /** The last paste, while it can be switched (`pasteOffer`). */
+  private lastPaste: LastPaste | null = null;
   /** The selected picture's span (with its resize handle). */
   private selectedPicture: HTMLElement | null = null;
   /** Whether a level\'s numbers show as selected (`showSelectedNumbers`). */
@@ -1145,6 +1160,7 @@ export class EditorView {
     host.ownerDocument.fonts?.addEventListener("loadingdone", this.onFontsLoaded);
     this.unsubscribe = editor.subscribe((state, transactions) => {
       this.mapHint(state, transactions);
+      this.followPaste(state, transactions);
       this.update(state);
       // Gone to a change: with room around it, as find shows a match.
       if (transactions.some((tr) => tr.getMeta(revealSelection)))
@@ -1320,9 +1336,11 @@ export class EditorView {
     }
     if (options.upload !== undefined) this.upload = options.upload ?? undefined;
     if (options.webImage !== undefined) this.webImage = options.webImage ?? undefined;
+    if (options.pasteMode !== undefined) this.pasteMode = options.pasteMode;
     this.mount?.view.setOptions({
       ...(options.upload !== undefined ? { upload: options.upload } : {}),
       ...(options.webImage !== undefined ? { webImage: options.webImage } : {}),
+      ...(options.pasteMode !== undefined ? { pasteMode: options.pasteMode } : {}),
       ...(options.resource !== undefined ? { resource: options.resource } : {}),
     });
     // null clears the resolver (stored as none): the same as none is no change.
@@ -2382,6 +2400,12 @@ export class EditorView {
     rulerGeometry: () => view.rulerGeometry(),
     print: () => view.print(),
     paste: (data, plain) => (view.mount?.view ?? view).pasteData(data, plain),
+    get pasteOffer() {
+      return (view.mount?.view ?? view).pasteOffer();
+    },
+    switchPaste: (mode) => (view.mount?.view ?? view).switchPaste(mode),
+    dismissPaste: () => (view.mount?.view ?? view).dismissPaste(),
+    caretRect: (pos) => (view.mount?.view ?? view).caretRect(pos),
   }))(this);
 
   /** Read Mode's flow, the width of a screen of its columns and its direction (1, or -1 RTL). */
@@ -3565,6 +3589,7 @@ export class EditorView {
         paged: false,
         upload: this.upload ?? null,
         webImage: this.webImage ?? null,
+        pasteMode: this.pasteMode,
         resource: this.resource ?? null,
         ...(noteMark ? { noteMark } : {}),
       });
@@ -5032,7 +5057,11 @@ export class EditorView {
     return this.state.plugins.some((plugin) => {
       if (plugin.key === viewKeys) return this.viewKey(name);
       const command = plugin.spec.keymap?.[name];
-      return command ? this.run(command) : false;
+      if (!command) return false;
+      // Repeat does it again (52.3); what is typed is typed again.
+      return this.typing === null
+        ? making({ repeat: command }, () => this.run(command))
+        : this.run(command);
     });
   }
 
@@ -7653,19 +7682,135 @@ export class EditorView {
     this.pasteData(event.clipboardData, plain);
   };
 
-  /** A paste event's data where the selection is (`StoryView.paste`); `plain`: its text only. */
-  private pasteData(data: DataTransfer, plain = false): void {
+  /**
+   * A paste event's data where the selection is (`StoryView.paste`); `how`: its text only, or how
+   * it looks (52.4). What it holds is kept while it can be switched.
+   */
+  private pasteData(data: DataTransfer, how: boolean | PasteMode = false): void {
     if (this.composing || !this.editable) return;
+    const mode = how === true ? "text" : how || this.pasteMode;
+    const plain = mode === "text";
     // An image alone (a screenshot, an image copied from a page): a picture.
     const files = plain ? [] : this.imageFiles(data);
     if (files.length && !data.getData(FOLI_MIME) && !data.getData("text/plain").trim()) {
       void this.insertFiles(files);
       return;
     }
-    this.paste(
-      plain ? { getData: (type) => (type === "text/plain" ? data.getData(type) : "") } : data,
-      !plain,
-    );
+    const kept: Record<string, string> = {};
+    for (const type of [FOLI_MIME, "text/html", "text/plain"]) kept[type] = data.getData(type);
+    // The pictures Word's HTML names as files.
+    if (/file:/i.test(kept["text/html"] ?? "")) kept["text/rtf"] = data.getData("text/rtf");
+    this.pasteKept(kept, mode, !plain, new Map());
+  }
+
+  /** Pastes `kept` as `mode`, and offers its other looks when it has any. */
+  private pasteKept(
+    kept: Readonly<Record<string, string>>,
+    mode: PasteMode,
+    autolink: boolean,
+    images: PastedImages,
+  ): void {
+    const seen: Transaction[] = [];
+    const stop = this.editor.subscribe((_state, transactions) => {
+      seen.push(...transactions);
+    });
+    const { selection } = this.state;
+    let pasted: ReturnType<EditorView["pasteAs"]>;
+    try {
+      pasted = this.pasteAs({ getData: (type) => kept[type] ?? "" }, autolink, mode, images);
+    } finally {
+      stop();
+    }
+    const range = pasted && pasted !== "whole" ? changedRange(seen, selection) : null;
+    const event = undoSteps(this.state)[0]?.id;
+    if (!range || event === undefined || !(kept[FOLI_MIME] || kept["text/html"])) return;
+    this.lastPaste = {
+      kept,
+      images,
+      mode,
+      event,
+      ...range,
+      content: this.state.doc.slice(range.from, range.to),
+    };
+    // Its button shows: this transaction's listeners ran before.
+    this.editor.storyChanged();
+  }
+
+  /** The last paste while it can be switched (`StoryView.pasteOffer`). */
+  private pasteOffer(): PasteOffer | null {
+    const last = this.lastPaste;
+    if (!last || !this.editable || this.mount) return null;
+    const modes = PASTE_MODES.filter((mode) => mode !== "text" || last.kept["text/plain"]);
+    return { mode: last.mode, modes, pos: last.to };
+  }
+
+  private dismissPaste(): void {
+    if (!this.lastPaste) return;
+    this.lastPaste = null;
+    this.editor.storyChanged();
+  }
+
+  /**
+   * After a change: the paste goes on being offered where it is now, unless the user made another
+   * change (undoing this one included) or somebody changed what was pasted: switching pastes it
+   * again, which would take theirs away. What they write beside it stays there.
+   */
+  private followPaste(state: EditorState, transactions: readonly Transaction[]): void {
+    const last = this.lastPaste;
+    if (!last || !transactions.some((tr) => tr.docChanged)) return;
+    let { from, to } = last;
+    let settled = false;
+    for (const tr of transactions) {
+      from = tr.mapping.map(from, 1);
+      to = tr.mapping.map(to, -1);
+      settled ||= tr.getMeta(PASTED_IMAGES) === true;
+    }
+    const content = from < to ? state.doc.slice(from, to) : null;
+    const own = transactions.some((tr) => tr.docChanged && tr.addToHistory);
+    // Its own images coming change it, and nothing else does.
+    const kept = !own && content && (settled || content.eq(last.content));
+    this.lastPaste = kept ? { ...last, from, to, content } : null;
+  }
+
+  /**
+   * Gives the last paste another look (`StoryView.switchPaste`): undone, and pasted again where it
+   * was, its images not asked for again; the way it was when it cannot be.
+   */
+  private switchPaste(mode: PasteMode): boolean {
+    const last = this.lastPaste;
+    if (this.composing || !last || !this.pasteOffer()?.modes.includes(mode)) return false;
+    if (mode === last.mode) return true;
+    const step = () => undoSteps(this.state)[0]?.id;
+    const undone: Transaction[] = [];
+    const stop = this.editor.subscribe((_state, transactions) => {
+      undone.push(...transactions);
+    });
+    let over: boolean;
+    try {
+      over = step() === last.event && this.run(undo) && step() !== last.event;
+    } finally {
+      stop();
+    }
+    if (!over) return false;
+    // Over what it replaced, and nothing others wrote at its edges, which undo's selection may hold.
+    const at = (pos: number, side: 1 | -1) =>
+      this.state.doc.resolve(undone.reduce((p, tr) => tr.mapping.map(p, side), pos));
+    const [$from, $to] = [at(last.from, -1), at(last.to, 1)];
+    if (
+      this.state.selection instanceof TextSelection &&
+      $from.parent.inlineContent &&
+      $to.parent.inlineContent
+    )
+      this.dispatch(this.state.tr.setSelection(TextSelection.between($from, $to)));
+    const { doc } = this.state;
+    this.pasteKept(last.kept, mode, false, last.images);
+    if (this.state.doc !== doc) return true;
+    this.run(redo);
+    if (step() === last.event) {
+      this.lastPaste = last;
+      this.editor.storyChanged();
+    }
+    return false;
   }
 
   /**
@@ -7678,10 +7823,29 @@ export class EditorView {
    * otherwise the URL is inserted as linked text. Returns whether anything was inserted.
    */
   paste(data: Pick<DataTransfer, "getData">, autolink = true): boolean {
+    return this.pasteAs(data, autolink, this.pasteMode, new Map()) !== false;
+  }
+
+  /** `paste`, looking as `mode` says; `"whole"` when it can look one way only. */
+  private pasteAs(
+    data: Pick<DataTransfer, "getData">,
+    autolink: boolean,
+    mode: PasteMode,
+    images: PastedImages,
+  ): boolean | "whole" {
+    return making({ name: "Paste" }, () => this.pasteLooking(data, autolink, mode, images));
+  }
+
+  private pasteLooking(
+    data: Pick<DataTransfer, "getData">,
+    autolink: boolean,
+    mode: PasteMode,
+    images: PastedImages,
+  ): boolean | "whole" {
     const { state } = this;
     // A text control takes the text alone.
     const plainText = data.getData("text/plain");
-    if (plainText && this.run(insertControlText(plainText))) return true;
+    if (plainText && this.run(insertControlText(plainText))) return "whole";
     const text = autolink && !data.getData(FOLI_MIME) ? data.getData("text/plain") : "";
     const href = text ? autolinkHref(text) : null;
     if (href) {
@@ -7695,7 +7859,7 @@ export class EditorView {
       const dispatch = (tr: Transaction) => {
         applied = this.dispatch(tr.setMeta(closeHistory, true));
       };
-      if (command(state, dispatch)) return applied;
+      if (command(state, dispatch)) return applied && "whole";
     }
     const marks = typedMarks(state.storedMarks ?? marksAt(state.selection.$from)).map((m) =>
       m.toJSON(),
@@ -7708,16 +7872,18 @@ export class EditorView {
       data,
       marks,
       (found) => {
-        if (!found.html) return fitPaste(state, found.content, found.word);
+        const joins = found.open || !this.pastesWhole();
+        const look = { mode, marks, joins };
+        if (!found.html) return fitPaste(state, found.content, found.word, look);
         const { resources, waiting } = this.pastedImages(found.pictures ?? [], width);
-        const fitted = fitPastedV2(state, found.content as NodeJSON, {
-          resources,
-          apart: new Set(waiting.map((picture) => picture.key)),
-        });
-        if (waiting.length) settle = () => this.settleImages(waiting, fitted.resourceKeys, width);
+        const apart = new Set(waiting.map((picture) => picture.key));
+        const fitted = fitPastedV2(state, found.content as NodeJSON, { resources, apart }, look);
+        if (waiting.length)
+          settle = () => this.settleImages(waiting, fitted.resourceKeys, width, images);
         return fitted;
       },
       width,
+      mode,
     );
     // One empty paragraph: nothing to paste (a lone opaque block is something).
     const only = pasted?.doc.childCount === 1 ? pasted.doc.firstChild : null;
@@ -7779,9 +7945,21 @@ export class EditorView {
       const applied = this.dispatch(tr.setMeta(closeHistory, true));
       // Assigned in a callback, which TypeScript does not follow.
       if (applied) (settle as (() => void) | null)?.();
-      return applied;
+      return applied && pasted.plain && mode !== "text" ? "whole" : applied;
     }
     return false;
+  }
+
+  /** Whether whole blocks replace the paragraph at the selection: an empty one, in no table. */
+  private pastesWhole(): boolean {
+    const tr = this.state.tr;
+    try {
+      if (!tr.selection.empty) deleteSelectionKeepingTables(tr, true);
+    } catch {
+      return false;
+    }
+    const { $from } = tr.selection;
+    return $from.depth === 1 && $from.parent.isTextblock && !$from.parent.content.size;
   }
 
   /**
@@ -7838,6 +8016,8 @@ export class EditorView {
     waiting: readonly PastedPicture[],
     keys: ReadonlyMap<string, string> | undefined,
     width: number,
+    /** Asked for once each, however many pictures show it and ways it is pasted in. */
+    images: PastedImages,
   ): void {
     const doc = this.host.ownerDocument;
     let ready: { key: string; to: ResourceJSON; attrs: Attrs }[] = [];
@@ -7885,10 +8065,10 @@ export class EditorView {
       if (left) warnTooLarge(left);
       if (!tr.docChanged) return;
       withEnvelope(tr, { ...envelope, resources });
-      this.editor.dispatch(tr.setMeta("addToHistory", false).setMeta(untracked, true));
+      this.editor.dispatch(
+        tr.setMeta("addToHistory", false).setMeta(untracked, true).setMeta(PASTED_IMAGES, true),
+      );
     };
-    // Asked for once each, however many pictures show it.
-    const images = new Map<string, ReturnType<EditorView["pastedImage"]>>();
     for (const picture of waiting) {
       const key = keys?.get(picture.key);
       const src = picture.src as string;
@@ -7916,7 +8096,7 @@ export class EditorView {
   }
 
   /** A pasted picture's image: uploaded, answered by the app, or as the HTML holds it. */
-  private async pastedImage(address: string, doc: Document) {
+  private async pastedImage(address: string, doc: Document): Promise<PastedImage | null> {
     let src = address;
     let answer: { src: string; alt?: string; decorative?: boolean } | string | null = src;
     if (!src.startsWith("data:")) answer = (await this.webImage?.(src)) ?? null;
@@ -7951,6 +8131,46 @@ export class EditorView {
   private onSelectionChange = (): void => {
     if (!this.composing && !this.mount && this.hasFocus()) this.syncSelection();
   };
+}
+
+/** The images of a paste, by address, as `pastedImage` gives them. */
+type PastedImages = Map<string, Promise<PastedImage | null>>;
+interface PastedImage {
+  resource: ResourceJSON;
+  natural: { width: number; height: number };
+  alt: string | undefined;
+  decorative: boolean;
+}
+/** On the transaction that gives a paste its images. */
+const PASTED_IMAGES = "pastedImages";
+
+/** A paste that can be switched: what the clipboard held, its undo step and what it put where. */
+interface LastPaste {
+  kept: Readonly<Record<string, string>>;
+  images: PastedImages;
+  mode: PasteMode;
+  event: number;
+  from: number;
+  to: number;
+  content: Slice;
+}
+
+/**
+ * What `transactions` made of the `selection` before them, with all they put in the document (and,
+ * tracked, what they struck), as one range of it as they left it; null for nothing.
+ */
+function changedRange(
+  transactions: readonly Transaction[],
+  selection: Selection,
+): { from: number; to: number } | null {
+  let { from, to } = selection;
+  for (const map of transactions.flatMap((tr) => tr.mapping.maps)) {
+    [from, to] = [map.map(from, -1), map.map(to, 1)];
+    map.forEach((_start, _end, start, end) => {
+      if (end > start) [from, to] = [Math.min(from, start), Math.max(to, end)];
+    });
+  }
+  return from < to ? { from, to } : null;
 }
 
 const warnTooLarge = (count: number) =>

@@ -26,6 +26,7 @@ export {
   making,
   noteKindOf,
   onBody,
+  type PasteLook,
   referencesIn,
   StoryEditStep,
   StoryStep,

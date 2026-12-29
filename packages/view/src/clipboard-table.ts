@@ -65,10 +65,11 @@ const widthOf = (element: Element) =>
 /**
  * Writes the rules spreadsheets give their cells by class (`<style>`: `.xl65 {…}`, `td {…}`) in
  * the elements' own styles, before what those say. Only such selectors: a page's own sheet is not
- * read. Past `MAX_INLINED` the elements left keep only their own.
+ * read. Past `MAX_INLINED` the elements left keep only their own. With `look`, also the font, size
+ * and color of the rules for one element or one class (Word's `p.MsoNormal, li.MsoNormal {…}`).
  * @internal
  */
-export function inlineSheet(parsed: Document): void {
+export function inlineSheet(parsed: Document, look = false): void {
   const rules = new Map<string, string>();
   for (const sheet of parsed.querySelectorAll("style")) {
     // Split, not matched: a sheet of any length is read once.
@@ -78,14 +79,30 @@ export function inlineSheet(parsed: Document): void {
         rule.slice(Math.max(0, at - 40), Math.max(0, at)),
       )?.[1];
       if (selector) rules.set(selector, `${rules.get(selector) ?? ""}${rule.slice(at + 1)};`);
+      if (!look || at < 0) continue;
+      const own = rule
+        .slice(at + 1)
+        .split(";")
+        .filter((line) => /^\s*(?:font-family|font-size|color)\s*:/i.test(line));
+      if (!own.length) continue;
+      const list = rule.slice(0, at).split(/\{|\*\/|-->|<!--/);
+      for (const name of (list[list.length - 1] as string).split(","))
+        if (/^(?:p|li|div|span|h[1-6])?(?:\.[\w-]{1,60})?$/i.test(name.trim()) && name.trim())
+          rules.set(name.trim(), `${rules.get(name.trim()) ?? ""}${own.join(";")};`);
     }
   }
   if (!rules.size) return;
   let left = MAX_INLINED;
-  for (const element of parsed.body.querySelectorAll("[class], td, tr")) {
-    const given = [element.localName, ...[...element.classList].map((name) => `.${name}`)].flatMap(
-      (name) => rules.get(name) ?? [],
-    );
+  const styled = look
+    ? "[class], td, tr, p, li, div, span, h1, h2, h3, h4, h5, h6"
+    : "[class], td, tr";
+  for (const element of parsed.body.querySelectorAll(styled)) {
+    const names = [...element.classList].map((name) => `.${name}`);
+    const given = [
+      element.localName,
+      ...names,
+      ...(look ? names.map((name) => element.localName + name) : []),
+    ].flatMap((name) => rules.get(name) ?? []);
     if (!given.length) continue;
     left -= given.reduce((sum, rule) => sum + rule.length, 0);
     if (left < 0) return;

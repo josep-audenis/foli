@@ -265,7 +265,7 @@ describe("the last AutoFormat (52.5)", () => {
     expect(after((editor) => editor.select(1))).toBeNull();
     expect(after((editor) => type(editor, "\n"))).toBeNull();
     expect(after((editor) => editor.dispatch(editor.state.tr.delete(4, 5)))).toBeNull();
-    expect(after((editor) => (editor.run(undo), editor.run(undo)))).toBeNull();
+    expect(after((editor) => void (editor.run(undo) && editor.run(undo)))).toBeNull();
   });
 
   it("stops a rule, tells the app, and goes on with it again; a header's editor too", () => {

@@ -128,6 +128,7 @@ export {
   type FoundMatches,
   type NavigationRequest,
   type OpenStory,
+  type PasteOffer,
   type RulerGeometry,
   type StoryView,
   sectionSettings,
@@ -323,6 +324,7 @@ export {
   outlineItems,
   outlineLevelAt,
 } from "./outline.js";
+export { PASTE_MODES, type PasteMode } from "./pastelook.js";
 export {
   insertPicture,
   type NewPicture,
@@ -525,6 +527,7 @@ export {
   fitPaste,
   fitPastedV2,
   onBody,
+  type PasteLook,
   type WordDefinitions,
 } from "./wordclip.js";
 export {

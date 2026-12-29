@@ -51,6 +51,7 @@ import { Resolver } from "../v3/resolve.js";
 import { controlsIn, copiedControl, freshControlId } from "./controls.js";
 import { freshId, idsOf, isShared, listNumber, resourceNumber } from "./ids.js";
 import { noteIds, noteKindOf } from "./notes.js";
+import { keepLook, type PasteMode, takeLook, withoutLook } from "./pastelook.js";
 import type { Command, EditorState } from "./state.js";
 import { freshTextBoxId } from "./textboxes.js";
 import {
@@ -71,6 +72,9 @@ export interface WordDefinitions {
   document?: string;
   styles: StyleJSON[];
   numbering: { abstracts: AbstractNumberingJSON[]; instances: NumberingInstanceJSON[] };
+  /** What the styles stand on (52.4): with them, a paste can look as the source did. */
+  defaults?: WordEnvelope["defaults"];
+  theme?: WordEnvelope["theme"];
   comments: CommentJSON[];
   /** The notes and text boxes the content refers to, by story id. */
   notes?: Record<string, StoryJSON>;
@@ -109,6 +113,14 @@ export interface FittedPaste {
   resourceKeys?: ReadonlyMap<string, string>;
 }
 
+/** How it is to look (`PasteMode`; `"styles"` by default), and what typing there would get. */
+export interface PasteLook {
+  mode?: PasteMode | undefined;
+  marks?: readonly MarkJSON[] | undefined;
+  /** Whether its first paragraph's text joins the paragraph at the selection, which stays as it is. */
+  joins?: boolean | undefined;
+}
+
 type Json = Record<string, unknown>;
 
 function visit(nodes: readonly NodeJSON[], f: (node: NodeJSON) => void): void {
@@ -134,7 +146,7 @@ export function copiedDefinitions(
   /** Copied from a story (`storyBody`): its charts and SmartArt go nowhere else. */
   story = false,
 ): WordDefinitions {
-  const { styles, numbering, comments, stories, resources } = context.envelope;
+  const { styles, numbering, comments, stories, resources, defaults, theme } = context.envelope;
   const noteStories = new Set<string>();
   const resourceKeys = new Set<string>();
   const styleIds = new Set<string>();
@@ -188,6 +200,9 @@ export function copiedDefinitions(
     const ids = new Set(instances().map((n) => n.abstract));
     return numbering.abstracts.filter((a) => ids.has(a.id));
   };
+  // The one of the paragraphs that name none.
+  const plain = styles.filter((s) => s.type === "paragraph" && s.isDefault).at(-1);
+  if (plain) styleIds.add(plain.id);
   // Until nothing new: styles name styles and numbering; numbering levels name styles.
   for (let size = -1; size !== styleIds.size + numberingIds.size; ) {
     size = styleIds.size + numberingIds.size;
@@ -218,6 +233,8 @@ export function copiedDefinitions(
     ...(story ? { story: true } : {}),
     styles: styles.filter((s) => styleIds.has(s.id)),
     numbering: { abstracts: abstracts(), instances: instances() },
+    defaults,
+    ...(theme ? { theme } : {}),
     comments: copied,
     ...(Object.keys(notes).length ? { notes } : {}),
     ...(Object.keys(used).length ? { resources: used } : {}),
@@ -240,6 +257,7 @@ export function fitPastedV2(
     /** The ones that get a key of their own though the document has the same image. */
     apart?: ReadonlySet<string>;
   } = {},
+  look: PasteLook = {},
 ): FittedPaste {
   const given = "toJSON" in content ? (content as Node).toJSON() : content;
   const migrated = migrateToV5(
@@ -274,7 +292,11 @@ export function fitPastedV2(
     },
     comments: [],
   };
-  const fitted = fit(state, definitions, migrated.content, false, false, images.apart);
+  const merge = look.mode === "merge";
+  const looking = merge ? withoutLook(migrated.content) : migrated.content;
+  const fitted = fit(state, definitions, looking, { apart: images.apart, look });
+  // What it took is of where it goes, not of the HTML.
+  if (merge) return fitted;
   // Bold, italic, underline and strike the paragraph's style already gives (HTML writes a
   // heading's bold on its text) are not the text's own, so a style change still applies.
   const resolver = new Resolver(fitted.envelope);
@@ -319,7 +341,12 @@ function safeLinks(json: NodeJSON): NodeJSON {
  * text, older copies). Returns the content to insert and the envelope with what it added (the
  * same object when nothing was added). Throws FoliDocumentError on invalid input.
  */
-export function fitPaste(state: EditorState, content: unknown, definitions?: unknown): FittedPaste {
+export function fitPaste(
+  state: EditorState,
+  content: unknown,
+  definitions?: unknown,
+  look: PasteLook = {},
+): FittedPaste {
   const context = wordContext(state) as WordContext;
   const target = context.envelope;
   // Taken as this document's own, but it cannot be told to be: no unsafe link comes in.
@@ -328,16 +355,18 @@ export function fitPaste(state: EditorState, content: unknown, definitions?: unk
       state,
       target,
       safeLinks(parseContent(content, { fragment: true, schema: state.schema }).toJSON()),
-      true,
+      { same: true, look, ...(look.mode === "source" ? { resolver: new Resolver(target) } : {}) },
     );
-  const { document, styles, numbering, comments, notes, resources, story } =
+  const { document, styles, numbering, comments, notes, resources, story, defaults, theme } =
     definitions as Partial<WordDefinitions>;
   // Validated as a document's envelope: types, ranges, no style based on itself; the content
   // as content to paste (a table may end it).
   const checked = parseDocument({
     schemaVersion: SCHEMA_VERSION,
     section: target.section,
-    defaults: {},
+    // A copy of an earlier release says none: taken to be this document's.
+    defaults: defaults ?? target.defaults,
+    ...(defaults ? (theme ? { theme } : {}) : target.theme ? { theme: target.theme } : {}),
     styles,
     numbering,
     comments,
@@ -345,7 +374,8 @@ export function fitPaste(state: EditorState, content: unknown, definitions?: unk
     ...(resources ? { resources } : {}),
     content: { type: "doc", content: [{ type: "paragraph" }] },
   });
-  const json = parseContent(content, { fragment: true, schema: state.schema }).toJSON();
+  const given = parseContent(content, { fragment: true, schema: state.schema }).toJSON();
+  const json = look.mode === "merge" ? withoutLook(given) : given;
   const source: WordDefinitions = {
     styles: checked.styles,
     numbering: checked.numbering,
@@ -353,7 +383,13 @@ export function fitPaste(state: EditorState, content: unknown, definitions?: unk
     ...(checked.stories ? { notes: checked.stories } : {}),
     ...(checked.resources ? { resources: checked.resources } : {}),
   };
-  return fit(state, source, json, document === context.id, story === true);
+  const own = document === context.id;
+  return fit(state, source, json, {
+    same: own,
+    fromStory: story === true,
+    look,
+    ...(look.mode === "source" ? { resolver: new Resolver(checked) } : {}),
+  });
 }
 
 /**
@@ -403,11 +439,22 @@ function fit(
   state: EditorState,
   source: WordDefinitions,
   json: NodeJSON,
-  same: boolean,
-  /** Copied from a story: its charts and SmartArt name that story's parts. */
-  fromStory = false,
-  /** Resources given a key of their own, whatever the document has. */
-  apart: ReadonlySet<string> = new Set(),
+  {
+    same = false,
+    fromStory = false,
+    apart = new Set(),
+    look = {},
+    resolver,
+  }: {
+    same?: boolean;
+    /** Copied from a story: its charts and SmartArt name that story's parts. */
+    fromStory?: boolean;
+    /** Resources given a key of their own, whatever the document has. */
+    apart?: ReadonlySet<string> | undefined;
+    look?: PasteLook;
+    /** How it looked where it was copied, to look so here (`"source"`). */
+    resolver?: Resolver;
+  } = {},
 ): FittedPaste {
   const target = (wordContext(state) as WordContext).envelope;
   let styles = target.styles;
@@ -651,6 +698,8 @@ function fit(
   for (const comment of source.comments) unpairedMarkers(comment.content, unpaired);
   for (const note of Object.values(source.notes ?? {})) unpairedMarkers([note.content], unpaired);
 
+  /** What each node of `mapped` was in the copy, for its look. */
+  const origin = new Map<NodeJSON, NodeJSON>();
   const mapNode = (node: NodeJSON): NodeJSON | null => {
     if (unpaired.has(node)) return null;
     const attrs = node.attrs as Json | undefined;
@@ -735,12 +784,14 @@ function fit(
     const children = node.content
       ?.map(mapNode)
       .filter((child): child is NodeJSON => child !== null);
-    return {
+    const mapped = {
       ...node,
       ...(next ? { attrs: next } : {}),
       ...(marks ? { marks } : {}),
       ...(node.content ? { content: children } : {}),
     } as NodeJSON;
+    if (resolver) origin.set(mapped, node);
+    return mapped;
   };
 
   // Pasted into a block control, the new paragraphs are in it as the one at the caret is (not
@@ -749,7 +800,18 @@ function fit(
   const around = (
     $from.parent.isTextblock && $from.parent === $to.parent ? $from.parent.attrs.controls : null
   ) as string[] | null | undefined;
-  const mapped = mapNode(json) as NodeJSON;
+  let mapped = mapNode(json) as NodeJSON;
+  if (resolver)
+    keepLook(
+      mapped,
+      origin,
+      resolver,
+      new Resolver({ ...target, styles, numbering: { abstracts, instances } }),
+      look.joins ? ($from.parent.attrs as Json) : null,
+    );
+  if (look.mode === "merge" || look.mode === "text")
+    // Plain text has the marks already.
+    mapped = takeLook(mapped, $from.parent.attrs, look.mode === "merge" ? (look.marks ?? []) : []);
   const inPlace = around?.length
     ? {
         ...mapped,
