@@ -9,6 +9,7 @@ export {
   uploadImages,
 } from "./images.js";
 export { type DocxImport, type ImportReport, importDocx, importPackage } from "./import/index.js";
+export { packageTheme } from "./import/theme.js";
 export {
   DocxError,
   DocxPackage,

@@ -71,7 +71,7 @@ const DARK = of("accent1", { shade: "BF" });
 const SOFT = of("text1", { tint: "A6" });
 
 const SPECS = {
-  clear: {
+  tidy: {
     text: [11, 8, 1.15],
     headings: {
       font: "major",
@@ -157,7 +157,7 @@ const SPECS = {
 export type StyleSetId = keyof typeof SPECS;
 /** Foli's own style sets, each with its name in English. */
 export const STYLE_SETS: readonly { id: StyleSetId; name: string }[] = [
-  { id: "clear", name: "Clear" },
+  { id: "tidy", name: "Tidy" },
   { id: "report", name: "Report" },
   { id: "banner", name: "Banner" },
   { id: "press", name: "Press" },
@@ -381,11 +381,11 @@ export interface DocumentSpacing {
 
 /** Foli's own paragraph spacings, each with its name in English. */
 export const DOCUMENT_SPACINGS = [
-  { id: "solid", name: "Solid", before: 0, after: 0, lines: 1 },
-  { id: "close", name: "Close", before: 0, after: 4, lines: 1.05 },
+  { id: "flush", name: "Flush", before: 0, after: 0, lines: 1 },
+  { id: "snug", name: "Snug", before: 0, after: 4, lines: 1.05 },
   { id: "even", name: "Even", before: 0, after: 6, lines: 1.15 },
   { id: "airy", name: "Airy", before: 0, after: 9, lines: 1.3 },
-  { id: "wide", name: "Wide", before: 0, after: 12, lines: 1.5 },
+  { id: "roomy", name: "Roomy", before: 0, after: 12, lines: 1.5 },
   { id: "twofold", name: "Twofold", before: 0, after: 8, lines: 2 },
 ] as const satisfies readonly (DocumentSpacing & { id: string; name: string })[];
 
@@ -450,7 +450,7 @@ export function documentLook(state: EditorState): DocumentLook | null {
   const envelope = wordContext(state)?.envelope;
   if (!envelope) return null;
   const { theme, defaults } = envelope;
-  const names = new Set([...looksOf(SPECS.clear, theme).keys()].map((name) => name.toLowerCase()));
+  const names = new Set([...looksOf(SPECS.tidy, theme).keys()].map((name) => name.toLowerCase()));
   const normal = defaultParagraphStyleOf({ envelope });
   const seen = new Set<string>();
   const styles = envelope.styles.flatMap((style): StyleJSON[] => {

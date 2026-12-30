@@ -838,6 +838,45 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
   cellTopRight: cell(7, "9-18", "12-18"),
   cellCenterRight: cell(10.25, "9-18", "12-18"),
   cellBottomRight: cell(13.5, "9-18", "12-18"),
+  // Document Formatting (Phase 55).
+  themes: [
+    ["rect", { x: "3", y: "3", width: "18", height: "18", rx: "1" }],
+    line("m7 12 2.500-6L12 12"),
+    line("M8 10h3"),
+    line("M15 8h3"),
+    line("M7 17h2"),
+    line("M11 17h2"),
+    line("M15 17h2"),
+  ],
+  styleSets: [
+    ["rect", { x: "3", y: "3", width: "18", height: "18", rx: "1" }],
+    line("M7 7h6"),
+    line("M7 11h10"),
+    line("M7 14h10"),
+    line("M7 17h7"),
+  ],
+  themeColors: [
+    ["rect", { x: "3", y: "3", width: "8", height: "8", rx: "1", fill: "currentColor" }],
+    ["rect", { x: "13", y: "3", width: "8", height: "8", rx: "1" }],
+    ["rect", { x: "3", y: "13", width: "8", height: "8", rx: "1" }],
+    ["rect", { x: "13", y: "13", width: "8", height: "8", rx: "1", fill: "currentColor" }],
+  ],
+  themeFonts: [
+    line("m3 18 5-13 5 13"),
+    line("M5 13h6"),
+    ["circle", { cx: "18", cy: "15", r: "3" }],
+    line("M21 12v6"),
+  ],
+  documentSpacing: [
+    line("M11 4h10"),
+    line("M11 9h10"),
+    line("M11 15h10"),
+    line("M11 20h10"),
+    line("M5 5v14"),
+    line("m3 7 2-2 2 2"),
+    line("m3 17 2 2 2-2"),
+  ],
+  setAsDefault: [["circle", { cx: "12", cy: "12", r: "9" }], line("m8 12 3 3 5-6")],
   // Table Layout (Phase 53).
   selectTable: [
     ["path", { d: "M3 10V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" }],

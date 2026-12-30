@@ -412,6 +412,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           <FoliTitleBar
             onSave={onSaveRequest}
             compare={toolbarProps?.compare}
+            themes={toolbarProps?.themes}
             {...(titleBar === true ? {} : titleBar)}
             editor={editor}
             disabled={readOnly}

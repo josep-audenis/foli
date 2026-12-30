@@ -71,7 +71,7 @@ export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
 export { galleryStyle } from "./state/tablestyles.js";
 // The theme a document without one looks like, which `.docx` export writes for it, and which of
 // Foli's own a theme is (Phase 55).
-export { namedTheme, ownTheme } from "./state/themes.js";
+export { isTheme, namedTheme, ownTheme } from "./state/themes.js";
 export { untracked, withTrackState } from "./state/track.js";
 // …and their linear form's brackets, which the view's writer of it reads.
 export { CLOSE, OPEN } from "./state/unicodemath.js";
@@ -126,12 +126,14 @@ export {
   linkedColor,
   STANDARD_COLORS,
   THEME_SLOTS,
+  themeAttrs,
   themeColor,
   themedBorder,
   themedBorders,
   themedColor,
   themedDrawing,
   themedShading,
+  themeFill,
   themeSlot,
   tinted,
   withoutLinks,

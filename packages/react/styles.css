@@ -285,6 +285,96 @@
   font-weight: 600;
 }
 
+/* Design's menus of themes, style sets, colors, fonts and spacing (Phase 55): name, then sample. */
+.foli-menu-of-themes,
+.foli-menu-of-styleSets,
+.foli-menu-of-themeColors,
+.foli-menu-of-themeFonts,
+.foli-menu-of-documentSpacing {
+  max-width: calc(100vw - 16px);
+  max-height: min(560px, 70vh);
+  overflow-y: auto;
+}
+:is(
+    .foli-menu-of-themes,
+    .foli-menu-of-styleSets,
+    .foli-menu-of-themeColors,
+    .foli-menu-of-themeFonts,
+    .foli-menu-of-documentSpacing
+  )
+  > .foli-menu-item {
+  flex-shrink: 0;
+  height: auto;
+  min-height: 28px;
+}
+.foli-theme-swatches {
+  display: flex;
+  margin-inline-start: auto;
+  forced-color-adjust: none;
+}
+.foli-theme-swatches > span {
+  width: 14px;
+  height: 16px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+.foli-theme-fonts,
+.foli-spacing-sample {
+  display: flex;
+  flex-direction: column;
+  width: 11em;
+  overflow: hidden;
+  line-height: 1.3;
+}
+.foli-menu-of-themeFonts .foli-theme-fonts,
+.foli-spacing-sample {
+  margin-inline-start: auto;
+}
+.foli-spacing-sample {
+  width: auto;
+  font-size: 0.85em;
+}
+/* A piece of the page: its colors are the document's, on white in a dark toolbar too. */
+.foli-style-set-sample {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  max-height: 72px;
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  overflow: hidden;
+  border: 1px solid var(--foli-border-color);
+  background: #fff;
+  color: #000;
+  line-height: 1.2;
+  forced-color-adjust: none;
+}
+
+/* The dialogs of the theme's colors and fonts. */
+.foli-theme-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+  gap: 8px;
+  flex: 1 1 100%;
+}
+.foli-theme-colors input[type="color"] {
+  width: 100%;
+  padding: 2px;
+}
+.foli-theme-note,
+.foli-theme-font-sample {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.foli-theme-note:empty {
+  display: none;
+}
+.foli-theme-font-sample > span {
+  display: block;
+}
+.foli-theme-font-sample > span:first-child {
+  font-size: 1.4em;
+}
+
 /* The list menus (Phase 51): each list as a tile drawn as it numbers. */
 .foli-list-menu {
   width: 296px;

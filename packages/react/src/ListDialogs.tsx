@@ -27,6 +27,7 @@ import { draftLook, formatNumber, sameLevels, styleDraft, UNWRITABLE } from "@fo
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { numberCss, numberText, symbolFont } from "./ListMenu.js";
 import { type ToolbarMessage, useT } from "./messages.js";
+import type { DialogColor } from "./palette.js";
 import { styleName } from "./StyleGallery.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
 import { Field, FontDialog } from "./WordDialogs.js";
@@ -35,7 +36,7 @@ import { Field, FontDialog } from "./WordDialogs.js";
 interface Lists {
   fonts: readonly string[];
   sizes: readonly number[];
-  colors: readonly { name: ToolbarMessage; color: string }[];
+  colors: readonly DialogColor[];
 }
 interface DialogProps {
   editor: Editor;

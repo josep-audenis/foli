@@ -12,7 +12,7 @@ import {
   undo,
 } from "@folijs/core";
 import { describe, expect, it } from "vitest";
-import { exportDocx, importDocx, readPackage } from "./index.js";
+import { exportDocx, importDocx, packageTheme, readPackage } from "./index.js";
 import { docx } from "./testing/package.js";
 
 type Json = Record<string, unknown>;
@@ -303,6 +303,33 @@ describe("the theme there and back (55.2, ADR-0031)", () => {
     const again = await readPackage(await exportDocx(editor.getDocument(), pkg));
     expect(again.text("/word/theme/theme1.xml")).toBe(whole);
     expect(again.text("/word/document.xml")).toBe(await body(bytes));
+  });
+
+  it("gives a file's own theme by its name, for a menu; none where there is no whole one", async () => {
+    const { package: pkg } = await importDocx(await file());
+    expect(packageTheme(pkg)).toMatchObject({
+      id: "file",
+      name: "Own",
+      colors: COLORS,
+      fonts: { major: { latin: "Georgia" }, minor: { latin: "Verdana" } },
+    });
+    const of = async (part?: string) =>
+      packageTheme(
+        await readPackage(
+          await docx("<w:p/>", {
+            ...(part
+              ? {
+                  rels: `<Relationship Id="rId1" Type="${REL}/theme" Target="theme/theme1.xml"/>`,
+                  parts: { "word/theme/theme1.xml": part },
+                }
+              : {}),
+          }),
+        ),
+      );
+    expect(await of()).toBeUndefined();
+    expect(await of("<a:theme xmlns:a='http://x'/>")).toBeUndefined();
+    expect(await of(THEME.replace('<a:srgbClr val="B8433A"/>', "<a:gray/>"))).toBeUndefined();
+    expect((await of(THEME.replace(' name="Own"', "")))?.name).toBe("Georgia");
   });
 
   it("makes a part for a file that has none, or one that cannot be read", async () => {

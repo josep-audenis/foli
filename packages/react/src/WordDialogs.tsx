@@ -66,6 +66,7 @@ import { useEditorState } from "./editor.js";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
 import { LANGUAGES, languageName, shownLanguage } from "./languages.js";
 import { type ToolbarMessage, useLang, useT } from "./messages.js";
+import { type DialogColor, linkOf } from "./palette.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
 
 /** The meta on a live dialog's transactions: the toolbar keeps the dialog open over them. @internal */
@@ -710,7 +711,7 @@ export function FontDialog({
   editor: Editor;
   fonts: readonly string[];
   sizes: readonly number[];
-  colors: readonly { name: ToolbarMessage; color: string }[];
+  colors: readonly DialogColor[];
   /** `applied`: the text changed (the focus may go to the document). */
   onClose: (applied: boolean) => void;
 }) {
@@ -834,7 +835,7 @@ export function FontDialog({
       commands.push(setFontSize(Math.round(points * 2) / 2));
     }
     if (color !== initial.color && color)
-      commands.push(setTextColor(color === "auto" ? null : color));
+      commands.push(setTextColor(color === "auto" ? null : color, linkOf(colors, color)));
     if (
       underline &&
       (underline !== initial.underline || underlineColor !== initial.underlineColor)
@@ -843,7 +844,13 @@ export function FontDialog({
       else {
         const changed = underlineColor !== initial.underlineColor && underlineColor !== "";
         const value = underlineColor === "auto" ? null : underlineColor;
-        commands.push(setUnderline(underline, changed ? value : undefined));
+        commands.push(
+          setUnderline(
+            underline,
+            changed ? value : undefined,
+            changed ? linkOf(colors, value) : undefined,
+          ),
+        );
       }
     }
     const set: RunEffects = {};

@@ -22,7 +22,7 @@ import type {
 } from "../v3/document.js";
 import { checkResource, parseContent } from "../v3/document.js";
 import { checkSection, checkWatermark } from "../v3/schema.js";
-import { isThemeColor, type ThemeColorJSON, themeAttrs } from "../v3/themecolor.js";
+import { isThemeColor, type ThemeColorJSON, themeAttrs, themedBorder } from "../v3/themecolor.js";
 import { closeHistory } from "./history.js";
 import { freshId, resourceNumber } from "./ids.js";
 import { keepLastMark } from "./mark.js";
@@ -494,9 +494,11 @@ export function setPageColor(color: string | null, theme?: ThemeColorJSON): Comm
   return command;
 }
 
-/** The page color (`#`-less RRGGBB), null when the document has none. */
+/** The page color as drawn (`#`-less RRGGBB), null when the document has none. */
 export function pageColorOf(state: EditorState): string | null {
-  const color = wordContext(storyBody(state)?.state ?? state)?.envelope.settings?.background?.color;
+  const envelope = wordContext(storyBody(state)?.state ?? state)?.envelope;
+  const background = envelope?.settings?.background;
+  const color = background && themedBorder(background, envelope.theme).color;
   return color && color !== "auto" ? color : null;
 }
 

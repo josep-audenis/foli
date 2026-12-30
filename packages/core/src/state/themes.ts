@@ -104,25 +104,28 @@ export const THEMES: readonly NamedTheme[] = [
 ];
 
 /**
- * The one of `THEMES` whose colors, fonts or both `theme` has; undefined for a theme of a file's or
- * of the reader's own.
+ * Whether `theme` has the colors, the fonts or both of `named`, which says nothing of the scripts it
+ * names no font for: a document keeps its own for those.
  */
-export function namedTheme(
+export function isTheme(
   theme: ThemeJSON,
+  named: Pick<NamedTheme, "colors" | "fonts">,
   what: readonly ("colors" | "fonts")[] = ["colors", "fonts"],
-): NamedTheme | undefined {
+): boolean {
   const font = (a: ThemeFont, b: ThemeFont) =>
-    a.latin === b.latin &&
-    (a.eastAsia || "") === (b.eastAsia || "") &&
-    (a.cs || "") === (b.cs || "");
-  const like = {
-    colors: (t: NamedTheme) =>
-      THEME_SLOTS.every((slot) => t.colors[slot] === theme.colors[slot]?.toUpperCase()),
-    fonts: (t: NamedTheme) =>
-      font(t.fonts.major, theme.fonts.major) && font(t.fonts.minor, theme.fonts.minor),
-  };
-  return THEMES.find((t) => what.every((key) => like[key](t)));
+    a.latin === b.latin && (!b.eastAsia || a.eastAsia === b.eastAsia) && (!b.cs || a.cs === b.cs);
+  return what.every((key) =>
+    key === "colors"
+      ? THEME_SLOTS.every(
+          (slot) => named.colors[slot].toUpperCase() === theme.colors[slot]?.toUpperCase(),
+        )
+      : font(theme.fonts.major, named.fonts.major) && font(theme.fonts.minor, named.fonts.minor),
+  );
 }
+
+/** The one of `THEMES` that `theme` is (`isTheme`); undefined for a file's own, or the reader's. */
+export const namedTheme = (theme: ThemeJSON, what?: readonly ("colors" | "fonts")[]) =>
+  THEMES.find((named) => isTheme(theme, named, what));
 
 /** What to change of a theme; what is left out stays as it is. */
 export interface ThemeChange {
