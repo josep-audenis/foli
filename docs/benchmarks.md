@@ -649,6 +649,33 @@ gridlines on). What is left still grows with the table (every row is read from t
 an autofit table is drawn whole at each key in some cases, a word wider than its column among them
 ([limitations.md](limitations.md)).
 
+## Find and Replace All in long documents (Phase 54)
+
+**Run:** 2026-12-30, Node 25, core of `main` at `88deee0e` and of the phase bundled alike and run in turns,
+twice each; the slower and faster in ms. A third of the paragraphs has the word looked for, a third is empty.
+
+| Core                           | 1,000 before | 1,000 now | 5,000 before | 5,000 now | 15,000 before |                        15,000 now |
+| ------------------------------ | -----------: | --------: | -----------: | --------: | ------------: | --------------------------------: |
+| Find a word                    |          3–4 |       4–5 |          6–8 |       6–7 |         15–18 |                             18–24 |
+| Replace All, a word            |        21–36 |     19–22 |      146–148 |     64–90 |   1,223–1,249 |                           347–353 |
+| … undone                       |          6–7 |         5 |      105–109 |     24–26 |       868–961 |                           141–227 |
+| Replace All, a word, tracked   |        43–61 |     26–28 |      545–568 |   244–369 |   5,346–6,380 |                       1,743–1,921 |
+| … undone                       |        11–27 |       4–6 |      205–208 |     39–45 |   2,339–2,783 |                           283–303 |
+| Find `^p^p`                    |            – |         2 |            – |         4 |             – |                             12–15 |
+| Find `<[a-z]{4,}>`             |            – |     11–16 |            – |     32–34 |             – | 85–123 (stops at 100,000 matches) |
+| Find `*q*q*q*zz` (not there)   |            – |     30–34 |            – |     50–61 |             – |                           145–172 |
+| Find red text                  |            – |       6–9 |            – |     11–19 |             – |                             35–44 |
+| `^p^p` to `^p`                 |            – |     24–25 |            – |   187–212 |             – |                       1,643–1,824 |
+| Red to bold and black          |            – |     25–46 |            – |   111–137 |             – |                           524–537 |
+| Red to bold and black, tracked |            – |     29–40 |            – |   346–358 |             – |                       2,584–2,656 |
+
+One match over 15,000 paragraphs replaced by a word: 66 ms, tracked 10,176.
+
+Typing ten keys in a document of 4,000 paragraphs, Chromium, `main` and the phase in turns: panel closed
+1,224 and 899 before, 738 and 704 now; open with 84,009 matches 1,187 and 825 before, 850 and 780
+now. A query typed on 107 pages: 10 to 35 ms before and now. In WebKit a search that marks tens of thousands of matches
+in one paragraph of hundreds of pages takes seconds, as before the phase: its highlights, not the search.
+
 ## Bundle size (Phase 6.4)
 
 **Run:** `pnpm size` (after `pnpm build`; part of `pnpm check`; source: `scripts/size.mjs`).

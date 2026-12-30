@@ -304,7 +304,7 @@ export function autoFormat({ off = [], onChange }: AutoFormatOptions = {}): Plug
         if (made) {
           // A list's or a style's definition stays in the document: others may use it by now.
           const steps = tr.steps
-            .map((step, i) => step.invert(tr.docs[i] as Node))
+            .map((step, i) => step.invert(tr.docBefore(i)))
             .filter((step) => !(step instanceof EnvelopeStep))
             .reverse();
           const caret = tr.selection.$from.start();

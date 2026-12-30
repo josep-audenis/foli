@@ -6,7 +6,6 @@ import {
   type Extension,
   type FieldsReport,
   type FoliDocument,
-  type Node,
   noteNumbers,
   Slice,
   type Step,
@@ -170,6 +169,9 @@ export interface Session {
    * Returns the block as it reads now, how many places were replaced and how many could not be
    * (a locked control, a field). A null `handle` replaces every place in the document, as Word's
    * Replace All: the body, headers, footers and notes; the body's blocks changed are returned.
+   * With `codes` or `wildcards` both texts are read as Word's Find and Replace reads them; with
+   * `format` only text that looks so is found, and `give` is formatting for what comes. One undo
+   * step.
    */
   replaceText(
     handle: string | null,
@@ -651,8 +653,8 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
       if (transactions.length) changed = true;
       for (const tr of transactions)
         for (const [i, step] of tr.steps.entries()) {
-          const from = tr.docs[i] as Node;
-          if ((tr.docs[i + 1] ?? tr.doc) === from) aside.push(step.invert(from));
+          const from = tr.docBefore(i);
+          if (tr.docBefore(i + 1) === from) aside.push(step.invert(from));
         }
     });
     const end = () => {

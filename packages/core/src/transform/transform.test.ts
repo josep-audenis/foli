@@ -352,3 +352,34 @@ describe("NodeMarkupBatchStep", () => {
     expect(batch.map(new StepMap([0, 7, 0]))).toBeNull();
   });
 });
+
+describe("a transform of very many steps", () => {
+  it("keeps few of its documents, and gives each of them all the same", () => {
+    const tr = new Transform(doc(...Array.from({ length: 60 }, (_, i) => para(`word ${i}`))));
+    const seen: string[] = [];
+    // Joined, split and typed in, up and down the document.
+    for (let i = 0; i < 700; i++) {
+      seen.push(tr.doc.textBetween(0, tr.doc.content.size, "|"));
+      const at = tr.doc.resolve(1 + ((i * 7919) % (tr.doc.content.size - 2)));
+      const pos = at.depth ? at.pos : at.pos + 1;
+      if (i % 3 === 0) tr.insertText("x", pos);
+      else if (i % 3 === 1) tr.split(pos);
+      else {
+        const $end = tr.doc.resolve(pos);
+        if ($end.after() < tr.doc.content.size) tr.delete($end.end(), $end.after() + 1);
+        else tr.insertText("y", pos);
+      }
+    }
+    expect(tr.steps).toHaveLength(700);
+    const read = (i: number) => {
+      const d = tr.docBefore(i);
+      return d.textBetween(0, d.content.size, "|");
+    };
+    // In any order; and most of them were made again, not kept.
+    for (const i of [699, 3, 500, 499, 501, 256, 257, 320, 321, 0]) expect(read(i)).toBe(seen[i]);
+    for (let i = 699; i >= 0; i--) if (read(i) !== seen[i]) expect(read(i)).toBe(seen[i]);
+    const held = (tr as unknown as { kept: unknown[] }).kept.filter(Boolean).length;
+    expect(held).toBeLessThan(300);
+    expectInvertible(tr);
+  });
+});

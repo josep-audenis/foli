@@ -8,9 +8,11 @@
 import {
   changeCase,
   clearFormatting,
+  type FindFormat,
   HIGHLIGHT_HEX,
   isMarkActive,
   isSafeHref,
+  type MarkJSON,
   normalizeHref,
   type RunEffects,
   removeLink,
@@ -41,7 +43,7 @@ import {
   quote,
   styleCalled,
 } from "./operations.js";
-import { type Result, refuse } from "./result.js";
+import { type Refusal, type Result, refuse } from "./result.js";
 
 /** What to change of the text; what is left out stays as it is. */
 export interface TextFormat {
@@ -176,6 +178,82 @@ function wrong(format: unknown): string | null {
       return "link is an address (https://…, mailto:…), or null to take a link off.";
   }
   return null;
+}
+
+/** What text looks like, to find it by or to give it, in `TextFormat`'s names (54.6). */
+export type TextLook = Pick<
+  TextFormat,
+  "bold" | "italic" | "underline" | "strike" | "doubleStrike" | "caps" | "smallCaps" | "script"
+> & {
+  font?: string;
+  /** In points. */
+  size?: number;
+  /** RRGGBB. */
+  color?: string;
+  /** One of Word's highlight colors by name; "none"; to look for, "any" too. */
+  highlight?: string;
+  /** A paragraph or character style, by name. */
+  style?: string;
+};
+
+const LOOK = [
+  ...TOGGLES,
+  "doubleStrike",
+  "caps",
+  "smallCaps",
+  "script",
+  "font",
+  "size",
+  "color",
+  "highlight",
+  "style",
+] as const;
+
+/** @internal `look` as core's find takes it, or why not. `name`: the option it came in. */
+export function lookOf(
+  context: Context,
+  look: unknown,
+  name: "format" | "give",
+): Refusal | { format: FindFormat } {
+  const invalid = (why: string) => refuse("invalid", `${name}: ${why}`);
+  if (!look || typeof look !== "object" || Array.isArray(look))
+    return invalid('it is an object: { "bold": true, "color": "1F3864" }.');
+  const f = look as Record<string, unknown>;
+  const other = Object.keys(f).find((k) => !(LOOK as readonly string[]).includes(k));
+  if (other) return invalid(`it has no ${quote(other)}: it takes ${LOOK.join(", ")}.`);
+  const empty = Object.keys(f).find((k) => f[k] === null);
+  if (empty) return invalid(`${empty} needs a value.`);
+  const { style, highlight, ...rest } = f;
+  const shades = [...HIGHLIGHTS, "none", ...(name === "format" ? ["any"] : [])];
+  const shade = shades.find((s) => s.toLowerCase() === String(highlight).trim().toLowerCase());
+  if (highlight !== undefined && !shade) return invalid(`highlight is ${shades.join(", ")}.`);
+  const why = Object.keys(rest).length || !Object.keys(f).length ? wrong(rest) : null;
+  if (why) return invalid(why);
+  const run: MarkJSON[] = [];
+  const add = (type: string, attrs?: Record<string, unknown>) =>
+    run.push(attrs ? { type, attrs } : { type });
+  for (const key of ["bold", "italic", "strike", "doubleStrike", "caps", "smallCaps"] as const)
+    if (f[key] !== undefined) add(key, { value: f[key] });
+  if (f.underline !== undefined)
+    add("underline", {
+      style: f.underline === true ? "single" : f.underline === false ? "none" : f.underline,
+    });
+  if (f.script !== undefined) add("verticalAlign", { value: f.script });
+  if (f.font !== undefined) {
+    const font = (f.font as string).trim();
+    add("font", { ascii: font, hAnsi: font });
+  }
+  // Word's sizes are in half points.
+  if (f.size !== undefined) add("fontSize", { value: Math.round((f.size as number) * 2) });
+  if (f.color !== undefined)
+    add("color", { value: (f.color as string).trim().replace(/^#/, "").toUpperCase() });
+  if (highlight !== undefined) add("highlight", shade === "any" ? undefined : { value: shade });
+  if (style === undefined) return { format: { run } };
+  const found = styleCalled(context, style);
+  if ("ok" in found) return found;
+  if (found.type !== "paragraph" && found.type !== "character")
+    return invalid(`${quote(String(style))} is not a style of paragraphs or text.`);
+  return { format: { run, style: found.id } };
 }
 
 /** @internal */

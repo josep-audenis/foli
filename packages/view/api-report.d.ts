@@ -574,6 +574,11 @@ export declare class EditorView {
     private endHint;
     /** The hint's range through `transactions`; gone when what it marked is. */
     private mapHint;
+    /**
+     * Each paragraph of story `id` that `places` (in order, none over another) cover, by its index
+     * and its text's characters, as its drawn copies have them.
+     */
+    private spansIn;
     /** The hint's ranges on the pages, after each render: a paragraph's text at a time. */
     private drawHint;
     /**
@@ -584,6 +589,8 @@ export declare class EditorView {
     showMatches(found: FoundMatches | null): void;
     /** The screen ranges of `from..to` in one paragraph: one per text node it covers. */
     private rangesOf;
+    /** The screen ranges of `from..to`, over however many paragraphs. */
+    private rangesOver;
     /** The pages on the screen and a screen around it: only these carry marks. */
     private pagesNearView;
     private drawMatches;

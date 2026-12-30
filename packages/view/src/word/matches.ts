@@ -4,7 +4,8 @@
  * shortcut: a browser without the API marks nothing (the current match is still selected and
  * scrolled to on Next); draw boxes if one that matters lacks it.
  */
-import { type FindOptions, findInText } from "@folijs/core";
+import { type FindOptions, type FoundMatches, findInText } from "@folijs/core";
+import { plainQuery } from "@folijs/core/internal";
 import { TEXT_BOX_ATTR } from "./blocks.js";
 import { PAGE_FIELD_ATTR } from "./regions.js";
 
@@ -65,6 +66,19 @@ export class MatchMarks {
     this.all = all;
     this.current = current;
   }
+}
+
+/**
+ * The text `found` looks for, when it is no more than a text to find anywhere: then a drawn copy of
+ * a story is searched as it stands. Null with codes, wildcards, formatting or a part to look in.
+ * @internal
+ */
+export function textLookedFor(found: FoundMatches): string | null {
+  if (found.wildcards || found.format || found.within) return null;
+  if (found.matchPrefix || found.matchSuffix || found.ignorePunctuation || found.ignoreSpace)
+    return null;
+  const read = found.codes ? plainQuery(found.query) : { text: found.query };
+  return read && typeof read === "object" ? read.text : null;
 }
 
 /**
@@ -136,9 +150,8 @@ export class HintMarks {
 /**
  * Ranges in a drawn copy of a story (a header on a page, a note's lines): each span names a
  * paragraph of the story by its index and characters of its text. The copy has no positions;
- * its paragraphs are the story's, in order, and their text is the story's text.
- * shortcut: a page number drawn there may differ in length from the story's own result;
- * marks after it in the same paragraph shift by the difference. Fine for a hint.
+ * its paragraphs are the story's, in order, and their text is the story's text. A page's number is
+ * one character on both sides, however long it is on each page: marked whole or not at all.
  * @internal
  */
 export function rangesInCopy(
@@ -160,15 +173,17 @@ export function rangesInCopy(
     ) {
       // A list's number and a note's are drawn, and are no text of the story.
       if (node.parentElement?.closest("[data-foli-marker],[data-foli-note-number]")) continue;
+      const number = !!node.parentElement?.closest(`[${PAGE_FIELD_ATTR}]`);
+      const length = number ? 1 : node.length;
       const start = Math.max(from - at, 0);
-      const end = Math.min(to - at, node.length);
+      const end = Math.min(to - at, length);
       if (start < end) {
         const range = doc.createRange();
         range.setStart(node, start);
-        range.setEnd(node, end);
+        range.setEnd(node, number ? node.length : end);
         out.push(range);
       }
-      at += node.length;
+      at += length;
       if (at >= to) break;
     }
   }

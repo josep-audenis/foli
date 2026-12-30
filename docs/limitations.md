@@ -653,8 +653,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 
 - Find reads the body and the stories, table cells and text boxes included (a match in a text box is
   found, replaced and gone to, the box opened; a header's box is not gone to); comments apart (`findInComments`, a
-  list in the find panel): not content kept opaque. A match stays inside a paragraph; `^p`-style codes, wildcards and regular
-  expressions are not offered (a pattern could hang the page), nor replacing formatting. Find
+  list in the find panel): not content kept opaque. Regular expressions are not offered (a pattern could hang the page), nor `^c` (the clipboard), "Sounds
+  like" and "Find all word forms". Find
   looks through soft hyphens and zero-width spaces (`cooperate` finds `co-operate` broken by a
   soft hyphen), so a zero-width space does not end a word for "whole word" either, which matters
   in Thai text that separates words with it (Phase 21).
@@ -662,19 +662,47 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   already deleted as a tracked change is refused and reported, where Word adds the replacement
   after it. In the review views that hide deleted text a match runs across it, as the reader sees
   the text; Word's does not.
+- A search with codes, wildcards or formatting stops after 20 million steps or 100,000 matches
+  (ADR-0030). The panel then says there may be more, and Replace All replaces nothing; plain text has no such limit.
+- Where Foli differs from Word in finding and replacing: paragraphs joined by a replacement keep the first one's
+  formatting (Word's the last one's); a match with a picture or a note the replacement does not
+  keep is left and counted (Word deletes them); a paragraph mark that cannot go is counted as left, where Word
+  counts it replaced; a page or column break is removed when the query names it (`^m`, `^n`), not when `*`
+  ran over it; `^p` works with wildcards; hidden text is not found; a wrong code or pattern is
+  named. A page or column break is not written in a cell, a note or a text box. A match over the edge of a
+  content control or of a field's result is left.
+- Text is not selected in several places at once: the formatting goes to every match through Replace All
+  (ADR-0030, 7). "Similar formatting" compares the paragraph's style and the characters' look, not the
+  paragraph's own indents and spaces, nor the language.
+- A paragraph mark found is counted, gone to and selected, but has no highlight of its own on the page.
+- In the panel, a formatting is of the text, the paragraph, a style and a highlight: not of a border, a tab
+  stop, a language or a frame, which Word's Format menu has too. Only styles the document has are offered.
+- "Selection" in Look in is the text selected when it is chosen, or when "Use the text selected now" is
+  pressed; it follows the edits, and is the whole document again when the panel is opened anew.
+- A tracked replacement, accepted, is the untracked one, except for a paragraph's formatting in two known cases
+  (ADR-0030, 3). Where the text and the end of a paragraph with a comment, or with a bookmark that ends in it, are
+  both replaced, the joined text keeps that paragraph's formatting: a heading `Note:` and `body`, `Note:^p` to
+  `Note: `, stay a heading, and untracked they take the body's. Parts that change places over empty paragraphs
+  in a row (`(^p)(*)(^p)` to `\3\2x\1`) may leave a paragraph with another one's style.
+- In a plain-text content control, rejecting a tracked replacement that gave text and character formatting
+  together brings the old text back with the new formatting on it.
+- Replacing in thousands of places can take seconds, and the page does not answer meanwhile. One match over 15,000
+  paragraphs takes about ten seconds tracked (untracked under a tenth of a second). Whole lines replaced with
+  their ends, so that all join (`mid^p` to `x`): 5,000 lines 2.6 s, tracked 14.6 s; 15,000 lines 32 s
+  untracked.
 - While the document is edited with the panel open, the matches are looked for again once typing
   pauses (300 ms): until then only the current match is marked, moved with the text, and none is
   current once an edit touches it or its story.
 - Marks need the CSS Custom Highlight API (Chromium 105, Safari 17.2, Firefox 140); without it find
   still counts, goes to and selects matches. Only pages within a screen of the window are marked.
-  In the drawn copies of a story that is not open, marks come from looking for the text there.
+  Matches in a text box that is not open are counted, but have no mark until one goes to them.
+  In the drawn copies of a header, footer or note that is not open, a plain text is looked for there; the marks of
+  any other query, and a hint's, are counted from the story's own text, a page's number as one
+  character whatever its length. Field codes shown in a story and content Foli keeps verbatim
+  with text in it are drawn but not counted: such a mark after them in the same paragraph is off by them.
   A hint (`view.hint`) needs the same API to show: without it, it still scrolls. Its fading is
-  one lighter colour for 0.4 s, not a smooth fade. In a header, footer or note that is not open
-  it marks the drawn copies by their text, so a page number drawn in the same paragraph with
-  another length than the story's own shifts what follows it; a change to that story ends the
-  hint. A point shows its whole paragraph. In a story, field codes shown and content Foli keeps
-  verbatim with text in it are drawn but not counted: a mark after them in the same paragraph
-  is off by them. (Merged cells and the final and simple review views are counted as drawn.)
+  one lighter colour for 0.4 s, not a smooth fade. A change to a header, footer or note it stands in
+  ends it. A point shows its whole paragraph. (Merged cells and the final and simple review views are counted as drawn.)
 - A match in a header no page shows (an unused first-page or even-page variant) is found and
   replaced but cannot be gone to. A read-only view does not open stories.
 - Go to takes a page's place in the document, not the number printed on it. Renaming a bookmark
@@ -993,8 +1021,10 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
   properties; the entries of a table of contents built again come back with their text and
   style but without what Foli kept of them verbatim (`w14:paraId`, their tab stops) and their
   paragraph mark's `w:noProof`.
-- `replaceText` with `all` makes one change and one undo step per place; a paragraph inserted
-  in a built-in style the document lacks is two changes (the paragraph, then its style).
+- `replaceText` makes one change per place and one undo step. With `codes`, a paragraph whose mark goes
+  as a tracked change is still its own block in a read. `format` and `give` take the look of text and
+  a style, not a paragraph's indents or spacing (`format_paragraph` sets those).
+- A paragraph inserted in a built-in style the document lacks is two changes (the paragraph, then its style).
 - One insert takes 500 paragraphs at most and one `replaceText` with `all` 500 places; one
   replace, fill or `updateFields` writes 300,000 characters at most, its places together.
   Comments and notes have no total of their own per document: each call is bounded, many

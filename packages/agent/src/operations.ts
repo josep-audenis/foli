@@ -6,6 +6,10 @@ import {
   deleteTable,
   documentStyles,
   type Editor,
+  type FindFormat,
+  type FindMatch,
+  type FindOptions,
+  type FindProblem,
   findAll,
   type MoveRefused,
   moveBlocks,
@@ -14,13 +18,14 @@ import {
   outlineItems,
   paragraphStyles,
   type ReplaceRefusal,
-  replace,
   replaceAll,
   type StyleInfo,
+  search,
   setParagraphStyle,
   untracked,
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
+import { lookOf, type TextLook } from "./formatting.js";
 import type { Handles } from "./handles.js";
 import { type Block, formatBlocks, oneLine, readBlocks } from "./read.js";
 import { type Refusal, type Result, refuse } from "./result.js";
@@ -51,6 +56,14 @@ export interface ReplaceOptions {
   matchCase?: boolean;
   /** Whole words only (not when `find` has a space, as in Word). */
   wholeWord?: boolean;
+  /** Word's codes are read in both texts: `^p` a paragraph's end, `^t` a tab, `^&` what was found. */
+  codes?: boolean;
+  /** `find` is a pattern of Word's wildcards, `\1` its first part in parentheses; codes too. */
+  wildcards?: boolean;
+  /** Only text that looks so; with `find` "", every stretch that does. */
+  format?: TextLook;
+  /** Formatting for the replacement; with `replacement` "", for the text found, which stays. */
+  give?: TextLook;
 }
 
 /** The most paragraphs one insert takes, and the most places one replace changes. */
@@ -85,6 +98,8 @@ const WHY: Record<ReplaceRefusal, string> = {
   field: "it runs over the edge of a field's result",
   "field-code": "it is in a field's code",
   deleted: "it is in text already deleted",
+  object: "a picture, a note or another object in it would be lost",
+  mark: "a paragraph's end there has to stay",
   stale: "the text is no longer there",
   refused: "the change could not be recorded as a tracked change",
 };
@@ -210,12 +225,8 @@ export function replaceText(
   options: ReplaceOptions = {},
 ): Result<Changed & { replaced: number; refused: number }> {
   const { editor } = context;
-  const how = {
-    matchCase: options?.matchCase !== false,
-    // As Word, which offers no whole words for Chinese, Japanese or Thai text: words there
-    // have no spaces between them.
-    wholeWord: options?.wholeWord === true && !NO_WORDS.test(String(find)),
-  };
+  const how = howOf(context, find, options);
+  if ("ok" in how) return how;
   if (handle === null) return replaceEverywhere(context, find, replacement, how);
   const target = resolve(context, handle);
   if ("ok" in target) return target;
@@ -229,7 +240,7 @@ export function replaceText(
   const query = typed(find);
   const text = typed(replacement);
   // A paragraph that reads empty (a header just added, 43.6): find "" puts the text at its start.
-  if (!query && text && changed(context, [handle]).blocks[0]?.text === "") {
+  if (!query && text && !how.format && changed(context, [handle]).blocks[0]?.text === "") {
     const locked = lockedControls(context, target.pos, target.node)[0];
     if (locked)
       return refuse("read-only", `Block ${handle} is in the locked content control ${locked}.`);
@@ -244,66 +255,126 @@ export function replaceText(
     editor.dispatch(editor.state.tr.insert(at, inline(editor, text)));
     return { ok: true, replaced: 1, refused: 0, ...changed(context, [handle]) };
   }
-  if (!query)
+  if (!query && !how.format)
     return refuse(
       "invalid",
       'find must be the text to replace, as read shows it ("" only in an empty paragraph).',
     );
-  const from = target.pos;
-  const to = target.pos + target.node.nodeSize;
-  const matches = findAll(editor, query, how).filter(
-    (m) => m.story === (context.story ?? null) && m.from >= from && m.to <= to,
-  );
+  const { story } = context;
+  const within = {
+    story: story ?? null,
+    ranges: [[target.pos, target.pos + target.node.nodeSize] as const],
+  };
+  const { matches, stopped, problem } = search(editor, query, { ...how, within });
+  if (problem) return refuse("invalid", PROBLEM[problem]);
+  if (stopped) return refuse("invalid", STOPPED);
+  const named = found(query, how);
   if (!matches.length) {
     const now = changed(context, [handle]).blocks[0]?.text ?? "";
     return refuse(
       "no-match",
-      `${quote(query)} is not in block ${handle}. ${notFound(query, how)} Its text is: ${quote(now, 2000)}`,
+      `${named} is not in block ${handle}. ${notFound(query, { ...how, within })} Its text is: ${quote(now, 2000)}`,
     );
   }
   if (matches.length > 1 && !options?.all)
     return refuse(
       "several-matches",
-      `${quote(query)} is in block ${handle} ${matches.length} times. Give a longer find that is there once, or all: true to replace every one.`,
+      `${named} is in block ${handle} ${matches.length} times. Give a longer find that is there once, or all: true to replace every one.`,
     );
   // Each place is a change of its own.
   if (matches.length > MAX_PLACES)
     return refuse(
       "several-matches",
-      `${quote(query)} is in block ${handle} ${matches.length} times: at most ${MAX_PLACES} places are replaced at once. Give a longer find.`,
+      `${named} is in block ${handle} ${matches.length} times: at most ${MAX_PLACES} places are replaced at once. Give a longer find.`,
     );
-  if (matches.length * text.length > MAX_WRITTEN)
-    return refuse(
-      "invalid",
-      `That writes ${matches.length * text.length} characters: one replace writes ${MAX_WRITTEN} at most, its places together. Replace in parts.`,
-    );
+  const much = tooMuch(matches, text);
+  if (much) return much;
   // Nothing to record: the text is what it would become.
-  if (query === text) return { ok: true, replaced: 0, refused: 0, ...changed(context, [handle]) };
-  let replaced = 0;
-  let refused = 0;
-  let why: ReplaceRefusal | undefined;
-  // Last first: a replacement moves what comes after it.
-  for (const match of matches.reverse()) {
-    const report = replace(editor, match, text, how);
-    replaced += report.replaced;
-    refused += report.refused.length;
-    why ??= report.refused[0]?.reason;
-  }
+  if (query === text && !how.codes && !how.wildcards && !how.give)
+    return { ok: true, replaced: 0, refused: 0, ...changed(context, [handle]) };
+  const since = newBlocks(context, how);
+  const report = replaceAll(editor, query, text, { ...how, within });
+  if (report.problem) return refuse("invalid", PROBLEM[report.problem]);
+  const { replaced } = report;
+  const refused = report.refused.length;
+  const why = report.refused[0]?.reason;
   const reason = why ? WHY[why] : "the document refused the change";
   if (!replaced)
     return refuse(
       why === "locked" || why === "control" ? "read-only" : "refused",
-      `${quote(query)} in block ${handle} was not replaced: ${reason}.`,
+      `${named} in block ${handle} was not replaced: ${reason}.`,
     );
-  const result = changed(context, [handle]);
+  const result = changed(context, [handle, ...since()]);
   if (refused) result.text += `\n${refused} of ${matches.length} not replaced: ${reason}.`;
   return { ok: true, replaced, refused, ...result };
+}
+
+/** Why a query or a replacement cannot be read, as a model can act on it. */
+const PROBLEM: Record<FindProblem, string> = {
+  code: "There is no such ^ code there: ^p, ^t, ^l… (^^ is a ^).",
+  bracket: "A bracket of the pattern is missing or empty (\\( is a bracket itself).",
+  range: "A range of the pattern goes from the first character to the last: [a-z].",
+  repeat:
+    "@ and {2,5} repeat what is before them: there is nothing, or the numbers are not 1 to 255 in order.",
+  group: "The replacement names a part (\\2) the pattern has no parentheses for.",
+  pattern: "The pattern is not complete.",
+};
+const STOPPED =
+  "Nothing was replaced: the search takes too much work. Give a simpler pattern, or replace block by block.";
+
+type How = FindOptions & { matchCase: boolean; wholeWord: boolean; give?: FindFormat };
+
+/** How to find and what to give, as core takes it, or why not. */
+function howOf(context: Context, find: string, options: ReplaceOptions): How | Refusal {
+  const format = options?.format === undefined ? null : lookOf(context, options.format, "format");
+  if (format && "ok" in format) return format;
+  const give = options?.give === undefined ? null : lookOf(context, options.give, "give");
+  if (give && "ok" in give) return give;
+  return {
+    matchCase: options?.matchCase !== false,
+    // As Word, which offers no whole words for Chinese, Japanese or Thai text: words there
+    // have no spaces between them.
+    wholeWord: options?.wholeWord === true && !NO_WORDS.test(String(find)),
+    codes: options?.codes === true || options?.wildcards === true,
+    wildcards: options?.wildcards === true,
+    ...(format ?? {}),
+    ...(give ? { give: give.format } : {}),
+  };
+}
+
+/** What was looked for, for a message. */
+const found = (query: string, how: How) =>
+  how.format ? (query ? `${quote(query)} so formatted` : "Text so formatted") : quote(query);
+
+/** Whether a replacement would write more than one operation may. */
+function tooMuch(matches: readonly FindMatch[], text: string): Refusal | null {
+  // A part of what was found is as long as it, at most.
+  const parts = text.match(/\^&|\\\d/g)?.length ?? 0;
+  const own = parts && matches.reduce((sum, m) => sum + m.text.length, 0);
+  const written = matches.length * text.length + parts * own;
+  return written > MAX_WRITTEN
+    ? refuse(
+        "invalid",
+        `That writes ${written} characters: one replace writes ${MAX_WRITTEN} at most, its places together. Replace in parts.`,
+      )
+    : null;
+}
+
+/** Gives, after the change, the handles of the blocks it made: only codes make any. */
+function newBlocks(context: Context, how: How): () => string[] {
+  if (!how.codes) return () => [];
+  const handles = () => readBlocks(context.editor.state, context.handles).map((b) => b.handle);
+  const before = new Set(handles());
+  return () => handles().filter((handle) => !before.has(handle));
 }
 
 const NO_WORDS = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]/u;
 
 /** What a find that found nothing is told: how it was matched. */
-function notFound(query: string, how: { matchCase: boolean; wholeWord: boolean }): string {
+function notFound(query: string, how: How): string {
+  if (!query) return "read with formatting shows how text looks.";
+  if (how.codes && how.within && /\^(?:p|u?0*13(?!\d))/.test(query.replace(/\^\^/g, "")))
+    return "A block's end (^p) is outside it: only a replace everywhere finds it.";
   const brackets = /\[[^\]]+\]/.test(query)
     ? " What read shows in brackets ([picture], [empty: …]) is not text: leave it out of find."
     : "";
@@ -318,7 +389,7 @@ function replaceEverywhere(
   context: Context,
   find: string,
   replacement: string,
-  how: { matchCase: boolean; wholeWord: boolean },
+  how: How,
 ): Result<Changed & { replaced: number; refused: number }> {
   const { editor, handles } = context;
   if (context.story) return refuse("invalid", "Replace everywhere from the body's session.");
@@ -326,20 +397,21 @@ function replaceEverywhere(
     return refuse("invalid", 'find and replacement must be strings (replacement "" deletes).');
   const query = typed(find);
   const text = typed(replacement);
-  if (!query) return refuse("invalid", "find must be the text to replace, as read shows it.");
-  const matches = findAll(editor, query, how);
+  if (!query && !how.format)
+    return refuse("invalid", "find must be the text to replace, as read shows it.");
+  const { matches, stopped, problem } = search(editor, query, how);
+  if (problem) return refuse("invalid", PROBLEM[problem]);
+  if (stopped) return refuse("invalid", STOPPED);
+  const named = found(query, how);
   if (!matches.length)
-    return refuse("no-match", `${quote(query)} is not in the document. ${notFound(query, how)}`);
+    return refuse("no-match", `${named} is not in the document. ${notFound(query, how)}`);
   if (matches.length > MAX_PLACES)
     return refuse(
       "several-matches",
-      `${quote(query)} is in the document ${matches.length} times: at most ${MAX_PLACES} places are replaced at once. Replace block by block, or give a longer find.`,
+      `${named} is in the document ${matches.length} times: at most ${MAX_PLACES} places are replaced at once. Replace block by block, or give a longer find.`,
     );
-  if (matches.length * text.length > MAX_WRITTEN)
-    return refuse(
-      "invalid",
-      `That writes ${matches.length * text.length} characters: one replace writes ${MAX_WRITTEN} at most, its places together. Replace in parts.`,
-    );
+  const much = tooMuch(matches, text);
+  if (much) return much;
   // The body's blocks, named before the edit moves them.
   const made = new Set<string>();
   for (const match of matches)
@@ -355,7 +427,9 @@ function replaceEverywhere(
       const label = labels.get(m.story) ?? "notes";
       where.set(label, (where.get(label) ?? 0) + 1);
     }
+  const since = newBlocks(context, how);
   const report = replaceAll(editor, query, text, how);
+  if (report.problem) return refuse("invalid", PROBLEM[report.problem]);
   // Each reason a place was left, with how many.
   const why = new Map<ReplaceRefusal, number>();
   for (const { reason } of report.refused) why.set(reason, (why.get(reason) ?? 0) + 1);
@@ -364,10 +438,10 @@ function replaceEverywhere(
     const first = report.refused[0]?.reason;
     return refuse(
       first === "locked" || first === "control" ? "read-only" : "refused",
-      `${quote(query)} was not replaced. ${reasons.join(" ") || "The document refused the change."}`,
+      `${named} was not replaced. ${reasons.join(" ") || "The document refused the change."}`,
     );
   }
-  const result = changed(context, [...made]);
+  const result = changed(context, [...made, ...since()]);
   const elsewhere = [...where].map(([label, n]) => `${n} in ${label}`).join("; ");
   const lines = [
     `Replaced ${report.replaced} of ${matches.length} places${elsewhere ? ` (${elsewhere})` : ""}.`,

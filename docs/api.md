@@ -331,12 +331,15 @@ nearest ancestor that holds them.
 
 Finding and going places, as in Word (`FoliEditor` includes it; alone, render it next to the view
 of the same editor). Props: `editor` (default: the nearest provider's), `readOnly` (no replacing,
-no changing bookmarks), `messages` (by the English text, `navigationMessages`).
+no changing bookmarks), `messages` (by the English text, `navigationMessages`), `units` (of its Paragraph
+dialog, as the toolbar's; `FoliEditor` passes on `toolbarProps.units`).
 
 - **Find and replace** (`.foli-find-panel`, a dialog that is not modal, with Find, Replace and Go to
   tabs): Ctrl+F, Ctrl+H, Ctrl+G (Cmd on Apple platforms). Typing marks the matches of the body and
   of every story and scrolls to the next one, moving nothing in the document; Enter goes to it and
-  on, Shift+Enter back, F3 and Shift+F3 too, with the panel closed as well. A match in a header,
+  on, Shift+Enter back, F3 and Shift+F3 too, with the panel closed as well. Word's special characters
+  are read (`^p`), More has wildcards, where to look and a formatting to find and to give (Phase 54;
+  [the guide](components/navigation.md#find-and-replace)). A match in a header,
   footer or note opens it where it is, and a match in the body leaves it. Match case, Whole words.
   Replace shows a match first and replaces it on the second press; Replace all is one undo step and
   says what it left and why. Comments are searched apart (`.foli-find-comments`): the panel lists
@@ -529,7 +532,7 @@ a text with its font, size, color, transparency and layout; Remove watermark), w
 `FoliNavigation`); `rotateLeft` and `rotateRight` (a selected picture, a quarter turn; not while
 tracking). Since Phase 52: `autoFormat` (a menu of its rules, each on or off; shown only with the plugin).
 Since Phase 49: `paste` (through the Clipboard API; its menu in the ribbon: the four looks and
-Paste Special…), `cut`, `copy`, `find`, `replace`, `selectMenu` (Select all), `bookmark` (Go to's Bookmarks),
+Paste Special…), `cut`, `copy`, `find`, `replace`, `selectMenu` (Select all, Find objects, Find text with similar formatting), `bookmark` (Go to's Bookmarks),
 `header`, `footer` (each its own menu), `updateTable` (the tables of contents), `updateFigures`,
 `wordCount` (the status bar's dialog), `deleteComment`, `previousComment`, `nextComment`,
 `resolveComment` (a toggle), `showComments` (a toggle: `toggleCommentsPane`), `compare`,
@@ -1843,6 +1846,43 @@ its capitals (`hello` over `Hello` gives `World` for `world`, over `HELLO` `WORL
 feed in it make a tab and a line break. Bookmarks and comment anchors inside a match stay.
 Regular expressions are not offered: a pattern can hang the page.
 
+More of Word's Find and Replace (Phase 54, [ADR-0030](decisions/ADR-0030-find-codes-formatting-and-places.md)):
+
+- `search(editorOrDocument, query, options?)` gives `FindResult`: `matches` as `findAll`, `stopped` (the
+  search took too much work: there may be more) and `problem` (`FindProblem`, why the query cannot be
+  read: `code`, `bracket`, `range`, `repeat`, `group`, `pattern`; else null). `findAll` gives its `matches`
+  alone. `replaceAll` and `replace` report `stopped` or `problem` when set, and then replaced nothing.
+- `FindOptions` also takes `matchPrefix`, `matchSuffix`, `ignorePunctuation`, `ignoreSpace`; `codes`;
+  `wildcards`; `format` (a `FindFormat`); `in` (a list of `"body"`, `"headers"`, `"notes"`, `"textBoxes"`)
+  and `within` (`{ story, ranges }`: only there).
+- `FindFormat` is `{ paragraph?, run?, style? }`, in the document's own names, as a style's: compared with the
+  text's effective formatting, only by the values named. `{ type: "highlight" }` alone is any highlight.
+  With an empty query, each stretch of a paragraph that has it is a match.
+- `ReplaceOptions` adds `give`, a `FindFormat` for what comes; with an empty replacement the text found
+  stays and takes it. `replace` takes the `query` too, needed for a match of codes, wildcards or
+  formatting: the match is looked for again, and is `stale` when it is no longer that.
+- `similarFormat(state)` is the formatting at the selection as a `FindFormat`, null where there is none.
+- `reason` has two more: `object` (a picture, a note or another object would be lost) and `mark` (a
+  paragraph's end that has to stay: the last one, one before a table, a section's).
+
+With `codes` (off unless asked) both texts take Word's codes:
+
+| Code                          | Is                                                                         | In      |
+| ----------------------------- | -------------------------------------------------------------------------- | ------- |
+| `^p`, `^l`, `^m`, `^n`        | A paragraph's end, a line, page and column break                           | Both    |
+| `^t`, `^s`, `^~`, `^-`        | A tab, a non-breaking space, a non-breaking and optional hyphen            | Both    |
+| `^+`, `^=`, `^%`, `^v`, `^q`  | An em and en dash, §, ¶, a 1/4 em space                                    | Both    |
+| `^^`, `^13`, `^0233`, `^u233` | A `^`; a character by its number                                           | Both    |
+| `^?`, `^#`, `^$`, `^w`        | Any character, digit, letter; white space, one or more                     | Find    |
+| `^g`, `^f`, `^e`, `^a`, `^d`  | A picture or object, a footnote's and endnote's mark, a comment's, a field | Find    |
+| `^b`                          | A section break                                                            | Find    |
+| `^&`                          | What was found                                                             | Replace |
+
+With `wildcards` the query is Word's pattern, its capitals counted: `?` one character, `*` any number (as
+few as can be), `[abc]`, `[a-z]`, `[!a-z]`, `<` and `>` a word's beginning and end, `@` one or more of what is
+before it, `{3}`, `{2,}`, `{2,5}` that many, `( )` a part that `\1` to `\9` names in the query and the
+replacement; `\` before a sign is the sign itself. Codes are read in them too, `^p` included.
+
 Bookmarks and the outline:
 
 | Function                                      | Does                                                                                                                                                                               |
@@ -1971,7 +2011,7 @@ Stable, for plugins and code that edits documents directly:
   `ChangeFilter`, `ControlInsertOptions`, `ControlPropertiesPatch`, `ControlRange`,
   `ControlValue`, `ControlValueInput`, `CrossReference`, `CrossReferenceTargets`,
   `FieldDisplay`, `FieldInstruction`, `FieldPage`, `FieldSkip`, `FieldSkipReason`,
-  `FindOptions`, `ReplaceRefusal`, `ReplaceReport`, `InsertFieldOptions`,
+  `FindOptions`, `FindFormat`, `FindPlace`, `FindRange`, `FindResult`, `FindProblem`, `ReplaceOptions`, `ReplaceRefusal`, `ReplaceReport`, `InsertFieldOptions`,
   `TableOfContentsOptions`, `UpdateFieldsOptions`, `InsertNoteOptions`, `NoteKind`,
   `NoteNumber`, `NoteNumberOptions`, `NewPicture`, `BookmarkInfo`, `BookmarkResult`,
   `OutlineEntry`, `SectionAt`, `SectionBreakKind`, `SectionColumns`, `SectionSetup`,
@@ -2443,7 +2483,8 @@ version. Details, the read format and examples: the
   reference is refused, or with `untracked: true` moved untracked (`Changed.untracked`); `replaceText(null, find, replacement,
   ReplaceOptions?)` replaces in the whole document (core's `replaceAll`: the body, headers,
   footers, notes; 500 places at most); `ReplaceOptions` also takes `matchCase` (default true;
-  false follows the found text's capitals) and `wholeWord`.
+  false follows the found text's capitals) and `wholeWord`, and since Phase 54 `codes`, `wildcards`,
+  `format` and `give` (`TextLook`: `formatText`'s names, and a paragraph or character `style`).
 - Page setup and untracked edits (43.3, ADR-0024): `pageSetup(handle | null, PageSetup)` →
   `Changed`: the section `handle`'s block is in, or every section (null), tracked as
   `w:sectPrChange` (`margins`, `orientation`, `size`, `columns`, `start`, `lineNumbers`,

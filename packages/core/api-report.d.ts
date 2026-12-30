@@ -161,21 +161,23 @@ export { DEFAULT_SETTINGS, type DocumentSettings, type FoliDocumentV2, PAGE_SIZE
 export { type ExportLoss, type ExportOptions, type ExportResult, exportHtml, exportMarkdown, exportText, type HtmlExportOptions, } from "./export/index.js";
 export { type AttributeSpec, type AttributeSpecs, type Attrs, ContentMatch, FoliDocumentError, Fragment, Mark, type MarkJSON, type MarkSpec, MarkType, Node, type NodeJSON, NodeRange, type NodeSpec, NodeType, ReplaceError, ResolvedPos, Schema, type SchemaSpec, Slice, type SliceJSON, TextNode, } from "./model/index.js";
 export { ALIGNMENTS, type Alignment, type BlockJSON, type BulletListJSON, type ColorMarkJSON, type DocJSON, type HardBreakJSON, HEADING_LEVELS, type HeadingJSON, type HeadingLevel, type HorizontalRuleJSON, type InlineJSON, isColor, isSafeHref, type LinkMarkJSON, type ListItemJSON, MARK_TYPES, type MarkName, type MarkNameJSON, type OrderedListJSON, type PageBreakJSON, type ParagraphJSON, SAFE_LINK_PROTOCOLS, SIMPLE_MARK_TYPES, type SimpleMarkJSON, type SimpleMarkName, type TextJSON, } from "./schema.js";
-export { AllSelection, type AppliedFormatting, type AutoFormatOptions, type AutoFormatRule, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, arrowAcrossLeaf, autoFitTable, autoFormat, autoFormatRules, autoFormatted, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellsRefused, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type ConvertRefused, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, canSort, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeList, changeName, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, continueNumbering, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentLists, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteCells, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentOutline, documentProperties, documentSections, documentStyles, drawTableLine, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, eraseTableLine, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindMatch, type FindOptions, FORMULA_FUNCTIONS, type FoliCommands, type FormattingLevel, type FormulaProblem, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, formulaAt, formulaResult, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, gridlinesShown, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertCells, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertFormula, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, moveTable, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, named, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, PASTE_MODES, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PasteMode, type PasteOffer, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, proposedFormula, type ReceivedBroadcast, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, redoOrRepeat, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, repeat, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type SortKey, type SortOptions, type SortRefused, type SortTarget, type SortType, type SplitCellsOptions, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, selectTablePart, sendableSteps, sequenceName, setAlign, setAutoFormatRule, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, sinkListItem, sort, sortTarget, spellingShown, splitBlock, splitCell, splitCells, splitCellsRefused, splitListItem, splitTable, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TextToTableOptions, type TextToTablePlan, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, tableToText, tableToTextRefused, textDirectionAt, textToTable, textToTablePlan, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UndoStep, type UpdateFieldsOptions, underlineAt, undo, undoAutoFormat, undoDepth, undoSteps, undoTo, unicodeMathToOmml, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
+export { AllSelection, type AppliedFormatting, type AutoFormatOptions, type AutoFormatRule, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, arrowAcrossLeaf, autoFitTable, autoFormat, autoFormatRules, autoFormatted, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellsRefused, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type ConvertRefused, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, canSort, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeList, changeName, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, continueNumbering, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentLists, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteCells, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentOutline, documentProperties, documentSections, documentStyles, drawTableLine, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, eraseTableLine, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindFormat, type FindMatch, type FindOptions, type FindPlace, type FindProblem, type FindRange, type FindResult, FORMULA_FUNCTIONS, type FoliCommands, type FormattingLevel, type FormulaProblem, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, formulaAt, formulaResult, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, gridlinesShown, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertCells, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertFormula, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, moveTable, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, named, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, PASTE_MODES, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PasteMode, type PasteOffer, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, proposedFormula, type ReceivedBroadcast, type ReplaceOptions, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, redoOrRepeat, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, repeat, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type SortKey, type SortOptions, type SortRefused, type SortTarget, type SortType, type SplitCellsOptions, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, search, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, selectTablePart, sendableSteps, sequenceName, setAlign, setAutoFormatRule, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, similarFormat, sinkListItem, sort, sortTarget, spellingShown, splitBlock, splitCell, splitCells, splitCellsRefused, splitListItem, splitTable, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TextToTableOptions, type TextToTablePlan, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, tableToText, tableToTextRefused, textDirectionAt, textToTable, textToTablePlan, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UndoStep, type UpdateFieldsOptions, underlineAt, undo, undoAutoFormat, undoDepth, undoSteps, undoTo, unicodeMathToOmml, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
 export { AddMarkStep, canJoin, canSplit, findWrapping, liftTarget, type Mappable, Mapping, type MapResult, NodeMarkupBatchStep, NodeMarkupStep, type NodeTypeWithAttrs, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Step, type StepJSON, StepMap, type StepParser, StepResult, type StoryMaps, Transform, TransformError, } from "./transform/index.js";
 export { type AbstractNumberingJSON, type BorderJSON, type CellPropertiesJSON, type CommentJSON, type ContentOptions, type ControlJSON, createDocument, type DocumentPropertiesJSON, type Extension, type ExtensionNodeSpec, type FoliDocument, type FoliDocumentV3, type FoliDocumentV4, HIGHLIGHT_COLORS, halfPointsToPt, JUSTIFICATIONS, type Justification, type LineNumbersJSON, type MeasureJSON, migrateToV3, migrateToV4, migrateToV5, mmToTwips, type NotePropertiesJSON, type NumberingInstanceJSON, type NumberingLevelJSON, type PageBackgroundJSON, type PageBordersJSON, type ParagraphPropertiesJSON, type ParseOptions, parseContent, parseDocument, ptToTwips, type ResourceJSON, type RowPropertiesJSON, SCHEMA_VERSION, type SectionJSON, type ShadingJSON, type StoryJSON, type StyleJSON, TABLE_CONDITIONS, type TableCondition, type TableConditionJSON, type TablePropertiesJSON, type ThemeJSON, TWIPS_PER_INCH, TWIPS_PER_POINT, twipsToMm, twipsToPt, twipsToPx, type WatermarkJSON, type WordSettingsJSON, } from "./v3/index.js";
 
 // internal.d.ts
 export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
-export { equationText } from "./state/find.js";
+export { equationText, searchInComments } from "./state/find.js";
+export { plainQuery, withCodes } from "./state/findcodes.js";
 export { type NumberStyle, numberStyle } from "./state/formula.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
 export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, dismissAutoFormat, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, making, noteKindOf, onBody, type PasteLook, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
+export { rangeSelection } from "./state/layout.js";
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 export { sortedCells } from "./state/sort.js";
-export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
+export { DRAFT_STYLE, draftFormat, draftLook, formatDraft, styleDraft, } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
 export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
 export { galleryStyle, tinted } from "./state/tablestyles.js";
@@ -275,6 +277,13 @@ export declare class Fragment {
     /** Total size of the children, in positions. */
     readonly size: number;
     static readonly empty: Fragment;
+    /**
+     * The child found last and where it starts. Looking for a position starts here: work goes on near
+     * where it was, and a long document's blocks are then not counted from the first each time. A
+     * changed copy keeps it when nothing before it changed.
+     */
+    private nearIndex;
+    private nearOffset;
     private constructor();
     /** Builds a fragment, merging adjacent text nodes with equal marks. */
     static fromArray(nodes: readonly Node[]): Fragment;
@@ -304,6 +313,13 @@ export declare class Fragment {
     cutByIndex(from: number, to: number): Fragment;
     /** A copy with the child at `index` replaced. Does not merge text; callers keep normal form. */
     replaceChild(index: number, node: Node): Fragment;
+    /**
+     * A copy with the children from index `from` to `to` replaced by `nodes`, equal text merged
+     * among them and with the children beside them.
+     */
+    splice(from: number, to: number, nodes: readonly Node[]): Fragment;
+    /** `copy`, that has the same children up to `index`, knowing the place found last here. */
+    private nearby;
     /** The child containing `pos`, or the child starting at `pos`; `index` = childCount at the end. */
     findIndex(pos: number): {
         index: number;
@@ -631,8 +647,11 @@ export declare class NodeType {
      * would make an invalid document.
      */
     createOpen(attrs?: Attrs | null, content?: Fragment | Node | readonly Node[] | null): Node;
-    /** True if `content` matches the content expression and only carries allowed marks. */
-    validContent(content: Fragment): boolean;
+    /**
+     * True if `content` matches the content expression and only carries allowed marks. `changed`:
+     * the children whose marks are not known to be allowed already (all, when not given).
+     */
+    validContent(content: Fragment, changed?: readonly Node[]): boolean;
     allowsMarkType(type: MarkType): boolean;
     allowsMarks(marks: readonly Mark[]): boolean;
     /** Whether content of `other` may be joined into a node of this type (validated after). */
@@ -1588,7 +1607,9 @@ export interface FoundMatches extends FindOptions {
     scroll?: boolean;
 }
 /** The commands Word has keys for, answered by what the app shows for them. */
-export type NavigationRequest = "find" | "replace" | "goTo" | "next" | "previous" | "bookmarks" | "outline";
+export type NavigationRequest = "find" | "replace" | "goTo" | "next" | "previous" | "bookmarks" | "outline"
+/** Find pictures, shapes and other objects; find text formatted as at the selection. */
+ | "objects" | "similar";
 /**
  * Where a ruler's parts are on the screen (31.1): x and y in client px (as
  * `getBoundingClientRect` gives them), read when asked, so they follow scrolling and the zoom.
@@ -2294,20 +2315,63 @@ export declare function insertTableOfFigures(options?: TableOfFiguresOptions): C
 
 // state/find.d.ts
 import { type Editor, type EditorDocument } from "./editor.js";
+import { type FindProblem } from "./findcodes.js";
+import { type FindFormat } from "./findformat.js";
+/** Where find looks: the text, headers and footers, footnotes and endnotes, text boxes and shapes. */
+export type FindPlace = "body" | "headers" | "notes" | "textBoxes";
 export interface FindOptions {
-    /** Capitals count. Default false. */
+    /** Capitals count. Default false; wildcards always count them. */
     matchCase?: boolean | undefined;
     /** Only whole words (ignored when the query has a space, as in Word). Default false. */
     wholeWord?: boolean | undefined;
+    /** Only where a word begins, or ends, with what is found. */
+    matchPrefix?: boolean | undefined;
+    matchSuffix?: boolean | undefined;
+    /** Finds the text with punctuation, or spaces, between its characters. Not with wildcards. */
+    ignorePunctuation?: boolean | undefined;
+    ignoreSpace?: boolean | undefined;
+    /**
+     * Word's codes are read in the query and the replacement: `^p` a paragraph's end, `^t` a tab,
+     * `^&` what was found… (docs/api.md). Default false: a `^` is a `^`.
+     */
+    codes?: boolean | undefined;
+    /** The query is a pattern of Word's wildcards (`<(*)@>`); codes are read too. */
+    wildcards?: boolean | undefined;
+    /** Only text that looks so. With an empty query: each stretch of a paragraph that does. */
+    format?: FindFormat | undefined;
+    /** Only these places. Default: all. */
+    in?: readonly FindPlace[] | undefined;
+    /** Only in these ranges of one story (null: the body), as the selection's. */
+    within?: FindRange | undefined;
+}
+/** A part of the document to look in. */
+export interface FindRange {
+    story: string | null;
+    ranges: readonly (readonly [from: number, to: number])[];
+}
+export interface ReplaceOptions extends FindOptions {
+    /**
+     * Formatting for what replaces the text. With an empty replacement the text found stays and
+     * takes it.
+     */
+    give?: FindFormat | undefined;
 }
 /** A place the query was found. Positions are those of its tree. */
 export interface FindMatch {
     /** The story it is in; null: the body. */
     story: string | null;
     from: number;
+    /** `from` too for the last paragraph's end, which has nothing after it. */
     to: number;
-    /** The text found, as the document has it. */
+    /** The text found, as the document has it (a paragraph's end a line feed, an object U+FFFC). */
     text: string;
+}
+export interface FindResult {
+    matches: FindMatch[];
+    /** The search took too much work and stopped: there may be more matches than these. */
+    stopped: boolean;
+    /** Why the query cannot be read; null when it can. */
+    problem: FindProblem | null;
 }
 /** Why a match was left as it is. */
 export type ReplaceRefusal = 
@@ -2321,6 +2385,10 @@ export type ReplaceRefusal =
  | "field-code"
 /** In text already deleted as a tracked change. */
  | "deleted"
+/** A picture, a note or another object in it would be lost. */
+ | "object"
+/** A paragraph's end that has to stay: the last one, one before a table, a section's. */
+ | "mark"
 /** The document no longer has this text there. */
  | "stale"
 /** It could not be made or recorded as a tracked change. */
@@ -2331,8 +2399,15 @@ export interface ReplaceReport {
         match: FindMatch;
         reason: ReplaceRefusal;
     }[];
+    /** Finding every match took too much work: nothing was replaced. */
+    stopped?: boolean | undefined;
+    /** Why the query or the replacement cannot be read: nothing was replaced. */
+    problem?: FindProblem | undefined;
 }
-/** Where `query` is in a plain text, by Word's rules: `[from, to]` pairs, none overlapping. */
+/**
+ * Where `query` is in a plain text, by Word's rules: `[from, to]` pairs, none overlapping. Of the
+ * options, those about capitals and words; a query is the text it is.
+ */
 export declare function findInText(text: string, query: string, options?: FindOptions): [number, number][];
 /**
  * An OMML equation's characters: its runs' text (`m:t`), structure left out, without Word's
@@ -2344,21 +2419,33 @@ export declare function equationText(xml: string, hideDeleted?: boolean): string
  * Every place `query` is, in the body then in each story, as the document shows now: a field's
  * code only while codes are shown (its result then not), text deleted as a tracked change only in
  * the `markup` review view, no control's placeholder, no hidden text. A `document` is read as an
- * editor would load it, with those at their defaults.
+ * editor would load it, with those at their defaults. A query that cannot be read finds nothing,
+ * and one that takes too much work a part: `search` tells them apart.
  */
 export declare function findAll(target: Editor | EditorDocument, query: string, options?: FindOptions): FindMatch[];
+/**
+ * What `findAll` gives, and whether that is all of it: the work of a search with codes, wildcards
+ * or formatting is counted, and it stops after so much.
+ */
+export declare function search(target: Editor | EditorDocument, query: string, options?: FindOptions): FindResult;
 /**
  * Replaces one match found by `findAll`: tracked when tracking is on, in the formatting of the
  * match's first character, its capitals followed unless `matchCase`. Anything between its pieces
  * that draws nothing (a bookmark, a comment's anchor) stays. A line feed in `text` makes a line
  * break, a tab a tab. The caret goes after it. One undo step.
+ *
+ * `query` with the options it was found by is needed for a match of codes, wildcards or formatting:
+ * the match is looked for again where it was, and left alone (`stale`) when it is no longer that.
  */
-export declare function replace(editor: Editor, match: FindMatch, text: string, { matchCase }?: Pick<FindOptions, "matchCase">): ReplaceReport;
+export declare function replace(editor: Editor, match: FindMatch, text: string, options?: ReplaceOptions & {
+    query?: string | undefined;
+}): ReplaceReport;
 /**
  * Replaces every match of `query`, in the body and every story, as one undo step. What may not be
- * replaced stays and is in `refused`, with why.
+ * replaced stays and is in `refused`, with why. A search that takes too much work replaces nothing
+ * (`stopped`): never a part of the matches without saying so.
  */
-export declare function replaceAll(editor: Editor, query: string, text: string, options?: FindOptions): ReplaceReport;
+export declare function replaceAll(editor: Editor, query: string, text: string, options?: ReplaceOptions): ReplaceReport;
 /** A place the query was found in a comment's text. */
 export interface CommentMatch {
     /** The comment's `id`. */
@@ -2371,18 +2458,21 @@ export interface CommentMatch {
 }
 /**
  * Every place `query` is in the document's comments (replies too), in the order the document
- * stores them, with the rules of `findAll`. Find in the body and stories leaves comments out, as
- * Word's "Main document" does.
+ * stores them, with the rules of `findAll` (places and ranges do not count here). Find in the body
+ * and stories leaves comments out, as Word's "Main document" does.
  */
 export declare function findInComments(target: Editor | EditorDocument, query: string, options?: FindOptions): CommentMatch[];
+/** `findInComments`, and whether that is all of it. For `@folijs/core/internal`. */
+export declare function searchInComments(target: Editor | EditorDocument, query: string, options?: FindOptions): {
+    matches: CommentMatch[];
+    stopped: boolean;
+};
 /**
  * Replaces every match of `query` in the document's comments, with the rules of `replaceAll`,
- * as one undo step; comments are not tracked changes (Word records none in them). A match on a
- * field's code, a custom node, text deleted as a tracked change or a match over a field result's
- * edge stays, and is counted in `refused`.
+ * as one undo step; comments are not tracked changes (Word records none in them). What may not be
+ * replaced stays, and is counted in `refused`.
  */
-export declare function replaceInComments(editor: Editor, query: string, text: string, options?: FindOptions): {
-    replaced: number;
+export declare function replaceInComments(editor: Editor, query: string, text: string, options?: ReplaceOptions): Omit<ReplaceReport, "refused"> & {
     refused: number;
 };
 /**
@@ -2390,6 +2480,65 @@ export declare function replaceInComments(editor: Editor, query: string, text: s
  * `backward` the previous, around the end of the document.
  */
 export declare function nextMatch(editor: Editor, matches: readonly FindMatch[], backward?: boolean): FindMatch | null;
+
+// state/findcodes.d.ts
+/**
+ * Word's codes (`^p`) and wildcards in find and replace (ADR-0030, 1 and 2): what is typed becomes
+ * a short program, never a regular expression, run by a backtracking matcher that counts its
+ * steps. For each repeat it keeps where the rest is known to fail, so a pattern with several `*`
+ * costs the length of the text and not a power of it.
+ */
+/** Why a query or a replacement cannot be read. */
+export type FindProblem = 
+/** A `^` code that does not exist, or that cannot be used there. */
+"code"
+/** `[`, `(` or `{` left open, `]`, `)` or `}` without one, an empty one, or a group in a group. */
+ | "bracket"
+/** A range from a later character to an earlier one (`[z-a]`). */
+ | "range"
+/** `@` or `{2,5}` with nothing before it to repeat, or numbers that are not 1 to 255 in order. */
+ | "repeat"
+/** `\2` without a second group. */
+ | "group"
+/** Nothing that could be found (`<` alone), or a `\` or a `^` at the end. */
+ | "pattern";
+/** `text` as a query or a replacement with codes that means those characters. */
+export declare const withCodes: (text: string) => string;
+/**
+ * A query with codes as the plain text it is, when it is no more than that: then it is looked for
+ * as one. Null when it needs the matcher.
+ */
+export declare function plainQuery(query: string): {
+    text: string;
+} | FindProblem | null;
+
+// state/findformat.d.ts
+/**
+ * Formatting to find and to give (ADR-0030, 5 and 8): the document's own properties and marks, as a
+ * style's. What is looked for is compared with what the text looks like (defaults, table style,
+ * styles, its own), and only the values named are.
+ */
+import type { MarkJSON } from "../model/index.js";
+import type { ParagraphPropertiesJSON } from "../v3/document.js";
+import type { EditorState } from "./state.js";
+/**
+ * Formatting to look for, or to give what replaces the text found. The names and values are the
+ * document's, as in a style: `{ run: [{ type: "color", attrs: { value: "FF0000" } }] }` is red text.
+ * Looked for, only the values named count; `{ type: "highlight" }` alone is any highlight.
+ */
+export interface FindFormat {
+    /** The paragraph's formatting. */
+    paragraph?: ParagraphPropertiesJSON | undefined;
+    /** The text's formatting. */
+    run?: readonly MarkJSON[] | undefined;
+    /** A paragraph or character style's id. */
+    style?: string | undefined;
+}
+/**
+ * The formatting at the selection as something to look for (Word's "text with similar
+ * formatting"): its paragraph's style and what the text looks like. Null outside a document's text.
+ */
+export declare function similarFormat(state: EditorState): FindFormat | null;
 
 // state/format.d.ts
 import { type Alignment } from "../schema.js";
@@ -2480,7 +2629,9 @@ export { type BuiltInCommands, createEditor, type DocumentTarget, type Editor, t
 export { insertEquation, isDisplayEquation, selectedEquation, setEquation, } from "./equations.js";
 export { caretStop, type Field, type FieldDisplay, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, sameSpot, toggleFieldCodes, } from "./fields.js";
 export { type CaptionNumbering, type CaptionOptions, type CrossReference, type CrossReferenceTargets, crossReferenceTargets, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, formatDatePicture, formatNumericPicture, formulaAt, formulaResult, type InsertFieldOptions, insertCaption, insertCrossReference, insertDate, insertField, insertFormula, insertPageNumber, insertTableOfContents, insertTableOfFigures, parseFieldInstruction, proposedFormula, sequenceName, type TableOfContentsOptions, type TableOfFiguresOptions, type UpdateFieldsOptions, updateFields, } from "./fieldupdate.js";
-export { type CommentMatch, type FindMatch, type FindOptions, findAll, findInComments, findInText, nextMatch, type ReplaceRefusal, type ReplaceReport, replace, replaceAll, replaceInComments, } from "./find.js";
+export { type CommentMatch, type FindMatch, type FindOptions, type FindPlace, type FindRange, type FindResult, findAll, findInComments, findInText, nextMatch, type ReplaceOptions, type ReplaceRefusal, type ReplaceReport, replace, replaceAll, replaceInComments, search, } from "./find.js";
+export type { FindProblem } from "./findcodes.js";
+export { type FindFormat, similarFormat } from "./findformat.js";
 export { alignAt, colorAt, setAlign, setHighlight, setTextColor, } from "./format.js";
 export { FORMULA_FUNCTIONS, type FormulaProblem } from "./formula.js";
 export { closeHistory, type HistoryOptions, history, joinHistory, redo, redoDepth, undo, undoDepth, } from "./history.js";
@@ -2524,6 +2675,7 @@ export { wordKeymap } from "./wordkeys.js";
  * tracking (Foli does not record an object's layout change, as it does not its size).
  */
 import type { Node } from "../model/index.js";
+import { type Selection } from "./selection.js";
 import { type Command, type EditorState } from "./state.js";
 /** How text goes around an object: `inline` is in line with text (no `float`). */
 export type ObjectWrap = "inline" | "square" | "tight" | "through" | "topAndBottom" | "behind" | "inFront";
@@ -2553,6 +2705,11 @@ export declare function selectedObject(state: EditorState): {
     node: Node;
     pos: number;
 } | null;
+/**
+ * What going to `from..to` of `doc` selects: the one picture or other object that is there, or the
+ * text. For `@folijs/core/internal`.
+ */
+export declare function rangeSelection(doc: Node, from: number, to: number): Selection;
 /** How text goes around `node` (a picture or a text box). */
 export declare function objectWrap(node: Node): ObjectWrap;
 /** Whether `node` moves with its paragraph (false: fixed on the page; in line: true). */
@@ -3840,6 +3997,7 @@ export {};
 
 // state/styledraft.d.ts
 import { type Editor } from "./editor.js";
+import { type FindFormat } from "./findformat.js";
 import type { EditorState } from "./state.js";
 import { type StyleDefinition } from "./styles.js";
 /** The style of a draft's own text: empty, on the chosen base. */
@@ -3852,6 +4010,13 @@ export declare const DRAFT_STYLE = "FoliDraftStyle";
 export declare function styleDraft(state: EditorState, type: "paragraph" | "linked" | "character", from: Pick<StyleDefinition, "basedOn" | "paragraph" | "run">): Editor;
 /** The formatting set in a draft, as a style's own. */
 export declare function draftLook(draft: Editor): Pick<StyleDefinition, "paragraph" | "run">;
+/**
+ * A small editor to name formatting to find or to give in (54.3), with the dialogs the text has:
+ * two paragraphs that agree in nothing but `format`, so all else shows as a blank box.
+ */
+export declare function formatDraft(state: EditorState, format: FindFormat): Editor;
+/** What the paragraphs of a `formatDraft` agree in: the formatting named there. */
+export declare function draftFormat(draft: Editor): FindFormat;
 
 // state/styles.d.ts
 import type { MarkJSON } from "../model/index.js";
@@ -4941,7 +5106,7 @@ export declare function fitPaste(state: EditorState, content: unknown, definitio
  * with Word's definitions when first applied.
  */
 import type { BorderJSON } from "../v3/document.js";
-import type { ParagraphFormat, RunFormat } from "../v3/resolve.js";
+import type { CellFormat, ParagraphFormat, RunFormat } from "../v3/resolve.js";
 import { type Command, type EditorState } from "./state.js";
 /**
  * The paragraph styles a style picker offers: the document's, its default first, then Word's
@@ -5201,7 +5366,7 @@ export declare function setRunEffects(effects: RunEffects): Command;
  * Font dialog reads them: a property the runs differ in is left out (Word's blank box). Null
  * outside a Word document.
  */
-export declare function runFormatAt(at: EditorState): Partial<RunFormat> | null;
+export declare function runFormatAt(at: EditorState, cellAt?: (pos: number) => CellFormat | undefined): Partial<RunFormat> | null;
 /**
  * Takes direct character formatting off the selected text (or the text typed next): Word's
  * Ctrl+Space. The text then shows its paragraph's and character style's formatting.
@@ -5636,12 +5801,21 @@ export declare class TransformError extends Error {
 export declare class Transform {
     private current;
     readonly steps: Step[];
-    /** The document before each step. */
-    readonly docs: Node[];
+    /** The documents before the steps, without most of them when there are many. */
+    private readonly kept;
+    /** The last document made again, and which it is. */
+    private made;
     readonly mapping: Mapping;
     constructor(current: Node);
     /** The document after all steps so far. Changes only through steps. */
     get doc(): Node;
+    /** The document before each step. After very many steps they are made again: see `docBefore`. */
+    get docs(): Node[];
+    /**
+     * The document before step `index` (after the last one: `doc`). Cheapest asked for in order,
+     * and without holding them all.
+     */
+    docBefore(index: number): Node;
     /** The document before any step. */
     get before(): Node;
     get docChanged(): boolean;

@@ -556,6 +556,27 @@ describe("comments (19.2)", () => {
     expect(replaceInComments(editor, "cat", "dog")).toEqual({ replaced: 1, refused: 0 });
   });
 
+  it("gives a style the document does not have yet, which comes with it", () => {
+    const editor = withComments();
+    const give = { style: "Heading7" };
+    expect(editor.getDocument().styles.some((s) => s.id === "Heading7")).toBe(false);
+    expect(replaceInComments(editor, "cat", "", { give }).replaced).toBe(3);
+    expect(editor.getDocument().comments?.[0]?.content[0]?.attrs?.style).toBe("Heading7");
+    expect(editor.getDocument().styles.some((s) => s.id === "Heading7")).toBe(true);
+    expect(undoDepth(editor.state)).toBe(1);
+    editor.commands.undo();
+    expect(editor.getDocument().comments).toEqual(comments);
+  });
+
+  it("puts no page break in a comment", () => {
+    const editor = withComments();
+    expect(replaceInComments(editor, "cat", "^m", { codes: true })).toEqual({
+      replaced: 0,
+      refused: 3,
+    });
+    expect(editor.getDocument().comments).toEqual(comments);
+  });
+
   it("does nothing when nothing matches", () => {
     const editor = withComments();
     const before = editor.state;

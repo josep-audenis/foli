@@ -286,6 +286,7 @@ test("a bullet and a number format defined, by keyboard too", async ({ page }) =
 });
 
 test("no accessibility faults in the menus and dialogs, wide and narrow", async ({ page }) => {
+  test.slow(); // about 22 s in WebKit alone, past the timeout under parallel load
   await open(page, ["First item"]);
   const faults = async () =>
     (await new AxeBuilder({ page }).include(".foli-ribbon").analyze()).violations.map((v) => [

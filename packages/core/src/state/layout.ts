@@ -8,7 +8,7 @@
 import type { Node } from "../model/index.js";
 import { attempt } from "./attempt.js";
 import { closeHistory } from "./history.js";
-import { NodeSelection } from "./selection.js";
+import { NodeSelection, type Selection, TextSelection } from "./selection.js";
 import { type Command, type EditorState, Plugin, PluginKey } from "./state.js";
 import { trackedMove, trackState } from "./track.js";
 
@@ -72,6 +72,17 @@ export function selectedObject(state: EditorState): { node: Node; pos: number } 
   return OBJECTS.has(name)
     ? { node: (selection as NodeSelection).node, pos: selection.from }
     : null;
+}
+
+/**
+ * What going to `from..to` of `doc` selects: the one picture or other object that is there, or the
+ * text. For `@folijs/core/internal`.
+ */
+export function rangeSelection(doc: Node, from: number, to: number): Selection {
+  const node = to - from === 1 ? doc.nodeAt(from) : null;
+  return node && OBJECTS.has(node.type.name)
+    ? NodeSelection.create(doc, from)
+    : TextSelection.create(doc, from, to);
 }
 
 /** How text goes around `node` (a picture or a text box). */

@@ -241,7 +241,10 @@ Find and navigation (11.11, `state/find.ts`, `state/navigation.ts`): each tree i
 lines, a paragraph's searchable text with the pieces of the tree behind it, kept per tree in a
 `WeakMap` while what shows stays the same (codes, review view, controls), so a keystroke in the panel
 is an `indexOf` per line. What draws nothing adds no text, so a match runs across it; what draws
-something else adds a barrier character. `replaceAll` builds one edit per tree and `editTrees` (in
+something else adds a barrier character. Codes, wildcards and formatting (Phase 54, ADR-0030) are
+compiled to a program (`state/findcodes.ts`) that a matcher runs over the lines, joined where a match can
+cross a paragraph's end, counting its steps; `state/findformat.ts` compares effective formatting through
+the `Resolver` and gives it. `replaceAll` builds one edit per tree and `editTrees` (in
 `state/stories.ts`) makes them one body transaction, each story's as a `StoryEditStep` after its own
 tracking, filters and appended transactions, so tracking, control locks and placeholders work as
 when typing and undo is one step. A floor on revision ids keeps the trees' new ids apart. A match is

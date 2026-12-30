@@ -128,6 +128,10 @@ the objects `format_text` and `format_paragraph` already describe, and only wher
 are allowed; elsewhere the words grow by `list_styles`' `details` and `format_text`'s `style`: about
 25,700, and 29,900 with `--code`.
 
+Phase 54 gives `replace_text` Word's codes, wildcards, a formatting to find and one to give, as
+options of the tool there was: 1,815 characters with its schema (`format` and `give` are described in
+words), the list 28,339, and 32,938 with `--code`.
+
 `run`'s summary of `doc` grows with each method (23.3's eight added about 800 characters): the
 later tasks keep their method lines short. With `--code` the 15,000 aim was passed in 23.4, and without it in 23.6: it
 is raised to about 22,000 for the phase. At its end: 18 tools and 16,960 characters with schemas; 19 and 21,258 with `--code`; 19 and 17,976 with `--review`; 20 and 22,488 with both, the instructions 1,631 (the four areas still to come cost about 1,500 each),

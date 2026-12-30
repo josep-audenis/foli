@@ -4,6 +4,7 @@
  * (it is imported by it).
  */
 import type { Mark, Node } from "../model/index.js";
+import type { Step } from "../transform/steps.js";
 import type { Transform } from "../transform/transform.js";
 
 /**
@@ -58,6 +59,13 @@ export function keepLastMark(tr: Transform, pos: number, last: Node, tail = 0): 
   }
   if (changed) tr.setNodeMarkup(pos, merged.type, attrs);
 }
+
+/**
+ * Steps that give a paragraph a formatting somebody asked for (find's, 54.3). While tracking, a
+ * step on a paragraph just joined is the join's own and is left out; these are not.
+ * @internal
+ */
+export const givenSteps = new WeakSet<Step>();
 
 /** Tracked-change marks: typed or pasted text is not part of someone's recorded change. */
 const REVIEW_MARKS = new Set(["insertion", "deletion", "formatChange"]);

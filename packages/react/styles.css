@@ -679,6 +679,58 @@
   min-height: var(--foli-dialog-input-height);
 }
 
+/* A field takes the rest of its label's row; Insert has room beside the first list. */
+.foli-find-form input[type="text"],
+.foli-find-form select {
+  flex-basis: calc(100% - 10em);
+}
+
+.foli-find-formatting select:first-of-type {
+  flex-basis: calc(100% - 16em);
+}
+
+.foli-find-panel[hidden] {
+  display: none;
+}
+
+/* What is looked for beside the text, or given with it: under its field. */
+.foli-find-summary {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 13px;
+}
+
+.foli-find-more {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.foli-find-formatting {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px 8px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: var(--foli-dialog-radius);
+}
+
+/* The Font or Paragraph dialog of the panel, where the panel was. */
+.foli-dialog-card.foli-find-dialog {
+  position: fixed;
+  top: 8px;
+  right: 16px;
+  left: auto;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+
 .foli-find-option {
   display: inline-flex;
   align-items: center;
@@ -690,7 +742,8 @@
   height: auto;
 }
 
-.foli-find-panel button:disabled {
+.foli-find-panel button:disabled,
+.foli-find-panel button[aria-disabled="true"] {
   color: GrayText;
   cursor: default;
 }

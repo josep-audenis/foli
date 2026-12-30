@@ -7,7 +7,9 @@
 export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 // Word's equations (35.5): their characters, as find and the agent read them.
-export { equationText } from "./state/find.js";
+export { equationText, searchInComments } from "./state/find.js";
+// Find's codes (54.1): a query that is plain text, and a text as a query.
+export { plainQuery, withCodes } from "./state/findcodes.js";
 // A language's separators and currency (53.5), as formulas are read and written.
 export { type NumberStyle, numberStyle } from "./state/formula.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
@@ -43,6 +45,8 @@ export {
   withEnvelope,
   wordContext,
 } from "./state/index.js";
+// What going to a place selects: an object, or text (54.5).
+export { rangeSelection } from "./state/layout.js";
 // What two lists have the same (Phase 51), for the list menus' tiles.
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
@@ -51,7 +55,14 @@ export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js
 // The cells Sort goes by, for its dialog to follow (53.2).
 export { sortedCells } from "./state/sort.js";
 // A style's formatting set with the text's own commands (50.4, 50.8): the dialog and the agent.
-export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
+// Formatting to find and to give, set the same way (54.3).
+export {
+  DRAFT_STYLE,
+  draftFormat,
+  draftLook,
+  formatDraft,
+  styleDraft,
+} from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
 // A cell around a position (36.5: the Border Painter finds the cell it paints); a table's cells on
 // its grid (53.7: the cell a "+" is beside).

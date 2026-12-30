@@ -1131,8 +1131,8 @@ const TEXT_COLORS = (state: EditorState): readonly ToolbarColor[] => [
   { name: "Automatic", color: null },
   ...themeColors(state),
 ];
-/** Word's highlight colors, in its order (a document opened in Word shows these exactly). */
-const HIGHLIGHTS: readonly ToolbarColor[] = [
+/** Word's highlight colors, in its order (a document opened in Word shows these exactly). @internal */
+export const HIGHLIGHTS: readonly ToolbarColor[] = [
   { name: "None", color: null },
   { name: "Yellow", color: "#ffff00" },
   { name: "Bright green", color: "#00ff00" },
@@ -2441,6 +2441,8 @@ function navigationActions(body: Editor): readonly Action[] {
     item("goTo", "Go to\u2026"),
     item("bookmarks", "Bookmarks\u2026"),
     item("outline", "Outline"),
+    item("objects", "Find objects"),
+    item("similar", "Find text with similar formatting"),
   ];
 }
 
@@ -2824,6 +2826,17 @@ function subscribeShownFonts(listener: () => void): () => void {
   const fonts = globalThis.document?.fonts;
   fonts?.addEventListener?.("loadingdone", changed);
   return () => fonts?.removeEventListener?.("loadingdone", changed);
+}
+/** The fonts, sizes and colors the Font dialog and its like offer. @internal */
+export function dialogLists(state: EditorState) {
+  return {
+    fonts: fontOptions(state).map((option) => option.value),
+    sizes: SIZES,
+    colors: themeColors(state).filter(
+      (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
+        c.shade === undefined && c.color !== null,
+    ),
+  };
 }
 /** Keys that open a box's list (not the arrows that step its value on Windows). */
 const OPEN_KEYS = new Set([" ", "Enter", "F4"]);
@@ -3324,7 +3337,10 @@ const RIBBON_ITEMS: readonly Item[] = [
     key: "selectMenu",
     label: "Select",
     text: "Select",
-    actions: [{ key: "selectAll", label: "Select all", command: selectAll }],
+    actions: (body) => [
+      { key: "selectAll", label: "Select all", command: selectAll },
+      ...navigationActions(body).filter(({ key }) => key === "objects" || key === "similar"),
+    ],
   },
   // Insert and References (49.4).
   bodyEntry(navigationActions, "bookmarks", {
@@ -6681,18 +6697,6 @@ export function FoliToolbar({
     }
   }
 
-  /** What the Font dialog offers, wherever it opens from. */
-  function dialogLists() {
-    return {
-      fonts: fontOptions(editor.state).map((option) => option.value),
-      sizes: SIZES,
-      colors: themeColors(editor.state).filter(
-        (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-          c.shade === undefined && c.color !== null,
-      ),
-    };
-  }
-
   /** The open dialog of the selection's list (Phase 51). */
   function listDialog({ name, restore }: NonNullable<typeof wordDialog>) {
     const props = {
@@ -6702,10 +6706,11 @@ export function FoliToolbar({
         closed(applied, restore);
       },
     };
-    if (name === "bullet") return <BulletDialog {...props} lists={dialogLists()} />;
-    if (name === "numberFormat") return <NumberFormatDialog {...props} lists={dialogLists()} />;
+    if (name === "bullet") return <BulletDialog {...props} lists={dialogLists(editor.state)} />;
+    if (name === "numberFormat")
+      return <NumberFormatDialog {...props} lists={dialogLists(editor.state)} />;
     if (name === "multilevelList")
-      return <MultilevelListDialog {...props} unit={unit} lists={dialogLists()} />;
+      return <MultilevelListDialog {...props} unit={unit} lists={dialogLists(editor.state)} />;
     if (name === "listIndents") return <ListIndentsDialog {...props} unit={unit} />;
     return <NumberingValueDialog {...props} />;
   }
@@ -8084,7 +8089,7 @@ export function FoliToolbar({
                 editor={editor}
                 style={wordDialog.style ?? null}
                 unit={unit}
-                lists={dialogLists()}
+                lists={dialogLists(editor.state)}
                 onClose={(applied) => {
                   const { restore } = wordDialog;
                   setWordDialog(null);
@@ -8202,7 +8207,7 @@ export function FoliToolbar({
               <DialogCard anchor={wordDialog.restore} onDismiss={() => setWordDialog(null)}>
                 <FontDialog
                   editor={editor}
-                  {...dialogLists()}
+                  {...dialogLists(editor.state)}
                   onClose={(applied) => {
                     const { restore } = wordDialog;
                     setWordDialog(null);

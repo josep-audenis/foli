@@ -1,6 +1,6 @@
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { CommentInfo } from "./comments.js";
-export type { FormatOptions, TextFormat } from "./formatting.js";
+export type { FormatOptions, TextFormat, TextLook } from "./formatting.js";
 export {
   type ContentControlKind,
   type InsertItem,

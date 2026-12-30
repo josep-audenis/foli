@@ -1,5 +1,14 @@
 // @vitest-environment jsdom
-import { createDocument, createEditor, type NavigationRequest } from "@folijs/core";
+import {
+  createDocument,
+  createEditor,
+  type FindOptions,
+  type FoliDocument,
+  findAll,
+  type NavigationRequest,
+  type NodeJSON,
+  type NodeSelection,
+} from "@folijs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorView } from "../index.js";
 import { MatchMarks, rangesInText } from "./matches.js";
@@ -16,14 +25,16 @@ afterEach(() => {
   delete (CSS as unknown as { highlights?: unknown }).highlights;
 });
 
-function setup() {
+const p = (...content: (string | NodeJSON)[]): NodeJSON => ({
+  type: "paragraph",
+  content: content.map((c) => (typeof c === "string" ? { type: "text", text: c } : c)),
+});
+
+function setup(content = [p("one cat")], more: Partial<FoliDocument> = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   const editor = createEditor({
-    document: createDocument({
-      type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "one cat" }] }],
-    }),
+    document: { ...createDocument({ type: "doc", content }), ...more },
   });
   const view = new EditorView(host, editor);
   views.push(view);
@@ -113,6 +124,102 @@ describe("marks", () => {
     root.innerHTML = "<p><span>the c</span><span>at</span></p><p>ca</p><p>t Cat</p>";
     expect(rangesInText(root, "cat", {}).map(String)).toEqual(["c", "at", "Cat"]);
     expect(rangesInText(root, "cat", { matchCase: true }).map(String)).toEqual(["c", "at"]);
+  });
+
+  it("cover each paragraph a match runs over", () => {
+    const registry = fakeHighlights();
+    const { editor, view } = setup([p("one"), p("two"), p("three"), p("four")]);
+    const shown = (query: string, options: FindOptions) => {
+      const matches = findAll(editor, query, options);
+      view.showMatches({ query, ...options, matches, current: matches[0] ?? null });
+      return [...(registry.get("foli-find-current") ?? [])].map(String);
+    };
+    expect(shown("e^ptwo^pt", { codes: true })).toEqual(["e", "two", "t"]);
+    // A paragraph's end has nothing to mark.
+    expect(shown("^p", { codes: true })).toEqual([]);
+  });
+
+  it("are where the match is in a drawn header, for what is no plain text", () => {
+    const registry = fakeHighlights();
+    const red = { type: "color", attrs: { value: "FF0000" } };
+    const { editor, view } = setup([p("a cat")], {
+      stories: {
+        h: {
+          kind: "header",
+          content: {
+            type: "doc",
+            content: [p("cat"), p("a ", { type: "text", text: "cat", marks: [red] }, " cot")],
+          },
+        },
+      },
+      section: { headers: { default: "h" } },
+    });
+    const shown = (query: string, options: FindOptions) => {
+      const matches = findAll(editor, query, options);
+      view.showMatches({ query, ...options, matches, current: null });
+      return [...(registry.get("foli-find") ?? [])].map(
+        (range) => `${range.startContainer.parentElement?.closest("p")?.textContent}: ${range}`,
+      );
+    };
+    const all = ["a cat: cat", "cat: cat", "a cat cot: cat"];
+    expect(shown("cat", {})).toEqual(all);
+    expect(shown("cat", { codes: true })).toEqual(all);
+    expect(shown("", { format: { run: [red] } })).toEqual(["a cat cot: cat"]);
+    expect(shown("c?t", { wildcards: true })).toEqual([...all, "a cat cot: cot"]);
+    // Only the places looked in.
+    expect(shown("cat", { in: ["body"] })).toEqual(["a cat: cat"]);
+  });
+
+  it("stand where the match is after a page's number of another length", () => {
+    const registry = fakeHighlights();
+    const red = { type: "color", attrs: { value: "FF0000" } };
+    const footer = [
+      { type: "text", text: "Page " },
+      { type: "fieldStart" },
+      { type: "fieldCode", attrs: { text: " PAGE " } },
+      { type: "fieldSeparator" },
+      { type: "text", text: "1234" },
+      { type: "fieldEnd" },
+      { type: "text", text: " | " },
+      { type: "text", text: "Confidential", marks: [red] },
+    ];
+    const { editor, view } = setup([p("body")], {
+      stories: { f: { kind: "footer", content: { type: "doc", content: [p(...footer)] } } },
+      section: { footers: { default: "f" } },
+    });
+    const shown = (query: string, options: FindOptions) => {
+      const matches = findAll(editor, query, options);
+      view.showMatches({ query, ...options, matches, current: null });
+      return [...(registry.get("foli-find") ?? [])].map(String);
+    };
+    expect(document.querySelector("[data-foli-page-field]")?.textContent).toBe("1");
+    const text = ["Confidential"];
+    expect(shown("Confidential", {})).toEqual(text);
+    expect(shown("Con*al", { wildcards: true })).toEqual(text);
+    expect(shown("", { format: { run: [red] } })).toEqual(text);
+    expect(shown("confid", { matchPrefix: true })).toEqual(["Confid"]);
+    // A page's number is no text of the story: no match runs over it, but a hint can.
+    expect(shown("e*C", { wildcards: true })).toEqual([]);
+    const hinted = (from: number, to: number) => {
+      expect(view.hint({ story: "f", from, to })).toBe(true);
+      return [...(registry.get("foli-hint") ?? [])].map(String);
+    };
+    expect(hinted(5, 21)).toEqual([" ", "1", " | ", "Conf"]);
+    expect(hinted(1, 6)).toEqual(["Page "]);
+  });
+
+  it("are gone to, an object selected as one", () => {
+    const shape = {
+      type: "shape",
+      attrs: { geometry: "rect", width: 914400, height: 914400 },
+    };
+    const { editor, view } = setup([p("one ", shape, " two")]);
+    const [match] = findAll(editor, "^g", { codes: true });
+    expect(match && view.reveal(match)).toBe(true);
+    expect((editor.state.selection as NodeSelection).node?.type.name).toBe("shape");
+    const [text] = findAll(editor, "two", {});
+    expect(text && view.reveal(text)).toBe(true);
+    expect(editor.state.selection).toMatchObject({ from: 7, to: 10 });
   });
 
   it("leave a page's number alone", () => {

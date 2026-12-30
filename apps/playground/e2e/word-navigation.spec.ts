@@ -94,8 +94,8 @@ const sample = (): Json =>
     paragraph("Another cat at the end."),
   ]);
 
-async function load(page: Page, document: Json = sample()) {
-  await page.goto("/edit.html?toolbar");
+async function load(page: Page, document: Json = sample(), bar = "?toolbar") {
+  await page.goto(`/edit.html${bar}`);
   await page.waitForFunction(() => !!window.foliEdit);
   await page.evaluate((doc) => window.foliEdit.load(doc as never), document);
   await editor(page).click({ position: { x: 200, y: 200 } });
@@ -204,6 +204,49 @@ test("a page's number drawn in a header is not marked", async ({ page }) => {
   });
   expect(inRegions).toBe(0);
   expect((await marks(page)).length).toBeGreaterThan(0);
+});
+
+test("matches stay marked in the rows of a long table that an edit moves", async ({ page }) => {
+  const cell = (value: string) => ({ type: "tableCell", content: [paragraph(value)] });
+  const rows = Array.from({ length: 80 }, (_, r) => ({
+    type: "tableRow",
+    content: [cell(`Row ${r}`), cell(`the cat ${r}`)],
+  }));
+  const table = { type: "table", attrs: { grid: [2000, 4000], layout: "fixed" }, content: rows };
+  await load(page, documentOf([table, paragraph("End.")]));
+  await page.keyboard.press(`${MOD}+f`);
+  await query(page).fill("cat");
+  await expect(status(page)).toContainText("of 82");
+  /** The rows whose match is marked, of the first two pages; every row drawn there has one. */
+  const rowsMarked = () =>
+    page.evaluate(() => {
+      const { highlights } = CSS as unknown as { highlights: Map<string, Set<Range>> };
+      const ranges = ["foli-find", "foli-find-current"].flatMap((n) => [
+        ...(highlights.get(n) ?? []),
+      ]);
+      const pages = [...document.querySelectorAll(".foli-page")].slice(0, 2);
+      const drawn = pages.flatMap((one) =>
+        [...one.querySelectorAll("tr")].filter((tr) => tr.textContent?.includes("cat")),
+      );
+      return {
+        first: pages[0]?.querySelectorAll("tr").length,
+        missing: drawn
+          .filter((tr) => !ranges.some((r) => `${r}` === "cat" && tr.contains(r.startContainer)))
+          .map((tr) => tr.textContent),
+      };
+    });
+  await expect.poll(async () => (await rowsMarked()).missing).toEqual([]);
+  const { first } = await rowsMarked();
+  // The row typed in grows: those at the page's end go to the next one.
+  await editor(page).getByText("Row 1", { exact: true }).click();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+  await expect.poll(async () => (await rowsMarked()).first).toBeLessThan(first as number);
+  await expect.poll(async () => (await rowsMarked()).missing).toEqual([]);
+  // And back.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace");
+  await expect.poll(async () => (await rowsMarked()).first).toBe(first);
+  await expect.poll(async () => (await rowsMarked()).missing).toEqual([]);
 });
 
 test("typing in the document with a search open stays at the caret, and quick", async ({
@@ -318,6 +361,174 @@ test("replacing one at a time shows it first, and is tracked while tracking", as
   );
   expect(json).toContain("insertion");
   expect(json).toContain("deletion");
+});
+
+/** The control with this name in the panel (or the dialog over it), reached by Tab alone. */
+async function tabTo(page: Page, control: ReturnType<Page["getByRole"]>, back = false) {
+  for (let i = 0; i < 60; i++) {
+    if (await control.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press(back ? "Shift+Tab" : "Tab");
+  }
+  await expect(control).toBeFocused();
+}
+
+test("every red word bold and black in one step, and ^p^p one ^p, from the keyboard", async ({
+  page,
+}) => {
+  const red = { type: "color", attrs: { value: "FF0000" } };
+  const run = (value: string, ...marks: Json[]): Json => ({ ...text(value), marks });
+  await load(
+    page,
+    documentOf([
+      { type: "paragraph", content: [text("The "), run("first", red), text(" word")] },
+      { type: "paragraph" },
+      paragraph("Between them"),
+      { type: "paragraph" },
+      { type: "paragraph", content: [run("Last", red)] },
+    ]),
+  );
+  const before = await documentJson(page);
+  await page.keyboard.press(`${MOD}+h`);
+  await expect(query(page)).toBeFocused();
+  const more = panel(page).getByRole("button", { name: "More" });
+  await tabTo(page, more);
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  const font = page.getByRole("dialog", { name: "Font" });
+  const fontOf = (group: string) =>
+    panel(page).getByRole("group", { name: group }).getByRole("button", { name: "Font…" });
+  await tabTo(page, fontOf("Find what"));
+  await page.keyboard.press("Enter");
+  await expect(panel(page)).toBeHidden();
+  await tabTo(page, font.getByLabel("Font color"));
+  // The list is the browser's own; which key picks in it is each platform's.
+  await font.getByLabel("Font color").selectOption({ label: "Red" });
+  await tabTo(page, font.getByRole("button", { name: "Close" }));
+  await page.keyboard.press("Enter");
+  await expect(fontOf("Find what")).toBeFocused();
+  await expect(panel(page)).toContainText("Font color: Red");
+  await expect(status(page)).toContainText("of 2");
+  await expect.poll(() => marks(page)).toEqual(["first", "Last"]);
+  await tabTo(page, fontOf("Replace with"));
+  await page.keyboard.press("Enter");
+  await tabTo(page, font.getByLabel("Font style"));
+  await font.getByLabel("Font style").selectOption("bold");
+  await tabTo(page, font.getByLabel("Font color"));
+  await font.getByLabel("Font color").selectOption("#000000");
+  await tabTo(page, font.getByRole("button", { name: "Close" }));
+  await page.keyboard.press("Enter");
+  await expect(fontOf("Replace with")).toBeFocused();
+  expect((await new AxeBuilder({ page }).include(".foli-find-panel").analyze()).violations).toEqual(
+    [],
+  );
+  await tabTo(page, panel(page).getByRole("button", { name: "Replace all" }));
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toHaveText("Replaced 2.");
+  for (const word of ["first", "Last"]) {
+    const drawn = editor(page).getByText(word, { exact: true });
+    await expect(drawn).toHaveCSS("font-weight", "700");
+    await expect(drawn).toHaveCSS("color", "rgb(0, 0, 0)");
+  }
+
+  // The empty paragraphs: the formatting off, then the codes typed.
+  for (const group of ["Replace with", "Find what"]) {
+    const off = panel(page).getByRole("group", { name: group }).getByRole("button", {
+      name: "No formatting",
+    });
+    await tabTo(page, off, true);
+    await page.keyboard.press("Enter");
+  }
+  await tabTo(page, query(page), true);
+  await page.keyboard.type("^p^p");
+  await expect(status(page)).toContainText("of 2");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("^p");
+  await tabTo(page, panel(page).getByRole("button", { name: "Replace all" }));
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toHaveText("Replaced 2.");
+  await expect(editor(page).locator("p:not(.foli-region p)")).toHaveText([
+    "The first word",
+    "Between them",
+    "Last",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toBeFocused();
+  // Each was one step.
+  await page.keyboard.press(`${MOD}+z`);
+  await page.keyboard.press(`${MOD}+z`);
+  expect(await documentJson(page)).toBe(before);
+});
+
+test("a search in the text selected, by wildcards, and what stopped early says so", async ({
+  page,
+}) => {
+  await load(
+    page,
+    documentOf([
+      paragraph("Ann Lee, Bob Ray"),
+      paragraph("Cal Poe"),
+      ...Array.from({ length: 300 }, () => paragraph("a ".repeat(200))),
+    ]),
+  );
+  await page.evaluate(() => window.foliEdit.editor.select(1, 17));
+  await page.keyboard.press(`${MOD}+h`);
+  await panel(page).getByRole("button", { name: "More" }).click();
+  await panel(page).getByLabel("Look in").selectOption({ label: "Selection" });
+  await panel(page).getByLabel("Wildcards").check();
+  await query(page).fill("(<[A-Z]*>) (<[A-Z]*>)");
+  await expect(status(page)).toContainText("of 2");
+  await panel(page).getByLabel("Replace with", { exact: true }).first().fill("\\2 \\1");
+  await panel(page).getByRole("button", { name: "Replace all" }).click();
+  await expect(status(page)).toHaveText("Replaced 2.");
+  expect((await bodyText(page)).slice(0, 23)).toBe("Lee Ann, Ray BobCal Poe");
+  // Four stretches of anything and an end that is not there: answered at once.
+  await panel(page).getByLabel("Look in").selectOption({ label: "Main text" });
+  const started = Date.now();
+  await query(page).fill("*a*a*a*b");
+  await expect(status(page)).toHaveText("No results");
+  // More than a search goes through.
+  await query(page).fill("?");
+  await expect(status(page)).toContainText("The search stopped early");
+  expect(Date.now() - started).toBeLessThan(10_000);
+  await panel(page).getByRole("button", { name: "Replace all" }).click();
+  await expect(status(page)).toContainText("Nothing was replaced");
+});
+
+test("Select: the objects, and text with similar formatting", async ({ page }) => {
+  const big = { type: "fontSize", attrs: { value: 40 } };
+  const document = documentOf([
+    { type: "paragraph", content: [{ ...text("Big one"), marks: [big] }, text(" small")] },
+    {
+      type: "paragraph",
+      content: [
+        { type: "shape", attrs: { geometry: "rect", width: 914400, height: 914400 } },
+        text(" beside"),
+      ],
+    },
+    { type: "paragraph", content: [{ ...text("Big two"), marks: [big] }] },
+  ]);
+  // A shape's.
+  await load(page, { ...document, schemaVersion: 11 }, "");
+  const pick = async (name: string) => {
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await page.evaluate(() => window.foliEdit.editor.select(3));
+  await pick("Find text with similar formatting");
+  await expect(panel(page)).toContainText("Similar formatting: ");
+  await expect(status(page)).toContainText("of 2");
+  await expect.poll(() => marks(page)).toEqual(["Big one", "Big two"]);
+  await page.keyboard.press("Escape");
+  await pick("Find objects");
+  await expect(query(page)).toHaveValue("^g");
+  await query(page).press("Enter");
+  await expect(status(page)).toHaveText("1 of 1");
+  expect(
+    await page.evaluate(() => {
+      const { selection } = window.foliEdit.editor.state;
+      return selection.to - selection.from;
+    }),
+  ).toBe(1);
 });
 
 test("F3 goes on from the keyboard with the panel closed", async ({ page }) => {

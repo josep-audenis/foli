@@ -144,10 +144,13 @@ export class NodeType {
     );
   }
 
-  /** True if `content` matches the content expression and only carries allowed marks. */
-  validContent(content: Fragment): boolean {
+  /**
+   * True if `content` matches the content expression and only carries allowed marks. `changed`:
+   * the children whose marks are not known to be allowed already (all, when not given).
+   */
+  validContent(content: Fragment, changed: readonly Node[] = content.content): boolean {
     if (!this.contentMatch.matchFragment(content)?.validEnd) return false;
-    return content.content.every((child) => this.allowsMarks(child.marks));
+    return this.markSet === null || changed.every((child) => this.allowsMarks(child.marks));
   }
 
   allowsMarkType(type: MarkType): boolean {

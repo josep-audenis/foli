@@ -40,7 +40,7 @@ import {
   TABLE_PROPERTY_KEYS,
 } from "../v3/schema.js";
 import { freshId } from "./ids.js";
-import { MARK_ATTRS } from "./mark.js";
+import { givenSteps, MARK_ATTRS } from "./mark.js";
 import { NodeSelection, Selection, TextSelection } from "./selection.js";
 import {
   type Command,
@@ -405,10 +405,18 @@ function rebuild(
   const move = tr.getMeta(trackedMove) ? freshMoveName(state.doc) : null;
   const at = (x: At, assoc: number) => out.mapping.slice(x.step).map(x.pos, assoc);
   const here = (pos: number): At => ({ pos, step: out.steps.length });
+  // A paragraph is kept by where it ends, where its mark is: another change in it, before that,
+  // may split it, and then its start is another paragraph's.
+  /** Where the paragraph that ends at `x` starts. */
+  const startOf = (x: At): number => {
+    const $end = out.doc.resolve(at(x, 1));
+    return $end.depth > 0 ? $end.before() : $end.pos;
+  };
+  /** Paragraphs' marks put in or taken out. */
   const pending: { at: At; kind: "insertion" | "deletion"; revision: Revision }[] = [];
-  /** Paragraphs whose mark `tr` removed and the rebuilt document keeps (deleted). */
+  /** Paragraphs whose mark `tr` removed and the rebuilt document keeps (deleted), by their ends. */
   const apart: At[] = [];
-  /** Paragraphs joined for real (one's own inserted mark removed). */
+  /** Paragraphs joined for real (one's own inserted mark removed), by their ends. */
   const rejoined: At[] = [];
   /** Paragraphs that keep a mark with another paragraph's properties, and that paragraph. */
   const formats: { at: At; host: Node }[] = [];
@@ -525,9 +533,9 @@ function rebuild(
         }
         if (group !== null) merged.push({ at: here(group), node, live: groupLive });
         group = null;
-        if (crossed) apart.push(here(start));
+        if (crossed) apart.push(here(end - 1));
         if (crossed && !revision?.deletion)
-          pending.push({ at: here(start), kind: "deletion", revision: revisionOf(markOf()) });
+          pending.push({ at: here(end - 1), kind: "deletion", revision: revisionOf(markOf()) });
         return true;
       }
       // A whole row: its deletion is the row's (`w:trPr/w:del`), its content kept as Word keeps
@@ -586,7 +594,7 @@ function rebuild(
       // whole (`keepLastMark`).
       if (!live) {
         out.step(new NodeMarkupStep(pos, node.type, node.attrs, current.marks));
-        rejoined.push(here(pos));
+        rejoined.push(here(pos + current.nodeSize - 1));
         continue;
       }
       const attrs = { ...current.attrs };
@@ -605,7 +613,7 @@ function rebuild(
       if (record?.author === author && sameProperties(attrs, record.previous))
         attrs.formatChange = null;
       out.step(new NodeMarkupStep(pos, current.type, attrs, current.marks));
-      rejoined.push(here(pos));
+      rejoined.push(here(pos + current.nodeSize - 1));
     }
     const mapping = out.mapping.slice(startStep);
     return { start: here(mapping.map(from, -1)), end: here(mapping.map(to, 1)) };
@@ -638,6 +646,22 @@ function rebuild(
       out.replace(pos, pos, new Slice(content, slice.openStart, slice.openEnd));
       inserted = here(pos);
       const size = slice.size;
+      // The paragraph split here ends with a new mark: what the old one carries (a section) is the
+      // last part's alone.
+      const $pos = out.doc.resolve(pos);
+      if (slice.openStart && slice.content.childCount > 1 && first && $pos.parent.isTextblock) {
+        const { section = null, attributes = null } = first.attrs;
+        const split = $pos.parent;
+        if (
+          !deepEqual(
+            [split.attrs.section ?? null, split.attrs.attributes ?? null],
+            [section, attributes],
+          )
+        )
+          out.step(
+            new NodeMarkupStep($pos.before(), split.type, { ...split.attrs, section, attributes }),
+          );
+      }
       // Whole rows inserted: the rows' insertion (`w:trPr/w:ins`), beside their text's marks.
       const newRows: number[] = [];
       out.doc.nodesBetween(pos, pos + size, (node, p) => {
@@ -646,7 +670,7 @@ function rebuild(
         if (!node.isTextblock) return !node.isInline;
         const close = p + node.nodeSize - 1;
         if (close >= pos && close < pos + size)
-          pending.push({ at: here(p), kind: "insertion", revision: revisionOf(mark) });
+          pending.push({ at: here(close), kind: "insertion", revision: revisionOf(mark) });
         return false;
       });
       for (const p of newRows) {
@@ -772,9 +796,42 @@ function rebuild(
   // Steps that move nothing (marks, attributes, comments), replayed on the rebuilt document.
   // An attribute change of a paragraph whose mark is now a tracked deletion (the merged
   // paragraph of a join) does not apply: the paragraphs stay apart.
+  // Paragraphs joined for real already have their attributes (`keepLastMark` and the record).
+  const joins = new Set([...apart, ...rejoined].map(startOf));
+  /**
+   * A formatting given to a paragraph `tr` joined: whether it was one, and then given to each
+   * paragraph it is here. Which of them stays when the changes are accepted depends on what each
+   * has left.
+   */
+  const giveJoined = (step: NodeMarkupStep, k: number, rest: Mapping): boolean => {
+    const was = tr.docBefore(k).nodeAt(step.pos);
+    if (!was?.isTextblock || !step.attrs) return false;
+    const begin = rest.map(step.pos + 1, -1);
+    const change = records.find(({ range }) => range.c === begin);
+    const $from = out.doc.resolve(change ? at(change.start, -1) : toOut(begin, -1));
+    const $to = out.doc.resolve(toOut(rest.map(step.pos + was.nodeSize - 1, 1), 1));
+    if (!$from.parent.isTextblock || !$to.parent.isTextblock) return false;
+    const found: { node: Node; pos: number }[] = [];
+    out.doc.nodesBetween($from.before(), $to.after(), (node, pos) => {
+      if (node.isTextblock) found.push({ node, pos });
+      return !node.isTextblock;
+    });
+    if (!found.some(({ pos }) => joins.has(pos))) return false;
+    const given = Object.fromEntries(
+      Object.entries(step.attrs).filter(([key, value]) => !deepEqual(value, was.attrs[key])),
+    );
+    for (const { node, pos } of found) {
+      const attrs = { ...node.attrs, ...given };
+      if (!deepEqual(attrs, node.attrs))
+        out.step(recordParagraph(new NodeMarkupStep(pos, node.type, attrs, node.marks)));
+    }
+    return true;
+  };
   tr.steps.forEach((step, k) => {
     if (step.getMap().ranges.length) return;
     const rest = tr.mapping.slice(k + 1);
+    if (joins.size && step instanceof NodeMarkupStep && givenSteps.has(step))
+      if (giveJoined(step, k, rest)) return;
     const mapping: Mappable = {
       map: (p, assoc = 1) => toOut(rest.map(p, assoc), assoc),
       mapResult: (p, assoc = 1): MapResult => {
@@ -783,8 +840,6 @@ function rebuild(
       },
     };
     let mapped: Step | null = step.map(mapping);
-    // Paragraphs joined for real already have their attributes (`keepLastMark` and the record).
-    const joins = new Set([...apart, ...rejoined].map((x) => at(x, 1)));
     if (mapped instanceof NodeMarkupStep && joins.has(mapped.pos)) mapped = null;
     if (mapped instanceof NodeMarkupBatchStep) {
       const kept = mapped.steps.filter((s) => !joins.has(s.pos));
@@ -794,7 +849,11 @@ function rebuild(
     if (mapped instanceof NodeMarkupStep) mapped = recordParagraph(mapped);
     if (mapped instanceof NodeMarkupBatchStep)
       mapped = new NodeMarkupBatchStep(mapped.steps.map(recordParagraph));
-    if (mapped) out.step(mapped);
+    // The range may span text deleted here, which `tr` no longer had: only what changes a mark there
+    // is a step (a color in another's place, a color taken where it is), so undo gives it back.
+    if (mapped instanceof AddMarkStep) out.addMark(mapped.from, mapped.to, mapped.mark);
+    else if (mapped instanceof RemoveMarkStep) out.removeMark(mapped.from, mapped.to, mapped.mark);
+    else if (mapped) out.step(mapped);
   });
 
   // Paragraphs keeping the original mark with an inserted paragraph's properties.
@@ -816,7 +875,7 @@ function rebuild(
   // Paragraph marks inserted or deleted, set last so attribute changes above do not undo them.
   const done = new Set<number>();
   for (const { at: where, kind, revision } of pending) {
-    const pos = at(where, 1);
+    const pos = startOf(where);
     const node = out.doc.nodeAt(pos);
     if (!node?.isTextblock || done.has(pos * 2 + (kind === "insertion" ? 1 : 0))) continue;
     done.add(pos * 2 + (kind === "insertion" ? 1 : 0));

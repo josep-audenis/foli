@@ -1,4 +1,5 @@
 import type { Fragment } from "./fragment.js";
+import type { Node } from "./node.js";
 import type { NodeType } from "./schema.js";
 
 /**
@@ -75,7 +76,16 @@ export class ContentMatch {
   /** Matches `fragment.child(start)` up to `end`; null as soon as a child is not allowed. */
   matchFragment(fragment: Fragment, start = 0, end = fragment.childCount): ContentMatch | null {
     let match: ContentMatch | null = this;
-    for (let i = start; match && i < end; i++) match = match.matchType(fragment.child(i).type);
+    const { content } = fragment;
+    let last: NodeType | null = null;
+    for (let i = start; match && i < end; i++) {
+      const { type } = content[i] as Node;
+      // One more of what may be repeated: nothing to look up, in a document of many blocks.
+      if (type === last) continue;
+      const next: ContentMatch | null = match.matchType(type);
+      last = next === match ? type : null;
+      match = next;
+    }
     return match;
   }
 

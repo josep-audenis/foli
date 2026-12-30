@@ -137,6 +137,7 @@ import {
   isCommentOnly,
   keepTablesApart,
   making,
+  rangeSelection,
   referencesIn,
   resolvedCommentIds,
   StoryStep,
@@ -254,11 +255,18 @@ import { contentColumns, fitTables, fittedColumns, pastText, type WideTable } fr
 import { GRAPHIC_ATTR } from "./word/graphics.js";
 import { adjustAt, adjustHandles } from "./word/handles.js";
 import { FormattingMarks, MARK_TEXT, type MarkGlyph } from "./word/marks.js";
-import { HintMarks, MATCH_STYLES, MatchMarks, rangesInCopy, rangesInText } from "./word/matches.js";
+import {
+  HintMarks,
+  MATCH_STYLES,
+  MatchMarks,
+  rangesInCopy,
+  rangesInText,
+  textLookedFor,
+} from "./word/matches.js";
 import { NOTE_ATTR, type NoteGroup, PageNotes } from "./word/notes.js";
 import { measureLineRatio } from "./word/pages.js";
 import { type PeerDrawing, PeerMarks } from "./word/presence.js";
-import { PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.js";
+import { PAGE_FIELDS, PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.js";
 import { restyled } from "./word/restyle.js";
 import { shapeSvg, withOwnIds } from "./word/shapes.js";
 import {
@@ -541,6 +549,12 @@ function hiddenIn(node: Node, stop: Node): boolean {
 
 /** The fields whose results depend on where things fall on the pages. */
 const PAGE_DEPENDENT = new Set(["PAGE", "NUMPAGES", "SECTIONPAGES", "PAGEREF"]);
+
+/** A stretch of a tree. */
+interface Place {
+  readonly from: number;
+  readonly to: number;
+}
 
 /** A page setup: its settings (mm), the page style it gives, its index among the document's. */
 interface Sheet {
@@ -2833,6 +2847,72 @@ export class EditorView {
     if (shown.from >= shown.to && transactions.some((tr) => tr.docChanged)) this.endHint();
   }
 
+  /**
+   * Each paragraph of story `id` that `places` (in order, none over another) cover, by its index
+   * and its text's characters, as its drawn copies have them.
+   */
+  private spansIn(
+    id: string,
+    places: readonly Place[],
+  ): { block: number; from: number; to: number }[] {
+    const story = wordContext(this.state)?.stories.get(id);
+    const tree = story?.doc;
+    // Each page's number stands in its header's copy for the field's result: one character here and
+    // there (`rangesInCopy`), not the story's own.
+    const numbers =
+      tree && (story.kind === "header" || story.kind === "footer")
+        ? fieldsIn(tree).filter((field) => PAGE_FIELDS.has(field.name))
+        : [];
+    const spans: { block: number; from: number; to: number }[] = [];
+    // What the copy draws, as `renderBlocks` draws it: no cell a merge covers; outside the
+    // markup view no deleted text, and a paragraph whose mark is deleted joined to the next.
+    const hidden = this.review !== "markup";
+    let block = 0;
+    let next = 0;
+    /** The text of paragraphs joined into the one drawn next: its characters come after it. */
+    let carry = 0;
+    tree?.descendants((node, pos, parent, index) => {
+      if (node.type.name === "tableCell" && node.attrs.vMerge === "continue") return false;
+      if (!node.isTextblock) return true;
+      const start = pos + 1;
+      const end = start + node.content.size;
+      const slots = numbers.filter((field) => field.from >= start && field.to <= end);
+      /** The characters drawn before position `a`: text, a tab as one, and a page's number. */
+      const shown = (a: number) => {
+        let n = slots.filter((f) => a > f.resultFrom && !(hidden && f.deleted)).length;
+        node.forEach((child, offset) => {
+          const at = start + offset;
+          if (at >= a || slots.some((f) => at >= f.from && at < f.to)) return;
+          if (hidden && child.marks.some((m) => m.type.name === "deletion")) return;
+          if (child.isText) n += Math.min(child.nodeSize, a - at);
+          else if (child.type.name === "tab") n += 1;
+        });
+        return n;
+      };
+      while (next < places.length && (places[next] as Place).to < start) next++;
+      for (let i = next; i < places.length; i++) {
+        const { from, to } = places[i] as Place;
+        if (from > end) break;
+        spans.push({ block, from: carry + shown(from), to: carry + shown(to) });
+      }
+      const revision = node.attrs.revision as { deletion?: unknown } | null;
+      const joins =
+        hidden &&
+        node.type.name === "paragraph" &&
+        !!revision?.deletion &&
+        // Only the story's own paragraphs: a cell's are drawn apart, joined or not.
+        parent === tree &&
+        parent.maybeChild(index + 1)?.type.name === "paragraph";
+      if (joins) carry += shown(end);
+      else {
+        block++;
+        carry = 0;
+      }
+      return false;
+    });
+    return spans;
+  }
+
   /** The hint's ranges on the pages, after each render: a paragraph's text at a time. */
   private drawHint(): void {
     const shown = this.shownHint;
@@ -2840,62 +2920,12 @@ export class EditorView {
     const { story, from, to, fading } = shown;
     const ranges: Range[] = [];
     if (story !== null) {
-      // Each paragraph of the story it covers, by its index and its text's characters.
-      const tree = wordContext(this.state)?.stories.get(story)?.doc;
-      const spans: { block: number; from: number; to: number }[] = [];
-      // What the copy draws, as `renderBlocks` draws it: no cell a merge covers; outside the
-      // markup view no deleted text, and a paragraph whose mark is deleted joined to the next.
-      const hidden = this.review !== "markup";
-      let block = 0;
-      /** The text of paragraphs joined into the one drawn next: its characters come after it. */
-      let carry = 0;
-      tree?.descendants((node, pos, parent, index) => {
-        if (node.type.name === "tableCell" && node.attrs.vMerge === "continue") return false;
-        if (!node.isTextblock) return true;
-        const start = pos + 1;
-        const end = start + node.content.size;
-        /** The characters drawn before position `a`: text, and a tab as one. */
-        const shown = (a: number) => {
-          let n = 0;
-          node.forEach((child, offset) => {
-            const at = start + offset;
-            if (at >= a) return;
-            if (hidden && child.marks.some((m) => m.type.name === "deletion")) return;
-            if (child.isText) n += Math.min(child.nodeSize, a - at);
-            else if (child.type.name === "tab") n += 1;
-          });
-          return n;
-        };
-        if (end >= from && start <= to)
-          spans.push({ block, from: carry + shown(from), to: carry + shown(to) });
-        const revision = node.attrs.revision as { deletion?: unknown } | null;
-        const joins =
-          hidden &&
-          node.type.name === "paragraph" &&
-          !!revision?.deletion &&
-          // Only the story's own paragraphs: a cell's are drawn apart, joined or not.
-          parent === tree &&
-          parent.maybeChild(index + 1)?.type.name === "paragraph";
-        if (joins) carry += shown(end);
-        else {
-          block++;
-          carry = 0;
-        }
-        return false;
-      });
+      const spans = this.spansIn(story, [{ from, to }]);
       for (const copy of this.storyCopies(story, true)) ranges.push(...rangesInCopy(copy, spans));
     }
     // shortcut: a range of the whole document marks every page at each render while it shows
     // (2.4 s); mark only pages near the window, as find does, if a hint of that size matters.
-    else
-      this.state.doc.nodesBetween(from, to, (node, pos) => {
-        if (!node.isTextblock) return true;
-        const start = pos + 1;
-        ranges.push(
-          ...this.rangesOf(Math.max(from, start), Math.min(to, start + node.content.size)),
-        );
-        return false;
-      });
+    else ranges.push(...this.rangesOver(from, to));
     this.hintMarks.set(ranges, fading);
   }
 
@@ -2937,6 +2967,20 @@ export class EditorView {
       } else range.selectNodeContents(leaf.dom);
       out.push(range);
     }
+    return out;
+  }
+
+  /** The screen ranges of `from..to`, over however many paragraphs. */
+  private rangesOver(from: number, to: number): Range[] {
+    const { doc } = this.state;
+    const out: Range[] = [];
+    if (to > doc.content.size) return out;
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isTextblock) return true;
+      const start = pos + 1;
+      out.push(...this.rangesOf(Math.max(from, start), Math.min(to, start + node.content.size)));
+      return false;
+    });
     return out;
   }
 
@@ -2994,28 +3038,45 @@ export class EditorView {
     const all: Range[] = [];
     for (let i = first; i < end && (matches[i] as FindMatch).from < high; i++) {
       const { from, to } = matches[i] as FindMatch;
-      all.push(...this.rangesOf(from, to));
+      // Of one that runs over many paragraphs, what is near.
+      all.push(...this.rangesOver(Math.max(from, low), Math.min(to, high)));
     }
-    const others = new Set<string>();
-    for (const [i, { story }] of matches.entries())
-      if ((i < start || i >= end) && story !== null && story !== mount?.id) others.add(story);
-    const { current, query, matchCase, wholeWord } = found;
+    const others = new Map<string, FindMatch[]>();
+    for (const [i, match] of matches.entries()) {
+      const { story } = match;
+      if ((i >= start && i < end) || story === null || story === mount?.id) continue;
+      const list = others.get(story);
+      if (list) list.push(match);
+      else others.set(story, [match]);
+    }
+    const { current, matchCase, wholeWord } = found;
     const here = current?.story === this.matchStory ? current : null;
     if (others.size) {
       const options = { matchCase, wholeWord };
-      const add = (root: Element | null | undefined) => {
-        if (root) all.push(...rangesInText(root, query, options));
+      const text = textLookedFor(found);
+      const add = (root: Element | null | undefined, id: string) => {
+        if (!root) return;
+        all.push(
+          ...(text === null
+            ? rangesInCopy(root, this.spansIn(id, others.get(id) as FindMatch[]))
+            : rangesInText(root, text, options)),
+        );
       };
       for (const p of near) {
         const { header, footer } = this.pageRegions[p] ?? {};
         for (const region of [header, footer])
           if (region && others.has(region.id))
-            add(region.element.querySelector(`:scope > .${REGION_CONTENT_CLASS}`));
-        for (const note of this.pages[p]?.querySelectorAll(`[${NOTE_ATTR}]`) ?? [])
-          if (others.has(note.getAttribute(NOTE_ATTR) as string)) add(note);
+            add(region.element.querySelector(`:scope > .${REGION_CONTENT_CLASS}`), region.id);
+        for (const note of this.pages[p]?.querySelectorAll(`[${NOTE_ATTR}]`) ?? []) {
+          const id = note.getAttribute(NOTE_ATTR) as string;
+          if (others.has(id)) add(note, id);
+        }
       }
     }
-    this.matchMarks.set(all, here ? this.rangesOf(here.from, here.to) : []);
+    this.matchMarks.set(
+      all,
+      here ? this.rangesOver(Math.max(here.from, low), Math.min(here.to, high)) : [],
+    );
   }
 
   /** Other people's selections marked and carets with their names (22.9); nothing in the document. */
@@ -3316,7 +3377,7 @@ export class EditorView {
       this.closeStory(false);
       const { doc } = this.state;
       if (to > doc.content.size) return false;
-      this.editor.dispatch(this.state.tr.setSelection(TextSelection.create(doc, from, to)));
+      this.editor.dispatch(this.state.tr.setSelection(rangeSelection(doc, from, to)));
       if (focus) this.focus();
       this.scrollToRange(from, to);
       return true;
@@ -3324,7 +3385,9 @@ export class EditorView {
     if (this.mount?.id !== story && !this.openForReveal(story)) return false;
     const { mount } = this;
     if (!mount) return false;
-    mount.view.editor.select(from, to);
+    const { editor } = mount.view;
+    if (to > editor.state.doc.content.size) return false;
+    editor.dispatch(editor.state.tr.setSelection(rangeSelection(editor.state.doc, from, to)));
     if (focus) mount.view.focus();
     mount.view.scrollToRange(from, to);
     return true;
