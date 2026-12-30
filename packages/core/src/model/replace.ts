@@ -43,11 +43,12 @@ interface Open {
 
 /** The node at depth `top`, rebuilt as described in `replace`. */
 function build($from: ResolvedPos, $to: ResolvedPos, slice: Slice, top: number): Node {
-  // The nodes under construction, from depth `top` down.
+  // The nodes under construction, from depth `top` down. The top one has only the children that
+  // change: those before and after them stay as they are, however many a document has.
   const stack: Open[] = [];
   for (let depth = top; depth <= $from.depth; depth++) {
     const node = $from.node(depth);
-    const children = node.content.content.slice(0, $from.index(depth));
+    const children = depth > top ? node.content.content.slice(0, $from.index(depth)) : [];
     if (depth === $from.depth && $from.textOffset) children.push($from.nodeBefore as Node);
     stack.push({ node, joined: node, children });
   }
@@ -87,6 +88,7 @@ function build($from: ResolvedPos, $to: ResolvedPos, slice: Slice, top: number):
   // The content after `$to` at every level, closing the stack into one node.
   closeBelow($to.depth);
   if (stack.length !== $to.depth - top + 1) throw new ReplaceError("Inconsistent open depths");
+  let end = 0;
   for (let depth = $to.depth; depth >= top; depth--) {
     const open = at(depth);
     const after = $to.node(depth);
@@ -98,10 +100,17 @@ function build($from: ResolvedPos, $to: ResolvedPos, slice: Slice, top: number):
       open.children.push($to.nodeAfter as Node);
       index++;
     }
+    end = index;
+    if (depth === top) break;
     for (; index < after.childCount; index++) open.children.push(after.child(index));
-    if (depth > top) closeBelow(depth - 1);
+    closeBelow(depth - 1);
   }
-  return complete(stack[0] as Open);
+  const { node, children } = stack[0] as Open;
+  const content = node.content.splice($from.index(top), end, children);
+  if (!node.type.validContent(content, children)) {
+    throw new ReplaceError(`Invalid content for node ${node.type.name}`);
+  }
+  return node.copy(content);
 }
 
 /** Throws unless `next`'s content can continue `node`'s. */
