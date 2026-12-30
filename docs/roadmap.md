@@ -65,7 +65,7 @@ place that says what is in progress; check it before starting work.
 | 51 Lists as Word's            | ✅ Done                  | —                 | 51.1–51.6 merged (#479); open for a person: visible Word's menus, screen readers; not released yet                                                                                                                   |
 | 52 Search, undo list, paste   | ✅ Done                  | —                 | 52.1–52.6 merged (#481); open for a person: screen readers, real browsers' clipboards, a visible Word; not released yet                                                                                              |
 | 53 Tables: the rest           | ✅ Done                  | —                 | 53.1–53.7 and 53.9 merged (#482); floating tables: 64; open for a person: screen readers on the new dialogs, Draw Table with a pen and by touch, a visible Word; not released yet                                    |
-| 54 Find and select            | In progress              | `phase-54/find-select` | Claimed 2026-12-30                                                                                                                                                                                                   |
+| 54 Find and select            | In review                | `phase-54/find-select` | 54.1–54.6 built; open for a person: screen readers, touch, a visible Word |
 | 55 Themes and style sets      | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 56 Review and protection      | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
 | 57 Spelling                   | Ready                    | —                 | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -7057,21 +7057,36 @@ on that computer, whose decimals are commas (ADR-0029, 6).
 
 ### Tasks
 
-- [ ] 54.1 Special characters (`^p`, `^t`, `^s`…) in find and replace, across paragraphs where
+- [x] 54.1 Special characters (`^p`, `^t`, `^s`…) in find and replace, across paragraphs where
   asked.
-- [ ] 54.2 Word's wildcards, by a matcher of Foli's own with bounded work, so no pattern hangs the
+- [x] 54.2 Word's wildcards, by a matcher of Foli's own with bounded work, so no pattern hangs the
   page.
-- [ ] 54.3 Find and replace by formatting: font, paragraph, style, highlight; "No Formatting".
-- [ ] 54.4 Where to look: the selection, the body, headers, notes. Prefix, suffix, ignoring
+- [x] 54.3 Find and replace by formatting: font, paragraph, style, highlight; "No Formatting".
+- [x] 54.4 Where to look: the selection, the body, headers, notes. Prefix, suffix, ignoring
   punctuation and spaces.
-- [ ] 54.5 Select: all, objects, text with similar formatting. Text selected in several places at
+- [x] 54.5 Select: all, objects, text with similar formatting. Text selected in several places at
   once needs a new kind of selection: an ADR first, with what typing, copying and tracking do there;
   if it is refused, the formatting goes to every match without selecting them.
-- [ ] 54.6 Agent, docs, close.
+- [x] 54.6 Agent, docs, close.
+
+**Decided** ([ADR-0030](decisions/ADR-0030-find-codes-formatting-and-places.md)): text is not selected in
+several places at once; a formatting goes to every match through Replace All, and Select ▸ Find objects and Find
+text with similar formatting open the find panel.
+
+**Left out, each in limitations.md:** `^c`, "Sounds like" and "Find all word forms", borders, tab stops and language
+as a formatting to find.
+
+**Open, for a person:** the panel's options with NVDA, JAWS and VoiceOver, and by touch; Word's own dialogs were
+compared through its object model, not on the screen.
 
 ### Acceptance
 
 - Every red word is made bold and black in one step; `^p^p` becomes `^p`.
+
+Checked on 2026-12-30 in three engines, from the keyboard (`word-navigation.spec.ts`; a list's value is picked by the test, as
+the key that does it is each platform's). The `.docx` of `packages/docx/src/find.test.ts`, untracked and tracked, opened in hidden Word 16:
+the words are bold and black, the empty paragraphs gone, one kept where there were three marks; Word reads three
+formatting changes and two deleted marks, and gives the same when it accepts them.
 
 ## Phase 55 — Themes and style sets · M → next minor
 

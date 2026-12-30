@@ -97,6 +97,18 @@ export interface FormatOptions {
     /** With `on`: every place it is in the paragraph. */
     all?: boolean;
 }
+/** What text looks like, to find it by or to give it, in `TextFormat`'s names (54.6). */
+export type TextLook = Pick<TextFormat, "bold" | "italic" | "underline" | "strike" | "doubleStrike" | "caps" | "smallCaps" | "script"> & {
+    font?: string;
+    /** In points. */
+    size?: number;
+    /** RRGGBB. */
+    color?: string;
+    /** One of Word's highlight colors by name; "none"; to look for, "any" too. */
+    highlight?: string;
+    /** A paragraph or character style, by name. */
+    style?: string;
+};
 
 // handles.d.ts
 export {};
@@ -104,7 +116,7 @@ export {};
 // index.d.ts
 export type { ChangeInfo, ResolveOptions } from "./changes.js";
 export type { CommentInfo } from "./comments.js";
-export type { FormatOptions, TextFormat } from "./formatting.js";
+export type { FormatOptions, TextFormat, TextLook } from "./formatting.js";
 export { type ContentControlKind, type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
 export type { ListFormat } from "./lists.js";
 export type { ObjectChange } from "./objects.js";
@@ -353,6 +365,7 @@ export interface ObjectChange {
 }
 
 // operations.d.ts
+import { type TextLook } from "./formatting.js";
 import { type Block } from "./read.js";
 /** A paragraph to insert: its text ("\n" or ↵ a line break, a tab a tab), in `style` if given. */
 export type NewParagraph = string | {
@@ -379,6 +392,14 @@ export interface ReplaceOptions {
     matchCase?: boolean;
     /** Whole words only (not when `find` has a space, as in Word). */
     wholeWord?: boolean;
+    /** Word's codes are read in both texts: `^p` a paragraph's end, `^t` a tab, `^&` what was found. */
+    codes?: boolean;
+    /** `find` is a pattern of Word's wildcards, `\1` its first part in parentheses; codes too. */
+    wildcards?: boolean;
+    /** Only text that looks so; with `find` "", every stretch that does. */
+    format?: TextLook;
+    /** Formatting for the replacement; with `replacement` "", for the text found, which stays. */
+    give?: TextLook;
 }
 export interface CommentOptions {
     /** Text in the block to anchor the comment to, as `read` shows it. Default: the whole block. */
@@ -779,6 +800,9 @@ export interface Session {
      * Returns the block as it reads now, how many places were replaced and how many could not be
      * (a locked control, a field). A null `handle` replaces every place in the document, as Word's
      * Replace All: the body, headers, footers and notes; the body's blocks changed are returned.
+     * With `codes` or `wildcards` both texts are read as Word's Find and Replace reads them; with
+     * `format` only text that looks so is found, and `give` is formatting for what comes. One undo
+     * step.
      */
     replaceText(handle: string | null, find: string, replacement: string, options?: ReplaceOptions): Result<Changed & {
         replaced: number;

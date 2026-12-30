@@ -219,16 +219,12 @@ export const navigationMessages = [
   "The text to find is not complete.",
 ] as const;
 
-/** One of `navigationMessages`. @internal */
-export type NavigationMessage = (typeof navigationMessages)[number];
+type NavigationMessage = (typeof navigationMessages)[number];
 
 /** Translations of the navigation's strings, by their English text (`navigationMessages`). */
 export type NavigationMessages = Partial<Readonly<Record<NavigationMessage, string>>>;
 
 type T = (message: NavigationMessage, values?: Record<string, string | number>) => string;
-/** The panels' translator's type. @internal */
-export type NavigationT = T;
-
 /** The panels' translator, from `FoliNavigation`. */
 const NavigationT = createContext<T>((message, values) => translate(undefined, message, values));
 
@@ -339,7 +335,9 @@ function mapRange(range: FindRange, transactions: readonly Transaction[]): FindR
   let { ranges } = range;
   for (const tr of transactions) {
     if (!tr.docChanged) continue;
-    const mapping = range.story === null ? tr.mapping : tr.mapping.storyMapping(range.story);
+    // A story's positions through the change: core's, not in its published types.
+    const inStory = tr.mapping as unknown as { storyMapping(id: string): typeof tr.mapping };
+    const mapping = range.story === null ? tr.mapping : inStory.storyMapping(range.story);
     ranges = ranges.map(([from, to]) => [mapping.map(from, -1), mapping.map(to, 1)] as const);
   }
   return ranges === range.ranges ? range : { ...range, ranges };
@@ -410,11 +408,16 @@ function mapMatch(
 
 /** What the document shows has changed: another search is due. */
 function searchKey(state: EditorState): readonly unknown[] {
+  const envelope = wordContext(state)?.envelope;
   return [
     state.doc,
-    wordContext(state)?.envelope.stories,
-    wordContext(state)?.envelope.controls,
-    wordContext(state)?.envelope.comments,
+    envelope?.stories,
+    envelope?.controls,
+    envelope?.comments,
+    // What formatting is looked for in is what they give.
+    envelope?.styles,
+    envelope?.defaults,
+    envelope?.theme,
     trackState(state)?.view,
     fieldCodesShown(state),
   ];
@@ -494,7 +497,6 @@ export function FoliNavigation({
         return true;
       }
       const similar = asked === "similar" ? similarFormat(activeState(body).state) : null;
-      if (asked === "similar" && !similar) return false;
       remember();
       if (asked === "bookmarks") {
         setBookmarks(true);

@@ -8,17 +8,28 @@
 /**
  * What stands in a searched text for something that is not text. Noncharacters: no document has
  * them. `WALL` matches nothing.
+ * @internal
  */
 export const WALL = "\ufffc";
+/** @internal */
 export const MARK = "\ufdd0";
+/** @internal */
 export const SECTION = "\ufdd1";
+/** @internal */
 export const FOOTNOTE = "\ufdd2";
+/** @internal */
 export const ENDNOTE = "\ufdd3";
+/** @internal */
 export const GRAPHIC = "\ufdd4";
+/** @internal */
 export const COMMENT = "\ufdd5";
+/** @internal */
 export const PAGE_BREAK = "\ufdd6";
+/** @internal */
 export const COLUMN_BREAK = "\ufdd7";
+/** @internal */
 export const FIELD = "\ufdd8";
+/** @internal */
 export const STAND_INS = /[\ufdd0-\ufddf\ufffc]/;
 
 /** Why a query or a replacement cannot be read. */
@@ -202,6 +213,7 @@ interface Step {
   to: number;
 }
 
+/** @internal */
 export interface Program {
   steps: Step[];
   /** How many groups a replacement can name. */
@@ -246,7 +258,10 @@ function program(steps: Step[], more: Partial<Program>): Program {
   };
 }
 
-/** What `compileCodes` needs of the plain search: a query's character as the text has it. */
+/**
+ * What `compileCodes` needs of the plain search: a query's character as the text has it.
+ * @internal
+ */
 export interface CodeOptions {
   /** How a character is written in the text searched; null: it finds only itself. */
   plain: (char: string) => string | null;
@@ -254,7 +269,7 @@ export interface CodeOptions {
   ignoreSpace: boolean;
 }
 
-/** A query with codes, but no wildcards, as a program. */
+/** A query with codes, but no wildcards, as a program. @internal */
 export function compileCodes(
   query: string,
   codes: boolean,
@@ -395,7 +410,7 @@ function timesAt(
 
 const ANY: Test = (code) => code !== 0xfffc;
 
-/** A query with Word's wildcards as a program. */
+/** A query with Word's wildcards as a program. @internal */
 export function compileWildcards(query: string): Program | FindProblem {
   const steps: Step[] = [];
   let groups = 0;
@@ -510,18 +525,18 @@ export function compileWildcards(query: string): Program | FindProblem {
 
 // ---------- running it ----------
 
-/** What a search may still spend, and whether it ran out. */
+/** What a search may still spend, and whether it ran out. @internal */
 export interface Budget {
   steps: number;
   matches: number;
   stopped: boolean;
 }
 
-/** The work of one search: counted, so every computer stops at the same place. */
+/** The work of one search: counted, so every computer stops at the same place. @internal */
 export const newBudget = (): Budget => ({ steps: 20_000_000, matches: 100_000, stopped: false });
 const MAX_STACK = 5_000_000;
 
-/** A text to search. All three have the same length. */
+/** A text to search. All three have the same length. @internal */
 export interface Hay {
   /** As a query's characters are written in it. */
   text: string;
@@ -755,6 +770,7 @@ function matchAt(
 /**
  * Every match of `code` in `hay`, none overlapping: `hit` gets each one's ends and its groups'
  * (`[from, to]` in order). Stops when `budget` is spent.
+ * @internal
  */
 export function run(
   code: Program,
@@ -797,14 +813,17 @@ export function run(
 
 // ---------- the replacement ----------
 
-/** A part of a replacement: text, a paragraph's end, a break, or (`0`: the whole match) a group. */
+/**
+ * A part of a replacement: text, a paragraph's end, a break, or (`0`: the whole match) a group.
+ * @internal
+ */
 export type Part =
   | { kind: "text"; text: string }
   | { kind: "mark" }
   | { kind: "break"; node: "pageBreak" | "columnBreak" }
   | { kind: "kept"; group: number };
 
-/** What a replacement says. `groups`: how many the query has, null without wildcards. */
+/** What a replacement says. `groups`: how many the query has, null without wildcards. @internal */
 export function readReplacement(
   text: string,
   codes: boolean,

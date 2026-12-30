@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  changeStyle,
   createDocument,
   createEditor,
   type Editor,
@@ -240,6 +241,22 @@ describe("formatting", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Find text with similar formatting" }));
     expect(panel().textContent).toContain("Similar formatting: Normal, ");
     expect(status()).toMatch(/of 2$/);
+  });
+
+  it("looks again when a style changes what the text looks like", async () => {
+    const { editor } = setup([p("a"), p("b")]);
+    ask(editor, "find");
+    press("More");
+    press("Font…", part("Find what"));
+    const font = screen.getByRole("dialog", { name: "Font" });
+    fireEvent.change(within(font).getByLabelText("Font style"), { target: { value: "bold" } });
+    press("Close", font);
+    expect(status()).toBe("No results");
+    act(() => {
+      editor.run(changeStyle("Normal", { run: [{ type: "bold" }] }));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    expect(status()).toBe("3 found");
   });
 
   it("finds objects: Select ▸ Find objects", () => {

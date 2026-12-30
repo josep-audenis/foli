@@ -30,7 +30,7 @@ export interface FindFormat {
 type Json = Record<string, unknown>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** Whether `format` says anything. */
+/** Whether `format` says anything. @internal */
 export const isFormat = (format: FindFormat | undefined): format is FindFormat =>
   !!format &&
   (!!format.style || !!format.run?.length || Object.keys(format.paragraph ?? {}).length > 0);
@@ -39,7 +39,7 @@ export const isFormat = (format: FindFormat | undefined): format is FindFormat =
 const styleOf = (context: WordContext, id: string | undefined) =>
   id === undefined ? undefined : context.envelope.styles.find((s) => s.id === id);
 
-/** Whether `format` is about paragraphs alone: then an empty one can be found by it. */
+/** Whether `format` is about paragraphs alone: then an empty one can be found by it. @internal */
 export function ofParagraphs(context: WordContext | null, format: FindFormat): boolean {
   if (format.run?.length) return false;
   return !context || styleOf(context, format.style)?.type !== "character";
@@ -110,7 +110,7 @@ function shownOf(wanted: ParagraphPropertiesJSON, shown: ParagraphFormat): unkno
   });
 }
 
-/** Tests text and paragraphs for a formatting; made once for a search. */
+/** Tests text and paragraphs for a formatting; made once for a search. @internal */
 export interface FormatTest {
   /** Whether the paragraph has what is asked of paragraphs. */
   paragraph(node: Node, cell: CellFormat | undefined): boolean;
@@ -118,6 +118,7 @@ export interface FormatTest {
   run(node: Node, cell: CellFormat | undefined, marks: readonly Mark[]): boolean;
 }
 
+/** @internal */
 export function formatTest(context: WordContext, format: FindFormat): FormatTest {
   const { resolver } = context;
   const style = styleOf(context, format.style);
@@ -179,6 +180,7 @@ export function formatTest(context: WordContext, format: FindFormat): FormatTest
 /**
  * Gives `format` to the text in `from..to` of `tr` and to the paragraphs it touches, each over
  * what it has. What already is so gets no step.
+ * @internal
  */
 export function giveFormat(
   tr: Transform,
@@ -247,7 +249,7 @@ export function similarFormat(state: EditorState): FindFormat | null {
   return { ...(style ? { style } : {}), run: marksShown(run) };
 }
 
-/** What text shows, as marks to look for; a property left out of `run` is left out. */
+/** What text shows, as marks to look for; a property left out of `run` is left out. @internal */
 export function marksShown(run: Partial<RunFormat>): MarkJSON[] {
   const marks: MarkJSON[] = [];
   const add = (type: string, attrs: Json) => marks.push({ type, attrs });

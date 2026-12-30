@@ -27,6 +27,9 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
    an error with its reason (Word finds nothing, or an error for some). Kept: `*` and `@` take as
    little as they can, `@` after a group as much; groups are not nested; wildcards follow case and
    do not change capitals; `[a-z]` has accented letters by their base letter and no capitals.
+   `^&` belongs to the replacement and is an error in what is looked for; `^c` (the clipboard) is not
+   offered: a page may not read the clipboard without asking. A page or column break is not
+   written in a table's cell, a note or a text box: that match is refused.
 3. **Paragraph marks.** A pattern that can cross a mark is searched over the paragraphs that follow
    one another in the same container; a table, a cell's end and a story's end are walls. As in Word,
    `^p` finds the last mark of the body, a story or before a table, does not find a cell's end, and
@@ -67,16 +70,29 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
    - other people's cursors are one range in the presence that released clients read.
    So the formatting goes to every match without selecting them: **Replace All with a formatting**, one step
    over all of them, is what "select all of them, press Bold" gives. Select ▸ "Text with similar
-   formatting" fills the find panel with the formatting at the caret, marks every match and counts them;
-   Select ▸ "Objects" finds pictures, shapes, charts and text boxes one after another, each selected as by a
+   formatting" ("Find text with similar formatting" in Foli) fills the find panel with the formatting at
+   the caret, marks every match and counts them; "Find objects" finds pictures, shapes, charts and text boxes one after another, each selected as by a
    click. If a need is left (copying many places at once), it takes a new selection class with
    its own typing and copying, not more ranges in the one there is.
 8. **Similar formatting** compares the paragraph's style and what the text looks like: font, size,
-   bold, italic, underline, strikes, capitals, color, highlight, shading, raised or lowered, character
+   bold, italic, underline (its color too, when it has one), strikes, capitals, color, highlight, shading, raised or lowered, character
    spacing. Not its language or spelling marks, nor the paragraph's own indents and spaces.
+
+9. **Where to look.** Everything, or one of: main text, headers and footers, notes, text boxes, the
+   selection. "Selection" is what is selected when it is chosen: that range is mapped through every
+   change after it, and forgotten when the panel closes. Comments are searched only with the whole
+   document and no formatting, as they have neither codes' paragraphs nor a style to compare. The panel
+   keeps its query and options and never positions to act on: each press looks again in the
+   document as it is then.
 
 ## Consequences
 
+- One step for each match makes a long transaction: a `Transform` keeps one document in 64 after its
+  first 256 steps and makes the others again when asked (`docBefore`), a fragment starts looking for a
+  position near the last one, and a step checks only the blocks it changed. 5,000 matches tracked
+  over 15,000 paragraphs ran out of memory before that ([benchmarks](../benchmarks.md)).
+- What has no text on the page (a paragraph's end) has no mark there: `^p` is counted, gone to and
+  selected, not painted.
 - No new key in a step, no new schema version: what a replacement writes is what typing, Delete,
   Enter and the format commands write. Released clients take it.
 - `ReplaceRefusal` has two more reasons (`object`, `mark`): an app that lists them all adds two texts.

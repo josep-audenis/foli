@@ -6697,7 +6697,6 @@ export function FoliToolbar({
     }
   }
 
-  /** What the Font dialog offers, wherever it opens from. */
   /** The open dialog of the selection's list (Phase 51). */
   function listDialog({ name, restore }: NonNullable<typeof wordDialog>) {
     const props = {

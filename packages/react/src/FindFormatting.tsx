@@ -14,12 +14,19 @@ import {
 import { draftFormat, formatDraft } from "@folijs/core/internal";
 import { useEffect, useId, useRef, useState } from "react";
 import { useEditorState } from "./editor.js";
-import type { NavigationMessage, NavigationT } from "./FoliNavigation.js";
+import type { navigationMessages } from "./FoliNavigation.js";
 import { dialogLists, HIGHLIGHTS } from "./FoliToolbar.js";
 import type { Translate } from "./messages.js";
 import { styleName } from "./StyleGallery.js";
 import { defaultUnit } from "./units.js";
 import { FontDialog, ParagraphDialog } from "./WordDialogs.js";
+
+type NavigationMessage = (typeof navigationMessages)[number];
+/** The panel's text in the reader's language. @internal */
+export type NavigationT = (
+  message: NavigationMessage,
+  values?: Record<string, string | number>,
+) => string;
 
 type Special = readonly [code: string, label: NavigationMessage];
 
@@ -68,7 +75,7 @@ const PATTERNS: readonly Special[] = [
 ];
 const TO_WRITE: readonly Special[] = [["^&", "The text found"], ...BOTH];
 
-/** The special characters for a field: which there are depends on what is typed in it. */
+/** The special characters for a field: which there are depends on what is typed in it. @internal */
 export const specials = (give: boolean, wildcards: boolean): readonly Special[] =>
   give ? TO_WRITE : wildcards ? PATTERNS : TO_FIND;
 
@@ -118,6 +125,7 @@ const PARAGRAPH: Readonly<Record<string, NavigationMessage>> = {
 /**
  * `format` in the reader's words. `brief`: what the text has, not all it has not (a formatting read
  * from the text names everything).
+ * @internal
  */
 export function formatText(
   t: NavigationT,
@@ -170,7 +178,7 @@ const highlightName = (value: string): NavigationMessage | undefined => {
     ?.name as NavigationMessage;
 };
 
-/** One field's special characters and formatting: "Find what" or "Replace with". */
+/** One field's special characters and formatting: "Find what" or "Replace with". @internal */
 export function FindFormatting({
   t,
   body,
@@ -275,7 +283,10 @@ export function FindFormatting({
   );
 }
 
-/** The Font or Paragraph dialog on `format`; what is set there comes back when it closes. */
+/**
+ * The Font or Paragraph dialog on `format`; what is set there comes back when it closes.
+ * @internal
+ */
 export function FormatDialog({
   part,
   body,

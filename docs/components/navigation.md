@@ -51,9 +51,25 @@ Find, Replace and Go to (Left and Right move between them).
 - Enter goes to the next match, Shift+Enter to the previous one. The status line says "2 of 7",
   and where a match is ("in a footer").
 - Match case and Whole words narrow the search.
+- Special characters are read as Word reads them: `^p` a paragraph mark, `^t` a tab, `^l` a line
+  break, `^g` a picture or object, `^w` white space (a `^` itself is `^^`). A match may run over
+  several paragraphs. The whole list is under More ▸ Special, for each field, and in
+  [the reference](../api.md#commands).
+- More opens the rest: Wildcards, Match prefix, Match suffix, Ignore punctuation, Ignore spaces,
+  Look in (the whole document, the main text, headers and footers, notes, text boxes, or the
+  selection), and for each field a special character to insert, a style, a highlight, the Font and
+  Paragraph dialogs and No formatting. What is set is said under its field, also with More closed.
+- With a formatting and no text, every stretch of text with it is found. With a formatting to give
+  and no replacement text, the text found stays and takes it: every red word becomes bold
+  and black in one step.
+- A search that takes too much work stops: the panel says so beside the count, and Replace all
+  then replaces nothing.
 - Replace selects a match first and replaces it on the second press. Replace all is one undo
   step, tracked when tracking is on. The panel says how many it replaced and why it left others
-  (locked content, a content control, a field code, deleted text).
+  (locked content, a content control, a field code, deleted text, a picture or a note that would
+  be lost, a paragraph mark that has to stay).
+- Home ▸ Select has Find objects and Find text with similar formatting: both open the panel with
+  what they look for filled in.
 - Comments are searched apart. The panel lists the comments holding the query; each is a button
   that selects the text its thread is on. In the Replace tab, Replace in comments replaces there.
 - Go to takes a page number, a bookmark or a heading.
@@ -154,8 +170,9 @@ export function NavButton({ request, children }: { request: NavigationRequest; c
 // <NavButton request="outline">Headings</NavButton>
 ```
 
-`NavigationRequest` is `"find"`, `"replace"`, `"goTo"`, `"next"`, `"previous"`, `"bookmarks"` or
-`"outline"`. `"outline"` toggles the navigation pane. `"next"` and `"previous"` step through the
+`NavigationRequest` is `"find"`, `"replace"`, `"goTo"`, `"next"`, `"previous"`, `"bookmarks"`,
+`"outline"`, `"objects"` or `"similar"`. The last two open Find for pictures and other objects, and
+for text formatted as it is at the selection. `"outline"` toggles the navigation pane. `"next"` and `"previous"` step through the
 last query's matches, or open Find when there is none. `"replace"` opens Find when `readOnly`.
 
 ### Find, replace and go to without the panel
@@ -186,6 +203,24 @@ export function FixBrand() {
       </button>
     </>
   );
+}
+```
+
+Codes, wildcards and formatting are options of the same functions (`codes`, `wildcards`, `format`,
+`give`); in code a `^` is a `^` unless `codes` is on:
+
+```ts
+import { type Editor, replaceAll } from "@folijs/core";
+
+export function tidy(editor: Editor) {
+  const mark = (type: string, value: unknown) => ({ type, attrs: { value } });
+  // Every red word bold and black.
+  replaceAll(editor, "", "", {
+    format: { run: [mark("color", "FF0000")] },
+    give: { run: [mark("bold", true), mark("color", "000000")] },
+  });
+  // One paragraph mark where there are two.
+  replaceAll(editor, "^p^p", "^p", { codes: true });
 }
 ```
 
@@ -320,6 +355,9 @@ find panel use the toolbar's colors (`--foli-toolbar-background`, `--foli-toolba
 | ---------------------------- | ----------------------------------------------------- |
 | `.foli-find-panel`           | The find panel and the bookmarks dialog.              |
 | `.foli-find-status`          | The "2 of 7" line.                                    |
+| `.foli-find-summary`         | What is looked for or given beside a field's text.    |
+| `.foli-find-more`            | The options under More.                               |
+| `.foli-find-formatting`      | One field's special characters and formatting.        |
 | `.foli-find-comments`        | The list of comments holding the query.               |
 | `.foli-bookmarks`            | The bookmarks dialog.                                 |
 | `.foli-outline`              | The navigation pane.                                  |
