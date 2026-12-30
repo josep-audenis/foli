@@ -63,7 +63,7 @@ export function usePreview(editor: Editor): (command: Command | null) => void {
 }
 
 /** A font's name as CSS takes it: always a string, whatever the file calls it. */
-const family = (name: string) => JSON.stringify(name);
+const family = (name: string) => `${JSON.stringify(name)}, sans-serif`;
 
 const SWATCHES: readonly ThemeSlot[] = [
   "dk2",
@@ -351,7 +351,7 @@ export function ThemeColorsDialog({ editor, body, onClose }: ThemeDialogProps) {
       }
       onClose={onClose}
     >
-      <div className="foli-theme-colors">
+      <div className="foli-theme-fields">
         {SLOT_NAMES.map(([slot, name], i) => (
           <div key={slot} className="foli-setup-field">
             <label htmlFor={`${id}-${slot}`}>{t(name)}</label>
@@ -444,7 +444,7 @@ export function ThemeFontsDialog({
       }}
       onClose={onClose}
     >
-      {fields}
+      <div className="foli-theme-fields">{fields}</div>
       <datalist id={`${id}-fonts`}>
         {fonts.map((name) => (
           <option key={name} value={name} />

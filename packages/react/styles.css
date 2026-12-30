@@ -350,13 +350,13 @@
 }
 
 /* The dialogs of the theme's colors and fonts. */
-.foli-theme-colors {
+.foli-theme-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+  grid-template-columns: repeat(2, minmax(9em, 1fr));
   gap: 8px;
   flex: 1 1 100%;
 }
-.foli-theme-colors input[type="color"] {
+.foli-theme-fields input[type="color"] {
   width: 100%;
   padding: 2px;
 }

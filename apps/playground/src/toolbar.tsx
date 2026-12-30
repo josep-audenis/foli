@@ -11,9 +11,7 @@ import {
   insertText,
   Plugin,
   PluginKey,
-  parseDocument,
   toggleMark,
-  withDocumentLook,
 } from "@folijs/core";
 import {
   defaultToolbarTabs,
@@ -103,31 +101,17 @@ const es: ToolbarMessages = {
   Cancel: "Cancelar",
   "Enter a number of rows from 1 to {max}.": "Escribe un número de filas de 1 a {max}.",
 };
-/** `/toolbar.html?tabs&look`: Set as Default (55.4), whose look this app keeps in the browser. */
-const LOOK_KEY = "foli-playground-look";
-function withKeptLook(document: typeof initial) {
-  const kept = query.has("look") && localStorage.getItem(LOOK_KEY);
-  try {
-    return kept ? parseDocument(withDocumentLook(document, JSON.parse(kept))) : document;
-  } catch {
-    // Storage is anyone's to change: a look that cannot be read is as none.
-    return document;
-  }
-}
 const root = document.getElementById("root");
 if (!root) throw new Error("#root element missing");
 createRoot(root).render(
   <StrictMode>
     <FoliEditor
-      initialContent={withKeptLook(initial)}
+      initialContent={initial}
       plugins={[stamps]}
       // `/toolbar.html?overflow`: every built-in item in one row, the rest under More (17.4).
       toolbarProps={{
         overflow: query.has("overflow") ? "menu" : "wrap",
         messages: query.has("es") ? es : undefined,
-        onSetAsDefault: query.has("look")
-          ? (look) => localStorage.setItem(LOOK_KEY, JSON.stringify(look))
-          : undefined,
       }}
       toolbar={
         // `/toolbar.html?tabs`: Word's tabs, and one of the app's (15.3).

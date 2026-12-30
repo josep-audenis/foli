@@ -6929,10 +6929,17 @@ export function FoliToolbar({
         closed(applied, restore);
       },
     };
-    return name === "themeColors" ? (
-      <ThemeColorsDialog {...props} />
-    ) : (
-      <ThemeFontsDialog {...props} fonts={fontOptions(editor.state).map((font) => font.value)} />
+    return (
+      <DialogCard anchor={restore} onDismiss={() => setWordDialog(null)}>
+        {name === "themeColors" ? (
+          <ThemeColorsDialog {...props} />
+        ) : (
+          <ThemeFontsDialog
+            {...props}
+            fonts={fontOptions(editor.state).map((font) => font.value)}
+          />
+        )}
+      </DialogCard>
     );
   }
 
