@@ -39,7 +39,8 @@ Word 16, hidden, on files made for it (its object model, the files it saves, its
 ## Decision
 
 1. **A link is computed when it is drawn**, by one set of functions in core (`v3/themecolor.ts`) that
-   import, pages, PDF, HTML, the palettes and the checks share. No text, table or shape is rewritten by a
+   import, pages, PDF, the
+   palettes and a paste share (HTML and Markdown exports write no colors). No text, table or shape is rewritten by a
    new theme: the change is one `EnvelopeStep` whatever the document's size, and what others add at that
    moment follows it too.
 2. **The stored color is drawn where it is within one level per channel of the computed one.** Word's

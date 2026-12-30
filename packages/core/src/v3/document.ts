@@ -1122,7 +1122,8 @@ function hasV20(json: unknown): boolean {
       for (const v of value) stack.push(v);
       continue;
     }
-    if (!isRecord(value)) continue;
+    // Most of a document: plain text (an app that saves at each key asks this at each key).
+    if (!isRecord(value) || (value.type === "text" && !value.marks)) continue;
     const attrs = isRecord(value.attrs) ? value.attrs : undefined;
     if (attrs && value.type === "underline" && attrs.themeColor != null) return true;
     if (attrs && value.type === "shading" && attrs.themeFill != null) return true;
@@ -1130,7 +1131,7 @@ function hasV20(json: unknown): boolean {
       if (hasLinks(attrs)) return true;
       continue;
     }
-    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+    for (const key in value) if (typeof value[key] === "object") stack.push(value[key]);
   }
   return false;
 }
@@ -1199,7 +1200,7 @@ function hasV17(json: unknown): boolean {
       for (const v of value) stack.push(v);
       continue;
     }
-    if (!isRecord(value)) continue;
+    if (!isRecord(value) || (value.type === "text" && !value.marks)) continue;
     if (value.suppressAutoHyphens != null || (value.type === "position" && isRecord(value.attrs)))
       return true;
     // A shape's shadow (42.12).
@@ -1213,7 +1214,7 @@ function hasV17(json: unknown): boolean {
       [revision.insertion, revision.deletion].some((r) => isRecord(r) && r.move != null)
     )
       return true;
-    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+    for (const key in value) if (typeof value[key] === "object") stack.push(value[key]);
   }
   return false;
 }
