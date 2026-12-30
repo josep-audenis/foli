@@ -134,7 +134,7 @@ export const navigationMessages = [
   "Ignore punctuation",
   "Ignore spaces",
   "Look in",
-  "Whole document",
+  "Everywhere",
   "Main text",
   "Headers and footers",
   "Footnotes and endnotes",
@@ -142,7 +142,7 @@ export const navigationMessages = [
   "Selection",
   "Select the text to look in first.",
   "Similar formatting: {formatting}",
-  "Special",
+  "Special characters",
   "Choose a character",
   "Insert",
   "Style",
@@ -298,7 +298,7 @@ const WORDS = [
   ["ignoreSpace", "Ignore spaces"],
 ] as const;
 const PLACES = [
-  ["all", "Whole document"],
+  ["all", "Everywhere"],
   ["body", "Main text"],
   ["headers", "Headers and footers"],
   ["notes", "Footnotes and endnotes"],
@@ -985,6 +985,7 @@ function FindPanel({
           <GoToForm body={body} first={input} onDone={onClose} />
         ) : (
           <form
+            className="foli-find-form"
             noValidate
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
@@ -1038,18 +1039,20 @@ function FindPanel({
               <div id={`${id}-more`} className="foli-find-more">
                 {check("wildcards", "Wildcards")}
                 {WORDS.map(([key, label]) => check(key, label, settings.wildcards))}
-                <label htmlFor={`${id}-place`}>{t("Look in")}</label>
-                <select
-                  id={`${id}-place`}
-                  value={settings.place}
-                  onChange={(event) => pickPlace(event.target.value as Settings["place"])}
-                >
-                  {PLACES.map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {t(label)}
-                    </option>
-                  ))}
-                </select>
+                <div className="foli-find-more">
+                  <label htmlFor={`${id}-place`}>{t("Look in")}</label>
+                  <select
+                    id={`${id}-place`}
+                    value={settings.place}
+                    onChange={(event) => pickPlace(event.target.value as Settings["place"])}
+                  >
+                    {PLACES.map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {t(label)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 {(mode === "replace" ? [false, true] : [false]).map((forGive) => (
                   <FindFormatting
                     key={String(forGive)}

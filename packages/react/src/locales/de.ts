@@ -1610,6 +1610,7 @@ export const de: CompleteLocale = {
     Field: "Feld",
     "Comment mark": "Kommentarzeichen",
     "Any character": "Beliebiges Zeichen",
+    Everywhere: "Überall",
     "Any characters": "Beliebige Zeichenfolge",
     "Any digit": "Beliebige Ziffer",
     "Any letter": "Beliebiger Buchstabe",

@@ -1613,6 +1613,7 @@ export const ca: CompleteLocale = {
     Field: "Camp",
     "Comment mark": "Marca de comentari",
     "Any character": "Qualsevol caràcter",
+    Everywhere: "Pertot arreu",
     "Any characters": "Qualsevol sèrie de caràcters",
     "Any digit": "Qualsevol dígit",
     "Any letter": "Qualsevol lletra",

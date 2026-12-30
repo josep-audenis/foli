@@ -107,19 +107,19 @@ describe("special characters and wildcards", () => {
     press("More");
     const insert = within(part("Find what")).getByRole("button", { name: "Insert" });
     expect((insert as HTMLButtonElement).disabled).toBe(true);
-    pick(part("Find what"), "Special", "^w");
+    pick(part("Find what"), "Special characters", "^w");
     fireEvent.click(insert);
     expect(field("Find what").value).toBe("a^wb");
     expect(document.activeElement).toBe(field("Find what"));
     expect(status()).toBe("1 of 1");
-    pick(part("Replace with"), "Special", "^&");
+    pick(part("Replace with"), "Special characters", "^&");
     press("Insert", part("Replace with"));
     expect(field("Replace with").value).toBe("^&");
     await frame();
     expect(field("Replace with").selectionStart).toBe(2);
     // With wildcards the list is the patterns'.
     fireEvent.click(field("Wildcards"));
-    const codes = [...within(part("Find what")).getByLabelText("Special").children];
+    const codes = [...within(part("Find what")).getByLabelText("Special characters").children];
     expect(codes.map((o) => (o as HTMLOptionElement).value)).toContain("*");
     expect((field("Match case") as HTMLInputElement).disabled).toBe(true);
   });
@@ -225,7 +225,7 @@ describe("formatting", () => {
     expect(status()).toBe("No results");
     press("Paragraph…", part("Find what"));
     press("Close", screen.getByRole("dialog", { name: "Paragraph" }));
-    expect(panel().textContent).toContain("Highlight");
+    expect(panel().querySelector(".foli-find-summary")?.textContent).toBe("Highlighted");
     press("No formatting");
     expect(status()).toBe("");
     pick(part("Find what"), "Style", "Normal");

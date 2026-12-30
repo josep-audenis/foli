@@ -1616,6 +1616,7 @@ export const it: CompleteLocale = {
     Field: "Campo",
     "Comment mark": "Segno di commento",
     "Any character": "Qualsiasi carattere",
+    Everywhere: "Ovunque",
     "Any characters": "Qualsiasi sequenza di caratteri",
     "Any digit": "Qualsiasi cifra",
     "Any letter": "Qualsiasi lettera",

@@ -158,7 +158,8 @@ export function formatText(
         (v) => v === false || v === "none" || v === "baseline" || v === "auto" || v === 0,
       );
       const color = mark.type === "highlight" && !off && highlightName(String(value));
-      if (!off) out.push(color ? `${t(label)} (${t(color)})` : t(label));
+      if (mark.type === "highlight" && value === undefined) out.push(t("Highlighted"));
+      else if (!off) out.push(color ? `${t(label)} (${t(color)})` : t(label));
       else if (!brief) out.push(t("Not: {formatting}", { formatting: t(label) }));
     }
   }
@@ -174,7 +175,8 @@ export function formatText(
 
 const highlightName = (value: string): NavigationMessage | undefined => {
   const hex = (HIGHLIGHT_HEX as Readonly<Record<string, string>>)[value]?.toLowerCase();
-  return HIGHLIGHTS.find((c) => c.color?.replace("#", "") === hex?.replace("#", ""))
+  if (!hex) return undefined;
+  return HIGHLIGHTS.find((c) => c.color?.replace("#", "") === hex.replace("#", ""))
     ?.name as NavigationMessage;
 };
 
@@ -210,7 +212,7 @@ export function FindFormatting({
   return (
     <fieldset className="foli-find-formatting">
       <legend>{t(give ? "Replace with" : "Find what")}</legend>
-      <label htmlFor={`${id}-special`}>{t("Special")}</label>
+      <label htmlFor={`${id}-special`}>{t("Special characters")}</label>
       <select
         id={`${id}-special`}
         value={list.some(([key]) => key === code) ? code : ""}
@@ -265,20 +267,22 @@ export function FindFormatting({
           </option>
         ))}
       </select>
-      <button type="button" onClick={(event) => onDialog("font", event.currentTarget)}>
-        {t("Font…")}
-      </button>
-      <button type="button" onClick={(event) => onDialog("paragraph", event.currentTarget)}>
-        {t("Paragraph…")}
-      </button>
-      {/* It turns itself off: the focus stays on it. */}
-      <button
-        type="button"
-        aria-disabled={!format || undefined}
-        onClick={() => format && onFormat(undefined)}
-      >
-        {t("No formatting")}
-      </button>
+      <div className="foli-find-more">
+        <button type="button" onClick={(event) => onDialog("font", event.currentTarget)}>
+          {t("Font…")}
+        </button>
+        <button type="button" onClick={(event) => onDialog("paragraph", event.currentTarget)}>
+          {t("Paragraph…")}
+        </button>
+        {/* It turns itself off: the focus stays on it. */}
+        <button
+          type="button"
+          aria-disabled={!format || undefined}
+          onClick={() => format && onFormat(undefined)}
+        >
+          {t("No formatting")}
+        </button>
+      </div>
     </fieldset>
   );
 }

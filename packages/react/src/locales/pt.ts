@@ -1614,6 +1614,7 @@ export const pt: CompleteLocale = {
     Field: "Campo",
     "Comment mark": "Marca de comentário",
     "Any character": "Qualquer caráter",
+    Everywhere: "Em todo o documento",
     "Any characters": "Quaisquer carateres",
     "Any digit": "Qualquer dígito",
     "Any letter": "Qualquer letra",

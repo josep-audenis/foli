@@ -53,7 +53,7 @@ Find, Replace and Go to (Left and Right move between them).
 - Match case and Whole words narrow the search.
 - Special characters are read as Word reads them: `^p` a paragraph mark, `^t` a tab, `^l` a line
   break, `^g` a picture or object, `^w` white space (a `^` itself is `^^`). A match may run over
-  several paragraphs. The whole list is under More ▸ Special, for each field, and in
+  several paragraphs. The whole list is under More ▸ Special characters, for each field, and in
   [the reference](../api.md#commands).
 - More opens the rest: Wildcards, Match prefix, Match suffix, Ignore punctuation, Ignore spaces,
   Look in (the whole document, the main text, headers and footers, notes, text boxes, or the

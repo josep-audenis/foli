@@ -1614,6 +1614,7 @@ export const fr: CompleteLocale = {
     Field: "Champ",
     "Comment mark": "Marque de commentaire",
     "Any character": "N'importe quel caractère",
+    Everywhere: "Partout",
     "Any characters": "N'importe quels caractères",
     "Any digit": "N'importe quel chiffre",
     "Any letter": "N'importe quelle lettre",

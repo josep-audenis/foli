@@ -679,6 +679,16 @@
   min-height: var(--foli-dialog-input-height);
 }
 
+/* A field takes the rest of its label's row; Insert has room beside the first list. */
+.foli-find-form input[type="text"],
+.foli-find-form select {
+  flex-basis: calc(100% - 10em);
+}
+
+.foli-find-formatting select:first-of-type {
+  flex-basis: calc(100% - 16em);
+}
+
 .foli-find-panel[hidden] {
   display: none;
 }
