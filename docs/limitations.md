@@ -281,7 +281,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   to the next page.
 - A key in a long table draws again only its row (500 rows of four cells: about 45 ms in the
   development build, [benchmarks.md](benchmarks.md#a-key-in-a-long-table)). The whole table is still
-  drawn again, about 0.65 s there, at each key in an autofit table with a word wider than its
+  drawn again, about as slowly as before, at each key in an autofit table with a word wider than its
   column, and in a cell that holds a table; and once for a row inserted or deleted, or a change of
   the table's own properties or of most of its rows.
 - **Table Layout's commands** (Phase 53, [ADR-0029](decisions/ADR-0029-tables-rearranged.md)): Sort,
