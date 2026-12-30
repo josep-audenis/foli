@@ -8,6 +8,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
+/** What the page threw, by test: an entry's click may throw after it changed the document. */
+const thrown: string[] = [];
+test.beforeEach(({ page }) => {
+  thrown.length = 0;
+  page.on("pageerror", (error) => thrown.push(String(error)));
+});
+test.afterEach(() => expect(thrown).toEqual([]));
+
 const CORPUS = new URL("../../../corpus/word/", import.meta.url);
 
 /** The charts' document, with a colored text, a table in a style and a shape before them. */
@@ -166,6 +174,15 @@ test("the pointer shows an entry, and leaving the menu ends it", async ({ page }
   await page.mouse.click(900, 700);
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect.poll(() => drawn(page)).toEqual(OFFICE);
+  // One picked with it: the caret is where it was, in the text drawn again.
+  await page.evaluate(() => window.foliEdit.editor.select(1));
+  await button(page, "Colors").click();
+  await page.getByRole("menuitemcheckbox", { name: /^Clay/ }).click();
+  await expect.poll(() => drawn(page)).toEqual(all("A8502E"));
+  const at = () => page.evaluate(() => window.foliEdit.editor.state.selection.from);
+  const from = await at();
+  await page.keyboard.type("ab");
+  expect(await at()).toBe(from + 2);
 });
 
 test("colors and fonts of one's own, a style set, spacing and a default; axe", async ({ page }) => {

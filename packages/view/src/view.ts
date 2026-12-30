@@ -4633,7 +4633,8 @@ export class EditorView {
       // Between fragments: the start of the first one after the point (a block start, or
       // where a continuation starts), else the document end.
       const range = host.ownerDocument.createRange();
-      range.setStart(node, offset);
+      // WebKit keeps a point past the end when the blocks are drawn again with the focus elsewhere.
+      range.setStart(node, Math.min(offset, node.childNodes.length));
       const posOf = (i: number, f: number) =>
         f === 0 || !(this.blocks[i] as BlockDesc).node.isTextblock
           ? (this.starts[i] as number)
