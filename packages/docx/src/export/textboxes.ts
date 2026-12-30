@@ -8,7 +8,7 @@
  * new box, are written as a DrawingML text box.
  */
 
-import { hasLinks, STANDARD_COLORS } from "@folijs/core/internal";
+import { hasLinks, STANDARD_COLORS, withoutLinks } from "@folijs/core/internal";
 import { A } from "../import/ooxml.js";
 import { WP } from "../import/pictures.js";
 import { Recorder } from "../import/report.js";
@@ -87,31 +87,37 @@ const look = (attrs: Json, keys = LOOK) =>
       .filter(([, v]) => v !== null && v !== false && v !== 0),
   );
 
+/** What of a drawing's look is colors. */
+const COLORS = ["fill", "gradient", "outline", "shadow", "textColor"];
+
 /**
  * `now` (a drawing's attributes, or a part of them) with its theme colors as `was` (the file's,
  * read in the document's theme) has them where the two have the same link: such a color did not
  * change, whatever its value was when it was stored. So has a color without a link that is the one
- * the file gave in its own theme (`file`), where the file has none Foli can hold either, or, with
- * `adopt`, where it does: a document of before schema 20 knew no links.
+ * the file gave in its own theme (`file`), where the file has none Foli can hold either. With
+ * `older`, `file` is what the reader gave before schema 20 instead, which knew no links: a part
+ * that is still that is as `was` has it, link and all.
  */
-function asRead(now: unknown, was: unknown, file: unknown, adopt: boolean): unknown {
+function asRead(now: unknown, was: unknown, file: unknown, older: boolean): unknown {
   if (!now || !was || !file || typeof now !== "object" || typeof was !== "object") return now;
   if (Array.isArray(now))
-    return now.map((v, i) => asRead(v, (was as unknown[])[i], (file as unknown[])[i], adopt));
+    return now.map((v, i) => asRead(v, (was as unknown[])[i], (file as unknown[])[i], older));
   const [a, b, f] = [now as Json, was as Json, file as Json];
   const out: Json = { ...a };
+  const kept = (key: string) => older && same(a[key] ?? null, f[key] ?? null);
   for (const [key, link] of [
     ["color", "theme"],
     ["fill", "fillTheme"],
     ["textColor", "textColorTheme"],
   ] as const) {
-    if (a[link] ? same(a[link], b[link]) : (adopt || !b[link]) && a[key] === f[key]) {
+    if (kept(key) || (a[link] ? same(a[link], b[link]) : !b[link] && a[key] === f[key])) {
       if (b[key] !== undefined) out[key] = b[key];
       if (b[link]) out[link] = b[link];
     }
   }
   for (const key of ["gradient", "stops", "outline", "shadow"])
-    if (a[key]) out[key] = asRead(a[key], b[key], f[key], adopt);
+    if (kept(key)) out[key] = b[key];
+    else if (a[key]) out[key] = asRead(a[key], b[key], f[key], older);
   return out;
 }
 
@@ -164,11 +170,26 @@ export function textBoxXml(
   // The same in the file's own theme, once another was chosen (Phase 55).
   const own = themeColors({ ...context, colors: undefined });
   const inFile = !media.pkg || !media.doc.theme || same(own, context.colors) ? read : readIn(own);
-  attrs = asRead(attrs, read.attrs, inFile?.attrs, !hasLinks(attrs)) as Json;
+  const keys = isShape ? SHAPE_LOOK : LOOK;
+  const before =
+    media.linksUnread || !hasLinks(attrs)
+      ? (isShape ? drawnShapeOf : boxOf)(element, {
+          ...context,
+          colors: media.pkg ? undefined : (media.doc.theme?.colors ?? {}),
+          before20: true,
+        })?.attrs
+      : undefined;
+  const colors = (of: Json | undefined) => look(withoutLinks(of ?? {}), COLORS);
+  // In a document that has got a link since, a drawing whose colors only the reader of then gave.
+  const older =
+    media.linksUnread ||
+    (!!before &&
+      same(colors(attrs), colors(before)) &&
+      !same(colors(before), colors(inFile?.attrs)));
+  attrs = asRead(attrs, read.attrs, older ? before : inFile?.attrs, older) as Json;
   // A shadow its style gives that an earlier schema could not hold: as read (42.12).
   if (isShape && media.styleShadowsUnread && attrs.shadow == null && read.attrs.shadow)
     attrs = { ...attrs, shadow: read.attrs.shadow };
-  const keys = isShape ? SHAPE_LOOK : LOOK;
   const changed = !same(look(read.attrs, keys), look(attrs, keys)); // A VML-only box Foli changed: written as DrawingML.
   if (!drawing && changed) return fresh(inner);
   const frame = drawing ? (kid(drawing, WP, "inline") ?? kid(drawing, WP, "anchor")) : undefined;

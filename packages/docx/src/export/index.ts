@@ -393,6 +393,7 @@ export async function exportDocx(
   media.unchangedStory = unchanged;
   media.styleShadowsUnread =
     typeof document.schemaVersion === "number" && document.schemaVersion < 17;
+  media.linksUnread = typeof document.schemaVersion === "number" && document.schemaVersion < 20;
   if (!original) return newPackage(doc, referenced.isReferenced, options, media);
   const written = await intoPackage(
     doc,
@@ -566,7 +567,10 @@ async function intoPackage(
   // Content is written with `w:` and `r:`: where the part does not declare one, the body's start
   // tag does.
   const word = wordScope(
-    scoped(namespacesOf(main.root, main.source), declarationsOf(body)),
+    scoped(
+      { ...namespacesOf(main.root, main.source), linksUnread: media.linksUnread },
+      declarationsOf(body),
+    ),
     main.root,
     body,
   );
@@ -596,7 +600,10 @@ async function intoPackage(
   /** An existing part to write into: `w:` and `r:` in scope, declared by its root where needed. */
   const originalOf = (name: string): { o: OriginalPart; ns: Namespaces } => {
     const { root, source } = pkg.xml(name);
-    const scope = wordScope(namespacesOf(root, source), root);
+    const scope = wordScope(
+      { ...namespacesOf(root, source), linksUnread: media.linksUnread },
+      root,
+    );
     return { o: { root, source, declare: scope.declare }, ns: scope.namespaces };
   };
 
@@ -896,11 +903,12 @@ async function newPackage(
   media: Media,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const rels = new Relationships([]);
-  const context = contextFor(DEFAULT_NAMESPACES, rels, media, "/word/document.xml");
+  const namespaces = { ...DEFAULT_NAMESPACES, linksUnread: media.linksUnread };
+  const context = contextFor(namespaces, rels, media, "/word/document.xml");
   const { ext: _ext, ...color } = doc.settings?.background ?? {};
   const wanted = doc.settings?.background;
   const background = wanted && !noBackground(wanted) ? backgroundXml("w:", color) : "";
-  const main = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document ${NEW_ROOT_ATTRIBUTES}>${background}<w:body>${blocksXml(doc.content.content ?? [], context)}${bodySection(doc, DEFAULT_NAMESPACES)}</w:body></w:document>`;
+  const main = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document ${NEW_ROOT_ATTRIBUTES}>${background}<w:body>${blocksXml(doc.content.content ?? [], context)}${bodySection(doc, namespaces)}</w:body></w:document>`;
   const parts: { name: string; text: string; contentType: string }[] = [
     { name: "/word/document.xml", text: main, contentType: CT.main },
   ];
@@ -908,7 +916,7 @@ async function newPackage(
     parts.push({ name, text, contentType });
     rels.add(type, relative("/word/document.xml", name), false);
   };
-  add("/word/styles.xml", REL.styles, CT.styles, stylesXml(doc, undefined, DEFAULT_NAMESPACES));
+  add("/word/styles.xml", REL.styles, CT.styles, stylesXml(doc, undefined, namespaces));
   const theme = themeOfNew(doc);
   if (theme) add("/word/theme/theme1.xml", REL.theme, CT.theme, newThemeXml(theme));
   if (doc.numbering.abstracts.length + doc.numbering.instances.length) {
@@ -916,7 +924,7 @@ async function newPackage(
       "/word/numbering.xml",
       REL.numbering,
       CT.numbering,
-      numberingXml(doc, undefined, DEFAULT_NAMESPACES),
+      numberingXml(doc, undefined, namespaces),
     );
   }
   for (const [id, story] of Object.entries(doc.stories ?? {})) {
@@ -928,11 +936,11 @@ async function newPackage(
     const partRels = new Relationships([]);
     const inner = blocksXml(
       story.content.content ?? [],
-      contextFor(DEFAULT_NAMESPACES, partRels, media, name),
+      contextFor(namespaces, partRels, media, name),
     );
     parts.push({
       name,
-      text: wrapPart(undefined, root, DEFAULT_NAMESPACES, inner),
+      text: wrapPart(undefined, root, namespaces, inner),
       contentType,
     });
     rels.add(rel, relative("/word/document.xml", name), false, id);
@@ -953,7 +961,7 @@ async function newPackage(
       rel,
       contentType,
       notesXml(kind, stories, {}, () => false, isReferenced, undefined, {
-        ...contextFor(DEFAULT_NAMESPACES, partRels, media, name),
+        ...contextFor(namespaces, partRels, media, name),
         note: kind,
       }),
     );
@@ -970,11 +978,7 @@ async function newPackage(
       "/word/comments.xml",
       REL.comments,
       CT.comments,
-      commentsXml(
-        doc,
-        undefined,
-        contextFor(DEFAULT_NAMESPACES, commentRels, media, "/word/comments.xml"),
-      ),
+      commentsXml(doc, undefined, contextFor(namespaces, commentRels, media, "/word/comments.xml")),
     );
     if (commentRels.added.length)
       parts.push({

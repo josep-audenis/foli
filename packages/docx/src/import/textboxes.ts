@@ -49,6 +49,11 @@ export interface TextBoxContext extends Context {
   readonly colors?: Readonly<Record<string, string>> | undefined;
   /** The part has colors of its own (a chart's override of the theme): what it says is no link. */
   readonly ownColors?: boolean | undefined;
+  /**
+   * Colors as the reader gave them before schema 20 (Phase 55), to tell what a document saved
+   * then did not change: no links, four of the changes, no colors without a theme part.
+   */
+  readonly before20?: boolean | undefined;
   /** What the box is in: a box in a note, a comment or a box stays opaque. */
   readonly story?: string | undefined;
   /** Where the part's text boxes go, and the prefix of their ids (`textbox:`, `textbox:rId7/`). */
@@ -106,7 +111,7 @@ export function themeColors(context: TextBoxContext): Readonly<Record<string, st
     } catch {}
     themes.set(context.pkg, found);
   }
-  return found;
+  return context.before20 && found === STANDARD_COLORS ? {} : found;
 }
 
 const mapped = new WeakMap<DocxPackage, boolean>();
@@ -140,10 +145,12 @@ function remapped(pkg: DocxPackage): boolean {
 
 /** Whether colors read here follow the document's theme: they get a link to it. @internal */
 export const followsTheme = (context: TextBoxContext): boolean =>
-  context.ownColors !== true && !(context.pkg && remapped(context.pkg));
+  !context.ownColors && !context.before20 && !(context.pkg && remapped(context.pkg));
 
 const PRESET: Record<string, string> = { black: "000000", white: "FFFFFF" };
 const CHANGES: ReadonlySet<string> = new Set(COLOR_CHANGES);
+/** The changes read before schema 20, in the order they were made in, whatever the file's. */
+const CHANGES_BEFORE_20 = ["shade", "tint", "lumMod", "lumOff"] as const;
 
 /**
  * A color as a drawing has it: what it gives in the theme, and its link to it, if it follows it.
@@ -186,6 +193,13 @@ export function paintOf(
     if (LINK_NAMES.includes(val) && followsTheme(context)) link = { color: val };
   }
   if (!hex || !/^[0-9A-Fa-f]{6}$/.test(hex)) return undefined;
+  if (context.before20) {
+    const changes = CHANGES_BEFORE_20.flatMap((type) => {
+      const value = integer(plain(kid(el, A, type), "val"));
+      return value === undefined ? [] : [{ type, value }];
+    });
+    return { color: changedColor(hex, changes) };
+  }
   const mods: ColorChangeJSON[] = [];
   let whole = true;
   for (const change of elements(el)) {

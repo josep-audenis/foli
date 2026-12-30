@@ -87,6 +87,8 @@ export interface Namespaces {
   readonly declarations: string;
   /** The prefixes declared (`w`, `w14`…). */
   readonly prefixes: ReadonlySet<string>;
+  /** `Media.linksUnread`, for the runs written in them. */
+  readonly linksUnread?: boolean;
 }
 
 /** The namespaces Word declares on its parts, so content imported from Word fits a new part. */
@@ -159,7 +161,7 @@ export function scoped(namespaces: Namespaces, bag: unknown): Namespaces {
     declarations = `${declarations.replace(outer, "")} ${name}="${escapeAttribute(value)}"`;
     prefixes.add(name.slice(6));
   }
-  return { declarations, prefixes };
+  return { ...namespaces, declarations, prefixes };
 }
 
 /**

@@ -1,0 +1,398 @@
+{
+  "themed": {
+    "schemaVersion": 11,
+    "section": {},
+    "defaults": {},
+    "styles": [],
+    "numbering": {
+      "abstracts": [],
+      "instances": []
+    },
+    "theme": {
+      "fonts": {
+        "major": {
+          "latin": "Georgia",
+          "eastAsia": "",
+          "cs": ""
+        },
+        "minor": {
+          "latin": "Verdana",
+          "eastAsia": "",
+          "cs": ""
+        }
+      },
+      "colors": {
+        "dk1": "000000",
+        "lt1": "FFFFFF",
+        "dk2": "44546A",
+        "lt2": "E7E6E6",
+        "accent1": "B8433A",
+        "accent2": "ED7D31",
+        "accent3": "A5A5A5",
+        "accent4": "FFC000",
+        "accent5": "5B9BD5",
+        "accent6": "70AD47",
+        "hlink": "0563C1",
+        "folHlink": "954F72"
+      }
+    },
+    "comments": [],
+    "stories": {
+      "textbox:1": {
+        "kind": "textBox",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "in a box"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "fill": "BF625D",
+                "gradient": {
+                  "stops": [
+                    {
+                      "position": 0,
+                      "color": "BF625D"
+                    },
+                    {
+                      "position": 100000,
+                      "color": "A33A32"
+                    }
+                  ],
+                  "angle": 5400000
+                },
+                "outline": {
+                  "color": "B8433A",
+                  "width": 6350
+                },
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"1\" name=\"S1\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr><wps:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:lnRef><a:fillRef idx=\"3\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"></a:schemeClr></a:fontRef></wps:style><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "fill": "F8D1C4",
+                "gradient": {
+                  "stops": [
+                    {
+                      "position": 0,
+                      "color": "F8D1C4"
+                    },
+                    {
+                      "position": 100000,
+                      "color": "F2AD90"
+                    }
+                  ],
+                  "angle": 5400000
+                },
+                "outline": {
+                  "color": "ED7D31",
+                  "width": 6350
+                },
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"2\" name=\"S2\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr><wps:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent2\"></a:schemeClr></a:lnRef><a:fillRef idx=\"2\"><a:schemeClr val=\"accent2\"></a:schemeClr></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent2\"></a:schemeClr></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"></a:schemeClr></a:fontRef></wps:style><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "fill": "B8433A",
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"3\" name=\"S3\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:ln w=\"9525\"><a:noFill/></a:ln></wps:spPr><wps:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"></a:schemeClr></a:fontRef></wps:style><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "fill": "B8433A",
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"4\" name=\"S4\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:satMod val=\"120000\"/></a:schemeClr></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "fill": "D4A5A3",
+                "gradient": {
+                  "stops": [
+                    {
+                      "position": 0,
+                      "color": "D4A5A3"
+                    },
+                    {
+                      "position": 100000,
+                      "color": "F1E4E4"
+                    }
+                  ],
+                  "angle": 5400000
+                },
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"5\" name=\"S5\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"accent1\"><a:tint val=\"66000\"/><a:satMod val=\"160000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"accent1\"><a:tint val=\"23500\"/><a:satMod val=\"160000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "fill": "E5B1AD",
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"6\" name=\"S6\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:lumMod val=\"40000\"/><a:lumOff val=\"60000\"/></a:schemeClr></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "textBox",
+              "attrs": {
+                "story": "textbox:1",
+                "width": 900000,
+                "height": 600000,
+                "fill": "DFC0BF",
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"7\" name=\"S7\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:tint val=\"50000\"/><a:satMod val=\"160000\"/></a:schemeClr></a:solidFill></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>in a box</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "run",
+              "marks": [
+                {
+                  "type": "underline",
+                  "attrs": {
+                    "color": "B8433A"
+                  }
+                },
+                {
+                  "type": "shading",
+                  "attrs": {
+                    "pattern": "clear",
+                    "fill": "F8CBAD"
+                  }
+                },
+                {
+                  "type": "runExt",
+                  "attrs": {
+                    "xml": "<w:rPr><w:u w:val=\"single\" w:color=\"B8433A\" w:themeColor=\"accent1\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F8CBAD\" w:themeFill=\"accent2\" w:themeFillTint=\"66\"/></w:rPr>"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "themeless": {
+    "schemaVersion": 11,
+    "section": {},
+    "defaults": {},
+    "styles": [],
+    "numbering": {
+      "abstracts": [],
+      "instances": []
+    },
+    "comments": [],
+    "stories": {
+      "textbox:1": {
+        "kind": "textBox",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "in a box"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"1\" name=\"S1\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr><wps:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:lnRef><a:fillRef idx=\"3\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"></a:schemeClr></a:fontRef></wps:style><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"2\" name=\"S2\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr><wps:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent2\"></a:schemeClr></a:lnRef><a:fillRef idx=\"2\"><a:schemeClr val=\"accent2\"></a:schemeClr></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent2\"></a:schemeClr></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"></a:schemeClr></a:fontRef></wps:style><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "shape",
+              "attrs": {
+                "width": 900000,
+                "height": 600000,
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"3\" name=\"S3\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:ln w=\"9525\"><a:noFill/></a:ln></wps:spPr><wps:style><a:lnRef idx=\"1\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:lnRef><a:fillRef idx=\"1\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:fillRef><a:effectRef idx=\"0\"><a:schemeClr val=\"accent1\"></a:schemeClr></a:effectRef><a:fontRef idx=\"minor\"><a:schemeClr val=\"lt1\"></a:schemeClr></a:fontRef></wps:style><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "opaqueInline",
+              "attrs": {
+                "xml": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"4\" name=\"S4\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:satMod val=\"120000\"/></a:schemeClr></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>",
+                "label": "picture",
+                "run": true
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "opaqueInline",
+              "attrs": {
+                "xml": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"5\" name=\"S5\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:gradFill><a:gsLst><a:gs pos=\"0\"><a:schemeClr val=\"accent1\"><a:tint val=\"66000\"/><a:satMod val=\"160000\"/></a:schemeClr></a:gs><a:gs pos=\"100000\"><a:schemeClr val=\"accent1\"><a:tint val=\"23500\"/><a:satMod val=\"160000\"/></a:schemeClr></a:gs></a:gsLst><a:lin ang=\"5400000\" scaled=\"0\"/></a:gradFill></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>",
+                "label": "picture",
+                "run": true
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "opaqueInline",
+              "attrs": {
+                "xml": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"6\" name=\"S6\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:lumMod val=\"40000\"/><a:lumOff val=\"60000\"/></a:schemeClr></a:solidFill></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>",
+                "label": "picture",
+                "run": true
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "textBox",
+              "attrs": {
+                "story": "textbox:1",
+                "width": 900000,
+                "height": 600000,
+                "ext": "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"900000\" cy=\"600000\"/><wp:docPr id=\"7\" name=\"S7\"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"900000\" cy=\"600000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"><a:tint val=\"50000\"/><a:satMod val=\"160000\"/></a:schemeClr></a:solidFill></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>in a box</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing>"
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "run",
+              "marks": [
+                {
+                  "type": "underline",
+                  "attrs": {
+                    "color": "B8433A"
+                  }
+                },
+                {
+                  "type": "shading",
+                  "attrs": {
+                    "pattern": "clear",
+                    "fill": "F8CBAD"
+                  }
+                },
+                {
+                  "type": "runExt",
+                  "attrs": {
+                    "xml": "<w:rPr><w:u w:val=\"single\" w:color=\"B8433A\" w:themeColor=\"accent1\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F8CBAD\" w:themeFill=\"accent2\" w:themeFillTint=\"66\"/></w:rPr>"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -7,13 +7,16 @@ import {
   insertTable,
   type NodeJSON,
   parseDocument,
+  setShapeLook,
   setTableStyle,
   setTheme,
+  setUnderline,
   THEMES,
   undo,
 } from "@folijs/core";
 import { describe, expect, it } from "vitest";
 import { exportDocx, importDocx, packageTheme, readPackage } from "./index.js";
+import { filesBefore20 } from "./testing/before20.js";
 import { docx } from "./testing/package.js";
 
 type Json = Record<string, unknown>;
@@ -402,5 +405,71 @@ describe("the theme there and back (55.2, ADR-0031)", () => {
       fill: chosen.colors.accent1,
       fillTheme: { color: "accent1" },
     });
+  });
+});
+
+describe("a document saved before schema 20 (ADR-0031, decisions 5 and 12)", () => {
+  const saved = JSON.parse(
+    readFileSync(new URL("./testing/before20.json", import.meta.url), "utf8"),
+  ) as Record<keyof typeof filesBefore20, FoliDocument>;
+  const names = Object.keys(filesBefore20) as (keyof typeof filesBefore20)[];
+
+  it.each(names)("comes out as it was, unedited (%s)", async (name) => {
+    const { package: pkg } = await importDocx(await filesBefore20[name]());
+    expect(saved[name].schemaVersion).toBeLessThan(20);
+    expect(await body(await exportDocx(saved[name], pkg))).toBe(pkg.text("/word/document.xml"));
+  });
+
+  it.each(names)("writes only what was edited (%s)", async (name) => {
+    const { package: pkg } = await importDocx(await filesBefore20[name]());
+    const was = pkg.text("/word/document.xml");
+    const editor = createEditor({ document: saved[name] });
+    editor.run(setShapeLook(1, { fill: "00FF00" }));
+    const now = await body(await exportDocx(editor.getDocument(), pkg));
+    const first = (xml: string) => xml.indexOf("</w:p>");
+    expect(now.slice(0, first(now))).toContain(
+      '<a:solidFill><a:srgbClr val="00FF00"/></a:solidFill>',
+    );
+    expect(now.slice(first(now))).toBe(was.slice(first(was)));
+  });
+
+  it.each(names)("keeps what only its reader gave once it holds a link (%s)", async (name) => {
+    const { package: pkg } = await importDocx(await filesBefore20[name]());
+    const editor = createEditor({ document: saved[name] });
+    editor.select(editor.state.doc.content.size - 1);
+    editor.run(insertShape("ellipse"));
+    expect(editor.getDocument().schemaVersion).toBe(20);
+    const looks = (xml: string) => [...xml.matchAll(/<wps:spPr>.*?<\/wps:spPr>/g)].map(String);
+    const was = looks(pkg.text("/word/document.xml"));
+    const now = looks(await body(await exportDocx(editor.getDocument(), pkg)));
+    // The third and the sixth say the same to both readers: written as the plain ones they are.
+    for (const [i, look] of was.entries())
+      if (name === "themeless" || (i !== 2 && i !== 5)) expect(now[i]).toBe(look);
+  });
+});
+
+describe("a plain color that is the one the file's theme gave", () => {
+  it("is written plain, a shape's, an underline's and a run's shading's", async () => {
+    const { document, package: pkg } = await importDocx(await file());
+    for (const themed of [true, false]) {
+      const editor = createEditor({ document });
+      if (themed) editor.run(setTheme({ colors: { accent1: "00AA00" } }));
+      let shape = -1;
+      let run = -1;
+      let seen = 0;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name === "shape" && ++seen === 2) shape = pos;
+        if (node.text === "run") run = pos;
+        return true;
+      });
+      editor.run(setShapeLook(shape, { fill: "B8433A" }));
+      editor.select(run, run + 3);
+      editor.run(setUnderline("single", "#B8433A"));
+      const xml = await body(await exportDocx(editor.getDocument(), pkg));
+      const second = xml.slice(xml.indexOf('name="Shape 2"'), xml.indexOf('name="Shape 3"'));
+      expect(second).toContain('<a:solidFill><a:srgbClr val="B8433A"/></a:solidFill>');
+      expect(second).not.toContain("schemeClr");
+      expect(xml).toContain('<w:u w:val="single" w:color="B8433A"/>');
+    }
   });
 });

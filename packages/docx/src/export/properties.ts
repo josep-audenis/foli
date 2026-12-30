@@ -246,8 +246,8 @@ function markChildren(m: MarkJSON | undefined, type: string, ns: Namespaces): st
 }
 
 /**
- * `read` (an underline or a run's shading as the file has it) without its link to the theme, when
- * `now` is the same without one: a document of before schema 20 knew none, and did not change it.
+ * `read` (an underline or a run's shading as the file has it) without its link to the theme, as a
+ * document of before schema 20 has it, unless `now` has one.
  */
 function known(read: MarkJSON, now: MarkJSON | undefined): MarkJSON {
   if (!now || (read.type !== "underline" && read.type !== "shading")) return read;
@@ -286,10 +286,12 @@ export function runPropertiesXml(
         runProperties(original.element, reading(original))
           .filter((m) => owned(m.type))
           .map((m) =>
-            known(
-              m,
-              current.find((c) => c.type === m.type),
-            ),
+            ns.linksUnread
+              ? known(
+                  m,
+                  current.find((c) => c.type === m.type),
+                )
+              : m,
           ),
       )
     : [];
