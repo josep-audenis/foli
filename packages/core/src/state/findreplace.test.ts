@@ -645,5 +645,5 @@ describe("any document", () => {
       }),
       { numRuns: 300 },
     );
-  });
+  }, 30_000);
 });

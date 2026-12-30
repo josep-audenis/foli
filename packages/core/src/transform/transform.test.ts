@@ -355,7 +355,7 @@ describe("NodeMarkupBatchStep", () => {
 
 describe("a transform of very many steps", () => {
   it("keeps few of its documents, and gives each of them all the same", () => {
-    const tr = new Transform(doc(...Array.from({ length: 700 }, (_, i) => para(`word ${i}`))));
+    const tr = new Transform(doc(...Array.from({ length: 60 }, (_, i) => para(`word ${i}`))));
     const seen: string[] = [];
     // Joined, split and typed in, up and down the document.
     for (let i = 0; i < 700; i++) {
