@@ -262,7 +262,6 @@ import { PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.
 import { restyled } from "./word/restyle.js";
 import { shapeSvg, withOwnIds } from "./word/shapes.js";
 import {
-  atGrid,
   changedRows,
   collect,
   drawnColumns,
@@ -277,9 +276,11 @@ import {
   rowElements,
   tableNode,
   type Unit,
+  withNeighbours,
 } from "./word/table.js";
 import {
   GRIDLINES_ATTR,
+  ruleChanged,
   ruleTables,
   TABLE_CHROME_STYLES,
   TableChrome,
@@ -339,6 +340,8 @@ export interface TableMeasure {
    * keeps its grid.
    */
   columns?: readonly number[] | undefined;
+  /** The view's zoom and the screen's (`devicePixelRatio`) when it was measured. */
+  zoom: readonly [scale: number, ratio: number];
 }
 
 /** Word's paragraph spacing for a schema v3 document (`flow`'s `word` spacing). */
@@ -1832,24 +1835,25 @@ export class EditorView {
     const probed = (frame: Frame, patch: TablePatch): boolean => {
       const { wrappers } = patch.before;
       const drawn = new Set(patch.rows);
-      // Their neighbours too, empty: a row's height has the borders it shares with them in it.
-      const near = new Set(patch.rows.flatMap((r) => [r - 1, r, r + 1]));
-      const shown = frame.rows.flatMap((_, r) => (near.has(r) ? [r] : []));
+      const columns = this.measures.get(patch.before.frame.node)?.table?.columns;
+      const fixed = frame.node.attrs.layout === "fixed";
       const probe = frameElement(
         frame,
-        shown,
+        // Their neighbours too, empty: a row's height has the borders it shares with them in it.
+        withNeighbours(frame, patch.rows),
         [],
         (r, c) => (drawn.has(r) ? this.cellContent(frame, r, c, blocks, () => true) : []),
         doc_,
-        this.measures.get(patch.before.frame.node)?.table?.columns,
+        // An autofit table is measured from its grid, not at the columns that gave it.
+        fixed ? columns : undefined,
         { shows: (r) => (drawn.has(r) ? rowBlocks(frame, r, blocks, () => true) : []) },
       );
       // On the page of the first of them, whose layout the change costs anyway.
       const row = `tr[data-foli-row="${patch.rows[0]}"]`;
       (wrappers.find((wrapper) => wrapper.querySelector(row)) ?? wrappers[0])?.append(probe);
-      if (frame.node.attrs.layout !== "fixed") {
+      if (!fixed) {
         layoutTabs([probe], defaultTabStop(this.state));
-        if (!keepsColumns(probe, this.scale())) {
+        if (!keepsColumns(frame, probe, columns ?? [], this.scale())) {
           probe.remove();
           return false;
         }
@@ -1865,7 +1869,10 @@ export class EditorView {
         if (remeasureUnit[u]) continue;
         const desc = blocks[u] as WordBlockDesc;
         if (desc.fragments.length > 1) {
-          for (const fragment of desc.fragments) fragment.remove();
+          for (const fragment of desc.fragments) {
+            fragment.remove();
+            this.viewRemoved.add(fragment);
+          }
           blocks[u] = word.render(desc.node, u, [], (units[u] as Unit).cell);
         }
         tabbed.push(blocks[u] as WordBlockDesc);
@@ -2281,8 +2288,11 @@ export class EditorView {
       !frame.grid.every((width) => width > 0)
     )
       return null;
+    // Borders are whole pixels of the screen: at another zoom every row has another height.
+    const [scale, ratio] = table.zoom;
+    if (Math.abs(scale - this.scale()) > 0.001 || ratio !== pixelRatio(this.host)) return null;
     const fixed = frame.node.attrs.layout === "fixed";
-    if (!fixed && (this.fitted.has(node) || !atGrid(frame, table.columns))) return null;
+    if (!fixed && (this.fitted.has(node) || !table.columns)) return null;
     return changedRows(before.frame, frame, redrawn);
   }
 
@@ -6994,11 +7004,7 @@ export class EditorView {
     injectStyles(this.host);
     ruleTables(this.host);
     // Only what is drawn anew, wherever it is: a key costs nothing for the tables that stay.
-    this.gridlines = new MutationObserver((records) => {
-      for (const { addedNodes } of records)
-        for (const node of addedNodes)
-          if (node.nodeType === Node.ELEMENT_NODE) ruleTables(node as Element);
-    });
+    this.gridlines = new MutationObserver(ruleChanged);
     this.gridlines.observe(this.host, { childList: true, subtree: true });
   }
 
@@ -8896,9 +8902,13 @@ function measureTable(
       columns:
         fittedColumns(wrapper.querySelector(":scope > table")) ??
         (frame.node.attrs.layout === "fixed" ? undefined : drawnColumns(frame, wrapper, scale)),
+      zoom: [scale, pixelRatio(wrapper)],
     },
   };
 }
+
+/** Device px per CSS px. */
+const pixelRatio = (node: Node) => node.ownerDocument?.defaultView?.devicePixelRatio ?? 1;
 
 /**
  * The measurement of `frame` when only the rows `changed` did: theirs from `drawn` (their
@@ -8940,7 +8950,8 @@ function measureRows(
     moved = bottom - was.bottom;
     return { top, bottom };
   });
-  return { ...last, height: last.height + moved, table: { rows, tops, columns: table.columns } };
+  const { columns, zoom } = table;
+  return { ...last, height: last.height + moved, table: { rows, tops, columns, zoom } };
 }
 
 /** The elements of a row's blocks, nested tables' included, that `takes` puts in a part. */

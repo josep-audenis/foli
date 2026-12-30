@@ -22,6 +22,7 @@ import {
   frameElement,
   REPEATED_ATTR,
   rowElements,
+  withNeighbours,
 } from "./table.js";
 
 /** Tables in the editable view (10.5): cell paragraphs are blocks with positions of their own. */
@@ -272,6 +273,7 @@ describe("cutting a table across pages", () => {
       marginBottom: 0,
       box: 0,
       table: {
+        zoom: [1, 1],
         rows: [
           { top: 0, bottom: 20 },
           { top: 20, bottom: 60 },
@@ -389,6 +391,50 @@ describe("a long table changed", () => {
     const { frame } = setup(long());
     const now = frame();
     expect(changedRows(now, now, (u) => u === now.rows[9]?.first)).toEqual([9]);
+  });
+
+  it("draws again the rows next to one whose top or bottom border changed", () => {
+    const { editor, frame } = setup(long());
+    const before = frame();
+    const border = (text: string, borders: object) => {
+      const { doc, tr } = editor.state;
+      const at = startOf(editor, text) - 2;
+      editor.dispatch(
+        tr.setNodeMarkup(at, doc.type.schema.nodes.tableCell as never, {
+          ...doc.nodeAt(at)?.attrs,
+          borders,
+        }),
+      );
+    };
+    const line = { style: "single", size: 48, color: "auto" };
+    border("r9", { bottom: line });
+    expect(changedRows(before, frame(), never)).toEqual([8, 9, 10]);
+    // All of a merge next to it.
+    const thick = frame();
+    border("r7", { top: line });
+    expect(changedRows(thick, frame(), never)).toEqual([4, 5, 6, 7, 8]);
+    // What the others see is as it was.
+    const now = frame();
+    border("r9", { bottom: line, left: { ...line, size: 4 } });
+    expect(changedRows({ ...now, fit: "" }, { ...frame(), fit: "" }, never)).toEqual([9]);
+  });
+
+  it("draws again the rows a merge had, and those next to it", () => {
+    const { editor, frame } = setup(long());
+    const before = frame();
+    const { doc, tr } = editor.state;
+    let at = 1;
+    for (let r = 0; r < 6; r++) at += doc.child(0).child(r).nodeSize;
+    editor.dispatch(
+      tr.setNodeMarkup(at + 1, doc.type.schema.nodes.tableCell as never, { vMerge: null }),
+    );
+    expect(changedRows(before, frame(), never)).toEqual([3, 4, 5, 6, 7]);
+  });
+
+  it("measures rows between their neighbours, with all of a merge next to them", () => {
+    const { frame } = setup(long());
+    expect(withNeighbours(frame(), [7])).toEqual([4, 5, 6, 7, 8]);
+    expect(withNeighbours(frame(), [0, 10])).toEqual([0, 1, 9, 10, 11]);
   });
 
   it("draws it whole when its rows, its own properties or most of it changed", () => {
@@ -530,6 +576,28 @@ describe("a long table changed", () => {
     expect(rows()[10]?.textContent).toBe("yr10b");
     editor.commands.undo();
     expect(rows()[10]?.textContent).toBe("r10b");
+  });
+});
+
+describe("an element the view did not draw, in a long table", () => {
+  it("goes with the next key in the table, wherever it is, as when it is drawn whole", () => {
+    const rows = Array.from({ length: 12 }, (_, r) => row([cell(`r${r}`), cell("b")]));
+    const attrs = { grid: [2000, 2000], layout: "fixed" };
+    const { host, editor } = mount([p("Before"), { type: "table", attrs, content: rows }, p("")]);
+    const stray = (parent: string) => {
+      const element = document.createElement("div");
+      element.textContent = "stray";
+      host.querySelector(parent)?.append(element);
+    };
+    const row9 = host.querySelector("tr[data-foli-row='9']");
+    const pos = startOf(editor, "r2");
+    for (const at of ["tr[data-foli-row='5'] td", "tbody", "table", `[${FRAME_ATTR}="table"]`]) {
+      stray(at);
+      expect(host.textContent, at).toContain("stray");
+      editor.dispatch(editor.state.tr.insertText("x", pos));
+      expect(host.textContent, at).not.toContain("stray");
+    }
+    expect(host.querySelector("tr[data-foli-row='9']")).toBe(row9);
   });
 });
 

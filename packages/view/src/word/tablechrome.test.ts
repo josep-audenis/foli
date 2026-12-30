@@ -81,13 +81,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(options: { editable?: boolean; layout?: "web" } = {}) {
+function mount(
+  options: { editable?: boolean; layout?: "web" } = {},
+  content = [p("Before"), TABLE, p("After"), p("End")],
+) {
   const host = document.createElement("div");
   document.body.append(host);
   const editor = createEditor({
-    document: parseDocument(
-      createDocument({ type: "doc", content: [p("Before"), TABLE, p("After"), p("End")] }),
-    ),
+    document: parseDocument(createDocument({ type: "doc", content })),
   });
   const view = new EditorView(host, editor, options);
   views.push(view);
@@ -164,6 +165,36 @@ describe("gridlines (53.1)", () => {
       expect(table.querySelector("[data-foli-bare]")).not.toBeNull();
     at.editor.run(toggleGridlines);
     expect(at.host.hasAttribute("data-foli-gridlines")).toBe(false);
+  });
+});
+
+describe("gridlines of a long table", () => {
+  it("are marked on the row typed in, the others kept", async () => {
+    const rows = Array.from({ length: 12 }, (_, r) => ({
+      type: "tableRow",
+      content: [cell(`a${r}`), cell(`b${r}`)],
+    }));
+    const long = { type: "table", attrs: { grid: [1500, 1500], layout: "fixed" }, content: rows };
+    const at = mount({}, [p("Before"), long, p("End")]);
+    at.editor.run(toggleGridlines);
+    const table = at.host.querySelector("table") as HTMLTableElement;
+    const bare = () => [...table.rows].map((tr) => tr.cells[0]?.dataset.foliBare);
+    const all = [...Array(11).fill("top left"), "top left bottom"];
+    expect(bare()).toEqual(all);
+    const row9 = table.rows[9];
+    let pos = at.editor.state.doc.child(0).nodeSize + 1;
+    for (let r = 0; r < 4; r++) pos += at.editor.state.doc.child(1).child(r).nodeSize;
+    at.editor.dispatch(at.editor.state.tr.insertText("x", pos + 3));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(at.host.querySelector("table")).toBe(table);
+    expect(table.rows[9]).toBe(row9);
+    expect(bare()).toEqual(all);
+    // Typed in while they are off: all there once they are on again.
+    at.editor.run(toggleGridlines);
+    at.editor.dispatch(at.editor.state.tr.insertText("y", pos + 3));
+    at.editor.run(toggleGridlines);
+    expect(at.host.querySelector("table")).toBe(table);
+    expect(bare()).toEqual(all);
   });
 });
 

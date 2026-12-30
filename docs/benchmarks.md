@@ -627,24 +627,26 @@ most of it in putting the paragraphs back in their cells). The next section is w
 ## A key in a long table
 
 The same two benches after the view learned to keep a table's rows that did not change
-(architecture.md, "Tables in the editable view"): the commit it started from and this one in turns,
-three times each, Chromium, the development build, 2026-12-30, the same machine under more load than
-the day before. The middle of the three medians, in ms.
+(architecture.md, "Tables in the editable view"), and the keys once more with View Gridlines on: the
+commit it started from and this one in turns, three times each, Chromium, the development build,
+2026-12-30, the machine of the section above. The middle of the three medians, in ms.
 
 | Done                                           | Before | After |
 | ---------------------------------------------- | -----: | ----: |
-| 500 rows: a key, its handler                   |  644.1 |    30 |
-| 500 rows: a key, painted                       |  655.6 |  42.9 |
-| 500 rows: a key, painted, 95th percentile      | 1160.1 |  60.2 |
-| 500 rows sorted, from the dialog's OK, painted |    486 |   348 |
-| 61 pages: a key, its handler                   |    8.9 |   8.7 |
-| 61 pages: a key, painted                       |   12.5 |  12.1 |
-| 61 pages: pasted                               |   40.7 |  40.7 |
+| 500 rows: a key, its handler                   |  548.3 |  27.2 |
+| 500 rows: a key, painted                       |  557.4 |  34.8 |
+| 500 rows: a key, painted, 95th percentile      |  983.1 |  56.3 |
+| 500 rows, gridlines on: a key, its handler     |  606.3 |  30.6 |
+| 500 rows, gridlines on: a key, painted         |  658.1 |  37.5 |
+| 500 rows sorted, from the dialog's OK, painted |    385 |   267 |
+| 61 pages: a key, its handler                   |    7.4 |   6.9 |
+| 61 pages: a key, painted                       |    9.8 |   9.4 |
+| 61 pages: pasted                               |   37.3 |  34.3 |
 
-A key in the table is painted 15 times faster. Firefox and WebKit, this commit alone, once: a key in
-the table 38 and 50 in its handler, 51 and 77 painted. What is left still grows with the table (every
-row is read from the model again), and it is drawn whole at each key when a word in an autofit table
-is wider than its column.
+A key in the table is painted 16 times faster, 17 with gridlines on. Firefox and WebKit, this commit
+alone, once: a key in the table 31 and 43 in its handler, 40 and 63 painted (38 and 61 with
+gridlines on). What is left still grows with the table (every row is read from the model again), and
+it is drawn whole at each key when a word in an autofit table is wider than its column.
 
 ## Bundle size (Phase 6.4)
 

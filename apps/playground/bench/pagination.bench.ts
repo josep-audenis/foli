@@ -196,7 +196,8 @@ test("lists changed in the whole editor, 100 sections", async ({ page, browserNa
 });
 
 // 53.9: a key in a table of 500 rows with Table Layout's tab shown, whose boxes and buttons ask about the
-// table at each key; and that table sorted from its dialog, until the pages are painted.
+// table at each key; the same with gridlines shown; and that table sorted from its dialog, until the
+// pages are painted.
 test("500-row table in the whole editor", async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -251,6 +252,17 @@ test("500-row table in the whole editor", async ({ page, browserName }) => {
       ),
     ),
   };
+  // Each row drawn again has its edges marked again.
+  const gridlines = page.getByRole("button", { name: "View Gridlines", exact: true });
+  if (await gridlines.isVisible()) {
+    await gridlines.click();
+    await expect(page.locator("[data-foli-bare]").first()).toBeAttached();
+    at = 0;
+    const ruled = await keysOf(page, () => page.keyboard.type(TYPED[at++] ?? ""), 60);
+    result.gridlinesHandlerP50 = round(median(ruled.map((s) => s.handlerMs)));
+    result.gridlinesPaintP50 = round(median(ruled.map((s) => s.paintMs)));
+    await gridlines.click();
+  }
   const sort = page.getByRole("button", { name: "Sort", exact: true });
   // (Not in the releases this one is compared with.)
   if (await sort.isVisible()) {

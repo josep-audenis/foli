@@ -246,21 +246,58 @@ const tableNodes = new WeakMap<Element, ModelNode>();
 /** The table a `<table>` of the view draws. @internal */
 export const tableNode = (table: Element) => tableNodes.get(table);
 
-/** What a row element was drawn from: the row, how its cells merge, its blocks' elements. */
-const drawnRows = new WeakMap<
-  Element,
-  { row: FrameRow; merges: string; shows: readonly Node[] | null }
->();
+/** What a row element was drawn from: the row, and how its cells merge. */
+const drawnRows = new WeakMap<Element, { row: FrameRow; merges: string }>();
 
 /** Whether two rows at one place of a table are drawn alike, but for their blocks. */
 const sameRow = (a: FrameRow | undefined, b: FrameRow | undefined) =>
   !!a && !!b && a.node === b.node && a.cells.every((cell, c) => cell.format === b.cells[c]?.format);
 
 /**
+ * The rows of `frame` (indexes) in runs that no vertical merge leaves, nor left in `before`: the
+ * text of a merged cell makes any of its rows taller, so a run is measured together.
+ */
+function mergedRuns(frame: Frame, before = frame): number[][] {
+  const out: number[][] = [];
+  frame.rows.forEach((_, r) => {
+    const joined = [before, frame].some(({ rows }) =>
+      rows[r]?.cells.some((cell) => cell.vMerge === "continue"),
+    );
+    const last = out[out.length - 1];
+    if (last && joined) last.push(r);
+    else out.push([r]);
+  });
+  return out;
+}
+
+/** What the rows next to `run` see of it: half of a border two rows share is in the height of each. */
+const edgesOf = (frame: Frame, run: readonly number[]) =>
+  JSON.stringify(
+    run.map((r) =>
+      frame.rows[r]?.cells.map(({ column, span, vMerge, format: { borders } }) => [
+        column,
+        span,
+        vMerge,
+        borders.top,
+        borders.bottom,
+      ]),
+    ),
+  );
+
+/** `rows` (whole runs of merged rows) and the runs next to them, in order. @internal */
+export function withNeighbours(frame: Frame, rows: readonly number[]): number[] {
+  const own = new Set(rows);
+  const runs = mergedRuns(frame);
+  const holds = (run: number[] | undefined) => !!run?.some((r) => own.has(r));
+  return runs.filter((run, i) => holds(run) || holds(runs[i - 1]) || holds(runs[i + 1])).flat();
+}
+
+/**
  * The rows of `frame` to draw and measure again, `before` being the table as it is drawn: the
- * ones that changed or hold a unit that did (`redrawn`), and those merged with them. Null when
- * the table is to be drawn whole: something of the table itself changed, or most of its rows, or
- * a row with a table in it (fitted to its cell once drawn whole).
+ * ones that changed or hold a unit that did (`redrawn`), those merged with them now or before, and
+ * those next to them when the borders between them changed. Null when the table is to be drawn
+ * whole: something of the table itself changed, or most of its rows, or a row with a table in it
+ * (fitted to its cell once drawn whole).
  * @internal
  */
 export function changedRows(
@@ -276,19 +313,21 @@ export function changedRows(
     before.textHeight !== frame.textHeight
   )
     return null;
-  const out: number[] = [];
   const { rows } = frame;
-  for (let start = 0, end = 0; start < rows.length; start = end) {
-    end = start + 1;
-    while (rows[end]?.cells.some((cell) => cell.vMerge === "continue")) end++;
-    let changed = false;
-    for (let r = start; !changed && r < end; r++) {
+  const runs = mergedRuns(frame, before);
+  const again = new Set<number[] | undefined>();
+  runs.forEach((run, i) => {
+    const changed = run.some((r) => {
       const row = rows[r] as FrameRow;
-      changed = !sameRow(before.rows[r], row);
-      for (let u = row.first; !changed && u < row.end; u++) changed = redrawn(u);
-    }
-    if (changed) for (let r = start; r < end; r++) out.push(r);
-  }
+      if (!sameRow(before.rows[r], row)) return true;
+      for (let u = row.first; u < row.end; u++) if (redrawn(u)) return true;
+      return false;
+    });
+    if (!changed) return;
+    again.add(run);
+    if (edgesOf(before, run) !== edgesOf(frame, run)) again.add(runs[i - 1]).add(runs[i + 1]);
+  });
+  const out = runs.filter((run) => again.has(run)).flat();
   const nested = out.some((r) =>
     rows[r]?.cells.some((cell) => cell.items.some((item) => "frame" in item)),
   );
@@ -369,9 +408,12 @@ export function frameElement(
 ): HTMLElement {
   if (redraw?.wrapper) {
     const { wrapper } = redraw;
-    const table = wrapper.querySelector(":scope > table") as Element;
+    const table = wrapper.querySelector(":scope > table") as HTMLElement;
     tableNodes.set(table, frame.node);
     const body = bodyOf(wrapper);
+    // Nothing else in it, as when drawn anew (an element the browser or an extension put there).
+    fillElement(wrapper, [table]);
+    fillElement(table, [table.querySelector(":scope > colgroup") as HTMLElement, body]);
     const order = (list: Iterable<Element>) =>
       String([...list].map((tr) => (tr as HTMLElement).dataset.foliRow));
     const was = order(body.children);
@@ -440,16 +482,32 @@ function partRows(
       return (
         sameRow(drawn?.row, frame.rows[r]) &&
         drawn?.merges === String(merges) &&
-        drawn.shows?.length === shows?.length &&
-        !!shows?.every((node, i) => node === drawn.shows?.[i] && tr.contains(node))
+        !!shows &&
+        holdsOnly(tr, shows)
       );
     });
     if (kept) return kept;
     const tr = rowElement(frame, r, merges, content, doc);
-    drawnRows.set(tr, { row: frame.rows[r] as FrameRow, merges: String(merges), shows });
+    drawnRows.set(tr, { row: frame.rows[r] as FrameRow, merges: String(merges) });
     return tr;
   });
   return [...repeated, ...own];
+}
+
+/**
+ * Whether the cells of `tr` hold the elements `shows`, in order, and nothing else: one the browser
+ * or an extension put there goes when the row is drawn anew, and no text is read back until then.
+ */
+function holdsOnly(tr: Element, shows: readonly Node[]): boolean {
+  let next = 0;
+  const holds = (parent: Element): boolean =>
+    [...parent.childNodes].every((child) => {
+      if (child === shows[next]) return !!++next;
+      // The cells, a vertical one's box, a nested table and what it is made of.
+      if (child.nodeName === "COLGROUP") return true;
+      return (child as Element).hasAttribute?.(FRAME_ATTR) && holds(child as Element);
+    });
+  return holds(tr) && next === shows.length;
 }
 
 /** A header row drawn again on a later page: shown, not editable. */
@@ -465,7 +523,7 @@ function repeatedRow(frame: Frame, r: number, doc: Document): HTMLElement {
     const box = td.querySelector(`[${VERTICAL_ATTR}]`) ?? td;
     box.textContent = source.cells[c]?.node.textContent ?? "";
   });
-  drawnRows.set(repeated, { row: source, merges: "", shows: null });
+  drawnRows.set(repeated, { row: source, merges: "" });
   return repeated;
 }
 
@@ -574,26 +632,7 @@ export function drawnColumns(
   scale = 1,
 ): number[] | undefined {
   if (!frame.grid.length) return undefined;
-  const table = wrapper.querySelector(`:scope > table[${FRAME_ATTR}]`);
-  const trs = table?.querySelectorAll(`:scope > tbody > tr:not([${REPEATED_ATTR}])`) ?? [];
-  if (trs.length !== frame.rows.length) return undefined;
-  const edges = new Map<number, number>();
-  // The outer edges are the table's: a cell's box holds only half of a collapsed border.
-  const box = table?.getBoundingClientRect();
-  if (box) {
-    edges.set(0, box.left);
-    edges.set(frame.grid.length, box.right);
-  }
-  trs.forEach((tr, r) => {
-    const cells = (frame.rows[r] as FrameRow).cells;
-    [...tr.children].forEach((td, i) => {
-      const cell = cells[i];
-      if (!cell || (td as HTMLElement).style.display === "none") return;
-      const box = td.getBoundingClientRect();
-      if (!edges.has(cell.column)) edges.set(cell.column, box.left);
-      if (!edges.has(cell.column + cell.span)) edges.set(cell.column + cell.span, box.right);
-    });
-  });
+  const edges = drawnEdges(frame, wrapper);
   const out: number[] = [];
   for (let k = 0; k < frame.grid.length; k++) {
     const left = edges.get(k);
@@ -604,30 +643,52 @@ export function drawnColumns(
   return out;
 }
 
-/** How far (px) a column may be from its grid's width and still be drawn at it: rounding. */
-const ROUNDING = 1.5;
+/** Where each grid column of `frame` starts and the last ends (px on screen), by its cells. */
+function drawnEdges(frame: Frame, wrapper: HTMLElement): Map<number, number> {
+  const table = wrapper.querySelector(`:scope > table[${FRAME_ATTR}]`) as HTMLElement;
+  const edges = new Map<number, number>();
+  // The outer edges are the table's: a cell's box holds only half of a collapsed border.
+  const box = table.getBoundingClientRect();
+  edges.set(0, box.left);
+  edges.set(frame.grid.length, box.right);
+  for (const tr of bodyOf(wrapper).children as Iterable<HTMLElement>) {
+    if (tr.hasAttribute(REPEATED_ATTR)) continue;
+    const cells = (frame.rows[Number(tr.dataset.foliRow)] as FrameRow).cells;
+    [...tr.children].forEach((td, i) => {
+      const cell = cells[i];
+      if (!cell || (td as HTMLElement).style.display === "none") return;
+      const box = td.getBoundingClientRect();
+      if (!edges.has(cell.column)) edges.set(cell.column, box.left);
+      if (!edges.has(cell.column + cell.span)) edges.set(cell.column + cell.span, box.right);
+    });
+  }
+  return edges;
+}
 
 /**
- * Whether an autofit table drawn at `columns` (twips) has the widths of its grid: no word in it
- * asks for more than its column has.
+ * Whether `wrapper`, some rows of an autofit table laid out by themselves, comes to the `columns`
+ * (twips) the whole table was drawn at. Not when a word in them makes its column wider, nor when
+ * one elsewhere in the table does.
  * @internal
  */
-export const atGrid = (frame: Frame, columns: readonly number[] | undefined) =>
-  columns?.length === frame.grid.length &&
-  columns.every((w, k) => Math.abs(w - (frame.grid[k] as number)) * PX_PER_TWIP <= ROUNDING);
-
-/**
- * Whether `wrapper`, some rows of an autofit table drawn at the table's columns (`atGrid`),
- * leaves them as they are: laid out by themselves, no word in them makes its column wider.
- * @internal
- */
-export function keepsColumns(wrapper: HTMLElement, scale = 1): boolean {
-  const table = wrapper.querySelector(":scope > table") as HTMLElement;
-  const cells = [...table.querySelectorAll(":scope > tbody > tr > td")];
-  const widths = () => cells.map((td) => td.getBoundingClientRect().width);
-  const drawn = widths();
-  table.style.tableLayout = "auto";
-  const own = widths();
-  table.style.tableLayout = "fixed";
-  return drawn.every((w, i) => Math.abs(w - (own[i] as number)) <= ROUNDING * scale);
+export function keepsColumns(
+  frame: Frame,
+  wrapper: HTMLElement,
+  columns: readonly number[],
+  scale = 1,
+): boolean {
+  const edges = drawnEdges(frame, wrapper);
+  let from = 0;
+  let twips = 0;
+  return columns.every((width, k) => {
+    twips += width;
+    const right = edges.get(k + 1);
+    if (right === undefined) return true;
+    const drawn = (right - (edges.get(from) as number)) / scale / PX_PER_TWIP;
+    // Each column was rounded to a whole twip, and its edges to the browser's own unit.
+    const same = Math.abs(drawn - twips) <= k + 1.5 - from;
+    from = k + 1;
+    twips = 0;
+    return same;
+  });
 }

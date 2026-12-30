@@ -12,7 +12,7 @@ import type { Box } from "./controls.js";
 
 /** On the host while gridlines show. @internal */
 export const GRIDLINES_ATTR = "data-foli-gridlines";
-/** A table whose bare edges are marked; a cell's edges that no border is drawn on. */
+/** A table that was marked; a cell's edges that no border is drawn on. */
 const RULED_ATTR = "data-foli-ruled";
 const BARE_ATTR = "data-foli-bare";
 
@@ -37,14 +37,34 @@ const drawn = (cell: HTMLElement | undefined, side: (typeof SIDES)[number]) => {
 };
 
 /**
- * Marks the edges of the tables in `root` that no border is drawn on, in those not marked yet (a
- * table that changes is drawn anew). From the cells' own styles: nothing is laid out.
+ * Marks the edges of the tables in `root` that no border is drawn on. From the cells' own styles:
+ * nothing is laid out.
  * @internal
  */
-export function ruleTables(root: Element): void {
-  const unruled = `table:not([${RULED_ATTR}])`;
-  const own = root.matches(unruled) ? [root as HTMLTableElement] : [];
-  for (const table of [...own, ...root.querySelectorAll<HTMLTableElement>(unruled)]) {
+export const ruleTables = (root: Element): void => rule(root.querySelectorAll("table"));
+
+/**
+ * Marks what `records` say was drawn: tables, and rows of a table that stays (a key draws only its
+ * own row again, and rows go from page to page), whose edges depend on the rows they meet there.
+ * @internal
+ */
+export function ruleChanged(records: readonly MutationRecord[]): void {
+  const tables = new Set<HTMLTableElement>();
+  for (const { target, addedNodes } of records) {
+    if (!target.isConnected) continue;
+    if (target.nodeName === "TBODY" || target.nodeName === "TABLE")
+      tables.add((target as Element).closest("table") as HTMLTableElement);
+    // (A table marked before that only went to another page stays as it is.)
+    for (const node of addedNodes)
+      if (node.nodeType === Node.ELEMENT_NODE && node.isConnected)
+        for (const table of [node as Element, ...(node as Element).querySelectorAll("table")])
+          if (table.matches(`table:not([${RULED_ATTR}])`)) tables.add(table as HTMLTableElement);
+  }
+  rule(tables);
+}
+
+function rule(tables: Iterable<HTMLTableElement>): void {
+  for (const table of tables) {
     table.setAttribute(RULED_ATTR, "");
     /** The cell at each row and column, a merged one at all it covers. */
     const at: HTMLTableCellElement[][] = [...(table.tBodies[0]?.rows ?? [])].map(() => []);
@@ -74,7 +94,10 @@ export function ruleTables(root: Element): void {
         if (next[side] && (side === "Bottom" || side === "Right")) return false;
         return !drawn(cell, side) && !drawn(next[side], facing);
       });
-      if (bare.length) cell.setAttribute(BARE_ATTR, bare.join(" ").toLowerCase());
+      const sides = bare.join(" ").toLowerCase();
+      if (sides === (cell.getAttribute(BARE_ATTR) ?? "")) continue;
+      if (sides) cell.setAttribute(BARE_ATTR, sides);
+      else cell.removeAttribute(BARE_ATTR);
     }
   }
 }
