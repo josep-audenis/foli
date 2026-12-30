@@ -43,8 +43,11 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
      own: what the replacement writes is not, nor what the match right before wrote. A heading
      found whole with its mark gives the paragraph after it no heading;
    - matches are changed from the first to the last, each join after its texts are gone and before the new
-     one is written, so that this is the same tracked and untracked: accepting every change gives the
-     document the untracked replacement gives, formatting and sections too (a random test compares them);
+     one is written. Accepting every tracked change then gives the text and the sections the untracked
+     replacement gives, and the formatting too (a random test compares them), except in two known cases, where
+     a paragraph may keep another one's: a comment, or a bookmark that ends there, in a paragraph whose text and end
+     are both taken, and parts that change places over empty paragraphs in a row (`(^p)(*)(^p)` to
+     `\3\2x\1`);
    - a mark that cannot go (the last one, before a table, a section's) leaves the match alone, counted
      with its reason. Word reports those as replaced and leaves them;
    - a join over the edge of a content control or of a field's result is refused.

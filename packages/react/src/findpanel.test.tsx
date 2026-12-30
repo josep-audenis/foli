@@ -416,6 +416,20 @@ describe("the panel beside the document", () => {
     expect(status()).toContain("of 2");
   });
 
+  it("a selection looked in before the panel closed is forgotten: a new document keeps the place", () => {
+    const { editor } = setup([p("cat one"), p("cat two")]);
+    act(() => editor.select(1, 8));
+    ask(editor, "find", "cat");
+    press("More");
+    pick(panel(), "Look in", "selection");
+    press("Close", panel());
+    ask(editor, "find");
+    if (!screen.queryByLabelText("Look in")) press("More");
+    pick(panel(), "Look in", "body");
+    act(() => editor.setDocument(editor.getDocument()));
+    expect((screen.getByLabelText("Look in") as HTMLSelectElement).value).toBe("body");
+  });
+
   it("a press elsewhere puts the dialog away and keeps the focus it took", async () => {
     const { editor } = setup([p("a")], <button type="button">outside</button>);
     ask(editor, "find");

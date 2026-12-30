@@ -570,6 +570,7 @@ export function FoliNavigation({
               onClose={() => {
                 setPanel(null);
                 // Nothing follows the selection picked while the panel is away.
+                within.current = null;
                 if (settings.place === "selection")
                   setSettings({ ...settings, place: "all", within: undefined });
                 giveBack();

@@ -679,14 +679,24 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   stop, a language or a frame, which Word's Format menu has too. Only styles the document has are offered.
 - "Selection" in Look in is the text selected when it is chosen, or when "Use the text selected now" is
   pressed; it follows the edits, and is the whole document again when the panel is opened anew.
-- Replacing in tens of thousands of places, or one match over as many paragraphs, takes seconds while
-  changes are tracked: one match over 15,000 paragraphs about ten seconds, and the page does not answer meanwhile (untracked it is under a tenth of a second).
+- A tracked replacement, accepted, is the untracked one, except for a paragraph's formatting in two known cases
+  (ADR-0030, 3). Where the text and the end of a paragraph with a comment, or with a bookmark that ends in it, are
+  both replaced, the joined text keeps that paragraph's formatting: a heading `Note:` and `body`, `Note:^p` to
+  `Note: `, stay a heading, and untracked they take the body's. Parts that change places over empty paragraphs
+  in a row (`(^p)(*)(^p)` to `\3\2x\1`) may leave a paragraph with another one's style.
+- In a plain-text content control, rejecting a tracked replacement that gave text and character formatting
+  together brings the old text back with the new formatting on it.
+- Replacing in thousands of places can take seconds, and the page does not answer meanwhile. One match over 15,000
+  paragraphs takes about ten seconds tracked (untracked under a tenth of a second). Whole lines replaced with
+  their ends, so that all join (`mid^p` to `x`): 5,000 lines 2.6 s, tracked 14.6 s; 15,000 lines 32 s
+  untracked.
 - While the document is edited with the panel open, the matches are looked for again once typing
   pauses (300 ms): until then only the current match is marked, moved with the text, and none is
   current once an edit touches it or its story.
 - Marks need the CSS Custom Highlight API (Chromium 105, Safari 17.2, Firefox 140); without it find
   still counts, goes to and selects matches. Only pages within a screen of the window are marked.
-  In the drawn copies of a story that is not open, a plain text is looked for there; the marks of
+  Matches in a text box that is not open are counted, but have no mark until one goes to them.
+  In the drawn copies of a header, footer or note that is not open, a plain text is looked for there; the marks of
   any other query, and a hint's, are counted from the story's own text, a page's number as one
   character whatever its length. Field codes shown in a story and content Foli keeps verbatim
   with text in it are drawn but not counted: such a mark after them in the same paragraph is off by them.
