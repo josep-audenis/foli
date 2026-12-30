@@ -1,0 +1,86 @@
+# ADR-0030: Codes, wildcards and formatting in find; one place selected at a time
+
+- **Status:** Proposed, tasks 54.1 to 54.6 (2026-12-30); accepted when merged, by an agent's
+  review, as the owner asks for phases.
+- **Context:** Find reads the body, headers, notes and text boxes for plain text, a paragraph at a
+  time (ADR-0007, 11.11). Word's also finds special characters, wildcards and formatting, and
+  replaces paragraph marks. A pattern a person types can take for ever, a paragraph mark replaced
+  joins paragraphs that other things hang from, and Word can select every match at once, which Foli's
+  selection cannot say.
+
+What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli differs it is said.
+
+## Decision
+
+1. **A matcher of Foli's own, with counted work.** What is typed is never made a `RegExp`. A plain
+   query stays a search for its characters. Anything else is compiled to a short program that a
+   backtracking matcher runs, counting its steps, not time, so every machine stops at the same
+   place: 20 million steps and 100,000 matches for a search. For each `*`, `@` and open repeat it keeps
+   where the rest is known to fail, so `*a*a*a*b` over a long text costs its length once and not to
+   the fourth power (not with a `\1` in what is looked for, whose answer depends on the way there: the count bounds that). A search
+   that stopped says so (`stopped`), the panel does not show its count as the whole count, and
+   **Replace All then replaces nothing**: a part replaced without a word would be worse.
+2. **Codes** (`^p`, `^t`, `^s`…) are read when `codes` is on; the panel and Word have it always on, the
+   API off, so that callers' queries keep their meaning. Wildcards are Word's, without its slips:
+   both `,` and `;` part the numbers of `{2,5}` (Word takes the list separator of the computer), `^p`
+   may be used in them (Word asks for `^13`), a code that does not exist or a bracket left open is
+   an error with its reason (Word finds nothing, or an error for some). Kept: `*` and `@` take as
+   little as they can, `@` after a group as much; groups are not nested; wildcards follow case and
+   do not change capitals; `[a-z]` has accented letters by their base letter and no capitals.
+3. **Paragraph marks.** A pattern that can cross a mark is searched over the paragraphs that follow
+   one another in the same container; a table, a cell's end and a story's end are walls. As in Word,
+   `^p` finds the last mark of the body, a story or before a table, does not find a cell's end, and
+   a section break is `^b`, not `^p`. Replacing:
+   - the first marks of the match stay and only the ones too many are removed; marks are added by a
+     split. So `^p^p` → `^p` takes out the empty paragraph and leaves the one before it with its
+     formatting, and three marks become two, one pass, as in Word;
+   - joined paragraphs keep the **first** one's formatting when it has text left, as Delete does in
+     Foli (Word's replace keeps the last one's; two rules for one join would surprise more);
+   - a mark that cannot go (the last one, before a table, a section's) leaves the match alone, counted
+     with its reason. Word reports those as replaced and leaves them;
+   - a join over the edge of a content control or of a field's result is refused.
+4. **Nothing is lost unsaid.** What the replacement keeps (`^&`, `\1`) stays in place and is not
+   written again, so its formatting, notes, comments, pictures and bookmarks stay. Letters added take
+   the first character's formatting. A match that holds a picture, a note or another object the
+   replacement does not keep is refused (`object`); Word deletes the note. Bookmarks and comment
+   anchors inside a match stay.
+5. **Formatting** to find or to give is the document's own shape: paragraph properties and marks, as
+   a style's. A match is text whose **effective** formatting, from defaults, table style, styles
+   and its own, has the values named, in every character; only the values named are compared. With no text to find,
+   each stretch of a paragraph with the formatting is a match. With no replacement text but a formatting,
+   the text stays and takes it. A paragraph's formatting goes to the whole paragraph, as in Word.
+6. **One undo, one step for each match.** Replace All stays one transaction over the body and stories,
+   but each match is its own step or steps: none runs from the first match to the last, so what someone
+   else types between two matches is not written over, and undo takes back one's own. It is
+   tracked as the same edits made by hand are, formatting included; a tree where that is not possible is
+   refused, not done untracked.
+7. **Several places selected at once: refused.** Word's "Find In" selects every match. In Foli a
+   selection is one range:
+   - commands, plugins and apps read `selection.from` and `selection.to` (185 places in 33 files of
+     the repository alone, and every app's own commands). With several ranges each of them would act
+     from the first place to the last, over what is between. Rectangles of table cells already have
+     several ranges, and each command had to learn them;
+   - the browser has one range too (only Firefox takes more), and typing with an input method, the
+     system's copy and what a screen reader says come from it: the other places would be painted, not
+     selected;
+   - typing over several places, a paste into them and their tracking have no answer that is not a Replace All;
+   - other people's cursors are one range in the presence that released clients read.
+   So the formatting goes to every match without selecting them: **Replace All with a formatting**, one step
+   over all of them, is what "select all of them, press Bold" gives. Select ▸ "Text with similar
+   formatting" fills the find panel with the formatting at the caret, marks every match and counts them;
+   Select ▸ "Objects" finds pictures, shapes, charts and text boxes one after another, each selected as by a
+   click. If a need is left (copying many places at once), it takes a new selection class with
+   its own typing and copying, not more ranges in the one there is.
+8. **Similar formatting** compares the paragraph's style and what the text looks like: font, size,
+   bold, italic, underline, strikes, capitals, color, highlight, shading, raised or lowered, character
+   spacing. Not its language or spelling marks, nor the paragraph's own indents and spaces.
+
+## Consequences
+
+- No new key in a step, no new schema version: what a replacement writes is what typing, Delete,
+  Enter and the format commands write. Released clients take it.
+- `ReplaceRefusal` has two more reasons (`object`, `mark`): an app that lists them all adds two texts.
+- The last mark in a run of empties stays when it is the document's: one empty paragraph more or less is
+  reported, not hidden.
+- Not offered: Word's "Sounds like" and "Find all word forms" (they need a language's dictionary),
+  and the rest of Word's match options for East Asian text.

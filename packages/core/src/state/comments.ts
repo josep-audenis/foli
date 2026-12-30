@@ -585,7 +585,7 @@ function removesReference(tr: Transaction): boolean {
     let found = false;
     step.getMap().forEach((from, to) => {
       if (from < to)
-        (tr.docs[i] as Node).nodesBetween(from, to, (node) => {
+        tr.docBefore(i).nodesBetween(from, to, (node) => {
           if (node.type.name === "commentReference") found = true;
           return !found;
         });

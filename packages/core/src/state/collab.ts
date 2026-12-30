@@ -146,13 +146,13 @@ function inverseOf(
  */
 function inversesOf(
   steps: readonly Step[],
-  docs: readonly Node[],
+  docBefore: (index: number) => Node,
   envelope: WordEnvelope | undefined,
 ): Unconfirmed[] {
   let list: readonly CommentJSON[] = envelope?.comments ?? [];
   const places = envelope ? removedPlaces(envelope, steps) : [];
   return steps.map((step, i) => {
-    const inverted = inverseOf(step, docs[i] as Node, list, places[i]);
+    const inverted = inverseOf(step, docBefore(i), list, places[i]);
     list = applyCommentSteps(list, [step]);
     return { step, inverted };
   });
@@ -237,7 +237,7 @@ export function collab({ version = 0, clientID }: CollabOptions): Plugin<CollabS
           lists: highestList(value.lists, tr.steps),
           unconfirmed: [
             ...value.unconfirmed,
-            ...inversesOf(tr.steps, tr.docs, wordContext(before)?.envelope),
+            ...inversesOf(tr.steps, (i) => tr.docBefore(i), wordContext(before)?.envelope),
           ],
         };
       },
@@ -496,7 +496,7 @@ function received(
     ...afterEnvelopeSteps(context.envelope, earlier),
     comments: [...applyCommentSteps(context.envelope.comments, earlier)],
   };
-  unconfirmed = inversesOf(rebased, tr.docs.slice(start), envelope ?? undefined);
+  unconfirmed = inversesOf(rebased, (i) => tr.docBefore(start + i), envelope ?? undefined);
   const removed = count ? removedDefinitions(state, tr, current.removed, unconfirmed) : undefined;
   return tr.setMeta(collabKey, { ...current, version, unconfirmed, removed });
 }

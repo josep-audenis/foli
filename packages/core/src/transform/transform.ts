@@ -48,13 +48,22 @@ export class TransformError extends Error {
 }
 
 /**
+ * Past so many steps, only one document in so many is kept: each holds a list of all its blocks, and
+ * a Replace All in a long one would keep gigabytes of them.
+ */
+const ALL_KEPT = 256;
+const KEPT_EVERY = 64;
+
+/**
  * Accumulates steps against a document. `step` throws TransformError on failure and leaves the
  * transform unchanged; `maybeStep` reports failure instead.
  */
 export class Transform {
   readonly steps: Step[] = [];
-  /** The document before each step. */
-  readonly docs: Node[] = [];
+  /** The documents before the steps, without most of them when there are many. */
+  private readonly kept: (Node | undefined)[] = [];
+  /** The last document made again, and which it is. */
+  private made: { at: number; doc: Node } | null = null;
   readonly mapping = new Mapping();
 
   constructor(private current: Node) {}
@@ -64,9 +73,33 @@ export class Transform {
     return this.current;
   }
 
+  /** The document before each step. After very many steps they are made again: see `docBefore`. */
+  get docs(): Node[] {
+    return this.steps.map((_, i) => this.docBefore(i));
+  }
+
+  /**
+   * The document before step `index` (after the last one: `doc`). Cheapest asked for in order,
+   * and without holding them all.
+   */
+  docBefore(index: number): Node {
+    if (index >= this.steps.length) return this.doc;
+    const { kept, steps } = this;
+    let from = this.made;
+    if (!from || from.at > index || index - from.at >= KEPT_EVERY) {
+      let at = index;
+      while (!kept[at]) at--;
+      from = { at, doc: kept[at] as Node };
+    }
+    let { at, doc } = from;
+    for (; at < index; at++) doc = kept[at + 1] ?? ((steps[at] as Step).apply(doc).doc as Node);
+    this.made = { at, doc: kept[index] ?? doc };
+    return this.made.doc;
+  }
+
   /** The document before any step. */
   get before(): Node {
-    return this.docs[0] ?? this.doc;
+    return this.kept[0] ?? this.doc;
   }
 
   get docChanged(): boolean {
@@ -86,7 +119,11 @@ export class Transform {
   }
 
   protected addStep(step: Step, doc: Node): void {
-    this.docs.push(this.doc);
+    const { kept } = this;
+    const last = kept.length - 1;
+    // One the step before left as it was costs nothing.
+    if (last > ALL_KEPT && last % KEPT_EVERY && kept[last] !== this.doc) kept[last] = undefined;
+    kept.push(this.doc);
     this.steps.push(step);
     this.mapping.appendMap(step.getMap());
     this.current = doc;

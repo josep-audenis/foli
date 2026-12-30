@@ -230,7 +230,7 @@ function invertedSteps(state: EditorState, tr: Transaction): Step[] {
     .map((step, i) =>
       step instanceof EnvelopeStep && places[i] !== undefined
         ? new EnvelopeStep(step.key, step.after, step.before, step.path, places[i])
-        : step.invert(tr.docs[i] as Node),
+        : step.invert(tr.docBefore(i)),
     )
     .reverse();
 }

@@ -6,7 +6,6 @@ import {
   type Extension,
   type FieldsReport,
   type FoliDocument,
-  type Node,
   noteNumbers,
   Slice,
   type Step,
@@ -651,8 +650,8 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
       if (transactions.length) changed = true;
       for (const tr of transactions)
         for (const [i, step] of tr.steps.entries()) {
-          const from = tr.docs[i] as Node;
-          if ((tr.docs[i + 1] ?? tr.doc) === from) aside.push(step.invert(from));
+          const from = tr.docBefore(i);
+          if (tr.docBefore(i + 1) === from) aside.push(step.invert(from));
         }
     });
     const end = () => {
