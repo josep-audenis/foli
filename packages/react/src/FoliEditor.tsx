@@ -500,7 +500,11 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             setTimeout(() => setMenuAt({ x, y }));
           }}
         >
-          <FoliNavigation editor={editor} readOnly={readOnly || commentOnly} />
+          <FoliNavigation
+            editor={editor}
+            readOnly={readOnly || commentOnly}
+            units={toolbarProps?.units}
+          />
           {rulersShown && layout !== "outline" && !focusing && (
             <FoliRuler {...rulerProps} orientation="vertical" />
           )}

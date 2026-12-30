@@ -1614,6 +1614,8 @@ export const ca: CompleteLocale = {
     "Comment mark": "Marca de comentari",
     "Any character": "Qualsevol caràcter",
     Everywhere: "Pertot arreu",
+    White: "Blanc",
+    "Use the text selected now": "Usa el text seleccionat ara",
     "Any characters": "Qualsevol sèrie de caràcters",
     "Any digit": "Qualsevol dígit",
     "Any letter": "Qualsevol lletra",

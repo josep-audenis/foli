@@ -18,7 +18,7 @@ import type { navigationMessages } from "./FoliNavigation.js";
 import { dialogLists, HIGHLIGHTS } from "./FoliToolbar.js";
 import type { Translate } from "./messages.js";
 import { styleName } from "./StyleGallery.js";
-import { defaultUnit } from "./units.js";
+import type { LengthUnit } from "./units.js";
 import { FontDialog, ParagraphDialog } from "./WordDialogs.js";
 
 type NavigationMessage = (typeof navigationMessages)[number];
@@ -176,6 +176,8 @@ export function formatText(
 const highlightName = (value: string): NavigationMessage | undefined => {
   const hex = (HIGHLIGHT_HEX as Readonly<Record<string, string>>)[value]?.toLowerCase();
   if (!hex) return undefined;
+  // The text's own menu does not offer it, as Word's does not; a file may have it.
+  if (value === "white") return "White";
   return HIGHLIGHTS.find((c) => c.color?.replace("#", "") === hex.replace("#", ""))
     ?.name as NavigationMessage;
 };
@@ -295,30 +297,33 @@ export function FormatDialog({
   part,
   body,
   format,
+  unit,
   onClose,
 }: {
   part: "font" | "paragraph";
   body: Editor;
   format: FindFormat | undefined;
-  onClose: (format: FindFormat | undefined) => void;
+  unit: LengthUnit;
+  /** `away`: by a press outside it, which has the focus then. */
+  onClose: (format: FindFormat | undefined, away: boolean) => void;
 }) {
   const [draft] = useState(() => formatDraft(body.state, format ?? {}));
   const [opened] = useState(() => draft.state.doc);
   const card = useRef<HTMLDivElement>(null);
-  const close = () => {
+  const close = (outside = false) => {
     // Nothing set: the formatting stays as it was named.
-    if (draft.state.doc.eq(opened)) return onClose(format);
+    if (draft.state.doc.eq(opened)) return onClose(format, outside);
     const set = draftFormat(draft);
     const highlight = format?.run?.filter((m) => m.type === "highlight") ?? [];
     const run = [...(set.run ?? []).filter((m) => m.type !== "highlight"), ...highlight];
-    onClose(trimmed({ ...set, run, style: format?.style }));
+    onClose(trimmed({ ...set, run, style: format?.style }), outside);
   };
   // A press outside puts it away, as it does a dialog of the ribbon's.
   const away = useRef(close);
   away.current = close;
   useEffect(() => {
     const pressed = (event: PointerEvent) => {
-      if (!card.current?.contains(event.target as Node | null)) away.current();
+      if (!card.current?.contains(event.target as Node | null)) away.current(true);
     };
     document.addEventListener("pointerdown", pressed);
     return () => document.removeEventListener("pointerdown", pressed);
@@ -326,9 +331,9 @@ export function FormatDialog({
   return (
     <div ref={card} className="foli-dialog-card foli-find-dialog">
       {part === "font" ? (
-        <FontDialog editor={draft} {...dialogLists(body.state)} onClose={close} />
+        <FontDialog editor={draft} {...dialogLists(body.state)} onClose={() => close()} />
       ) : (
-        <ParagraphDialog editor={draft} unit={defaultUnit()} onClose={close} />
+        <ParagraphDialog editor={draft} unit={unit} onClose={() => close()} />
       )}
     </div>
   );

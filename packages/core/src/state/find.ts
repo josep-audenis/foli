@@ -1487,8 +1487,18 @@ export function findInComments(
   query: string,
   options: FindOptions = {},
 ): CommentMatch[] {
+  return searchInComments(target, query, options).matches;
+}
+
+/** `findInComments`, and whether that is all of it. For `@folijs/core/internal`. */
+export function searchInComments(
+  target: Editor | EditorDocument,
+  query: string,
+  options: FindOptions = {},
+): { matches: CommentMatch[]; stopped: boolean } {
   const editor = "getDocument" in target ? target : createEditor({ document: target });
-  return commentHits(bodyState(editor.state), query, options).found.flatMap(({ comment, hits }) =>
+  const { found, stopped } = commentHits(bodyState(editor.state), query, options);
+  const matches = found.flatMap(({ comment, hits }) =>
     hits.map(({ match }) => ({
       comment: comment.id,
       from: match.from,
@@ -1496,6 +1506,7 @@ export function findInComments(
       text: match.text,
     })),
   );
+  return { matches, stopped };
 }
 
 /**

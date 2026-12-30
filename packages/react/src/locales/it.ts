@@ -1617,6 +1617,8 @@ export const it: CompleteLocale = {
     "Comment mark": "Segno di commento",
     "Any character": "Qualsiasi carattere",
     Everywhere: "Ovunque",
+    White: "Bianco",
+    "Use the text selected now": "Usa il testo selezionato ora",
     "Any characters": "Qualsiasi sequenza di caratteri",
     "Any digit": "Qualsiasi cifra",
     "Any letter": "Qualsiasi lettera",

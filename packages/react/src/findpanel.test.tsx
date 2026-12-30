@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  type CommentJSON,
   changeStyle,
   createDocument,
   createEditor,
@@ -11,7 +12,7 @@ import {
 } from "@folijs/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FoliNavigation, FoliToolbar, wordRibbonTabs } from "./index.js";
+import { FoliNavigation, type FoliNavigationProps, FoliToolbar, wordRibbonTabs } from "./index.js";
 import { es } from "./locales/es.js";
 
 const red = { type: "color", attrs: { value: "FF0000" } };
@@ -32,12 +33,14 @@ const shape: NodeJSON = {
 function setup(
   content: NodeJSON[],
   extra?: React.ReactNode | ((editor: Editor) => React.ReactNode),
+  more: { comments?: CommentJSON[]; props?: Partial<FoliNavigationProps> } = {},
 ) {
   const editor = createEditor({
     document: {
       ...createDocument({ type: "doc", content }),
       stories: { h: { kind: "header", content: { type: "doc", content: [p("cat h")] } } },
       section: { headers: { default: "h" } },
+      ...(more.comments ? { comments: more.comments } : {}),
     },
   });
   const shown: (FoundMatches | null)[] = [];
@@ -60,14 +63,18 @@ function setup(
   render(
     <>
       {typeof extra === "function" ? extra(editor) : extra}
-      <FoliNavigation editor={editor} />
+      <FoliNavigation editor={editor} {...more.props} />
     </>,
   );
   return { editor, last: () => shown[shown.length - 1] };
 }
-const ask = (editor: Editor, request: Parameters<NonNullable<Editor["navigation"]>>[0]) =>
+const ask = (
+  editor: Editor,
+  request: Parameters<NonNullable<Editor["navigation"]>>[0],
+  query?: string,
+) =>
   act(() => {
-    expect(editor.navigation?.(request)).toBe(true);
+    expect(editor.navigation?.(request, query)).toBe(true);
   });
 const panel = () => screen.getByRole("dialog", { name: "Find and replace" });
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
@@ -333,4 +340,137 @@ it("speaks another language", () => {
   fireEvent.click(screen.getByRole("button", { name: "Más" }));
   fireEvent.click(screen.getByRole("button", { name: "Fuente…" }));
   expect(screen.getByRole("dialog", { name: "Fuente" })).toBeTruthy();
+});
+
+describe("in comments", () => {
+  const comment = (...content: NodeJSON[]): CommentJSON => ({
+    id: 1,
+    author: "Ann",
+    date: "2026-01-01T00:00:00Z",
+    content: content as CommentJSON["content"],
+  });
+  const inComment = (editor: Editor) => editor.getDocument().comments?.[0]?.content?.[0]?.content;
+
+  it("a formatting alone is given to the words, which stay", () => {
+    const { editor } = setup([p("a cat")], undefined, {
+      comments: [comment(p("the cat is here"))],
+    });
+    ask(editor, "replace");
+    type("Find what", "cat");
+    press("More");
+    pick(part("Replace with"), "Highlight", "yellow");
+    press("Replace in comments");
+    expect(inComment(editor)).toEqual([
+      t("the "),
+      t("cat", { type: "highlight", attrs: { value: "yellow" } }),
+      t(" is here"),
+    ]);
+    expect(status()).toBe("Replaced 1 in comments.");
+  });
+
+  it("a search that stopped early is told, and why nothing was replaced", () => {
+    const { editor } = setup([p("a")], undefined, { comments: [comment(p("x ".repeat(60_000)))] });
+    ask(editor, "replace");
+    press("More");
+    fireEvent.click(field("Wildcards"));
+    type("Find what", "?");
+    type("Replace with", "y");
+    expect(status()).toContain("The search stopped early");
+    press("Replace in comments");
+    expect(status()).toContain("Nothing was replaced");
+  });
+});
+
+describe("the panel beside the document", () => {
+  it("F3 from the document goes on in the text selected, where it is by now", () => {
+    const { editor } = setup([p("cat one"), p("cat two"), p("cat three")]);
+    act(() => editor.select(10, 27));
+    ask(editor, "find");
+    type("Find what", "cat");
+    press("More");
+    pick(panel(), "Look in", "selection");
+    expect(status()).toBe("1 of 2");
+    act(() => {
+      editor.dispatch(editor.state.tr.insertText("so, ", 1));
+      editor.select(1);
+    });
+    const at = () => editor.state.selection.from;
+    ask(editor, "next");
+    expect(at()).toBe(14);
+    ask(editor, "next");
+    expect(at()).toBe(23);
+    ask(editor, "previous");
+    expect(at()).toBe(14);
+  });
+
+  it("the selection to look in can be taken again", () => {
+    const { editor } = setup([p("cat one"), p("cat two"), p("cat three")]);
+    act(() => editor.select(1, 8));
+    ask(editor, "find");
+    type("Find what", "cat");
+    press("More");
+    pick(panel(), "Look in", "selection");
+    expect(status()).toBe("1 of 1");
+    act(() => editor.select(1, 17));
+    press("Use the text selected now");
+    expect(status()).toContain("of 2");
+  });
+
+  it("a press elsewhere puts the dialog away and keeps the focus it took", async () => {
+    const { editor } = setup([p("a")], <button type="button">outside</button>);
+    ask(editor, "find");
+    press("More");
+    press("Font…", part("Find what"));
+    const outside = screen.getByText("outside");
+    fireEvent.pointerDown(outside);
+    outside.focus();
+    await frame();
+    expect(screen.queryByRole("dialog", { name: "Font" })).toBeNull();
+    expect(document.activeElement).toBe(outside);
+    press("Font…", part("Find what"));
+    press("Close", screen.getByRole("dialog", { name: "Font" }));
+    await frame();
+    expect(document.activeElement?.textContent).toBe("Font…");
+  });
+
+  it("another search starts without the similar formatting, not without one's own", () => {
+    const { editor } = setup([p("a cat ", t("red", red)), p("a dog")]);
+    act(() => editor.select(8, 10));
+    ask(editor, "similar");
+    expect(status()).toBe("1 of 1");
+    act(() => editor.select(3, 6));
+    ask(editor, "find");
+    expect(field("Find what").value).toBe("cat");
+    expect(status()).toContain("of 2");
+    ask(editor, "similar");
+    ask(editor, "find", "dog");
+    expect(status()).toBe("1 of 1");
+    press("More");
+    pick(part("Find what"), "Highlight", "yellow");
+    act(() => editor.select(3, 6));
+    ask(editor, "find");
+    expect(status()).toBe("No results");
+  });
+
+  it("the Paragraph dialog has the app's unit, and every highlight a name", () => {
+    const { editor } = setup([p("a")], undefined, {
+      props: { units: "cm", messages: es.messages },
+    });
+    ask(editor, "find");
+    const dialog = screen.getByRole("dialog", { name: "Buscar y reemplazar" });
+    press("Más", dialog);
+    const lists = within(dialog).getAllByRole("combobox");
+    const names = [...(lists.at(-1) as HTMLSelectElement).options].map((o) => o.text);
+    expect(names).toContain("Blanco");
+    expect(names).not.toContain("white");
+    const left = () =>
+      within(screen.getByRole("dialog", { name: "Párrafo" })).getByRole("textbox", {
+        name: "Izquierda",
+      }) as HTMLInputElement;
+    press("Párrafo…", dialog);
+    fireEvent.change(left(), { target: { value: "2" } });
+    press("Cerrar", screen.getByRole("dialog", { name: "Párrafo" }));
+    press("Párrafo…", dialog);
+    expect(left().value).toBe("2 cm");
+  });
 });

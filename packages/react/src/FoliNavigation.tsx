@@ -14,7 +14,6 @@ import {
   type FindRange,
   fieldCodesShown,
   findAll,
-  findInComments,
   goTo,
   insertBookmark,
   listBookmarks,
@@ -32,7 +31,7 @@ import {
   type Transaction,
   trackState,
 } from "@folijs/core";
-import { StoryStep, withCodes, wordContext } from "@folijs/core/internal";
+import { StoryStep, searchInComments, withCodes, wordContext } from "@folijs/core/internal";
 import { keyName } from "@folijs/view";
 import {
   createContext,
@@ -60,6 +59,7 @@ import {
   useLang,
   useMessages,
 } from "./messages.js";
+import { defaultUnit, type LengthUnit } from "./units.js";
 
 /** Every string the find panel, Go to, the bookmarks and the outline show, in English (39.1). */
 export const navigationMessages = [
@@ -140,6 +140,7 @@ export const navigationMessages = [
   "Footnotes and endnotes",
   "Text boxes",
   "Selection",
+  "Use the text selected now",
   "Select the text to look in first.",
   "Similar formatting: {formatting}",
   "Special characters",
@@ -148,6 +149,7 @@ export const navigationMessages = [
   "Style",
   "Highlight",
   "Highlighted",
+  "White",
   "Not highlighted",
   "Any",
   "As it is",
@@ -235,6 +237,8 @@ export interface FoliNavigationProps {
   readOnly?: boolean | undefined;
   /** Its strings in another language, by their English text (`navigationMessages`). */
   messages?: NavigationMessages | undefined;
+  /** The unit its Paragraph dialog shows, as `FoliToolbar`'s. Default: the reader's region's. */
+  units?: LengthUnit | undefined;
 }
 
 type PanelMode = "find" | "replace" | "goTo";
@@ -445,6 +449,7 @@ export function FoliNavigation({
   editor: given,
   readOnly = false,
   messages: ownMessages,
+  units,
 }: FoliNavigationProps) {
   const messages = useMessages(ownMessages);
   const lang = useLang();
@@ -460,6 +465,8 @@ export function FoliNavigation({
   const restore = useRef<HTMLElement | null>(null);
   const live = useRef(settings);
   live.current = settings;
+  /** Where the selection picked to look in is by now: the open panel moves it with the text. */
+  const within = useRef<FindRange | null>(null);
 
   const remember = useCallback(() => {
     const element = typeof document === "undefined" ? null : document.activeElement;
@@ -482,7 +489,7 @@ export function FoliNavigation({
     const step = (backward: boolean) => {
       const current = live.current;
       if (!looks(current)) return false;
-      const matches = findAll(body, current.query, optionsOf(current, null));
+      const matches = findAll(body, current.query, optionsOf(current, within.current));
       const target = nextMatch(body, matches, backward);
       if (target) goTo(body, target, { focus: true });
       return true;
@@ -507,6 +514,12 @@ export function FoliNavigation({
         const { state } = activeState(body);
         const { from, to, empty } = state.selection;
         const text = empty ? "" : state.doc.textBetween(from, to, "\n");
+        // The formatting "similar" looked for is that search's: another one starts without it.
+        setSettings((current) =>
+          current.similar && asked !== "goTo"
+            ? { ...current, format: undefined, similar: false }
+            : current,
+        );
         if (similar) setSettings({ ...PLAIN, format: similar, similar: true });
         else if (asked === "objects") setSettings({ ...PLAIN, query: "^g" });
         else {
@@ -546,6 +559,8 @@ export function FoliNavigation({
               request={request}
               readOnly={readOnly}
               settings={settings}
+              within={within}
+              units={units}
               onSettings={setSettings}
               onMode={setPanel}
               onBookmarks={() => {
@@ -595,6 +610,8 @@ interface FindPanelProps {
   request: number;
   readOnly: boolean;
   settings: Settings;
+  within: React.RefObject<FindRange | null>;
+  units: LengthUnit | undefined;
   onSettings(change: (settings: Settings) => Settings): void;
   onMode(mode: PanelMode): void;
   onBookmarks(): void;
@@ -623,6 +640,8 @@ function FindPanel({
   request,
   readOnly,
   settings,
+  within,
+  units,
   onSettings,
   onMode,
   onBookmarks,
@@ -652,23 +671,24 @@ function FindPanel({
   const [found, setFound] = useState<Found>({ matches: [], current: null, scroll: false });
   const [message, setMessage] = useState("");
   const [version, setVersion] = useState(0);
-  /** Where the selection picked to look in is by now: it moves with the text. */
-  const within = useRef<FindRange | null>(null);
   const picked = useRef<FindRange | undefined>(undefined);
   if (picked.current !== settings.within) {
     picked.current = settings.within;
     within.current = settings.within ?? null;
   }
-  const options = useCallback(() => optionsOf(settings, within.current), [settings]);
+  const options = useCallback(() => optionsOf(settings, within.current), [settings, within]);
   const lookFor = useCallback(() => search(body, query, options()), [body, query, options]);
   // Comments are searched apart, as Word's "Main document" leaves them out (19.2).
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for the document
-  const inComments = useMemo(
+  const comments = useMemo(
     // A comment is in no place to look in but the whole, and has no formatting to compare.
     () =>
-      query && settings.place === "all" && !format ? findInComments(body, query, options()) : [],
+      query && settings.place === "all" && !format
+        ? searchInComments(body, query, options())
+        : { matches: [], stopped: false },
     [body, settings, version],
   );
+  const inComments = comments.matches;
 
   const [focusing, setFocusing] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request focuses the panel again
@@ -711,7 +731,7 @@ function FindPanel({
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [body, set]);
+  }, [body, set, within]);
 
   // A new search goes to the match at or after the selection.
   useEffect(() => {
@@ -818,8 +838,10 @@ function FindPanel({
     else setMessage("");
   };
   const allInComments = () => {
-    const { replaced, refused, problem } = replaceInComments(body, query, replacement, options());
-    if (problem) return setMessage(t(PROBLEMS[problem]));
+    const report = replaceInComments(body, query, replacement, { ...options(), give });
+    const { replaced, refused } = report;
+    if (report.problem || report.stopped)
+      return setMessage(reportText(t, { ...report, refused: [] }));
     setMessage(
       refused
         ? t("Replaced {count} in comments. {refused} left as they are.", {
@@ -936,7 +958,7 @@ function FindPanel({
             : t("No results"));
   // A part of the count must not read as all of it.
   const status =
-    !message && found.stopped
+    !message && (found.stopped || comments.stopped)
       ? t("{status}. The search stopped early: there may be more.", { status: counted })
       : counted;
   // Comments are counted in the status too: it is what a screen reader hears.
@@ -1052,6 +1074,11 @@ function FindPanel({
                       </option>
                     ))}
                   </select>
+                  {settings.place === "selection" && (
+                    <button type="button" onClick={() => pickPlace("selection")}>
+                      {t("Use the text selected now")}
+                    </button>
+                  )}
                 </div>
                 {(mode === "replace" ? [false, true] : [false]).map((forGive) => (
                   <FindFormatting
@@ -1123,11 +1150,13 @@ function FindPanel({
           part={dialog.part}
           body={body}
           format={dialog.give ? give : format}
-          onClose={(next) => {
+          unit={units ?? defaultUnit()}
+          onClose={(next, away) => {
             if (dialog.give) setGive(next);
             else if (next !== format) set({ format: next, similar: false });
             setDialog(null);
-            requestAnimationFrame(() => dialog.from.focus());
+            // After a press elsewhere the focus is there.
+            if (!away) requestAnimationFrame(() => dialog.from.focus());
           }}
         />
       )}

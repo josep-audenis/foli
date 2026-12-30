@@ -7,7 +7,7 @@
 export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 // Word's equations (35.5): their characters, as find and the agent read them.
-export { equationText } from "./state/find.js";
+export { equationText, searchInComments } from "./state/find.js";
 // Find's codes (54.1): a query that is plain text, and a text as a query.
 export { plainQuery, withCodes } from "./state/findcodes.js";
 // A language's separators and currency (53.5), as formulas are read and written.
