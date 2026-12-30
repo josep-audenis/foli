@@ -68,6 +68,7 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
      selected;
    - typing over several places, a paste into them and their tracking have no answer that is not a Replace All;
    - other people's cursors are one range in the presence that released clients read.
+
    So the formatting goes to every match without selecting them: **Replace All with a formatting**, one step
    over all of them, is what "select all of them, press Bold" gives. Select ▸ "Text with similar
    formatting" ("Find text with similar formatting" in Foli) fills the find panel with the formatting at

@@ -1866,16 +1866,16 @@ More of Word's Find and Replace (Phase 54, [ADR-0030](decisions/ADR-0030-find-co
 
 With `codes` (off unless asked) both texts take Word's codes:
 
-| Code                             | Is                                                              | In              |
-| -------------------------------- | --------------------------------------------------------------- | --------------- |
-| `^p`, `^l`, `^m`, `^n`           | A paragraph's end, a line, page and column break                | Both            |
-| `^t`, `^s`, `^~`, `^-`           | A tab, a non-breaking space, a non-breaking and optional hyphen | Both            |
-| `^+`, `^=`, `^%`, `^v`, `^q`     | An em and en dash, §, ¶, a 1/4 em space                         | Both            |
-| `^^`, `^13`, `^0233`, `^u233`    | A `^`; a character by its number                                | Both            |
-| `^?`, `^#`, `^$`, `^w`           | Any character, digit, letter; white space, one or more          | Find            |
-| `^g`, `^f`, `^e`, `^a`, `^d`     | A picture or object, a footnote's and endnote's mark, a comment's, a field | Find |
-| `^b`                             | A section break                                                 | Find            |
-| `^&`                             | What was found                                                  | Replace         |
+| Code                          | Is                                                                         | In      |
+| ----------------------------- | -------------------------------------------------------------------------- | ------- |
+| `^p`, `^l`, `^m`, `^n`        | A paragraph's end, a line, page and column break                           | Both    |
+| `^t`, `^s`, `^~`, `^-`        | A tab, a non-breaking space, a non-breaking and optional hyphen            | Both    |
+| `^+`, `^=`, `^%`, `^v`, `^q`  | An em and en dash, §, ¶, a 1/4 em space                                    | Both    |
+| `^^`, `^13`, `^0233`, `^u233` | A `^`; a character by its number                                           | Both    |
+| `^?`, `^#`, `^$`, `^w`        | Any character, digit, letter; white space, one or more                     | Find    |
+| `^g`, `^f`, `^e`, `^a`, `^d`  | A picture or object, a footnote's and endnote's mark, a comment's, a field | Find    |
+| `^b`                          | A section break                                                            | Find    |
+| `^&`                          | What was found                                                             | Replace |
 
 With `wildcards` the query is Word's pattern, its capitals counted: `?` one character, `*` any number (as
 few as can be), `[abc]`, `[a-z]`, `[!a-z]`, `<` and `>` a word's beginning and end, `@` one or more of what is
