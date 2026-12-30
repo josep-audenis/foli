@@ -3,10 +3,13 @@
  * done to the content's JSON as `fitPaste` fits it. The document's own styles are the default and
  * need nothing here; plain text has no look.
  */
+
+import { deepEqual } from "../model/attrs.js";
 import type { MarkJSON, NodeJSON } from "../model/index.js";
 import type { ParagraphPropertiesJSON } from "../v3/document.js";
 import type { ParagraphFormat, Resolver, RunFormat } from "../v3/resolve.js";
 import { PARAGRAPH_PROPERTY_KEYS, RUN_PROPERTY_MARKS } from "../v3/schema.js";
+import { withPlainColors } from "../v3/themecolor.js";
 
 /**
  * How a paste looks: as where it was copied (`"source"`), its styles as this document has them
@@ -112,7 +115,11 @@ export function keepLook(
   const own = attrs.markFormat as MarkJSON[] | null | undefined;
   const ends = runDifference(source.run(was.run, mark ?? []), target.run(is.run, own ?? []));
   if (ends.length) attrs.markFormat = withMarks(own ?? [], ends);
-  Object.assign(attrs, paragraphDifference(was.paragraph, is.paragraph));
+  // A color of another theme comes as it was drawn: its link would take this one's.
+  const look = deepEqual(source.theme, target.theme)
+    ? was.paragraph
+    : withPlainColors(was.paragraph, source.theme);
+  Object.assign(attrs, paragraphDifference(look, is.paragraph));
   if (Object.keys(attrs).length) fitted.attrs = attrs;
   for (const child of fitted.content ?? []) {
     if (child.type !== "text") continue;

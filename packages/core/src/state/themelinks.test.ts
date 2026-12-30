@@ -206,4 +206,70 @@ describe("what is made with the theme's colors follows the theme (55.1)", () => 
     expect(kept.fillTheme ?? null).toBeNull();
     expect(themedDrawing(kept, theme).fill).toBe("2F6F8F");
   });
+
+  it("Keep Source Formatting keeps fills and borders as they were, a table's style with them", () => {
+    const border = { style: "single", size: 8, space: 1, color: "2F6F8F", themeColor: "accent1" };
+    const shading = {
+      pattern: "clear",
+      fill: "F4DDD8",
+      themeFill: "accent2",
+      themeFillTint: "33",
+    };
+    const content: NodeJSON[] = [
+      { ...paragraph("para"), attrs: { shading, borders: { top: border } } },
+      { ...paragraph("styled"), attrs: { style: "Boxed" } },
+      {
+        type: "table",
+        attrs: { grid: [2000], style: "Lined", borders: { top: border } },
+        content: [
+          {
+            type: "tableRow",
+            attrs: { exceptions: { borders: { left: border } } },
+            content: [
+              {
+                type: "tableCell",
+                attrs: { shading, borders: { bottom: border } },
+                content: [paragraph("cell")],
+              },
+            ],
+          },
+        ],
+      },
+      paragraph("end"),
+    ];
+    const other = { ...THEME, colors: { ...THEME.colors, accent1: "0000AA", accent2: "AAAA00" } };
+    const source = open(THEME, content).getDocument();
+    const from = createEditor({
+      document: {
+        ...source,
+        styles: [
+          ...source.styles,
+          { id: "Boxed", type: "paragraph", name: "Boxed", paragraph: { shading } },
+          { id: "Lined", type: "table", name: "Lined", table: { borders: { bottom: border } } },
+        ],
+      } as FoliDocument,
+    });
+    const context = wordContext(from.state);
+    if (!context) throw new Error("no context");
+    const pastedInto = (theme: FoliDocument["theme"], mode: "source" | "styles") => {
+      const { doc, envelope } = fitPaste(
+        open(theme).state,
+        from.getDocument().content,
+        copiedDefinitions(context, from.state.doc),
+        { mode },
+      );
+      const style = envelope.styles.find((s) => s.name === "Lined");
+      return JSON.stringify([doc.toJSON(), style]);
+    };
+    const kept = pastedInto(other, "source");
+    expect(kept).not.toMatch(/"theme(Color|Fill)/);
+    expect(kept.match(/"color":"2F6F8F"/g)).toHaveLength(5);
+    // The styled paragraph too: its style is this document's now.
+    expect(kept.match(/"fill":"F4DDD8"/g)).toHaveLength(3);
+    // In the same theme, or by this document's look, they follow it.
+    for (const linked of [pastedInto(THEME, "source"), pastedInto(other, "styles")]) {
+      expect(linked.match(/"themeColor":"accent1"/g)).toHaveLength(5);
+      expect(linked.match(/"themeFill":"accent2"/g)).toHaveLength(2);
+    }
+  });
 });

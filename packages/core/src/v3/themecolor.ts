@@ -310,6 +310,29 @@ export function withoutLinks<T>(value: T): T {
   ) as T;
 }
 
+const TEXT_LINK = /^theme(?:Color|Tint|Shade|Fill|FillTint|FillShade)$/;
+
+/**
+ * `value` (properties, marks, or a style: whatever has borders, fills or colors of text in it)
+ * with each color its links give in `theme`, and without them.
+ */
+export function withPlainColors<T>(value: T, theme: ThemeJSON | undefined): T {
+  if (Array.isArray(value)) return value.map((v) => withPlainColors(v, theme)) as T;
+  if (!isObject(value)) return value;
+  const from = value as Json;
+  const out: Json = {};
+  for (const [key, v] of Object.entries(from))
+    if (!TEXT_LINK.test(key)) out[key] = withPlainColors(v, theme);
+  if (from.themeColor) {
+    // A text's color is its mark's `value`.
+    const key = "value" in from ? "value" : "color";
+    const { themeColor: color, themeTint: tint, themeShade: shade } = from;
+    out[key] = themedColor(from[key] as string | undefined, { color, tint, shade }, theme);
+  }
+  if (from.themeFill) out.fill = themedShading(from as { fill?: string }, theme).fill;
+  return out as T;
+}
+
 /** What each drawing's part drew in the theme it was last drawn in. */
 const drawings = new WeakMap<object, { theme: ThemeJSON; drawn: object }>();
 
