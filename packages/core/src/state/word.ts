@@ -251,7 +251,7 @@ const hasIds = (v: unknown): v is { id: unknown }[] =>
   v.every((x) => isObject(x) && (typeof x.id === "string" || typeof x.id === "number"));
 
 /** The value at `path` in `value`: an object's by key, a list's entry by id. */
-function getIn(value: unknown, path: readonly string[]): unknown {
+export function getIn(value: unknown, path: readonly string[]): unknown {
   let current = value;
   for (const segment of path) {
     if (Array.isArray(current))
@@ -470,6 +470,17 @@ export function merge3(base: unknown, mine: unknown, theirs: unknown): unknown {
   return Object.fromEntries(out);
 }
 
+/** `merge3` of `key`'s values. The document's spacing is one choice: one side's, whole. */
+function mergedIn(key: EnvelopeKey, base: unknown, mine: unknown, theirs: unknown): unknown {
+  const merged = merge3(base, mine, theirs);
+  if (key !== "defaults") return merged;
+  const { paragraph, ...rest } = merged as FoliDocument["defaults"];
+  const of = (value: unknown) => (value as FoliDocument["defaults"]).paragraph?.spacing;
+  const spacing = of(deepEqual(of(mine), of(base)) ? theirs : mine);
+  if (deepEqual(paragraph?.spacing, spacing)) return merged;
+  return { ...rest, paragraph: withKey(paragraph ?? {}, "spacing", spacing) };
+}
+
 /**
  * Whether `style`, in a document of `styles`, would be based on itself, through others or not.
  * @internal
@@ -553,6 +564,17 @@ export function withLook<T extends Looked>(style: T, look: Looked): T {
 }
 
 /**
+ * What a step has to do with a choice of a whole look (a theme, a style set): `whole`, it is one of
+ * those the choice sets whatever they were (else what came with it: a theme for a document
+ * without one); `undone`, it takes the choice back, or makes it again.
+ * @internal
+ */
+export interface Choice {
+  readonly whole: boolean;
+  readonly undone: boolean;
+}
+
+/**
  * Changes one part of the envelope (`key`; at `path` inside it: one setting, one style by id,
  * one resource…) from `before` to `after` (undefined: none). A step, so undo and redo take it with
  * the edit it belongs to and other editors receive it. It leaves the tree as it is; a transaction
@@ -567,11 +589,8 @@ export class EnvelopeStep extends Step {
     readonly path: readonly string[] = [],
     /** @internal Where a list's new entry goes, not last (`removedPlaces`): never sent. */
     readonly index?: number | undefined,
-    /**
-     * @internal One of a choice's (a theme, a style set): made again over someone else's change,
-     * it is this one whole, never a mix of the two. Never sent: what it gives is.
-     */
-    readonly whole = false,
+    /** @internal The choice it is of. Never sent: what it gives is. */
+    readonly choice?: Choice | undefined,
   ) {
     super();
   }
@@ -580,8 +599,15 @@ export class EnvelopeStep extends Step {
     return StepResult.ok(doc);
   }
 
-  invert(): Step {
-    return new EnvelopeStep(this.key, this.after, this.before, this.path);
+  /** `index`: where the entry it took from a list goes back to. */
+  override invert(_doc?: Node, index?: number): EnvelopeStep {
+    const choice = this.choice && { ...this.choice, undone: true };
+    return new EnvelopeStep(this.key, this.after, this.before, this.path, index, choice);
+  }
+
+  /** This step with other values. @internal */
+  with(before: unknown, after: unknown): EnvelopeStep {
+    return new EnvelopeStep(this.key, before, after, this.path, undefined, this.choice);
   }
 
   map(): Step {
@@ -600,24 +626,26 @@ export class EnvelopeStep extends Step {
     const isStyle = key === "styles" && path.length === 1;
     if (isStyle && current === undefined && this.before !== undefined)
       return new EnvelopeStep(key, undefined, undefined, path);
-    if (this.whole && isObject(current) && isObject(this.after)) {
-      const after =
-        key === "theme" ? this.after : withLook(current as Looked, this.after as Looked);
-      return new EnvelopeStep(key, current, after, path, undefined, true);
-    }
+    // Over someone else's change, a choice is this one whole, never a mix of the two.
+    const { whole = false, undone = false } = this.choice ?? {};
+    if (whole && !undone && isObject(current) && isObject(this.after))
+      return this.with(
+        current,
+        key === "theme" ? this.after : withLook(current as Looked, this.after as Looked),
+      );
     // A style both added is the one already there, whole, as when a paste finds its name in use.
     const theirs = key === "styles" && path.length > 0 && this.before === undefined;
+    // A choice taken back leaves what others chose since; any other change goes over theirs.
+    const merged = () =>
+      undone
+        ? mergedIn(key, this.before, current, this.after)
+        : mergedIn(key, this.before, this.after, current);
     const step = deepEqual(current, this.before)
       ? this
-      : new EnvelopeStep(
-          key,
-          current,
-          theirs ? current : merge3(this.before, this.after, current),
-          path,
-        );
+      : this.with(current, theirs ? current : merged());
     if (key === "numbering" && path[0] === "abstracts") {
       const next = withoutGoneStyles(envelope.styles, step.after, current);
-      return next === step.after ? step : new EnvelopeStep(key, current, next, path);
+      return next === step.after ? step : this.with(current, next);
     }
     const after = step.after as StyleJSON | undefined;
     if (!isStyle || !after) return step;
@@ -626,7 +654,7 @@ export class EnvelopeStep extends Step {
     if (isBasedOnItself(envelope.styles, after)) next = withKey(next, "basedOn", now?.basedOn);
     if (after.name !== now?.name)
       next = withKey(next, "name", freeStyleName(envelope.styles, after, now?.name));
-    return next === after ? step : new EnvelopeStep(key, current, next, path);
+    return next === after ? step : this.with(current, next);
   }
 
   override toJSON(): StepJSON {
@@ -639,6 +667,37 @@ export class EnvelopeStep extends Step {
     };
   }
 }
+
+/** The parts of the envelope that hold a look: what a theme or a style set is a choice of. */
+const LOOKS: ReadonlySet<EnvelopeKey> = new Set(["theme", "defaults", "styles"]);
+
+/** Whether `step` changes a look. @internal */
+export const changesLook = (step: Step): step is EnvelopeStep =>
+  step instanceof EnvelopeStep && LOOKS.has(step.key);
+
+/**
+ * The parts of a look (names, as `styles/Heading1`) that `steps` change; `whole`: only those that a
+ * choice among them sets whatever they were.
+ * @internal
+ */
+export const lookParts = (steps: readonly Step[], whole = false): ReadonlySet<string> =>
+  new Set(steps.flatMap((s) => (changesLook(s) && (!whole || s.choice?.whole) ? [nameOf(s)] : [])));
+
+/**
+ * Whether `parts`, changed by someone else, are all that the choice in `steps` set: they chose
+ * another since. False without a choice.
+ * @internal
+ */
+export function coversLook(parts: ReadonlySet<string>, steps: readonly Step[]): boolean {
+  const set = lookParts(steps, true);
+  return set.size > 0 && [...set].every((part) => parts.has(part));
+}
+
+/**
+ * A received transaction's meta: the parts of a look that others changed (`lookParts`).
+ * @internal
+ */
+export const lookChanged = "lookChanged";
 
 /**
  * A received transaction's meta: this editor's unsent changes of a look (the theme, the defaults, a
@@ -1145,38 +1204,44 @@ const nameOf = ({ key, path }: Pick<Definition, "key" | "path">): string =>
  * stays). A style is not added based on itself. A style, a list, the theme or the defaults
  * changed since by someone else keeps their change: only what is still as these steps left it
  * goes back. A document that was put on a theme stays on it, its fonts with it, once someone
- * else changed that theme.
+ * else changed that theme. Of a look someone else chose since (`covered`), nothing goes back.
  * @internal
  */
-export function applicableSteps(state: EditorState, steps: readonly Step[]): readonly Step[] {
+export function applicableSteps(
+  state: EditorState,
+  steps: readonly Step[],
+  covered = false,
+): readonly Step[] {
   const context = wordContext(state);
   if (!context) return steps;
   const run = new EnvelopeRun(context.envelope);
   const { theme } = context.envelope;
-  const kept = steps.some(
-    (step) =>
-      step instanceof EnvelopeStep &&
-      step.key === "theme" &&
-      step.after === undefined &&
-      !deepEqual(step.before, theme),
-  );
+  const kept =
+    covered ||
+    steps.some(
+      (step) =>
+        step instanceof EnvelopeStep &&
+        step.key === "theme" &&
+        step.after === undefined &&
+        !deepEqual(step.before, theme),
+    );
   return steps.flatMap((step) => {
     if (!(step instanceof EnvelopeStep)) return [step];
-    if (kept && ["theme", "defaults", "styles"].includes(step.key)) return [];
+    if (kept && changesLook(step)) return [];
     let next = step;
     const { key, path, before, after } = step;
     const one = (key === "styles" || key === "numbering") && path.length === DEPTH[key];
     const now = run.before(step);
     if (MERGED.has(key)) {
       if (!deepEqual(now, before)) {
-        const mine = merge3(before, now, after);
+        const mine = mergedIn(key, before, now, after);
         if (deepEqual(mine, now)) return [];
-        next = new EnvelopeStep(key, now, mine, path);
+        next = step.with(now, mine);
       }
     } else if (one && before !== undefined && after !== undefined && !deepEqual(now, before)) {
       const mine = now === undefined ? now : merge3(before, now, after);
       if (deepEqual(mine, now)) return [];
-      next = new EnvelopeStep(key, now, mine, path).rebase(run.end());
+      next = step.with(now, mine).rebase(run.end());
     } else if (isDefinition(state, key)) {
       if (deepEqual(now, after)) return [];
       if (one && !deepEqual(now, before)) return [];

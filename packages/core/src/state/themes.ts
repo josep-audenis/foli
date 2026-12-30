@@ -290,7 +290,7 @@ export function stepChoice(
   ) => {
     // What the choice leaves as it is, it sets too: someone else may be changing it.
     if ((whole && shared) || !deepEqual(before, after))
-      tr.step(new EnvelopeStep(key, before, after, path, undefined, whole));
+      tr.step(new EnvelopeStep(key, before, after, path, undefined, { whole, undone: false }));
   };
   step("theme", now.theme, envelope.theme, !!theme);
   step("defaults", now.defaults, envelope.defaults, !!defaults);

@@ -1,5 +1,6 @@
 import {
   applyStyleSet,
+  type Command,
   createDocument,
   type Editor,
   type FoliDocument,
@@ -7,6 +8,7 @@ import {
   insertText,
   redo,
   STYLE_SETS,
+  setDocumentSpacing,
   setTheme,
   THEMES,
   type ThemeJSON,
@@ -162,6 +164,82 @@ describe("a style set two people choose at once", () => {
       );
       session.b.run(undo);
       expect(session.settle().defaults).toEqual(alone(one.id).defaults);
+    }
+  });
+});
+
+describe("a look someone else chose since (decision 7)", () => {
+  const look = ({ theme, defaults, styles }: FoliDocument) => ({
+    theme,
+    defaults,
+    styles: new Map(styles.map((style) => [style.id, style])),
+  });
+  /** Each pair: mine, theirs. One theme has the document's own fonts. */
+  const pairs: [string, Command, Command][] = [
+    ...STYLE_SETS.map((one, i): [string, Command, Command] => {
+      const two = STYLE_SETS[(i + 1) % STYLE_SETS.length] as (typeof STYLE_SETS)[number];
+      return [`${one.id}, ${two.id}`, applyStyleSet(one.id), applyStyleSet(two.id)];
+    }),
+    ["themes", setTheme({ colors: theme(0).colors, fonts: START.fonts }), setTheme(theme(1))],
+  ];
+
+  describe.each([true, false])("in a document with a theme: %s", (themed) => {
+    it.each(pairs)("holds whole when mine is undone or redone (%s)", (_name, mine, theirs) => {
+      const chosen = (settled: boolean, again: boolean) => {
+        const { a, b, settle } = sessionOf(document(themed));
+        a.run(mine);
+        if (again) a.run(undo);
+        settle();
+        b.run(theirs);
+        // What they chose, seen before mine is taken back or not.
+        const wanted = look(b.getDocument());
+        if (settled) settle();
+        a.run(again ? redo : undo);
+        expect(look(settle()), `${settled} ${again}`).toEqual(wanted);
+      };
+      for (const settled of [true, false])
+        for (const again of [true, false]) chosen(settled, again);
+    });
+
+    it.each(pairs)("undone by them, mine goes back whole (%s)", (_name, mine, theirs) => {
+      const { a, b, settle } = sessionOf(document(themed));
+      const start = look(settle());
+      a.run(mine);
+      const first = look(settle());
+      b.run(theirs);
+      const both = look(settle());
+      b.run(undo);
+      expect(look(settle())).toEqual(first);
+      a.run(undo);
+      expect(look(settle())).toEqual(start);
+      a.run(redo);
+      expect(look(settle())).toEqual(first);
+      // The same, chosen at once: the later one is over the other's.
+      const other = sessionOf(document(themed));
+      other.a.run(mine);
+      other.b.run(theirs);
+      expect(look(other.settle())).toEqual(both);
+      other.b.run(undo);
+      expect(look(other.settle())).toEqual(first);
+      other.a.run(undo);
+      expect(look(other.settle())).toEqual(start);
+    });
+  });
+
+  it("a spacing, with a style set undone under it", () => {
+    for (const settled of [true, false]) {
+      const from = document();
+      from.defaults = { paragraph: { spacing: { before: 100, after: 160, line: 259 } } };
+      const { a, b, settle } = sessionOf(from);
+      a.run(applyStyleSet("report"));
+      settle();
+      b.run(setDocumentSpacing({ before: 0, after: 8, lines: 2 }));
+      const { spacing } = b.getDocument().defaults.paragraph ?? {};
+      if (settled) settle();
+      a.run(undo);
+      const { defaults } = settle();
+      expect(defaults.paragraph?.spacing).toEqual(spacing);
+      expect(defaults.run).toEqual(from.defaults.run);
     }
   });
 });

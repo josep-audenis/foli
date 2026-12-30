@@ -23,10 +23,15 @@ import {
 } from "./state.js";
 import {
   addDefinitions,
+  afterEnvelopeSteps,
   applicableSteps,
   changesDefinition,
+  changesLook,
+  coversLook,
   type Definitions,
   EnvelopeStep,
+  getIn,
+  lookChanged,
   missingDefinitions,
   remadeChanges,
   removedDefinitions,
@@ -54,6 +59,8 @@ export interface HistoryEvent {
   readonly mixed?: boolean;
   readonly steps: readonly Step[];
   readonly selection: SelectionJSON;
+  /** The parts others changed since of the look this chose (`lookParts`); all: they chose another. */
+  readonly looks?: ReadonlySet<string> | undefined;
 }
 
 let lastId = 0;
@@ -156,8 +163,10 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
 
         if (!tr.addToHistory || (root && !root.addToHistory)) {
           const own = madeAgain(hist.done, (tr.getMeta(remadeChanges) ?? []) as Remade);
-          const done = rebase(own, tr.mapping, tr.doc);
-          const undone = rebase(hist.undone, tr.mapping, tr.doc);
+          const since = (events: readonly HistoryEvent[], was = events) =>
+            rebase(lookedOver(events, was, oldState, tr), tr.mapping, tr.doc);
+          const done = since(own, hist.done);
+          const undone = since(hist.undone);
           const removed = removedDefinitions(oldState, tr, hist.removed, [hist.done, hist.undone]);
           // Another editor's steps between two keys: the typing goes on as one undo step.
           if (isRemote(tr)) {
@@ -232,7 +241,7 @@ function invertedSteps(state: EditorState, tr: Transaction): Step[] {
   return tr.steps
     .map((step, i) =>
       step instanceof EnvelopeStep && places[i] !== undefined
-        ? new EnvelopeStep(step.key, step.after, step.before, step.path, places[i])
+        ? step.invert(tr.docBefore(i), places[i])
         : step.invert(tr.docBefore(i)),
     )
     .reverse();
@@ -393,6 +402,31 @@ function mapSelection(sel: SelectionJSON, mapping: Mappable): SelectionJSON {
   };
 }
 
+/**
+ * `events`, each that chose a look with the parts of it that others have changed since (`tr`, a
+ * received transaction): none for one made again over theirs (other than in `was`), or whose look
+ * is there again.
+ */
+function lookedOver(
+  events: readonly HistoryEvent[],
+  was: readonly HistoryEvent[],
+  state: EditorState,
+  tr: Transaction,
+): readonly HistoryEvent[] {
+  const parts = tr.getMeta(lookChanged) as ReadonlySet<string> | undefined;
+  const envelope = parts && wordContext(state)?.envelope;
+  if (!parts || !envelope) return events;
+  const now = afterEnvelopeSteps(envelope, tr.steps);
+  return events.map((event, i) => {
+    const set = event.steps.filter((s) => changesLook(s) && s.choice?.whole) as EnvelopeStep[];
+    if (!set.length) return event;
+    const there = set.every(({ key, path, before }) => deepEqual(getIn(now[key], path), before));
+    const looks =
+      there || event !== was[i] ? undefined : new Set([...(event.looks ?? []), ...parts]);
+    return { ...event, looks };
+  });
+}
+
 type Remade = readonly (readonly [was: EnvelopeStep, now: EnvelopeStep])[];
 
 /**
@@ -514,7 +548,8 @@ function historyCommand(redo: boolean): Command {
     if (dispatch) {
       let tr = state.tr;
       const context = wordContext(state);
-      let steps = applicableSteps(state, event.steps);
+      const covered = coversLook(event.looks ?? new Set(), event.steps);
+      let steps = applicableSteps(state, event.steps, covered);
       // The envelope changed outside history: the event is dropped whole, never half applied.
       if (context && !storedStepsApply(context, steps)) {
         const rest = source.slice(0, -1);
@@ -560,6 +595,7 @@ function historyCommand(redo: boolean): Command {
       if (context) storyStepsApply(context.stories, tr.steps);
       const reverse: HistoryEvent = {
         ...event,
+        looks: undefined,
         steps: invertedSteps(state, tr),
         selection: state.selection.toJSON(),
       };
