@@ -895,6 +895,7 @@ function FindPanel({
       : []),
   ].join(", ");
   const given = formatText(t, body, give);
+  const none = !found.matches.length;
   const check = (
     key: "matchCase" | "wholeWord" | "wildcards" | (typeof WORDS)[number][0],
     label: NavigationMessage,
@@ -1064,18 +1065,31 @@ function FindPanel({
                 ))}
               </div>
             )}
-            <button type="button" disabled={!found.matches.length} onClick={() => step(true)}>
+            {/* Off they keep the focus: the last match replaced turns them off under it. */}
+            <button
+              type="button"
+              aria-disabled={none || undefined}
+              onClick={() => none || step(true)}
+            >
               {t("Previous")}
             </button>
-            <button type="submit" disabled={!found.matches.length}>
+            <button type="submit" aria-disabled={none || undefined}>
               {t("Next")}
             </button>
             {mode === "replace" && (
               <>
-                <button type="button" disabled={!found.current} onClick={replaceCurrent}>
+                <button
+                  type="button"
+                  aria-disabled={!found.current || undefined}
+                  onClick={() => found.current && replaceCurrent()}
+                >
                   {t("Replace")}
                 </button>
-                <button type="button" disabled={!found.matches.length} onClick={all}>
+                <button
+                  type="button"
+                  aria-disabled={none || undefined}
+                  onClick={() => none || all()}
+                >
                   {t("Replace all")}
                 </button>
               </>

@@ -263,7 +263,12 @@ export function FindFormatting({
       <button type="button" onClick={(event) => onDialog("paragraph", event.currentTarget)}>
         {t("Paragraph…")}
       </button>
-      <button type="button" disabled={!format} onClick={() => onFormat(undefined)}>
+      {/* It turns itself off: the focus stays on it. */}
+      <button
+        type="button"
+        aria-disabled={!format || undefined}
+        onClick={() => format && onFormat(undefined)}
+      >
         {t("No formatting")}
       </button>
     </fieldset>

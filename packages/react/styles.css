@@ -732,7 +732,8 @@
   height: auto;
 }
 
-.foli-find-panel button:disabled {
+.foli-find-panel button:disabled,
+.foli-find-panel button[aria-disabled="true"] {
   color: GrayText;
   cursor: default;
 }
