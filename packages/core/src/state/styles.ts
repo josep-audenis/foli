@@ -416,8 +416,9 @@ function written(envelope: WordEnvelope, style: StyleJSON, definition: StyleDefi
 /**
  * `envelope` with each linked character style looking as its paragraph style does, for the
  * paragraph styles whose text formatting is not what it was in `before`.
+ * @internal
  */
-function linked(envelope: WordEnvelope, before: WordEnvelope): WordEnvelope {
+export function linked(envelope: WordEnvelope, before: WordEnvelope): WordEnvelope {
   const text = new Map<string, MarkJSON[]>();
   for (const style of envelope.styles) {
     const own = linkedText(envelope, style);

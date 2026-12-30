@@ -269,7 +269,7 @@ import { NOTE_ATTR, type NoteGroup, PageNotes } from "./word/notes.js";
 import { measureLineRatio } from "./word/pages.js";
 import { type PeerDrawing, PeerMarks } from "./word/presence.js";
 import { PAGE_FIELDS, PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.js";
-import { restyled } from "./word/restyle.js";
+import { restyled, withLookOf } from "./word/restyle.js";
 import { shapeSvg, withOwnIds } from "./word/shapes.js";
 import {
   changedRows,
@@ -477,6 +477,11 @@ const LINE_GEOMETRIES = new Set([
 ]);
 /** An inch in layout px. */
 const INCH_PX = 96;
+/**
+ * Up to how many paragraphs the pages show a look under the pointer (`StoryView.preview`): each
+ * redraws them all (about 0.1 s for 1,000 in Chromium, 0.5 s for 5,000).
+ */
+const PREVIEW_BLOCKS = 2000;
 /**
  * Drawn objects: a picture, a text box, a shape (34.3; not a shape's text, which is in it), a
  * chart or SmartArt graphic (Phase 40).
@@ -914,6 +919,8 @@ export class EditorView {
   private readonly resizeObserver: ResizeObserver | null;
   private readonly observed = new Set<Element>();
   private relayoutPending = false;
+  /** Another look of the document shown for a moment (`preview`); null: its own. */
+  private previewed: WordContext | null = null;
   /** A composition runs in this view. */
   composing = false;
   /** Set by Ctrl/Cmd+Shift+V for the paste event it triggers. */
@@ -1339,6 +1346,7 @@ export class EditorView {
     this.drawTable(null);
     if (this.editor.storyView === this.stories) this.editor.storyView = null;
     this.destroyed = true;
+    this.previewing(false);
     // The zoom is the view's: a view made on the element later starts at 100%.
     this.host.style.removeProperty("zoom");
     this.unsubscribe();
@@ -1530,7 +1538,10 @@ export class EditorView {
     this.state = state;
     // Decorations that changed redraw their blocks (the others are reused).
     const decorated = this.decorate(state);
-    const redrawn = docChanged || decorated || resolvedChanged;
+    // What was shown of another look was of the document as it was.
+    const previewed = !!this.previewed && (envelope !== before || state.doc !== previous.doc);
+    if (previewed) this.previewed = null;
+    const redrawn = docChanged || decorated || resolvedChanged || previewed;
     // A text box's text changed (33.2): the block holding it is drawn again (its key says so).
     const boxesChanged =
       storiesChanged &&
@@ -1618,36 +1629,72 @@ export class EditorView {
     }
   }
 
+  /** What is drawn of the document's envelope: its own, or the look previewed. */
+  private look(): WordContext {
+    return this.previewed ?? (wordContext(this.state) as WordContext);
+  }
+
+  /** `StoryView.preview`: the document drawn as `command` would leave it; null: as it is. */
+  preview(command: Command | null): boolean {
+    let next: WordContext | null = null;
+    if (command && !this.composing && this.blocks.length <= PREVIEW_BLOCKS)
+      command(this.state, (tr) => {
+        next = wordContext(this.state.apply(tr));
+      });
+    if (this.destroyed || this.composing || (!next && !this.previewed)) return false;
+    this.previewed = next;
+    this.previewing(!!next);
+    this.render();
+    // Drawn again, the blocks lost the selection they showed. The focus stays in the menu.
+    this.writeSelection(false);
+    if (this.mount) this.mount.view.previewOf(next);
+    return !!next;
+  }
+
+  /** The look the body previews, in the story open in it. */
+  private previewOf(look: WordContext | null): void {
+    if (this.composing) return;
+    this.previewed = look;
+    this.render();
+  }
+
+  /** Listens for what ends a preview besides its menu: the window left, the pages printed. */
+  private previewing(on: boolean): void {
+    const win = this.host.ownerDocument.defaultView;
+    for (const event of ["blur", "beforeprint"])
+      if (on) win?.addEventListener(event, this.endPreview);
+      else win?.removeEventListener(event, this.endPreview);
+  }
+
+  private readonly endPreview = (): void => {
+    this.preview(null);
+  };
+
   private renderPages(): void {
     const { doc } = this.state;
     const ownerDocument = this.host.ownerDocument;
     // A new document (envelope) gets its renderer; nothing rendered before is reused then. An
     // editor's state always has one (`createEditor`).
-    const current = wordContext(this.state) as WordContext;
+    const current = this.look();
     const drawn = this.word?.context;
-    // The same document with other styles: a composition ends in the block it is in before its
-    // look changes, then what uses them is drawn again.
+    // The same document with other styles or another theme: a composition ends in the block it is
+    // in before its look changes, then what uses them is drawn again.
     const looks = drawn?.id === current.id && drawn.resolver !== current.resolver;
-    const change = looks ? restyled(drawn.envelope, current.envelope) : null;
-    const context: WordContext =
-      looks && change && this.composing
-        ? {
-            ...current,
-            envelope: {
-              ...current.envelope,
-              styles: drawn.envelope.styles,
-              numbering: drawn.envelope.numbering,
-            },
-            resolver: drawn.resolver,
-          }
-        : current;
-    const relook = context === current ? change : null;
+    const waits = looks && this.composing && drawn.envelope.settings === current.envelope.settings;
+    const context: WordContext = waits
+      ? {
+          ...current,
+          envelope: withLookOf(current.envelope, drawn.envelope),
+          resolver: drawn.resolver,
+        }
+      : current;
+    const relook = looks && !waits ? restyled(drawn.envelope, current.envelope) : null;
     // Fonts loaded: a new renderer (new line heights), but not while a composition runs in a
     // block it would redraw. What only stories or the settings changed leaves blocks as they are.
     const renewed =
       !drawn ||
       drawn.id !== context.id ||
-      (looks && !change) ||
+      (looks && !waits && !relook) ||
       drawn.envelope.section !== context.envelope.section ||
       drawn.envelope.resources !== context.envelope.resources ||
       drawn.envelope.comments !== context.envelope.comments ||
@@ -2568,7 +2615,7 @@ export class EditorView {
     const { regions } = this;
     if (!regions) return true;
     if (this.composing) return true;
-    const context = wordContext(this.state) as WordContext;
+    const context = this.look();
     const spans = sectionSpans(this.state.doc, context.envelope.section);
     regions.setDocument(
       context.envelope,
@@ -2620,6 +2667,7 @@ export class EditorView {
     objectPlacement: (pos) => view.objectPlacement(pos),
     objectRect: (pos) => view.objectRect(pos),
     drawShape: (geometry) => view.drawShape(geometry),
+    preview: (command) => view.preview(command),
     rowHeights: (pos) => view.rowHeights(pos),
     fitColumns: (pos) => view.fitColumns(pos),
     paintBorders: (pen, ended) => view.paintBorders(pen, ended),
@@ -4187,7 +4235,7 @@ export class EditorView {
         sheets[p - 1] ?? (layout[0] as BlockLayout | undefined)?.sheet ?? this.lastSheet();
     this.sheets = sheets.slice(0, count);
     while (this.pages.length < count) this.pages.push(this.createPage());
-    const context = this.paged ? wordContext(this.state) : null;
+    const context = this.paged ? this.look() : null;
     const color = pageColor(context?.envelope.settings, context?.envelope.theme) ?? "";
     const setups = context ? this.sections() : [];
     // Line numbers (32.5): a holder on each page, filled once the pages are laid out.
@@ -4382,7 +4430,7 @@ export class EditorView {
     first: boolean,
   ): void {
     const box = pageBox(sheet);
-    const { resources, theme } = wordContext(this.state)?.envelope ?? {};
+    const { resources, theme } = this.look().envelope;
     const drawn = borders && themedBorders(borders, theme);
     const key = `${pageBordersKey(drawn, box, first)}|${watermarks.length ? JSON.stringify([watermarks, box]) : ""}`;
     const known = pageFrames.get(page);

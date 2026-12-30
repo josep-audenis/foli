@@ -1,3 +1,4 @@
+import { deepEqual } from "../model/attrs.js";
 import type { Node } from "../model/index.js";
 import { type Mappable, Mapping, type MapResult, type StepMap } from "../transform/stepmap.js";
 import {
@@ -27,6 +28,7 @@ import {
   type Definitions,
   EnvelopeStep,
   missingDefinitions,
+  remadeChanges,
   removedDefinitions,
   removedPlaces,
   StoryEditStep,
@@ -153,7 +155,8 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
         }
 
         if (!tr.addToHistory || (root && !root.addToHistory)) {
-          const done = rebase(hist.done, tr.mapping, tr.doc);
+          const own = madeAgain(hist.done, (tr.getMeta(remadeChanges) ?? []) as Remade);
+          const done = rebase(own, tr.mapping, tr.doc);
           const undone = rebase(hist.undone, tr.mapping, tr.doc);
           const removed = removedDefinitions(oldState, tr, hist.removed, [hist.done, hist.undone]);
           // Another editor's steps between two keys: the typing goes on as one undo step.
@@ -388,6 +391,35 @@ function mapSelection(sel: SelectionJSON, mapping: Mappable): SelectionJSON {
     anchor: mapping.map(sel.anchor, anchorAssoc),
     head: mapping.map(sel.head, headAssoc),
   };
+}
+
+type Remade = readonly (readonly [was: EnvelopeStep, now: EnvelopeStep])[];
+
+/**
+ * `events` once a received transaction took this editor's unsent changes of the theme, the defaults
+ * or a style back and made them again over others' (`remade`: each one's inverse, and the change
+ * as it is now): undo then gives back what the others made of it in the meantime, not what was
+ * there before both.
+ */
+function madeAgain(events: readonly HistoryEvent[], remade: Remade): readonly HistoryEvent[] {
+  if (!remade.length) return events;
+  // The last change was undone last: its inverse is in the last events.
+  const left = [...remade].reverse();
+  const out = [...events];
+  for (let e = out.length - 1; e >= 0 && left.length; e--) {
+    const event = out[e] as HistoryEvent;
+    let changed = false;
+    const steps = event.steps.map((step) => {
+      const json = step instanceof EnvelopeStep ? step.toJSON() : null;
+      const at = json ? left.findIndex(([was]) => deepEqual(was.toJSON(), json)) : -1;
+      if (at < 0) return step;
+      const [, now] = left.splice(at, 1)[0] as Remade[number];
+      changed = true;
+      return now.invert();
+    });
+    if (changed) out[e] = { ...event, steps };
+  }
+  return out;
 }
 
 /**

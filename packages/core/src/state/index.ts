@@ -458,6 +458,19 @@ export {
   usedStyles,
 } from "./styles.js";
 export {
+  applyStyleSet,
+  DOCUMENT_SPACINGS,
+  type DocumentLook,
+  type DocumentSpacing,
+  documentLook,
+  documentSpacingAt,
+  STYLE_SETS,
+  type StyleSetId,
+  setDocumentSpacing,
+  styleSetAt,
+  withDocumentLook,
+} from "./stylesets.js";
+export {
   autoFitTable,
   type CellBorderPreset,
   type CellTextDirection,
@@ -531,6 +544,17 @@ export {
   insertTextBox,
   selectedTextBox,
 } from "./textboxes.js";
+export {
+  documentTheme,
+  isThemeChange,
+  type NamedTheme,
+  setTheme,
+  THEMES,
+  type ThemeChange,
+  type ThemeColors,
+  type ThemeFont,
+  type ThemeSlot,
+} from "./themes.js";
 export {
   type ReviewView,
   setReviewView,

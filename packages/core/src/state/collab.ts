@@ -26,6 +26,7 @@ import {
   EnvelopeStep,
   missingDefinitions,
   recognizedStoryEdit,
+  remadeChanges,
   removedDefinitions,
   removedPlaces,
   StoryEditStep,
@@ -381,6 +382,9 @@ function undone(
   return { docs, gone };
 }
 
+/** The envelope's parts that hold a look: undo knows them as they were made again (`remadeChanges`). */
+const LOOKS = new Set(["theme", "defaults", "styles"]);
+
 /**
  * `receiveTransaction`, this editor's unconfirmed changes of the definitions in `keep` left out.
  */
@@ -431,6 +435,7 @@ function received(
     : new Map();
   const deleted = [...deletedStyles(state, state.tr, taken), ...deletedStyles(state, tr, taken)];
   const rebased: Step[] = [];
+  const remade: [EnvelopeStep, EnvelopeStep][] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
     if (gone.has(i)) return;
     const end = ends[i] as number;
@@ -446,6 +451,9 @@ function received(
         const done =
           (step.key === "resources" || step.after === undefined) &&
           deepEqual(step.before, step.after);
+        const [inverse] = inverted;
+        if (LOOKS.has(step.key) && inverse instanceof EnvelopeStep && step.after !== undefined)
+          remade.push([inverse, step]);
         mapped = done ? null : step;
       }
       // A comment changed since by someone else: this change goes on from theirs (undo then
@@ -498,6 +506,7 @@ function received(
   };
   unconfirmed = inversesOf(rebased, (i) => tr.docBefore(start + i), envelope ?? undefined);
   const removed = count ? removedDefinitions(state, tr, current.removed, unconfirmed) : undefined;
+  if (remade.length) tr.setMeta(remadeChanges, remade);
   return tr.setMeta(collabKey, { ...current, version, unconfirmed, removed });
 }
 
