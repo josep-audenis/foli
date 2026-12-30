@@ -212,6 +212,26 @@ describe("a look shown for a moment", () => {
     expect(color()).toBe(was);
   });
 
+  it("goes from an open header too when the body changes under it", () => {
+    const { editor, view } = setup();
+    view.openStory("header", 0, true);
+    const color = () =>
+      (view.host.querySelector(".foli-story-mount span") as HTMLElement).style.color;
+    const was = color();
+    view.preview(setTheme(theme(3)));
+    expect(color()).not.toBe(was);
+    editor.dispatch(editor.state.tr.insertText("More", 1));
+    expect(color()).toBe(was);
+    expect(view.preview(null)).toBe(false);
+  });
+
+  it("goes before fields are updated from the pages", () => {
+    const { view, before } = setup();
+    view.preview(setTheme(theme(3)));
+    view.updateFields();
+    expect(view.host.innerHTML).toBe(before);
+  });
+
   it("is not shown of a long document, nor of a command that changes nothing", () => {
     const content = Array.from({ length: 2001 }, () => linked("x"));
     const view = viewOf(createEditor({ document: createDocument({ type: "doc", content }) }));

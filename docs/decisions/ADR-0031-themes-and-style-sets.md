@@ -64,13 +64,18 @@ Word 16, hidden, on files made for it (its object model, the files it saves, its
      is lost; it goes on once updated.
 5. **Documents saved before this keep plain colors in their drawings** until the `.docx` is imported again.
    Taking the links from their kept XML at load would raise the version of every stored document with a
-   shape in it. Their file still has the links, and Word follows them.
+   shape in it. Their file still has the links, and Word follows them: an export takes the file's links for
+   such a document only (its stored version is below 20), so an unedited one comes out as it was, and in any
+   other a color without a link is one without a link.
 6. **A document without a theme** gets, with its first theme, one that looks as it does (the standard
    colors, its own font); its text and headings take their fonts from it from then on. One undo takes all of
    it back.
 7. **Two people at once.** Colors and fonts are each one side's, whole: never half of a palette. One's
-   colors hold with the other's fonts. Of two themes, or two style sets, the later one holds, whole. Undo
-   takes back what the person gave where it is still so.
+   colors hold with the other's fonts. Of two themes, or two style sets, the later one holds, whole. **A
+   later choice by someone else also holds whole against undo and redo**: undoing or redoing an earlier
+   choice then leaves that choice alone entirely, never a mix of the two. So it is too when the undo was
+   made before the other choice arrived, and when the other choice is of the theme's colors or fonts alone.
+   With nobody else's choice in between, or theirs undone, undo restores everything the choice changed.
 8. **Themes, style sets and spacings are Foli's own**: eight, six and six, with names, colors, font pairs
    and sizes not taken from Word's. Text and links have a contrast of
    4.5 at least on both backgrounds, accents 3 on white, tested. Their fonts are ones Foli has a stand-in for. A file's own theme is shown by the
@@ -84,7 +89,9 @@ Word 16, hidden, on files made for it (its object model, the files it saves, its
     document (`withDocumentLook`). It stores nothing itself, and without the prop there is no such button.
 11. **A preview is in the view only.** `StoryView.preview(command)` draws the pages from the document as the
     command would leave it. It is no transaction: never sent, saved or undoable, and gone on Escape, on
-    leaving the menu, on any change of the document, when the window loses focus and before printing. It
+    leaving the menu, on any change of the document, when the window loses focus, before fields are updated
+    and before printing. The focus, an open header or footer and the reader's place are as they were after
+    it; where a choice or an edit ends it, the block being read stays in place. It
     starts when the pointer or the keys rest for 120 ms, and only up to 2,000 blocks (`PREVIEW_BLOCKS`), as
     fonts and spacing move every line; in a longer document the menus' samples show the choice.
 12. **On export only what changed is written.** The theme part is edited in place: a color that did not

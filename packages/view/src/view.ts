@@ -482,6 +482,16 @@ const INCH_PX = 96;
  * redraws them all (about 0.1 s for 1,000 in Chromium, 0.5 s for 5,000).
  */
 const PREVIEW_BLOCKS = 2000;
+/** Where a reader is: each scroll offset, from the inside out, and a block in sight (its top). */
+interface ReadingPlace {
+  readonly scrolled: readonly (readonly [Element, number])[];
+  readonly at: {
+    readonly node: ModelNode;
+    readonly i: number;
+    readonly fragment: number;
+    readonly top: number;
+  } | null;
+}
 /**
  * Drawn objects: a picture, a text box, a shape (34.3; not a shape's text, which is in it), a
  * chart or SmartArt graphic (Phase 40).
@@ -921,6 +931,11 @@ export class EditorView {
   private relayoutPending = false;
   /** Another look of the document shown for a moment (`preview`); null: its own. */
   private previewed: WordContext | null = null;
+  /**
+   * While a look is previewed: where the reader was before it, and the scroll offsets it left them
+   * at (others since: they scrolled).
+   */
+  private reading: { place: ReadingPlace; tops: readonly number[] } | null = null;
   /** A composition runs in this view. */
   composing = false;
   /** Set by Ctrl/Cmd+Shift+V for the paste event it triggers. */
@@ -1540,7 +1555,11 @@ export class EditorView {
     const decorated = this.decorate(state);
     // What was shown of another look was of the document as it was.
     const previewed = !!this.previewed && (envelope !== before || state.doc !== previous.doc);
-    if (previewed) this.previewed = null;
+    if (previewed) {
+      this.previewed = null;
+      this.previewing(false);
+      this.mount?.view.previewOf(null);
+    }
     const redrawn = docChanged || decorated || resolvedChanged || previewed;
     // A text box's text changed (33.2): the block holding it is drawn again (its key says so).
     const boxesChanged =
@@ -1614,9 +1633,11 @@ export class EditorView {
     }
     // Layout ▸ Hyphenation (38.4): `hyphens` is inherited, in each paragraph's `lang`.
     hyphenate(this.host, autoHyphenation(this.state));
+    this.holdPlace();
     try {
       this.renderPages();
       if (this.drawn.length) this.dropDrawn(false);
+      this.keepPlace();
       // Formatting marks follow every render: a change, a relayout, fonts loaded, a resize.
       this.onMarksMove();
     } catch (error) {
@@ -1627,6 +1648,60 @@ export class EditorView {
       this.word = null;
       throw error;
     }
+  }
+
+  /** Where the reader is: the scroll offsets, and a block in sight. */
+  private readingPlace(): ReadingPlace {
+    const scrolled = scrollersOf(this.host).map((el) => [el, el.scrollTop] as const);
+    const last = scrolled.length - 1;
+    // The pages' area starts below every one that scrolls inside the window.
+    const low = Math.max(
+      0,
+      ...scrolled.slice(0, last).map(([el]) => el.getBoundingClientRect().top + el.clientTop),
+    );
+    let at: ReadingPlace["at"] = null;
+    for (const [i, { node, fragments }] of this.blocks.entries()) {
+      for (const [fragment, element] of fragments.entries()) {
+        const { top } = element.getBoundingClientRect();
+        if (!at || top <= low || at.top < low) at = { node, i, fragment, top };
+        if (top >= low) return { scrolled, at };
+      }
+    }
+    return { scrolled, at };
+  }
+
+  /** Before the pages are drawn: a reader who scrolled during a preview is where they went. */
+  private holdPlace(): void {
+    const { reading } = this;
+    if (reading?.place.scrolled.some(([el], i) => el.scrollTop !== reading.tops[i]))
+      reading.place = this.readingPlace();
+  }
+
+  /**
+   * After: a preview may have made the document shorter than where the reader was. Once it is over
+   * they are back there: as they were in the document as it was, by the block they read in
+   * another.
+   */
+  private keepPlace(): void {
+    const { reading } = this;
+    if (!reading) return;
+    const { scrolled, at } = reading.place;
+    if (this.previewed) {
+      reading.tops = scrolled.map(([el]) => el.scrollTop);
+      return;
+    }
+    this.reading = null;
+    for (const [el, top] of scrolled) el.scrollTop = top;
+    const block = at && (this.blocks.find(({ node }) => node === at.node) ?? this.blocks[at.i]);
+    const element = block?.fragments[Math.min(at?.fragment ?? 0, block.fragments.length - 1)];
+    let away = at && element ? element.getBoundingClientRect().top - at.top : 0;
+    if (Math.abs(away) >= 1)
+      for (const [el] of scrolled) {
+        const before = el.scrollTop;
+        el.scrollTop += away;
+        away -= el.scrollTop - before;
+      }
+    this.host.style.removeProperty("overflow-anchor");
   }
 
   /** What is drawn of the document's envelope: its own, or the look previewed. */
@@ -1642,6 +1717,12 @@ export class EditorView {
         next = wordContext(this.state.apply(tr));
       });
     if (this.destroyed || this.composing || (!next && !this.previewed)) return false;
+    if (next && !this.reading) {
+      const place = this.readingPlace();
+      this.reading = { place, tops: place.scrolled.map(([, top]) => top) };
+      // The browser's own way of keeping a reader's place would pass for their scrolling.
+      this.host.style.setProperty("overflow-anchor", "none");
+    }
     this.previewed = next;
     this.previewing(!!next);
     this.render();
@@ -2583,7 +2664,8 @@ export class EditorView {
         bottom: Math.abs(bottom - margins.bottom * PX_PER_MM) < 0.01 ? "" : `${bottom}px`,
       };
     });
-    if (!mount) return;
+    // A look shown for a moment may have no such page: the story stays open for when it is over.
+    if (!mount || this.previewed) return;
     // Not shown anywhere any more (a variant turned on or off): the page's own story opens.
     if (home < 0) queueMicrotask(this.reopenStory);
     else if (home !== mount.page) {
@@ -2640,7 +2722,10 @@ export class EditorView {
     return true;
   }
 
-  /** The story being edited, moved with its region: the focus goes back to it. */
+  /**
+   * The story being edited, moved with its region: the focus goes back to it, unless something
+   * outside the pages (a menu) has it.
+   */
   private afterPlace(): void {
     this.keepTextBox();
     this.drawControls();
@@ -2648,7 +2733,9 @@ export class EditorView {
     this.drawHint();
     if (!this.mount?.moved) return;
     this.mount.moved = false;
-    this.mount.view.focus();
+    const active = this.activeElement();
+    if (!active || active === active.ownerDocument.body || this.host.contains(active))
+      this.mount.view.focus();
   }
 
   // ---------- stories on their pages (ADR-0007) ----------
@@ -3594,6 +3681,8 @@ export class EditorView {
     const main = this.story ? this.editor.storyView : null;
     if (main && main !== this.stories) return main.updateFields(options, editor);
     if (this.composing) this.onCompositionEnd();
+    // The pages of a look being previewed are not the document's.
+    this.preview(null);
     const report = updateFields(editor, { ...options, layout: this.fieldLayout() });
     const { only } = options;
     const range = !!only && typeof only !== "function";
@@ -5214,12 +5303,17 @@ export class EditorView {
   }
 
   private hasFocus(): boolean {
-    // A shadow root's own: the document's is the shadow host.
-    const root = this.host.getRootNode() as Partial<Pick<Document, "activeElement">>;
-    const active = root.activeElement ?? this.host.ownerDocument.activeElement;
+    const active = this.activeElement();
     return (
       (active === this.host || this.host.contains(active)) && !this.mount?.wrapper.contains(active)
     );
+  }
+
+  /** What has the focus. */
+  private activeElement(): Element | null {
+    // A shadow root's own: the document's is the shadow host.
+    const root = this.host.getRootNode() as Partial<Pick<Document, "activeElement">>;
+    return root.activeElement ?? this.host.ownerDocument.activeElement;
   }
 
   /** Writes the model selection to the DOM unless the DOM already shows it (keeps native affinity). */
@@ -9561,6 +9655,16 @@ function clusterBoundary(doc: ModelNode, pos: number, forward: boolean): number 
   const cluster = graphemes.segment(text).containing(parentOffset);
   if (!cluster || cluster.index === parentOffset) return pos;
   return pos - parentOffset + cluster.index + (forward ? cluster.segment.length : 0);
+}
+
+/** What scrolls `host` up and down, from the inside out; the window's last. */
+function scrollersOf(host: HTMLElement): Element[] {
+  const { body, defaultView, documentElement, scrollingElement } = host.ownerDocument;
+  const found: Element[] = [];
+  for (let el: HTMLElement | null = host; el && el !== body; el = el.parentElement)
+    if (/auto|scroll|overlay/.test(defaultView?.getComputedStyle(el).overflowY ?? ""))
+      found.push(el);
+  return [...found, scrollingElement ?? documentElement];
 }
 
 /**

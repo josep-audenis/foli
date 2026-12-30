@@ -18,14 +18,19 @@ test.afterEach(() => expect(thrown).toEqual([]));
 
 const CORPUS = new URL("../../../corpus/word/", import.meta.url);
 
-/** The charts' document, with a colored text, a table in a style and a shape before them. */
-async function open(page: Page): Promise<void> {
+async function load(page: Page, file: string): Promise<void> {
   await page.setViewportSize({ width: 1500, height: 1000 });
   await page.goto("/edit.html");
   await page.waitForFunction(() => "foliEdit" in window);
-  const base64 = readFileSync(new URL("14-charts-smartart.docx", CORPUS)).toString("base64");
-  await page.evaluate(async (data) => {
-    await window.foliEdit.loadDocx(data);
+  const base64 = readFileSync(new URL(file, CORPUS)).toString("base64");
+  await page.evaluate((data) => window.foliEdit.loadDocx(data), base64);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The charts' document, with a colored text, a table in a style and a shape before them. */
+async function open(page: Page): Promise<void> {
+  await load(page, "14-charts-smartart.docx");
+  await page.evaluate(() => {
     const { editor, commands } = window.foliEdit;
     editor.select(1, 8);
     editor.run(commands.setTextColor("#4472C4", { color: "accent1" }));
@@ -34,7 +39,7 @@ async function open(page: Page): Promise<void> {
     editor.select(1);
     editor.run(commands.insertTable(2, 2));
     editor.run(commands.setTableStyle("Grid Table 4 Accent 1"));
-  }, base64);
+  });
   await page.waitForFunction(
     () => document.querySelectorAll("section.foli-page [data-foli-graphic]").length >= 4,
   );
@@ -183,6 +188,102 @@ test("the pointer shows an entry, and leaving the menu ends it", async ({ page }
   const from = await at();
   await page.keyboard.type("ab");
   expect(await at()).toBe(from + 2);
+});
+
+/** A long document, the toolbar in sight wherever it is scrolled to. */
+async function openLong(page: Page): Promise<void> {
+  await load(page, "08-newsletter.docx");
+  await page.getByRole("tab", { name: "Design", exact: true }).click();
+  await page.addStyleTag({
+    content: ".foli-toolbar { position: fixed !important; top: 0; left: 0; right: 0; z-index: 99 }",
+  });
+}
+const pages = (page: Page) => page.locator("section.foli-page").count();
+
+test("a preview with fewer pages leaves an open footer, the focus and the menu", async ({
+  page,
+}) => {
+  await openLong(page);
+  const count = await pages(page);
+  await page.evaluate((last) => window.foliEdit.editor.storyView?.edit("footer", last), count - 1);
+  const footerOn = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("section.foli-page")].findIndex((p) =>
+        p.querySelector(".foli-story-mount"),
+      ),
+    );
+  expect(await footerOn()).toBe(count - 1);
+  await button(page, "Style Set").click();
+  await expect(page.getByRole("menu").getByRole("menuitemcheckbox").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitemcheckbox", { name: /^Dense/ })).toBeFocused();
+  await expect.poll(() => pages(page)).toBeLessThan(count);
+  // The next frames would close the menu, had the footer taken the focus.
+  await page.waitForTimeout(200);
+  await expect(page.getByRole("menuitemcheckbox", { name: /^Dense/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => pages(page)).toBe(count);
+  expect(await footerOn()).toBe(count - 1);
+  expect(await page.evaluate(() => window.foliEdit.editor.storyView?.open?.side)).toBe("footer");
+});
+
+test("the reader stays at their place through a preview, and as far as a choice allows", async ({
+  page,
+}) => {
+  await openLong(page);
+  const top = () => page.evaluate(() => Math.round(document.scrollingElement?.scrollTop ?? 0));
+  const count = await pages(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const from = await top();
+  await button(page, "Style Set").click();
+  await expect(page.getByRole("menu").getByRole("menuitemcheckbox").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitemcheckbox", { name: /^Dense/ })).toBeFocused();
+  await expect.poll(() => pages(page)).toBeLessThan(count);
+  expect(await top()).toBeLessThan(from);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => pages(page)).toBe(count);
+  expect(await top()).toBe(from);
+
+  // Chosen: the first block in sight stays about where it was.
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight * 0.55);
+    const { editor } = window.foliEdit;
+    editor.select(1);
+  });
+  const mark = await page.evaluate(() => {
+    const seen = [...document.querySelectorAll("section.foli-page p")].find(
+      (p) => p.getBoundingClientRect().top > 0 && (p.textContent ?? "").length > 20,
+    );
+    return { text: seen?.textContent ?? "", y: seen?.getBoundingClientRect().top ?? 0 };
+  });
+  await button(page, "Style Set").click();
+  await page.getByRole("menuitemcheckbox", { name: /^Dense/ }).hover();
+  await expect.poll(() => pages(page)).toBeLessThan(count);
+  await page.getByRole("menuitemcheckbox", { name: /^Dense/ }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  const y = await page.evaluate(
+    (text) =>
+      [...document.querySelectorAll("section.foli-page p")]
+        .find((p) => p.textContent?.startsWith(text.slice(0, 20)))
+        ?.getBoundingClientRect().top ?? Number.NaN,
+    mark.text,
+  );
+  expect(Math.abs(y - mark.y)).toBeLessThan(150);
+});
+
+test("the menus stay inside a narrow window", async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.getByRole("tab", { name: "Design", exact: true }).click();
+  for (const name of ["Themes", "Style Set", "Colors", "Fonts", "Paragraph Spacing"]) {
+    if (!(await button(page, name).isVisible())) continue;
+    await button(page, name).click();
+    const box = await page.getByRole("menu").boundingBox();
+    expect(box?.x, name).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(390);
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("colors and fonts of one's own, a style set, spacing and a default; axe", async ({ page }) => {

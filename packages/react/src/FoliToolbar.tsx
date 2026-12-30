@@ -1654,7 +1654,14 @@ const looks =
   };
 const outlineOf = (state: EditorState) =>
   selectedDrawing(state)?.node.attrs.outline as
-    | { color?: string; width?: number; dash?: string; head?: unknown; tail?: unknown }
+    | {
+        color?: string;
+        theme?: ColorLinkJSON | null;
+        width?: number;
+        dash?: string;
+        head?: unknown;
+        tail?: unknown;
+      }
     | null
     | undefined;
 const hex = (color: string | null) => (color ? color.slice(1).toUpperCase() : null);
@@ -1667,6 +1674,14 @@ const SHAPE_OUTLINES = (state: EditorState): readonly ToolbarColor[] => [
   { name: "No Outline", color: null },
   ...themeColors(state),
 ];
+
+/** What a drawing's `color` is among the swatches: the one with its link, which rounds otherwise. */
+const swatchOf = (state: EditorState, color: string, link: ColorLinkJSON | null | undefined) =>
+  (link &&
+    themeColors(state).find((c) => c.theme && sameLink(drawingLink(c.theme), link))?.color) ??
+  `#${color.toLowerCase()}`;
+const sameLink = (a: ColorLinkJSON, b: ColorLinkJSON) =>
+  a.color === b.color && JSON.stringify(a.mods ?? []) === JSON.stringify(b.mods ?? []);
 
 /** Shape Outline ▸ Weight: Word's widths, in points. */
 const WEIGHT_ACTIONS: readonly Action[] = (
@@ -3712,7 +3727,9 @@ const RIBBON_ITEMS: readonly Item[] = [
       value: (state) => {
         const attrs = selectedDrawing(state)?.node.attrs;
         const fill = attrs && themedDrawing(attrs, themeOf(state)).fill;
-        return typeof fill === "string" ? `#${fill.toLowerCase()}` : null;
+        return typeof fill === "string"
+          ? swatchOf(state, fill, attrs?.fillTheme as ColorLinkJSON | null)
+          : null;
       },
       pick: (color, theme) =>
         looks({ fill: hex(color), ...(theme ? { fillTheme: drawingLink(theme) } : {}) }),
@@ -3738,7 +3755,7 @@ const RIBBON_ITEMS: readonly Item[] = [
       value: (state) => {
         const line = outlineOf(state);
         const color = line && themedDrawing(line, themeOf(state)).color;
-        return color ? `#${color.toLowerCase()}` : null;
+        return color ? swatchOf(state, color, line.theme) : null;
       },
       pick: (color, theme) =>
         looks({
@@ -8907,6 +8924,15 @@ function ActionMenu({
       preview(action?.previews && enabled[i] ? action.command : null);
   };
   const items = useRef<(HTMLButtonElement | null)[]>([]);
+  // Under its button, but not past the window's edge.
+  const menu = useRef<HTMLDivElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    const element = menu.current;
+    if (!element) return;
+    const { left, right } = element.getBoundingClientRect();
+    const past = right + 8 - element.ownerDocument.documentElement.clientWidth;
+    if (past > 0) element.style.translate = `${-Math.min(past, Math.max(0, left - 8))}px 0`;
+  }, []);
   // The grid square under the pointer or focus (the table picker lights the squares up to it).
   const [hot, setHot] = useState<{ rows: number; columns: number } | null>(null);
   // Dry runs, once per opening (not after every transaction); the table picker's squares
@@ -8968,6 +8994,7 @@ function ActionMenu({
     <div
       role="menu"
       aria-label={label}
+      ref={menu}
       className={`foli-menu foli-menu-of-${kind}`}
       onKeyDown={onKeyDown}
       onBlur={(event) => {

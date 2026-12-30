@@ -4,6 +4,7 @@ import {
   createDocument,
   createEditor,
   DOCUMENT_SPACINGS,
+  type DocumentLook,
   documentLook,
   documentSpacingAt,
   documentTheme,
@@ -154,6 +155,8 @@ describe("setTheme", () => {
     for (const change of [
       { colors: { accent1: "red" } },
       { colors: { accent1: "auto" } },
+      { colors: { accent1: 123456 } },
+      { colors: { accent1: ["1F6E9C"] } },
       { colors: { accent9: "FF0000" } },
       { colors: { __proto__: "FF0000", constructor: "FF0000" } },
       { fonts: { minor: { latin: "" } } },
@@ -279,5 +282,22 @@ describe("a look kept for new documents", () => {
     expect(shown(second, 0)).toEqual(shown(editor, 0));
     expect(made.content).toEqual(createDocument(content).content);
     expect(made.numbering).toEqual(createDocument(content).numbering);
+  });
+
+  it("leaves the new document its language, when it says none", () => {
+    const editor = open();
+    editor.run(applyStyleSet("tidy"));
+    const look = documentLook(editor.state) as DocumentLook;
+    const spanish = { type: "language", attrs: { value: "es-ES" } };
+    const blank = createDocument(content);
+    const run = [...(blank.defaults.run ?? []).filter((m) => m.type !== "language"), spanish];
+    const languages = (given: DocumentLook) =>
+      withDocumentLook({ ...blank, defaults: { run } }, given).defaults.run?.filter(
+        (m) => m.type === "language",
+      );
+    const without = look.defaults.run?.filter((m) => m.type !== "language") ?? [];
+    expect(languages({ ...look, defaults: { ...look.defaults, run: without } })).toEqual([spanish]);
+    const french = { type: "language", attrs: { value: "fr-FR" } };
+    expect(languages({ ...look, defaults: { run: [...without, french] } })).toEqual([french]);
   });
 });

@@ -23,7 +23,14 @@ import {
   setListLook,
   setMultilevelList,
 } from "@folijs/core";
-import { draftLook, formatNumber, sameLevels, styleDraft, UNWRITABLE } from "@folijs/core/internal";
+import {
+  draftLook,
+  formatNumber,
+  sameLevels,
+  styleDraft,
+  UNWRITABLE,
+  wordContext,
+} from "@folijs/core/internal";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { numberCss, numberText, symbolFont } from "./ListMenu.js";
 import { type ToolbarMessage, useT } from "./messages.js";
@@ -413,7 +420,7 @@ export function BulletDialog({ editor, lists, onClose }: DialogProps & { lists: 
             {t("Font…")}
           </button>
         </div>
-        <Preview levels={[level]} level={level.level} />
+        <Preview editor={editor} levels={[level]} level={level.level} />
       </ListDialog>
       {font.open && (
         <NumberFont
@@ -430,8 +437,18 @@ export function BulletDialog({ editor, lists, onClose }: DialogProps & { lists: 
   );
 }
 
+const themeOf = (editor: Editor) => wordContext(editor.state)?.envelope.theme;
+
 /** Three items as level `level` numbers them. */
-function Preview({ levels, level }: { levels: readonly NumberingLevelJSON[]; level: number }) {
+function Preview({
+  editor,
+  levels,
+  level,
+}: {
+  editor: Editor;
+  levels: readonly NumberingLevelJSON[];
+  level: number;
+}) {
   const t = useT();
   const own = levelOf(levels, level);
   const from = own?.start ?? 0;
@@ -439,7 +456,7 @@ function Preview({ levels, level }: { levels: readonly NumberingLevelJSON[]; lev
     <div role="img" aria-label={t("Preview")} className="foli-style-preview foli-list-preview">
       {[from, from + 1, from + 2].map((n) => (
         <span key={n} className="foli-list-line">
-          <span style={numberCss(own?.run)}>{numberText(levels, level, n)}</span>
+          <span style={numberCss(own?.run, themeOf(editor))}>{numberText(levels, level, n)}</span>
           <span className="foli-list-rule" />
         </span>
       ))}
@@ -515,7 +532,7 @@ export function NumberFormatDialog({ editor, lists, onClose }: DialogProps & { l
         <p id={`${id}-hint`} className="foli-dialog-note">
           {t("The number goes where [{level}] stands.", { level: level.level + 1 })}
         </p>
-        <Preview levels={[...others, next]} level={level.level} />
+        <Preview editor={editor} levels={[...others, next]} level={level.level} />
       </ListDialog>
       {font.open && (
         <NumberFont
@@ -876,7 +893,7 @@ export function MultilevelListDialog({
                   checked={l.level === index}
                   onChange={() => setIndex(l.level)}
                 />
-                <span style={numberCss(l.run)}>{numberText(levels, l.level)}</span>
+                <span style={numberCss(l.run, themeOf(editor))}>{numberText(levels, l.level)}</span>
                 {style ? (
                   <span className="foli-list-style">{styleName(t, style.name)}</span>
                 ) : (

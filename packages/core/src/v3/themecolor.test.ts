@@ -242,6 +242,10 @@ describe("the color drawn", () => {
     expect(themedColor("123456", { color: "none" }, theme)).toBe("123456");
     expect(themedColor("123456", { color: "constructor" }, theme)).toBe("123456");
     expect(linkedColor("123456", { color: "accent9" }, theme)).toBe("123456");
+    // A file may have anything there.
+    const odd = { ...theme, colors: { ...theme.colors, accent1: "auto" } };
+    expect(themedColor("123456", { color: "accent1", tint: "99" }, odd)).toBe("123456");
+    expect(themedColor("123456", { color: "accent1" }, odd)).toBe("123456");
     expect(linkedColor(null, null, theme)).toBeNull();
   });
 

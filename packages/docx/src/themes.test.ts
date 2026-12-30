@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  applyStyleSet,
   createDocument,
   createEditor,
   type FoliDocument,
@@ -7,10 +8,12 @@ import {
   insertTable,
   type NodeJSON,
   parseDocument,
+  STYLE_SETS,
   setShapeLook,
   setTableStyle,
   setTheme,
   setUnderline,
+  styleSetAt,
   THEMES,
   undo,
 } from "@folijs/core";
@@ -445,6 +448,27 @@ describe("a document saved before schema 20 (ADR-0031, decisions 5 and 12)", () 
     // The third and the sixth say the same to both readers: written as the plain ones they are.
     for (const [i, look] of was.entries())
       if (name === "themeless" || (i !== 2 && i !== 5)) expect(now[i]).toBe(look);
+  });
+});
+
+describe("a style set in a file", () => {
+  it("is still the one the document is in once saved and opened", async () => {
+    const bytes = readFileSync(
+      new URL("../../../corpus/word/04-board-report.docx", import.meta.url),
+    );
+    const { document, package: pkg } = await importDocx(new Uint8Array(bytes));
+    for (const from of [
+      createDocument({ type: "doc", content: [{ type: "paragraph" }] }),
+      document,
+    ])
+      for (const { id } of STYLE_SETS) {
+        const editor = createEditor({ document: from });
+        editor.run(applyStyleSet(id));
+        const out = await exportDocx(editor.getDocument(), from === document ? pkg : undefined);
+        const back = createEditor({ document: (await importDocx(out)).document });
+        expect(styleSetAt(back.state)).toBe(id);
+        expect(back.run(applyStyleSet(id))).toBe(false);
+      }
   });
 });
 

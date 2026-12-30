@@ -245,10 +245,14 @@ function near(a: string, b: string): boolean {
 const drawn = (stored: string | undefined, computed: string): string =>
   stored && /^[0-9a-f]{6}$/i.test(stored) && near(stored, computed) ? stored : computed;
 
-/** The theme's color under `name`; undefined without a theme, or for a name it does not have. */
+/**
+ * The theme's color under `name`; undefined without a theme, for a name it does not have, or where
+ * a file has something else than a color.
+ */
 export function themeColor(theme: ThemeJSON | undefined, name: string): string | undefined {
   const slot = theme && themeSlot(name);
-  return slot && Object.hasOwn(theme.colors, slot) ? theme.colors[slot] : undefined;
+  const color = slot && Object.hasOwn(theme.colors, slot) ? theme.colors[slot] : undefined;
+  return color && /^[0-9a-f]{6}$/i.test(color) ? color : undefined;
 }
 
 /**

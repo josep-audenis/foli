@@ -16,6 +16,8 @@ import {
   selectNumbers,
   setListLook,
   setMultilevelList,
+  setTheme,
+  THEMES,
   toggleList,
 } from "@folijs/core";
 import { wordContext } from "@folijs/core/internal";
@@ -109,6 +111,21 @@ describe("the list menus (51.1, 51.4)", () => {
     open("Numbered list");
     pick("None");
     expect(numbers(editor)).toEqual(["", "", "", ""]);
+  });
+
+  it("draws a number in the theme's color", () => {
+    const editor = editorOf("a");
+    run(editor, setTheme(THEMES[2] as (typeof THEMES)[number]));
+    select(editor, 0);
+    const color = { type: "color", attrs: { value: "000000", themeColor: "accent1" } };
+    run(editor, setListLook({ ...plain, run: [color] }));
+    ribbon(editor);
+    open("Numbered list");
+    const heading = screen.getByRole("menu").querySelectorAll<HTMLElement>("[style*=color]");
+    // The document's own format and the level's tile: Clay's first accent.
+    expect(new Set([...heading].map((one) => one.style.color))).toEqual(
+      new Set(["rgb(168, 80, 46)"]),
+    );
   });
 
   it("moves over the tiles as they stand, also from right to left", () => {

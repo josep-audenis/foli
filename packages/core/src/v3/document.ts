@@ -1129,6 +1129,7 @@ function hasV20(json: unknown): boolean {
     if (attrs && value.type === "shading" && attrs.themeFill != null) return true;
     if (attrs && DRAWINGS.has(value.type as string)) {
       if (hasLinks(attrs)) return true;
+      stack.push(value.marks);
       continue;
     }
     for (const key in value) if (typeof value[key] === "object") stack.push(value[key]);

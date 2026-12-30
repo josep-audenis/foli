@@ -433,7 +433,7 @@ export function ThemeFontsDialog({
       name="theme-fonts"
       onSubmit={() => {
         const wrong = (["major", "minor"] as const).find(
-          (which) => !isThemeChange({ fonts: { [which]: { latin: names[which] } } }),
+          (which) => !isThemeChange({ fonts: { [which]: change(names).fonts[which] } }),
         );
         if (wrong) {
           setError(wrong);

@@ -273,3 +273,38 @@ describe("what is made with the theme's colors follows the theme (55.1)", () => 
     }
   });
 });
+
+it("a linked underline on a drawing makes a document of schema 20 too", () => {
+  const shape = {
+    type: "shape",
+    attrs: { geometry: "rect", width: 914400, height: 914400, fill: "112233", outline: null },
+  };
+  const marked = (themeColor?: string) =>
+    createEditor({
+      document: createDocument({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                ...shape,
+                marks: [
+                  {
+                    type: "underline",
+                    attrs: {
+                      style: "single",
+                      color: "2F6F8F",
+                      ...(themeColor ? { themeColor } : {}),
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    }).getDocument().schemaVersion;
+  expect(marked()).toBeLessThan(20);
+  expect(marked("accent1")).toBe(20);
+});

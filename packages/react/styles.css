@@ -291,6 +291,7 @@
 .foli-menu-of-themeColors,
 .foli-menu-of-themeFonts,
 .foli-menu-of-documentSpacing {
+  box-sizing: border-box;
   max-width: calc(100vw - 16px);
   max-height: min(560px, 70vh);
   overflow-y: auto;

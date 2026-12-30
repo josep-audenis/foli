@@ -246,6 +246,28 @@ describe("Customize Fonts", () => {
   });
 });
 
+describe("Customize Fonts in a file with a theme without a text font", () => {
+  it("changes the headings' alone", () => {
+    const { name: _n, id: _i, ...theme } = harbor;
+    const document = parseDocument({
+      ...documentOf(),
+      theme: { ...theme, fonts: { major: { latin: "Georgia" }, minor: { latin: "" } } },
+    });
+    const editor = createEditor({ document });
+    render(<FoliToolbar editor={editor} tabs={wordRibbonTabs} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Design" }));
+    press("Fonts");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Customize Fonts…" }));
+    fireEvent.change(screen.getByLabelText("Heading font"), { target: { value: "Arial" } });
+    submit("Theme Fonts");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(documentTheme(editor.state)?.fonts).toEqual({
+      major: { latin: "Arial" },
+      minor: { latin: "" },
+    });
+  });
+});
+
 describe("Style Set, Paragraph Spacing and Set as Default", () => {
   it("a style set is one step, and the one in use is checked", () => {
     const { editor } = open();
@@ -351,5 +373,30 @@ describe("Theme colors picked from a menu", () => {
     const made = JSON.stringify(editor.getDocument().content);
     expect(made).toContain('"fillTheme":{"color":"accent3"}');
     expect(made).toContain('"theme":{"color":"accent4","mods":[{"type":"lumMod","value":75000}]}');
+  });
+
+  it("a shape's is the checked one, also where its color is rounded otherwise", () => {
+    const { editor } = open({}, "Home");
+    act(() => {
+      editor.select(editor.state.doc.content.size - 1);
+      editor.run(insertShape("rect"));
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Shape Format" }));
+    for (const [id, name] of [
+      ["orchard", "Text 2, Lighter 10%"],
+      ["plum", "Text 2, Lighter 50%"],
+      ["fjord", "Text 2, Lighter 50%"],
+    ] as const) {
+      act(() => {
+        editor.run(setTheme(THEMES.find((one) => one.id === id) as (typeof THEMES)[number]));
+      });
+      for (const button of [/^Shape Fill/i, /^Shape Outline/i]) {
+        pick(button, name);
+        fireEvent.click(screen.getByRole("button", { name: button }));
+        const checked = screen.getAllByRole("menuitemradio", { checked: true });
+        expect(checked.map((one) => one.getAttribute("aria-label"))).toEqual([name]);
+        fireEvent.keyDown(checked[0] as HTMLElement, { key: "Escape" });
+      }
+    }
   });
 });

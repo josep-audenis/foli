@@ -181,9 +181,10 @@ function looksOf(spec: Spec, theme: ThemeJSON | undefined): Map<string, Look> {
     type: "fontSize",
     attrs: { value: points * 2, complexScript: points * 2 },
   });
+  // As it is read back from a file: on is the mark itself.
   const toggle = (type: string, value: boolean): MarkJSON => ({
     type,
-    attrs: { value, complexScript: value },
+    attrs: { ...(value ? {} : { value }), complexScript: value },
   });
   const line = (link: ThemeColorJSON, eighths: number): BorderJSON => ({
     style: "single",
@@ -335,8 +336,21 @@ export function applyStyleSet(id: StyleSetId): Command {
   return command;
 }
 
-const sameLook = (a: WordEnvelope, b: WordEnvelope): boolean =>
-  deepEqual(a.theme, b.theme) && deepEqual(a.defaults, b.defaults) && deepEqual(a.styles, b.styles);
+/** The order of marks says nothing: a file gives them in its own. */
+const sameLook = (a: WordEnvelope, b: WordEnvelope): boolean => {
+  const sorted = <T extends { run?: MarkJSON[] }>(one: T): T =>
+    one.run
+      ? {
+          ...one,
+          run: [...one.run].sort((x, y) => (x.type < y.type ? -1 : x.type > y.type ? 1 : 0)),
+        }
+      : one;
+  return (
+    deepEqual(a.theme, b.theme) &&
+    deepEqual(sorted(a.defaults), sorted(b.defaults)) &&
+    deepEqual(a.styles.map(sorted), b.styles.map(sorted))
+  );
+};
 
 const setsAt = new WeakMap<WordEnvelope["styles"], [WordEnvelope, StyleSetId | null]>();
 /** The style set the document is in, as it stands; null for none, or one changed since. */
@@ -511,6 +525,12 @@ export function withDocumentLook(document: FoliDocument, look: DocumentLook): Fo
     }
   }
   const { theme: _was, ...rest } = document;
-  const made = { ...rest, ...(theme ? { theme } : {}), defaults, styles: next };
+  // The language is the document's, not its look's: kept when the look says none.
+  const language = document.defaults.run?.find((mark) => mark.type === "language");
+  const kept =
+    language && !defaults.run?.some((mark) => mark.type === "language")
+      ? { ...defaults, run: [...(defaults.run ?? []), language] }
+      : defaults;
+  const made = { ...rest, ...(theme ? { theme } : {}), defaults: kept, styles: next };
   return { ...made, schemaVersion: schemaVersionOf(made) };
 }

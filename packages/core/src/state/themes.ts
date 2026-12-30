@@ -147,7 +147,7 @@ export function isThemeChange(change: ThemeChange): boolean {
     colors.every(
       ([slot, color]) =>
         (THEME_SLOTS as readonly string[]).includes(slot) &&
-        (color === undefined || /^[0-9A-Fa-f]{6}$/.test(color)),
+        (color === undefined || (typeof color === "string" && /^[0-9A-Fa-f]{6}$/.test(color))),
     ) &&
     fonts.every(
       ([which, font]) =>
