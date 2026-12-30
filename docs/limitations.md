@@ -1491,9 +1491,9 @@ order of the pane and the words of its menu are Foli's reading.
   their files still have the links, so Word does draw them in the new theme. Once such a document gets its
   first link of schema 20 (a shape inserted, say), what its drawings, underlines and shadings show is
   written as plain colors, the same ones.
-- A plain color picked in place of a theme's, the very same color, is written plain. The one exception: in
-  a document where that was the last link of schema 20, saved and opened again before the export, the file
-  keeps its link there.
+- A plain color picked in place of a theme's, the very same color, is written plain. The one exception:
+  where that was the document's last link of schema 20, it says an earlier version again, and the file keeps
+  its link there.
 - A theme part that cannot be read is replaced whole when the theme changes; until then it stays as it is.
 - When someone else changed the theme, or its colors or fonts alone, after your own whole theme, undoing
   yours changes nothing: theirs holds, and the theme of before does not come back.
