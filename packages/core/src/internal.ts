@@ -69,6 +69,9 @@ export { styleLook } from "./state/styles.js";
 export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
 export { galleryStyle } from "./state/tablestyles.js";
+// The theme a document without one looks like, which `.docx` export writes for it, and which of
+// Foli's own a theme is (Phase 55).
+export { namedTheme, ownTheme } from "./state/themes.js";
 export { untracked, withTrackState } from "./state/track.js";
 // …and their linear form's brackets, which the view's writer of it reads.
 export { CLOSE, OPEN } from "./state/unicodemath.js";

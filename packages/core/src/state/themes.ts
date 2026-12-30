@@ -103,6 +103,27 @@ export const THEMES: readonly NamedTheme[] = [
   ),
 ];
 
+/**
+ * The one of `THEMES` whose colors, fonts or both `theme` has; undefined for a theme of a file's or
+ * of the reader's own.
+ */
+export function namedTheme(
+  theme: ThemeJSON,
+  what: readonly ("colors" | "fonts")[] = ["colors", "fonts"],
+): NamedTheme | undefined {
+  const font = (a: ThemeFont, b: ThemeFont) =>
+    a.latin === b.latin &&
+    (a.eastAsia || "") === (b.eastAsia || "") &&
+    (a.cs || "") === (b.cs || "");
+  const like = {
+    colors: (t: NamedTheme) =>
+      THEME_SLOTS.every((slot) => t.colors[slot] === theme.colors[slot]?.toUpperCase()),
+    fonts: (t: NamedTheme) =>
+      font(t.fonts.major, theme.fonts.major) && font(t.fonts.minor, theme.fonts.minor),
+  };
+  return THEMES.find((t) => what.every((key) => like[key](t)));
+}
+
 /** What to change of a theme; what is left out stays as it is. */
 export interface ThemeChange {
   /** Colors by slot, RRGGBB. */
@@ -150,8 +171,14 @@ export const themeFontMark = (which: "major" | "minor"): MarkJSON => ({
   },
 });
 
-/** What a document without a theme shows: the standard colors, and its own font for both. */
-function ownTheme({ defaults }: WordEnvelope): ThemeJSON {
+/**
+ * What a document without a theme shows: the standard colors, links in the color their style has,
+ * and its own font for both fonts.
+ */
+export function ownTheme({
+  defaults,
+  styles,
+}: Pick<WordEnvelope, "defaults" | "styles">): ThemeJSON {
   const { ascii, eastAsia, cs } = (fontOf(defaults.run)?.attrs ?? {}) as Record<string, string>;
   const font: ThemeFont = {
     // Word's, for a file that names none.
@@ -159,7 +186,16 @@ function ownTheme({ defaults }: WordEnvelope): ThemeJSON {
     ...(eastAsia ? { eastAsia } : {}),
     ...(cs && cs !== ascii ? { cs } : {}),
   };
-  return { fonts: { major: font, minor: { ...font } }, colors: { ...STANDARD_COLORS } };
+  const link = styles
+    .flatMap((style) => style.run ?? [])
+    .find((m) => m.type === "color" && m.attrs?.themeColor === "hyperlink")?.attrs?.value;
+  return {
+    fonts: { major: font, minor: { ...font } },
+    colors: {
+      ...STANDARD_COLORS,
+      ...(typeof link === "string" && /^[0-9A-Fa-f]{6}$/.test(link) ? { hlink: link } : {}),
+    },
+  };
 }
 
 /** The document's theme; for one without, the standard colors and the document's own font. */

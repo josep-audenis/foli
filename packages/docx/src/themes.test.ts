@@ -1,4 +1,16 @@
-import { type FoliDocument, type NodeJSON, parseDocument } from "@folijs/core";
+import {
+  createDocument,
+  createEditor,
+  type FoliDocument,
+  insertShape,
+  insertTable,
+  type NodeJSON,
+  parseDocument,
+  setTableStyle,
+  setTheme,
+  THEMES,
+  undo,
+} from "@folijs/core";
 import { describe, expect, it } from "vitest";
 import { exportDocx, importDocx, readPackage } from "./index.js";
 import { docx } from "./testing/package.js";
@@ -210,5 +222,140 @@ describe("colors that follow the theme (55.1, ADR-0031)", () => {
     expect(shapes((await importDocx(await file(word))).document)[0]?.fillTheme).toBeDefined();
     const other = word.replace('w:accent2="accent2"', 'w:accent2="accent5"');
     expect(shapes((await importDocx(await file(other))).document)[0]?.fillTheme).toBeUndefined();
+  });
+});
+
+describe("the theme there and back (55.2, ADR-0031)", () => {
+  const themeOf = async (bytes: Uint8Array) =>
+    (await readPackage(bytes)).text("/word/theme/theme1.xml");
+  const chosen = THEMES[0] as (typeof THEMES)[number];
+
+  it("writes only what changed of the theme part, and the colors beside links", async () => {
+    // A system color, a face with more to it, fonts by script and things Foli does not read.
+    const whole = THEME.replace(
+      '<a:srgbClr val="1A1A2E"/>',
+      '<a:sysClr val="windowText" lastClr="000000"/>',
+    )
+      .replace('<a:latin typeface="Verdana"/>', '<a:latin typeface="Verdana" panose="020B0604"/>')
+      .replace("</a:minorFont>", '<a:font script="Jpan" typeface="Meiryo"/></a:minorFont>')
+      .replace(
+        "</a:themeElements>",
+        '</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/><a:extLst><a:ext uri="{X}"/></a:extLst>',
+      );
+    const header = `<w:hdr xmlns:w="${W}"><w:p><w:r><w:rPr><w:color w:val="B8433A" w:themeColor="accent1"/></w:rPr><w:t>top</w:t></w:r></w:p></w:hdr>`;
+    const type = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+    const types =
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` +
+      `<Override PartName="/word/document.xml" ContentType="${type}.document.main+xml"/>` +
+      `<Override PartName="/word/header1.xml" ContentType="${type}.header+xml"/></Types>`;
+    const bytes = await docx("", {
+      rels:
+        `<Relationship Id="rId1" Type="${REL}/theme" Target="theme/theme1.xml"/>` +
+        `<Relationship Id="rId2" Type="${REL}/header" Target="header1.xml"/>`,
+      parts: {
+        "word/theme/theme1.xml": whole,
+        "word/header1.xml": header,
+        "[Content_Types].xml": types,
+      },
+      root: `<w:document ${NS}><w:body>${BODY}<w:sectPr><w:headerReference w:type="default" r:id="rId2"/></w:sectPr></w:body></w:document>`,
+    });
+    const { document, package: pkg } = await importDocx(bytes);
+    const editor = createEditor({ document });
+    editor.run(setTheme({ colors: { accent1: "123456" } }));
+    const colored = await exportDocx(editor.getDocument(), pkg);
+    expect(await themeOf(colored)).toBe(
+      whole
+        .replace('<a:srgbClr val="B8433A"/>', '<a:srgbClr val="123456"/>')
+        .replace('name="Own colors"', 'name="Custom"'),
+    );
+    const out = await readPackage(colored);
+    // The shapes, unchanged, keep their links: nothing of them is written as a plain color.
+    expect(out.text("/word/document.xml")).toBe(
+      (await body(bytes)).replace('w:color="B8433A"', 'w:color="123456"'),
+    );
+    expect(out.text("/word/header1.xml")).toBe(header.replace("B8433A", "123456"));
+
+    // One saved before schema 20 knows no links: what it left as it was keeps the file's.
+    const old = parseDocument({
+      ...document,
+      content: unlinked(document.content),
+      theme: { ...document.theme, colors: { ...document.theme?.colors, accent1: "123456" } },
+      schemaVersion: 19,
+    } as FoliDocument);
+    expect((await body(await exportDocx(old, pkg))).match(/schemeClr/g)).toHaveLength(
+      (await body(bytes)).match(/schemeClr/g)?.length ?? 0,
+    );
+
+    editor.run(setTheme({ fonts: chosen.fonts, colors: chosen.colors }));
+    const all = await themeOf(await exportDocx(editor.getDocument(), pkg));
+    expect(all).toContain(`name="${chosen.name}"><a:themeElements>`);
+    expect(all).toContain('<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>');
+    expect(all).toContain('<a:latin typeface="Calibri"/>');
+    expect(all).toContain('<a:font script="Jpan" typeface="Meiryo"/>');
+    expect(all).toContain(whole.slice(whole.indexOf("<a:fmtScheme")));
+    const back = (await importDocx(await exportDocx(editor.getDocument(), pkg))).document;
+    expect(back.theme?.colors).toEqual(chosen.colors);
+    expect(shapes(back)[1]?.fill).toBe(chosen.colors.accent1);
+
+    editor.run(undo);
+    editor.run(undo);
+    const again = await readPackage(await exportDocx(editor.getDocument(), pkg));
+    expect(again.text("/word/theme/theme1.xml")).toBe(whole);
+    expect(again.text("/word/document.xml")).toBe(await body(bytes));
+  });
+
+  it("makes a part for a file that has none, or one that cannot be read", async () => {
+    for (const parts of [undefined, "<a:theme xmlns:a='http://x'/>"]) {
+      const bytes = await docx("<w:p><w:r><w:t>text</w:t></w:r></w:p>", {
+        ...(parts
+          ? {
+              rels: `<Relationship Id="rId1" Type="${REL}/theme" Target="theme/theme1.xml"/>`,
+              parts: { "word/theme/theme1.xml": parts },
+            }
+          : {}),
+      });
+      const { document, package: pkg } = await importDocx(bytes);
+      expect(document.theme).toBeUndefined();
+      const editor = createEditor({ document });
+      editor.run(setTheme(chosen));
+      const out = await exportDocx(editor.getDocument(), pkg);
+      const { document: back, report } = await importDocx(out);
+      expect(back.theme).toMatchObject({ colors: chosen.colors });
+      expect(back.theme?.fonts.minor.latin).toBe("Calibri");
+      expect(JSON.stringify(report)).not.toContain("theme");
+    }
+  });
+
+  it("gives a new document a theme part only where something follows a theme", async () => {
+    const text = { type: "paragraph", content: [{ type: "text", text: 'says "theme":"x"' }] };
+    const editor = createEditor({
+      document: createDocument({ type: "doc", content: [text, { type: "paragraph" }] }),
+    });
+    const parts = async () => {
+      const pkg = await readPackage(await exportDocx(editor.getDocument()));
+      return pkg.part("/word/theme/theme1.xml") ? pkg.text("/word/theme/theme1.xml") : null;
+    };
+    expect(await parts()).toBeNull();
+    editor.select(1);
+    editor.run(insertShape("ellipse"));
+    // The standard colors, which the shape is drawn in.
+    expect(await parts()).toContain('<a:accent1><a:srgbClr val="156082"/></a:accent1>');
+    editor.select(editor.state.doc.content.size - 1);
+    editor.run(insertTable(2, 2));
+    editor.run(setTableStyle("Grid Table 4 Accent 1"));
+    editor.run(setTheme(chosen));
+    expect(await parts()).toContain(`<a:accent1><a:srgbClr val="${chosen.colors.accent1}"/>`);
+    const bytes = await exportDocx(editor.getDocument());
+    const styles = (await readPackage(bytes)).text("/word/styles.xml");
+    expect(styles).toMatch(
+      new RegExp(`w:fill="${chosen.colors.accent1}"[^>]*w:themeFill="accent1"`),
+    );
+    const { document } = await importDocx(bytes);
+    expect(document.theme?.colors).toEqual(chosen.colors);
+    expect(shapes(document)[0]).toMatchObject({
+      fill: chosen.colors.accent1,
+      fillTheme: { color: "accent1" },
+    });
   });
 });

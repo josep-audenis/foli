@@ -48,6 +48,7 @@ import {
 import { drawingXml, Media, pictureBytes } from "./pictures.js";
 import { same, sectionXml } from "./properties.js";
 import { textBoxXml } from "./textboxes.js";
+import { editedThemeXml, newThemeXml, refreshedColors, themeChanged, themeOfNew } from "./theme.js";
 import { adoptKeptTints } from "./tints.js";
 import {
   DEFAULT_NAMESPACES,
@@ -73,8 +74,21 @@ const CT = {
   footer: "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
   footnotes: "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
   endnotes: "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+  theme: "application/vnd.openxmlformats-officedocument.theme+xml",
   rels: "application/vnd.openxmlformats-package.relationships+xml",
 };
+
+/** The parts whose colors may be links to the theme (beside the document, whose type varies). */
+const WITH_COLORS: ReadonlySet<string | undefined> = new Set([
+  CT.main,
+  CT.styles,
+  CT.numbering,
+  CT.comments,
+  CT.header,
+  CT.footer,
+  CT.footnotes,
+  CT.endnotes,
+]);
 
 const encoder = new TextEncoder();
 
@@ -645,6 +659,20 @@ async function intoPackage(
     numbered,
   );
 
+  // The theme (Phase 55): a document without one leaves the package's, if any, as it is.
+  const { theme } = doc;
+  const relatedTo = (type: string) =>
+    pkg.relationships(mainName).find((r) => r.type === type && !r.external)?.partName;
+  const retheme = !!theme && themeChanged(pkg, relatedTo(REL.theme), theme);
+  if (theme && retheme)
+    part(
+      REL.theme,
+      "/word/theme/theme1.xml",
+      CT.theme,
+      (o) => (o ? editedThemeXml(o.source, o.root, theme) : newThemeXml(theme)),
+      true,
+    );
+
   // Comments: their hyperlinks resolve against the comments part's relationships.
   const commentsName = pkg
     .relationships(mainName)
@@ -789,6 +817,27 @@ async function intoPackage(
     }
   }
   if (rels.added.length) writeRelationships(mainName, rels);
+  if (theme && retheme) {
+    // The colors beside links to the theme, for readers that do not know themes (Word writes
+    // them too), in every part of text, those written above or not.
+    const decoder = new TextDecoder();
+    const names = new Set([mainName]);
+    for (const { partName, external } of pkg.relationships(mainName))
+      if (partName && !external && WITH_COLORS.has(pkg.part(partName)?.contentType))
+        names.add(partName);
+    for (const name of names) {
+      const written = replace.get(name);
+      const text = written ? decoder.decode(written) : pkg.text(name);
+      const now = refreshedColors(text, theme);
+      if (now !== text) replace.set(name, encoder.encode(utf8Declaration(now)));
+    }
+    for (const [i, one] of add.entries())
+      if (WITH_COLORS.has(one.contentType))
+        add[i] = {
+          ...one,
+          data: encoder.encode(refreshedColors(decoder.decode(one.data), theme)),
+        };
+  }
   // Charts whose data or title changed: their parts and workbooks (Phase 45).
   await writeCharts(media, replace);
   add.push(...media.added);
@@ -860,6 +909,8 @@ async function newPackage(
     rels.add(type, relative("/word/document.xml", name), false);
   };
   add("/word/styles.xml", REL.styles, CT.styles, stylesXml(doc, undefined, DEFAULT_NAMESPACES));
+  const theme = themeOfNew(doc);
+  if (theme) add("/word/theme/theme1.xml", REL.theme, CT.theme, newThemeXml(theme));
   if (doc.numbering.abstracts.length + doc.numbering.instances.length) {
     add(
       "/word/numbering.xml",
@@ -961,6 +1012,10 @@ async function newPackage(
       text: newPropertiesXml(properties),
       contentType: CORE_PROPERTIES_TYPE,
     });
+  // The colors beside links as the theme has them now, for readers that do not know themes.
+  if (doc.theme)
+    for (const one of parts)
+      if (WITH_COLORS.has(one.contentType)) one.text = refreshedColors(one.text, doc.theme);
   const overrides = [...parts, ...media.added]
     .filter((p) => p.contentType !== CT.rels)
     .map(

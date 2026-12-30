@@ -13,7 +13,7 @@ import { A } from "../import/ooxml.js";
 import { WP } from "../import/pictures.js";
 import { Recorder } from "../import/report.js";
 import { drawnShapeOf } from "../import/shapes.js";
-import { boxOf, DEFAULT_INSET, WPS } from "../import/textboxes.js";
+import { boxOf, DEFAULT_INSET, themeColors, WPS } from "../import/textboxes.js";
 import type { XmlElement } from "../xml.js";
 import { applyEdits, attrOf, type Edit, frameEdits, setAttr } from "./frames.js";
 import type { Media } from "./pictures.js";
@@ -90,27 +90,28 @@ const look = (attrs: Json, keys = LOOK) =>
 /**
  * `now` (a drawing's attributes, or a part of them) with its theme colors as `was` (the file's,
  * read in the document's theme) has them where the two have the same link: such a color did not
- * change, whatever its value was when it was stored. With `adopt`, a color without a link that is
- * the one `was` has takes its link: a document of before schema 20 knew none.
+ * change, whatever its value was when it was stored. So has a color without a link that is the one
+ * the file gave in its own theme (`file`), where the file has none Foli can hold either, or, with
+ * `adopt`, where it does: a document of before schema 20 knew no links.
  */
-function asRead(now: unknown, was: unknown, adopt: boolean): unknown {
-  if (!now || !was || typeof now !== "object" || typeof was !== "object") return now;
-  if (Array.isArray(now)) return now.map((v, i) => asRead(v, (was as unknown[])[i], adopt));
-  const [a, b] = [now as Json, was as Json];
+function asRead(now: unknown, was: unknown, file: unknown, adopt: boolean): unknown {
+  if (!now || !was || !file || typeof now !== "object" || typeof was !== "object") return now;
+  if (Array.isArray(now))
+    return now.map((v, i) => asRead(v, (was as unknown[])[i], (file as unknown[])[i], adopt));
+  const [a, b, f] = [now as Json, was as Json, file as Json];
   const out: Json = { ...a };
   for (const [key, link] of [
     ["color", "theme"],
     ["fill", "fillTheme"],
     ["textColor", "textColorTheme"],
   ] as const) {
-    if (!b[link]) continue;
-    if (a[link] ? same(a[link], b[link]) : adopt && a[key] === b[key]) {
-      out[key] = b[key];
-      out[link] = b[link];
+    if (a[link] ? same(a[link], b[link]) : (adopt || !b[link]) && a[key] === f[key]) {
+      if (b[key] !== undefined) out[key] = b[key];
+      if (b[link]) out[link] = b[link];
     }
   }
   for (const key of ["gradient", "stops", "outline", "shadow"])
-    if (a[key]) out[key] = asRead(a[key], b[key], adopt);
+    if (a[key]) out[key] = asRead(a[key], b[key], f[key], adopt);
   return out;
 }
 
@@ -146,7 +147,9 @@ export function textBoxXml(
     pkg: media.pkg,
     colors: media.doc.theme?.colors ?? STANDARD_COLORS,
   };
-  const read = isShape ? drawnShapeOf(element, context) : boxOf(element, context);
+  const readIn = (colors: Readonly<Record<string, string>>) =>
+    (isShape ? drawnShapeOf : boxOf)(element, { ...context, colors });
+  const read = readIn(context.colors);
   const txbxs = contents(element);
   const inner =
     given ?? (txbxs[0] ? source.slice(txbxs[0].openEnd, txbxs[0].closeStart) : "<w:p/>");
@@ -158,7 +161,10 @@ export function textBoxXml(
     : element.local === "drawing"
       ? element
       : undefined;
-  attrs = asRead(attrs, read.attrs, !hasLinks(attrs)) as Json;
+  // The same in the file's own theme, once another was chosen (Phase 55).
+  const own = themeColors({ ...context, colors: undefined });
+  const inFile = !media.pkg || !media.doc.theme || same(own, context.colors) ? read : readIn(own);
+  attrs = asRead(attrs, read.attrs, inFile?.attrs, !hasLinks(attrs)) as Json;
   // A shadow its style gives that an earlier schema could not hold: as read (42.12).
   if (isShape && media.styleShadowsUnread && attrs.shadow == null && read.attrs.shadow)
     attrs = { ...attrs, shadow: read.attrs.shadow };
