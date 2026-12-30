@@ -206,6 +206,49 @@ test("a page's number drawn in a header is not marked", async ({ page }) => {
   expect((await marks(page)).length).toBeGreaterThan(0);
 });
 
+test("matches stay marked in the rows of a long table that an edit moves", async ({ page }) => {
+  const cell = (value: string) => ({ type: "tableCell", content: [paragraph(value)] });
+  const rows = Array.from({ length: 80 }, (_, r) => ({
+    type: "tableRow",
+    content: [cell(`Row ${r}`), cell(`the cat ${r}`)],
+  }));
+  const table = { type: "table", attrs: { grid: [2000, 4000], layout: "fixed" }, content: rows };
+  await load(page, documentOf([table, paragraph("End.")]));
+  await page.keyboard.press(`${MOD}+f`);
+  await query(page).fill("cat");
+  await expect(status(page)).toContainText("of 82");
+  /** The rows whose match is marked, of the first two pages; every row drawn there has one. */
+  const rowsMarked = () =>
+    page.evaluate(() => {
+      const { highlights } = CSS as unknown as { highlights: Map<string, Set<Range>> };
+      const ranges = ["foli-find", "foli-find-current"].flatMap((n) => [
+        ...(highlights.get(n) ?? []),
+      ]);
+      const pages = [...document.querySelectorAll(".foli-page")].slice(0, 2);
+      const drawn = pages.flatMap((one) =>
+        [...one.querySelectorAll("tr")].filter((tr) => tr.textContent?.includes("cat")),
+      );
+      return {
+        first: pages[0]?.querySelectorAll("tr").length,
+        missing: drawn
+          .filter((tr) => !ranges.some((r) => `${r}` === "cat" && tr.contains(r.startContainer)))
+          .map((tr) => tr.textContent),
+      };
+    });
+  await expect.poll(async () => (await rowsMarked()).missing).toEqual([]);
+  const { first } = await rowsMarked();
+  // The row typed in grows: those at the page's end go to the next one.
+  await editor(page).getByText("Row 1", { exact: true }).click();
+  await page.keyboard.press("End");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+  await expect.poll(async () => (await rowsMarked()).first).toBeLessThan(first as number);
+  await expect.poll(async () => (await rowsMarked()).missing).toEqual([]);
+  // And back.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Backspace");
+  await expect.poll(async () => (await rowsMarked()).first).toBe(first);
+  await expect.poll(async () => (await rowsMarked()).missing).toEqual([]);
+});
+
 test("typing in the document with a search open stays at the caret, and quick", async ({
   page,
 }, info) => {
