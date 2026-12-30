@@ -3,6 +3,7 @@
  * read from a file (its transform, geometry, fill and line), and a new shape as DrawingML.
  */
 
+import type { ColorLinkJSON } from "@folijs/core/internal";
 import { A } from "../import/ooxml.js";
 import { WP } from "../import/pictures.js";
 import { DEFAULT_INSET, kid, WPS } from "../import/textboxes.js";
@@ -14,11 +15,23 @@ import { escapeAttribute } from "./xmlout.js";
 type Json = Record<string, unknown>;
 
 /**
+ * A color as a DrawingML element (`a` its prefix): the theme's by its link (`theme`), else as it
+ * is; `inner` its further changes (a shadow's opacity).
+ */
+function colorXml(color: unknown, theme: unknown, a: string, inner = ""): string {
+  const link = theme as ColorLinkJSON | null | undefined;
+  const mods = (link?.mods ?? []).map((m) => `<${a}:${m.type} val="${m.value}"/>`).join("");
+  const [name, val] = link ? ["schemeClr", link.color] : ["srgbClr", color];
+  const open = `<${a}:${name} val="${escapeAttribute(String(val))}"`;
+  return mods || inner ? `${open}>${mods}${inner}</${a}:${name}>` : `${open}/>`;
+}
+
+/**
  * A color as DrawingML's solid fill (`a` the DrawingML prefix).
  * @internal
  */
-export const solid = (color: unknown, a: string) =>
-  `<${a}:solidFill><${a}:srgbClr val="${escapeAttribute(String(color))}"/></${a}:solidFill>`;
+export const solid = (color: unknown, a: string, theme?: unknown) =>
+  `<${a}:solidFill>${colorXml(color, theme, a)}</${a}:solidFill>`;
 
 /**
  * A shape's `a:xfrm`: its turn and flips, at its size.
@@ -96,7 +109,7 @@ export function fillXml(attrs: Json, a: string): string {
     const stops = ((gradient.stops ?? []) as Json[])
       .map(
         (stop) =>
-          `<${a}:gs pos="${stop.position}"><${a}:srgbClr val="${q(stop.color)}"/></${a}:gs>`,
+          `<${a}:gs pos="${stop.position}">${colorXml(stop.color, stop.theme, a)}</${a}:gs>`,
       )
       .join("");
     const shade =
@@ -105,7 +118,7 @@ export function fillXml(attrs: Json, a: string): string {
         : `<${a}:lin ang="${typeof gradient.angle === "number" ? gradient.angle : 0}" scaled="${gradient.scaled === true ? 1 : 0}"/>`;
     return `<${a}:gradFill rotWithShape="1"><${a}:gsLst>${stops}</${a}:gsLst>${shade}</${a}:gradFill>`;
   }
-  return attrs.fill ? solid(attrs.fill, a) : `<${a}:noFill/>`;
+  return attrs.fill ? solid(attrs.fill, a, attrs.fillTheme) : `<${a}:noFill/>`;
 }
 
 /**
@@ -119,8 +132,8 @@ export function shadowXml(shadow: Json, a: string): string {
   return (
     `<${a}:outerShdw${attr("blurRad", shadow.blur)}${attr("dist", shadow.distance)}` +
     `${attr("dir", shadow.direction)}${attr("sx", shadow.scaleX)}${attr("sy", shadow.scaleY)}` +
-    `${attr("algn", shadow.align)} rotWithShape="0"><${a}:srgbClr val="${q(shadow.color)}">` +
-    `${alpha}</${a}:srgbClr></${a}:outerShdw>`
+    `${attr("algn", shadow.align)} rotWithShape="0">` +
+    `${colorXml(shadow.color, shadow.theme, a, alpha)}</${a}:outerShdw>`
   );
 }
 
@@ -167,7 +180,7 @@ export function lnXml(
           ? `<${p}:prstDash val="solid"/>`
           : "";
   return (
-    `<${p}:ln w="${outline.width}"${kept}>${solid(outline.color, p)}${dash}${joinXml}` +
+    `<${p}:ln w="${outline.width}"${kept}>${solid(outline.color, p, outline.theme)}${dash}${joinXml}` +
     `${end("headEnd", outline.head)}${end("tailEnd", outline.tail)}</${p}:ln>`
   );
 }
@@ -233,7 +246,7 @@ export function freshShapeXml(attrs: Json, inner: string | undefined, media: Med
     `${connector ? "<wps:cNvCnPr/>" : "<wps:cNvSpPr/>"}<wps:spPr>${xfrmXml(attrs, "a")}${geometryXml(attrs, "a")}` +
     `${fillXml(attrs, "a")}${lnXml(attrs.outline as Json | null | undefined, "a")}` +
     `${attrs.shadow ? `<a:effectLst>${shadowXml(attrs.shadow as Json, "a")}</a:effectLst>` : ""}</wps:spPr>` +
-    `${text && typeof attrs.textColor === "string" ? styleXml(attrs.textColor, "wps", "a") : ""}` +
+    `${text && typeof attrs.textColor === "string" ? styleXml(colorXml(attrs.textColor, attrs.textColorTheme, "a"), "wps", "a") : ""}` +
     `${text ? `<wps:txbx><w:txbxContent>${inner}</w:txbxContent></wps:txbx>` : ""}` +
     `<wps:bodyPr rot="0" vert="horz" wrap="square" lIns="${inset.left}" tIns="${inset.top}" ` +
     `rIns="${inset.right}" bIns="${inset.bottom}" anchor="${anchor}" anchorCtr="0">` +
@@ -246,14 +259,14 @@ export function freshShapeXml(attrs: Json, inner: string | undefined, media: Med
  * A style (`wps:style`) whose references draw nothing (index 0) but its text's color: what a new
  * shape, or one without a style, says its text color with.
  */
-const styleXml = (color: string, p: string, a: string) =>
+const styleXml = (font: string, p: string, a: string) =>
   `<${p}:style><${a}:lnRef idx="0"><${a}:scrgbClr r="0" g="0" b="0"/></${a}:lnRef>` +
   `<${a}:fillRef idx="0"><${a}:scrgbClr r="0" g="0" b="0"/></${a}:fillRef>` +
   `<${a}:effectRef idx="0"><${a}:scrgbClr r="0" g="0" b="0"/></${a}:effectRef>` +
-  `<${a}:fontRef idx="minor"><${a}:srgbClr val="${q(color)}"/></${a}:fontRef></${p}:style>`;
+  `<${a}:fontRef idx="minor">${font}</${a}:fontRef></${p}:style>`;
 
 /**
- * The edits making shape `wsp`'s text color `color` (RRGGBB): its style's `a:fontRef` color
+ * The edits making shape `wsp`'s text color `color` (RRGGBB, or the theme's by `theme`): its style's `a:fontRef` color
  * replaced, or a style that draws nothing else added after `spPr`. None given: left as it is.
  * @internal
  */
@@ -262,6 +275,7 @@ export function textColorEdits(
   wsp: XmlElement,
   spPr: XmlElement,
   color: unknown,
+  theme: unknown,
   edits: Edit[],
 ): void {
   if (typeof color !== "string") return;
@@ -269,7 +283,7 @@ export function textColorEdits(
   const font = kid(style, A, "fontRef");
   if (font) {
     const a = font.prefix || "a";
-    const text = `<${a}:srgbClr val="${q(color)}"/>`;
+    const text = colorXml(color, theme, a);
     const current = font.children.find((c): c is XmlElement => c.kind === "element");
     if (current) edits.push({ from: current.start, to: current.end, text });
     else if (source[font.openEnd - 2] === "/")
@@ -281,10 +295,11 @@ export function textColorEdits(
     else edits.push({ from: font.openEnd, to: font.openEnd, text });
     return;
   }
+  const a = kid(spPr, A, "xfrm")?.prefix || "a";
   if (!style)
     edits.push({
       from: spPr.end,
       to: spPr.end,
-      text: styleXml(color, wsp.prefix || "wps", kid(spPr, A, "xfrm")?.prefix || "a"),
+      text: styleXml(colorXml(color, theme, a), wsp.prefix || "wps", a),
     });
 }

@@ -6,7 +6,7 @@
  */
 
 import type { MarkJSON } from "@folijs/core";
-import { checkSection, RUN_PROPERTY_MARKS, schema } from "@folijs/core/internal";
+import { checkSection, RUN_PROPERTY_MARKS, schema, themeSlot } from "@folijs/core/internal";
 import type { XmlElement } from "../xml.js";
 import { attr, child, compact, elements, integer, isW, R, toggle, W } from "./ooxml.js";
 import type { Recorder } from "./report.js";
@@ -156,6 +156,23 @@ const TOGGLES: Record<string, string> = {
 };
 
 /**
+ * An underline's or a run's shading's link to the theme (schema 20): `w:themeColor` and its tint
+ * and shade, or `w:themeFill`'s. Nothing for a name that is no slot (`none`).
+ */
+function themeLink(el: XmlElement, key: "theme" | "themeFill"): Record<string, string> {
+  const name = key === "theme" ? "themeColor" : key;
+  const color = attr(el, name);
+  if (!color || !themeSlot(color)) return {};
+  const tint = byte(attr(el, `${key}Tint`));
+  const shade = byte(attr(el, `${key}Shade`));
+  return {
+    [name]: color,
+    ...(tint ? { [`${key}Tint`]: tint } : {}),
+    ...(shade ? { [`${key}Shade`]: shade } : {}),
+  };
+}
+
+/**
  * `w:rPr`'s run properties as marks (without `runExt`, the caller's). Tracked changes of the
  * paragraph mark (`w:ins`/`w:del` in a paragraph's `w:rPr`) are not run properties: see
  * `paragraphRevision`.
@@ -192,7 +209,11 @@ export function runProperties(rPr: XmlElement | undefined, context: Context): Ma
           mark(
             {
               type: "underline",
-              attrs: { style: val ?? "single", color: attr(el, "color") ?? null },
+              attrs: {
+                style: val ?? "single",
+                color: attr(el, "color") ?? null,
+                ...themeLink(el, "theme"),
+              },
             },
             el.name,
             context,
@@ -271,6 +292,7 @@ export function runProperties(rPr: XmlElement | undefined, context: Context): Ma
                 pattern: val,
                 color: attr(el, "color") ?? "auto",
                 fill: attr(el, "fill") ?? "auto",
+                ...themeLink(el, "themeFill"),
               },
             },
             el.name,

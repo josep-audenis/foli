@@ -46,8 +46,17 @@ describe("page borders", () => {
     expect(showsPageBorders({ display: "firstPage" }, true)).toBe(true);
     expect(showsPageBorders({ display: "firstPage" }, false)).toBe(false);
     expect(showsPageBorders({ display: "notFirstPage" }, true)).toBe(false);
-    expect(pageColor({ background: { color: "auto" } })).toBeUndefined();
-    expect(pageColor({ background: { color: "FFF2CC" } })).toBe("#FFF2CC");
+    expect(pageColor({ background: { color: "auto" } }, undefined)).toBeUndefined();
+    expect(pageColor({ background: { color: "FFF2CC" } }, undefined)).toBe("#FFF2CC");
+    // A theme color is the document's theme's, whatever was written beside it.
+    const { theme } = createDocument();
+    const named = { background: { color: "FFF2CC", themeColor: "accent2" } };
+    expect(pageColor(named, theme)).toBe(theme ? `#${theme.colors.accent2}` : "#FFF2CC");
+    const own = {
+      fonts: { major: { latin: "A" }, minor: { latin: "A" } },
+      colors: { accent2: "112233" },
+    };
+    expect(pageColor(named, own)).toBe("#112233");
   });
 });
 

@@ -144,6 +144,8 @@ import {
   sameSpot,
   setComments,
   textWidthAt,
+  themedBorders,
+  themedDrawing,
   typedMarks,
   untracked,
   viewKeys,
@@ -4186,7 +4188,7 @@ export class EditorView {
     this.sheets = sheets.slice(0, count);
     while (this.pages.length < count) this.pages.push(this.createPage());
     const context = this.paged ? wordContext(this.state) : null;
-    const color = pageColor(context?.envelope.settings) ?? "";
+    const color = pageColor(context?.envelope.settings, context?.envelope.theme) ?? "";
     const setups = context ? this.sections() : [];
     // Line numbers (32.5): a holder on each page, filled once the pages are laid out.
     const numbered = setups.some((setup) => setup.lineNumbers);
@@ -4380,13 +4382,14 @@ export class EditorView {
     first: boolean,
   ): void {
     const box = pageBox(sheet);
-    const resources = wordContext(this.state)?.envelope.resources;
-    const key = `${pageBordersKey(borders, box, first)}|${watermarks.length ? JSON.stringify([watermarks, box]) : ""}`;
+    const { resources, theme } = wordContext(this.state)?.envelope ?? {};
+    const drawn = borders && themedBorders(borders, theme);
+    const key = `${pageBordersKey(drawn, box, first)}|${watermarks.length ? JSON.stringify([watermarks, box]) : ""}`;
     const known = pageFrames.get(page);
     if (known?.key === key && known.resources === resources && known.resolve === this.resource)
       return;
     const doc = this.host.ownerDocument;
-    const frame = pageBordersElement(doc, borders, box, first);
+    const frame = pageBordersElement(doc, drawn, box, first);
     const image = imageSource(resources, this.resource ?? undefined);
     pageFrames.set(page, {
       key,
@@ -6322,7 +6325,10 @@ export class EditorView {
       ...g.attrs,
       adjust: { ...((g.attrs.adjust ?? {}) as Record<string, number>), ...adjust },
     };
-    const drawn = shapeSvg(attrs, this.host.ownerDocument);
+    const drawn = shapeSvg(
+      themedDrawing(attrs, wordContext(this.state)?.envelope.theme),
+      this.host.ownerDocument,
+    );
     const now = g.img.querySelector(":scope > svg");
     if (now) now.replaceWith(drawn);
     g.result = { adjust };

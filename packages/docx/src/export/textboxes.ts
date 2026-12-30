@@ -8,6 +8,7 @@
  * new box, are written as a DrawingML text box.
  */
 
+import { hasLinks, STANDARD_COLORS } from "@folijs/core/internal";
 import { A } from "../import/ooxml.js";
 import { WP } from "../import/pictures.js";
 import { Recorder } from "../import/report.js";
@@ -62,7 +63,8 @@ function descendants(el: XmlElement, test: (e: XmlElement) => boolean, out: XmlE
 }
 
 /** What the box is drawn as, to compare the model's with the file's. */
-const LOOK = ["width", "height", "float", "fill", "outline", "inset", "verticalAlign", "autoFit"];
+const LOOK = ["width", "height", "float", "fill", "fillTheme", "outline", "inset"];
+LOOK.push("verticalAlign", "autoFit");
 /** And a shape (Phase 34). */
 const SHAPE_LOOK = [
   ...LOOK,
@@ -75,6 +77,7 @@ const SHAPE_LOOK = [
   "gradient",
   "shadow",
   "textColor",
+  "textColorTheme",
 ];
 const look = (attrs: Json, keys = LOOK) =>
   Object.fromEntries(
@@ -83,6 +86,33 @@ const look = (attrs: Json, keys = LOOK) =>
       // No rotation or flip is as good as said so.
       .filter(([, v]) => v !== null && v !== false && v !== 0),
   );
+
+/**
+ * `now` (a drawing's attributes, or a part of them) with its theme colors as `was` (the file's,
+ * read in the document's theme) has them where the two have the same link: such a color did not
+ * change, whatever its value was when it was stored. With `adopt`, a color without a link that is
+ * the one `was` has takes its link: a document of before schema 20 knew none.
+ */
+function asRead(now: unknown, was: unknown, adopt: boolean): unknown {
+  if (!now || !was || typeof now !== "object" || typeof was !== "object") return now;
+  if (Array.isArray(now)) return now.map((v, i) => asRead(v, (was as unknown[])[i], adopt));
+  const [a, b] = [now as Json, was as Json];
+  const out: Json = { ...a };
+  for (const [key, link] of [
+    ["color", "theme"],
+    ["fill", "fillTheme"],
+    ["textColor", "textColorTheme"],
+  ] as const) {
+    if (!b[link]) continue;
+    if (a[link] ? same(a[link], b[link]) : adopt && a[key] === b[key]) {
+      out[key] = b[key];
+      out[link] = b[link];
+    }
+  }
+  for (const key of ["gradient", "stops", "outline", "shadow"])
+    if (a[key]) out[key] = asRead(a[key], b[key], adopt);
+  return out;
+}
 
 /** `xml` with `edits`, the part of it `element` was. */
 function edited(source: string, element: XmlElement, edits: readonly Edit[]): string {
@@ -114,7 +144,7 @@ export function textBoxXml(
     source,
     report: new Recorder(),
     pkg: media.pkg,
-    colors: media.doc.theme?.colors,
+    colors: media.doc.theme?.colors ?? STANDARD_COLORS,
   };
   const read = isShape ? drawnShapeOf(element, context) : boxOf(element, context);
   const txbxs = contents(element);
@@ -128,6 +158,7 @@ export function textBoxXml(
     : element.local === "drawing"
       ? element
       : undefined;
+  attrs = asRead(attrs, read.attrs, !hasLinks(attrs)) as Json;
   // A shadow its style gives that an earlier schema could not hold: as read (42.12).
   if (isShape && media.styleShadowsUnread && attrs.shadow == null && read.attrs.shadow)
     attrs = { ...attrs, shadow: read.attrs.shadow };
@@ -173,8 +204,9 @@ export function textBoxXml(
   const bodyPr = kid(shape, WPS, "bodyPr");
   if (changed && spPr) lookEdits(source, spPr, bodyPr, read.attrs, attrs, edits);
   // A shape's text color (a style's: Shape Format ▸ Shape Styles) in its `a:fontRef`.
-  if (isShape && shape && spPr && (read.attrs.textColor ?? null) !== (attrs.textColor ?? null))
-    textColorEdits(source, shape, spPr, attrs.textColor, edits);
+  const text = ["textColor", "textColorTheme"];
+  if (isShape && shape && spPr && !same(look(read.attrs, text), look(attrs, text)))
+    textColorEdits(source, shape, spPr, attrs.textColor, attrs.textColorTheme, edits);
   // Text given to a shape that had none: its `wps:txbx` before `wps:bodyPr`.
   // A connector holds no text (Word's `wps:cNvCnPr`): it is not given any.
   if (addsText && bodyPr && !kid(shape, WPS, "cNvCnPr")) {
@@ -259,6 +291,7 @@ function lookEdits(
   let added = "";
   if (
     !same(was.fill ?? null, now.fill ?? null) ||
+    !same(was.fillTheme ?? null, now.fillTheme ?? null) ||
     !same(was.gradient ?? null, now.gradient ?? null)
   ) {
     const text = fillXml(now, a);
@@ -345,10 +378,10 @@ function freshXml(attrs: Json, inner: string, media: Media): string {
   const alt = typeof attrs.alt === "string" ? ` descr="${escapeAttribute(attrs.alt)}"` : "";
   const title = typeof attrs.title === "string" ? ` title="${escapeAttribute(attrs.title)}"` : "";
   const { open, close } = frameOpen(attrs);
-  const fill = attrs.fill ? solid(attrs.fill, "a") : "<a:noFill/>";
-  const outline = attrs.outline as { color: string; width: number } | null | undefined;
+  const fill = attrs.fill ? solid(attrs.fill, "a", attrs.fillTheme) : "<a:noFill/>";
+  const outline = attrs.outline as Json | null | undefined;
   const ln = outline
-    ? `<a:ln w="${outline.width}">${solid(outline.color, "a")}</a:ln>`
+    ? `<a:ln w="${outline.width}">${solid(outline.color, "a", outline.theme)}</a:ln>`
     : "<a:ln><a:noFill/></a:ln>";
   const inset = (attrs.inset ?? DEFAULT_INSET) as Json;
   const anchor =

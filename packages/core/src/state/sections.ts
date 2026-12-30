@@ -22,6 +22,7 @@ import type {
 } from "../v3/document.js";
 import { checkResource, parseContent } from "../v3/document.js";
 import { checkSection, checkWatermark } from "../v3/schema.js";
+import { isThemeColor, type ThemeColorJSON, themeAttrs } from "../v3/themecolor.js";
 import { closeHistory } from "./history.js";
 import { freshId, resourceNumber } from "./ids.js";
 import { keepLastMark } from "./mark.js";
@@ -454,22 +455,28 @@ export function setPageBorders(
 }
 
 /**
- * Sets the page color (Design ▸ Page Color, `#`-less RRGGBB), or removes it (null). The
+ * Sets the page color (Design ▸ Page Color, `#`-less RRGGBB; `theme`: the color of the theme that
+ * it is, which it follows), or removes it (null). The
  * document's, as in Word; not tracked (Word records no change of it). One undo step.
  */
-export function setPageColor(color: string | null): Command {
+export function setPageColor(color: string | null, theme?: ThemeColorJSON): Command {
   const command: Command = (state, dispatch) => {
     const body = storyBody(state);
     if (body) return dispatch ? body.run(command) : body.can(command);
     const context = wordContext(state);
     if (!context) return false;
     if (color !== null && !/^[0-9A-Fa-f]{6}$/.test(color)) return false;
+    if (theme && !isThemeColor(theme)) return false;
+    const next = {
+      color: color === null ? "auto" : color.toUpperCase(),
+      ...(color !== null && theme ? themeAttrs(theme) : {}),
+    };
     const { background, ...rest } = context.envelope.settings ?? {};
     const now = background?.color === "auto" ? undefined : background?.color;
     if (
       color === null
         ? !background || (!now && !background.themeColor && !background.ext)
-        : now?.toUpperCase() === color.toUpperCase() && !background?.themeColor && !background?.ext
+        : deepEqual({ ...background, color: now?.toUpperCase() }, next)
     )
       return false;
     if (dispatch) {
@@ -478,7 +485,7 @@ export function setPageColor(color: string | null): Command {
       // None is said (`auto`): a background left out keeps what the file has.
       setEnvelopeValue(state, tr, "settings", {
         ...rest,
-        background: { color: color === null ? "auto" : color.toUpperCase() },
+        background: next,
       });
       dispatch(tr);
     }

@@ -28,6 +28,7 @@
  */
 
 import { DEFAULT_SETTINGS } from "../document.js";
+import { deepEqual } from "../model/attrs.js";
 import type { MarkJSON, Node, NodeJSON } from "../model/index.js";
 import { type DocJSON, isSafeLink } from "../schema.js";
 import {
@@ -48,6 +49,7 @@ import {
 } from "../v3/document.js";
 import { migrateToV3 } from "../v3/migrate.js";
 import { Resolver } from "../v3/resolve.js";
+import { themedDrawing, withoutLinks } from "../v3/themecolor.js";
 import { controlsIn, copiedControl, freshControlId } from "./controls.js";
 import { freshId, idsOf, isShared, listNumber, resourceNumber } from "./ids.js";
 import { noteIds, noteKindOf } from "./notes.js";
@@ -769,6 +771,11 @@ function fit(
       if (leftOut.has(id)) return null;
       if (node.type === "bookmarkStart") names.add(String(attrs?.name));
       next = { ...attrs, id: fresh("bookmark", bookmarkIds, id) };
+    }
+    // As it looked (Keep Source Formatting): what follows a theme keeps that theme's colors.
+    if (resolver && next && (node.type === "shape" || node.type === "textBox")) {
+      if (!deepEqual(resolver.theme, target.theme))
+        next = withoutLinks(themedDrawing(next, resolver.theme));
     }
     if (inStory && next?.section) {
       next = { ...next };

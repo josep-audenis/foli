@@ -719,3 +719,4 @@ export {
   type WatermarkJSON,
   type WordSettingsJSON,
 } from "./v3/index.js";
+export type { ColorChangeJSON, ColorLinkJSON, ThemeColorJSON } from "./v3/themecolor.js";

@@ -26,8 +26,8 @@ const chartOf = (attrs: Attrs | undefined) => attrs?.chart as Attrs;
 describe("charts and SmartArt (Phase 40)", () => {
   it("reads the corpus's charts from their cached values (14)", async () => {
     const { document, report } = await importDocx(corpus("14-charts-smartart.docx"));
-    // 18 for its charts' data (ADR-0025).
-    expect(document.schemaVersion).toBe(18);
+    // 18 for its charts' data (ADR-0025), 20 for their colors of the theme (ADR-0031).
+    expect(document.schemaVersion).toBe(20);
     expect(report.opaque).toEqual({});
     const found = graphics(document);
     expect(found.map((g) => g.kind)).toEqual([
@@ -131,8 +131,19 @@ describe("charts and SmartArt (Phase 40)", () => {
   it("refuses a graphic in a document of schema 15", async () => {
     const { document } = await importDocx(corpus("14-charts-smartart.docx"));
     expect(() => parseDocument({ ...document, settings: {}, schemaVersion: 15 })).toThrow(
-      /graphic is a schema 16 node/,
+      /link to the theme is of schema 20/,
     );
+    const graphic = {
+      type: "graphic",
+      attrs: {
+        ...graphics(document)[0],
+        chart: { type: "other", series: [] },
+      },
+    };
+    const content = { type: "doc", content: [{ type: "paragraph", content: [graphic] }] };
+    expect(() =>
+      parseDocument({ ...document, settings: {}, content, stories: {}, schemaVersion: 15 }),
+    ).toThrow(/graphic is a schema 16 node/);
   });
 });
 
@@ -334,7 +345,7 @@ describe("charts and SmartArt from odd or hostile files (Phase 40)", () => {
       type: "paragraph",
       content: [{ type: "graphic", attrs: graphic }],
     });
-    await expect(exportDocx(parseDocument({ ...body, schemaVersion: 18 }), other)).rejects.toThrow(
+    await expect(exportDocx(parseDocument({ ...body, schemaVersion: 20 }), other)).rejects.toThrow(
       /another document/,
     );
   });

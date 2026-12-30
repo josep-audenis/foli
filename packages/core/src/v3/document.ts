@@ -39,6 +39,7 @@ import {
   checkRunProperties as runProperties,
   schema,
 } from "./schema.js";
+import { type ColorLinkJSON, hasLinks } from "./themecolor.js";
 
 /**
  * The schema version of documents in the Word model (ADR-0005; v4 adds tables and pictures,
@@ -49,9 +50,10 @@ import {
  * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
  * v16 charts and SmartArt, ADR-0022; v17 Don't hyphenate, the default tab stop, mirrored margins
  * and a run's position, ADR-0023; v18 a chart's data edited: where it is and its number format,
- * ADR-0025; v19 a style put in the gallery or taken out of it, ADR-0026).
+ * ADR-0025; v19 a style put in the gallery or taken out of it, ADR-0026; v20 what a drawing, an
+ * underline and a run's shading take from the theme, ADR-0031).
  */
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
@@ -533,7 +535,8 @@ export interface FoliDocument {
    * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
    * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt;
    * 17: Don't hyphenate, the default tab stop, mirrored margins and a run's position; 18: a
-   * chart's data edited; 19: a style put in the gallery or taken out of it).
+   * chart's data edited; 19: a style put in the gallery or taken out of it; 20: a drawing's, an
+   * underline's or a run's shading's color taken from the theme).
    */
   schemaVersion:
     | 5
@@ -550,6 +553,7 @@ export interface FoliDocument {
     | 16
     | 17
     | 18
+    | 19
     | typeof SCHEMA_VERSION;
   /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
   section: SectionJSON;
@@ -606,7 +610,8 @@ const listed = (styles: unknown): boolean =>
 
 /**
  * The lowest schema `doc`'s content needs (ADR-0008: a document is saved with it, so an older
- * 1.x reads it when it can): 10 for text boxes, 9 for page decoration (the page color, a section's page borders or
+ * 1.x reads it when it can): 20 for a drawing's, an underline's or a run's shading's link to the
+ * theme, 19 for a style put in the gallery or taken out of it, 18 for a chart's data edited, … 10 for text boxes, 9 for page decoration (the page color, a section's page borders or
  * line numbers), 8 for a table's, row's or cell's recorded formatting, 7 for the tracking switch
  * in the settings, 6 for a picture rotated or cropped, else 5.
  * @internal
@@ -627,6 +632,7 @@ export function schemaVersionOf(
     ...Object.values(doc.stories ?? {}).map((s) => s.content),
   ];
   // What Word's own flags say stays in `ext` and needs no schema: only a change made here does.
+  if (hasV20(doc)) return 20;
   if (listed(doc.styles)) return 19;
   if (trees.some((tree) => laterNode(tree, 17))) return 18;
   // Word's files say 17 by their settings: the kept XML is not scanned for them.
@@ -729,7 +735,8 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
     version === 15 ||
     version === 16 ||
     version === 17 ||
-    version === 18
+    version === 18 ||
+    version === 19
   ) {
     if (version === 3 && Object.hasOwn(input, "resources"))
       fail("resources", "unknown key (schema 4 and later)");
@@ -738,10 +745,15 @@ export function parseDocument(input: unknown, options: ParseOptions = {}): FoliD
         if (Object.hasOwn(input, key)) fail(key, "unknown key (schema 5 and later)");
     if (version < 14 && Object.hasOwn(input, "properties"))
       fail("properties", `is of schema 14 (the document says schema ${String(version)})`);
-    if (listed(input.styles))
+    if (version < 19 && listed(input.styles))
       fail("styles", `quick is of schema 19 (the document says schema ${version})`);
     const doc = parseDocument({ ...input, schemaVersion: SCHEMA_VERSION }, options);
     // Read once parsed: what parsing refuses (cyclic content) is not walked.
+    if (hasV20(input))
+      fail(
+        "content or envelope",
+        `a drawing's, an underline's or a run's shading's link to the theme is of schema 20 (the document says schema ${version})`,
+      );
     if (version < 15 && hasProofing(input))
       fail(
         "content or envelope",
@@ -1094,6 +1106,35 @@ function hasThemeTints(json: unknown): boolean {
   return false;
 }
 
+/** The nodes drawn with colors that may be links to the theme. */
+const DRAWINGS = new Set(["shape", "textBox", "graphic"]);
+
+/**
+ * Whether `json` (a document, or part of one) holds what schema 20 added (ADR-0031): a link to the
+ * theme in a drawing, an underline's theme color, or a run's shading's (a mark: a paragraph's,
+ * older, has no `attrs`).
+ */
+function hasV20(json: unknown): boolean {
+  const stack: unknown[] = [json];
+  while (stack.length) {
+    const value = stack.pop();
+    if (Array.isArray(value)) {
+      for (const v of value) stack.push(v);
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    const attrs = isRecord(value.attrs) ? value.attrs : undefined;
+    if (attrs && value.type === "underline" && attrs.themeColor != null) return true;
+    if (attrs && value.type === "shading" && attrs.themeFill != null) return true;
+    if (attrs && DRAWINGS.has(value.type as string)) {
+      if (hasLinks(attrs)) return true;
+      continue;
+    }
+    for (const v of Object.values(value)) if (v && typeof v === "object") stack.push(v);
+  }
+  return false;
+}
+
 /** The settings schema 15 added (ADR-0021). */
 const V15_SETTINGS = ["hideSpellingErrors", "autoHyphenation"] as const;
 
@@ -1211,10 +1252,12 @@ const ALIGNS = new Set(["tl", "t", "tr", "l", "ctr", "r", "bl", "b", "br"]);
  * the shape (42.12), as the `shape` node's `shadow`: its color an RGB, preset (black, white),
  * system or theme color (`colors`, the theme's) with only an `a:alpha`. Undefined for none, or for
  * one Foli does not draw (skewed, another color, in an `a:effectDag`): it stays in the kept XML.
+ * A theme color named in `links` gets that link (`theme`).
  */
 export function outerShadowOf(
   spPr: string,
   colors: Readonly<Record<string, string>> = {},
+  links: Readonly<Record<string, ColorLinkJSON>> = {},
 ): Record<string, unknown> | undefined {
   // Not an extension's (Word keeps a hidden shadow in `a14:hiddenEffects`).
   const own = spPr.replace(
@@ -1259,6 +1302,10 @@ export function outerShadowOf(
   if ((a.kx && a.kx !== "0") || (a.ky && a.ky !== "0")) return undefined;
   const shadow: Record<string, unknown> = {
     color: hex.toUpperCase(),
+    theme:
+      colorEl[1] === "schemeClr" && Object.hasOwn(links, c.val ?? "")
+        ? links[c.val ?? ""]
+        : undefined,
     alpha,
     blur: number(a.blurRad, 0, 2_147_483_647),
     distance: number(a.dist, 0, 2_147_483_647),

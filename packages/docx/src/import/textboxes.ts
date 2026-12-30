@@ -8,6 +8,15 @@
  * in another box) stays opaque.
  */
 import type { NodeJSON, StoryJSON } from "@folijs/core";
+import {
+  COLOR_CHANGES,
+  type ColorChangeJSON,
+  type ColorLinkJSON,
+  changedColor,
+  LINK_NAMES,
+  STANDARD_COLORS,
+  themeSlot,
+} from "@folijs/core/internal";
 import type { DocxPackage } from "../package.js";
 import type { XmlElement } from "../xml.js";
 import { A, elements, integer, isW, REL } from "./ooxml.js";
@@ -37,7 +46,9 @@ export const DEFAULT_INSET = { left: 91_440, top: 45_720, right: 91_440, bottom:
 export interface TextBoxContext extends Context {
   readonly pkg?: DocxPackage | undefined;
   /** The theme's colors, when known without the package (export). */
-  readonly colors?: Record<string, string> | undefined;
+  readonly colors?: Readonly<Record<string, string>> | undefined;
+  /** The part has colors of its own (a chart's override of the theme): what it says is no link. */
+  readonly ownColors?: boolean | undefined;
   /** What the box is in: a box in a note, a comment or a box stays opaque. */
   readonly story?: string | undefined;
   /** Where the part's text boxes go, and the prefix of their ids (`textbox:`, `textbox:rId7/`). */
@@ -77,9 +88,9 @@ export const emu = (value: string | undefined) => {
 };
 
 /** The theme's colors of a package, read once. */
-const themes = new WeakMap<DocxPackage, Record<string, string>>();
+const themes = new WeakMap<DocxPackage, Readonly<Record<string, string>>>();
 /** @internal */
-export function themeColors(context: TextBoxContext): Record<string, string> {
+export function themeColors(context: TextBoxContext): Readonly<Record<string, string>> {
   if (context.colors || !context.pkg) return context.colors ?? {};
   let found = themes.get(context.pkg);
   if (!found) {
@@ -88,6 +99,8 @@ export function themeColors(context: TextBoxContext): Record<string, string> {
       const rel = context.pkg
         .relationships(context.pkg.mainDocument)
         .find((r) => r.type === REL.theme && !r.external);
+      // Without a theme part Word takes Office's colors.
+      if (!rel) found = STANDARD_COLORS;
       const root = rel?.partName ? context.pkg.xml(rel.partName).root : undefined;
       if (root) found = theme(root, context)?.colors ?? {};
     } catch {}
@@ -96,113 +109,122 @@ export function themeColors(context: TextBoxContext): Record<string, string> {
   return found;
 }
 
-/** Scheme names a shape uses for the theme's slots (Word's default color mapping). */
-const MAPPED: Record<string, string> = { bg1: "lt1", tx1: "dk1", bg2: "lt2", tx2: "dk2" };
-const PRESET: Record<string, string> = { black: "000000", white: "FFFFFF" };
-
-/** `hex` with DrawingML's luminance modifiers (`lumMod`, `lumOff`, `shade`, `tint`) applied. */
-/** @internal */
-export function modified(hex: string, color: XmlElement): string {
-  let [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [
-    number,
-    number,
-    number,
-  ];
-  const value = (local: string) => {
-    const n = integer(plain(kid(color, A, local), "val"));
-    return n === undefined ? undefined : n / 100_000;
-  };
-  const shade = value("shade");
-  const tint = value("tint");
-  // Shade and tint in linear light, as Word draws them (its 15% shade of 156082 is 042433).
-  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  const gamma = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
-  if (shade !== undefined || tint !== undefined) {
-    [r, g, b] = [r, g, b].map((c) => {
-      let l = linear(c);
-      if (shade !== undefined) l *= shade;
-      if (tint !== undefined) l = l + (1 - l) * (1 - tint);
-      return gamma(l);
-    }) as [number, number, number];
+const mapped = new WeakMap<DocxPackage, boolean>();
+/** The slots Word's names mean unless the settings say otherwise (`w:clrSchemeMapping`). */
+const MAPPING: Readonly<Record<string, string>> = {
+  bg1: "light1",
+  t1: "dark1",
+  bg2: "light2",
+  t2: "dark2",
+};
+/** Whether the package's settings give its theme's slots other meanings than Word's own. */
+function remapped(pkg: DocxPackage): boolean {
+  let found = mapped.get(pkg);
+  if (found === undefined) {
+    found = false;
+    try {
+      const rel = pkg
+        .relationships(pkg.mainDocument)
+        .find((r) => /\/settings$/.test(r.type) && !r.external);
+      const map = rel?.partName
+        ? elements(pkg.xml(rel.partName).root).find((e) => isW(e, "clrSchemeMapping"))
+        : undefined;
+      found = !!map?.attributes.some(
+        (a) => a.ns && a.prefix !== "xmlns" && a.value !== (MAPPING[a.local] ?? a.local),
+      );
+    } catch {}
+    mapped.set(pkg, found);
   }
-  const lumMod = value("lumMod");
-  const lumOff = value("lumOff");
-  if (lumMod !== undefined || lumOff !== undefined) {
-    // In HSL, luminance scaled then offset.
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    let l = (max + min) / 2;
-    const d = max - min;
-    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-    let h = 0;
-    if (d) {
-      if (max === r) h = ((g - b) / d + 6) % 6;
-      else if (max === g) h = (b - r) / d + 2;
-      else h = (r - g) / d + 4;
-    }
-    l = Math.min(1, Math.max(0, l * (lumMod ?? 1) + (lumOff ?? 0)));
-    const c = (1 - Math.abs(2 * l - 1)) * s;
-    const x = c * (1 - Math.abs((h % 2) - 1));
-    const m = l - c / 2;
-    const [r1, g1, b1] =
-      h < 1
-        ? [c, x, 0]
-        : h < 2
-          ? [x, c, 0]
-          : h < 3
-            ? [0, c, x]
-            : h < 4
-              ? [0, x, c]
-              : h < 5
-                ? [x, 0, c]
-                : [c, 0, x];
-    [r, g, b] = [r1 + m, g1 + m, b1 + m];
-  }
-  return [r, g, b]
-    .map((c) =>
-      Math.round(Math.min(1, Math.max(0, c)) * 255)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")
-    .toUpperCase();
+  return found;
 }
+
+/** Whether colors read here follow the document's theme: they get a link to it. @internal */
+export const followsTheme = (context: TextBoxContext): boolean =>
+  context.ownColors !== true && !(context.pkg && remapped(context.pkg));
+
+const PRESET: Record<string, string> = { black: "000000", white: "FFFFFF" };
+const CHANGES: ReadonlySet<string> = new Set(COLOR_CHANGES);
 
 /**
- * A DrawingML color element (`a:srgbClr`, `a:schemeClr`…) as RRGGBB; `placeholder` is what a
- * theme style's `phClr` stands for.
+ * A color as a drawing has it: what it gives in the theme, and its link to it, if it follows it.
  * @internal
  */
-export function colorOf(
-  color: XmlElement | undefined,
-  context: TextBoxContext,
-  placeholder?: string,
-): string | undefined {
-  if (!color || color.ns !== A) return undefined;
-  const val = plain(color, "val");
-  let hex: string | undefined;
-  if (color.local === "srgbClr") hex = val;
-  else if (color.local === "sysClr") hex = plain(color, "lastClr");
-  else if (color.local === "prstClr") hex = val ? PRESET[val] : undefined;
-  else if (color.local === "schemeClr" && val === "phClr") hex = placeholder;
-  else if (color.local === "schemeClr" && val) hex = themeColors(context)[MAPPED[val] ?? val];
-  return hex && /^[0-9A-Fa-f]{6}$/.test(hex) ? modified(hex.toUpperCase(), color) : undefined;
+export interface Paint {
+  readonly color: string;
+  readonly theme?: ColorLinkJSON;
 }
+
+/** `paint`'s link under `key`, when it has one. @internal */
+export const linkUnder = (
+  key: string,
+  paint: Paint | null | undefined,
+): Record<string, ColorLinkJSON> => (paint?.theme ? { [key]: paint.theme } : {});
+
+/**
+ * A DrawingML color element (`a:srgbClr`, `a:schemeClr`…) with its changes in their order;
+ * `placeholder` is what a theme style's `phClr` stands for.
+ * @internal
+ */
+export function paintOf(
+  el: XmlElement | undefined,
+  context: TextBoxContext,
+  placeholder?: Paint,
+): Paint | undefined {
+  if (!el || el.ns !== A) return undefined;
+  const val = plain(el, "val");
+  let hex: string | undefined;
+  let link: ColorLinkJSON | undefined;
+  if (el.local === "srgbClr") hex = val;
+  else if (el.local === "sysClr") hex = plain(el, "lastClr");
+  else if (el.local === "prstClr") hex = val ? PRESET[val] : undefined;
+  else if (el.local === "schemeClr" && val === "phClr") {
+    hex = placeholder?.color;
+    link = placeholder?.theme;
+  } else if (el.local === "schemeClr" && val) {
+    const slot = themeSlot(val);
+    hex = slot ? themeColors(context)[slot] : undefined;
+    if (LINK_NAMES.includes(val) && followsTheme(context)) link = { color: val };
+  }
+  if (!hex || !/^[0-9A-Fa-f]{6}$/.test(hex)) return undefined;
+  const mods: ColorChangeJSON[] = [];
+  let whole = true;
+  for (const change of elements(el)) {
+    const value = integer(plain(change, "val"));
+    if (CHANGES.has(change.local) && value !== undefined && Math.abs(value) <= MAX_EMU)
+      mods.push({ type: change.local as ColorChangeJSON["type"], value });
+    else whole = false;
+  }
+  if (link?.mods) {
+    // The placeholder's own changes first, from the theme's color: no rounding in between.
+    const base = themeColors(context)[themeSlot(link.color) ?? ""];
+    const all = [...link.mods, ...mods];
+    if (base && whole && all.length <= 16)
+      return { color: changedColor(base, all), theme: { color: link.color, mods: all } };
+  }
+  const color = changedColor(hex, mods);
+  // Changed in a way Foli does not compute (`a:gray`, `a:comp`…): a color, no link.
+  if (!link || !whole || link.mods || mods.length > 16) return { color };
+  return { color, theme: mods.length ? { ...link, mods } : link };
+}
+
+/** The RRGGBB of `paintOf`. @internal */
+export const colorOf = (
+  el: XmlElement | undefined,
+  context: TextBoxContext,
+  placeholder?: Paint,
+): string | undefined => paintOf(el, context, placeholder)?.color;
 
 /** @internal */
 export const firstColor = (el: XmlElement | undefined) =>
   el?.children.find((c) => c.kind === "element") as XmlElement | undefined;
 
-/** A fill (`a:noFill`, `a:solidFill`, `a:gradFill`'s first stop) as RRGGBB, null for none. */
-function fillOf(
-  parent: XmlElement | undefined,
-  context: TextBoxContext,
-): string | null | undefined {
+/** A fill (`a:noFill`, `a:solidFill`, `a:gradFill`'s first stop) as its color, null for none. */
+function fillOf(parent: XmlElement | undefined, context: TextBoxContext): Paint | null | undefined {
   if (kid(parent, A, "noFill")) return null;
   const solid = kid(parent, A, "solidFill");
-  if (solid) return colorOf(firstColor(solid), context) ?? null;
+  if (solid) return paintOf(firstColor(solid), context) ?? null;
   const gradient = kid(parent, A, "gradFill");
-  if (gradient) return colorOf(firstColor(descendant(gradient, A, "gs")), context) ?? null;
+  if (gradient) return paintOf(firstColor(descendant(gradient, A, "gs")), context) ?? null;
   return undefined;
 }
 
@@ -305,14 +327,14 @@ function drawingBox(
   if (width === undefined || height === undefined) return undefined;
   const style = kid(shape, WPS, "style");
   const fill =
-    fillOf(spPr, context) ?? colorOf(firstColor(kid(style, A, "fillRef")), context) ?? null;
+    fillOf(spPr, context) ?? paintOf(firstColor(kid(style, A, "fillRef")), context) ?? null;
   const ln = kid(spPr, A, "ln");
   const lnFill = ln ? fillOf(ln, context) : undefined;
   const lnColor =
-    lnFill === undefined ? colorOf(firstColor(kid(style, A, "lnRef")), context) : lnFill;
+    lnFill === undefined ? paintOf(firstColor(kid(style, A, "lnRef")), context) : lnFill;
   // A line with no width given is DrawingML's default, 0.75 pt (Word draws it so).
   const outline =
-    lnColor && (ln || style) ? { color: lnColor, width: emu(plain(ln, "w")) ?? 9525 } : null;
+    lnColor && (ln || style) ? { ...lnColor, width: emu(plain(ln, "w")) ?? 9525 } : null;
   const body = kid(shape, WPS, "bodyPr");
   const inset = {
     left: emu(plain(body, "lIns")) ?? DEFAULT_INSET.left,
@@ -330,7 +352,8 @@ function drawingBox(
       width,
       height,
       ...(float ? { float } : {}),
-      fill,
+      fill: fill?.color ?? null,
+      ...linkUnder("fillTheme", fill),
       outline,
       ...(sameInset(inset) ? {} : { inset }),
       ...(anchor === "ctr"

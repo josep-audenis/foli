@@ -30,6 +30,7 @@ import {
   RUN_PROPERTY_MARKS,
   TAB_LEADERS,
 } from "../v3/schema.js";
+import { isThemeColor, type ThemeColorJSON, themeAttrs } from "../v3/themecolor.js";
 import { attempt } from "./attempt.js";
 import { making } from "./change.js";
 import { chainCommands } from "./dialogs.js";
@@ -714,9 +715,12 @@ export const HIGHLIGHT_HEX: Readonly<Record<string, string>> = {
  * explicit `auto` where a style colors the text.
  * @internal
  */
-export function setWordTextColor(color: string | null): Command {
+export function setWordTextColor(color: string | null, theme?: ThemeColorJSON): Command {
+  if (theme && !isThemeColor(theme)) return () => false;
   return setRunMark("color", (_existing, inherited, type) => {
     if (color === null) return inherited.color === null ? null : type.create({ value: "auto" });
+    // Of the theme: said, whatever the style gives in the theme there is now.
+    if (theme) return type.create({ value: word(color), ...themeAttrs(theme) });
     return inherited.color === word(color) ? null : type.create({ value: word(color) });
   });
 }
@@ -2269,11 +2273,20 @@ export const UNDERLINE_STYLES = [
 /**
  * The selected text (or the text typed next) underlined in `style`; null removes it. `color`
  * (`#rrggbb`, null for automatic; left out: the text's own stays) is the underline's color, as
- * Word's Font dialog sets it.
+ * Word's Font dialog sets it; `theme`, the color of the theme that it is (schema 20).
  */
-export function setUnderline(style: string | null, color?: string | null): Command {
+export function setUnderline(
+  style: string | null,
+  color?: string | null,
+  theme?: ThemeColorJSON,
+): Command {
+  if (theme && !isThemeColor(theme)) return () => false;
   return setRunMark("underline", (existing, inherited, type) => {
     if (style === null) return inherited.underline === null ? null : type.create({ style: "none" });
+    if (color && theme) return type.create({ style, color: word(color), ...themeAttrs(theme) });
+    // Its own color of the theme stays one.
+    if (color === undefined && existing?.attrs.themeColor)
+      return type.create({ ...existing.attrs, style });
     // Left out: the color the text shows now, its own or its style's.
     const want =
       color === undefined
@@ -2650,6 +2663,10 @@ export interface ParagraphShading {
   pattern: string;
   color?: string;
   fill?: string;
+  /** The color of the theme that `fill` is (`accent1`…), with its tint or shade (a hex byte). */
+  themeFill?: string;
+  themeFillTint?: string;
+  themeFillShade?: string;
 }
 
 /**

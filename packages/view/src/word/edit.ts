@@ -23,6 +23,7 @@ import {
   type RunFormat,
   referencesIn,
   resolvedCommentIds,
+  themedDrawing,
   type WordContext,
 } from "@folijs/core/internal";
 import {
@@ -479,7 +480,7 @@ export class WordRenderer {
           // A chart or SmartArt (Phase 40): drawn, read-only, one position, placed as a picture.
           const span = doc.createElement("span");
           span.setAttribute("contenteditable", "false");
-          const box = graphicElement(child.attrs, doc);
+          const box = graphicElement(themedDrawing(child.attrs, this.#context.envelope.theme), doc);
           if (child.attrs.float && !this.#clipboard && !hidden) {
             geometry ??= floatGeometry(this.#context.envelope.section);
             const { nodes, holder } = floatElements(child.attrs, doc, this.#image, geometry, box);
