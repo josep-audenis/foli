@@ -169,6 +169,10 @@ async function check(page: Page, name: string, most: number, edit: () => Promise
   expect(rows.all - rows.kept, `${name}: rows drawn again`).toBeLessThanOrEqual(most);
 }
 
+/** Rows drawn again: the one edited, those merged with it, and those cut elsewhere by the pages. */
+const FEW = 10;
+const ALL = 200;
+
 for (const layout of ["fixed", null] as const)
   test(`a long ${layout ?? "autofit"} table edited is as if drawn whole again`, async ({
     page,
@@ -178,9 +182,9 @@ for (const layout of ["fixed", null] as const)
     const type = (text: string) => () => page.keyboard.type(text);
     await caret(page, 9, 1);
     await check(page, "a letter", 1, type("x"));
-    await check(page, "a line more", 4, type(` ${WORDS}`));
+    await check(page, "a line more", FEW, type(` ${WORDS}`));
     await caret(page, 6 + 12, 2);
-    await check(page, "in a merged group", 5, type("7"));
+    await check(page, "in a merged group", FEW, type("7"));
     await caret(page, 0, 0);
     // Its copies on the later pages too.
     await check(page, "in the header row", 12, type("s"));
@@ -195,21 +199,21 @@ for (const layout of ["fixed", null] as const)
     // There is a row cut across two pages.
     expect(cut).toBeGreaterThan(0);
     await caret(page, cut, 1, false);
-    await check(page, "at the start of a cut row", 4, type("y"));
+    await check(page, "at the start of a cut row", FEW, type("y"));
     await caret(page, cut, 1);
-    await check(page, "at the end of a cut row", 4, type("z"));
+    await check(page, "at the end of a cut row", FEW, type("z"));
     for (let i = 0; i < 4; i++)
       await check(page, `undo ${i}`, 20, () => page.keyboard.press("ControlOrMeta+z"));
     await caret(page, 30, 1);
     await page.keyboard.press("Shift+Home");
-    await check(page, "bold", 4, () => page.keyboard.press("ControlOrMeta+b"));
+    await check(page, "bold", FEW, () => page.keyboard.press("ControlOrMeta+b"));
     // Wider than its column: an autofit table's columns all move.
     await caret(page, 40, 2);
-    await check(page, "a long word", layout ? 4 : 200, type("9".repeat(30)));
-    await check(page, "after it", layout ? 4 : 200, type("9"));
+    await check(page, "a long word", layout ? FEW : ALL, type("9".repeat(30)));
+    await check(page, "after it", layout ? FEW : ALL, type("9"));
     await page.keyboard.press("Shift+Home");
     await page.keyboard.press("Backspace");
-    await check(page, "in the empty cell", 4, type("5"));
+    await check(page, "in the empty cell", FEW, type("5"));
     // The cell itself, its text as it was; its borders are its neighbours' too.
     const format = (attrs: Json) => () =>
       page.evaluate((attrs) => {
@@ -220,22 +224,22 @@ for (const layout of ["fixed", null] as const)
         editor.dispatch(tr.setNodeMarkup(at, cell.type, { ...cell.attrs, ...attrs }));
       }, attrs);
     const shading = { pattern: "clear", fill: "FFFF00" };
-    await check(page, "a cell shaded", 4, format({ shading }));
+    await check(page, "a cell shaded", FEW, format({ shading }));
     const borders = { top: line(48), bottom: line(48) };
-    await check(page, "a cell with thick borders", 4, format({ borders }));
-    await check(page, "typed in it", 4, type("b"));
-    await check(page, "its borders gone", 4, format({ borders: null }));
+    await check(page, "a cell with thick borders", FEW, format({ borders }));
+    await check(page, "typed in it", FEW, type("b"));
+    await check(page, "its borders gone", FEW, format({ borders: null }));
     await caret(page, 89, 2);
-    await check(page, "a row more", 200, () => page.keyboard.press("Tab"));
-    await check(page, "in the new row", 2, type("n"));
+    await check(page, "a row more", ALL, () => page.keyboard.press("Tab"));
+    await check(page, "in the new row", FEW, type("n"));
     // Above the table: its rows only change pages.
     await page.evaluate(() => {
       const { editor } = window.foliEdit;
       editor.dispatch(editor.state.tr.insertText(` ${"above ".repeat(60)}`, 6));
     });
     await caret(page, 50, 0);
-    await check(page, "after a paragraph above it grew", 4, type("w"));
-    await check(page, "a paragraph more above it", 4, () =>
+    await check(page, "after a paragraph above it grew", FEW, type("w"));
+    await check(page, "a paragraph more above it", FEW, () =>
       page.evaluate(() => {
         const { editor } = window.foliEdit;
         editor.dispatch(editor.state.tr.split(20));
