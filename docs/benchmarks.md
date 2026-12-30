@@ -646,7 +646,8 @@ commit it started from and this one in turns, three times each, Chromium, the de
 A key in the table is painted 16 times faster, 17 with gridlines on. Firefox and WebKit, this commit
 alone, once: a key in the table 31 and 43 in its handler, 40 and 63 painted (38 and 61 with
 gridlines on). What is left still grows with the table (every row is read from the model again), and
-it is drawn whole at each key when a word in an autofit table is wider than its column.
+an autofit table is drawn whole at each key in some cases, a word wider than its column among them
+([limitations.md](limitations.md)).
 
 ## Bundle size (Phase 6.4)
 

@@ -668,7 +668,8 @@ function drawnEdges(frame: Frame, wrapper: HTMLElement): Map<number, number> {
 /**
  * Whether `wrapper`, some rows of an autofit table laid out by themselves, comes to the `columns`
  * (twips) the whole table was drawn at. Not when a word in them makes its column wider, nor when
- * one elsewhere in the table does.
+ * one elsewhere in the table does, nor when a row elsewhere has a thicker left or right outer
+ * border: the browser takes part of a pixel from every column for it.
  * @internal
  */
 export function keepsColumns(

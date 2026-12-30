@@ -2269,7 +2269,8 @@ export class EditorView {
    *
    * shortcut: an autofit table whose words make a column wider than its grid is drawn whole at
    * each change, any word can move all its columns; keep each column's narrowest width when
-   * long tables of that kind are slow to type in.
+   * long tables of that kind are slow to type in. So is one where a row that stays has the widest
+   * outer borders; draw such a row, empty, beside those measured when that is slow.
    */
   private keptTable(
     before: FrameState,
@@ -7003,7 +7004,8 @@ export class EditorView {
     if (!on) return;
     injectStyles(this.host);
     ruleTables(this.host);
-    // Only what is drawn anew, wherever it is: a key costs nothing for the tables that stay.
+    // Only what changes, wherever it is: a table on a page is marked again when one of its rows is
+    // drawn, comes or goes, and a key costs nothing for the others.
     this.gridlines = new MutationObserver(ruleChanged);
     this.gridlines.observe(this.host, { childList: true, subtree: true });
   }

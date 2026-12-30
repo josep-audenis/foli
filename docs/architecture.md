@@ -787,7 +787,9 @@ header's copies too. The whole table is drawn again when a row is inserted or de
 table's own properties, more than half of its rows, the fonts or the page's width change, at the
 first change at another zoom of the view or of the screen (borders are whole pixels of the screen, so
 each row has another height), for a change in a row holding a nested table, and, in an autofit table,
-when a word is or gets wider than its column (`keepsColumns`: any column may move then). While
+when the rows drawn do not come to its columns by themselves (`keepsColumns`): when a word is or gets
+wider than its column, as any column may move then, and when a row that is not among them has a
+thicker left or right outer border, which moves every column by part of a pixel. While
 composing nothing is measured or moved, as before; the rows composed in are drawn again after it.
 What is kept with a table's elements must follow its rows too: gridlines are marked again on a page's
 table when rows of it are drawn, come or go (`ruleChanged`). `long-table.spec.ts` compares the pages

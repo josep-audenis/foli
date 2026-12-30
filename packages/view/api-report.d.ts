@@ -496,7 +496,8 @@ export declare class EditorView {
      *
      * shortcut: an autofit table whose words make a column wider than its grid is drawn whole at
      * each change, any word can move all its columns; keep each column's narrowest width when
-     * long tables of that kind are slow to type in.
+     * long tables of that kind are slow to type in. So is one where a row that stays has the widest
+     * outer borders; draw such a row, empty, beside those measured when that is slow.
      */
     private keptTable;
     /** The note references shown, with their numbers as the last flow's pages make them. */
