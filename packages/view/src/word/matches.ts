@@ -4,7 +4,8 @@
  * shortcut: a browser without the API marks nothing (the current match is still selected and
  * scrolled to on Next); draw boxes if one that matters lacks it.
  */
-import { type FindOptions, findInText } from "@folijs/core";
+import { type FindOptions, type FoundMatches, findInText } from "@folijs/core";
+import { plainQuery } from "@folijs/core/internal";
 import { TEXT_BOX_ATTR } from "./blocks.js";
 import { PAGE_FIELD_ATTR } from "./regions.js";
 
@@ -65,6 +66,19 @@ export class MatchMarks {
     this.all = all;
     this.current = current;
   }
+}
+
+/**
+ * The text `found` looks for, when it is no more than a text to find anywhere: then a drawn copy of
+ * a story is searched as it stands. Null with codes, wildcards, formatting or a part to look in.
+ * @internal
+ */
+export function textLookedFor(found: FoundMatches): string | null {
+  if (found.wildcards || found.format || found.within) return null;
+  if (found.matchPrefix || found.matchSuffix || found.ignorePunctuation || found.ignoreSpace)
+    return null;
+  const read = found.codes ? plainQuery(found.query) : { text: found.query };
+  return read && typeof read === "object" ? read.text : null;
 }
 
 /**

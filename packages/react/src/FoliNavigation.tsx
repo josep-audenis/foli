@@ -6,7 +6,12 @@ import {
   documentOutline,
   type Editor,
   type EditorState,
+  type FindFormat,
   type FindMatch,
+  type FindOptions,
+  type FindPlace,
+  type FindProblem,
+  type FindRange,
   fieldCodesShown,
   findAll,
   findInComments,
@@ -22,10 +27,12 @@ import {
   replace,
   replaceAll,
   replaceInComments,
+  search,
+  similarFormat,
   type Transaction,
   trackState,
 } from "@folijs/core";
-import { StoryStep, wordContext } from "@folijs/core/internal";
+import { StoryStep, withCodes, wordContext } from "@folijs/core/internal";
 import { keyName } from "@folijs/view";
 import {
   createContext,
@@ -45,7 +52,14 @@ import {
   useEditorState,
   useIsomorphicLayoutEffect,
 } from "./editor.js";
-import { translate, useLang, useMessages } from "./messages.js";
+import { FindFormatting, FormatDialog, formatText } from "./FindFormatting.js";
+import {
+  MessagesContext,
+  type ToolbarMessages,
+  translate,
+  useLang,
+  useMessages,
+} from "./messages.js";
 
 /** Every string the find panel, Go to, the bookmarks and the outline show, in English (39.1). */
 export const navigationMessages = [
@@ -112,14 +126,108 @@ export const navigationMessages = [
   "Document outline",
   "Outline",
   "No headings.",
+  // Special characters, formatting and places (Phase 54).
+  "More",
+  "Wildcards",
+  "Match prefix",
+  "Match suffix",
+  "Ignore punctuation",
+  "Ignore spaces",
+  "Look in",
+  "Whole document",
+  "Main text",
+  "Headers and footers",
+  "Footnotes and endnotes",
+  "Text boxes",
+  "Selection",
+  "Select the text to look in first.",
+  "Similar formatting: {formatting}",
+  "Special",
+  "Choose a character",
+  "Insert",
+  "Style",
+  "Highlight",
+  "Highlighted",
+  "Not highlighted",
+  "Any",
+  "As it is",
+  "Font…",
+  "Paragraph…",
+  "No formatting",
+  "Not: {formatting}",
+  "Font color: {color}",
+  "Automatic",
+  "Paragraph mark",
+  "Tab character",
+  "Manual line break",
+  "Page break",
+  "Column break",
+  "Nonbreaking space",
+  "Nonbreaking hyphen",
+  "Optional hyphen",
+  "Em dash",
+  "En dash",
+  "Caret character",
+  "Section break",
+  "Footnote mark",
+  "Endnote mark",
+  "Picture or object",
+  "Field",
+  "Comment mark",
+  "Any character",
+  "Any characters",
+  "Any digit",
+  "Any letter",
+  "White space",
+  "One character of a range",
+  "No character of these",
+  "Beginning of a word",
+  "End of a word",
+  "A part to keep",
+  "One or more of the last",
+  "A number of the last",
+  "The text found",
+  "Bold",
+  "Italic",
+  "Strikethrough",
+  "Double strikethrough",
+  "All caps",
+  "Small caps",
+  "Hidden",
+  "Underline",
+  "Shading",
+  "Superscript or subscript",
+  "Character spacing",
+  "Position",
+  "Align left",
+  "Align center",
+  "Align right",
+  "Justify",
+  "Outline level",
+  "Indent",
+  "Spacing",
+  "Line and page breaks",
+  "a picture, a note or another object",
+  "a paragraph mark that has to stay",
+  "{status}. The search stopped early: there may be more.",
+  "Nothing was replaced: the search takes too much work. Make it simpler, or look in less.",
+  "There is no such special character.",
+  "A bracket is missing or empty.",
+  "A range goes from the first character to the last, as in [a-z].",
+  "There is nothing there to repeat, or its numbers are wrong.",
+  "There is no such part in parentheses.",
+  "The text to find is not complete.",
 ] as const;
 
-type NavigationMessage = (typeof navigationMessages)[number];
+/** One of `navigationMessages`. @internal */
+export type NavigationMessage = (typeof navigationMessages)[number];
 
 /** Translations of the navigation's strings, by their English text (`navigationMessages`). */
 export type NavigationMessages = Partial<Readonly<Record<NavigationMessage, string>>>;
 
 type T = (message: NavigationMessage, values?: Record<string, string | number>) => string;
+/** The panels' translator's type. @internal */
+export type NavigationT = T;
 
 /** The panels' translator, from `FoliNavigation`. */
 const NavigationT = createContext<T>((message, values) => translate(undefined, message, values));
@@ -142,9 +250,100 @@ const REFUSALS: Record<ReplaceRefusal, NavigationMessage> = {
   field: "across a field's edge",
   "field-code": "a field code",
   deleted: "deleted text",
+  object: "a picture, a note or another object",
+  mark: "a paragraph mark that has to stay",
   stale: "changed text",
   refused: "could not be changed",
 };
+
+/** Why a query or a replacement cannot be read. */
+const PROBLEMS: Record<FindProblem, NavigationMessage> = {
+  code: "There is no such special character.",
+  bracket: "A bracket is missing or empty.",
+  range: "A range goes from the first character to the last, as in [a-z].",
+  repeat: "There is nothing there to repeat, or its numbers are wrong.",
+  group: "There is no such part in parentheses.",
+  pattern: "The text to find is not complete.",
+};
+
+/** What the panel looks for, and how. */
+interface Settings {
+  query: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+  wildcards: boolean;
+  matchPrefix: boolean;
+  matchSuffix: boolean;
+  ignorePunctuation: boolean;
+  ignoreSpace: boolean;
+  place: "all" | "selection" | FindPlace;
+  /** With `place` "selection": what was selected when it was picked. */
+  within?: FindRange | undefined;
+  format?: FindFormat | undefined;
+  /** `format` was read from the text, not named by the user. */
+  similar?: boolean;
+}
+const PLAIN: Settings = {
+  query: "",
+  matchCase: false,
+  wholeWord: false,
+  wildcards: false,
+  matchPrefix: false,
+  matchSuffix: false,
+  ignorePunctuation: false,
+  ignoreSpace: false,
+  place: "all",
+};
+/** What is ticked only without wildcards, as in Word: a pattern says these itself. */
+const WORDS = [
+  ["matchPrefix", "Match prefix"],
+  ["matchSuffix", "Match suffix"],
+  ["ignorePunctuation", "Ignore punctuation"],
+  ["ignoreSpace", "Ignore spaces"],
+] as const;
+const PLACES = [
+  ["all", "Whole document"],
+  ["body", "Main text"],
+  ["headers", "Headers and footers"],
+  ["notes", "Footnotes and endnotes"],
+  ["textBoxes", "Text boxes"],
+  ["selection", "Selection"],
+] as const;
+
+/** The settings as core's options; `within` is where the selection picked is by now. */
+function optionsOf(settings: Settings, within: FindRange | null): FindOptions {
+  const { wildcards, place, format } = settings;
+  const words = wildcards
+    ? {}
+    : {
+        matchCase: settings.matchCase,
+        wholeWord: settings.wholeWord,
+        ...Object.fromEntries(WORDS.filter(([key]) => settings[key]).map(([key]) => [key, true])),
+      };
+  return {
+    codes: true,
+    ...words,
+    ...(wildcards ? { wildcards } : {}),
+    ...(format ? { format } : {}),
+    ...(place === "selection"
+      ? { within: within ?? { story: null, ranges: [] } }
+      : place === "all"
+        ? {}
+        : { in: [place] }),
+  };
+}
+const looks = (settings: Settings) => !!settings.query || !!settings.format;
+
+/** `range` where `transactions` leave it: what is typed at its ends is in it. */
+function mapRange(range: FindRange, transactions: readonly Transaction[]): FindRange {
+  let { ranges } = range;
+  for (const tr of transactions) {
+    if (!tr.docChanged) continue;
+    const mapping = range.story === null ? tr.mapping : tr.mapping.storyMapping(range.story);
+    ranges = ranges.map(([from, to]) => [mapping.map(from, -1), mapping.map(to, 1)] as const);
+  }
+  return ranges === range.ranges ? range : { ...range, ranges };
+}
 
 type Where = "header" | "footer" | "footnote" | "endnote" | "textBox";
 const WHERE: Record<string, Where> = {
@@ -221,7 +420,12 @@ function searchKey(state: EditorState): readonly unknown[] {
   ];
 }
 
-function reportText(t: T, { replaced, refused }: ReplaceReport): string {
+function reportText(t: T, { replaced, refused, stopped, problem }: ReplaceReport): string {
+  if (problem) return t(PROBLEMS[problem]);
+  if (stopped)
+    return t(
+      "Nothing was replaced: the search takes too much work. Make it simpler, or look in less.",
+    );
   const done = t("Replaced {count}.", { count: replaced });
   if (!refused.length) return done;
   const reasons = [...new Set(refused.map((r) => t(REFUSALS[r.reason])))].join(", ");
@@ -248,13 +452,11 @@ export function FoliNavigation({
   const [request, setRequest] = useState(0);
   const [bookmarks, setBookmarks] = useState(false);
   const [outline, setOutline] = useState(false);
-  const [query, setQuery] = useState("");
-  const [matchCase, setMatchCase] = useState(false);
-  const [wholeWord, setWholeWord] = useState(false);
+  const [settings, setSettings] = useState(PLAIN);
   /** Where the focus goes back to. */
   const restore = useRef<HTMLElement | null>(null);
-  const live = useRef({ query, matchCase, wholeWord, panel });
-  live.current = { query, matchCase, wholeWord, panel };
+  const live = useRef(settings);
+  live.current = settings;
 
   const remember = useCallback(() => {
     const element = typeof document === "undefined" ? null : document.activeElement;
@@ -276,8 +478,9 @@ export function FoliNavigation({
   useEffect(() => {
     const step = (backward: boolean) => {
       const current = live.current;
-      if (!current.query) return false;
-      const target = nextMatch(body, findAll(body, current.query, current), backward);
+      if (!looks(current)) return false;
+      const matches = findAll(body, current.query, optionsOf(current, null));
+      const target = nextMatch(body, matches, backward);
       if (target) goTo(body, target, { focus: true });
       return true;
     };
@@ -290,6 +493,8 @@ export function FoliNavigation({
         setRequest((n) => n + 1);
         return true;
       }
+      const similar = asked === "similar" ? similarFormat(activeState(body).state) : null;
+      if (asked === "similar" && !similar) return false;
       remember();
       if (asked === "bookmarks") {
         setBookmarks(true);
@@ -300,9 +505,24 @@ export function FoliNavigation({
         const { state } = activeState(body);
         const { from, to, empty } = state.selection;
         const text = empty ? "" : state.doc.textBetween(from, to, "\n");
-        if (query !== undefined) setQuery(query);
-        else if (text && text.length < 256 && !text.includes("\n")) setQuery(text);
-        setPanel(asked === "replace" && readOnly ? "find" : asked);
+        if (similar) setSettings({ ...PLAIN, format: similar, similar: true });
+        else if (asked === "objects") setSettings({ ...PLAIN, query: "^g" });
+        else {
+          const wanted =
+            query ?? (text && text.length < 256 && !text.includes("\n") ? text : undefined);
+          // Text to find is itself: a `^` or a `*` in it stands for nothing.
+          const typed = (current: Settings) => {
+            const codes = withCodes(wanted ?? "");
+            return current.wildcards ? codes.replace(/[\\()[\]{}<>?*@]/g, "\\$&") : codes;
+          };
+          if (wanted !== undefined)
+            setSettings((current) => ({ ...current, query: typed(current) }));
+        }
+        setPanel(
+          asked === "similar" || asked === "objects" || (asked === "replace" && readOnly)
+            ? "find"
+            : asked,
+        );
         setRequest((n) => n + 1);
       }
       return true;
@@ -315,53 +535,54 @@ export function FoliNavigation({
 
   return (
     <NavigationT.Provider value={t}>
-      <div className="foli-navigation" data-foli-navigation="" lang={lang}>
-        {panel && (
-          <FindPanel
-            body={body}
-            mode={panel}
-            request={request}
-            readOnly={readOnly}
-            query={query}
-            matchCase={matchCase}
-            wholeWord={wholeWord}
-            onQuery={setQuery}
-            onMatchCase={setMatchCase}
-            onWholeWord={setWholeWord}
-            onMode={setPanel}
-            onBookmarks={() => {
-              setBookmarks(true);
-              setRequest((n) => n + 1);
-            }}
-            onClose={() => {
-              setPanel(null);
-              giveBack();
-            }}
-          />
-        )}
-        {bookmarks && (
-          <BookmarksDialog
-            body={body}
-            active={active}
-            readOnly={readOnly}
-            request={request}
-            onClose={(moved) => {
-              setBookmarks(false);
-              if (!moved) giveBack();
-              else restore.current = null;
-            }}
-          />
-        )}
-        {outline && (
-          <OutlinePanel
-            body={body}
-            onClose={() => {
-              setOutline(false);
-              giveBack();
-            }}
-          />
-        )}
-      </div>
+      <MessagesContext.Provider value={messages as ToolbarMessages | undefined}>
+        <div className="foli-navigation" data-foli-navigation="" lang={lang}>
+          {panel && (
+            <FindPanel
+              body={body}
+              mode={panel}
+              request={request}
+              readOnly={readOnly}
+              settings={settings}
+              onSettings={setSettings}
+              onMode={setPanel}
+              onBookmarks={() => {
+                setBookmarks(true);
+                setRequest((n) => n + 1);
+              }}
+              onClose={() => {
+                setPanel(null);
+                // Nothing follows the selection picked while the panel is away.
+                if (settings.place === "selection")
+                  setSettings({ ...settings, place: "all", within: undefined });
+                giveBack();
+              }}
+            />
+          )}
+          {bookmarks && (
+            <BookmarksDialog
+              body={body}
+              active={active}
+              readOnly={readOnly}
+              request={request}
+              onClose={(moved) => {
+                setBookmarks(false);
+                if (!moved) giveBack();
+                else restore.current = null;
+              }}
+            />
+          )}
+          {outline && (
+            <OutlinePanel
+              body={body}
+              onClose={() => {
+                setOutline(false);
+                giveBack();
+              }}
+            />
+          )}
+        </div>
+      </MessagesContext.Provider>
     </NavigationT.Provider>
   );
 }
@@ -371,12 +592,8 @@ interface FindPanelProps {
   mode: PanelMode;
   request: number;
   readOnly: boolean;
-  query: string;
-  matchCase: boolean;
-  wholeWord: boolean;
-  onQuery(query: string): void;
-  onMatchCase(on: boolean): void;
-  onWholeWord(on: boolean): void;
+  settings: Settings;
+  onSettings(change: (settings: Settings) => Settings): void;
   onMode(mode: PanelMode): void;
   onBookmarks(): void;
   onClose(): void;
@@ -389,6 +606,9 @@ interface Found {
   scroll: boolean;
   /** The document changed since `matches` were found: only `current` is known to be right. */
   stale?: boolean;
+  /** The search took too much work: `matches` may not be all. */
+  stopped?: boolean;
+  problem?: FindProblem | null;
 }
 
 /** How long typing in the document pauses before the matches are looked for again, in ms. */
@@ -400,12 +620,8 @@ function FindPanel({
   mode: asked,
   request,
   readOnly,
-  query,
-  matchCase,
-  wholeWord,
-  onQuery,
-  onMatchCase,
-  onWholeWord,
+  settings,
+  onSettings,
   onMode,
   onBookmarks,
   onClose,
@@ -416,16 +632,40 @@ function FindPanel({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
+  const { query, format } = settings;
+  const searching = looks(settings);
+  const set = useCallback(
+    (change: Partial<Settings>) => onSettings((current) => ({ ...current, ...change })),
+    [onSettings],
+  );
   const [replacement, setReplacement] = useState("");
+  /** Formatting for what replaces the text. */
+  const [give, setGive] = useState<FindFormat | undefined>();
+  const [more, setMore] = useState(false);
+  const [dialog, setDialog] = useState<{
+    part: "font" | "paragraph";
+    give: boolean;
+    from: HTMLElement;
+  } | null>(null);
   const [found, setFound] = useState<Found>({ matches: [], current: null, scroll: false });
   const [message, setMessage] = useState("");
   const [version, setVersion] = useState(0);
-  const options = useMemo(() => ({ matchCase, wholeWord }), [matchCase, wholeWord]);
+  /** Where the selection picked to look in is by now: it moves with the text. */
+  const within = useRef<FindRange | null>(null);
+  const picked = useRef<FindRange | undefined>(undefined);
+  if (picked.current !== settings.within) {
+    picked.current = settings.within;
+    within.current = settings.within ?? null;
+  }
+  const options = useCallback(() => optionsOf(settings, within.current), [settings]);
+  const lookFor = useCallback(() => search(body, query, options()), [body, query, options]);
   // Comments are searched apart, as Word's "Main document" leaves them out (19.2).
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for the document
   const inComments = useMemo(
-    () => findInComments(body, query, options),
-    [body, query, options, version],
+    // A comment is in no place to look in but the whole, and has no formatting to compare.
+    () =>
+      query && settings.place === "all" && !format ? findInComments(body, query, options()) : [],
+    [body, settings, version],
   );
 
   const [focusing, setFocusing] = useState(0);
@@ -441,6 +681,11 @@ function FindPanel({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = body.subscribe((state, transactions) => {
       const next = searchKey(state);
+      if (within.current) {
+        if (transactions.length) within.current = mapRange(within.current, transactions);
+        // Another document: nothing of the old one's selection is in it.
+        else if (next[0] !== key[0]) set({ place: "all", within: undefined });
+      }
       if (transactions.some((tr) => tr.docChanged)) {
         const stories = new Set<string>();
         for (const tr of transactions)
@@ -464,25 +709,29 @@ function FindPanel({
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [body]);
+  }, [body, set]);
 
   // A new search goes to the match at or after the selection.
   useEffect(() => {
-    const matches = findAll(body, query, options);
+    const { matches, stopped, problem } = lookFor();
     setFound({
       matches,
+      stopped,
+      problem,
       current: matches.find((m) => isSelected(body, m)) ?? nextMatch(body, matches),
       scroll: true,
     });
-  }, [body, query, options]);
+  }, [body, lookFor]);
   // The document changed: the same search again, the current match kept if it is still there,
   // and the view left where the person typing has it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for the document
   useEffect(() => {
     if (!version) return;
-    const matches = findAll(body, query, options);
+    const { matches, stopped, problem } = lookFor();
     setFound(({ current }) => ({
       matches,
+      stopped,
+      problem,
       current:
         (current &&
           matches.find(
@@ -493,54 +742,60 @@ function FindPanel({
     }));
   }, [version]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new search says nothing of the last
-  useEffect(() => setMessage(""), [query, options]);
+  useEffect(() => setMessage(""), [settings]);
 
   // With the count shown, in the same frame.
   useIsomorphicLayoutEffect(() => {
-    const { stale, ...shown } = found;
-    const matches = stale ? (shown.current ? [shown.current] : []) : shown.matches;
-    body.storyView?.showMatches(query ? { query, ...options, ...shown, matches } : null);
-  }, [body, query, options, found]);
+    const { stale, current, scroll } = found;
+    const matches = stale ? (current ? [current] : []) : found.matches;
+    body.storyView?.showMatches(
+      searching ? { query, ...options(), current, scroll, matches } : null,
+    );
+  }, [body, query, searching, options, found]);
   useEffect(() => () => body.storyView?.showMatches(null), [body]);
 
-  const show = (matches: readonly FindMatch[], current: FindMatch | null) => {
-    setFound({ matches, current, scroll: true });
+  const show = (now: Omit<Found, "current" | "scroll">, current: FindMatch | null) => {
+    setFound({ ...now, stale: false, current, scroll: true });
     if (current && !goTo(body, current)) setMessage(t(NOT_SHOWN[storyName(body, current)]));
     else setMessage("");
   };
   /** The matches as the document is now, and the current one among them. */
   const now = (): Found => {
     if (!found.stale) return found;
-    const matches = findAll(body, query, options);
+    const { matches, stopped, problem } = lookFor();
     const was = found.current;
     const current =
       (was &&
         matches.find((m) => m.story === was.story && m.from === was.from && m.to === was.to)) ??
       null;
-    return { matches, current, scroll: false };
+    return { matches, stopped, problem, current, scroll: false };
   };
   const step = (backward: boolean) => {
-    const { matches, current } = now();
+    const fresh = now();
+    const { matches, current } = fresh;
     const first = !backward && current && !isSelected(body, current);
-    show(matches, first ? current : nextMatch(body, matches, backward));
+    show(fresh, first ? current : nextMatch(body, matches, backward));
   };
   const replaceCurrent = () => {
-    const { matches, current } = now();
+    const there = now();
+    const { current } = there;
     if (!current) return;
     if (!isSelected(body, current)) {
-      show(matches, current);
+      show(there, current);
       return;
     }
-    const report = replace(body, current, replacement, options);
-    const fresh = findAll(body, query, options);
-    show(fresh, nextMatch(body, fresh));
+    const report = replace(body, current, replacement, { ...options(), give, query });
+    if (report.problem) return setMessage(reportText(t, report));
+    const fresh = lookFor();
+    show(fresh, nextMatch(body, fresh.matches));
     setMessage(reportText(t, report));
   };
   const all = () => {
-    const report = replaceAll(body, query, replacement, options);
+    const report = replaceAll(body, query, replacement, { ...options(), give });
+    if (report.problem || report.stopped) return setMessage(reportText(t, report));
     // What is left at once, as after Replace: not the replaced text for a moment.
-    const fresh = findAll(body, query, options);
-    setFound({ matches: fresh, current: nextMatch(body, fresh), scroll: false });
+    const { matches, stopped, problem } = lookFor();
+    setFound({ matches, stopped, problem, current: nextMatch(body, matches), scroll: false });
     setMessage(reportText(t, report));
   };
 
@@ -561,7 +816,8 @@ function FindPanel({
     else setMessage("");
   };
   const allInComments = () => {
-    const { replaced, refused } = replaceInComments(body, query, replacement, options);
+    const { replaced, refused, problem } = replaceInComments(body, query, replacement, options());
+    if (problem) return setMessage(t(PROBLEMS[problem]));
     setMessage(
       refused
         ? t("Replaced {count} in comments. {refused} left as they are.", {
@@ -600,27 +856,89 @@ function FindPanel({
     (event.currentTarget.querySelector(`[id$="-tab-${next}"]`) as HTMLElement | null)?.focus();
   };
 
+  /** Puts a special character in a field, where the caret was. */
+  const insert = (code: string, into: "find" | "with") => {
+    const field = (into === "find" ? input : replaceInput).current;
+    const value = into === "find" ? query : replacement;
+    const from = field?.selectionStart ?? value.length;
+    const to = field?.selectionEnd ?? from;
+    const next = value.slice(0, from) + code + value.slice(to);
+    if (into === "find") set({ query: next });
+    else setReplacement(next);
+    field?.focus();
+    // Inside what is to be filled in: `[-]`, `()`.
+    const caret = from + (/^[[({]/.test(code) ? 1 : code.length);
+    requestAnimationFrame(() => field?.setSelectionRange(caret, caret));
+  };
+  const pickPlace = (place: Settings["place"]) => {
+    if (place !== "selection") return set({ place, within: undefined });
+    const { story, state } = activeState(body);
+    if (state.selection.empty) return setMessage(t("Select the text to look in first."));
+    const ranges = state.selection.ranges.map(({ from, to }) => [from, to] as const);
+    set({ place, within: { story, ranges } });
+  };
+  /** What is on that the closed part of the panel would hide. */
+  const summary = [
+    ...(settings.wildcards ? [t("Wildcards")] : []),
+    ...(settings.wildcards ? [] : WORDS.filter(([key]) => settings[key]).map(([, l]) => t(l))),
+    ...(settings.place === "all"
+      ? []
+      : PLACES.filter(([key]) => key === settings.place).map(([, l]) => t(l))),
+    ...(format
+      ? [
+          settings.similar
+            ? t("Similar formatting: {formatting}", {
+                formatting: formatText(t, body, format, true),
+              })
+            : formatText(t, body, format),
+        ]
+      : []),
+  ].join(", ");
+  const given = formatText(t, body, give);
+  const check = (
+    key: "matchCase" | "wholeWord" | "wildcards" | (typeof WORDS)[number][0],
+    label: NavigationMessage,
+    disabled = false,
+  ) => (
+    <label key={key} className="foli-find-option">
+      <input
+        type="checkbox"
+        checked={settings[key] && !disabled}
+        disabled={disabled}
+        onChange={(event) => set({ [key]: event.target.checked })}
+      />
+      {t(label)}
+    </label>
+  );
+
   const position = found.current ? found.matches.indexOf(found.current) + 1 : 0;
-  const status =
+  const counted =
     message ||
-    (!query
+    (!searching
       ? ""
-      : found.matches.length && !position
-        ? t("{count} found", { count: found.matches.length })
-        : found.matches.length
-          ? t(
-              found.current?.story
-                ? POSITION_IN[storyName(body, found.current)]
-                : "{position} of {count}",
-              {
-                position,
-                count: found.matches.length,
-              },
-            )
-          : t("No results"));
+      : found.problem
+        ? t(PROBLEMS[found.problem])
+        : found.matches.length && !position
+          ? t("{count} found", { count: found.matches.length })
+          : found.matches.length
+            ? t(
+                found.current?.story
+                  ? POSITION_IN[storyName(body, found.current)]
+                  : "{position} of {count}",
+                {
+                  position,
+                  count: found.matches.length,
+                },
+              )
+            : t("No results"));
+  // A part of the count must not read as all of it.
+  const status =
+    !message && found.stopped
+      ? t("{status}. The search stopped early: there may be more.", { status: counted })
+      : counted;
   // Comments are counted in the status too: it is what a screen reader hears.
   const statusText =
-    query && !message && inComments.length
+    !message && inComments.length
       ? t("{status}, {count} in comments", { status, count: inComments.length })
       : status;
   const tabs: [PanelMode, string][] = [
@@ -629,10 +947,11 @@ function FindPanel({
     ["goTo", t("Go to")],
   ];
 
-  return (
+  const panel = (
     // biome-ignore lint/a11y/noStaticElementInteractions: the dialog's own keys, as the toolbar's
     <div
       role="dialog"
+      hidden={dialog !== null}
       aria-label={t("Find and replace")}
       className="foli-link-dialog foli-find-panel"
       onKeyDown={onKeyDown}
@@ -675,8 +994,15 @@ function FindPanel({
               id={`${id}-find`}
               type="text"
               value={query}
-              onChange={(event) => onQuery(event.target.value)}
+              aria-invalid={!!found.problem || undefined}
+              aria-describedby={summary ? `${id}-find-more` : undefined}
+              onChange={(event) => set({ query: event.target.value })}
             />
+            {summary && (
+              <p id={`${id}-find-more`} className="foli-find-summary">
+                {summary}
+              </p>
+            )}
             {mode === "replace" && (
               <>
                 <label htmlFor={`${id}-with`}>{t("Replace with")}</label>
@@ -685,26 +1011,59 @@ function FindPanel({
                   id={`${id}-with`}
                   type="text"
                   value={replacement}
+                  aria-describedby={given ? `${id}-with-more` : undefined}
                   onChange={(event) => setReplacement(event.target.value)}
                 />
+                {given && (
+                  <p id={`${id}-with-more`} className="foli-find-summary">
+                    {given}
+                  </p>
+                )}
               </>
             )}
-            <label className="foli-find-option">
-              <input
-                type="checkbox"
-                checked={matchCase}
-                onChange={(event) => onMatchCase(event.target.checked)}
-              />
-              {t("Match case")}
-            </label>
-            <label className="foli-find-option">
-              <input
-                type="checkbox"
-                checked={wholeWord}
-                onChange={(event) => onWholeWord(event.target.checked)}
-              />
-              {t("Whole words")}
-            </label>
+            {check("matchCase", "Match case", settings.wildcards)}
+            {check("wholeWord", "Whole words", settings.wildcards)}
+            <button
+              type="button"
+              aria-expanded={more}
+              aria-controls={more ? `${id}-more` : undefined}
+              onClick={() => setMore(!more)}
+            >
+              {t("More")}
+            </button>
+            {more && (
+              <div id={`${id}-more`} className="foli-find-more">
+                {check("wildcards", "Wildcards")}
+                {WORDS.map(([key, label]) => check(key, label, settings.wildcards))}
+                <label htmlFor={`${id}-place`}>{t("Look in")}</label>
+                <select
+                  id={`${id}-place`}
+                  value={settings.place}
+                  onChange={(event) => pickPlace(event.target.value as Settings["place"])}
+                >
+                  {PLACES.map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {t(label)}
+                    </option>
+                  ))}
+                </select>
+                {(mode === "replace" ? [false, true] : [false]).map((forGive) => (
+                  <FindFormatting
+                    key={String(forGive)}
+                    t={t}
+                    body={body}
+                    give={forGive}
+                    wildcards={settings.wildcards}
+                    format={forGive ? give : format}
+                    onInsert={(code) => insert(code, forGive ? "with" : "find")}
+                    onFormat={(next) =>
+                      forGive ? setGive(next) : set({ format: next, similar: false })
+                    }
+                    onDialog={(part, from) => setDialog({ part, give: forGive, from })}
+                  />
+                ))}
+              </div>
+            )}
             <button type="button" disabled={!found.matches.length} onClick={() => step(true)}>
               {t("Previous")}
             </button>
@@ -724,7 +1083,7 @@ function FindPanel({
             <p role="status" className="foli-find-status">
               {statusText}
             </p>
-            {query && inComments.length > 0 && (
+            {inComments.length > 0 && (
               <CommentMatches
                 body={body}
                 matches={inComments}
@@ -736,6 +1095,24 @@ function FindPanel({
         )}
       </div>
     </div>
+  );
+  return (
+    <>
+      {panel}
+      {dialog && (
+        <FormatDialog
+          part={dialog.part}
+          body={body}
+          format={dialog.give ? give : format}
+          onClose={(next) => {
+            if (dialog.give) setGive(next);
+            else if (next !== format) set({ format: next, similar: false });
+            setDialog(null);
+            requestAnimationFrame(() => dialog.from.focus());
+          }}
+        />
+      )}
+    </>
   );
 }
 

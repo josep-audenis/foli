@@ -189,16 +189,23 @@ export {
   type CommentMatch,
   type FindMatch,
   type FindOptions,
+  type FindPlace,
+  type FindRange,
+  type FindResult,
   findAll,
   findInComments,
   findInText,
   nextMatch,
+  type ReplaceOptions,
   type ReplaceRefusal,
   type ReplaceReport,
   replace,
   replaceAll,
   replaceInComments,
+  search,
 } from "./find.js";
+export type { FindProblem } from "./findcodes.js";
+export { type FindFormat, similarFormat } from "./findformat.js";
 export {
   alignAt,
   colorAt,

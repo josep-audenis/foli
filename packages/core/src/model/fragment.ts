@@ -178,10 +178,7 @@ export class Fragment {
     if (current === node) return this;
     const content = this.content.slice();
     content[index] = node;
-    return this.nearby(
-      new Fragment(content, this.size - current.nodeSize + node.nodeSize),
-      index,
-    );
+    return this.nearby(new Fragment(content, this.size - current.nodeSize + node.nodeSize), index);
   }
 
   /**

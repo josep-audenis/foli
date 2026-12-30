@@ -5,10 +5,12 @@ import type { ControlJSON, FoliDocument, StoryJSON, StyleJSON } from "../v3/docu
 import { createDocument, SCHEMA_VERSION } from "../v3/document.js";
 import { createEditor, type Editor } from "./editor.js";
 import { type FindMatch, findAll, nextMatch, replace, replaceAll, search } from "./find.js";
-import { similarFormat } from "./findformat.js";
+import { type FindFormat, similarFormat } from "./findformat.js";
 import { undoDepth } from "./history.js";
 import { acceptAllChanges, rejectAllChanges } from "./review.js";
+import { draftFormat, formatDraft } from "./styledraft.js";
 import { setReviewView } from "./track.js";
+import { setFontSize } from "./wordformat.js";
 
 type Attrs = Record<string, unknown>;
 const t = (text: string, ...marks: (string | NodeJSON)[]): NodeJSON => ({
@@ -476,6 +478,52 @@ describe("formatting (54.3)", () => {
     const format = similarFormat(editor.state);
     expect(format?.style).toBe("Normal");
     expect(found(editor, "", { format })).toEqual(["red", "other"]);
+  });
+});
+
+describe("formatting named in the dialogs", () => {
+  const draftOf = (format: FindFormat) => formatDraft(open([p("a")]).state, format);
+
+  it("starts from blank boxes, and is what a command sets", () => {
+    const draft = draftOf({});
+    expect(draftFormat(draft)).toEqual({});
+    draft.commands.setAlign("center");
+    draft.commands.setTextColor("#ff0000");
+    draft.run(setFontSize(12));
+    expect(draftFormat(draft)).toEqual({
+      paragraph: { justification: "center" },
+      run: [
+        { type: "fontSize", attrs: { value: 24 } },
+        { type: "color", attrs: { value: "FF0000" } },
+      ],
+    });
+  });
+
+  it("comes back as it was named", () => {
+    const formats: FindFormat[] = [
+      { run: [{ type: "bold", attrs: { value: true } }] },
+      { run: [{ type: "bold", attrs: { value: false } }] },
+      { run: [{ type: "color", attrs: { value: "000000" } }] },
+      { run: [{ type: "underline", attrs: { style: "none" } }] },
+      { run: [{ type: "hidden", attrs: { value: true } }] },
+      { paragraph: { indent: { hanging: 360 } } },
+      { paragraph: { indent: { firstLine: 360 }, spacing: { after: 0 } } },
+      { paragraph: { justification: "left", outlineLevel: 9, keepNext: false } },
+    ];
+    for (const format of formats) expect(draftFormat(draftOf(format))).toEqual(format);
+  });
+
+  it("tells an indent in from one out", () => {
+    const editor = open([
+      pa({ indent: { firstLine: 360 } }, "in"),
+      pa({ indent: { hanging: 360 } }, "out"),
+      p("none"),
+    ]);
+    const words = (indent: Attrs) =>
+      findAll(editor, "", { format: { paragraph: { indent } } }).map((m) => m.text);
+    expect(words({ firstLine: 360 })).toEqual(["in"]);
+    expect(words({ hanging: 360 })).toEqual(["out"]);
+    expect(words({ firstLine: 0 })).toEqual(["none"]);
   });
 });
 

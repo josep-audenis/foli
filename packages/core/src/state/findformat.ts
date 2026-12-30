@@ -100,7 +100,13 @@ function shownOf(wanted: ParagraphPropertiesJSON, shown: ParagraphFormat): unkno
     // Left is what a paragraph that names no alignment has.
     if (key === "justification") return own === null || own === "start" ? "left" : own;
     if (value === null || typeof value !== "object" || Array.isArray(value)) return own;
-    return Object.keys(value).map((part) => (own as Json | null)?.[part]);
+    const parts = own as Json | null;
+    return Object.keys(value).map((part) =>
+      // The first line's indent is one thing in two names: in, or out (hanging).
+      part === "firstLine" || part === "hanging"
+        ? Number(parts?.firstLine ?? 0) - Number(parts?.hanging ?? 0)
+        : parts?.[part],
+    );
   });
 }
 
@@ -238,9 +244,13 @@ export function similarFormat(state: EditorState): FindFormat | null {
   const run = runFormatAt(state);
   if (!run) return null;
   const style = paragraphStyleAt(state);
+  return { ...(style ? { style } : {}), run: marksShown(run) };
+}
+
+/** What text shows, as marks to look for; a property left out of `run` is left out. */
+export function marksShown(run: Partial<RunFormat>): MarkJSON[] {
   const marks: MarkJSON[] = [];
   const add = (type: string, attrs: Json) => marks.push({ type, attrs });
-  // Left out: what the selection has in more than one way.
   if (run.font) {
     const { ascii, hAnsi } = run.font;
     if (ascii || hAnsi) add("font", { ...(ascii ? { ascii } : {}), ...(hAnsi ? { hAnsi } : {}) });
@@ -248,7 +258,11 @@ export function similarFormat(state: EditorState): FindFormat | null {
   if (run.size !== undefined) add("fontSize", { value: run.size });
   for (const key of ["bold", "italic", "strike", "doubleStrike", "caps", "smallCaps"] as const)
     if (run[key] !== undefined) add(key, { value: run[key] });
-  if (run.underline !== undefined) add("underline", { style: run.underline ?? "none" });
+  if (run.underline !== undefined)
+    add("underline", {
+      style: run.underline ?? "none",
+      ...(run.underline && run.underlineColor ? { color: run.underlineColor } : {}),
+    });
   if (run.color !== undefined) add("color", { value: run.color ?? "auto" });
   if (run.highlight !== undefined) add("highlight", { value: run.highlight ?? "none" });
   if (run.shading !== undefined)
@@ -256,5 +270,5 @@ export function similarFormat(state: EditorState): FindFormat | null {
   if (run.verticalAlign !== undefined) add("verticalAlign", { value: run.verticalAlign });
   if (run.characterSpacing !== undefined) add("characterSpacing", { value: run.characterSpacing });
   if (run.position !== undefined) add("position", { value: run.position });
-  return { ...(style ? { style } : {}), run: marks };
+  return marks;
 }

@@ -170,7 +170,10 @@ export type NavigationRequest =
   | "next"
   | "previous"
   | "bookmarks"
-  | "outline";
+  | "outline"
+  /** Find pictures, shapes and other objects; find text formatted as at the selection. */
+  | "objects"
+  | "similar";
 
 /**
  * Where a ruler's parts are on the screen (31.1): x and y in client px (as

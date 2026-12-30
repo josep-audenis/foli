@@ -488,6 +488,8 @@ export const toolbarMessages = [
   "Fill",
   "Find",
   "Find and go to",
+  "Find objects",
+  "Find text with similar formatting",
   "Find “{text}” in the document",
   "Find…",
   "First Column",

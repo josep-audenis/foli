@@ -287,8 +287,8 @@ export function ParagraphDialog({
   unit: LengthUnit;
   /** `applied`: the paragraphs changed (the focus may go to the document). */
   onClose: (applied: boolean) => void;
-  /** Tabs…: what was changed is applied, then the Tabs dialog takes this one's place. */
-  onTabs: () => void;
+  /** Tabs…: what was changed is applied, then the Tabs dialog takes this one's place. None: no Tabs…. */
+  onTabs?: () => void;
 }) {
   const t = useT();
   const id = useId();
@@ -380,7 +380,7 @@ export function ParagraphDialog({
     const initial = base.current;
     const done = (applied: boolean) => {
       if (applied) base.current = { ...initial, alignment, outline, special, line, fields, flags };
-      if (mode === "tabs") onTabs();
+      if (mode === "tabs") onTabs?.();
       else if (mode === "close") onClose(applied || live.ran.current);
     };
     const wrong = (field: ParagraphField) => {
@@ -621,9 +621,11 @@ export function ParagraphDialog({
           ]}
         />
         <div className="foli-dialog-buttons">
-          <button type="button" className="foli-dialog-start" onClick={() => apply("tabs")}>
-            {t("Tabs…")}
-          </button>
+          {onTabs && (
+            <button type="button" className="foli-dialog-start" onClick={() => apply("tabs")}>
+              {t("Tabs…")}
+            </button>
+          )}
           <button
             type="button"
             disabled={!live.applied}
