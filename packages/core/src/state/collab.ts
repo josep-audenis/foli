@@ -294,29 +294,51 @@ function refersTo(doc: Node, id: number): boolean {
   return found;
 }
 
-/** A number for each node's content: equal nodes have the same one, whatever they were made by. */
-function numbering(): (node: Node) => number {
+/**
+ * A number for each of `docs`: equal ones have the same. Only what differs is read: they share the
+ * nodes that no step between them touched.
+ */
+function numbered(docs: readonly Node[]): number[] {
+  let parts = docs.map((doc) => doc.content.content);
+  for (;;) {
+    const [first = []] = parts;
+    let start = 0;
+    let end = 0;
+    const shortest = Math.min(...parts.map((part) => part.length));
+    while (start < shortest && parts.every((part) => part[start] === first[start])) start++;
+    while (
+      end < shortest - start &&
+      parts.every((part) => part.at(-1 - end) === first.at(-1 - end))
+    )
+      end++;
+    parts = parts.map((part) => part.slice(start, part.length - end));
+    // One block, or one cell, that differs in what it holds: on inside it.
+    const one = parts[0]?.[0];
+    const inside = parts.every(
+      (part) => part.length === 1 && !part[0]?.isText && one?.sameMarkup(part[0] as Node),
+    );
+    if (!inside) break;
+    parts = parts.map((part) => (part[0] as Node).content.content);
+  }
   const numbers = new Map<string, number>();
+  const numberOf = (key: string) => {
+    const found = numbers.get(key) ?? numbers.size;
+    numbers.set(key, found);
+    return found;
+  };
   // What a step left alone is the same node in the document after it: written out once.
   const known = new WeakMap<Node, number>();
-  const numberOf = (node: Node): number => {
+  const ofNode = (node: Node): number => {
     let found = known.get(node);
     if (found === undefined) {
       const { type, attrs, marks, text, content } = node;
-      const key = JSON.stringify([
-        type.name,
-        attrs,
-        marks.map((mark) => mark.toJSON()),
-        text,
-        content.content.map(numberOf),
-      ]);
-      found = numbers.get(key) ?? numbers.size;
-      numbers.set(key, found);
+      const own = [type.name, attrs, marks.map((mark) => mark.toJSON()), text];
+      found = numberOf(JSON.stringify([own, content.content.map(ofNode)]));
       known.set(node, found);
     }
     return found;
   };
-  return numberOf;
+  return parts.map((part) => numberOf(part.map(ofNode).join()));
 }
 
 /** Whether `step` changes the document: a comment's, a style's or a story's own change does not. */
@@ -351,7 +373,7 @@ function undone(
   const gone = new Set<number>();
   // One change is not undone; typing makes each document longer than the last: none is there again.
   if (changes < 2 || sizes.size > changes) return { docs, gone };
-  const numbers = docs.map(numbering());
+  const numbers = numbered(docs);
   for (let i = 0; i < unconfirmed.length; i++) {
     const again = numbers.lastIndexOf(numbers[i] as number);
     for (; i < again; i++) if (ofDocument((unconfirmed[i] as Unconfirmed).step)) gone.add(i);

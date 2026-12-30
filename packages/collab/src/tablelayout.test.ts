@@ -443,6 +443,26 @@ describe("changes of one table that meet", () => {
     expect(length).toBeLessThan(20_000);
   });
 
+  it("a letter typed and undone while another's change arrives: the rest of the document is not read", () => {
+    const paragraphs = Array.from({ length: 400 }, (_, i) => p(`Paragraph ${i}`));
+    const cells = Array.from({ length: 100 }, (_, i) => [`a${i}`, `b${i}`]);
+    for (const place of ["Paragraph 200", "b50"]) {
+      const { a, b, settle } = sessionWith(...paragraphs, table(...cells), p("end"));
+      goTo(b, "end");
+      b.run(insertText("Z"));
+      goTo(a, place);
+      a.run(insertText("q"));
+      a.run(undo);
+      const written = vi.spyOn(JSON, "stringify");
+      settle();
+      const { length } = written.mock.calls;
+      written.mockRestore();
+      expect(shapeOf(a)).toContain("Zend");
+      expect(shapeOf(b)).toBe(shapeOf(a));
+      expect(length, place).toBeLessThan(60);
+    }
+  });
+
   it("a change too large for one message is made in parts, or refused with the reason", () => {
     const mixed = (n: number): NodeJSON => ({
       type: "paragraph",
