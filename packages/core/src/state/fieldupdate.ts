@@ -21,7 +21,7 @@ import { attempt } from "./attempt.js";
 import { changeName } from "./change.js";
 import { controlEdit } from "./controls.js";
 import type { Editor } from "./editor.js";
-import { type Field, fieldAround, fieldsIn } from "./fields.js";
+import { type Field, fieldAround, fieldsIn, isUnseen } from "./fields.js";
 import {
   type CellReading,
   cellValue,
@@ -929,6 +929,13 @@ const formulaParts = (instruction: string) => {
 /** The most cells the formulas of one update read: a column of totals over a long table is well under. */
 const MAX_CELLS_READ = 2_000_000;
 
+/** A formula begun: its place, the first place it comes back to, and whether all it reads was begun. */
+interface Begun {
+  place: number;
+  back: number;
+  read: boolean;
+}
+
 /**
  * The formulas of one tree (53.5). One that reads a cell with another formula to be updated has
  * that one worked out first, wherever it stands; one that comes back to itself has no result.
@@ -941,11 +948,13 @@ class Formulas {
   private readonly cells = new Map<NumberStyle, Map<number, CellReading>>();
   private readonly marks = new Map<NumberStyle, Map<string, CellReading>>();
   private readonly byStart = new Map<number, Field>();
-  /** At work, each waiting for the next: its place among them. */
-  private readonly open = new Map<number, number>();
-  /** Not worked out yet when the formula at hand read them. */
+  /** Begun, and not known yet whether in a circle: in the order they were. */
+  private readonly open = new Map<number, Begun>();
+  /** The one at hand. */
+  private own: Begun = { place: 0, back: 0, read: false };
+  /** Not begun yet when the formula at hand read them. */
   private readonly missing = new Set<Field>();
-  /** How often one was. */
+  /** How often it read one that is not worked out. */
   private misses = 0;
   /** Takes back what was kept while something was missing. */
   private forget: (() => void)[] = [];
@@ -964,11 +973,11 @@ class Formulas {
     const waiting = [field];
     for (let next = waiting.pop(); next; next = waiting.pop()) {
       const { from } = next;
-      if (this.worked.has(from)) {
-        this.open.delete(from);
-        continue;
-      }
-      if (!this.open.has(from)) this.open.set(from, this.open.size);
+      if (this.worked.has(from) || this.open.get(from)?.read) continue;
+      const place = this.open.get(from)?.place ?? this.open.size;
+      const own = { place, back: place, read: false };
+      this.open.set(from, own);
+      this.own = own;
       let made: string | { error: FormulaProblem };
       try {
         made = this.compute(from, next.instruction, fieldLanguage(this.run, next));
@@ -979,32 +988,39 @@ class Formulas {
       const missing = [...this.missing];
       this.missing.clear();
       for (const undo of this.forget.splice(0)) undo();
-      // It comes back to itself (`known`), or has all it reads; else again once it has.
-      if (missing.length && !this.worked.has(from)) {
+      if (missing.length) {
+        // Again once what it reads has been.
         waiting.push(next);
         for (const other of missing) waiting.push(other);
         continue;
       }
-      if (!this.worked.has(from)) this.worked.set(from, made);
-      this.open.delete(from);
+      own.read = true;
+      // It comes back to one begun before it: that one tells.
+      if (own.back < place) continue;
+      if (this.open.size === place + 1) {
+        this.worked.set(from, made);
+        this.open.delete(from);
+        continue;
+      }
+      // Those begun since and still open come back to it: a circle, all of it without a result.
+      for (const [other, begun] of this.open)
+        if (begun.place >= place) {
+          this.worked.set(other, { error: "circular" });
+          this.open.delete(other);
+        }
     }
     return this.worked.get(field.from) as string | { error: FormulaProblem };
   }
 
-  /** `field`'s result as the formula at hand reads it; null when it has to wait for it. */
+  /** `field`'s result as the formula at hand reads it; null when it is not known yet. */
   private known(field: Field): string | { error: FormulaProblem } | null {
     const known = this.worked.get(field.from);
     if (known !== undefined) return known;
-    const circle = this.open.get(field.from);
-    if (circle === undefined) {
-      this.missing.add(field);
-      this.misses++;
-      return null;
-    }
-    // Every formula of the circle is without a result; one that only reads it goes on.
-    for (const [from, place] of this.open)
-      if (place >= circle) this.worked.set(from, { error: "circular" });
-    return { error: "circular" };
+    const begun = this.open.get(field.from);
+    if (begun) this.own.back = Math.min(this.own.back, begun.back);
+    else this.missing.add(field);
+    this.misses++;
+    return null;
   }
 
   /** What `instruction` comes to at `pos`. */
@@ -1018,6 +1034,8 @@ class Formulas {
     const none = () => {
       throw new FormulaError("no-table");
     };
+    // Said once all it reads was: the others may come back to it.
+    let itself = false;
     let table: ReturnType<typeof tableScope> = { cell: none, cells: none, towards: none };
     if (depth >= 0) {
       const node = $pos.node(depth - 2);
@@ -1029,21 +1047,36 @@ class Formulas {
       const own = $pos.before(depth);
       table = tableScope(rows, own, (cell) => {
         this.count(1);
-        if (cell.pos === own) throw new FormulaError("circular");
+        if (cell.pos === own) {
+          itself = true;
+          return { value: null, alone: false };
+        }
         return this.reading(this.cells, style, cell.pos, () => this.textOf(cell.pos, cell.node));
       });
     }
-    const value = evaluateFormula(parts.expression, {
-      ...table,
-      style,
-      bookmark: (name) => {
-        const mark = bookmarkNamed(doc, name);
-        if (!mark) return undefined;
-        if (mark.from <= pos && pos <= mark.to) throw new FormulaError("circular");
-        this.count(1);
-        return this.reading(this.marks, style, name, () => this.between(mark.from, mark.to)).value;
-      },
-    });
+    const evaluated = () =>
+      evaluateFormula(parts.expression, {
+        ...table,
+        style,
+        bookmark: (name) => {
+          const mark = bookmarkNamed(doc, name);
+          if (!mark) return undefined;
+          if (mark.from <= pos && pos <= mark.to) {
+            itself = true;
+            return null;
+          }
+          this.count(1);
+          return this.reading(this.marks, style, name, () => this.between(mark.from, mark.to))
+            .value;
+        },
+      });
+    let value: ReturnType<typeof evaluated> | null = null;
+    try {
+      value = evaluated();
+    } catch (error) {
+      if (!itself) throw error;
+    }
+    if (itself || !value) throw new FormulaError("circular");
     return this.written(value, parts.instruction, style);
   }
 
@@ -1060,11 +1093,9 @@ class Formulas {
     if (!found) {
       const before = this.misses;
       const shown = text();
-      if (this.misses > before) {
-        // Read again once what it waits for is there; till then not a second time.
-        found = { value: null, alone: false };
-        this.forget.push(() => held.delete(key));
-      } else found = { value: cellValue(shown, style), alone: isNumberAlone(shown, style) };
+      found = { value: cellValue(shown, style), alone: isNumberAlone(shown, style) };
+      // Read again once what it waits for is there; till then not a second time.
+      if (this.misses > before) this.forget.push(() => held.delete(key));
       held.set(key, found);
     }
     return found;
@@ -2109,13 +2140,38 @@ export function insertField(instruction: string, options: InsertFieldOptions = {
 
 // ---------- formulas ----------
 
+/** `pos` past the bookmarks' and comments' ends beside it, on one side: they show nothing. */
+function pastMarks(doc: Node, pos: number, side: "nodeBefore" | "nodeAfter"): number {
+  for (let at = pos; ; ) {
+    const node: Node | null | undefined = doc.resolve(at)[side];
+    if (!node || !isUnseen(node) || node.type.name.startsWith("field")) return at;
+    at += side === "nodeAfter" ? node.nodeSize : -node.nodeSize;
+  }
+}
+
+/**
+ * The formula the selection is in, the one it covers and nothing else, or the one the caret is
+ * beside: the one before it, else the one after.
+ */
 const formulaAround = (state: EditorState): Field | null => {
-  let field = fieldAround(state.doc, state.selection.from);
+  const { doc, selection } = state;
+  const { from, to, empty } = selection;
+  let field = fieldAround(doc, from);
   while (field && !isFormula(field)) field = field.parent;
-  return field;
+  if (field || !selection.$from.parent.inlineContent) return field;
+  // One a tracked change deleted is no more there than its text.
+  const formulas = fieldsIn(doc).filter((one) => isFormula(one) && !one.deleted);
+  if (empty) {
+    const before = pastMarks(doc, from, "nodeBefore");
+    field = formulas.find((one) => one.to === before) ?? null;
+  }
+  if (field) return field;
+  const start = pastMarks(doc, from, "nodeAfter");
+  const end = empty ? start : pastMarks(doc, to, "nodeBefore");
+  return formulas.find((one) => one.from === start && end <= one.to) ?? null;
 };
 
-/** The formula the selection is in (its text from the `=`, its number format), if any. */
+/** The formula the selection is in, covers or is beside (its text from the `=`, its number format), if any. */
 export function formulaAt(state: EditorState): { formula: string; format: string } | null {
   const field = formulaAround(state);
   if (!field) return null;
@@ -2204,7 +2260,8 @@ export function proposedFormula(state: EditorState): string {
 
 /**
  * Word's Formula (53.5): a field with `formula` (from its `=`) at the selection, its result worked
- * out and written with the `\#` picture `format`; in a formula, that one changed. Not one that has
+ * out and written with the `\#` picture `format`; in a formula, beside one or with just one
+ * selected, that one changed. Not one that has
  * no result (`formulaResult` says why).
  */
 export function insertFormula(formula: string, format = "", locale?: string): Command {
@@ -2213,8 +2270,8 @@ export function insertFormula(formula: string, format = "", locale?: string): Co
     const field = formulaAround(state);
     const code = formulaCode(formula, format, field);
     if (!code || !("text" in formulaResult(state, formula, format, locale))) return false;
-    if (!dispatch) return true;
     if (field && (field.deleted || lockedChain(field))) return false;
+    if (!dispatch) return true;
     return attempt(state, dispatch, (tr) => {
       const marks = withoutReview(
         (field ? field.resultMarks : state.storedMarks) ?? marksAt(state.selection.$from),

@@ -150,12 +150,51 @@ function partsControls(units: readonly Unit[]): boolean {
   return [...counts.values()].some((n) => n > 1 && n < units.length);
 }
 
+/** The paragraphs to sort, two or more; else it is rows. */
+function severalParagraphs(state: EditorState) {
+  const run = state.selection instanceof CellSelection ? null : paragraphs(state);
+  return run && run.last > run.first ? run : null;
+}
+
+/** The rows of the table around that a sort takes, first to last: those selected, else all. */
+function rowsAround(state: EditorState) {
+  const cells = around(state);
+  if (!cells) return null;
+  const some = state.selection instanceof CellSelection && cells.bottom > cells.top;
+  const top = some ? cells.top : 0;
+  const last = some ? cells.bottom : cells.table.childCount - 1;
+  let first = top;
+  // Rows repeated on each page are a run from the top: they stay there.
+  while (first <= last && cells.table.child(first).attrs.header === true) first++;
+  return { ...cells, first, last, headers: first - top };
+}
+
+/**
+ * Where the cell `column` of each row a sort would order is, the first row left out with
+ * `header`; null when it would sort paragraphs. A row with fewer cells has none.
+ */
+export function sortedCells(state: EditorState, column: number, header: boolean): number[] | null {
+  const rows = severalParagraphs(state) ? null : rowsAround(state);
+  if (!rows) return null;
+  const { table, pos, first, last, headers } = rows;
+  const found: number[] = [];
+  const from = first + (header && !headers ? 1 : 0);
+  let start = pos + 1;
+  table.forEach((row, _, r) => {
+    let cell = start + 1;
+    start += row.nodeSize;
+    if (r < from || r > last || column >= row.childCount) return;
+    for (let i = 0; i < column; i++) cell += row.child(i).nodeSize;
+    found.push(cell);
+  });
+  return found;
+}
+
 function target(state: EditorState, separator: string): Target | { refused: SortRefused } {
   if (tracking(state)) return { refused: "tracking" };
-  const { selection } = state;
-  const run = selection instanceof CellSelection ? null : paragraphs(state);
+  const run = severalParagraphs(state);
   let found: Target;
-  if (run && run.last > run.first) {
+  if (run) {
     const { parent, start, first, last } = run;
     const resolver = wordContext(state)?.resolver;
     const units: Unit[] = [];
@@ -179,14 +218,9 @@ function target(state: EditorState, separator: string): Target | { refused: Sort
     }
     found = { of: "paragraphs", from, to, units, headers: 0 };
   } else {
-    const cells = around(state);
-    if (!cells) return { refused: "nothing" };
-    const { table, pos, grid } = cells;
-    const some = selection instanceof CellSelection && cells.bottom > cells.top;
-    let first = some ? cells.top : 0;
-    const last = some ? cells.bottom : table.childCount - 1;
-    // Rows repeated on each page are a run from the top: they stay there.
-    while (first <= last && table.child(first).attrs.header === true) first++;
+    const rows = rowsAround(state);
+    if (!rows) return { refused: "nothing" };
+    const { table, pos, grid, first, last, headers } = rows;
     if (grid.some((c) => c.rowSpan > 1 && c.row <= last && c.row + c.rowSpan > first))
       return { refused: "merged" };
     const units: Unit[] = [];
@@ -199,7 +233,7 @@ function target(state: EditorState, separator: string): Target | { refused: Sort
       from: rowPos(table, pos, first),
       to: rowPos(table, pos, last + 1),
       units,
-      headers: first - (some ? cells.top : 0),
+      headers,
     };
   }
   if (found.units.length < 2) return { refused: "nothing" };
@@ -429,11 +463,16 @@ export function dateReader(language: string, now = new Date()): (text: string) =
     const only = all.filter((word) => !other.has(word));
     const named = only.length ? only : all;
     if (new Set(named.map((word) => months.get(word))).size > 1) return null;
-    const month = months.get(named[0] ?? "") ?? 0;
     const figures = rest.match(/\d+/g) ?? [];
+    const long = figures.findIndex((f) => f.length === 4);
+    // Beside a whole date in figures ("mar, 6/1/2026", "mar 6/1") it is Tuesday.
+    const weekday =
+      !only.length &&
+      (figures.length === 3 ||
+        (long < 0 && /\p{L}[\s,]+\d+\s*[/.\-\u2010-\u2015]\s*\d/u.test(rest)));
+    const month = weekday ? 0 : (months.get(named[0] ?? "") ?? 0);
     if (!figures.length && !month && clock)
       return Date.UTC(year, now.getMonth(), now.getDate()) + time;
-    const long = figures.findIndex((f) => f.length === 4);
     if (figures.some((f) => f.length > 4) || figures.length > 3) return null;
     const parts: Partial<Record<"day" | "month" | "year", string>> = {};
     const take = (names: ("day" | "month" | "year")[]) =>
@@ -445,7 +484,8 @@ export function dateReader(language: string, now = new Date()): (text: string) =
       else if (figures.length === 2) take(long === 0 ? ["year", "day"] : ["day", "year"]);
       else return null;
     } else {
-      if (!/\d\s*[/.\-\u2010-\u2015\p{L}]\s*\d/u.test(rest)) return null;
+      // Or the signs after the figures (2026年5月4日); "1 o 2" is no date.
+      if (!/\d\s*[/.\-\u2010-\u2015\p{Script=Han}\p{Script=Hangul}]\s*\d/u.test(rest)) return null;
       if (figures.length === 3) take(long === 0 ? ["year", "month", "day"] : order);
       else if (figures.length === 2 && long >= 0)
         take(long === 0 ? ["year", "month"] : ["month", "year"]);

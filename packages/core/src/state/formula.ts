@@ -43,6 +43,8 @@ const SIGNS: Readonly<Record<string, string>> = {
 };
 
 const styles = new Map<string, NumberStyle>();
+/** The same object for every language that writes numbers alike. */
+const alike = new Map<string, NumberStyle>();
 
 /** The number style of `language` (a BCP 47 tag; English without one, or one not known). */
 export function numberStyle(language?: string | null): NumberStyle {
@@ -66,7 +68,10 @@ export function numberStyle(language?: string | null): NumberStyle {
     // Languages that group by spaces write a no-break one, a narrow one or not. A typed one parts
     // two numbers, as in Word: `1 234` is 1 and 234.
     const group = /\s/.test(part.group) ? "\u00a0" : part.group;
-    found = { ...part, group, list: part.decimal === "," ? ";" : ",", currency, before };
+    const own = { ...part, group, list: part.decimal === "," ? ";" : ",", currency, before };
+    const written = JSON.stringify([own.decimal, group, currency, before]);
+    found = alike.get(written) ?? own;
+    alike.set(written, found);
     styles.set(key, found);
   }
   return found;

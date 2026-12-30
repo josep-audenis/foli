@@ -202,6 +202,15 @@ for (const [lang, { typed, total, after }] of Object.entries(FIGURES))
     await expect(page.locator(".foli-page td").last()).toContainText(total);
     expect(await page.evaluate(() => window.foliEdit.validate())).toBe(true);
     await expect(editor(page)).toBeFocused();
+    // The caret beside the total, then Tab into its cell, which selects it: the same one changes.
+    for (const keys of [["End"], ["Shift+Tab", "Tab"]]) {
+      for (const key of keys) await page.keyboard.press(key);
+      await command(page, "Formula");
+      await expect(formula.getByRole("textbox", { name: "Formula" })).toHaveValue("=SUM(ABOVE)");
+      await page.keyboard.press("Enter");
+      await expect(formula).toHaveCount(0);
+      await expect(page.locator(".foli-page td").last()).toHaveText(total);
+    }
 
     // `FOLI_ACCEPTANCE_DOCX`: kept as a file, to update its fields in Word.
     // Saved and opened again, a figure changed, the field updated: the total follows.

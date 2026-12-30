@@ -48,6 +48,8 @@ export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
 // the text at a place, which pasted tables and pictures fit in (48.1).
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
+// The cells Sort goes by, for its dialog to follow (53.2).
+export { sortedCells } from "./state/sort.js";
 // A style's formatting set with the text's own commands (50.4, 50.8): the dialog and the agent.
 export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";

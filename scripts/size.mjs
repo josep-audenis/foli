@@ -322,6 +322,9 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * `edit_table`'s seven actions (2 kB); 98 more strings in each language.
  * Collab raised again after the review of Phase 53 (98.5 kB; 100.0 allowed): what moved in a table is
  * found by the shape of the change, which keeps a word in its cell where figures repeat (3 kB).
+ * Agent raised again after its second review (211.0 kB; 212.0 allowed), the core it carries having
+ * grown by 0.3 kB: formulas in circles that share a cell, the formula beside the caret, and what was
+ * undone before it was sent.
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 189_440 },
@@ -330,7 +333,7 @@ const BUNDLES = [
   { name: "FoliEditor only", entry: appEntry, budget: 437_248 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 112_640 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 216_064 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 217_088 },
   { name: "@folijs/collab", entry: dist("collab"), budget: 102_400 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.

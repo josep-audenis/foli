@@ -431,6 +431,14 @@ describe("sort", () => {
     // Tuesday and March, in short.
     expect(dateReader("es-ES")("mar, 7 abr 2026")).toBe(Date.UTC(2026, 3, 7));
     expect(dateReader("es-ES")("mar, 3 mar 2026")).toBe(Date.UTC(2026, 2, 3));
+    for (const language of ["es-ES", "fr-FR", "it-IT"]) {
+      const read = dateReader(language, new Date(2026, 4, 6));
+      for (const text of ["mar, 6/1/2026", "mar. 06/01/2026", "mar 6/1"])
+        expect(read(text), text).toBe(Date.UTC(2026, 0, 6));
+      // March all the same.
+      for (const text of ["6 mar 2026", "mar 6 2026", "6-mar-2026", "mar-6-26"])
+        expect(read(text), text).toBe(Date.UTC(2026, 2, 6));
+    }
   });
 
   it("reads dates and nothing else", () => {
@@ -448,6 +456,9 @@ describe("sort", () => {
     expect(read("2020-05-04")).toBe("2020-05-04T00:00");
     expect(read("4.5.2020", "de-DE")).toBe("2020-05-04T00:00");
     expect(read("2020年5月4日", "ja-JP")).toBe("2020-05-04T00:00");
+    expect(read("2020년 5월 4일", "ko-KR")).toBe("2020-05-04T00:00");
+    for (const value of ["1 o 2", "2 o 3", "1 a 2", "2 de 3"]) expect(read(value)).toBeNull();
+    expect(read("1 a 2", "pt-PT")).toBeNull();
     expect(read("10:30")).toBe("2026-05-06T10:30");
     expect(read("3/15/2020")).toBe("2020-03-15T00:00");
     for (const no of ["2015", "31/2/2020", "abc", "", "5 kg 3", "25:70", "1/2/3/4"])

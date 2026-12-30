@@ -3,16 +3,20 @@ import {
   CellSelection,
   type Command,
   createEditor,
+  deleteCells,
   deleteColumns,
   deleteRows,
   type Editor,
   type FoliDocument,
   gridlinesShown,
+  insertCells,
   insertColumn,
   insertRow,
+  mergeCells,
   type NodeJSON,
   selectTablePart,
   setTrackChanges,
+  splitCells,
   TextSelection,
   undo,
 } from "@folijs/core";
@@ -51,12 +55,18 @@ const word = (...content: NodeJSON[]): FoliDocument => ({
 });
 const PRICES = table(["Item", "Price"], ["Pears", "12"], ["Apples", "9"], ["", ""]);
 
-/** `command` where someone else's caret is, in the cell at `pos`. */
+/** `command` where someone else's caret is, in the cell at `pos`, or with the cells to `to` selected. */
 const from =
-  (command: Command, pos: number): Command =>
+  (command: Command, pos: number, to = pos): Command =>
   (state, dispatch) =>
     command(
-      state.apply(state.tr.setSelection(TextSelection.create(state.doc, pos + 2))),
+      state.apply(
+        state.tr.setSelection(
+          to === pos
+            ? TextSelection.create(state.doc, pos + 2)
+            : CellSelection.create(state.doc, pos, to),
+        ),
+      ),
       dispatch &&
         ((tr) => {
           const own = state.tr;
@@ -185,6 +195,69 @@ describe("Table Layout (Phase 53)", () => {
     // The one chosen goes: there is nothing to sort by.
     other(editor, deleteColumnsAt(cellPos(editor, 0, 3)));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sorts by the column chosen when others change a cell of one row alone", () => {
+    const over = (editor: Editor, command: Command, row: number, to = 0): Command =>
+      from(command, cellPos(editor, row, 0), cellPos(editor, row, to));
+    const sorted = ["7", "8", "9"];
+    const cases: [(editor: Editor) => Command, string[]?][] = [
+      [(editor) => over(editor, mergeCells, 0, 1)],
+      [(editor) => over(editor, splitCells({ rows: 1, columns: 2 }), 0)],
+      [(editor) => over(editor, insertCells("right"), 0)],
+      [(editor) => over(editor, deleteCells("left"), 0)],
+      [(editor) => over(editor, mergeCells, 1, 1), ["9", "7", "8"]],
+    ];
+    // The last: a row with no such column any more goes first, as empty.
+    for (const [change, order = sorted] of cases) {
+      const editor = ribbon(
+        table(["Name", "Total", "Rank"], ["b", "1", "9"], ["a", "2", "8"], ["c", "3", "7"]),
+        p("End"),
+      );
+      layout(editor, "a");
+      press("Sort");
+      const by = dialog("Sort").getByRole("combobox", { name: "Sort by" }) as HTMLSelectElement;
+      fireEvent.change(by, { target: { value: "2" } });
+      other(editor, change(editor));
+      expect(by.value).toBe("2");
+      press("OK");
+      expect(
+        rows(editor)
+          .slice(1)
+          .map((row) => row.at(-1)),
+      ).toEqual(order);
+      cleanup();
+    }
+  });
+
+  it("sorts a cell's paragraphs by the field chosen, whatever others do to the table", () => {
+    for (const [field, change] of [
+      [
+        "2",
+        (state, dispatch) => {
+          dispatch?.(state.tr.insertText("!", state.doc.content.size - 1));
+          return true;
+        },
+      ],
+      ["0", null],
+    ] as [string, Command | null][]) {
+      const own = table(["x", ""], ["y", "z"]);
+      const cell = (
+        ((own.content as NodeJSON[])[0] as NodeJSON).content as NodeJSON[]
+      )[1] as NodeJSON;
+      cell.content = [p("b", "2", "9"), p("a", "1", "8"), p("c", "0", "7")];
+      const editor = ribbon(own, p("End"));
+      act(() => editor.select(startOf(editor, "b29"), startOf(editor, "c07") + 3));
+      tab("Home");
+      press("Sort");
+      const by = dialog("Sort").getByRole("combobox", { name: "Sort by" }) as HTMLSelectElement;
+      fireEvent.change(by, { target: { value: field } });
+      other(editor, change ?? insertColumn(-1, cellPos(editor, 0, 0)));
+      expect(by.value).toBe(field);
+      press("OK");
+      expect(rows(editor)[0]?.at(-1)).toBe(field === "2" ? "c07a18b29" : "a18b29c07");
+      cleanup();
+    }
   });
 
   it("sorts by the column it opened on without a header row", () => {
@@ -354,9 +427,15 @@ describe("Table Layout (Phase 53)", () => {
     const end = editor.state.selection.from;
     act(() => editor.select(end - 2));
     press("Formula");
+    press("Cancel");
+    // And beside it, where the caret is once it is in.
+    act(() => editor.select(end));
+    press("Formula");
     expect(
       (dialog("Formula").getByRole("textbox", { name: "Formula" }) as HTMLInputElement).value,
     ).toBe("=SUM(ABOVE)*2");
+    press("OK");
+    expect(rows(editor)[3]?.[1]).toBe("42.00");
   });
 
   it("selects the cell, column, row or table, and sets heights and widths", () => {

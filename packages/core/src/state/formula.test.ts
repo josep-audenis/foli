@@ -274,6 +274,52 @@ describe("a formula in a table", () => {
     expect(circle.skipped).toEqual(["circular", "circular"]);
   });
 
+  it("tells every formula of circles that share a cell, and none that only reads them", () => {
+    const shared = updated([["=B1", "=A1+C1", "=B1", "=1+1"]]);
+    expect(shared.results).toEqual(["?", "?", "?", "2"]);
+    expect(shared.skipped).toEqual(["circular", "circular", "circular"]);
+    const both = updated([
+      ["=A1+B1", "=A1"],
+      ["=B1+4", ""],
+    ]);
+    expect(both.results).toEqual(["?", "?", "4"]);
+  });
+
+  it("agrees with following each reference, for any table of them", () => {
+    let seed = 7;
+    const int = (n: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return (seed >> 8) % n;
+    };
+    for (let round = 0; round < 120; round++) {
+      const reads = Array.from({ length: 16 }, () =>
+        int(3) ? Array.from({ length: 1 + int(3) }, () => int(16)) : [],
+      );
+      const own = reads.map(() => 1 + int(50));
+      const name = (i: number) => `${"ABCD"[i % 4]}${Math.floor(i / 4) + 1}`;
+      const cells = reads.map((of, i) => (of.length ? `=${of.map(name).join("+")}` : `${own[i]}`));
+      const reaches = (from: number, to: number, seen = new Set<number>()): boolean =>
+        (reads[from] as number[]).some(
+          (next) => next === to || (!seen.has(next) && reaches(next, to, seen.add(next))),
+        );
+      const circle = reads.map((_, i) => reaches(i, i));
+      const worth = (i: number): number => {
+        const of = reads[i] as number[];
+        if (circle[i]) return 0;
+        return of.length ? of.reduce((sum, next) => sum + worth(next), 0) : (own[i] as number);
+      };
+      const want = reads.flatMap((of, i) => (of.length ? [circle[i] ? "?" : `${worth(i)}`] : []));
+      const { results } = updated([0, 4, 8, 12].map((at) => cells.slice(at, at + 4)));
+      expect(results, cells.join(" ")).toEqual(want);
+    }
+  });
+
+  it("has one style for the languages that write numbers alike", () => {
+    // Else a file with a hundred languages has each cell read a hundred times.
+    expect(numberStyle("en-x-one")).toBe(numberStyle("en-x-two"));
+    expect(numberStyle("fr-FR")).not.toBe(numberStyle("fr-CA"));
+  });
+
   it("reads numbers in its text's language", () => {
     expect(updated([["1,234.5"], ["2.5"], ["=SUM(ABOVE)"]], "en-US").results).toEqual(["1,237"]);
     expect(updated([["$5"], ["$1.50"], ["=SUM(A1,A2)"]], "en-US").results).toEqual(["$6.50"]);
@@ -381,6 +427,95 @@ describe("the Formula command", () => {
     expect(fieldsIn(editor.state.doc).map((f) => f.result)).toEqual(["2"]);
     editor.commands.undo?.();
     expect(fieldsIn(editor.state.doc).map((f) => f.result)).toEqual(["3,50"]);
+  });
+
+  /** The table's last cell, the caret or the selection in it, and what the formula put there leaves. */
+  const last = (rows: Cell[][], from: "start" | "end" | "all") => {
+    const editor = editorOf(rows);
+    updateFields(editor);
+    const { doc } = editor.state;
+    const end = doc.child(0).nodeSize - 3;
+    const size = doc.child(0).lastChild?.lastChild?.lastChild?.content.size ?? 0;
+    const start = end - 1 - size;
+    editor.select(from === "end" ? end - 1 : start, from === "all" ? end - 1 : undefined);
+    return editor;
+  };
+  const shown = (editor: ReturnType<typeof editorOf>) => {
+    const cell = editor.state.doc.child(0).lastChild?.lastChild;
+    return [cell?.textContent, fieldsIn(editor.state.doc).map((f) => f.instruction)];
+  };
+
+  it.each(["start", "end", "all"] as const)(
+    "changes the formula the caret is beside, or the selection covers (%s)",
+    (from) => {
+      for (const [a, b, total] of [
+        ["30", "40", "140"],
+        ["3", "1", "8"],
+      ] as const) {
+        const editor = last([[a], [b], ['=SUM(ABOVE) \\# "0"']], from);
+        expect(formulaAt(editor.state)).toEqual({ formula: "=SUM(ABOVE)", format: "0" });
+        expect(editor.run(insertFormula("=SUM(ABOVE)*2"))).toBe(true);
+        expect(shown(editor)).toEqual([total, ["=SUM(ABOVE)*2"]]);
+      }
+    },
+  );
+
+  it("takes the one before the caret of two, and none with text between or selected too", () => {
+    const cell = (...content: NodeJSON[]): NodeJSON => ({
+      type: "table",
+      content: [
+        {
+          type: "tableRow",
+          content: [{ type: "tableCell", content: [{ type: "paragraph", content }] }],
+        },
+      ],
+    });
+    const make = (...content: NodeJSON[]) => {
+      const editor = createEditor({
+        document: {
+          ...createDocument(),
+          content: { type: "doc", content: [cell(...content), paragraph("")] },
+        },
+      });
+      updateFields(editor);
+      return editor;
+    };
+    const two = make(...inline("=1+1"), ...inline("=2+2"));
+    const [first, second] = fieldsIn(two.state.doc);
+    two.select(first?.to ?? 0);
+    expect(formulaAt(two.state)?.formula).toBe("=1+1");
+    two.select(first?.from ?? 0, second?.to);
+    expect(formulaAt(two.state)).toBeNull();
+
+    const labelled = make(text("Total: "), ...inline("=1+1"), text(" kg"));
+    const [field] = fieldsIn(labelled.state.doc);
+    labelled.select(field?.from ?? 0);
+    expect(formulaAt(labelled.state)?.formula).toBe("=1+1");
+    labelled.select((field?.from ?? 0) - 1);
+    expect(formulaAt(labelled.state)).toBeNull();
+    labelled.select((field?.from ?? 0) - 1, field?.to);
+    expect(formulaAt(labelled.state)).toBeNull();
+    labelled.select((field?.to ?? 0) + 1);
+    expect(labelled.run(insertFormula("=3"))).toBe(true);
+    expect(fieldsIn(labelled.state.doc)).toHaveLength(2);
+
+    // A locked one is not changed, nor another put beside it.
+    const locked = make(
+      { type: "fieldStart", attrs: { locked: true } },
+      ...inline("=1+1").slice(1),
+    );
+    locked.select(fieldsIn(locked.state.doc)[0]?.to ?? 0);
+    expect(locked.can(insertFormula("=5"))).toBe(false);
+    expect(locked.run(insertFormula("=5"))).toBe(false);
+
+    // A bookmark's end between them shows nothing.
+    const marked = make(
+      { type: "bookmarkStart", attrs: { id: 1, name: "_GoBack" } },
+      { type: "bookmarkEnd", attrs: { id: 1 } },
+      ...inline("=1+1"),
+    );
+    marked.select((fieldsIn(marked.state.doc)[0]?.from ?? 0) - 2);
+    expect(formulaAt(marked.state)?.formula).toBe("=1+1");
   });
 
   it("keeps the switches the dialog does not show", () => {

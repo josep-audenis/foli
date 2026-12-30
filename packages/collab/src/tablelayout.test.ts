@@ -5,14 +5,19 @@ import {
   createDocument,
   createEditor,
   deleteCells,
+  deleteColumns,
   deleteRows,
+  deleteSelection,
+  deleteTable,
   type Editor,
   insertCells,
   insertColumn,
   insertFormula,
+  insertRow,
   insertText,
   mergeCells,
   moveBlocks,
+  Node,
   type NodeJSON,
   redo,
   resolveComment,
@@ -29,7 +34,7 @@ import {
   updateFields,
 } from "@folijs/core";
 import { gridOf } from "@folijs/core/internal";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sessionOf } from "./testing/session.js";
 
 /** Tables two people change at once, over the hub (Phase 53). */
@@ -332,6 +337,110 @@ describe("changes of one table that meet", () => {
     expect(shapeOf(a)).not.toContain("MINE");
     expect(a.getDocument().comments).toEqual([]);
     expect(b.getDocument().comments).toEqual([]);
+  });
+
+  /** The text from `from` to the end of the paragraph `to`, deleted. */
+  const deleteFrom = (editor: Editor, from: string, to: string) => {
+    goTo(editor, from);
+    const start = editor.state.selection.from;
+    goTo(editor, to);
+    const end = editor.state.selection.from + to.length;
+    editor.dispatch(
+      editor.state.tr.setSelection(TextSelection.create(editor.state.doc, start, end)),
+    );
+    return editor.run(deleteSelection);
+  };
+
+  it.each([1, 2, 3, 4, 5])(
+    "text deleted into a table, undone and redone (%i) is there once or not at all",
+    (times) => {
+      const theirs: [Command, string][] = [
+        [insertColumn(1), "x. ; one. ; two. ; [a1., b1.,  / a2., b2., ] ; end"],
+        [insertRow(1), "x. ; one. ; two. ; [a1., b1. / ,  / a2., b2.] ; end"],
+        [insertText("Z"), "x. ; one. ; two. ; [a1., Zb1. / a2., b2.] ; end"],
+      ];
+      for (const [command, kept] of theirs) {
+        const { a, b, settle } = sessionWith(
+          ...[p("x."), p("one."), p("two."), table(["a1.", "b1."], ["a2.", "b2."]), p("end")],
+        );
+        // Sent first: what the other does waits for it.
+        goTo(b, "b1.");
+        expect(b.run(command)).toBe(true);
+        expect(deleteFrom(a, "one.", "a1.")).toBe(true);
+        for (let i = 0; i < times; i++) expect(a.run(i % 2 ? redo : undo)).toBe(true);
+        settle();
+        expect(shapeOf(b)).toBe(shapeOf(a));
+        if (times % 2) expect(shapeOf(a)).toBe(kept);
+        else expect(shapeOf(a)).not.toMatch(/one|two/);
+        // And one more: "two." was there twice.
+        a.run(times % 2 ? redo : undo);
+        settle();
+        for (const word of ["one.", "two.", "a1.", "b1.", "a2."])
+          expect(shapeOf(a).split(word).length, `${word} in ${shapeOf(a)}`).toBeLessThan(3);
+      }
+    },
+  );
+
+  it("what someone did and undid before it was sent changes nothing of the others'", () => {
+    const words = ["x0.", "x1.", "a0.", "b0.", "c0.", "a1.", "b1.", "c1.", "a2.", "c2.", "y0."];
+    for (let seed = 1; seed <= 150; seed++) {
+      let state = seed;
+      const int = (n: number) => {
+        state = (Math.imul(state, 48271) >>> 0) % 2147483647;
+        return state % n;
+      };
+      const { a, b, settle } = sessionWith(
+        p("x0."),
+        p("x1."),
+        table(["a0.", "b0.", "c0."], ["a1.", "b1.", "c1."], ["a2.", "", "c2."]),
+        p("y0."),
+      );
+      const any = () => words[int(words.length)] as string;
+      const commands = [
+        ...[mergeCells, deleteRows, deleteColumns, deleteTable, splitTable, tableToText()],
+        ...[insertColumn(1), insertRow(1), insertCells("right"), deleteCells("left")],
+        ...[setCellShading("FF0000"), splitCells({ rows: 2, columns: 2 }), insertText("Q")],
+        sort({ keys: [{ field: 0, type: "text", descending: true }] }),
+      ];
+      const change = (editor: Editor) => {
+        if (!int(4)) return deleteFrom(editor, any(), any());
+        goTo(editor, any());
+        return editor.run(commands[int(commands.length)] as Command);
+      };
+      const start = shapeOf(a);
+      if (!change(b)) continue;
+      const kept = shapeOf(b);
+      for (let i = 1 + int(4); i > 0; i--) {
+        change(a);
+        if (!int(3)) a.run(undo);
+        if (!int(4)) a.run(redo);
+      }
+      while (a.run(undo));
+      expect(shapeOf(a), `seed ${seed}`).toBe(start);
+      settle();
+      expect(shapeOf(a), `seed ${seed}`).toBe(kept);
+      expect(shapeOf(b), `seed ${seed}`).toBe(kept);
+    }
+  }, 60_000);
+
+  it("many changes of a table someone deletes are received without comparing every two", () => {
+    const { a, b, settle } = sessionWith(
+      p("x"),
+      table(...Array.from({ length: 100 }, (_, i) => [`a${i}`, `b${i}`])),
+      p("y"),
+    );
+    cells(b, 1, [0, 0]);
+    expect(b.run(deleteTable)).toBe(true);
+    for (let i = 0; i < 100; i++) {
+      cells(a, 1, [i, 1]);
+      expect(a.run(setCellShading("FF0000"))).toBe(true);
+    }
+    const compared = vi.spyOn(Node.prototype, "eq");
+    settle();
+    const { length } = compared.mock.calls;
+    compared.mockRestore();
+    expect(shapeOf(a)).toBe("x ; y");
+    expect(length).toBeLessThan(20_000);
   });
 
   it("a change too large for one message is made in parts, or refused with the reason", () => {

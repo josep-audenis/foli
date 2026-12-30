@@ -174,6 +174,7 @@ export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
 export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, dismissAutoFormat, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, making, noteKindOf, onBody, type PasteLook, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
+export { sortedCells } from "./state/sort.js";
 export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
 export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
@@ -2186,7 +2187,7 @@ export interface InsertFieldOptions {
 }
 /** Replaces the selection with a field; its result is worked out where that can be done here. */
 export declare function insertField(instruction: string, options?: InsertFieldOptions): Command;
-/** The formula the selection is in (its text from the `=`, its number format), if any. */
+/** The formula the selection is in, covers or is beside (its text from the `=`, its number format), if any. */
 export declare function formulaAt(state: EditorState): {
     formula: string;
     format: string;
@@ -2205,7 +2206,8 @@ export declare function formulaResult(state: EditorState, formula: string, forma
 export declare function proposedFormula(state: EditorState): string;
 /**
  * Word's Formula (53.5): a field with `formula` (from its `=`) at the selection, its result worked
- * out and written with the `\#` picture `format`; in a formula, that one changed. Not one that has
+ * out and written with the `\#` picture `format`; in a formula, beside one or with just one
+ * selected, that one changed. Not one that has
  * no result (`formulaResult` says why).
  */
 export declare function insertFormula(formula: string, format?: string, locale?: string): Command;
@@ -3696,6 +3698,11 @@ export interface SortTarget {
 }
 /** Whether there is something to sort at the selection; cheap, for a button. */
 export declare function canSort(state: EditorState): boolean;
+/**
+ * Where the cell `column` of each row a sort would order is, the first row left out with
+ * `header`; null when it would sort paragraphs. A row with fewer cells has none.
+ */
+export declare function sortedCells(state: EditorState, column: number, header: boolean): number[] | null;
 /** What Sort would sort at the selection, or why it cannot. */
 export declare function sortTarget(state: EditorState, separator?: string): SortTarget | {
     refused: SortRefused;

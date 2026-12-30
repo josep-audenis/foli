@@ -1750,7 +1750,8 @@ none while tracking changes but `moveTable` and `insertFormula`.
   `drawTableLine(cells, "column" | "row", at?)` parts the cells at those positions, `eraseTableLine(cell, side)` joins
   one with the next: what `storyView.drawTable("draw" | "erase" | null, ended?)` runs for the pointer.
 - `insertFormula(formula, format?, locale?)`: Word's Formula, `"=SUM(ABOVE)"`, with a `\#` number format
-  (`"#,##0.00"`); in a formula, that one is changed. `formulaResult(state, formula, format?, locale?)` →
+  (`"#,##0.00"`). With the caret in a formula or beside it (of two, the one before the caret), or just one
+  selected and nothing else, that one is changed; not a locked one. `formulaResult(state, formula, format?, locale?)` →
   `{ text }` or `{ error: FormulaProblem }` (`syntax`, `zero-divide`, `no-cell`, `no-table`, `circular`, `size`);
   `formulaAt(state)`, `proposedFormula(state)`, `FORMULA_FUNCTIONS` (`SUM`, `AVERAGE`, `COUNT`, `MAX`,
   `MIN`, `PRODUCT`, `ABS`, `AND`, `DEFINED`, `FALSE`, `IF`, `INT`, `MOD`, `NOT`, `OR`, `ROUND`, `SIGN`,

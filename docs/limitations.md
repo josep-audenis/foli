@@ -290,7 +290,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
     comment or a bookmark runs over several of the things sorted, when a content control holds more than one and not all of them, when a section ends among them, and for paragraphs with a table between them. The order is the browser's for the language
     (`Intl.Collator`): punctuation and hyphens can come out otherwise than in Word. Letters' case does not count, as in Word. A repeated header row
     always stays at the top (Word sorts it too unless told). A date is read in the language's order of day
-    and month, with or without its names; what is none comes first, as in Word. There are no Options
+    and month, with or without its names ("mar" before a date in figures is a Tuesday, else March); what is none comes first, as in Word. There are no Options
     (case sensitive, sort a column only, another separator, sorting language).
   - Text to table makes the table in Word's Table Grid (Word: no style), its columns as wide as each other; there is no AutoFit
     choice in the dialog, and nothing in a content control, over a page or column break or a section's end is
@@ -302,7 +302,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
     the computer's: a document in English updated in a Word on a computer with decimal commas can give
     another total there. Where the comma groups figures, as in English, `=MAX(100,200)` is one number and
     `=IF(1>0,100,200)` has an argument too few: write a space after the comma (the dialog says so). What
-    an English Word reads there was not checked. A space between figures parts two numbers in every language, as Word does in Spanish. A percentage counts as its hundredth, as in Word. Results follow an update of the fields (F9,
+    an English Word reads there was not checked. A space between figures parts two numbers in every language, as Word does in Spanish. A percentage counts as its hundredth, as in Word. The dialog changes the formula the caret is in or beside (of two that touch, the one before it), or the one selected with nothing else. Results follow an update of the fields (F9,
     Update Fields), not typing, as in Word. The dialog has no Paste Bookmark box (type the name), and offers six number formats beside what one types.
   - Draw Table and Eraser work with a mouse or a pen on the body's pages, not in a header, footer, note or text box, and
     not across pages; the eraser joins two cells at a time, and where two make no rectangle it only takes
@@ -778,8 +778,8 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   were sent and a comment on them.
 - What a table held is compared with what it holds to find what moved. Where several cells beside each other are
   equal, which one was deleted cannot be told, and what someone typed in one of them at that moment can come out in its equal neighbour
-  (in 1,512 random deletions of cells and columns in tables full of repeated figures, 38 times), nor which blank
-  paragraph is which when a merge of blank cells is undone.
+  (in 1,512 random deletions of cells and columns in tables full of repeated figures, 38 times). Nor can it be told on which side of a blank cell a new blank one was put, or, when a merge is undone,
+  which of the merged cell's equal paragraphs (blank ones above all) came from which cell.
   Two people undoing everything they did do not always end where they began (a paragraph split stays, or a table moved
   is there twice), as before Phase 53.
 - A change that moves content carries it. In a shared document, Sort and both conversions are refused when that comes to more than

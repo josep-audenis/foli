@@ -1,6 +1,6 @@
 /** Cells found again after a change: for what was chosen of one while others edit its table. */
 import type { EditorState, Transaction } from "@folijs/core";
-import { cellDepth } from "@folijs/core/internal";
+import { cellDepth, sortedCells } from "@folijs/core/internal";
 
 /** Where the start of the cell at `pos` is after `transactions`; null when that cell went. @internal */
 export function cellAfter(pos: number, transactions: readonly Transaction[]): number | null {
@@ -21,25 +21,27 @@ export function cellOf({ selection: { $from } }: EditorState): number | null {
 }
 
 /**
- * Where column `column` of `state`'s table is after `transactions` (its cells as each row counts
- * them, as Sort does); null when none of its cells is left. @internal
+ * Where column `column` of the rows Sort would order in `state` is after `transactions` (its cells
+ * as each row counts them, as Sort does): where most of them have it, for a row can change alone.
+ * Null when none of its cells is left; `column` when it sorts paragraphs. @internal
  */
 export function columnAfter(
   state: EditorState,
   column: number,
+  header: boolean,
   transactions: readonly Transaction[],
 ): number | null {
-  const { $from } = state.selection;
-  const depth = cellDepth($from) - 2;
+  const cells = sortedCells(state, column, header);
   const doc = transactions.at(-1)?.doc;
-  if (depth < 0 || !doc) return column;
-  let row = $from.start(depth);
-  for (const { content, nodeSize } of $from.node(depth).content.content) {
-    let cell = row + 1;
-    for (const node of content.content.slice(0, column)) cell += node.nodeSize;
-    const after = column < content.childCount ? cellAfter(cell, transactions) : null;
-    if (after !== null) return doc.resolve(after).index();
-    row += nodeSize;
+  if (!cells?.length || !doc) return column;
+  const rows = new Map<number, number>();
+  for (const cell of cells) {
+    const after = cellAfter(cell, transactions);
+    if (after === null) continue;
+    const at = doc.resolve(after).index();
+    rows.set(at, (rows.get(at) ?? 0) + 1);
   }
-  return null;
+  let most: number | null = null;
+  for (const [at, count] of rows) if (count > (rows.get(most ?? -1) ?? 0)) most = at;
+  return most;
 }

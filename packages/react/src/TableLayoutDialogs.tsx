@@ -264,8 +264,9 @@ export function SortDialog({ editor, onClose }: DialogProps) {
     { field: null, type: null, descending: false },
   ]);
   // The columns chosen are followed through what others do to the table; one that goes closes it.
-  const latest = useRef({ keys, onClose });
-  latest.current = { keys, onClose };
+  const headed = header ?? found?.header ?? false;
+  const latest = useRef({ keys, headed, onClose });
+  latest.current = { keys, headed, onClose };
   useEffect(() => {
     let was = editor.state;
     return editor.subscribe((state, transactions) => {
@@ -275,7 +276,7 @@ export function SortDialog({ editor, onClose }: DialogProps) {
       const next = latest.current.keys.map((key) =>
         key.field === null
           ? { key, field: null }
-          : { key, field: columnAfter(before, key.field, transactions) },
+          : { key, field: columnAfter(before, key.field, latest.current.headed, transactions) },
       );
       if (next.some(({ key, field }) => field !== key.field && field === null))
         latest.current.onClose(false);
@@ -286,7 +287,6 @@ export function SortDialog({ editor, onClose }: DialogProps) {
       }
     });
   }, [editor]);
-  const headed = header ?? found?.header ?? false;
   const fieldName = (i: number) => {
     const own = headed ? found?.fields[i] : "";
     if (own) return own;

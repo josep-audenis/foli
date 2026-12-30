@@ -41,13 +41,14 @@
    A client of this release can only find a move that is really there, so a hostile step can do no more
    than a replace can.
 3. **What cannot be merged.** Where the two contents allow two readings, the one taken can be wrong: of
-   several equal cells beside each other, which one was deleted cannot be told, nor which blank paragraph
-   of a merge was which once the merge is undone. A word typed there at that moment comes out in the equal
+   several equal cells beside each other, which one was deleted, or where another was put in, cannot be told,
+   nor which of a merged cell's equal paragraphs was which once the merge is undone. A word typed there at that moment comes out in the equal
    neighbour. A deletion or a format over several cells or rows that a step moves apart is left out.
    The collaboration guide says it to apps.
    - **A step left out takes with it what was made in it** and not sent yet: a cell put in, what was typed in
-     it, a comment on that. The comment's entry in the list goes too. A change and its undo that are both
-     unsent are left out together, or the undo alone would put a row back a second time.
+     it, a comment on that. The comment's entry in the list goes too. What its maker undid
+     before it was sent is not made again over the others' changes, neither the change nor its undo: the
+     undo alone would put a row back a second time.
    - **A step carries what it moves**, so it has a size: two million characters of its JSON, half of what an
      authority takes in one message by default. A block moved past more than that is deleted and
      inserted, as before. A sort and both conversions are refused with a reason, in a shared document
@@ -66,7 +67,8 @@
    text is read as a number and how the result is written (decimals, brackets, currency) were taken
    from some 250 cases given to Word 16; the tests hold most of them.
    - A formula that reads others has those worked out first, each once, however long the chain; one that
-     reads itself, or a circle, has no result. What a cell holds is read once for all that ask for it.
+     reads itself, or is in a circle (it comes back to itself through others), has no result; one that only reads
+     such a formula reads the figure that shows there. What a cell holds is read once for all that ask for it.
    - Results are written to 14 significant digits, as Word's are.
    - **What is not followed keeps its result**, and the update's report says which and why. Word writes
      `!Syntax Error` into the document there; a figure somebody had is worth more. The dialog says what
