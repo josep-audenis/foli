@@ -14,7 +14,16 @@ import { EditorView, FOLI_MIME, renderDocument } from "../index.js";
 import type { BlockDesc } from "../render.js";
 import { breaksOf, cutTable, type Lines, type Measure } from "../view.js";
 import type { WordBlockDesc } from "./edit.js";
-import { collect, FRAME_ATTR, frameElement, REPEATED_ATTR } from "./table.js";
+import {
+  changedRows,
+  collect,
+  FRAME_ATTR,
+  type Frame,
+  frameElement,
+  REPEATED_ATTR,
+  rowElements,
+  withNeighbours,
+} from "./table.js";
 
 /** Tables in the editable view (10.5): cell paragraphs are blocks with positions of their own. */
 
@@ -237,16 +246,17 @@ describe("cutting a table across pages", () => {
       row([cell("x"), cell("")]),
     ],
   };
-  const setup = () => {
+  const setup = (above = 0) => {
+    const before = Array.from({ length: above }, () => p("above"));
     const editor = createEditor({
-      document: parseDocument(createDocument({ type: "doc", content: [SPLIT, p()] })),
+      document: parseDocument(createDocument({ type: "doc", content: [...before, SPLIT, p()] })),
     });
     const word = wordContext(editor.state) as WordContext;
     const { items, units } = collect(editor.state.doc, word.resolver);
-    const frame = items[0]?.frame;
+    const frame = items[above]?.frame;
     if (!frame) throw new Error("no table");
     // Units: H1 0, H2 1, long text 2, short 3, x 4, empty 5. Fake blocks: lines by index.
-    const blocks = units.map((_, u) => ({ u }) as unknown as WordBlockDesc);
+    const blocks = units.map((_, u) => ({ u: u - above }) as unknown as WordBlockDesc);
     const LINES: Record<number, Lines> = {
       0: { starts: [0], bottoms: [20] },
       1: { starts: [0], bottoms: [20] },
@@ -263,6 +273,7 @@ describe("cutting a table across pages", () => {
       marginBottom: 0,
       box: 0,
       table: {
+        zoom: [1, 1],
         rows: [
           { top: 0, bottom: 20 },
           { top: 20, bottom: 60 },
@@ -314,6 +325,18 @@ describe("cutting a table across pages", () => {
     expect(cut.partOf.get(5)).toEqual([1]);
   });
 
+  it("splits it at the same places with paragraphs inserted above the table", () => {
+    const { frame, blocks, lines, measure } = setup(2);
+    breaksOf(frame, measure, blocks, 500, lines);
+    const fragments = [
+      { fromLine: 0, toLine: 2 },
+      { fromLine: 2, toLine: Number.POSITIVE_INFINITY },
+    ];
+    const cut = cutTable(frame, measure, fragments, blocks, lines);
+    expect(cut.partOf.get(4)).toEqual([0, 1]);
+    expect(cut.splits.get(4)).toEqual([5]);
+  });
+
   it("does not split a row that may not split", () => {
     const { frame, blocks, lines, measure } = setup();
     const kept = {
@@ -324,6 +347,257 @@ describe("cutting a table across pages", () => {
     // Unless it is taller than a page.
     const { breaks: _, ...table } = measure.table as NonNullable<Measure["table"]>;
     expect(breaksOf(kept, { ...measure, table }, blocks, 30, lines)).toEqual([20, 40, 60, 100]);
+  });
+});
+
+describe("a long table changed", () => {
+  const style = {
+    id: "Banded",
+    type: "table",
+    conditions: [{ type: "band1Horz", cell: { shading: { pattern: "clear", fill: "DDEEFF" } } }],
+  };
+  /** A header row, then `r1` to `r11`; rows 4 to 6 merged down in their first column. */
+  const long = (changes: Record<number, NodeJSON> = {}, attrs = {}): NodeJSON => ({
+    type: "table",
+    attrs: { grid: [2000, 2000], layout: "fixed", style: "Banded", ...attrs },
+    content: Array.from({ length: 12 }, (_, r) => {
+      const vMerge = r === 4 ? "restart" : r === 5 || r === 6 ? "continue" : undefined;
+      const cells = [cell(vMerge === "continue" ? "" : `r${r}`, vMerge && { vMerge }), cell("b")];
+      return changes[r] ?? row(cells, r ? undefined : { header: true });
+    }),
+  });
+  const setup = (table: NodeJSON) => {
+    const document = createDocument({ type: "doc", content: [table, p("End")] });
+    const editor = createEditor({
+      document: parseDocument({ ...document, styles: [...document.styles, style] } as never),
+    });
+    const word = wordContext(editor.state) as WordContext;
+    const frame = () => collect(editor.state.doc, word.resolver).items[0]?.frame as Frame;
+    return { editor, frame };
+  };
+  const never = () => false;
+
+  it("draws again the row typed in, and those merged with it", () => {
+    const { editor, frame } = setup(long());
+    const before = frame();
+    expect(changedRows(before, frame(), never)).toEqual([]);
+    editor.dispatch(editor.state.tr.insertText("x", startOf(editor, "r2")));
+    expect(changedRows(before, frame(), never)).toEqual([2]);
+    editor.dispatch(editor.state.tr.insertText("x", startOf(editor, "r4")));
+    expect(changedRows(before, frame(), never)).toEqual([2, 4, 5, 6]);
+  });
+
+  it("draws again a row whose block is drawn anew though it did not change", () => {
+    const { frame } = setup(long());
+    const now = frame();
+    expect(changedRows(now, now, (u) => u === now.rows[9]?.first)).toEqual([9]);
+  });
+
+  it("draws again the rows next to one whose top or bottom border changed", () => {
+    const { editor, frame } = setup(long());
+    const before = frame();
+    const border = (text: string, borders: object) => {
+      const { doc, tr } = editor.state;
+      const at = startOf(editor, text) - 2;
+      editor.dispatch(
+        tr.setNodeMarkup(at, doc.type.schema.nodes.tableCell as never, {
+          ...doc.nodeAt(at)?.attrs,
+          borders,
+        }),
+      );
+    };
+    const line = { style: "single", size: 48, color: "auto" };
+    border("r9", { bottom: line });
+    expect(changedRows(before, frame(), never)).toEqual([8, 9, 10]);
+    // All of a merge next to it.
+    const thick = frame();
+    border("r7", { top: line });
+    expect(changedRows(thick, frame(), never)).toEqual([4, 5, 6, 7, 8]);
+    // What the others see is as it was.
+    const now = frame();
+    border("r9", { bottom: line, left: { ...line, size: 4 } });
+    expect(changedRows({ ...now, fit: "" }, { ...frame(), fit: "" }, never)).toEqual([9]);
+  });
+
+  it("draws again the rows a merge had, and those next to it", () => {
+    const { editor, frame } = setup(long());
+    const before = frame();
+    const { doc, tr } = editor.state;
+    let at = 1;
+    for (let r = 0; r < 6; r++) at += doc.child(0).child(r).nodeSize;
+    editor.dispatch(
+      tr.setNodeMarkup(at + 1, doc.type.schema.nodes.tableCell as never, { vMerge: null }),
+    );
+    expect(changedRows(before, frame(), never)).toEqual([3, 4, 5, 6, 7]);
+  });
+
+  it("measures rows between their neighbours, with all of a merge next to them", () => {
+    const { frame } = setup(long());
+    expect(withNeighbours(frame(), [7])).toEqual([4, 5, 6, 7, 8]);
+    expect(withNeighbours(frame(), [0, 10])).toEqual([0, 1, 9, 10, 11]);
+  });
+
+  it("draws it whole when its rows, its own properties or most of it changed", () => {
+    const { editor, frame } = setup(long());
+    const before = frame();
+    expect(changedRows(before, before, () => true)).toBeNull();
+    const { doc, tr } = editor.state;
+    const table = doc.child(0);
+    editor.dispatch(tr.setNodeMarkup(0, table.type, { ...table.attrs, look: { noHBand: true } }));
+    expect(changedRows(before, frame(), never)).toBeNull();
+    const fewer = setup(long());
+    fewer.editor.dispatch(fewer.editor.state.tr.delete(1, 1 + table.child(0).nodeSize));
+    expect(changedRows(before, fewer.frame(), never)).toBeNull();
+  });
+
+  it("draws it whole for a change in a row with a table in it", () => {
+    const inner: NodeJSON = {
+      type: "table",
+      attrs: { grid: [900] },
+      content: [row([cell("in")])],
+    };
+    const nested = row([{ type: "tableCell", content: [inner, p("after")] }, cell("b")]);
+    const { editor, frame } = setup(long({ 9: nested }));
+    const before = frame();
+    editor.dispatch(editor.state.tr.insertText("x", startOf(editor, "r2")));
+    expect(changedRows(before, frame(), never)).toEqual([2]);
+    editor.dispatch(editor.state.tr.insertText("x", startOf(editor, "in")));
+    expect(changedRows(before, frame(), never)).toBeNull();
+  });
+
+  it("keeps the rows of a part that stay as they are, and moves the others between parts", () => {
+    const { editor, frame } = setup(long());
+    const before = frame();
+    // A block's element per unit.
+    const doms = Array.from({ length: before.end }, () => document.createElement("p"));
+    const draw = (
+      now: Frame,
+      rows: number[],
+      headers: number[],
+      drawn: ReadonlyMap<number, HTMLElement[]>,
+      wrapper?: HTMLElement,
+    ) =>
+      frameElement(
+        now,
+        rows,
+        headers,
+        (r, c) => [doms[(now.rows[r]?.first ?? 0) + c] as Node],
+        document,
+        undefined,
+        {
+          shows: (r) => doms.slice(now.rows[r]?.first, now.rows[r]?.end),
+          rows: drawn,
+          wrapper,
+        },
+      );
+    const rowsOf = (part: HTMLElement) => [...part.querySelectorAll("tr")];
+    const one = draw(before, [0, 1, 2, 3], [], new Map());
+    const two = draw(before, [4, 5, 6, 7, 8], [0], new Map());
+    const drawn = () => rowElements([one, two]);
+    const first = rowsOf(one);
+    const second = rowsOf(two);
+
+    // Row 2 changed: a new element for it, the others are the same.
+    editor.dispatch(editor.state.tr.insertText("x", startOf(editor, "r2")));
+    const typed = frame();
+    expect(draw(typed, [0, 1, 2, 3], [], drawn(), one)).toBe(one);
+    const now = rowsOf(one);
+    expect(now.map((tr, i) => tr === first[i])).toEqual([true, true, false, true]);
+    expect(now[2]?.contains(doms[4] as Node)).toBe(true);
+
+    // Row 3 to the next page, over the merge: moved, not drawn again.
+    const all = drawn();
+    draw(typed, [0, 1, 2], [], all, one);
+    draw(typed, [3, 4, 5, 6, 7, 8], [0], all, two);
+    expect(rowsOf(one).length).toBe(3);
+    const after = rowsOf(two);
+    expect([after[0], ...after.slice(2)].every((tr, i) => tr === second[i])).toBe(true);
+    expect(after[1]).toBe(first[3]);
+    expect(after.map((tr) => tr.dataset.foliRow)).toEqual(["0", "3", "4", "5", "6", "7", "8"]);
+
+    // The merge cut after its first row: its cells span other rows, those rows are new.
+    draw(typed, [3, 4], [0], drawn(), two);
+    const merge = rowsOf(two)[2];
+    expect(merge).not.toBe(second[1]);
+    expect(merge?.querySelector("td")?.rowSpan).toBe(1);
+
+    // A header row changed: its copy on the later page too.
+    editor.dispatch(editor.state.tr.insertText("x", startOf(editor, "r0")));
+    draw(frame(), [3, 4], [0], drawn(), two);
+    const copy = rowsOf(two)[0];
+    expect(copy).not.toBe(second[0]);
+    expect(copy?.textContent).toBe("xr0b");
+  });
+
+  it("draws again a row whose block was split, or that has another band", () => {
+    const { frame } = setup(long());
+    const now = frame();
+    const doms = Array.from({ length: now.end }, () => document.createElement("p"));
+    const redraw = (rows: readonly HTMLElement[]) => ({
+      shows: (r: number) => doms.slice(now.rows[r]?.first, now.rows[r]?.end),
+      rows: rowElements(rows),
+    });
+    const content = (r: number, c: number) => [doms[(now.rows[r]?.first ?? 0) + c] as Node];
+    const draw = (frame: Frame, old: HTMLElement[]) =>
+      frameElement(frame, [7, 8], [], content, document, undefined, redraw(old));
+    const part = draw(now, []);
+    const [seven, eight] = part.querySelectorAll("tr");
+    doms[now.rows[7]?.first ?? 0] = document.createElement("p");
+    const again = draw(now, [part]);
+    expect(again.querySelectorAll("tr")[0]).not.toBe(seven);
+    expect(again.querySelectorAll("tr")[1]).toBe(eight);
+    // The same row nodes in a table without bands.
+    const plain = setup(long({}, { look: { noHBand: true } })).frame();
+    const rows = now.rows.map((r, i) => ({
+      ...(plain.rows[i] as (typeof plain.rows)[0]),
+      node: r.node,
+    }));
+    const unbanded = draw({ ...now, rows }, [again]);
+    expect(unbanded.querySelectorAll("tr")[1]).not.toBe(eight);
+  });
+
+  it("keeps the other rows' elements in the view as one is typed in", () => {
+    const { host, editor } = mount([p("Before"), long(), p("After")]);
+    const rows = () => [...host.querySelectorAll("tr")];
+    const was = rows();
+    expect(was.length).toBe(12);
+    editor.dispatch(editor.state.tr.insertText("x", startOf(editor, "r9") + 2));
+    const kept = rows().map((tr, r) => tr === was[r]);
+    expect(kept).toEqual(was.map((_, r) => r !== 9));
+    expect(rows()[9]?.textContent).toBe("r9xb");
+    // One wrapper, with the table only: what the row was measured in is gone.
+    const wrapper = host.querySelector(`[${FRAME_ATTR}="table"]`);
+    expect(wrapper?.children.length).toBe(1);
+    // A paragraph above moves the units, not the rows.
+    editor.dispatch(editor.state.tr.split(3));
+    const pos = startOf(editor, "r10");
+    editor.dispatch(editor.state.tr.insertText("y", pos));
+    expect(rows().map((tr, r) => tr === was[r])).toEqual(was.map((_, r) => r !== 9 && r !== 10));
+    expect(rows()[10]?.textContent).toBe("yr10b");
+    editor.commands.undo();
+    expect(rows()[10]?.textContent).toBe("r10b");
+  });
+});
+
+describe("an element the view did not draw, in a long table", () => {
+  it("goes with the next key in the table, wherever it is, as when it is drawn whole", () => {
+    const rows = Array.from({ length: 12 }, (_, r) => row([cell(`r${r}`), cell("b")]));
+    const attrs = { grid: [2000, 2000], layout: "fixed" };
+    const { host, editor } = mount([p("Before"), { type: "table", attrs, content: rows }, p("")]);
+    const stray = (parent: string) => {
+      const element = document.createElement("div");
+      element.textContent = "stray";
+      host.querySelector(parent)?.append(element);
+    };
+    const row9 = host.querySelector("tr[data-foli-row='9']");
+    const pos = startOf(editor, "r2");
+    for (const at of ["tr[data-foli-row='5'] td", "tbody", "table", `[${FRAME_ATTR}="table"]`]) {
+      stray(at);
+      expect(host.textContent, at).toContain("stray");
+      editor.dispatch(editor.state.tr.insertText("x", pos));
+      expect(host.textContent, at).not.toContain("stray");
+    }
+    expect(host.querySelector("tr[data-foli-row='9']")).toBe(row9);
   });
 });
 

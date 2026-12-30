@@ -772,6 +772,29 @@ across pages is in both, each cell's paragraphs split at their own lines (the pa
 fragments above). The leading header rows are drawn again above a continuation, not editable
 and not read back; a click there puts the caret in the first row below.
 
+A table changed in some of its rows only (a key in a cell) is not drawn whole: `changedRows` gives
+the rows to draw again, and the others keep their elements. Those are the rows with another node,
+another format or a block drawn anew, every row a vertical merge joins to one of them or did before
+the change, and, when a top or bottom border of theirs changed, the rows next to them (with all of a
+merge there): two rows share the border between them, and each has half of it in its height. No other
+row's height can have changed. The rows to draw are drawn beside the table to be measured, between
+their neighbours drawn empty (all the rows of a merge: its first cell gives it its bottom border),
+and in an autofit table from its grid, as the whole table was; the other rows keep their heights and
+move by what those above them grew (`measureRows`). Then `frameElement` puts in each page's wrapper
+the rows it holds: one whose merges and formats there are what it was drawn with (`drawnRows`), and
+whose cells hold its blocks' elements and nothing else, is kept, or moved from another page's; the
+header's copies too. The whole table is drawn again when a row is inserted or deleted, when the
+table's own properties, more than half of its rows, the fonts or the page's width change, at the
+first change at another zoom of the view or of the screen (borders are whole pixels of the screen, so
+each row has another height), for a change in a row holding a nested table, and, in an autofit table,
+when the rows drawn do not come to its columns by themselves (`keepsColumns`): when a word is or gets
+wider than its column, as any column may move then, and when a row that is not among them has a
+thicker left or right outer border, which moves every column by part of a pixel. While
+composing nothing is measured or moved, as before; the rows composed in are drawn again after it.
+What is kept with a table's elements must follow its rows too: gridlines are marked again on a page's
+table when rows of it are drawn, come or go (`ruleChanged`). `long-table.spec.ts` compares the pages
+and the measures after each kind of edit, and after many, with the table drawn whole.
+
 Editing in tables, core (10.6, `state/tables.ts`, ADR-0006): a cell's content is never joined
 with what is outside it (Backspace at a cell's start and Delete at its end do nothing; Enter
 splits the paragraph). Backspace at the start of the paragraph after a table moves the caret

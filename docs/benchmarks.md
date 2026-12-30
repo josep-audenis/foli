@@ -620,9 +620,34 @@ middle of the three medians, in ms.
 | 500 rows: a key, painted                       |  545.9 |   549 |
 | 500 rows sorted, from the dialog's OK, painted |      — |   514 |
 
-The phase makes no key slower. A key in a table this long was slow before it and still is, far over
-the budget of a key: the view draws every row of the table again for each letter (`frameElement`,
-most of it in putting the paragraphs back in their cells). Not measured in Firefox and WebKit.
+The phase makes no key slower. A key in a table this long was slow before it and after it, far over
+the budget of a key: the view drew every row of the table again for each letter (`frameElement`,
+most of it in putting the paragraphs back in their cells). The next section is what came after.
+
+## A key in a long table
+
+The same two benches after the view learned to keep a table's rows that did not change
+(architecture.md, "Tables in the editable view"), and the keys once more with View Gridlines on: the
+commit it started from and this one in turns, three times each, Chromium, the development build,
+2026-12-30, the machine of the section above. The middle of the three medians, in ms.
+
+| Done                                           | Before | After |
+| ---------------------------------------------- | -----: | ----: |
+| 500 rows: a key, its handler                   |  548.3 |  27.2 |
+| 500 rows: a key, painted                       |  557.4 |  34.8 |
+| 500 rows: a key, painted, 95th percentile      |  983.1 |  56.3 |
+| 500 rows, gridlines on: a key, its handler     |  606.3 |  30.6 |
+| 500 rows, gridlines on: a key, painted         |  658.1 |  37.5 |
+| 500 rows sorted, from the dialog's OK, painted |    385 |   267 |
+| 61 pages: a key, its handler                   |    7.4 |   6.9 |
+| 61 pages: a key, painted                       |    9.8 |   9.4 |
+| 61 pages: pasted                               |   37.3 |  34.3 |
+
+A key in the table is painted 16 times faster, 17 with gridlines on. Firefox and WebKit, this commit
+alone, once: a key in the table 31 and 43 in its handler, 40 and 63 painted (38 and 61 with
+gridlines on). What is left still grows with the table (every row is read from the model again), and
+an autofit table is drawn whole at each key in some cases, a word wider than its column among them
+([limitations.md](limitations.md)).
 
 ## Bundle size (Phase 6.4)
 

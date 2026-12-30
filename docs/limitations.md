@@ -279,8 +279,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - A row splits across pages between its lines; a row in a vertical merge, or (in the editor and its
   print; `renderDocument` and `exportPdf` break it, as Word does) holding a nested table, moves whole
   to the next page.
-- Typing in a very long table is slow: the view draws all its rows again at each key (500 rows of four
-  cells: about half a second in the development build, [benchmarks.md](benchmarks.md#table-layout-539)).
+- A key in a long table draws again only its row (500 rows of four cells: about 35 ms in the
+  development build, [benchmarks.md](benchmarks.md#a-key-in-a-long-table)). The whole table is still
+  drawn again at each key in an autofit table with a word wider than its column, in one where some row
+  has a thicker left or right outer border than the row typed in (a thicker box round the header row:
+  400 rows took 113 to 183 ms), in Safari in any autofit table, zoomed in, and in a cell that holds a
+  table; and once for a row inserted or deleted, after the zoom changed, or for a change of the table's
+  own properties or of most of its rows. (For the borders, the rows with the widest outer ones could be
+  put, empty, beside the row that is measured: its columns would then come out as the table's.)
 - **Table Layout's commands** (Phase 53, [ADR-0029](decisions/ADR-0029-tables-rearranged.md)): Sort,
   Convert Text to Table and Table to Text, Split Table, Split Cells, Insert and Delete Cells, Draw Table
   and Eraser are off while tracking changes. (Word records some of these and
