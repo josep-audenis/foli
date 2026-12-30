@@ -331,7 +331,8 @@ nearest ancestor that holds them.
 
 Finding and going places, as in Word (`FoliEditor` includes it; alone, render it next to the view
 of the same editor). Props: `editor` (default: the nearest provider's), `readOnly` (no replacing,
-no changing bookmarks), `messages` (by the English text, `navigationMessages`).
+no changing bookmarks), `messages` (by the English text, `navigationMessages`), `units` (of its Paragraph
+dialog, as the toolbar's; `FoliEditor` passes on `toolbarProps.units`).
 
 - **Find and replace** (`.foli-find-panel`, a dialog that is not modal, with Find, Replace and Go to
   tabs): Ctrl+F, Ctrl+H, Ctrl+G (Cmd on Apple platforms). Typing marks the matches of the body and

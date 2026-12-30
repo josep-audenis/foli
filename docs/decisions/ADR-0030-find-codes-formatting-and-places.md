@@ -15,7 +15,8 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
 1. **A matcher of Foli's own, with counted work.** What is typed is never made a `RegExp`. A plain
    query stays a search for its characters. Anything else is compiled to a short program that a
    backtracking matcher runs, counting its steps, not time, so every machine stops at the same
-   place: 20 million steps and 100,000 matches for a search. For each `*`, `@` and open repeat it keeps
+   place: 20 million steps and 100,000 matches for a search. A `[…]` costs a step for each of its ranges (`a-z`),
+   one without any, however many characters it lists. For each `*`, `@` and open repeat it keeps
    where the rest is known to fail, so `*a*a*a*b` over a long text costs its length once and not to
    the fourth power (not with a `\1` in what is looked for, whose answer depends on the way there: the count bounds that). A search
    that stopped says so (`stopped`), the panel does not show its count as the whole count, and
@@ -38,7 +39,12 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
      split. So `^p^p` → `^p` takes out the empty paragraph and leaves the one before it with its
      formatting, and three marks become two, one pass, as in Word;
    - joined paragraphs keep the **first** one's formatting when it has text left, as Delete does in
-     Foli (Word's replace keeps the last one's; two rules for one join would surprise more);
+     Foli (Word's replace keeps the last one's; two rules for one join would surprise more). Text of its
+     own: what the replacement writes is not, nor what the match right before wrote. A heading
+     found whole with its mark gives the paragraph after it no heading;
+   - matches are changed from the first to the last, each join after its texts are gone and before the new
+     one is written, so that this is the same tracked and untracked: accepting every change gives the
+     document the untracked replacement gives, formatting and sections too (a random test compares them);
    - a mark that cannot go (the last one, before a table, a section's) leaves the match alone, counted
      with its reason. Word reports those as replaced and leaves them;
    - a join over the edge of a content control or of a field's result is refused.
@@ -46,12 +52,17 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
    written again, so its formatting, notes, comments, pictures and bookmarks stay. Letters added take
    the first character's formatting. A match that holds a picture, a note or another object the
    replacement does not keep is refused (`object`); Word deletes the note. Bookmarks and comment
-   anchors inside a match stay.
+   anchors inside a match stay. A page or column break is an object too, but one that has nothing in
+   it: looked for by its code (`^m`, `^n`, alone, with text or listed in a `[…]`) it is asked for by
+   name and goes, as in Word. When a wildcard ran over it (`*`, `?`, `[!a]`) nobody named it, and the page
+   that begins there would close up unseen: that match is refused (Word deletes the break).
 5. **Formatting** to find or to give is the document's own shape: paragraph properties and marks, as
    a style's. A match is text whose **effective** formatting, from defaults, table style, styles
    and its own, has the values named, in every character; only the values named are compared. With no text to find,
    each stretch of a paragraph with the formatting is a match. With no replacement text but a formatting,
-   the text stays and takes it. A paragraph's formatting goes to the whole paragraph, as in Word.
+   the text stays and takes it. A paragraph's formatting goes to the whole paragraph, as in Word: to each one
+   the match has text or an end in, not to the one that begins after its last end. While
+   tracking, a paragraph that is joined takes it on each side of the join, as either may be the one that stays.
 6. **One undo, one step for each match.** Replace All stays one transaction over the body and stories,
    but each match is its own step or steps: none runs from the first match to the last, so what someone
    else types between two matches is not written over, and undo takes back one's own. It is
@@ -77,7 +88,9 @@ What Word does here was asked of a hidden Word 16 (about 230 cases). Where Foli 
    its own typing and copying, not more ranges in the one there is.
 8. **Similar formatting** compares the paragraph's style and what the text looks like: font, size,
    bold, italic, underline (its color too, when it has one), strikes, capitals, color, highlight, shading, raised or lowered, character
-   spacing. Not its language or spelling marks, nor the paragraph's own indents and spaces.
+   spacing. Not its language or spelling marks, nor the paragraph's own indents and spaces. In a table it
+   is what the cell shows, its style's bold header row included. The formatting is the command's, not the
+   person's: the next search asked for in the panel's own way (Ctrl+F, Ctrl+H, Find objects) drops it, and keeps what was set by hand.
 
 9. **Where to look.** Everything, or one of: main text, headers and footers, notes, text boxes, the
    selection. "Selection" is what is selected when it is chosen: that range is mapped through every

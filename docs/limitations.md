@@ -667,7 +667,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - Where Foli differs from Word in finding and replacing: paragraphs joined by a replacement keep the first one's
   formatting (Word's the last one's); a match with a picture or a note the replacement does not
   keep is left and counted (Word deletes them); a paragraph mark that cannot go is counted as left, where Word
-  counts it replaced; `^p` works with wildcards; hidden text is not found; a wrong code or pattern is
+  counts it replaced; a page or column break is removed when the query names it (`^m`, `^n`), not when `*`
+  ran over it; `^p` works with wildcards; hidden text is not found; a wrong code or pattern is
   named. A page or column break is not written in a cell, a note or a text box. A match over the edge of a
   content control or of a field's result is left.
 - Text is not selected in several places at once: the formatting goes to every match through Replace All
@@ -676,21 +677,22 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - A paragraph mark found is counted, gone to and selected, but has no highlight of its own on the page.
 - In the panel, a formatting is of the text, the paragraph, a style and a highlight: not of a border, a tab
   stop, a language or a frame, which Word's Format menu has too. Only styles the document has are offered.
-- "Selection" in Look in is the text selected when it is chosen; it follows the edits, and is the whole
-  document again when the panel is opened anew.
+- "Selection" in Look in is the text selected when it is chosen, or when "Use the text selected now" is
+  pressed; it follows the edits, and is the whole document again when the panel is opened anew.
+- Replacing in tens of thousands of places, or one match over as many paragraphs, takes seconds while
+  changes are tracked: one match over 15,000 paragraphs about ten seconds, and the page does not answer meanwhile (untracked it is under a tenth of a second).
 - While the document is edited with the panel open, the matches are looked for again once typing
   pauses (300 ms): until then only the current match is marked, moved with the text, and none is
   current once an edit touches it or its story.
 - Marks need the CSS Custom Highlight API (Chromium 105, Safari 17.2, Firefox 140); without it find
   still counts, goes to and selects matches. Only pages within a screen of the window are marked.
-  In the drawn copies of a story that is not open, marks come from looking for the text there.
+  In the drawn copies of a story that is not open, a plain text is looked for there; the marks of
+  any other query, and a hint's, are counted from the story's own text, a page's number as one
+  character whatever its length. Field codes shown in a story and content Foli keeps verbatim
+  with text in it are drawn but not counted: such a mark after them in the same paragraph is off by them.
   A hint (`view.hint`) needs the same API to show: without it, it still scrolls. Its fading is
-  one lighter colour for 0.4 s, not a smooth fade. In a header, footer or note that is not open
-  it marks the drawn copies by their text, so a page number drawn in the same paragraph with
-  another length than the story's own shifts what follows it; a change to that story ends the
-  hint. A point shows its whole paragraph. In a story, field codes shown and content Foli keeps
-  verbatim with text in it are drawn but not counted: a mark after them in the same paragraph
-  is off by them. (Merged cells and the final and simple review views are counted as drawn.)
+  one lighter colour for 0.4 s, not a smooth fade. A change to a header, footer or note it stands in
+  ends it. A point shows its whole paragraph. (Merged cells and the final and simple review views are counted as drawn.)
 - A match in a header no page shows (an unused first-page or even-page variant) is found and
   replaced but cannot be gone to. A read-only view does not open stories.
 - Go to takes a page's place in the document, not the number printed on it. Renaming a bookmark

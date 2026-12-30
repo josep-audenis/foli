@@ -16,7 +16,7 @@ Find and Replace finds what Word's does, and Select has two more entries (Phase 
 - Select ▸ Find objects and Find text with similar formatting.
 - Buttons that turn off when the last match goes keep the focus.
 
-**Core:** `search` (matches, whether it stopped, what is wrong with the query), `similarFormat`, and options of `findAll`, `replace` and `replaceAll`: `codes`, `wildcards`, `matchPrefix`, `matchSuffix`, `ignorePunctuation`, `ignoreSpace`, `format`, `in`, `within`, and `give` for the replacement. Without them they do what they did. `ReplaceRefusal` has two more reasons, `object` and `mark`; `NavigationRequest` has `"objects"` and `"similar"`. `Transform` has `docBefore(index)`: after 256 steps it no longer holds the document before each.
+**Core:** `search` (matches, whether it stopped, what is wrong with the query), `similarFormat`, and options of `findAll`, `replace` and `replaceAll`: `codes`, `wildcards`, `matchPrefix`, `matchSuffix`, `ignorePunctuation`, `ignoreSpace`, `format`, `in`, `within`, and `give` for the replacement. Without them they do what they did. `ReplaceRefusal` has two more reasons, `object` and `mark`; `replace` takes the `query` the match was found by, needed for one found by codes, wildcards or formatting. New types: `FindFormat`, `FindPlace`, `FindRange`, `FindResult`, `FindProblem` and `ReplaceOptions`; `TextLook` in the agent. `FoliNavigation` takes `units`, its Paragraph dialog's, as the toolbar does. `NavigationRequest` has `"objects"` and `"similar"`. `Transform` has `docBefore(index)`: after 256 steps it no longer holds the document before each.
 
 **Agent and MCP:** `replaceText` and `replace_text` take `codes`, `wildcards`, `format` and `give`. A block's places are one undo step, as the document's were.
 

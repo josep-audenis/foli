@@ -190,6 +190,18 @@ describe("replace_text everywhere, matchCase, wholeWord (43.8)", () => {
     expect(texts(session)[0]).toBe("Ann");
   });
 
+  it("says that a block's end is outside the block", () => {
+    const session = open([p("one"), p("two^p")]);
+    const said = (find: string, options: object) => {
+      const result = session.replaceText(handleOf(session, "one"), find, "", options);
+      return result.ok ? "replaced" : result.message;
+    };
+    expect(said("e^p", { codes: true })).toMatch(/A block's end \(\^p\) is outside it: only a rep/);
+    expect(said("one^13", { wildcards: true })).toMatch(/A block's end/);
+    expect(said("x^^p", { codes: true })).toMatch(/Capitals and spaces count/);
+    expect(said("e^p", {})).toMatch(/Capitals and spaces count/);
+  });
+
   it("says what is wrong with a pattern, and replaces nothing", () => {
     const session = open([p("a (b)"), p("a ".repeat(300))]);
     const said = (find: string, replacement: string, options: object) => {

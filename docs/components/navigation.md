@@ -68,8 +68,11 @@ Find, Replace and Go to (Left and Right move between them).
   step, tracked when tracking is on. The panel says how many it replaced and why it left others
   (locked content, a content control, a field code, deleted text, a picture or a note that would
   be lost, a paragraph mark that has to stay).
+- With Look in on Selection, Use the text selected now takes a new selection to look in. F3 and
+  Shift+F3 in the document go through the matches there too.
 - Home ▸ Select has Find objects and Find text with similar formatting: both open the panel with
-  what they look for filled in.
+  what they look for filled in. The formatting of the second is gone with the next search asked for;
+  one set by hand stays.
 - Comments are searched apart. The panel lists the comments holding the query; each is a button
   that selects the text its thread is on. In the Replace tab, Replace in comments replaces there.
 - Go to takes a page number, a bookmark or a heading.

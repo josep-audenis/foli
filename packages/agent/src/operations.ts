@@ -273,7 +273,7 @@ export function replaceText(
     const now = changed(context, [handle]).blocks[0]?.text ?? "";
     return refuse(
       "no-match",
-      `${named} is not in block ${handle}. ${notFound(query, how)} Its text is: ${quote(now, 2000)}`,
+      `${named} is not in block ${handle}. ${notFound(query, { ...how, within })} Its text is: ${quote(now, 2000)}`,
     );
   }
   if (matches.length > 1 && !options?.all)
@@ -373,6 +373,8 @@ const NO_WORDS = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]/u;
 /** What a find that found nothing is told: how it was matched. */
 function notFound(query: string, how: How): string {
   if (!query) return "read with formatting shows how text looks.";
+  if (how.codes && how.within && /\^(?:p|u?0*13(?!\d))/.test(query.replace(/\^\^/g, "")))
+    return "A block's end (^p) is outside it: only a replace everywhere finds it.";
   const brackets = /\[[^\]]+\]/.test(query)
     ? " What read shows in brackets ([picture], [empty: …]) is not text: leave it out of find."
     : "";

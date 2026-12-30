@@ -168,7 +168,7 @@ export { type AbstractNumberingJSON, type BorderJSON, type CellPropertiesJSON, t
 // internal.d.ts
 export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
-export { equationText } from "./state/find.js";
+export { equationText, searchInComments } from "./state/find.js";
 export { plainQuery, withCodes } from "./state/findcodes.js";
 export { type NumberStyle, numberStyle } from "./state/formula.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
@@ -2462,6 +2462,11 @@ export interface CommentMatch {
  * and stories leaves comments out, as Word's "Main document" does.
  */
 export declare function findInComments(target: Editor | EditorDocument, query: string, options?: FindOptions): CommentMatch[];
+/** `findInComments`, and whether that is all of it. For `@folijs/core/internal`. */
+export declare function searchInComments(target: Editor | EditorDocument, query: string, options?: FindOptions): {
+    matches: CommentMatch[];
+    stopped: boolean;
+};
 /**
  * Replaces every match of `query` in the document's comments, with the rules of `replaceAll`,
  * as one undo step; comments are not tracked changes (Word records none in them). What may not be
@@ -5101,7 +5106,7 @@ export declare function fitPaste(state: EditorState, content: unknown, definitio
  * with Word's definitions when first applied.
  */
 import type { BorderJSON } from "../v3/document.js";
-import type { ParagraphFormat, RunFormat } from "../v3/resolve.js";
+import type { CellFormat, ParagraphFormat, RunFormat } from "../v3/resolve.js";
 import { type Command, type EditorState } from "./state.js";
 /**
  * The paragraph styles a style picker offers: the document's, its default first, then Word's
@@ -5361,7 +5366,7 @@ export declare function setRunEffects(effects: RunEffects): Command;
  * Font dialog reads them: a property the runs differ in is left out (Word's blank box). Null
  * outside a Word document.
  */
-export declare function runFormatAt(at: EditorState): Partial<RunFormat> | null;
+export declare function runFormatAt(at: EditorState, cellAt?: (pos: number) => CellFormat | undefined): Partial<RunFormat> | null;
 /**
  * Takes direct character formatting off the selected text (or the text typed next): Word's
  * Ctrl+Space. The text then shows its paragraph's and character style's formatting.
