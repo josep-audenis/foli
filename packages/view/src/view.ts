@@ -262,13 +262,19 @@ import { PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.
 import { restyled } from "./word/restyle.js";
 import { shapeSvg, withOwnIds } from "./word/shapes.js";
 import {
+  atGrid,
+  changedRows,
   collect,
   drawnColumns,
   type FlowItem,
   FRAME_ATTR,
   type Frame,
+  type FrameRow,
+  fillElement,
   frameElement,
+  keepsColumns,
   REPEATED_ATTR,
+  rowElements,
   tableNode,
   type Unit,
 } from "./word/table.js";
@@ -304,6 +310,17 @@ interface FrameState {
   pages: number[];
   /** The parts and the units' fragments in each, as a string: equal means the same DOM. */
   key: string;
+  /** The table they were drawn from (a composition changes blocks in them, not this). */
+  frame: Frame;
+}
+
+/** A table of which only some rows are drawn and measured again, the others kept (`changedRows`). */
+interface TablePatch {
+  /** The table as it is drawn. */
+  before: FrameState;
+  rows: readonly number[];
+  /** The rows, drawn beside the table to be measured, between their neighbours' borders. */
+  probe?: HTMLElement;
 }
 
 /**
@@ -312,7 +329,7 @@ interface FrameState {
  */
 export interface TableMeasure {
   rows: { top: number; bottom: number }[];
-  /** The top of each of its units (by index into the units), null for one not shown (covered). */
+  /** The top of each of its units (from its first one), null for one not shown (covered). */
   tops: Map<number, number | null>;
   /** Where the table may break: inside rows that may split, and between rows (sorted). */
   breaks?: number[];
@@ -786,22 +803,6 @@ function initialPlaces(
     });
   });
   return { pages: placed, slots };
-}
-
-/** Makes `list` the children of `parent`, moving as little as possible; returns what it removed. */
-function fillElement(parent: HTMLElement, list: readonly HTMLElement[], removed: WeakSet<Node>) {
-  let at = parent.firstChild;
-  for (const dom of list) {
-    if (dom === at) at = at.nextSibling;
-    else parent.insertBefore(dom, at);
-  }
-  // What is left after the last placed one: strays, and blocks of later pages.
-  while (at) {
-    const next: ChildNode | null = at.nextSibling;
-    at.remove();
-    removed.add(at);
-    at = next;
-  }
 }
 
 /**
@@ -1728,26 +1729,41 @@ export class EditorView {
       previousPages,
       new Set(units.filter((_, i) => !reusable[i]).map((unit) => unit.node)),
     );
-    // A table is measured again (drawn whole first) when it changed, went stale, or one of its
-    // blocks is redrawn or stale; its blocks with it.
+    // Nodes still in the document: an old block or table at an index is only taken over (while
+    // composing, or its rows kept) when its node is gone, never when an insertion moved it along.
+    const present = new Set<ModelNode>(units.map((unit) => unit.node));
+    for (const item of items) if (item.frame) present.add(item.frame.node);
+    // A table is measured again when it changed, went stale, or one of its blocks is redrawn or
+    // stale: only the rows that changed when it can keep the others, else drawn whole first; the
+    // blocks measured with them.
     const remeasureUnit = units.map(() => false);
-    for (const item of items) {
+    const patches = new Map<ModelNode, TablePatch>();
+    const redrawn = (u: number) => !reusable[u] || this.stale.has((units[u] as Unit).node);
+    items.forEach((item, i) => {
       const frame = item.frame;
-      if (!frame) continue;
+      if (!frame) return;
       let stale = dropLines || !this.measures.has(frame.node) || this.stale.has(frame.node);
-      for (let u = frame.first; !stale && u < frame.end; u++)
-        stale = !reusable[u] || this.stale.has((units[u] as Unit).node);
-      if (!stale) continue;
+      for (let u = frame.first; !stale && u < frame.end; u++) stale = redrawn(u);
+      if (!stale) return;
+      const at = this.frameAt[i];
+      const before =
+        previousFrames.get(frame.node) ?? (at && !present.has(at.node) ? at.state : undefined);
+      const rows =
+        !dropLines && !this.composing && !this.stale.has(frame.node) && before
+          ? this.keptTable(before, frame, redrawn)
+          : null;
       this.stale.add(frame.node);
-      for (let u = frame.first; u < frame.end; u++) remeasureUnit[u] = true;
-    }
+      if (before && rows) {
+        patches.set(frame.node, { before, rows });
+        for (const r of rows) {
+          const { first, end } = frame.rows[r] as FrameRow;
+          remeasureUnit.fill(true, first, end);
+        }
+      } else remeasureUnit.fill(true, frame.first, frame.end);
+    });
     let blocks: WordBlockDesc[] = [];
     // Blocks drawn now or measured again: their tabs are set to their stops once placed (42.4).
     const tabbed: WordBlockDesc[] = [];
-    // Nodes still in the document: an old block or table at an index is only taken over (during
-    // a composition) when its node is gone, never when an insertion moved it along.
-    const present = new Set<ModelNode>(units.map((unit) => unit.node));
-    for (const item of items) if (item.frame) present.add(item.frame.node);
     units.forEach((unit, i) => {
       const { node } = unit;
       let reused = reusable[i];
@@ -1810,7 +1826,50 @@ export class EditorView {
         doc_,
       );
       wholes.push(wrapper);
-      return { wrappers: [wrapper], pages: [0], key: "" };
+      return { wrappers: [wrapper], pages: [0], key: "", frame };
+    };
+    /** Draws the rows of `patch` beside their table; false when they change its columns. */
+    const probed = (frame: Frame, patch: TablePatch): boolean => {
+      const { wrappers } = patch.before;
+      const drawn = new Set(patch.rows);
+      // Their neighbours too, empty: a row's height has the borders it shares with them in it.
+      const near = new Set(patch.rows.flatMap((r) => [r - 1, r, r + 1]));
+      const shown = frame.rows.flatMap((_, r) => (near.has(r) ? [r] : []));
+      const probe = frameElement(
+        frame,
+        shown,
+        [],
+        (r, c) => (drawn.has(r) ? this.cellContent(frame, r, c, blocks, () => true) : []),
+        doc_,
+        this.measures.get(patch.before.frame.node)?.table?.columns,
+        { shows: (r) => (drawn.has(r) ? rowBlocks(frame, r, blocks, () => true) : []) },
+      );
+      // On the page of the first of them, whose layout the change costs anyway.
+      const row = `tr[data-foli-row="${patch.rows[0]}"]`;
+      (wrappers.find((wrapper) => wrapper.querySelector(row)) ?? wrappers[0])?.append(probe);
+      if (frame.node.attrs.layout !== "fixed") {
+        layoutTabs([probe], defaultTabStop(this.state));
+        if (!keepsColumns(probe, this.scale())) {
+          probe.remove();
+          return false;
+        }
+      }
+      patch.probe = probe;
+      const fitted = this.fitted.get(patch.before.frame.node);
+      if (fitted) this.fitted.set(frame.node, fitted);
+      return true;
+    };
+    /** Blocks of a table to be drawn whole that were left split, whole as well. */
+    const joinBlocks = (frame: Frame) => {
+      for (let u = frame.first; u < frame.end; u++) {
+        if (remeasureUnit[u]) continue;
+        const desc = blocks[u] as WordBlockDesc;
+        if (desc.fragments.length > 1) {
+          for (const fragment of desc.fragments) fragment.remove();
+          blocks[u] = word.render(desc.node, u, [], (units[u] as Unit).cell);
+        }
+        tabbed.push(blocks[u] as WordBlockDesc);
+      }
     };
     // Before the flow, each item where it was (a new one joins the page of the item before it);
     // a table that changed is drawn whole on that page.
@@ -1824,6 +1883,17 @@ export class EditorView {
         // its place (its redrawn blocks took their old ones' places above).
         const at = this.frameAt[i];
         if (!state && this.composing && at && !present.has(at.node)) state = at.state;
+        const patch = patches.get(node);
+        if (patch && probed(item.frame, patch)) {
+          state = patch.before;
+          frames.set(node, state);
+          const known = before ?? state.pages;
+          return state.wrappers.map((_, f) => (last = Math.max(last, known[f] ?? last)));
+        }
+        if (patch) {
+          patches.delete(node);
+          joinBlocks(item.frame);
+        }
         if (!state || (this.stale.has(node) && !this.composing)) state = whole(item.frame);
         frames.set(node, state);
         const pagesBefore = before ?? (state === at?.state ? state.pages : undefined);
@@ -1933,7 +2003,28 @@ export class EditorView {
       };
       const tableOf = (frame: Frame, i: number) => {
         let found = this.measures.get(frame.node);
-        if (!found?.table || this.stale.delete(frame.node)) {
+        const patch = patches.get(frame.node);
+        if (patch?.probe) {
+          this.stale.delete(frame.node);
+          for (const r of patch.rows) {
+            const { first, end } = frame.rows[r] as FrameRow;
+            for (let u = first; u < end; u++) {
+              const desc = blocks[u] as WordBlockDesc;
+              this.stale.delete(desc.node);
+              this.measures.set(desc.node, measureBox(desc, layoutPx()));
+            }
+          }
+          found = measureRows(
+            this.measures.get(patch.before.frame.node) as Measure,
+            patch.before.frame,
+            frame,
+            rowElements([patch.probe]),
+            new Set(patch.rows),
+            blocks,
+            layoutPx(),
+          );
+          this.measures.set(frame.node, found);
+        } else if (!found?.table || this.stale.delete(frame.node)) {
           const wrapper = (frames.get(doc.child(i)) as FrameState).wrappers[0] as HTMLElement;
           // Its blocks are measured with it (their heights, for a resize later).
           for (let u = frame.first; u < frame.end; u++) {
@@ -2073,16 +2164,22 @@ export class EditorView {
         const cut = parts.get(i) as { parts: TablePart[]; partOf: Map<number, number[]> };
         const key = JSON.stringify([cut.parts, [...cut.partOf]]);
         const kept = frames.get(node) as FrameState;
+        const probe = patches.get(node)?.probe;
         const pagesOf = fragments.map((fragment) => fragment.page);
         // The same cut of the same table, its blocks' elements all in it: its wrappers stay.
-        if (kept.key === key && holdsAll(kept, item.frame, blocks)) {
-          frames.set(node, { ...kept, pages: pagesOf });
+        if (!probe && kept.key === key && holdsAll(kept, item.frame, blocks)) {
+          frames.set(node, { ...kept, pages: pagesOf, frame: item.frame });
           return pagesOf;
         }
         const columns = this.measures.get(node)?.table?.columns;
-        // Out of the page first: taking its blocks one by one from a table laid out costs the
-        // browser its whole layout each time (17 of 21 s for a pasted table of 8000 cells).
-        for (const wrapper of kept.wrappers) wrapper.remove();
+        // (In the page until now: its blocks' lines are read as the flow asks for them.)
+        probe?.remove();
+        const rows = rowElements(probe ? [probe, ...kept.wrappers] : kept.wrappers);
+        // Drawn whole, its rows go out of the page first: taking them one by one from a table
+        // laid out costs the browser its whole layout each time (17 of 21 s for a pasted table
+        // of 8000 cells). Cut before, its parts keep the rows that stay in them.
+        const cutBefore = kept.key !== "";
+        if (!cutBefore) for (const wrapper of kept.wrappers) wrapper.remove();
         const wrappers = cut.parts.map((part, k) =>
           frameElement(
             item.frame,
@@ -2092,9 +2189,15 @@ export class EditorView {
               this.cellContent(item.frame, r, c, blocks, (u, f) => cut.partOf.get(u)?.[f] === k),
             doc_,
             columns,
+            {
+              shows: (r) =>
+                rowBlocks(item.frame, r, blocks, (u, f) => cut.partOf.get(u)?.[f] === k),
+              rows,
+              wrapper: cutBefore ? kept.wrappers[k] : undefined,
+            },
           ),
         );
-        frames.set(node, { wrappers, pages: pagesOf, key });
+        frames.set(node, { wrappers, pages: pagesOf, key, frame: item.frame });
         return pagesOf;
       });
       const firsts = items.map((item, i) =>
@@ -2151,6 +2254,36 @@ export class EditorView {
     const records = this.observer.takeRecords();
     if (this.composing) this.pending.push(...records);
     this.renumberNotes();
+  }
+
+  /**
+   * The rows of `frame` to draw and measure again, the others staying as `before` has them; null
+   * when it is to be drawn whole.
+   *
+   * shortcut: an autofit table whose words make a column wider than its grid is drawn whole at
+   * each change, any word can move all its columns; keep each column's narrowest width when
+   * long tables of that kind are slow to type in.
+   */
+  private keptTable(
+    before: FrameState,
+    frame: Frame,
+    redrawn: (unit: number) => boolean,
+  ): readonly number[] | null {
+    const { node } = before.frame;
+    const table = this.measures.get(node)?.table;
+    if (
+      !before.key ||
+      !table ||
+      this.stale.has(node) ||
+      this.layoutKeys.get(node) !== this.layoutKeys.get(frame.node) ||
+      !before.wrappers.every((wrapper) => wrapper.isConnected) ||
+      !frame.grid.length ||
+      !frame.grid.every((width) => width > 0)
+    )
+      return null;
+    const fixed = frame.node.attrs.layout === "fixed";
+    if (!fixed && (this.fitted.has(node) || !atGrid(frame, table.columns))) return null;
+    return changedRows(before.frame, frame, redrawn);
   }
 
   /** The note references shown, with their numbers as the last flow's pages make them. */
@@ -4274,6 +4407,7 @@ export class EditorView {
       if (!desc || !measured || this.stale.has(desc.node)) continue;
       // A hidden host (display: none) reports every block as 0x0: nothing to re-flow.
       if (!entry.contentRect.width) continue;
+      if (!measured.height && this.coveredByMerge(desc)) continue;
       scale ??= this.scale();
       let height = 0;
       for (const fragment of desc.fragments) height += fragment.getBoundingClientRect().height;
@@ -4289,6 +4423,18 @@ export class EditorView {
     }
     if (this.stale.size) this.scheduleRelayout();
   };
+
+  /**
+   * Whether a vertical merge covers the cell of `desc` in its table drawn whole: it was measured
+   * not shown, and has a height only in the cell it gets on a page the merge goes on to.
+   */
+  private coveredByMerge(desc: BlockDesc): boolean {
+    const u = this.indexOf.get(desc) ?? -1;
+    for (const { frame } of this.frames.values())
+      if (u >= frame.first && u < frame.end)
+        return this.measures.get(frame.node)?.table?.tops.get(u - frame.first) === null;
+    return false;
+  }
 
   /** Re-flows in the next animation frame (several requests in one frame make one pass). */
   private scheduleRelayout(): void {
@@ -8737,7 +8883,7 @@ function measureTable(
     const dom = (blocks[u] as WordBlockDesc).dom;
     // A block of a cell a merge covers is not shown: it goes with its row.
     const hidden = !!dom.closest(`[${FRAME_ATTR}="covered"]`);
-    tops.set(u, hidden ? null : (dom.getBoundingClientRect().top - box.top) / scale);
+    tops.set(u - frame.first, hidden ? null : (dom.getBoundingClientRect().top - box.top) / scale);
   }
   return {
     height: box.height / scale,
@@ -8752,6 +8898,65 @@ function measureTable(
         (frame.node.attrs.layout === "fixed" ? undefined : drawnColumns(frame, wrapper, scale)),
     },
   };
+}
+
+/**
+ * The measurement of `frame` when only the rows `changed` did: theirs from `drawn` (their
+ * elements), the others' as in `last`, the table drawn as `before`, moved by what those above
+ * them grew.
+ */
+function measureRows(
+  last: Measure,
+  before: Frame,
+  frame: Frame,
+  drawn: ReadonlyMap<number, readonly HTMLElement[]>,
+  changed: ReadonlySet<number>,
+  blocks: readonly WordBlockDesc[],
+  scale: number,
+): Measure {
+  const table = last.table as TableMeasure;
+  const tops: TableMeasure["tops"] = new Map();
+  let moved = 0;
+  const rows = frame.rows.map((row, r) => {
+    const was = table.rows[r] as { top: number; bottom: number };
+    const top = was.top + moved;
+    const tr = changed.has(r) ? drawn.get(r)?.[0] : undefined;
+    if (!tr) {
+      const first = (before.rows[r] as FrameRow).first - before.first;
+      for (let u = row.first; u < row.end; u++) {
+        const at = table.tops.get(first + u - row.first) ?? null;
+        tops.set(u - frame.first, at === null ? null : at + moved);
+      }
+      return { top, bottom: was.bottom + moved };
+    }
+    const box = tr.getBoundingClientRect();
+    for (let u = row.first; u < row.end; u++) {
+      const { dom } = blocks[u] as WordBlockDesc;
+      const hidden = !!dom.closest(`[${FRAME_ATTR}="covered"]`);
+      const at = (dom.getBoundingClientRect().top - box.top) / scale;
+      tops.set(u - frame.first, hidden ? null : top + at);
+    }
+    const bottom = top + box.height / scale;
+    moved = bottom - was.bottom;
+    return { top, bottom };
+  });
+  return { ...last, height: last.height + moved, table: { rows, tops, columns: table.columns } };
+}
+
+/** The elements of a row's blocks, nested tables' included, that `takes` puts in a part. */
+function rowBlocks(
+  frame: Frame,
+  r: number,
+  blocks: readonly WordBlockDesc[],
+  takes: (unit: number, fragment: number) => boolean,
+): Node[] {
+  const out: Node[] = [];
+  const { first, end } = frame.rows[r] as FrameRow;
+  for (let u = first; u < end; u++)
+    (blocks[u] as WordBlockDesc).fragments.forEach((fragment, f) => {
+      if (takes(u, f)) out.push(fragment);
+    });
+  return out;
 }
 
 /**
@@ -8782,7 +8987,7 @@ export function breaksOf(
       for (const cell of row.cells)
         for (const item of cell.items) {
           if ("frame" in item) continue;
-          const unitTop = t.tops.get(item.unit);
+          const unitTop = t.tops.get(item.unit - frame.first);
           if (unitTop === null || unitTop === undefined) continue;
           for (const b of lines(blocks[item.unit] as WordBlockDesc).bottoms) {
             const y = unitTop + b;
@@ -8863,7 +9068,7 @@ export function cutTable(
           continue;
         }
         const u = item.unit;
-        const top = t.tops.get(u);
+        const top = t.tops.get(u - frame.first);
         if (ks.length < 2 || top === null || top === undefined) {
           partOf.set(u, [firstPart]);
           continue;
@@ -9011,7 +9216,8 @@ function tableNotes(
   for (let unit = frame.first; unit < frame.end; unit++)
     for (const ref of referencesIn((blocks[unit] as WordBlockDesc).node)) {
       const note = noteOf(ref.story);
-      if (note && t.tops.get(unit) != null) found.push({ note, unit, offset: ref.offset - 1 });
+      if (note && t.tops.get(unit - frame.first) != null)
+        found.push({ note, unit, offset: ref.offset - 1 });
     }
   if (!found.length) return undefined;
   return () => {
@@ -9020,7 +9226,7 @@ function tableNotes(
       const { starts, bottoms } = lines(blocks[unit] as WordBlockDesc);
       let k = starts.length - 1;
       while (k > 0 && (starts[k] as number) > offset) k--;
-      const y = (t.tops.get(unit) as number) + (bottoms[k] as number);
+      const y = (t.tops.get(unit - frame.first) as number) + (bottoms[k] as number);
       const line = list.findIndex((b) => b >= y - 0.5);
       return { line: line < 0 ? list.length - 1 : line, note };
     });

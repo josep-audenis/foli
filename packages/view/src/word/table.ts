@@ -55,6 +55,9 @@ export interface FrameRow {
   /** Twips; `exact` is drawn as at least (shortcut: cells never clip their content). */
   readonly height: number | null;
   readonly cells: readonly FrameCell[];
+  /** The units inside it, nested tables' included: `[first, end)`. */
+  readonly first: number;
+  readonly end: number;
 }
 
 /**
@@ -108,6 +111,32 @@ export function collect(
   return { units, items };
 }
 
+/**
+ * The formats of a row's cells as last resolved, and for what: a row left as it is in the same
+ * place of the same table has the same ones (the same objects: `sameRow`).
+ */
+const rowFormats = new WeakMap<
+  ModelNode,
+  { attrs: unknown; resolver: Resolver; r: number; rows: number; formats: readonly CellFormat[] }
+>();
+
+function formatsOf(table: ModelNode, r: number, resolver: Resolver): readonly CellFormat[] {
+  const row = table.child(r);
+  const { attrs } = table;
+  const rows = table.childCount;
+  const known = rowFormats.get(row);
+  if (known?.attrs === attrs && known.resolver === resolver && known.r === r && known.rows === rows)
+    return known.formats;
+  const formats: CellFormat[] = [];
+  row.forEach((cell, _pos, c) => {
+    formats.push(
+      resolver.cell(attrs, row.attrs, cell.attrs, { row: r, rows, cell: c, cells: row.childCount }),
+    );
+  });
+  rowFormats.set(row, { attrs, resolver, r, rows, formats });
+  return formats;
+}
+
 function frameOf(
   table: ModelNode,
   pos: number,
@@ -124,15 +153,12 @@ function frameOf(
     const rowAttrs = row.attrs as Record<string, unknown>;
     let column = (rowAttrs.gridBefore as number | null) ?? 0;
     const cells: FrameCell[] = [];
+    const formats = formatsOf(table, r, resolver);
+    const firstUnit = units.length;
     let cellPos = rowPos + 1;
     row.forEach((cell, _c, c) => {
       const cellAttrs = cell.attrs as Record<string, unknown>;
-      const cellFormat = resolver.cell(attrs, rowAttrs, cellAttrs, {
-        row: r,
-        rows: table.childCount,
-        cell: c,
-        cells: row.childCount,
-      });
+      const cellFormat = formats[c] as CellFormat;
       const items: CellItem[] = [];
       cell.forEach((block, offset) => {
         const at = cellPos + 1 + offset;
@@ -162,6 +188,8 @@ function frameOf(
       cantSplit: !!rowAttrs.cantSplit,
       height: height?.value ?? null,
       cells,
+      first: firstUnit,
+      end: units.length,
     });
     rowPos += row.nodeSize;
   });
@@ -218,11 +246,112 @@ const tableNodes = new WeakMap<Element, ModelNode>();
 /** The table a `<table>` of the view draws. @internal */
 export const tableNode = (table: Element) => tableNodes.get(table);
 
+/** What a row element was drawn from: the row, how its cells merge, its blocks' elements. */
+const drawnRows = new WeakMap<
+  Element,
+  { row: FrameRow; merges: string; shows: readonly Node[] | null }
+>();
+
+/** Whether two rows at one place of a table are drawn alike, but for their blocks. */
+const sameRow = (a: FrameRow | undefined, b: FrameRow | undefined) =>
+  !!a && !!b && a.node === b.node && a.cells.every((cell, c) => cell.format === b.cells[c]?.format);
+
+/**
+ * The rows of `frame` to draw and measure again, `before` being the table as it is drawn: the
+ * ones that changed or hold a unit that did (`redrawn`), and those merged with them. Null when
+ * the table is to be drawn whole: something of the table itself changed, or most of its rows, or
+ * a row with a table in it (fitted to its cell once drawn whole).
+ * @internal
+ */
+export function changedRows(
+  before: Frame,
+  frame: Frame,
+  redrawn: (unit: number) => boolean,
+): number[] | null {
+  if (
+    before.node.attrs !== frame.node.attrs ||
+    before.rows.length !== frame.rows.length ||
+    before.headers !== frame.headers ||
+    before.fit !== frame.fit ||
+    before.textHeight !== frame.textHeight
+  )
+    return null;
+  const out: number[] = [];
+  const { rows } = frame;
+  for (let start = 0, end = 0; start < rows.length; start = end) {
+    end = start + 1;
+    while (rows[end]?.cells.some((cell) => cell.vMerge === "continue")) end++;
+    let changed = false;
+    for (let r = start; !changed && r < end; r++) {
+      const row = rows[r] as FrameRow;
+      changed = !sameRow(before.rows[r], row);
+      for (let u = row.first; !changed && u < row.end; u++) changed = redrawn(u);
+    }
+    if (changed) for (let r = start; r < end; r++) out.push(r);
+  }
+  const nested = out.some((r) =>
+    rows[r]?.cells.some((cell) => cell.items.some((item) => "frame" in item)),
+  );
+  return nested || out.length * 2 > rows.length ? null : out;
+}
+
+/**
+ * What is there of a table drawn before, to draw it (or a part of it) again: rows that would be
+ * drawn as they are, are kept.
+ * @internal
+ */
+export interface Redraw {
+  /** The elements of a row's blocks that go in this part. */
+  readonly shows: (row: number) => readonly Node[];
+  /** Its rows as drawn, by index (`rowElements`). */
+  readonly rows?: ReadonlyMap<number, readonly HTMLElement[]>;
+  /** The part to change, drawn with the same columns; a new one when there is none. */
+  readonly wrapper?: HTMLElement | undefined;
+}
+
+/** The row elements in `wrappers`, by their row (one per page a row is on). @internal */
+export function rowElements(wrappers: readonly HTMLElement[]): Map<number, HTMLElement[]> {
+  const out = new Map<number, HTMLElement[]>();
+  for (const wrapper of wrappers)
+    for (const tr of bodyOf(wrapper).children as Iterable<HTMLElement>) {
+      if (tr.hasAttribute(REPEATED_ATTR)) continue;
+      const r = Number(tr.dataset.foliRow);
+      const known = out.get(r);
+      if (known) known.push(tr);
+      else out.set(r, [tr]);
+    }
+  return out;
+}
+
+const bodyOf = (wrapper: HTMLElement) =>
+  wrapper.querySelector(":scope > table > tbody") as HTMLElement;
+
+/** Makes `list` the children of `parent`, moving as little as possible; `removed` gets the rest. */
+export function fillElement(
+  parent: HTMLElement,
+  list: readonly HTMLElement[],
+  removed?: WeakSet<Node>,
+): void {
+  let at = parent.firstChild;
+  for (const dom of list) {
+    if (dom === at) at = at.nextSibling;
+    else parent.insertBefore(dom, at);
+  }
+  // What is left after the last placed one: strays, and blocks of later pages.
+  while (at) {
+    const next: ChildNode | null = at.nextSibling;
+    at.remove();
+    removed?.add(at);
+    at = next;
+  }
+}
+
 /**
  * The wrapper and table for `rows` of `frame` (indexes, in order), with `headers` (indexes of
  * header rows drawn again above them, not editable). `content(row, cell)` gives what a cell
  * shows on this page; a cell a vertical merge covers is drawn by the merge's first cell when
  * that is on the page (spanning the rows it covers here), else as an empty cell of its own.
+ * With `redraw`, what was drawn before and has not changed is kept.
  * @internal
  */
 export function frameElement(
@@ -233,7 +362,24 @@ export function frameElement(
   doc: Document,
   /** The columns as the whole table was drawn (twips; autofit, or fitted): its parts keep them. */
   columns?: readonly number[],
+  redraw?: Redraw,
 ): HTMLElement {
+  if (redraw?.wrapper) {
+    const { wrapper } = redraw;
+    const table = wrapper.querySelector(":scope > table") as Element;
+    tableNodes.set(table, frame.node);
+    const body = bodyOf(wrapper);
+    const order = (list: Iterable<Element>) =>
+      String([...list].map((tr) => (tr as HTMLElement).dataset.foliRow));
+    const was = order(body.children);
+    const list = partRows(frame, rows, headers, content, doc, redraw, body);
+    // Other rows meet: WebKit keeps the borders it worked out for a row with its old neighbours.
+    const anew = order(list) !== was;
+    if (anew) body.remove();
+    fillElement(body, list);
+    if (anew) table.append(body);
+    return wrapper;
+  }
   const wrapper = doc.createElement("div");
   wrapper.setAttribute(FRAME_ATTR, "table");
   wrapper.style.display = "flow-root";
@@ -261,29 +407,81 @@ export function frameElement(
   const body = doc.createElement("tbody");
   body.setAttribute(FRAME_ATTR, "");
   table.append(colgroup, body);
-  for (const r of headers) {
-    const repeated = rowElement(frame, r, [r], () => [], doc);
-    repeated.setAttribute(REPEATED_ATTR, "");
-    repeated.setAttribute("contenteditable", "false");
-    repeated.setAttribute("aria-hidden", "true");
-    // The header's text, drawn again: copied from the model's cells, not leaves.
-    const source = frame.rows[r] as FrameRow;
-    [...repeated.children].forEach((td, c) => {
-      // In a vertical cell's box (`cellBox`), if it has one.
-      const box = td.querySelector(`[${VERTICAL_ATTR}]`) ?? td;
-      box.textContent = source.cells[c]?.node.textContent ?? "";
-    });
-    body.append(repeated);
-  }
-  for (const r of rows) body.append(rowElement(frame, r, rows, content, doc));
+  body.append(...partRows(frame, rows, headers, content, doc, redraw));
   wrapper.append(table);
   return wrapper;
 }
 
+/** The rows of a part of `frame`: the header rows drawn again, then its own. */
+function partRows(
+  frame: Frame,
+  rows: readonly number[],
+  headers: readonly number[],
+  content: (row: number, cell: number) => readonly Node[],
+  doc: Document,
+  redraw?: Redraw,
+  /** The part they are in now, to keep its header rows. */
+  body?: HTMLElement,
+): HTMLElement[] {
+  const repeated = headers.map((r, i) => {
+    const kept = body?.children[i] as HTMLElement | undefined;
+    if (kept?.hasAttribute(REPEATED_ATTR) && sameRow(drawnRows.get(kept)?.row, frame.rows[r]))
+      return kept;
+    return repeatedRow(frame, r, doc);
+  });
+  const own = rows.map((r) => {
+    const shows = redraw?.shows(r) ?? null;
+    const merges = mergesOf(frame, r, rows);
+    const kept = redraw?.rows?.get(r)?.find((tr) => {
+      const drawn = drawnRows.get(tr);
+      return (
+        sameRow(drawn?.row, frame.rows[r]) &&
+        drawn?.merges === String(merges) &&
+        drawn.shows?.length === shows?.length &&
+        !!shows?.every((node, i) => node === drawn.shows?.[i] && tr.contains(node))
+      );
+    });
+    if (kept) return kept;
+    const tr = rowElement(frame, r, merges, content, doc);
+    drawnRows.set(tr, { row: frame.rows[r] as FrameRow, merges: String(merges), shows });
+    return tr;
+  });
+  return [...repeated, ...own];
+}
+
+/** A header row drawn again on a later page: shown, not editable. */
+function repeatedRow(frame: Frame, r: number, doc: Document): HTMLElement {
+  const source = frame.rows[r] as FrameRow;
+  const repeated = rowElement(frame, r, mergesOf(frame, r, [r]), () => [], doc);
+  repeated.setAttribute(REPEATED_ATTR, "");
+  repeated.setAttribute("contenteditable", "false");
+  repeated.setAttribute("aria-hidden", "true");
+  // The header's text, drawn again: copied from the model's cells, not leaves.
+  [...repeated.children].forEach((td, c) => {
+    // In a vertical cell's box (`cellBox`), if it has one.
+    const box = td.querySelector(`[${VERTICAL_ATTR}]`) ?? td;
+    box.textContent = source.cells[c]?.node.textContent ?? "";
+  });
+  drawnRows.set(repeated, { row: source, merges: "", shows: null });
+  return repeated;
+}
+
+/**
+ * How many rows each cell of row `r` spans among the `shown` ones; 0 for one that a merge whose
+ * first cell is drawn above it covers.
+ */
+const mergesOf = (frame: Frame, r: number, shown: readonly number[]) =>
+  (frame.rows[r] as FrameRow).cells.map((cell) =>
+    cell.vMerge === "continue" && mergeStartShown(frame, r, cell.column, shown)
+      ? 0
+      : covered(frame, r, cell.column, shown),
+  );
+
 function rowElement(
   frame: Frame,
   r: number,
-  shown: readonly number[],
+  /** `mergesOf` it. */
+  merges: readonly number[],
   content: (row: number, cell: number) => readonly Node[],
   doc: Document,
 ): HTMLElement {
@@ -297,7 +495,8 @@ function rowElement(
   row.cells.forEach((cell, c) => {
     // Covered by a merge whose first cell is drawn on this page: not shown. Its blocks (the
     // empty paragraph Word keeps) stay in document order, in a cell the table does not lay out.
-    if (cell.vMerge === "continue" && mergeStartShown(frame, r, cell.column, shown)) {
+    const rowSpan = merges[c] as number;
+    if (!rowSpan) {
       const td = doc.createElement("td");
       td.setAttribute(FRAME_ATTR, "covered");
       td.style.display = "none";
@@ -308,7 +507,6 @@ function rowElement(
     const td = doc.createElement("td");
     td.setAttribute(FRAME_ATTR, "");
     if (cell.span > 1) td.colSpan = cell.span;
-    const rowSpan = covered(frame, r, cell.column, shown);
     if (rowSpan > 1) td.rowSpan = rowSpan;
     const { format } = cell;
     const s = td.style;
@@ -401,4 +599,32 @@ export function drawnColumns(
     out.push(Math.max(Math.round((right - left) / scale / PX_PER_TWIP), 1));
   }
   return out;
+}
+
+/** How far (px) a column may be from its grid's width and still be drawn at it: rounding. */
+const ROUNDING = 1.5;
+
+/**
+ * Whether an autofit table drawn at `columns` (twips) has the widths of its grid: no word in it
+ * asks for more than its column has.
+ * @internal
+ */
+export const atGrid = (frame: Frame, columns: readonly number[] | undefined) =>
+  columns?.length === frame.grid.length &&
+  columns.every((w, k) => Math.abs(w - (frame.grid[k] as number)) * PX_PER_TWIP <= ROUNDING);
+
+/**
+ * Whether `wrapper`, some rows of an autofit table drawn at the table's columns (`atGrid`),
+ * leaves them as they are: laid out by themselves, no word in them makes its column wider.
+ * @internal
+ */
+export function keepsColumns(wrapper: HTMLElement, scale = 1): boolean {
+  const table = wrapper.querySelector(":scope > table") as HTMLElement;
+  const cells = [...table.querySelectorAll(":scope > tbody > tr > td")];
+  const widths = () => cells.map((td) => td.getBoundingClientRect().width);
+  const drawn = widths();
+  table.style.tableLayout = "auto";
+  const own = widths();
+  table.style.tableLayout = "fixed";
+  return drawn.every((w, i) => Math.abs(w - (own[i] as number)) <= ROUNDING * scale);
 }
