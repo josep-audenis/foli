@@ -1,4 +1,4 @@
-import { createDocument, type NodeJSON, trackedChanges } from "@folijs/core";
+import { acceptAllChanges, createDocument, type NodeJSON, trackedChanges } from "@folijs/core";
 import { exportDocx, readPackage } from "@folijs/docx";
 import { describe, expect, it } from "vitest";
 import { agentTools, openSession, type Session } from "./index.js";
@@ -164,6 +164,75 @@ describe("replace_text everywhere, matchCase, wholeWord (43.8)", () => {
     const session = open([p("东京大学")]);
     const done = session.replaceText(null, "大学", "学院", { wholeWord: true });
     expect(done.ok && done.replaced).toBe(1);
+  });
+
+  it("reads Word's codes and wildcards when asked, in one undo step (54.6)", () => {
+    const session = open([p("Lee, Ann"), { type: "paragraph" }, p("Ray, Bob 2^p")]);
+    // Without asking, a ^ is a ^.
+    const plain = session.replaceText(null, "2^p", "3^p");
+    expect(plain.ok && plain.replaced).toBe(1);
+    const swapped = session.replaceText(null, "(<[A-Z]*>), (<[A-Z]*>)", "\\2 \\1", {
+      wildcards: true,
+    });
+    expect(swapped.ok && swapped.replaced).toBe(2);
+    expect(texts(session)).toEqual(["Ann Lee", "", "Bob Ray 3^p"]);
+    const tool = agentTools(session).find((t) => t.name === "replace_text");
+    const joined = tool?.run({ everywhere: true, find: "^p^p", replacement: "^p", codes: true });
+    expect(joined?.text).toMatch(/^Replaced 1 of 1 places\./);
+    session.editor.run(acceptAllChanges());
+    expect(texts(session)).toEqual(["Ann Lee", "Bob Ray 3^p"]);
+    // In one block, one undo step for all its places; what it splits off is told.
+    const split = session.replaceText(handleOf(session, "Ann Lee"), " ", "^p", { codes: true });
+    expect(split.ok && split.blocks.map((b) => b.text)).toEqual(["Ann", "Lee"]);
+    const each = session.replaceText(handleOf(session, "Ann"), "n", "m", { all: true });
+    expect(each.ok && each.replaced).toBe(2);
+    session.editor.commands.undo();
+    expect(texts(session)[0]).toBe("Ann");
+  });
+
+  it("says what is wrong with a pattern, and replaces nothing", () => {
+    const session = open([p("a (b)"), p("a ".repeat(300))]);
+    const said = (find: string, replacement: string, options: object) => {
+      const result = session.replaceText(null, find, replacement, options);
+      return result.ok ? "replaced" : result.message;
+    };
+    expect(said("^y", "", { codes: true })).toMatch(/no such \^ code/);
+    expect(said("(b", "", { wildcards: true })).toMatch(/bracket/);
+    expect(said("[z-a]", "", { wildcards: true })).toMatch(/range/);
+    expect(said("(a)", "\\2", { wildcards: true })).toMatch(/parentheses/);
+    expect(said("a", "x", { format: { colour: "red" } })).toMatch(/has no "colour"/);
+    expect(said("a", "x", { format: { style: "Nope" } })).toMatch(/no style "Nope"/);
+    expect(said("", "x", { format: {} })).toMatch(/names nothing/);
+    expect(said("a", "x", { give: { highlight: "any" } })).toMatch(/highlight is black/);
+    expect(said("a", "x", { give: { bold: null } })).toMatch(/bold needs a value/);
+    expect(said("b", "^&".repeat(200_000), { codes: true })).toMatch(/characters: one replace/);
+    expect(trackedChanges(session.editor.state.doc)).toEqual([]);
+  });
+
+  it("finds by formatting and gives it: every red word bold and black", () => {
+    const red = [{ type: "color", attrs: { value: "FF0000" } }];
+    const run = (text: string, marks?: object[]) => ({ type: "text", text, marks });
+    const session = open([
+      { type: "paragraph", content: [run("a "), run("red", red), run(" b")] },
+      { type: "paragraph", content: [run("two", red), run(" red")] },
+    ] as never);
+    const tool = agentTools(session).find((t) => t.name === "replace_text");
+    const all = { everywhere: true, find: "", replacement: "" };
+    const format = { color: "#ff0000" };
+    const done = tool?.run({ ...all, format, give: { bold: true, color: "000000" } });
+    expect(done?.text).toMatch(/^Replaced 2 of 2 places\./);
+    expect(texts(session)).toEqual(["a red b", "two red"]);
+    expect(trackedChanges(session.editor.state.doc)).toHaveLength(2);
+    expect(session.read({ formatting: true })).toMatchObject({
+      text: expect.stringMatching(/bold/),
+    });
+    expect(tool?.run({ ...all, format, give: { bold: true } }).text).toMatch(
+      /Text so formatted is not in the document/,
+    );
+    const lit = session.replaceText(null, "two", "", { give: { highlight: "darkBlue" } });
+    expect(lit.ok && lit.replaced).toBe(1);
+    const found = session.replaceText(null, "", "2", { format: { highlight: "any", bold: true } });
+    expect(found.ok && found.replaced).toBe(1);
   });
 
   it("matches in any capitals in one block", () => {

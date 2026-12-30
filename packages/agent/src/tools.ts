@@ -5,7 +5,7 @@
  * mode (`run`) gets its methods from them.
  */
 import { OBJECT_WRAPS, UNDERLINE_STYLES } from "@folijs/core";
-import { CASES, SCRIPTS } from "./formatting.js";
+import { CASES, SCRIPTS, type TextLook } from "./formatting.js";
 import type { Changed } from "./operations.js";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
@@ -295,7 +295,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "replace_text",
     description:
-      'Replaces text in one paragraph, or everywhere, as a tracked change. find is the text exactly as read shows it, in the block once (or pass all); in an empty paragraph, "". The replacement takes the formatting of what it replaces; "" deletes.',
+      'Replaces text in one paragraph, or everywhere, as a tracked change. find is the text exactly as read shows it, in the block once (or pass all); in an empty paragraph, "". The replacement takes the formatting of what it replaces; "" deletes. With codes or wildcards both texts are Word\'s (^p a paragraph\'s end, ^t a tab, ^& what was found; <*>, [a-z]{2,}, \\1); format finds only text that looks so (find "": all of it), give formats what comes (replacement "": the text found, kept).',
     inputSchema: args(
       {
         handle: HANDLE,
@@ -314,10 +314,18 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           description: "false: any capitals, the replacement following the found text's.",
         },
         wholeWord: { type: "boolean", description: "Whole words only." },
+        codes: { type: "boolean", description: "Read ^p, ^t… in both texts." },
+        wildcards: { type: "boolean", description: "find is a pattern of Word's wildcards." },
+        format: {
+          ...OBJECT,
+          description:
+            "bold, italic, underline, strike, doubleStrike, caps, smallCaps, script, font, size, color, highlight, style, as format_text takes them (highlight: any too).",
+        },
+        give: { ...OBJECT, description: 'The same; highlight "none" takes it off.' },
       },
       ["find", "replacement"],
     ),
-    run(session, { handle, find, replacement, all, everywhere, matchCase, wholeWord }) {
+    run(session, { handle, find, replacement, all, everywhere, matchCase, wholeWord, ...more }) {
       if ((everywhere === true) === (handle !== undefined))
         return { text: "replace_text takes handle, or everywhere: true, not both.", isError: true };
       return told(
@@ -329,6 +337,10 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             all: all === true,
             ...(matchCase === false ? { matchCase: false } : {}),
             ...(wholeWord === true ? { wholeWord: true } : {}),
+            ...(more.codes === true ? { codes: true } : {}),
+            ...(more.wildcards === true ? { wildcards: true } : {}),
+            ...(more.format === undefined ? {} : { format: more.format as TextLook }),
+            ...(more.give === undefined ? {} : { give: more.give as TextLook }),
           },
         ),
       );
@@ -337,7 +349,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "replaceText",
         signature:
-          "doc.replaceText(handle | null, find, replacement, { all?, matchCase?, wholeWord? }): { blocks, replaced, refused }   // null: everywhere; counts",
+          "doc.replaceText(handle | null, find, replacement, { all?, matchCase?, wholeWord?, codes?, wildcards?, format?, give? }): { blocks, replaced, refused }   // null: everywhere; counts",
         effect: "edit",
         call(session, [a, b, c, d]: Args) {
           const { blocks, replaced, refused } = given(session.replaceText(a, b, c, d));

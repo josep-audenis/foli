@@ -169,6 +169,9 @@ export interface Session {
    * Returns the block as it reads now, how many places were replaced and how many could not be
    * (a locked control, a field). A null `handle` replaces every place in the document, as Word's
    * Replace All: the body, headers, footers and notes; the body's blocks changed are returned.
+   * With `codes` or `wildcards` both texts are read as Word's Find and Replace reads them; with
+   * `format` only text that looks so is found, and `give` is formatting for what comes. One undo
+   * step.
    */
   replaceText(
     handle: string | null,
