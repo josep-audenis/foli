@@ -319,6 +319,7 @@ const TEXT_LINK = /^theme(?:Color|Tint|Shade|Fill|FillTint|FillShade)$/;
 /**
  * `value` (properties, marks, or a style: whatever has borders, fills or colors of text in it)
  * with each color its links give in `theme`, and without them.
+ * @internal
  */
 export function withPlainColors<T>(value: T, theme: ThemeJSON | undefined): T {
   if (Array.isArray(value)) return value.map((v) => withPlainColors(v, theme)) as T;

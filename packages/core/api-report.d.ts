@@ -3320,6 +3320,11 @@ export declare function moveBlocksPlan(state: EditorState, from: number, to: num
 
 // state/pastelook.d.ts
 /**
+ * How pasted content looks (52.4, ADR-0028): Word's Keep Source Formatting and Merge Formatting,
+ * done to the content's JSON as `fitPaste` fits it. The document's own styles are the default and
+ * need nothing here; plain text has no look.
+ */
+/**
  * How a paste looks: as where it was copied (`"source"`), its styles as this document has them
  * (`"styles"`, Word's Use Destination Styles), as the text around it with its bold, italic and
  * underlined words (`"merge"`), or its text alone (`"text"`).
@@ -5089,12 +5094,17 @@ export declare class EnvelopeStep extends Step {
     /** @internal Where a list's new entry goes, not last (`removedPlaces`): never sent. */
     index?: number | undefined, 
     /**
-     * @internal One of a choice's (a theme, a style set): made again over someone else's change,
-     * it is this one whole, never a mix of the two. Never sent: what it gives is.
+     * @internal The choice of a whole look (a theme, a style set) it is of. `whole`: one of those
+     * the choice sets whatever they were (else what came with it: a theme for a document without
+     * one); `undone`: it takes the choice back, or makes it again. Never sent: what it gives is.
      */
-    whole?: boolean);
+    choice?: {
+        readonly whole: boolean;
+        readonly undone: boolean;
+    } | undefined);
     apply(doc: Node): StepResult;
-    invert(): Step;
+    /** `index`: where the entry it took from a list goes back to. */
+    invert(_doc?: Node, index?: number): EnvelopeStep;
     map(): Step;
     /**
      * This step made from `envelope` instead: its change merged over what is there now. A style
@@ -7125,7 +7135,10 @@ export declare function drawingLink({ color, tint, shade }: ThemeColorJSON): Col
 export declare function tinted(color: string, tint?: string | null, shade?: string | null): string;
 /** `color` after DrawingML's `changes`, in their order as Word applies them; `alpha` is no color. */
 export declare function changedColor(color: string, changes: readonly ColorChangeJSON[]): string;
-/** The theme's color under `name`; undefined without a theme, or for a name it does not have. */
+/**
+ * The theme's color under `name`; undefined without a theme, for a name it does not have, or where
+ * a file has something else than a color.
+ */
 export declare function themeColor(theme: ThemeJSON | undefined, name: string): string | undefined;
 /**
  * What a color with Word's theme attributes draws in `theme`: `stored` (the file's `w:val`)

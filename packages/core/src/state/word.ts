@@ -250,7 +250,7 @@ const hasIds = (v: unknown): v is { id: unknown }[] =>
   Array.isArray(v) &&
   v.every((x) => isObject(x) && (typeof x.id === "string" || typeof x.id === "number"));
 
-/** The value at `path` in `value`: an object's by key, a list's entry by id. */
+/** The value at `path` in `value`: an object's by key, a list's entry by id. @internal */
 export function getIn(value: unknown, path: readonly string[]): unknown {
   let current = value;
   for (const segment of path) {
@@ -564,17 +564,6 @@ export function withLook<T extends Looked>(style: T, look: Looked): T {
 }
 
 /**
- * What a step has to do with a choice of a whole look (a theme, a style set): `whole`, it is one of
- * those the choice sets whatever they were (else what came with it: a theme for a document
- * without one); `undone`, it takes the choice back, or makes it again.
- * @internal
- */
-export interface Choice {
-  readonly whole: boolean;
-  readonly undone: boolean;
-}
-
-/**
  * Changes one part of the envelope (`key`; at `path` inside it: one setting, one style by id,
  * one resource…) from `before` to `after` (undefined: none). A step, so undo and redo take it with
  * the edit it belongs to and other editors receive it. It leaves the tree as it is; a transaction
@@ -589,8 +578,12 @@ export class EnvelopeStep extends Step {
     readonly path: readonly string[] = [],
     /** @internal Where a list's new entry goes, not last (`removedPlaces`): never sent. */
     readonly index?: number | undefined,
-    /** @internal The choice it is of. Never sent: what it gives is. */
-    readonly choice?: Choice | undefined,
+    /**
+     * @internal The choice of a whole look (a theme, a style set) it is of. `whole`: one of those
+     * the choice sets whatever they were (else what came with it: a theme for a document without
+     * one); `undone`: it takes the choice back, or makes it again. Never sent: what it gives is.
+     */
+    readonly choice?: { readonly whole: boolean; readonly undone: boolean } | undefined,
   ) {
     super();
   }
