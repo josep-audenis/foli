@@ -43,6 +43,7 @@ import {
   WALL,
 } from "./findcodes.js";
 import {
+  cellAround,
   type FindFormat,
   type FormatTest,
   formatTest,
@@ -318,8 +319,8 @@ interface Seeker {
   matchCase: boolean;
   /** Matches can run over paragraphs' ends. */
   crosses: boolean;
-  /** Comments and field starts are characters (`^a`, `^d`). */
-  anchors: boolean;
+  /** What stands for the objects it asks for by their codes: `^a`, `^m`… */
+  named: string;
   format: FindFormat | null;
   budget: Budget;
 }
@@ -336,7 +337,7 @@ function seekerFor(query: string, options: FindOptions): Seeker | FindProblem | 
     strict: wildcards,
     matchCase,
     crosses: false,
-    anchors: false,
+    named: "",
     format,
     budget: newBudget(),
   };
@@ -346,7 +347,7 @@ function seekerFor(query: string, options: FindOptions): Seeker | FindProblem | 
   if (wildcards) {
     const code = compileWildcards(query);
     if (typeof code === "string") return code;
-    return { ...seeker, code, bare: true, crosses: code.crosses, anchors: anchored(query) };
+    return { ...seeker, code, bare: true, crosses: code.crosses, named: code.named };
   }
   const passes = !!options.ignorePunctuation || !!options.ignoreSpace;
   if (!passes) {
@@ -362,7 +363,7 @@ function seekerFor(query: string, options: FindOptions): Seeker | FindProblem | 
           needle,
           bare,
           crosses: text.includes(MARK) || text.includes(SECTION),
-          anchors: text.includes(COMMENT) || text.includes(FIELD),
+          named: text,
         }
       );
     }
@@ -379,12 +380,9 @@ function seekerFor(query: string, options: FindOptions): Seeker | FindProblem | 
   const { starts, ends } = edgesOf(query, options);
   if (starts) code.starts = (text, at) => !inWord(text, at);
   if (ends) code.ends = (text, at) => !inWord(text, at);
-  const { bare, crosses } = code;
-  return { ...seeker, code, bare, crosses, anchors: codes && anchored(query) };
+  const { bare, crosses, named } = code;
+  return { ...seeker, code, bare, crosses, named };
 }
-
-/** Whether a query names comments or fields, which no other counts as characters. */
-const anchored = (query: string) => /\^(?:[ad]|0*(?:5|19)(?![0-9]))/.test(query);
 
 // ---------- what can be searched ----------
 
@@ -534,6 +532,11 @@ const OBJECTS: Readonly<Record<string, string>> = {
   columnBreak: COLUMN_BREAK,
 };
 
+const BREAKS: Readonly<Record<string, string>> = {
+  [PAGE_BREAK]: "pageBreak",
+  [COLUMN_BREAK]: "columnBreak",
+};
+
 /** The lines of `tree`, kept while the tree and what shows stay the same (typing in the panel). */
 function linesOf(tree: Node, scope: Scope, story: boolean, anchors = false): Known {
   const key = `${scope.codes}|${scope.hideDeleted}`;
@@ -677,6 +680,8 @@ interface Hit {
   at: number;
   upto: number;
   groups: [number, number][];
+  /** The breaks its query asks for by their codes, which may then go: the nodes' names. */
+  breaks: readonly string[];
 }
 
 /** `part` between two offsets; null: none of it. */
@@ -724,24 +729,8 @@ interface Target {
 }
 
 /** The format of the table cell `line` is in, if any. */
-function cellOf({ tree, cells }: Target, { resolver }: WordContext, line: Line) {
-  if (line.parent.type.name !== "tableCell") return undefined;
-  const $pos = tree.resolve(line.from);
-  const depth = $pos.depth - 1;
-  const at = $pos.before(depth);
-  let format = cells.get(at);
-  if (!format) {
-    const [table, row] = [$pos.node(depth - 2), $pos.node(depth - 1)];
-    format = resolver.cell(table.attrs, row.attrs, line.parent.attrs, {
-      row: $pos.index(depth - 2),
-      rows: table.childCount,
-      cell: $pos.index(depth - 1),
-      cells: row.childCount,
-    });
-    cells.set(at, format);
-  }
-  return format;
-}
+const cellOf = ({ tree, cells }: Target, context: WordContext, line: Line) =>
+  line.parent.type.name === "tableCell" ? cellAround(tree, context, line.from, cells) : undefined;
 
 type Ranges = FindRange["ranges"];
 
@@ -872,13 +861,18 @@ function hitsIn(
   out: Hit[],
 ): void {
   const { id, tree } = target;
-  const { needle, code, bare, strict, matchCase, budget, format } = seeker;
-  const known = linesOf(tree, scope, id !== null, seeker.anchors);
+  const { needle, code, bare, strict, matchCase, budget, format, named } = seeker;
+  // Comments and field starts are characters only for a query that asks for them (`^a`, `^d`).
+  const anchors = named.includes(COMMENT) || named.includes(FIELD);
+  const known = linesOf(tree, scope, id !== null, anchors);
   const strips: readonly Strip[] = seeker.crosses ? flowsOf(known, scope) : known.lines;
   if (format && !context) return;
   const test = format && context ? formatTest(context, format) : null;
   const fits = test && context ? fitsOf(target, context, test) : null;
   const everything = !needle && !code;
+  const breaks = Object.keys(BREAKS).flatMap((c) =>
+    named.includes(c) ? [BREAKS[c] as string] : [],
+  );
   const paragraphs = everything && !!format && ofParagraphs(context, format);
   for (const strip of strips) {
     if (budget.stopped) return;
@@ -893,7 +887,7 @@ function hitsIn(
         to: paragraphs ? strip.to : (last as HitPart).to,
         text: shownText(strip.text.slice(from, to)),
       };
-      out.push({ match, parts, at: from, upto: to, groups });
+      out.push({ match, parts, at: from, upto: to, groups, breaks });
     };
     if (paragraphs) {
       const line = strip as Line;
@@ -992,9 +986,10 @@ function hitsOf(body: EditorState, query: string, options: FindOptions): Hits {
   if (!seeker) return { hits, stopped: false, problem: null, groups };
   const scope = scopeOf(body);
   const { within } = options;
+  const ranges = within ? [...within.ranges].sort((a, b) => a[0] - b[0]) : null;
   for (const target of treesOf(body, options.in))
     if (!within || within.story === target.id)
-      hitsIn(target, scope, seeker, wordContext(body), within?.ranges ?? null, hits);
+      hitsIn(target, scope, seeker, wordContext(body), ranges, hits);
   return {
     hits,
     stopped: seeker.budget.stopped,
@@ -1061,6 +1056,11 @@ interface Gap {
   out: Node[][];
   /** Where `out` goes when no text of its own is there. */
   at: number;
+  /** What it covers. */
+  from: number;
+  to: number;
+  /** It is what the match ends with. */
+  last: boolean;
 }
 
 const isDeleted = (part: HitPart) =>
@@ -1098,6 +1098,9 @@ function gapsOf(tree: Node, hit: Hit, tokens: readonly Part[]): Gap[] | ReplaceR
       [],
   );
   const between = (from: number, to: number) => parts.flatMap((part) => clip(part, from, to) ?? []);
+  /** A break asked for by its code is no loss; one that `*` ran over is. */
+  const lost = (part: HitPart) =>
+    part.kind === "object" && !hit.breaks.includes(tree.nodeAt(part.from)?.type.name ?? "");
   const gaps: Gap[] = [];
   let problem: ReplaceRefusal | null = null;
   let from = hit.at;
@@ -1106,7 +1109,7 @@ function gapsOf(tree: Node, hit: Hit, tokens: readonly Part[]): Gap[] | ReplaceR
     const inside = between(from, to);
     const before = between(hit.at, from).pop();
     if (!inside.length && !items.length) return;
-    if (inside.some((part) => part.kind === "object")) problem ??= "object";
+    if (inside.some(lost)) problem ??= "object";
     const ends = inside.filter((part) => part.kind === "mark");
     const last = inside[inside.length - 1];
     const own: HitPart[][] = [[]];
@@ -1129,7 +1132,9 @@ function gapsOf(tree: Node, hit: Hit, tokens: readonly Part[]): Gap[] | ReplaceR
     // Nothing can follow the last paragraph's end.
     if (before?.fixed && before.from === before.to) problem ??= "mark";
     const at = before ? before.to : (first?.from ?? match.from);
-    gaps.push({ own, marks: ends, kept: Math.min(ends.length, out.length - 1), out, at });
+    const kept = Math.min(ends.length, out.length - 1);
+    const covers = { from: inside[0]?.from ?? at, to: last?.to ?? at };
+    gaps.push({ own, marks: ends, kept, out, at, ...covers, last: to === hit.upto });
   };
   for (const token of tokens) {
     if (token.kind === "mark") items.push("mark");
@@ -1148,7 +1153,7 @@ function gapsOf(tree: Node, hit: Hit, tokens: readonly Part[]): Gap[] | ReplaceR
         continue;
       }
       for (const part of between(start, end)) {
-        if (part.kind === "object" || part.fixed === "section") problem ??= "object";
+        if (lost(part) || part.fixed === "section") problem ??= "object";
         items.push(part.kind === "mark" ? "mark" : copied(tree, part));
       }
     }
@@ -1157,25 +1162,33 @@ function gapsOf(tree: Node, hit: Hit, tokens: readonly Part[]): Gap[] | ReplaceR
   return problem ?? gaps;
 }
 
-/** Makes the change of one gap: its text, then its paragraphs joined, from the last back. */
-function fill(tr: Transform, gap: Gap, context: WordContext | null): void {
+/**
+ * Makes the change of one gap, from the last paragraph back; returns where what it writes ends.
+ * Paragraphs are joined before the text is written: it is of neither, and the first one's
+ * formatting stays only when it has something of its own left (`keepLastMark`), which what the
+ * matches just before wrote, from `fresh` on, is not.
+ */
+function fill(tr: Transform, gap: Gap, context: WordContext | null, fresh: number): number {
   const { own, marks, kept, out } = gap;
-  const begun = tr.steps.length;
   const clear = (parts: readonly HitPart[]) => {
     for (const part of [...parts].reverse()) tr.delete(part.from, part.to);
   };
-  const put = (index: number, content: readonly Node[][]) => {
+  /** Where the text of the gap's paragraph `index` begins. */
+  const spot = (index: number) =>
+    own[index]?.[0]?.from ??
+    (index > 0 ? (marks[index - 1] as HitPart).to : (marks[0]?.from ?? gap.at));
+  /** Writes `content` over `from..to`; returns where it ends. */
+  const write = (from: number, to: number, content: readonly Node[] = []) => {
+    const slice = new Slice(Fragment.fromArray([...content]), 0, 0);
+    if (from < to || slice.size) tr.replace(from, to, slice);
+    return from + slice.size;
+  };
+  const put = (index: number, content: readonly Node[][]): number => {
     const [first, ...rest] = own[index] as HitPart[];
     clear(rest);
-    const from =
-      first?.from ?? (index > 0 ? (marks[index - 1] as HitPart).to : (marks[0]?.from ?? gap.at));
+    const from = spot(index);
     const to = first?.to ?? from;
-    const [only] = content;
-    if (content.length === 1) {
-      if (from < to || only?.length)
-        tr.replace(from, to, new Slice(Fragment.fromArray([...(only ?? [])]), 0, 0));
-      return;
-    }
+    if (content.length === 1) return write(from, to, content[0]);
     // New paragraphs are the one they are made in, which keeps its own end for the last.
     const $from = tr.doc.resolve(from);
     const { parent } = $from;
@@ -1185,37 +1198,123 @@ function fill(tr: Transform, gap: Gap, context: WordContext | null): void {
     const blocks = content.map((nodes, i) =>
       parent.type.create(i === content.length - 1 ? after : (before ?? after), [...nodes]),
     );
-    tr.replace(from, to, new Slice(Fragment.fromArray(blocks), 1, 1));
+    const slice = new Slice(Fragment.fromArray(blocks), 1, 1);
+    tr.replace(from, to, slice);
     if (before) tr.setNodeMarkup($from.before(), parent.type, before);
+    return from + slice.size;
   };
-  for (let i = marks.length; i > kept; i--) clear(own[i] as HitPart[]);
-  put(kept, out.slice(kept));
+  /** Whether all of the gap's paragraph `index`, between two ends, goes: no bookmark in it stays. */
+  const whole = (index: number) => {
+    let at = (marks[index - 1] as HitPart).to;
+    for (const part of own[index] as HitPart[]) {
+      if (part.from !== at) return false;
+      at = part.to;
+    }
+    return at === (marks[index] as HitPart).from;
+  };
+  let end: number;
+  if (marks.length > kept) {
+    clear(own[marks.length] as HitPart[]);
+    for (let i = marks.length - 1; i >= kept; i--) {
+      const { to } = marks[i] as HitPart;
+      // Whole paragraphs go in one step, however many.
+      while (i > kept && whole(i)) i--;
+      const parts = own[i] as HitPart[];
+      clear(parts);
+      const gone = parts.reduce((sum, part) => sum + part.to - part.from, 0);
+      const from = (marks[i] as HitPart).from - gone;
+      const pos = tr.doc.resolve(from).before();
+      const next = tr.doc.resolve(to - gone).parent;
+      tr.replace(from, to - gone, Slice.empty);
+      keepLastMark(tr, pos, next, Math.max(pos + 1, fresh) - from);
+    }
+    end = write(spot(kept), spot(kept), out[kept]);
+  } else end = put(kept, out.slice(kept));
+  const written = tr.steps.length;
   for (let i = kept - 1; i >= 0; i--) put(i, [out[i] as Node[]]);
-  for (let i = marks.length - 1; i >= kept; i--) {
-    const at = tr.mapping.slice(begun).map((marks[i] as HitPart).from, 1) + 1;
-    const { nodeBefore, nodeAfter } = tr.doc.resolve(at);
-    tr.join(at);
-    if (nodeBefore && nodeAfter) keepLastMark(tr, at - nodeBefore.nodeSize, nodeAfter);
-  }
+  return tr.mapping.slice(written).map(end, 1);
 }
 
-/** Makes `gaps` of `hit`, then gives it `give`; returns where it ends. */
+/**
+ * What a replacement ends with: a paragraph's end with another paragraph after it ("mark"),
+ * something else, or null when nothing of it is left.
+ */
+function endOf(hit: Hit, tokens: readonly Part[]): "mark" | "text" | null {
+  // An empty paragraph found by its formatting.
+  if (hit.at === hit.upto) return "text";
+  for (const token of [...tokens].reverse()) {
+    if (token.kind === "text" || token.kind === "break") return "text";
+    let last: HitPart | undefined;
+    if (token.kind === "kept") {
+      const [from, to] =
+        token.group === 0 ? [hit.at, hit.upto] : (hit.groups[token.group - 1] as [number, number]);
+      if (from >= to) continue;
+      last = hit.parts.filter((part) => part.at < to && part.upto > from).pop();
+      if (last?.kind !== "mark") return "text";
+    } else last = hit.parts[hit.parts.length - 1];
+    return last?.kind === "mark" && last.from === last.to ? "text" : "mark";
+  }
+  return null;
+}
+
+/** `gap` with its positions `by` further on. */
+function movedGap(gap: Gap, by: number): Gap {
+  const move = (part: HitPart) => ({ ...part, from: part.from + by, to: part.to + by });
+  return {
+    ...gap,
+    own: gap.own.map((l) => l.map(move)),
+    marks: gap.marks.map(move),
+    at: gap.at + by,
+  };
+}
+
+/** What was changed of a tree so far, from its start on. */
+interface Filled {
+  /** How long the tree was before. */
+  size: number;
+  /** Where the last gap filled ended, in the tree as it was. */
+  to: number;
+  /** Where the new text that ends there starts, in the tree as it is. */
+  fresh: number;
+}
+
+const unfilled = (tree: Node): Filled => ({ size: tree.content.size, to: -1, fresh: 0 });
+
+/**
+ * Makes the gaps of `hit`, then gives it `give`; returns where it ends. Matches are changed from
+ * the first on, so that a join sees what those before it left of its paragraph.
+ */
 function applyHit(
   tr: Transform,
-  { match, parts }: Hit,
-  gaps: readonly Gap[],
+  { match }: Hit,
+  { gaps, ends }: Plan,
   give: FindFormat | null,
   context: WordContext | null,
+  filled: Filled = unfilled(tr.doc),
 ): number {
-  const begun = tr.steps.length;
-  for (const gap of [...gaps].reverse()) fill(tr, gap, context);
-  const mapping = tr.mapping.slice(begun);
-  if (give && context) {
-    const last = parts[parts.length - 1];
-    const to = last?.kind === "mark" ? last.from : match.to;
-    giveFormat(tr, context, give, mapping.map(match.from, -1), mapping.map(to, 1));
+  const moved = () => tr.doc.content.size - filled.size;
+  const from = match.from + moved();
+  let end: number | null = null;
+  for (const gap of gaps) {
+    const by = moved();
+    if (gap.from !== filled.to) filled.fresh = gap.from + by;
+    filled.to = gap.to;
+    const written = fill(tr, movedGap(gap, by), context, filled.fresh);
+    if (gap.last) end = written;
   }
-  return mapping.map(match.to, 1);
+  end ??= match.to + moved();
+  if (give && context && ends) {
+    // After a paragraph's end the next one begins, which is not the match's.
+    const to = ends === "mark" ? tr.doc.resolve(end).before() - 1 : end;
+    giveFormat(tr, context, give, from, to);
+  }
+  return end;
+}
+
+/** What a match becomes. */
+interface Plan {
+  gaps: Gap[];
+  ends: ReturnType<typeof endOf>;
 }
 
 /** What changing a match is checked against: its tree, and its editor's state if it has one. */
@@ -1227,7 +1326,12 @@ interface Ground {
 }
 
 /** What `hit` becomes, or why it may not be replaced. */
-function planOf(ground: Ground, hit: Hit, tokens: readonly Part[], give: FindFormat | null) {
+function planOf(
+  ground: Ground,
+  hit: Hit,
+  tokens: readonly Part[],
+  give: FindFormat | null,
+): Plan | ReplaceRefusal {
   const { tree, state, controls } = ground;
   const { parts, match } = hit;
   if (parts.some((part) => part.kind === "code"))
@@ -1237,6 +1341,7 @@ function planOf(ground: Ground, hit: Hit, tokens: readonly Part[], give: FindFor
   if (parts.some(isDeleted)) return "deleted";
   const gaps = gapsOf(tree, hit, tokens);
   if (typeof gaps === "string") return gaps;
+  const plan = { gaps, ends: endOf(hit, tokens) };
   if (tokens.some((token) => token.kind === "break") && !takesBreaks(ground, match))
     return "refused";
   // What goes has to be all in one field's result and in one control.
@@ -1253,19 +1358,21 @@ function planOf(ground: Ground, hit: Hit, tokens: readonly Part[], give: FindFor
   }
   const { from, to } = match;
   if (!controlsIn(tree).some((range) => range.from < Math.max(to, from + 1) && from < range.to))
-    return gaps;
+    return plan;
   if (readOnlyAt(tree, controls, from, to)) return "locked";
-  if (!state) return gaps;
+  if (!state) return plan;
   // What else a control takes is the filter's to say.
   const tr = state.tr;
-  applyHit(tr, hit, gaps, give, ground.context);
-  if (!tr.docChanged) return gaps;
+  applyHit(tr, hit, plan, give, ground.context);
+  if (!tr.docChanged) return plan;
   const made = trackTransaction(state, tr);
-  return made && state.applyTransaction(made).transactions.length ? gaps : "control";
+  return made && state.applyTransaction(made).transactions.length ? plan : "control";
 }
 
-/** Whether Foli's documents have page and column breaks there: not in a table, a note or a box. */
-function takesBreaks({ tree, context }: Ground, { story, from }: FindMatch): boolean {
+/** Whether Foli's documents have page and column breaks there: not in a table, a note, a box… */
+function takesBreaks({ tree, state, context }: Ground, { story, from }: FindMatch): boolean {
+  // Nor in a comment.
+  if (!state) return false;
   const kind = story === null ? null : context?.stories.get(story)?.kind;
   if (kind && kind !== "header" && kind !== "footer") return false;
   const $from = tree.resolve(from);
@@ -1312,6 +1419,22 @@ function tokensFor({ tokens, follows }: Rewrite, found: string): readonly Part[]
   );
 }
 
+/**
+ * `give` as `body` can take it: a style of Word's that the document does not have yet comes with
+ * the change (`added`: the envelope with it).
+ */
+function giving(body: EditorState, give: FindFormat | null) {
+  const own = wordContext(body);
+  const styled = give?.style === undefined ? null : styleFor(body, give.style, true);
+  if (!give || !styled) return { given: give, context: own, added: null };
+  const { envelope } = styled;
+  return {
+    given: { ...give, style: styled.style.id },
+    context: own && styled.added ? { ...own, envelope } : own,
+    added: styled.added ? envelope : null,
+  };
+}
+
 /** Replaces `hits` tree by tree in one undo step; `after`: a caret after the single one. */
 function replaceHits(
   editor: Editor,
@@ -1322,13 +1445,8 @@ function replaceHits(
   const body = bodyState(editor.state);
   const { controls } = scopeOf(body);
   const report: ReplaceReport = { replaced: 0, refused: [] };
-  const { give } = rewrite;
-  // A style of Word's that the document does not have yet comes with the change.
-  const styled = give?.style === undefined ? null : styleFor(body, give.style, true);
-  const own = wordContext(body);
-  const context = own && styled?.added ? { ...own, envelope: styled.envelope } : own;
-  const given = give && styled ? { ...give, style: styled.style.id } : give;
-  const byTree = new Map<string | null, { hit: Hit; gaps: Gap[] }[]>();
+  const { given, context, added } = giving(body, rewrite.give);
+  const byTree = new Map<string | null, { hit: Hit; plan: Plan }[]>();
   const grounds = new Map<string | null, Ground | null>();
   for (const hit of hits) {
     const { story } = hit.match;
@@ -1342,23 +1460,23 @@ function replaceHits(
     if (typeof plan === "string") report.refused.push({ match: hit.match, reason: plan });
     else {
       const list = byTree.get(story);
-      if (list) list.push({ hit, gaps: plan });
-      else byTree.set(story, [{ hit, gaps: plan }]);
+      if (list) list.push({ hit, plan });
+      else byTree.set(story, [{ hit, plan }]);
     }
   }
   const edits = new Map<string | null, (tr: Transaction) => void>();
   // The style first: it is the body's, whatever is changed.
-  if (byTree.size && context && styled?.added)
+  if (byTree.size && added)
     edits.set(null, (tr) => {
-      withEnvelope(tr, context.envelope);
+      withEnvelope(tr, added);
     });
   for (const [story, list] of byTree) {
     const before = edits.get(story);
     edits.set(story, (tr) => {
       before?.(tr);
       let caret = 0;
-      for (const { hit, gaps } of [...list].reverse())
-        caret = applyHit(tr, hit, gaps, given, context);
+      const filled = unfilled(tr.doc);
+      for (const { hit, plan } of list) caret = applyHit(tr, hit, plan, given, context, filled);
       if (caretAfter) tr.setSelection(TextSelection.create(tr.doc, caret));
     });
   }
@@ -1521,26 +1639,27 @@ export function replaceInComments(
   options: ReplaceOptions = {},
 ): Omit<ReplaceReport, "refused"> & { refused: number } {
   const body = bodyState(editor.state);
-  const context = wordContext(body);
-  const comments = context?.envelope.comments ?? [];
+  const comments = wordContext(body)?.envelope.comments ?? [];
   const { found, stopped, problem, groups } = commentHits(body, query, options);
   const report = { replaced: 0, refused: 0 };
   if (problem) return { ...report, problem };
   if (stopped) return { ...report, stopped };
   const rewrite = rewriteOf(text, options, groups);
   if (typeof rewrite === "string") return { ...report, problem: rewrite };
+  const { given, context, added } = giving(body, rewrite.give);
   const changed = new Map<CommentJSON, CommentJSON>();
   for (const { comment, tree, hits } of found) {
     const tr = new Transform(tree);
     const ground = { tree, state: null, controls: undefined, context };
+    const filled = unfilled(tree);
     let count = 0;
-    for (const hit of [...hits].reverse()) {
-      const gaps = planOf(ground, hit, tokensFor(rewrite, hit.match.text), rewrite.give);
-      if (typeof gaps === "string") {
+    for (const hit of hits) {
+      const plan = planOf(ground, hit, tokensFor(rewrite, hit.match.text), given);
+      if (typeof plan === "string") {
         report.refused++;
         continue;
       }
-      applyHit(tr, hit, gaps, rewrite.give, context);
+      applyHit(tr, hit, plan, given, context, filled);
       count++;
     }
     report.replaced += count;
@@ -1554,9 +1673,9 @@ export function replaceInComments(
   const host = storyBody(editor.state) ?? editor;
   if (report.replaced) {
     const next = comments.map((comment) => changed.get(comment) ?? comment);
-    host.dispatch(
-      setComments(body.tr.setMeta(untracked, true).setMeta(closeHistory, true), comments, next),
-    );
+    const tr = body.tr.setMeta(untracked, true).setMeta(closeHistory, true);
+    if (added) withEnvelope(tr, added);
+    host.dispatch(setComments(tr, comments, next));
   }
   return report;
 }

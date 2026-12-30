@@ -4,6 +4,7 @@ import type { NodeJSON } from "../model/index.js";
 import type { ControlJSON, FoliDocument, StoryJSON, StyleJSON } from "../v3/document.js";
 import { createDocument, SCHEMA_VERSION } from "../v3/document.js";
 import { createEditor, type Editor } from "./editor.js";
+import { toggleFieldCodes } from "./fields.js";
 import { type FindMatch, findAll, nextMatch, replace, replaceAll, search } from "./find.js";
 import { type FindFormat, similarFormat } from "./findformat.js";
 import { undoDepth } from "./history.js";
@@ -260,6 +261,60 @@ describe("what a replacement keeps", () => {
     expect(text(editor)).toBe("a<bookmarkStart>X<bookmarkEnd>d");
   });
 
+  it("keeps a bookmark of a paragraph in the middle of a match", () => {
+    const at = [node("bookmarkStart", { id: 1, name: "m" }), node("bookmarkEnd", { id: 1 })];
+    const editor = open([p("a"), p("x"), p("y", ...at, "z"), p("w"), p("b")]);
+    expect(replaceAll(editor, "a*b", "-", { wildcards: true }).replaced).toBe(1);
+    expect(text(editor)).toBe("-<bookmarkStart><bookmarkEnd>");
+  });
+
+  it("takes a break out when it is asked for by its code, not when a pattern runs over it", () => {
+    for (const [type, code] of [
+      ["pageBreak", "^m"],
+      ["columnBreak", "^n"],
+    ] as const)
+      for (const track of [false, true]) {
+        const content = [p("a", node(type), "b", node(type), "c")];
+        const at = () => open(content, {}, track);
+        const wide = at();
+        expect(reasons(replaceAll(wide, "a*b", "x", { wildcards: true }))).toEqual(["object"]);
+        expect(reasons(replaceAll(wide, "a?b", "x", { wildcards: true }))).toEqual(["object"]);
+        const done = [
+          [code, "", codes, "abc"],
+          [code, "^p", codes, "a¶b¶c"],
+          [`[${code}]`, "", { wildcards: true }, "abc"],
+          [`a${code}b`, "x", codes, `x<${type}>c`],
+        ] as const;
+        for (const [query, to, options, result] of done) {
+          const editor = at();
+          expect(replaceAll(editor, query, to, options).refused).toEqual([]);
+          acceptAllChanges()(editor.state, editor.dispatch);
+          expect(text(editor)).toBe(result);
+        }
+      }
+  });
+
+  it("counts comments and fields as characters only when asked for them", () => {
+    const field = [
+      node("fieldStart"),
+      node("fieldCode", { text: "PAGE" }),
+      node("fieldSeparator"),
+      "9",
+      node("fieldEnd"),
+    ];
+    const editor = open([p("x^", node("commentReference", { id: 1 }), "ab"), p("n", ...field)], {
+      comments: [{ id: 1, author: "A", content: [p("why")] }],
+    });
+    // A circumflex and a letter, not a code.
+    expect(findAll(editor, "^^ab", codes)).toHaveLength(1);
+    expect(findAll(editor, "^^a", { wildcards: true })).toHaveLength(1);
+    for (const code of ["^a", "^5", "^05", "^u5"])
+      expect([code, findAll(editor, `^^${code}`, codes).length]).toEqual([code, 1]);
+    editor.run(toggleFieldCodes);
+    for (const code of ["^d", "^19", "^019", "^u19"])
+      expect([code, findAll(editor, `n${code}`, codes).length]).toEqual([code, 1]);
+  });
+
   it("puts breaks only where a document has them", () => {
     const editor = open([p("x"), table([p("x")]), p()]);
     const report = replaceAll(editor, "x", "^m", codes);
@@ -270,6 +325,69 @@ describe("what a replacement keeps", () => {
 });
 
 describe("tracked", () => {
+  const both = (
+    content: NodeJSON[],
+    query: string,
+    to: string,
+    options: Parameters<typeof replaceAll>[3],
+  ) => {
+    const plain = open(content);
+    replaceAll(plain, query, to, options);
+    const editor = open(content, {}, true);
+    const before = editor.getDocument().content;
+    expect(replaceAll(editor, query, to, options).refused).toEqual([]);
+    const back = createEditor({ document: editor.getDocument() });
+    rejectAllChanges()(back.state, back.dispatch);
+    expect(back.getDocument().content).toEqual(before);
+    acceptAllChanges()(editor.state, editor.dispatch);
+    expect(editor.getDocument().content).toEqual(plain.getDocument().content);
+    return editor;
+  };
+
+  it("gives formatting to a paragraph the replacement joins", () => {
+    const content = [p("one"), p("two"), p("end")];
+    const styled = both(content, "one^ptwo", "both", { ...codes, give: { style: "Heading1" } });
+    expect(text(styled)).toBe("both¶end");
+    expect(attrsOf(styled, "style")).toEqual(["Heading1", null]);
+    const give = { paragraph: { justification: "center" as const } };
+    // Text left before and after it, in the first and in the last paragraph.
+    const joined = both([p("x one"), p("two y"), p("end")], "one^ptwo", "-", { ...codes, give });
+    expect(text(joined)).toBe("x - y¶end");
+    expect(attrsOf(joined, "justification")).toEqual(["center", null]);
+  });
+
+  it("does not give it to the paragraph after the match", () => {
+    const content = [p("one"), p(), pa({ style: "Heading1" }, "Title"), p("end")];
+    const give = { paragraph: { justification: "right" as const }, style: "Normal" };
+    const editor = both(content, "^p^p", "^p", { ...codes, give });
+    expect(attrsOf(editor, "style")).toEqual([null, "Heading1", null]);
+    expect(attrsOf(editor, "justification")).toEqual(["right", null, null]);
+  });
+
+  it("leaves joined text the formatting of the paragraph that has some left", () => {
+    const heading = pa({ style: "Heading1" }, "Note:");
+    const lead = both([heading, p("body text"), p("end")], "Note:^p", "Note: ", codes);
+    expect(text(lead)).toBe("Note: body text¶end");
+    expect(attrsOf(lead, "style")).toEqual([null, null]);
+    const some = both([heading, p("body text"), p("end")], ":^p", ": ", codes);
+    expect(attrsOf(some, "style")).toEqual(["Heading1", null]);
+    // What the match just before wrote is not the first paragraph's either.
+    const next = both([heading, p("body"), p()], "Note:|^p", "x", codes);
+    expect(attrsOf(next, "style")).toEqual(["Heading1", null, null]);
+    const chain = [pa({ style: "Heading1" }, "aba"), p("ab"), p()];
+    const two = both(chain, "a*b", "x", { wildcards: true });
+    expect(text(two)).toBe("xx¶");
+    expect(attrsOf(two, "style")).toEqual([null, null]);
+  });
+
+  it("keeps one section break when a paragraph's start changes places with the end before it", () => {
+    const section = { pageSize: { width: 12240, height: 15840 } };
+    const content = [p("x"), pa({ section }, "baa"), p("end")];
+    const editor = both(content, "(^p)(b)", "\\2\\1", { wildcards: true });
+    expect(text(editor)).toBe("xb¶aa¶end");
+    expect(attrsOf(editor, "section")).toEqual([null, section, null]);
+  });
+
   const cases: [string, NodeJSON[], string, string, string][] = [
     [
       "empties out",
@@ -401,6 +519,46 @@ describe("formatting (54.3)", () => {
       { styles },
     );
     expect(found(editor, "", run(red))).toEqual(["top"]);
+  });
+
+  it("reads what a table's style gives the text at the selection", () => {
+    const header = [{ type: "bold" }, color("FFFFFF")];
+    const cell = (word: string) => node("tableCell", undefined, p(word));
+    const editor = open(
+      [
+        node(
+          "table",
+          { grid: [2000], style: "Head", look: { firstRow: true } },
+          node("tableRow", undefined, cell("header")),
+          node("tableRow", undefined, cell("body")),
+        ),
+        p("after"),
+      ],
+      {
+        styles: [
+          ...styles,
+          {
+            id: "Head",
+            type: "table",
+            name: "Head",
+            conditions: [{ type: "firstRow", run: header }],
+          },
+        ],
+      },
+    );
+    const similar = (word: string) => {
+      const [match] = findAll(editor, word) as [FindMatch];
+      editor.select(match.from, match.to);
+      return found(editor, "", { format: similarFormat(editor.state) ?? undefined });
+    };
+    expect(similar("header")).toEqual(["header"]);
+    expect(similar("body")).toEqual(["body", "after"]);
+    // At a caret too.
+    const [match] = findAll(editor, "header") as [FindMatch];
+    editor.select(match.from + 1);
+    expect(found(editor, "", { format: similarFormat(editor.state) ?? undefined })).toEqual([
+      "header",
+    ]);
   });
 
   it("finds any highlight, one, and none", () => {
@@ -558,6 +716,10 @@ describe("where to look (54.4)", () => {
     expect(inRange(2, 5, "<at", { wildcards: true })).toEqual([]);
     expect(inRange(1, 12, "^p", codes)).toEqual([]);
     expect(inRange(1, 14, "^p", codes)).toEqual([12]);
+    // Whatever the order they come in.
+    const cats = findAll(e, "cat").filter((m) => m.story === null);
+    const ranges = cats.map((m): [number, number] => [m.from, m.to]).reverse();
+    expect(findAll(e, "cat", { within: { story: null, ranges } })).toEqual(cats);
     const report = replaceAll(e, "cat", "dog", { within: { story: null, ranges: [[5, 17]] } });
     expect(report.replaced).toBe(2);
     expect(text(e)).toBe("cat one dog¶dog");
@@ -577,6 +739,14 @@ describe("one match", () => {
     const [word] = findAll(editor, "(a)(b)", { wildcards: true }) as [FindMatch];
     replace(editor, word, "\\2\\1", { wildcards: true, query: "(a)(b)" });
     expect(text(editor)).toBe("ba¶cd");
+  });
+
+  it("leaves the caret after the new text, before a bookmark that was in the match", () => {
+    const marks = [node("bookmarkStart", { id: 1, name: "m" }), node("bookmarkEnd", { id: 1 })];
+    const editor = open([p("a", marks[0] as NodeJSON, "b", marks[1] as NodeJSON, "z")]);
+    const [match] = findAll(editor, "ab") as [FindMatch];
+    replace(editor, match, "xyz");
+    expect(editor.state.selection.toJSON()).toEqual({ type: "text", anchor: 4, head: 4 });
   });
 
   it("goes on from the last paragraph's end, which has no length", () => {
@@ -618,12 +788,32 @@ describe("any document", () => {
   const query = fc.constantFrom("^p^p", "^p", "a^p", "^pb", "a*b", "(a)(*)(b)", "?^p", "a@^p");
   const to = fc.constantFrom("", "^p", "x", "x^py", "^&", "[^&]", "^&^p", "^p^&", "^p^p^p");
 
+  const asked = fc.oneof(
+    { weight: 3, arbitrary: fc.tuple(query, to) },
+    {
+      weight: 1,
+      arbitrary: fc.constantFrom<[string, string]>(
+        ["(^p)(b)", "\\2\\1"],
+        ["(a)(^p)", "\\2\\1"],
+        ["(*)(^p)(a)", "\\3\\2x\\1"],
+      ),
+    },
+  );
+  const give = fc.constantFrom<FindFormat | undefined>(
+    undefined,
+    undefined,
+    { style: "Normal" },
+    { style: "Heading2" },
+    { paragraph: { justification: "right" } },
+    { run: [color("00FF00")], paragraph: { justification: "right" } },
+  );
+
   it("stays valid, tracked or not, and undo gives it back", () => {
     fc.assert(
-      fc.property(blocks, query, to, fc.boolean(), (content, find, put, track) => {
+      fc.property(blocks, asked, give, fc.boolean(), (content, [find, put], format, track) => {
         const editor = open(content, {}, track);
         const before = editor.getDocument();
-        const options = /[*?@(]/.test(find) ? { wildcards: true } : codes;
+        const options = { ...(/[*?@(]/.test(find) ? { wildcards: true } : codes), give: format };
         const { matches } = search(editor, find, options);
         const report = replaceAll(editor, find, put, options);
         expect(report.replaced + report.refused.length).toBe(matches.length);
@@ -635,9 +825,11 @@ describe("any document", () => {
           replaceAll(plain, find, put, options);
           acceptAllChanges()(editor.state, editor.dispatch);
           expect(text(editor)).toBe(text(plain));
+          expect(editor.getDocument().content).toEqual(plain.getDocument().content);
           const back = createEditor({ document: after });
           rejectAllChanges()(back.state, back.dispatch);
           expect(text(back)).toBe(written(before.content.content));
+          expect(back.getDocument().content).toEqual(before.content);
           editor.commands.undo();
         }
         while (editor.commands.undo());

@@ -81,7 +81,7 @@ describe("codes (54.1)", () => {
       ["a\u00adb", "^-", ["\u00ad"], "_", "a_b"],
       ["a\u00adb", "ab", ["a\u00adb"], "_", "_"],
       ["a↵b", "^l", ["¶"], "_", "a_b"],
-      ["a‖b", "^m", ["\ufffc"]],
+      ["a‖b", "^m", ["\ufffc"], "_", "a_b"],
       ["a b", " ", [" "], "^m", "a‖b"],
       ["a b", "a b", ["a b"], "^s^~^-^+^=^^^l", "\u00a0\u2011\u00ad—–^↵"],
       ["Ab1 é_", "^$", ["A", "b", "é"], "x", "Xx1 x_"],
@@ -253,6 +253,26 @@ describe("wildcards (54.2)", () => {
       expect([query, matches.length, stopped]).toEqual([query, 0, false]);
     }
     expect(search(editor, "*a*a*a*b", { wildcards: true }).matches.length).toBeGreaterThan(1);
+  });
+
+  it("count what a list between brackets takes: a step for each of its ranges", () => {
+    const editor = open(Array.from({ length: 300 }, () => "word ".repeat(60)).join("¶"));
+    const ranges = `[${"а-я".repeat(400)}]`;
+    expect(search(editor, ranges, { wildcards: true }).stopped).toBe(true);
+    expect(replaceAll(editor, ranges, "x", { wildcards: true })).toMatchObject({
+      replaced: 0,
+      stopped: true,
+    });
+    // Characters one by one cost the same however many.
+    const listed = Array.from({ length: 4000 }, (_, i) => String.fromCodePoint(0x4e00 + i));
+    const { matches, stopped } = search(editor, `[${listed.join("")}w]`, { wildcards: true });
+    expect([matches.length, stopped]).toEqual([18_000, false]);
+  });
+
+  it("step over a character of two units whole", () => {
+    const editor = open("a😀b");
+    replaceAll(editor, "(a*)([!😀])", "\\2\\1", { wildcards: true });
+    expect(written(editor.getDocument().content.content ?? [])).toBe("ba😀");
   });
 
   it("stop after so much work, say so, and then replace nothing", () => {

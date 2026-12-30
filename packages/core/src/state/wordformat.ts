@@ -23,7 +23,7 @@ import type {
   StyleJSON,
   WordSettingsJSON,
 } from "../v3/document.js";
-import type { ParagraphFormat, RunFormat } from "../v3/resolve.js";
+import type { CellFormat, ParagraphFormat, RunFormat } from "../v3/resolve.js";
 import {
   checkParagraphProperties,
   PARAGRAPH_PROPERTY_KEYS,
@@ -568,8 +568,9 @@ function runFormat(
   paragraph: Node,
   marks: readonly Mark[],
   type?: MarkType,
+  cell?: CellFormat,
 ): RunFormat {
-  const { run } = context.resolver.paragraph(paragraph.attrs);
+  const { run } = context.resolver.paragraph(paragraph.attrs, cell);
   return context.resolver.run(
     run,
     marks.filter((m) => m.type !== type).map((m) => m.toJSON()),
@@ -1977,7 +1978,10 @@ export function setRunEffects(effects: RunEffects): Command {
  * Font dialog reads them: a property the runs differ in is left out (Word's blank box). Null
  * outside a Word document.
  */
-export function runFormatAt(at: EditorState): Partial<RunFormat> | null {
+export function runFormatAt(
+  at: EditorState,
+  cellAt?: (pos: number) => CellFormat | undefined,
+): Partial<RunFormat> | null {
   const state = formattedState(at);
   const context = wordContext(state);
   if (!context) return null;
@@ -1988,9 +1992,11 @@ export function runFormatAt(at: EditorState): Partial<RunFormat> | null {
   // A caret, or no text selected (empty paragraphs, a picture): what text typed there shows.
   if (!runs.length) {
     const marks = state.storedMarks ?? marksAt(selection.$from);
-    return runFormat(context, selection.$from.parent, marks);
+    return runFormat(context, selection.$from.parent, marks, undefined, cellAt?.(selection.from));
   }
-  return shared(runs.map((r) => runFormat(context, r.parent, r.node.marks)));
+  return shared(
+    runs.map((r) => runFormat(context, r.parent, r.node.marks, undefined, cellAt?.(r.pos))),
+  );
 }
 
 /** The run marks clearing takes off: links, review and comment marks are not formatting. */

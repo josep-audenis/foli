@@ -40,7 +40,7 @@ import {
   TABLE_PROPERTY_KEYS,
 } from "../v3/schema.js";
 import { freshId } from "./ids.js";
-import { MARK_ATTRS } from "./mark.js";
+import { givenSteps, MARK_ATTRS } from "./mark.js";
 import { NodeSelection, Selection, TextSelection } from "./selection.js";
 import {
   type Command,
@@ -646,6 +646,22 @@ function rebuild(
       out.replace(pos, pos, new Slice(content, slice.openStart, slice.openEnd));
       inserted = here(pos);
       const size = slice.size;
+      // The paragraph split here ends with a new mark: what the old one carries (a section) is the
+      // last part's alone.
+      const $pos = out.doc.resolve(pos);
+      if (slice.openStart && slice.content.childCount > 1 && first && $pos.parent.isTextblock) {
+        const { section = null, attributes = null } = first.attrs;
+        const split = $pos.parent;
+        if (
+          !deepEqual(
+            [split.attrs.section ?? null, split.attrs.attributes ?? null],
+            [section, attributes],
+          )
+        )
+          out.step(
+            new NodeMarkupStep($pos.before(), split.type, { ...split.attrs, section, attributes }),
+          );
+      }
       // Whole rows inserted: the rows' insertion (`w:trPr/w:ins`), beside their text's marks.
       const newRows: number[] = [];
       out.doc.nodesBetween(pos, pos + size, (node, p) => {
@@ -782,9 +798,40 @@ function rebuild(
   // paragraph of a join) does not apply: the paragraphs stay apart.
   // Paragraphs joined for real already have their attributes (`keepLastMark` and the record).
   const joins = new Set([...apart, ...rejoined].map(startOf));
+  /**
+   * A formatting given to a paragraph `tr` joined: whether it was one, and then given to each
+   * paragraph it is here. Which of them stays when the changes are accepted depends on what each
+   * has left.
+   */
+  const giveJoined = (step: NodeMarkupStep, k: number, rest: Mapping): boolean => {
+    const was = tr.docBefore(k).nodeAt(step.pos);
+    if (!was?.isTextblock || !step.attrs) return false;
+    const begin = rest.map(step.pos + 1, -1);
+    const change = records.find(({ range }) => range.c === begin);
+    const $from = out.doc.resolve(change ? at(change.start, -1) : toOut(begin, -1));
+    const $to = out.doc.resolve(toOut(rest.map(step.pos + was.nodeSize - 1, 1), 1));
+    if (!$from.parent.isTextblock || !$to.parent.isTextblock) return false;
+    const found: { node: Node; pos: number }[] = [];
+    out.doc.nodesBetween($from.before(), $to.after(), (node, pos) => {
+      if (node.isTextblock) found.push({ node, pos });
+      return !node.isTextblock;
+    });
+    if (!found.some(({ pos }) => joins.has(pos))) return false;
+    const given = Object.fromEntries(
+      Object.entries(step.attrs).filter(([key, value]) => !deepEqual(value, was.attrs[key])),
+    );
+    for (const { node, pos } of found) {
+      const attrs = { ...node.attrs, ...given };
+      if (!deepEqual(attrs, node.attrs))
+        out.step(recordParagraph(new NodeMarkupStep(pos, node.type, attrs, node.marks)));
+    }
+    return true;
+  };
   tr.steps.forEach((step, k) => {
     if (step.getMap().ranges.length) return;
     const rest = tr.mapping.slice(k + 1);
+    if (joins.size && step instanceof NodeMarkupStep && givenSteps.has(step))
+      if (giveJoined(step, k, rest)) return;
     const mapping: Mappable = {
       map: (p, assoc = 1) => toOut(rest.map(p, assoc), assoc),
       mapResult: (p, assoc = 1): MapResult => {

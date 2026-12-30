@@ -8,6 +8,7 @@ import type { Transform } from "../transform/index.js";
 import { NodeMarkupStep } from "../transform/index.js";
 import type { ParagraphPropertiesJSON } from "../v3/document.js";
 import type { CellFormat, ParagraphFormat, RunFormat } from "../v3/resolve.js";
+import { givenSteps } from "./mark.js";
 import type { EditorState } from "./state.js";
 import { layerParagraph, layerRun } from "./styles.js";
 import { isMarker, type WordContext, wordContext } from "./word.js";
@@ -216,7 +217,10 @@ export function giveFormat(
     const attrs: Record<string, unknown> = { ...node.attrs, ...layerParagraph(own, properties) };
     if (style?.type === "paragraph")
       attrs.style = defaultParagraphStyleOf(context) === style.id ? null : style.id;
-    if (!same(attrs, node.attrs)) tr.step(new NodeMarkupStep(pos, node.type, attrs));
+    if (same(attrs, node.attrs)) continue;
+    const step = new NodeMarkupStep(pos, node.type, attrs);
+    givenSteps.add(step);
+    tr.step(step);
   }
   for (const mark of run) {
     const type = schema.marks[mark.type];
@@ -237,13 +241,43 @@ export function giveFormat(
 }
 
 /**
+ * The format of the table cell the textblock around `pos` is in, if any; `cells` keeps them by
+ * position.
+ * @internal
+ */
+export function cellAround(
+  tree: Node,
+  { resolver }: WordContext,
+  pos: number,
+  cells?: Map<number, CellFormat>,
+): CellFormat | undefined {
+  const $pos = tree.resolve(pos);
+  const depth = $pos.depth - 1;
+  if (depth < 2 || $pos.node(depth).type.name !== "tableCell") return undefined;
+  const at = $pos.before(depth);
+  let format = cells?.get(at);
+  if (!format) {
+    const [table, row] = [$pos.node(depth - 2), $pos.node(depth - 1)];
+    format = resolver.cell(table.attrs, row.attrs, $pos.node(depth).attrs, {
+      row: $pos.index(depth - 2),
+      rows: table.childCount,
+      cell: $pos.index(depth - 1),
+      cells: row.childCount,
+    });
+    cells?.set(at, format);
+  }
+  return format;
+}
+
+/**
  * The formatting at the selection as something to look for (Word's "text with similar
  * formatting"): its paragraph's style and what the text looks like. Null outside a document's text.
  */
 export function similarFormat(state: EditorState): FindFormat | null {
   const context = wordContext(state);
   if (!context) return null;
-  const run = runFormatAt(state);
+  const cells = new Map<number, CellFormat>();
+  const run = runFormatAt(state, (pos) => cellAround(state.doc, context, pos, cells));
   if (!run) return null;
   const style = paragraphStyleAt(state);
   return { ...(style ? { style } : {}), run: marksShown(run) };

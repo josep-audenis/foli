@@ -48,7 +48,10 @@ export type FindProblem =
   | "pattern";
 
 /** What a character is read as beside the text it is. */
-type Test = (code: number) => boolean;
+type Test = ((code: number) => boolean) & {
+  /** Its steps, when it is more than one: the ranges of a long `[…]` are looked at one by one. */
+  cost?: number;
+};
 
 type Item =
   | { kind: "char"; char: string }
@@ -220,6 +223,8 @@ export interface Program {
   groups: number;
   /** Whether a match can hold a paragraph's end. */
   crosses: boolean;
+  /** What stands for the objects it asks for by their codes. */
+  named: string;
   /** Reads the text as it is: soft hyphens count (wildcards, `^-`). */
   bare: boolean;
   /** What a match must begin with, as the text searched has it. */
@@ -250,6 +255,7 @@ function program(steps: Step[], more: Partial<Program>): Program {
     steps: [...steps, step(DONE)],
     groups: 0,
     crosses: false,
+    named: "",
     bare: false,
     first: first?.op === CHAR ? String.fromCharCode(first.n) : null,
     starts: null,
@@ -290,6 +296,7 @@ export function compileCodes(
   let crosses = false;
   let bare = false;
   let blank = false;
+  let named = "";
   for (const item of items) {
     const wasBlank = blank;
     blank = ignoreSpace && item.kind === "char" && SPACE.test(item.char);
@@ -307,6 +314,7 @@ export function compileCodes(
     }
     if (item.char === MARK || item.char === SECTION) crosses = true;
     if (item.char === "\u00ad") bare = true;
+    if (STAND_INS.test(item.char)) named += item.char;
     if (blank) {
       steps.push(step(TEST, { test: ofText(SPACE) }));
       continue;
@@ -318,7 +326,7 @@ export function compileCodes(
     } else
       for (let i = 0; i < written.length; i++) steps.push(step(CHAR, { n: written.charCodeAt(i) }));
   }
-  return program(steps, { crosses, bare });
+  return program(steps, { crosses, bare, named });
 }
 
 // ---------- wildcards ----------
@@ -349,12 +357,19 @@ function inRange(from: number, to: number): Test {
   };
 }
 
-/** `[a-z]` from the character after its `[`: what it takes, and where it ends. */
-function classAt(query: string, at: number): { test: Test; end: number } | FindProblem {
+/**
+ * `[a-z]` from the character after its `[`: what it takes, the codes of objects it lists, and
+ * where it ends.
+ */
+function classAt(
+  query: string,
+  at: number,
+): { test: Test; named: string; end: number } | FindProblem {
   let i = at;
   const not = query[i] === "!";
   if (not) i++;
-  const tests: Test[] = [];
+  const listed = new Set<number>();
+  const ranges: Test[] = [];
   const next = (): number | FindProblem => {
     const c = query.codePointAt(i);
     if (c === undefined) return "bracket";
@@ -382,12 +397,15 @@ function classAt(query: string, at: number): { test: Test; end: number } | FindP
       const to = next();
       if (typeof to === "string") return to;
       if (to < from) return "range";
-      tests.push(inRange(from, to));
-    } else tests.push((code) => code === from);
+      ranges.push(inRange(from, to));
+    } else listed.add(from);
   }
-  if (query[i] !== "]" || !tests.length) return "bracket";
-  const test: Test = (code) => code !== 0xfffc && tests.some((t) => t(code)) !== not;
-  return { test, end: i + 1 };
+  if (query[i] !== "]" || !(listed.size || ranges.length)) return "bracket";
+  const test: Test = (code) =>
+    code !== 0xfffc && (listed.has(code) || ranges.some((range) => range(code))) !== not;
+  test.cost = ranges.length;
+  const named = not ? "" : char(...[...listed].filter(isStandIn));
+  return { test, named, end: i + 1 };
 }
 
 /** `{2}`, `{2,}`, `{2,5}` (or with `;`) from the character after its `{`. */
@@ -417,6 +435,7 @@ export function compileWildcards(query: string): Program | FindProblem {
   /** Where the group being read began. */
   let open = -1;
   let crosses = false;
+  let named = "";
   let back = false;
   /** Where what a repeat would repeat begins; -1: nothing. */
   let last = -1;
@@ -428,6 +447,7 @@ export function compileWildcards(query: string): Program | FindProblem {
   };
   const letter = (code: number) => {
     if (code === 0xfdd0 || code === 0xfdd1) crosses = true;
+    if (isStandIn(code)) named += char(code);
     single(step(TEST, { test: (x) => x === code, n: code }));
   };
   for (let i = 0; i < query.length; ) {
@@ -446,6 +466,7 @@ export function compileWildcards(query: string): Program | FindProblem {
       const found = classAt(query, i);
       if (typeof found === "string") return found;
       if (found.test(0xfdd0) || found.test(0xfdd1)) crosses = true;
+      named += found.named;
       single(step(TEST, { test: found.test }));
       i = found.end;
     } else if (at === "(") {
@@ -518,6 +539,7 @@ export function compileWildcards(query: string): Program | FindProblem {
   return program(steps, {
     groups,
     crosses,
+    named,
     bare: true,
     first: first?.op === TEST && first.n ? char(first.n) : null,
   });
@@ -589,11 +611,10 @@ function matchAt(
   let since = -1;
   let left = budget.steps;
   const takes = (test: Test | null, at: number): number => {
-    left--;
+    left -= test?.cost || 1;
     if (at >= raw.length) return 0;
-    if (!test) return raw.charCodeAt(at) === 0xfffc ? 0 : 1;
     const code = raw.codePointAt(at) as number;
-    return test(code) ? width(code) : 0;
+    return (test ? test(code) : code !== 0xfffc) ? width(code) : 0;
   };
   /** The place one character before `at`. */
   const before = (at: number, least: number) => {
