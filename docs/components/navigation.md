@@ -56,7 +56,7 @@ Find, Replace and Go to (Left and Right move between them).
   several paragraphs. The whole list is under More ▸ Special characters, for each field, and in
   [the reference](../api.md#commands).
 - More opens the rest: Wildcards, Match prefix, Match suffix, Ignore punctuation, Ignore spaces,
-  Look in (the whole document, the main text, headers and footers, notes, text boxes, or the
+  Look in (everywhere, the main text, headers and footers, notes, text boxes, or the
   selection), and for each field a special character to insert, a style, a highlight, the Font and
   Paragraph dialogs and No formatting. What is set is said under its field, also with More closed.
 - With a formatting and no text, every stretch of text with it is found. With a formatting to give
