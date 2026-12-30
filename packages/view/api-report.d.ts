@@ -490,6 +490,15 @@ export declare class EditorView {
      */
     private render;
     private renderPages;
+    /**
+     * The rows of `frame` to draw and measure again, the others staying as `before` has them; null
+     * when it is to be drawn whole.
+     *
+     * shortcut: an autofit table whose words make a column wider than its grid is drawn whole at
+     * each change, any word can move all its columns; keep each column's narrowest width when
+     * long tables of that kind are slow to type in.
+     */
+    private keptTable;
     /** The note references shown, with their numbers as the last flow's pages make them. */
     private noteReferences;
     /**
@@ -742,6 +751,11 @@ export declare class EditorView {
      * font, the content width): measure it again and re-flow, once per frame.
      */
     private onResize;
+    /**
+     * Whether a vertical merge covers the cell of `desc` in its table drawn whole: it was measured
+     * not shown, and has a height only in the cell it gets on a page the merge goes on to.
+     */
+    private coveredByMerge;
     /** Re-flows in the next animation frame (several requests in one frame make one pass). */
     private scheduleRelayout;
     /** The block element (a fragment of a rendered block) that contains `node`, or null. */

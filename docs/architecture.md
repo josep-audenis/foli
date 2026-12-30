@@ -772,6 +772,20 @@ across pages is in both, each cell's paragraphs split at their own lines (the pa
 fragments above). The leading header rows are drawn again above a continuation, not editable
 and not read back; a click there puts the caret in the first row below.
 
+A table changed in some of its rows only (a key in a cell) is not drawn whole: `changedRows` gives
+the rows to draw again (another node, another format, a block drawn anew, and every row a vertical
+merge joins to one of those), and the others keep their elements. The changed rows are drawn beside
+the table to be measured, at its columns and between their neighbours drawn empty, whose borders
+they share; the rows below keep their heights and move by what those above them grew
+(`measureRows`). Then `frameElement` puts in each page's wrapper the rows it holds: one whose
+blocks' elements, merges and formats there are what it was drawn with (`drawnRows`) is kept, or
+moved from another page's; the header's copies too. The whole table is drawn again when a row is
+inserted or deleted, when the table's own properties, more than half of its rows, the fonts or the
+page's width change, for a change in a row holding a nested table, and, in an autofit table, when a
+word is or gets wider than its column (`atGrid`, `keepsColumns`: any column may move then). While
+composing nothing is measured or moved, as before; the rows composed in are drawn again after it.
+`long-table.spec.ts` compares the pages after each kind of edit with the table drawn whole.
+
 Editing in tables, core (10.6, `state/tables.ts`, ADR-0006): a cell's content is never joined
 with what is outside it (Backspace at a cell's start and Delete at its end do nothing; Enter
 splits the paragraph). Backspace at the start of the paragraph after a table moves the caret

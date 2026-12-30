@@ -620,9 +620,31 @@ middle of the three medians, in ms.
 | 500 rows: a key, painted                       |  545.9 |   549 |
 | 500 rows sorted, from the dialog's OK, painted |      — |   514 |
 
-The phase makes no key slower. A key in a table this long was slow before it and still is, far over
-the budget of a key: the view draws every row of the table again for each letter (`frameElement`,
-most of it in putting the paragraphs back in their cells). Not measured in Firefox and WebKit.
+The phase makes no key slower. A key in a table this long was slow before it and after it, far over
+the budget of a key: the view drew every row of the table again for each letter (`frameElement`,
+most of it in putting the paragraphs back in their cells). The next section is what came after.
+
+## A key in a long table
+
+The same two benches after the view learned to keep a table's rows that did not change
+(architecture.md, "Tables in the editable view"): the commit it started from and this one in turns,
+three times each, Chromium, the development build, 2026-12-30, the same machine under more load than
+the day before. The middle of the three medians, in ms.
+
+| Done                                           | Before | After |
+| ---------------------------------------------- | -----: | ----: |
+| 500 rows: a key, its handler                   |  644.1 |    30 |
+| 500 rows: a key, painted                       |  655.6 |  42.9 |
+| 500 rows: a key, painted, 95th percentile      | 1160.1 |  60.2 |
+| 500 rows sorted, from the dialog's OK, painted |    486 |   348 |
+| 61 pages: a key, its handler                   |    8.9 |   8.7 |
+| 61 pages: a key, painted                       |   12.5 |  12.1 |
+| 61 pages: pasted                               |   40.7 |  40.7 |
+
+A key in the table is painted 15 times faster. Firefox and WebKit, this commit alone, once: a key in
+the table 38 and 50 in its handler, 51 and 77 painted. What is left still grows with the table (every
+row is read from the model again), and it is drawn whole at each key when a word in an autofit table
+is wider than its column.
 
 ## Bundle size (Phase 6.4)
 

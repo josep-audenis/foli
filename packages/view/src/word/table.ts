@@ -326,7 +326,10 @@ export function rowElements(wrappers: readonly HTMLElement[]): Map<number, HTMLE
 const bodyOf = (wrapper: HTMLElement) =>
   wrapper.querySelector(":scope > table > tbody") as HTMLElement;
 
-/** Makes `list` the children of `parent`, moving as little as possible; `removed` gets the rest. */
+/**
+ * Makes `list` the children of `parent`, moving as little as possible; `removed` gets the rest.
+ * @internal
+ */
 export function fillElement(
   parent: HTMLElement,
   list: readonly HTMLElement[],

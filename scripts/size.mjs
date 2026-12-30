@@ -325,10 +325,12 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * Agent raised again after its second review (211.0 kB; 212.0 allowed), the core it carries having
  * grown by 0.3 kB: formulas in circles that share a cell, the formula beside the caret, and what was
  * undone before it was sent.
+ * View raised for keys in a long table (235.6 kB; 237.0 allowed): the rows that did not change are
+ * kept, the others measured by themselves (1.5 kB).
  */
 const BUNDLES = [
   { name: "@folijs/core", entry: dist("core"), budget: 189_440 },
-  { name: "@folijs/view", entry: dist("view"), budget: 240_640 },
+  { name: "@folijs/view", entry: dist("view"), budget: 242_688 },
   { name: "@folijs/react", entry: dist("react"), budget: 446_464 },
   { name: "FoliEditor only", entry: appEntry, budget: 437_248 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 112_640 },
