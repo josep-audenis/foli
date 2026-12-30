@@ -150,9 +150,8 @@ export class HintMarks {
 /**
  * Ranges in a drawn copy of a story (a header on a page, a note's lines): each span names a
  * paragraph of the story by its index and characters of its text. The copy has no positions;
- * its paragraphs are the story's, in order, and their text is the story's text.
- * shortcut: a page number drawn there may differ in length from the story's own result;
- * marks after it in the same paragraph shift by the difference. Fine for a hint.
+ * its paragraphs are the story's, in order, and their text is the story's text. A page's number is
+ * one character on both sides, however long it is on each page: marked whole or not at all.
  * @internal
  */
 export function rangesInCopy(
@@ -174,15 +173,17 @@ export function rangesInCopy(
     ) {
       // A list's number and a note's are drawn, and are no text of the story.
       if (node.parentElement?.closest("[data-foli-marker],[data-foli-note-number]")) continue;
+      const number = !!node.parentElement?.closest(`[${PAGE_FIELD_ATTR}]`);
+      const length = number ? 1 : node.length;
       const start = Math.max(from - at, 0);
-      const end = Math.min(to - at, node.length);
+      const end = Math.min(to - at, length);
       if (start < end) {
         const range = doc.createRange();
         range.setStart(node, start);
-        range.setEnd(node, end);
+        range.setEnd(node, number ? node.length : end);
         out.push(range);
       }
-      at += node.length;
+      at += length;
       if (at >= to) break;
     }
   }

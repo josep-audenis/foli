@@ -266,7 +266,7 @@ import {
 import { NOTE_ATTR, type NoteGroup, PageNotes } from "./word/notes.js";
 import { measureLineRatio } from "./word/pages.js";
 import { type PeerDrawing, PeerMarks } from "./word/presence.js";
-import { PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.js";
+import { PAGE_FIELDS, PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.js";
 import { restyled } from "./word/restyle.js";
 import { shapeSvg, withOwnIds } from "./word/shapes.js";
 import {
@@ -2855,7 +2855,14 @@ export class EditorView {
     id: string,
     places: readonly Place[],
   ): { block: number; from: number; to: number }[] {
-    const tree = wordContext(this.state)?.stories.get(id)?.doc;
+    const story = wordContext(this.state)?.stories.get(id);
+    const tree = story?.doc;
+    // Each page's number stands in its header's copy for the field's result: one character here and
+    // there (`rangesInCopy`), not the story's own.
+    const numbers =
+      tree && (story.kind === "header" || story.kind === "footer")
+        ? fieldsIn(tree).filter((field) => PAGE_FIELDS.has(field.name))
+        : [];
     const spans: { block: number; from: number; to: number }[] = [];
     // What the copy draws, as `renderBlocks` draws it: no cell a merge covers; outside the
     // markup view no deleted text, and a paragraph whose mark is deleted joined to the next.
@@ -2869,12 +2876,13 @@ export class EditorView {
       if (!node.isTextblock) return true;
       const start = pos + 1;
       const end = start + node.content.size;
-      /** The characters drawn before position `a`: text, and a tab as one. */
+      const slots = numbers.filter((field) => field.from >= start && field.to <= end);
+      /** The characters drawn before position `a`: text, a tab as one, and a page's number. */
       const shown = (a: number) => {
-        let n = 0;
+        let n = slots.filter((f) => a > f.resultFrom && !(hidden && f.deleted)).length;
         node.forEach((child, offset) => {
           const at = start + offset;
-          if (at >= a) return;
+          if (at >= a || slots.some((f) => at >= f.from && at < f.to)) return;
           if (hidden && child.marks.some((m) => m.type.name === "deletion")) return;
           if (child.isText) n += Math.min(child.nodeSize, a - at);
           else if (child.type.name === "tab") n += 1;

@@ -58,7 +58,11 @@ export interface FieldValues {
   sectionPages: string;
 }
 
-const PAGE_FIELDS = new Set(["PAGE", "NUMPAGES", "SECTIONPAGES"]);
+/**
+ * The fields a page's copy of a header or footer shows its own number for.
+ * @internal
+ */
+export const PAGE_FIELDS: ReadonlySet<string> = new Set(["PAGE", "NUMPAGES", "SECTIONPAGES"]);
 /**
  * `\\*` switches: `arabic` in any case, the others as Word spells their case (an initial capital
  * is the uppercase format).
