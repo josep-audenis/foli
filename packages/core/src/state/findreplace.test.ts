@@ -356,6 +356,20 @@ describe("tracked", () => {
     expect(attrsOf(joined, "justification")).toEqual(["center", null]);
   });
 
+  it("gives back the color of deleted text when the formatting given is undone", () => {
+    const options = { wildcards: true, give: { run: [color("00FF00")] } };
+    for (const letters of [
+      ["a", t("a", red)],
+      [t("a", red), "a"],
+    ]) {
+      const editor = open([p(), p(...letters), p("a"), p()], {}, true);
+      const before = editor.getDocument().content;
+      expect(replaceAll(editor, "(*)(^p)(a)", "\\3\\2x\\1", options).replaced).toBe(2);
+      editor.commands.undo();
+      expect(editor.getDocument().content).toEqual(before);
+    }
+  });
+
   it("does not give it to the paragraph after the match", () => {
     const content = [p("one"), p(), pa({ style: "Heading1" }, "Title"), p("end")];
     const give = { paragraph: { justification: "right" as const }, style: "Normal" };

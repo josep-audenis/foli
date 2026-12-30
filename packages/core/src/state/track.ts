@@ -849,7 +849,11 @@ function rebuild(
     if (mapped instanceof NodeMarkupStep) mapped = recordParagraph(mapped);
     if (mapped instanceof NodeMarkupBatchStep)
       mapped = new NodeMarkupBatchStep(mapped.steps.map(recordParagraph));
-    if (mapped) out.step(mapped);
+    // The range may span text deleted here, which `tr` no longer had: only what changes a mark there
+    // is a step (a color in another's place, a color taken where it is), so undo gives it back.
+    if (mapped instanceof AddMarkStep) out.addMark(mapped.from, mapped.to, mapped.mark);
+    else if (mapped instanceof RemoveMarkStep) out.removeMark(mapped.from, mapped.to, mapped.mark);
+    else if (mapped) out.step(mapped);
   });
 
   // Paragraphs keeping the original mark with an inserted paragraph's properties.
