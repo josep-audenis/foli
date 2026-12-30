@@ -19,6 +19,7 @@ import { type CommentInfo, commentList, edit, remove, reply, resolveThread } fro
 import { type FormatOptions, formatText, type TextFormat } from "./formatting.js";
 import { Handles } from "./handles.js";
 import { type InsertItem, type InsertItemOptions, insertItem } from "./inserts.js";
+import { type LookChange, look, setLook } from "./look.js";
 import { CHART_ROWS, changeObject, chartText, type ObjectChange } from "./objects.js";
 import {
   type Changed,
@@ -216,6 +217,14 @@ export interface Session {
    * it: refused unless the session is `untracked`. All or nothing; one undo step.
    */
   editStyle(name: string, change: StyleChange): Result<Changed>;
+  /** The document's look, said in lines: its theme's colors and fonts, style set and spacing. */
+  look(): string;
+  /**
+   * Changes the document's look: its theme (or its colors or fonts), style set and paragraph
+   * spacing. Word tracks none of it: refused unless the session is `untracked`. All or nothing;
+   * the theme, the set and the spacing are an undo step each.
+   */
+  setLook(change: LookChange): Result<Changed>;
   /**
    * Puts a paragraph in a style, named by its name or id (capitals do not count). Its direct
    * formatting stays. Recorded as a tracked formatting change.
@@ -740,6 +749,8 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     styles: () => styles(context),
     styleList: () => styleList(context),
     editStyle: (name, change) => whole(() => editStyle(context, name, change)),
+    look: () => look(context),
+    setLook: (change) => whole(() => setLook(context, change)),
     setStyle: (handle, style) => setStyle(contextOf(handle), handle, style),
     comment: (handle, text, options) => {
       const where = contextOf(handle);

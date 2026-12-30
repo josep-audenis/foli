@@ -163,7 +163,7 @@ export function isThemeChange(change: ThemeChange): boolean {
 
 const fontOf = (marks: readonly MarkJSON[] | undefined) => marks?.find((m) => m.type === "font");
 
-/** The font mark that takes the theme's headings' (`major`) or text's font for every script. */
+/** @internal The font mark that takes the theme's headings' (`major`) or text's font for every script. */
 export const themeFontMark = (which: "major" | "minor"): MarkJSON => ({
   type: "font",
   attrs: {

@@ -190,6 +190,8 @@ export function paintOf(
   let whole = true;
   for (const change of elements(el)) {
     const value = integer(plain(change, "val"));
+    // SmartArt's colors have every offset, most of them 0 (`a:alphaOff` too): no change.
+    if (value === 0 && change.local.endsWith("Off")) continue;
     if (CHANGES.has(change.local) && value !== undefined && Math.abs(value) <= MAX_EMU)
       mods.push({ type: change.local as ColorChangeJSON["type"], value });
     else whole = false;

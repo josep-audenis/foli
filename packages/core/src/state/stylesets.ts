@@ -151,10 +151,10 @@ const SPECS = {
     title: { size: 20, color: TEXT, bold: true },
     accent: SOFT,
   },
-} as const satisfies Record<string, Spec>;
+} as const satisfies Record<StyleSetId, Spec>;
 
 /** A style set's id. */
-export type StyleSetId = keyof typeof SPECS;
+export type StyleSetId = "tidy" | "report" | "banner" | "press" | "signal" | "dense";
 /** Foli's own style sets, each with its name in English. */
 export const STYLE_SETS: readonly { id: StyleSetId; name: string }[] = [
   { id: "tidy", name: "Tidy" },

@@ -150,7 +150,7 @@ export {};
 export {};
 
 // view.d.ts
-import { type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type PasteMode, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
+import { type Command, type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type PasteMode, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
 import { type WideTable } from "./word/fit.js";
 interface DomPoint {
     node: Node;
@@ -320,6 +320,8 @@ export declare class EditorView {
     private readonly resizeObserver;
     private readonly observed;
     private relayoutPending;
+    /** Another look of the document shown for a moment (`preview`); null: its own. */
+    private previewed;
     /** A composition runs in this view. */
     composing: boolean;
     /** Set by Ctrl/Cmd+Shift+V for the paste event it triggers. */
@@ -489,6 +491,15 @@ export declare class EditorView {
      * Measurements are cached by node and the flow restarts at the first changed block (5.4).
      */
     private render;
+    /** What is drawn of the document's envelope: its own, or the look previewed. */
+    private look;
+    /** `StoryView.preview`: the document drawn as `command` would leave it; null: as it is. */
+    preview(command: Command | null): boolean;
+    /** The look the body previews, in the story open in it. */
+    private previewOf;
+    /** Listens for what ends a preview besides its menu: the window left, the pages printed. */
+    private previewing;
+    private readonly endPreview;
     private renderPages;
     /**
      * The rows of `frame` to draw and measure again, the others staying as `before` has them; null

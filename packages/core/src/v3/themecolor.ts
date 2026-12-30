@@ -103,7 +103,7 @@ export interface ThemeColorJSON {
   shade?: string;
 }
 
-/** Whether `link` names a color of a theme, with a tint and a shade Word reads. */
+/** @internal Whether `link` names a color of a theme, with a tint and a shade Word reads. */
 export const isThemeColor = (link: ThemeColorJSON): boolean =>
   themeSlot(link.color) !== null &&
   [link.tint, link.shade].every((byte) => byte === undefined || /^[0-9A-Fa-f]{2}$/.test(byte));

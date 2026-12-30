@@ -157,6 +157,13 @@ export {};
  */
 export {};
 
+// export/theme.d.ts
+/**
+ * The theme on export (phase 55, ADR-0031): the package's theme part edited in place, only what
+ * changed of it, or a new one; and the plain values files keep beside a link to the theme.
+ */
+export {};
+
 // export/tints.d.ts
 export {};
 
@@ -340,10 +347,20 @@ export {};
 // import/textboxes.d.ts
 export {};
 
+// import/theme.d.ts
+import type { NamedTheme } from "@folijs/core";
+import { type DocxPackage } from "../package.js";
+/**
+ * The theme a file came with, by its own name, for `FoliToolbar`'s `themes`: it stays on offer once
+ * the document has another. Undefined where the file has none, or one without all its colors.
+ */
+export declare function packageTheme(pkg: DocxPackage): NamedTheme | undefined;
+
 // index.d.ts
 export { type ExportOptions, exportDocx } from "./export/index.js";
 export { type EmbedImagesOptions, embedImages, type KeptImages, type PackageImages, packageImages, type SkippedImage, uploadImages, } from "./images.js";
 export { type DocxImport, type ImportReport, importDocx, importPackage } from "./import/index.js";
+export { packageTheme } from "./import/theme.js";
 export { DocxError, DocxPackage, type DocxPart, type NewPart, type ReadPackageOptions, type Relationship, readPackage, } from "./package.js";
 export { type ParseXmlOptions, parseXml, type XmlAttribute, type XmlDocument, type XmlElement, XmlError, type XmlName, type XmlNode, type XmlOther, type XmlText, } from "./xml.js";
 export { ZipError, type ZipLimits } from "./zip.js";

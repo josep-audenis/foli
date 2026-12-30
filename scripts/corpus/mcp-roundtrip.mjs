@@ -54,6 +54,7 @@ const TOOLS = [
   "set_style",
   "list_styles",
   "edit_style",
+  "set_look",
   "comment",
   "list_controls",
   "fill_control",
@@ -225,6 +226,8 @@ async function pageSetup() {
         );
         const kept = await call("edit_style", { name: "Normal", text: { bold: true } });
         check(kept.refused, `edit_style without --untracked: ${kept.text}`);
+        const look = await call("set_look", { theme: "harbor" });
+        check(look.refused, `set_look without --untracked: ${look.text}`);
         await call("close", { discard: true });
         check(
           readFileSync(join(work, `${name}.docx`)).equals(
@@ -246,6 +249,12 @@ async function pageSetup() {
             done.text,
           ),
         `page_setup with --untracked: ${done.text}`,
+      );
+      // The document's theme and style set (55.5), before a style is changed: a set gives the text its own look. Not tracked either.
+      const look = await call("set_look", { theme: "harbor", styleSet: "report" });
+      check(
+        !look.refused && /Untracked/.test(look.text) && /colors: harbor/.test(look.text),
+        `set_look with --untracked: ${look.text}`,
       );
       // A style, and with it the text that uses it (50.8): not tracked either.
       const style = await call("edit_style", { name: "Normal", text: { font: "Georgia" } });
@@ -299,6 +308,7 @@ async function pageSetup() {
       );
       const normal = made.styles.find((s) => s.name === "Normal");
       check(JSON.stringify(normal).includes('"ascii":"Georgia"'), "05: the style read back");
+      check(made.theme?.colors.accent1 === "1F6E9C", "05: the theme read back");
       check(
         JSON.stringify(made.stories ?? {}).includes('"watermark"'),
         "05: the watermark read back",

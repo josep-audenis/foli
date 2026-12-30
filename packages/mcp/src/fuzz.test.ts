@@ -52,6 +52,7 @@ const EDITS = [
   "delete_block",
   "set_style",
   "edit_style",
+  "set_look",
   "comment",
   "fill_control",
 ];

@@ -119,6 +119,7 @@ export type { CommentInfo } from "./comments.js";
 export type { FormatOptions, TextFormat, TextLook } from "./formatting.js";
 export { type ContentControlKind, type InsertItem, type InsertItemOptions, imageInfo, type PictureItem, } from "./inserts.js";
 export type { ListFormat } from "./lists.js";
+export type { LookChange } from "./look.js";
 export type { ObjectChange } from "./objects.js";
 export type { Changed, CommentOptions, NewParagraph, ReplaceOptions } from "./operations.js";
 export type { PageSetup, StorySetup, WatermarkSetup } from "./pages.js";
@@ -267,6 +268,30 @@ export interface ListFormat {
     levels?: string[];
     /** With `levels`: the paragraph style each level numbers, by name; null: none. */
     styles?: (string | null)[];
+}
+
+// look.d.ts
+/**
+ * The look of the whole document (55.5): its theme's colors and fonts, its style set and the
+ * spacing of its paragraphs. Word tracks none of it (ADR-0024). Each through the core command the
+ * UI's Design tab runs.
+ */
+import { type DocumentSpacing } from "@folijs/core";
+/** What `setLook` changes; what is left out stays. Names as `lookNames` lists them. */
+export interface LookChange {
+    /** A theme of Foli's: its colors and its fonts. */
+    theme?: string;
+    /** The theme's colors: those of a theme, or some of the slots (accent1, dk1, hlink…), RRGGBB. */
+    colors?: string | Record<string, string>;
+    /** The theme's fonts: those of a theme, or the headings' and the text's. */
+    fonts?: string | {
+        heading?: string;
+        body?: string;
+    };
+    /** The look of the title, the headings and the text's styles. */
+    styleSet?: string;
+    /** The space of the document's plain text: a name, or points and lines. */
+    spacing?: string | DocumentSpacing;
 }
 
 // objects.d.ts
@@ -714,6 +739,7 @@ import { type ChangeInfo, type ResolveOptions } from "./changes.js";
 import { type CommentInfo } from "./comments.js";
 import { type FormatOptions, type TextFormat } from "./formatting.js";
 import { type InsertItem, type InsertItemOptions } from "./inserts.js";
+import { type LookChange } from "./look.js";
 import { type ObjectChange } from "./objects.js";
 import { type Changed, type CommentOptions, type NewParagraph, type ReplaceOptions } from "./operations.js";
 import { type PageSetup } from "./pages.js";
@@ -849,6 +875,14 @@ export interface Session {
      * it: refused unless the session is `untracked`. All or nothing; one undo step.
      */
     editStyle(name: string, change: StyleChange): Result<Changed>;
+    /** The document's look, said in lines: its theme's colors and fonts, style set and spacing. */
+    look(): string;
+    /**
+     * Changes the document's look: its theme (or its colors or fonts), style set and paragraph
+     * spacing. Word tracks none of it: refused unless the session is `untracked`. All or nothing;
+     * the theme, the set and the spacing are an undo step each.
+     */
+    setLook(change: LookChange): Result<Changed>;
     /**
      * Puts a paragraph in a style, named by its name or id (capitals do not count). Its direct
      * formatting stays. Recorded as a tracked formatting change.

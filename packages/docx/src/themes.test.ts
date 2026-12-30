@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   createDocument,
   createEditor,
@@ -214,6 +215,23 @@ describe("colors that follow the theme (55.1, ADR-0031)", () => {
     expect(out).toContain('<a:gs pos="100000"><a:schemeClr val="accent3"/></a:gs>');
     expect(out).toContain('<w:u w:val="single" w:color="FF0000"/>');
     expect(shapes((await importDocx(bytes)).document)[0]?.fillTheme).toEqual(one.fillTheme);
+  });
+
+  it("reads SmartArt's links, whose colors have offsets of nothing", async () => {
+    const { document } = await importDocx(
+      new Uint8Array(
+        readFileSync(new URL("../../../corpus/word/14-charts-smartart.docx", import.meta.url)),
+      ),
+    );
+    const parts = nodes(document, "graphic").flatMap((n) => {
+      const { drawing } = n.attrs as { drawing?: { shapes: Json[] } };
+      return drawing?.shapes ?? [];
+    });
+    const lines = parts.flatMap((s) => (s.outline ? [s.outline as Json] : []));
+    expect(parts.length).toBeGreaterThan(10);
+    expect(parts.filter((s) => s.fill && !s.fillTheme)).toEqual([]);
+    expect(lines.filter((line) => !line.theme)).toEqual([]);
+    expect(parts.find((s) => s.fill === "156082")?.fillTheme).toEqual({ color: "accent1" });
   });
 
   it("gives no link where the file gives the theme's names another meaning", async () => {
