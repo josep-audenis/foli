@@ -20,4 +20,4 @@ Find and Replace finds what Word's does, and Select has two more entries (Phase 
 
 **Agent and MCP:** `replaceText` and `replace_text` take `codes`, `wildcards`, `format` and `give`. A block's places are one undo step, as the document's were.
 
-**Fixed:** two paragraphs split in one tracked change record each new mark where it is. Replace All in long documents is faster (15,000 paragraphs: 1.4 s before, 0.5 s now; its undo 1.1 and 0.2).
+**Fixed:** two paragraphs split in one tracked change record each new mark where it is. Replace All in long documents is faster (15,000 paragraphs: 1.2 s before, 0.35 s now; its undo 0.9 and 0.2).
