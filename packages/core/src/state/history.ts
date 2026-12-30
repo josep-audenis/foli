@@ -42,6 +42,7 @@ import {
   storedStepsApply,
   storyBody,
   storyStepsApply,
+  type WordEnvelope,
   wordContext,
 } from "./word.js";
 
@@ -418,14 +419,20 @@ function lookedOver(
   if (!parts || !envelope) return events;
   const now = afterEnvelopeSteps(envelope, tr.steps);
   return events.map((event, i) => {
-    const set = event.steps.filter((s) => changesLook(s) && s.choice?.whole) as EnvelopeStep[];
-    if (!set.length) return event;
-    const there = set.every(({ key, path, before }) => deepEqual(getIn(now[key], path), before));
+    if (!event.steps.some((s) => changesLook(s) && s.choice?.whole)) return event;
     const looks =
-      there || event !== was[i] ? undefined : new Set([...(event.looks ?? []), ...parts]);
+      lookThere(event, now) || event !== was[i]
+        ? undefined
+        : new Set([...(event.looks ?? []), ...parts]);
     return { ...event, looks };
   });
 }
+
+/** Whether the look that `event` left is the one in `now`: whoever changed it since took that back. */
+const lookThere = (event: HistoryEvent, now: WordEnvelope): boolean =>
+  event.steps.every(
+    (s) => !(changesLook(s) && s.choice?.whole) || deepEqual(getIn(now[s.key], s.path), s.before),
+  );
 
 type Remade = readonly (readonly [was: EnvelopeStep, now: EnvelopeStep])[];
 
@@ -548,7 +555,10 @@ function historyCommand(redo: boolean): Command {
     if (dispatch) {
       let tr = state.tr;
       const context = wordContext(state);
-      const covered = coversLook(event.looks ?? new Set(), event.steps);
+      // Theirs may be gone by now, with a later change of this editor's undone just before.
+      const covered =
+        coversLook(event.looks ?? new Set(), event.steps) &&
+        !(context && lookThere(event, context.envelope));
       let steps = applicableSteps(state, event.steps, covered);
       // The envelope changed outside history: the event is dropped whole, never half applied.
       if (context && !storedStepsApply(context, steps)) {

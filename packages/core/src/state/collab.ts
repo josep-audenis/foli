@@ -434,16 +434,25 @@ function received(
     ? new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)])
     : new Map();
   const deleted = [...deletedStyles(state, state.tr, taken), ...deletedStyles(state, tr, taken)];
-  // Someone else has chosen a look: this editor's undo (or redo) of an earlier one is left out.
+  // Someone else has chosen a look: this editor's undo (or redo) of an earlier one is left out, as
+  // is one that would take the theme they changed out of the document.
   const chosen = lookParts(theirs);
-  const undoing = unconfirmed.flatMap(({ step }) =>
-    changesLook(step) && step.choice?.undone ? [step] : [],
+  const undoing = new Map<object, EnvelopeStep[]>();
+  for (const { step } of unconfirmed)
+    if (changesLook(step) && step.choice?.undone)
+      undoing.set(step.choice.of, [...(undoing.get(step.choice.of) ?? []), step]);
+  const covered = new Set<Step>(
+    [...undoing.values()].flatMap((steps) =>
+      coversLook(chosen, steps) ||
+      (chosen.has("theme") && steps.some((s) => s.key === "theme" && s.after === undefined))
+        ? steps
+        : [],
+    ),
   );
-  const covered = undoing.length > 0 && coversLook(chosen, undoing) ? new Set(undoing) : null;
   const rebased: Step[] = [];
   const remade: [EnvelopeStep, EnvelopeStep][] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
-    if (gone.has(i) || covered?.has(step as EnvelopeStep)) return;
+    if (gone.has(i) || covered.has(step)) return;
     const end = ends[i] as number;
     let mapped: Step | null = changesDefinition(step, keep)
       ? null

@@ -526,9 +526,9 @@ export function withDocumentLook(document: FoliDocument, look: DocumentLook): Fo
   }
   const { theme: _was, ...rest } = document;
   // The language is the document's, not its look's: kept when the look says none.
-  const language = document.defaults.run?.find((mark) => mark.type === "language");
+  const language = document.defaults.run?.find((mark) => mark.type === "lang");
   const kept =
-    language && !defaults.run?.some((mark) => mark.type === "language")
+    language && !defaults.run?.some((mark) => mark.type === "lang")
       ? { ...defaults, run: [...(defaults.run ?? []), language] }
       : defaults;
   const made = { ...rest, ...(theme ? { theme } : {}), defaults: kept, styles: next };

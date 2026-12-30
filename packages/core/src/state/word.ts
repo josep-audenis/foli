@@ -581,9 +581,12 @@ export class EnvelopeStep extends Step {
     /**
      * @internal The choice of a whole look (a theme, a style set) it is of. `whole`: one of those
      * the choice sets whatever they were (else what came with it: a theme for a document without
-     * one); `undone`: it takes the choice back, or makes it again. Never sent: what it gives is.
+     * one); `undone`: it takes the choice back, or makes it again; `of`: the same object for all
+     * the steps of one choice. Never sent: what it gives is.
      */
-    readonly choice?: { readonly whole: boolean; readonly undone: boolean } | undefined,
+    readonly choice?:
+      | { readonly whole: boolean; readonly undone: boolean; readonly of: object }
+      | undefined,
   ) {
     super();
   }

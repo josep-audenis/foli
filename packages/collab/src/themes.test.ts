@@ -242,4 +242,64 @@ describe("a look someone else chose since (decision 7)", () => {
       expect(defaults.run).toEqual(from.defaults.run);
     }
   });
+
+  it("undone by them while another change of mine is over mine, both of mine go back", () => {
+    const from = { ...document(), theme: { fonts: theme(6).fonts, colors: theme(6).colors } };
+    const { a, b, settle } = sessionOf(from);
+    const start = look(settle());
+    a.run(setTheme(theme(0)));
+    a.run(setTheme({ fonts: { major: { latin: "Arial" } } }));
+    const mine = look(settle());
+    b.run(setTheme({ colors: theme(2).colors }));
+    settle();
+    b.run(undo);
+    expect(look(settle())).toEqual(mine);
+    a.run(undo);
+    settle();
+    a.run(undo);
+    expect(look(settle())).toEqual(start);
+    a.run(redo);
+    a.run(redo);
+    expect(look(settle())).toEqual(mine);
+  });
+
+  it("holds whole in a document that had no theme, whatever mine was (undone, then redone)", () => {
+    for (const [name, mine] of Object.entries({
+      colors: setTheme({ colors: theme(0).colors }),
+      fonts: setTheme({ fonts: theme(0).fonts }),
+      set: applyStyleSet("report"),
+    }))
+      for (const order of ["seen", "mine first", "theirs first"]) {
+        const { a, b, settle } = sessionOf(document(false));
+        a.run(mine);
+        settle();
+        // The one who changes first is first at the server.
+        if (order === "mine first") a.run(undo);
+        b.run(setTheme(theme(1)));
+        const wanted = look(b.getDocument());
+        if (order === "seen") settle();
+        if (order !== "mine first") a.run(undo);
+        const got = look(settle());
+        expect(got.theme, `${name} ${order}`).toEqual(wanted.theme);
+        if (order === "mine first") continue;
+        expect(got, `${name} ${order}`).toEqual(wanted);
+        a.run(redo);
+        expect(look(settle()), `${name} ${order}, redone`).toEqual(wanted);
+      }
+  });
+
+  it("leaves out only the undo it covers, of two made before it arrived", () => {
+    const { a, b, settle } = sessionOf(document());
+    const start = look(settle());
+    a.run(setTheme(theme(0)));
+    a.run(applyStyleSet("report"));
+    settle();
+    b.run(setTheme(theme(1)));
+    const { theme: wanted } = look(b.getDocument());
+    a.run(undo);
+    a.run(undo);
+    const got = look(settle());
+    expect(got.theme).toEqual(wanted);
+    expect(got.defaults).toEqual(start.defaults);
+  });
 });

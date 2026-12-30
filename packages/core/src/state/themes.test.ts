@@ -12,6 +12,7 @@ import {
   type FoliDocument,
   isThemeChange,
   type NodeJSON,
+  parseDocument,
   redo,
   STYLE_SETS,
   setDocumentSpacing,
@@ -288,16 +289,16 @@ describe("a look kept for new documents", () => {
     const editor = open();
     editor.run(applyStyleSet("tidy"));
     const look = documentLook(editor.state) as DocumentLook;
-    const spanish = { type: "language", attrs: { value: "es-ES" } };
+    const spanish = { type: "lang", attrs: { value: "es-ES" } };
     const blank = createDocument(content);
-    const run = [...(blank.defaults.run ?? []).filter((m) => m.type !== "language"), spanish];
+    const run = [...(blank.defaults.run ?? []).filter((m) => m.type !== "lang"), spanish];
     const languages = (given: DocumentLook) =>
-      withDocumentLook({ ...blank, defaults: { run } }, given).defaults.run?.filter(
-        (m) => m.type === "language",
+      parseDocument(withDocumentLook({ ...blank, defaults: { run } }, given)).defaults.run?.filter(
+        (m) => m.type === "lang",
       );
-    const without = look.defaults.run?.filter((m) => m.type !== "language") ?? [];
+    const without = look.defaults.run?.filter((m) => m.type !== "lang") ?? [];
     expect(languages({ ...look, defaults: { ...look.defaults, run: without } })).toEqual([spanish]);
-    const french = { type: "language", attrs: { value: "fr-FR" } };
+    const french = { type: "lang", attrs: { value: "fr-FR" } };
     expect(languages({ ...look, defaults: { run: [...without, french] } })).toEqual([french]);
   });
 });
