@@ -74,6 +74,8 @@ export const SHORTCUTS: readonly Section[] = [
       { label: "Next cell", keys: "Tab" },
       { label: "Previous cell", keys: "Shift+Tab" },
       { label: "Select cells", keys: "Shift+Up | Shift+Down | Shift+Left | Shift+Right" },
+      { label: "Split table", keys: "Ctrl+Shift+Enter", command: "splitTable" },
+      { label: "Move the selected table", keys: "Alt+Shift+Up | Alt+Shift+Down" },
     ],
   },
   {

@@ -603,6 +603,27 @@ the machine's load; typing and pasting were not slower than before the phase.
 Firefox gives a paste made by a page no data, so there it is not measured; before this phase its key
 was not measured on that machine.
 
+## Table Layout (53.9)
+
+"61-page document in the whole editor" and "500-row table in the whole editor" in the bench suite: the
+document above, and a table of 500 rows and 4 columns on 10 pages with the Table Layout tab shown,
+whose boxes and buttons ask about the table at each key. The development build in Chromium,
+2026-12-29, one machine, the commit the phase started from and this one in turns, three times each. The
+middle of the three medians, in ms.
+
+| Done                                           | Before | After |
+| ---------------------------------------------- | -----: | ----: |
+| 61 pages: a key, its handler                   |    8.2 |   7.8 |
+| 61 pages: a key, painted                       |   10.7 |  10.4 |
+| 61 pages: pasted                               |   35.9 |  34.2 |
+| 500 rows: a key, its handler                   |  537.5 | 538.8 |
+| 500 rows: a key, painted                       |  545.9 |   549 |
+| 500 rows sorted, from the dialog's OK, painted |      — |   514 |
+
+The phase makes no key slower. A key in a table this long was slow before it and still is, far over
+the budget of a key: the view draws every row of the table again for each letter (`frameElement`,
+most of it in putting the paragraphs back in their cells). Not measured in Firefox and WebKit.
+
 ## Bundle size (Phase 6.4)
 
 **Run:** `pnpm size` (after `pnpm build`; part of `pnpm check`; source: `scripts/size.mjs`).

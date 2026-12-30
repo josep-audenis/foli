@@ -166,15 +166,19 @@ export {
   type FieldsReport,
   formatDatePicture,
   formatNumericPicture,
+  formulaAt,
+  formulaResult,
   type InsertFieldOptions,
   insertCaption,
   insertCrossReference,
   insertDate,
   insertField,
+  insertFormula,
   insertPageNumber,
   insertTableOfContents,
   insertTableOfFigures,
   parseFieldInstruction,
+  proposedFormula,
   sequenceName,
   type TableOfContentsOptions,
   type TableOfFiguresOptions,
@@ -202,6 +206,7 @@ export {
   setHighlight,
   setTextColor,
 } from "./format.js";
+export { FORMULA_FUNCTIONS, type FormulaProblem } from "./formula.js";
 export {
   closeHistory,
   type HistoryOptions,
@@ -403,6 +408,16 @@ export {
   shapeAdjustNames,
 } from "./shapes.js";
 export {
+  canSort,
+  type SortKey,
+  type SortOptions,
+  type SortRefused,
+  type SortTarget,
+  type SortType,
+  sort,
+  sortTarget,
+} from "./sort.js";
+export {
   type Command,
   EditorState,
   type EditorStateConfig,
@@ -474,6 +489,26 @@ export {
   textDirectionAt,
   toggleHeaderRow,
 } from "./tablecommands.js";
+export {
+  type CellsRefused,
+  type ConvertRefused,
+  deleteCells,
+  drawTableLine,
+  eraseTableLine,
+  insertCells,
+  moveTable,
+  type SplitCellsOptions,
+  selectTablePart,
+  splitCells,
+  splitCellsRefused,
+  splitTable,
+  type TextToTableOptions,
+  type TextToTablePlan,
+  tableToText,
+  tableToTextRefused,
+  textToTable,
+  textToTablePlan,
+} from "./tablelayout.js";
 export {
   CellSelection,
   cellsAsTable,
@@ -547,6 +582,7 @@ export {
   formatPainterState,
   formattingMarksShown,
   formattingPaneShown,
+  gridlinesShown,
   HIGHLIGHT_HEX,
   type LineRule,
   type ListKind,
@@ -605,6 +641,7 @@ export {
   toggleCommentsPane,
   toggleFormattingMarks,
   toggleFormattingPane,
+  toggleGridlines,
   toggleRuler,
   toggleStylesPane,
   toggleVerticalAlign,

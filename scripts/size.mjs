@@ -313,22 +313,34 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * allowed): faster to use. The names of changes, the undo list, Repeat and a paste's four looks in
  * core and the view (about 4 kB); in React the search for a command, the button beside a change,
  * Paste Special and the names of what each dialog did (about 7 kB); 49 more strings.
+ * All but docx and pdf raised in 53.9 (core 181.0, view 230.7, React 428.5, FoliEditor 419.1,
+ * agent 207.4, collab 95.5, pdf's renderer 155.5 and a locale 19.8 kB; 185.0, 235.0, 436.0, 427.0,
+ * 211.0, 98.0, 159.0 and 20.5 allowed): the rest of Table Layout. In core the step that knows what
+ * it moves, Word's formulas, sort, the conversions and the cells split and shifted (16 kB; the view
+ * and the agent carry all of it, pdf's renderer 10 kB, collab 5 kB); in the view the gridlines, the
+ * "+", the handle and the pencil; in React seven dialogs, the boxes and the icons (9 kB); in agent
+ * `edit_table`'s seven actions (2 kB); 98 more strings in each language.
+ * Collab raised again after the review of Phase 53 (98.5 kB; 100.0 allowed): what moved in a table is
+ * found by the shape of the change, which keeps a word in its cell where figures repeat (3 kB).
+ * Agent raised again after its second review (211.0 kB; 212.0 allowed), the core it carries having
+ * grown by 0.3 kB: formulas in circles that share a cell, the formula beside the caret, and what was
+ * undone before it was sent.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 169_984 },
-  { name: "@folijs/view", entry: dist("view"), budget: 222_208 },
-  { name: "@folijs/react", entry: dist("react"), budget: 418_816 },
-  { name: "FoliEditor only", entry: appEntry, budget: 409_600 },
+  { name: "@folijs/core", entry: dist("core"), budget: 189_440 },
+  { name: "@folijs/view", entry: dist("view"), budget: 240_640 },
+  { name: "@folijs/react", entry: dist("react"), budget: 446_464 },
+  { name: "FoliEditor only", entry: appEntry, budget: 437_248 },
   { name: "@folijs/docx", entry: dist("docx"), budget: 112_640 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 196_608 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 93_184 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 217_088 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 102_400 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {
     name: "a locale (@folijs/react/locales/de)",
     entry: join(root, "packages", "react", "dist", "locales", "de.js").replaceAll("\\", "/"),
-    budget: 19_456,
+    budget: 20_992,
   },
 ];
 /** Bundles built as they ship (minified scripts): their gzipped bytes, with their budget. */
@@ -336,7 +348,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 150_528,
+    budget: 162_816,
   },
 ];
 

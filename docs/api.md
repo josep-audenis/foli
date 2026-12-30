@@ -486,7 +486,9 @@ The built-in items are exported by name in `toolbarItems` (`ToolbarItemName`: `s
 built-ins, menus' entries as buttons of their own for the ribbon, are in `toolbarItems` and not
 in the default toolbar: `multilevelList` (Word's Multilevel List menu, [Lists](components/toolbar.md#lists));
 the Table menu's `rowAbove`, `rowBelow`, `columnLeft`, `columnRight`,
-`deleteRows`, `deleteColumns`, `deleteTable`, `mergeCells`, `splitCell`, `columnWidth` (its
+`deleteRows`, `deleteColumns`, `deleteTable`, `mergeCells`, `splitCell`, since 53 `splitCells`, `splitTable`,
+`insertCells`, `deleteCells`, `sort`, `formula`, `textToTable`, `tableToText`, `selectTable`, `gridlines`, `drawTable`,
+`eraser`, `tableRowHeight`, `tableColumnWidth`; `columnWidth` (its
 dialog), `headerRow` (a toggle); `pageSetup`, `controlProperties`, `noteOptions` and
 `crossReference` (their dialogs); `paragraphSettings` (Word's Paragraph dialog, the
 launcher of `wordRibbonTabs`' Paragraph groups on Home and Layout, 1.11) and `fontSettings` (the
@@ -632,7 +634,7 @@ code that annotates one of them as `ToolbarButton` names the new type, or `Toolb
 
 - `dialog: "link" | "picture" | "insertTable" | "pageSetup" | "crossReference" |
   "controlProperties" | "noteOptions" | "columnWidth" | "paragraph" | "font" | "tabs"` and the rest of `ToolbarDialogName`
-  (a list's: `"bullet"`, `"numberFormat"`, `"multilevelList"`, `"listIndents"`, `"numberingValue"`): the button opens that dialog of
+  (a list's: `"bullet"`, `"numberFormat"`, `"multilevelList"`, `"listIndents"`, `"numberingValue"`; a table's, 53: `"sort"`, `"textToTable"`, `"tableToText"`, `"splitCells"`, `"insertCells"`, `"deleteCells"`, `"formula"`): the button opens that dialog of
   the toolbar's own, as its built-in item or menu entry does (`"link"` as Mod-K does); a
   dialog closed without applying gives the focus back to the button (the link dialog, to where
   it was), one that applied calls `onClickCommand`. Without `enabled` it is enabled where the
@@ -701,7 +703,7 @@ Color boxes, choosing one picking up the Border Painter, `cellBorders`, the Bord
 its checked entries, and `borderPainter`, a toggle, Escape putting it down; Table Styles: `toolbarItems.tableStyleGallery`, a listbox of the document's own
 table styles and Word's 105, each drawn on a five by five sample with the table's options, named
 as Word names it, "Grid Table 4 - Accent 1", Up and Down to move, Enter or a click to apply,
-Alt+Down or its arrow to show them all; Shading) and Table Layout (Properties, the toolbar's
+Alt+Down or its arrow to show them all; Shading) and Table Layout (since 53 Select, View Gridlines, Draw Table, Eraser, Split Cells, Split Table, the Height and Width boxes, Sort, Convert to Text and Formula too: [the list](components/toolbar.md#table-layout); Properties, the toolbar's
 `"tableProperties"` dialog: Word's Table Properties, its Table, Row, Column and Cell tabs, a value
 out of range marked and said with the focus on it; Rows & Columns: Delete's menu, then the
 inserts; Cell Size: `toolbarItems.autoFit`, a menu of
@@ -1671,7 +1673,8 @@ text, four at the sides), `setParagraphBorders(borders)` and `setParagraphShadin
 paragraphs' own `borders` and `shading` when they share them).
 
 Tables (on the table around the selection: a cell selection's rectangle, or the caret's cell):
-`insertTable(rows, columns)` (Word's Table Grid style, up to 1000 rows and 63 columns),
+`insertTable(rows, columns, size?)` (Word's Table Grid style, up to 1000 rows and 63 columns; `size`:
+its `width` and least `height` in twips, else the text's width),
 `insertHorizontalRule` (Word's horizontal line, an empty paragraph with a bottom border, where
 a table would go),
 `insertRow(dir)`, `deleteRows`, `insertColumn(dir)`, `deleteColumns`, `deleteTable`,
@@ -1728,6 +1731,33 @@ keeps its scale, so the size follows; `{}` takes the crop off), neither while tr
 `setPictureAlt(pos, alt, decorative?)`, `selectedPicture(state)` (a node
 selection of a picture, and its position).
 
+The rest of Table Layout (Phase 53, [ADR-0029](decisions/ADR-0029-tables-rearranged.md)): one undo step each,
+none while tracking changes but `moveTable` and `insertFormula`.
+
+- `selectTablePart("cell" | "column" | "row" | "table")`. `moveTable(-1 | 1)`: past the block above or
+  below. `toggleGridlines` and `gridlinesShown(state)`: View Gridlines, the editor's own, not in the document or the undo list.
+- `sort({ keys, header?, separator?, language? })`: a table's rows, or the paragraphs selected (a list's
+  items with those under them), by one to three `SortKey`s `{ field, type: "text" | "number" | "date",
+  descending? }` (`field` from 0: a column, or a paragraph's part between `separator`s, a tab).
+  `sortTarget(state, separator?)` says what would be sorted (`of`, `fields`, `types` as they look, `header`,
+  `language`) or `{ refused }` (`SortRefused`; `size`: more than one change can carry to the others in a shared
+  document); `canSort(state)` is cheap, for a button.
+- `textToTable({ separator?, columns? })` (the separator guessed: tabs, semicolons, commas, else a
+  paragraph a cell) and `tableToText({ separator?, nested? })`; `textToTablePlan(state, options?)` and
+  `tableToTextRefused(state)` say what would come of it, or why not (`ConvertRefused`).
+- `splitTable` (before the caret's row), `splitCells({ rows, columns, merge? })` with
+  `splitCellsRefused(state, options)`, `insertCells("right" | "down")`, `deleteCells("left" | "up")`.
+  `drawTableLine(cells, "column" | "row", at?)` parts the cells at those positions, `eraseTableLine(cell, side)` joins
+  one with the next: what `storyView.drawTable("draw" | "erase" | null, ended?)` runs for the pointer.
+- `insertFormula(formula, format?, locale?)`: Word's Formula, `"=SUM(ABOVE)"`, with a `\#` number format
+  (`"#,##0.00"`). With the caret in a formula or beside it (of two, the one before the caret), or just one
+  selected and nothing else, that one is changed; not a locked one. `formulaResult(state, formula, format?, locale?)` →
+  `{ text }` or `{ error: FormulaProblem }` (`syntax`, `zero-divide`, `no-cell`, `no-table`, `circular`, `size`);
+  `formulaAt(state)`, `proposedFormula(state)`, `FORMULA_FUNCTIONS` (`SUM`, `AVERAGE`, `COUNT`, `MAX`,
+  `MIN`, `PRODUCT`, `ABS`, `AND`, `DEFINED`, `FALSE`, `IF`, `INT`, `MOD`, `NOT`, `OR`, `ROUND`, `SIGN`,
+  `TRUE`). Cells are `A1`, `A1:B3`, `A:A`, `2:2`, `ABOVE`, `BELOW`, `LEFT`, `RIGHT`; a name is a
+  bookmark holding a number. Numbers and list separators are those of the text's language, or `locale`'s.
+
 Fields (11.8, ADR-0007; markers in the model, see
 [document-model.md](document-model.md)). `updateFields(editor, { layout, data, now, only, maxWritten })` works
 results out and writes them in one transaction, one undo step, recorded as tracked changes when
@@ -1735,7 +1765,7 @@ tracking is on (a story's change is a `StoryEditStep` of it; with `maxWritten`, 
 `RangeError` and changes nothing when the new results would hold more characters than that), and returns `{ updated, unchanged, rebuilt,
 skipped }`. Locked fields stay; a field left as it was is in `skipped`, with its `instruction`, its
 `story` and why (`locked`, `unknown`, `no-layout`, `no-data`, `missing-bookmark`,
-`unsupported-switch`, `self-reference`, `failed`, `untrackable`). `layout` is a `FieldLayout` (`pages`, `pageAt(pos)`: `number`,
+`unsupported-switch`, `self-reference`, `formula` with the `formula` problem, `failed`, `untrackable`). `layout` is a `FieldLayout` (`pages`, `pageAt(pos)`: `number`,
 `sectionPages`, `format`), what `view.updateFields` passes: without one, page fields keep their
 results. `data`: `MERGEFIELD` values by name (any case; left alone without it); `now`: for `DATE` and
 `TIME`; `only`: a range of the editor's tree (a caret: the field around it) or a function of the
@@ -2447,7 +2477,14 @@ version. Details, the read format and examples: the
   `autoFitTable(handle, "contents" | "window" | "fixed" | "distribute")`, each one undo step;
   a merge or split over rows inserted or deleted as tracked changes is refused. The
   `edit_table` tool's actions `borders`, `properties`, `insert_columns`, `delete_columns`,
-  `merge_cells`, `split_cell`, `column_width`, `autofit` (Distribute Columns its mode). Core's
+  `merge_cells`, `split_cell`, `column_width`, `autofit` (Distribute Columns its mode).
+- The rest of Table Layout (53.9): `setFormula(table, row, column, formula, format?)`, tracked; untracked:
+  `sortTable(table, [{ column, type?, descending? }], { header?, to? })` (columns from 1; `to`: the paragraphs from
+  the first handle to that one), `textToTable(first, last, separator?)`, `tableToText(table, separator?)`,
+  `splitTable(table, row)`, `insertCell` and `deleteCell(table, row, column, shift?)` (`"row"` or
+  `"column"`: what shifts), `splitCell(table, row, column, { rows, columns })`. `edit_table`'s `formula`,
+  `sort`, `text_to_table`, `to_text`, `split_table`, `insert_cell`, `delete_cell`. A refusal says what is in the way.
+- Core's
   `setCellBorders(preset, pen?, toggle?)`: `toggle` false always draws the edges.
 - Headers, footers, notes and comments (43.6): `PageSetup` takes `header` and `footer`
   (`StorySetup` `{ variant?: "default" | "first" | "even", linked? }`: without `linked`, one

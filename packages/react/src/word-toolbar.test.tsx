@@ -504,7 +504,7 @@ describe("FoliToolbar's table menu", () => {
     fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
     expect(document.activeElement).toBe(item("Insert row above"));
     fireEvent.keyDown(document.activeElement as Element, { key: "End" });
-    expect(document.activeElement?.textContent).toBe("Repeat as header row");
+    expect(document.activeElement?.textContent).toBe("Draw Table");
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBe(null);
     expect(document.activeElement).toBe(button);

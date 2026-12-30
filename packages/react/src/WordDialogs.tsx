@@ -2160,15 +2160,9 @@ export function LayoutDialog({
  */
 export function ObjectSizeBox({
   editor,
-  disabled,
-  tabIndex,
-  ref,
-  onFocus,
   side,
-  label,
+  ...props
 }: ToolbarCustomProps & { side: "height" | "width"; label: ToolbarMessage }) {
-  const t = useT();
-  const unit = useContext(UnitContext);
   const size = useEditorState(
     (state) => {
       const object = selectedObject(state);
@@ -2187,26 +2181,71 @@ export function ObjectSizeBox({
         a === b || (!!a && !!b && a.pos === b.pos && a.width === b.width && a.height === b.height),
     },
   );
-  const emu = size ? size[side] : null;
-  const shown = emu === null ? "" : formatLength(Math.round(emu / EMU_PER_TWIP), unit);
-  const [text, setText] = useState<string | null>(null);
-  const commit = (twips: number) => {
-    if (!size) return;
-    const value = Math.max(1, Math.min(31_680, twips)) * EMU_PER_TWIP;
-    const other = side === "height" ? "width" : "height";
-    const scaled = size.picture ? Math.round((size[other] * value) / size[side]) : size[other];
-    editor.run(
-      named(
-        "Size",
-        setObjectSize(
-          size.pos,
-          side === "width" ? value : Math.max(1, scaled),
-          side === "height" ? value : Math.max(1, scaled),
-        ),
-        { repeat: false },
-      ),
-    );
-  };
+  return (
+    <LengthBox
+      {...props}
+      className={`foli-toolbar-object-${side}-box`}
+      off={!size?.width || !size.height}
+      twips={size && Math.round(size[side] / EMU_PER_TWIP)}
+      step={(twips, by) => (twips === null ? null : twips + by)}
+      onCommit={(twips) => {
+        if (!size) return;
+        const value = twips * EMU_PER_TWIP;
+        const other = side === "height" ? "width" : "height";
+        const scaled = size.picture ? Math.round((size[other] * value) / size[side]) : size[other];
+        editor.run(
+          named(
+            "Size",
+            setObjectSize(
+              size.pos,
+              side === "width" ? value : Math.max(1, scaled),
+              side === "height" ? value : Math.max(1, scaled),
+            ),
+            { repeat: false },
+          ),
+        );
+      }}
+    />
+  );
+}
+
+/**
+ * A length in the ribbon, typed in the toolbar's unit: Enter sets it, Escape and leaving put it back, the
+ * arrow keys step it a tenth of an inch.
+ * @internal
+ */
+export function LengthBox({
+  disabled,
+  tabIndex,
+  ref,
+  onFocus,
+  label,
+  className,
+  off: none,
+  about,
+  twips: now,
+  step,
+  onCommit,
+}: Omit<ToolbarCustomProps, "editor"> & {
+  label: ToolbarMessage;
+  className: string;
+  /** There is nothing it is about. */
+  off: boolean;
+  /** What it is about: what was typed goes when this changes. */
+  about?: number;
+  /** What it shows; null: blank. */
+  twips: number | null;
+  /** The length an arrow key goes to from the one shown or typed; null: nowhere. */
+  step: (twips: number | null, by: number) => number | null;
+  onCommit: (twips: number) => void;
+}) {
+  const t = useT();
+  const unit = useContext(UnitContext);
+  const shown = now === null ? "" : formatLength(now, unit);
+  const [typed, setTyped] = useState<{ text: string; about: number | undefined } | null>(null);
+  const text = typed && typed.about === about ? typed.text : null;
+  const setText = (text: string | null) => setTyped(text === null ? null : { text, about });
+  const commit = (twips: number) => onCommit(Math.max(1, Math.min(31_680, twips)));
   const set = () => {
     if (text === null) return;
     const twips = parseLength(text, unit);
@@ -2215,9 +2254,9 @@ export function ObjectSizeBox({
     if (text.trim() === shown) return;
     if (twips !== null && twips > 0) commit(twips);
   };
-  const off = disabled || !size || !size.width || !size.height;
+  const off = disabled || none;
   return (
-    <span className={`foli-toolbar-box foli-toolbar-object-${side}-box`}>
+    <span className={`foli-toolbar-box ${className}`}>
       <span className="foli-toolbar-box-label" aria-hidden="true">
         {t(label)}
       </span>
@@ -2243,13 +2282,13 @@ export function ObjectSizeBox({
             event.preventDefault();
             set();
           } else if (event.key === "Escape") setText(null);
-          else if ((event.key === "ArrowUp" || event.key === "ArrowDown") && emu !== null) {
+          else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+            const twips = text === null ? null : parseLength(text, unit);
+            const next = step(twips ?? now, event.key === "ArrowUp" ? 144 : -144);
+            if (next === null) return;
             event.preventDefault();
-            const typed = text === null ? null : parseLength(text, unit);
             setText(null);
-            commit(
-              (typed ?? Math.round(emu / EMU_PER_TWIP)) + (event.key === "ArrowUp" ? 144 : -144),
-            );
+            commit(next);
           }
         }}
       />

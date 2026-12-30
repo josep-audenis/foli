@@ -210,13 +210,21 @@ Insert, Home and the objects' table.
 | Rows & Columns | Insert row above, below                                                   | `insertRow`                      | `edit_table` `insert_rows` (`where`)                            |
 | Rows & Columns | Insert column left, right                                                 | `insertColumn`                   | `edit_table` `insert_columns` (`--untracked`)                   |
 | Merge          | Merge cells                                                               | `mergeCells`                     | `edit_table` `merge_cells` (`--untracked`)                      |
-| Merge          | Split cell                                                                | `splitCell`                      | `edit_table` `split_cell` (`--untracked`)                       |
+| Merge          | Split cell (a merge undone); Split Cells into rows and columns (53.4)     | `splitCell`, `splitCells`        | `edit_table` `split_cell` (`into`) (`--untracked`)              |
+| Merge          | Split Table (53.4)                                                        | `splitTable`                     | `edit_table` `split_table` (`row`) (`--untracked`)              |
+| Rows & Columns | Insert Cells, Delete Cells, the others shifted (53.4)                     | `insertCells`, `deleteCells`     | `edit_table` `insert_cell`, `delete_cell` (`--untracked`)       |
 | Cell Size      | AutoFit Contents (42.11), AutoFit Window, Fixed Column Width              | `autoFitTable`                   | `edit_table` `autofit` (`mode`) (`--untracked`)                 |
 | Cell Size      | Column width, cell width (dialog, ruler, drag)                            | `setColumnWidth`                 | `column_width` (`--untracked`); `properties` `cellWidth`        |
 | Cell Size      | Distribute rows                                                           | `distributeRows`                 | `edit_table` `properties` `rowHeight` on the rows               |
 | Cell Size      | Distribute columns                                                        | `distributeColumns`              | `edit_table` `autofit` `distribute` (`--untracked`)             |
 | Alignment      | Text direction (42.10)                                                    | `setTextDirection`               | `edit_table` `properties` `textDirection`                       |
 | Data           | Repeat header rows                                                        | `setTableProperties({ header })` | `edit_table` `header_rows`; `insert_table` `header`             |
+| Data           | Sort a table's rows, paragraphs, a list (53.2)                            | `sort`                           | `edit_table` `sort` (`values`, `to`) (`--untracked`)            |
+| Data           | Convert Text to Table, Table to Text (53.3)                               | `textToTable`, `tableToText`     | `edit_table` `text_to_table`, `to_text` (`--untracked`)         |
+| Data           | Formula (53.5)                                                            | `insertFormula`, `updateFields`  | `edit_table` `formula`; `update_fields`                         |
+| Table          | Select a cell, column, row, table; View Gridlines (53.1)                  | `selectTablePart`                | Not applicable: the view's and the selection's                  |
+| Draw           | Draw Table, Eraser (53.6)                                                 | `drawTableLine`                  | `split_cell` `into`, `merge_cells`, `insert_table`              |
+| Table          | Move the table by its handle (53.7)                                       | `moveBlocks`, `moveTable`        | `move_block`                                                    |
 | Cells          | Type in a cell                                                            | (text)                           | `edit_table` `set_cells`; the text tools on a cell's paragraphs |
 
 ## Pictures, shapes, text boxes and charts

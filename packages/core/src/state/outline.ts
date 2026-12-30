@@ -4,6 +4,7 @@
  */
 import type { Node } from "../model/index.js";
 import type { Mappable } from "../transform/index.js";
+import { rearrange, tooLargeToCarry } from "../transform/rearrange.js";
 import { chainCommands } from "./dialogs.js";
 import { headingLevel } from "./fieldupdate.js";
 import { closeHistory } from "./history.js";
@@ -199,15 +200,19 @@ const RANGES: Readonly<Record<string, [string, string]>> = {
   bookmarkEnd: ["bookmark", "end"],
 };
 
-/** Whether `blocks` hold a range's start without its end (or the reverse), or half a field. */
-function partsRanges(blocks: readonly Node[]): boolean {
+/**
+ * Whether `blocks` hold a range's start without its end (or the reverse), or half a field;
+ * `fieldsOnly`: half a field.
+ * @internal
+ */
+export function partsRanges(blocks: readonly Node[], fieldsOnly = false): boolean {
   const open = new Map<string, number>();
   let fields = 0;
   let fieldEnds = 0;
   for (const block of blocks)
     block.descendants((node) => {
       const range = RANGES[node.type.name];
-      if (range) {
+      if (range && !fieldsOnly) {
         const key = `${range[0]}:${String(node.attrs.id)}`;
         open.set(key, (open.get(key) ?? 0) + (range[1] === "start" ? 1 : -1));
       }
@@ -375,7 +380,16 @@ function relocate(
   if (fieldDepth(doc, from) || fieldDepth(doc, insertAt)) return { refused: "field" };
   const slice = doc.slice(from, to).content;
   const tr = state.tr;
-  if (direction < 0) {
+  const [start0, end0] = span as [number, number];
+  // shortcut: a move across more than one step can carry goes out as a deletion and an insertion,
+  // which lose what someone types in the moved blocks at that moment; a step that names the two
+  // places would do for both.
+  if (!trackState(state)?.on && !tooLargeToCarry(doc, start0, end0)) {
+    // One step that knows what moved: what someone types in it meanwhile goes with it.
+    const [before, after] = [doc.slice(start0, from).content, doc.slice(to, end0).content];
+    const content = direction < 0 ? slice.append(before) : after.append(slice);
+    tr.step(rearrange(doc, start0, end0, content));
+  } else if (direction < 0) {
     tr.delete(from, to);
     tr.insert(insertAt, slice);
   } else {

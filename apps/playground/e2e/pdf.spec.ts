@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { parseDocument } from "@folijs/core";
 import { importDocx } from "@folijs/docx";
 import { exportPdf } from "@folijs/pdf";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
@@ -410,3 +411,54 @@ for (const name of readdirSync(CORPUS).filter((n) => n.endsWith(".docx")))
     );
     for (const { page: score } of compared) expect(score.score).toBeGreaterThan(0.995);
   });
+
+test("rows of different lengths, as Insert and Delete Cells leave them, keep their cells' places (53.4)", async ({
+  page,
+  context,
+}) => {
+  const line = { style: "single", size: 4 };
+  const cell = (text: string) => ({
+    type: "tableCell",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  const document = parseDocument({
+    schemaVersion: 4,
+    section: {
+      pageSize: { width: 11906, height: 16838 },
+      margins: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+    },
+    defaults: {},
+    styles: [],
+    numbering: { abstracts: [], instances: [] },
+    comments: [],
+    content: {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          attrs: { grid: [1500, 2500, 1500], borders: { top: line, insideV: line, right: line } },
+          content: [
+            { type: "tableRow", content: [cell("a1"), cell("b1"), cell("c1")] },
+            { type: "tableRow", attrs: { gridAfter: 1 }, content: [cell("a2"), cell("b2")] },
+          ],
+        },
+        { type: "paragraph" },
+      ],
+    },
+  });
+  const printing = await context.newPage();
+  const exported = await exportPdf(document, { page: printing });
+  const boxes = await printing
+    .locator("td")
+    .evaluateAll((cells) => cells.map((c) => c.getBoundingClientRect()).map((r) => [r.x, r.width]));
+  expect(boxes).toHaveLength(5);
+  for (const [short, long] of [
+    [3, 0],
+    [4, 1],
+  ] as const)
+    for (const i of [0, 1])
+      expect(Math.abs((boxes[short]?.[i] ?? 0) - (boxes[long]?.[i] ?? 9e9))).toBeLessThan(1.5);
+  await printing.close();
+  const pdf = await read(page, exported.pdf);
+  expect(words(pdf.pages[0]?.text ?? "").split(" ")).toEqual(["a1", "b1", "c1", "a2", "b2"]);
+});

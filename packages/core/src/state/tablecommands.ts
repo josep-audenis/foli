@@ -8,10 +8,12 @@
  * while tracking.
  */
 import { FoliDocumentError, Fragment, type Node, type NodeType, Slice } from "../model/index.js";
+import { rearrange, tooLargeToCarry } from "../transform/rearrange.js";
 import type { BorderJSON, MeasureJSON } from "../v3/document.js";
 import { attempt } from "./attempt.js";
 import { deleteSelectionKeepingTables } from "./commands.js";
 import { closeHistory } from "./history.js";
+import { isShared } from "./ids.js";
 import { MARK_ATTRS } from "./mark.js";
 import { textWidthAt } from "./sections.js";
 import { Selection } from "./selection.js";
@@ -31,16 +33,18 @@ import { trackState } from "./track.js";
 import { splitAttrs, withEnvelope, wordContext } from "./word.js";
 import { ensureStyle } from "./wordformat.js";
 
-/** Word's limits: 63 columns; rows are bounded here to keep a table insert reasonable. */
-const MAX_COLUMNS = 63;
-const MAX_ROWS = 1000;
+/** Word's limits: 63 columns; rows are bounded here to keep a table insert reasonable. @internal */
+export const MAX_COLUMNS = 63;
+/** @internal */
+export const MAX_ROWS = 1000;
 
-const tracking = (state: EditorState) => trackState(state)?.on === true;
-/** Word's largest measure in twips (22 inches). */
-const MAX_TWIPS = 31_680;
+/** @internal */
+export const tracking = (state: EditorState) => trackState(state)?.on === true;
+/** Word's largest measure in twips (22 inches). @internal */
+export const MAX_TWIPS = 31_680;
 
-/** `attempt`, as its own undo step (never joined with the typing or command before it). */
-const apply = (
+/** `attempt`, as its own undo step (never joined with the typing or command before it). @internal */
+export const apply = (
   state: EditorState,
   dispatch: ((tr: Transaction) => void) | undefined,
   build: (tr: Transaction) => void,
@@ -53,16 +57,17 @@ const apply = (
 /**
  * An empty paragraph like a cell's last one (a cell always ends with a paragraph): its
  * properties, not what only that paragraph has (its identity, revisions, section).
+ * @internal
  */
-function emptyLike(cell: Node, paragraph: NodeType): Node {
+export function emptyLike(cell: Node, paragraph: NodeType): Node {
   const last = cell.lastChild;
   if (last?.type !== paragraph) return paragraph.create();
   const own = Object.fromEntries(MARK_ATTRS.map((key) => [key, null]));
   return paragraph.create({ ...last.attrs, ...own, attributes: null });
 }
 
-/** The table around the selection and the rectangle of grid rows and columns it covers. */
-interface Around {
+/** The table around the selection and the rectangle of grid rows and columns it covers. @internal */
+export interface Around {
   table: Node;
   /** The position before the table. */
   pos: number;
@@ -73,7 +78,8 @@ interface Around {
   right: number;
 }
 
-function around(state: EditorState): Around | null {
+/** @internal */
+export function around(state: EditorState): Around | null {
   const { selection } = state;
   let cells: number[];
   let $cell: ReturnType<typeof state.doc.resolve>;
@@ -107,8 +113,31 @@ function around(state: EditorState): Around | null {
   };
 }
 
-/** A row's cells with the grid column each starts at. */
-function placed(row: Node): { cell: Node; column: number; span: number }[] {
+/**
+ * The table around the cell at `pos`, as `around` gives it for a caret in it.
+ * @internal
+ */
+export function aroundCell(doc: Node, pos: number): Around | null {
+  if (pos < 0 || pos > doc.content.size || doc.nodeAt(pos)?.type.name !== "tableCell") return null;
+  const $cell = doc.resolve(pos);
+  const table = $cell.node($cell.depth - 1);
+  const start = $cell.before($cell.depth - 1);
+  const grid = gridOf(table, start);
+  const at = grid.find((c) => c.pos === pos);
+  if (!at) return null;
+  return {
+    table,
+    pos: start,
+    grid,
+    top: at.row,
+    bottom: at.row + at.rowSpan - 1,
+    left: at.column,
+    right: at.column + at.span - 1,
+  };
+}
+
+/** A row's cells with the grid column each starts at. @internal */
+export function placed(row: Node): { cell: Node; column: number; span: number }[] {
   const out: { cell: Node; column: number; span: number }[] = [];
   let column = (row.attrs.gridBefore as number | null) ?? 0;
   row.forEach((cell) => {
@@ -119,15 +148,15 @@ function placed(row: Node): { cell: Node; column: number; span: number }[] {
   return out;
 }
 
-/** The position before row `index` of the table at `pos`. */
-function rowPos(table: Node, pos: number, index: number): number {
+/** The position before row `index` of the table at `pos`. @internal */
+export function rowPos(table: Node, pos: number, index: number): number {
   let at = pos + 1;
   for (let i = 0; i < index; i++) at += table.child(i).nodeSize;
   return at;
 }
 
-/** The caret at the start of the first paragraph of the cell at `cellPos`. */
-const caretIn = (tr: Transaction, cellPos: number) =>
+/** The caret at the start of the first paragraph of the cell at `cellPos`. @internal */
+export const caretIn = (tr: Transaction, cellPos: number) =>
   tr.setSelection(Selection.near(tr.doc.resolve(cellPos + 1), 1));
 
 /** The caret in the first cell of the row at `rowPos` that no merge covers (a covered cell is not drawn). */
@@ -144,9 +173,14 @@ function caretInRow(tr: Transaction, rowPos: number): void {
  * paragraph at its start, after it at its end, else between its two halves; a paragraph
  * follows it where nothing would. Its columns share the text width; it has Word's "Table Grid"
  * style (added to the document when missing) and Word's Table Style Options (header row, first
- * column, banded rows). The caret goes into its first cell.
+ * column, banded rows). The caret goes into its first cell. With `size` (twips), as wide and its
+ * rows at least as high as that together: Word's Draw Table (53.6).
  */
-export function insertTable(rows: number, columns: number): Command {
+export function insertTable(
+  rows: number,
+  columns: number,
+  size?: { width: number; height: number },
+): Command {
   return (state, dispatch) => {
     const { table, tableRow, tableCell, paragraph } = state.schema.nodes;
     const context = wordContext(state);
@@ -172,10 +206,13 @@ export function insertTable(rows: number, columns: number): Command {
         at = $pos.pos + 1;
       }
       // The text width where it goes: after a section's last paragraph, the next section's.
-      const each = Math.max(Math.floor(textWidthAt(state, at, tr.doc) / columns), 1);
+      const text = textWidthAt(state, at, tr.doc);
+      const total = size ? Math.min(Math.max(size.width, MIN_COLUMN), MAX_TWIPS) : text;
+      const each = Math.max(Math.floor(total / columns), 1);
       const cell = tableCell.create({ width: { value: each, type: "dxa" } }, paragraph.create());
+      const height = size && Math.min(Math.max(Math.round(size.height / rows), 1), MAX_TWIPS);
       const row = tableRow.create(
-        null,
+        height ? { height: { value: height, rule: "atLeast" } } : null,
         Array.from({ length: columns }, () => cell),
       );
       const node = table.create(
@@ -237,11 +274,12 @@ export const insertHorizontalRule: Command = (state, dispatch) => {
 /**
  * Inserts an empty row above the selection's first row (`dir` -1) or below its last (1), like
  * that row (its cells' properties, no content); a vertical merge running across it goes on
- * through the new row. While tracking, the row is a tracked insertion.
+ * through the new row. While tracking, the row is a tracked insertion. `cell`: beside the cell at
+ * that position, not the selection.
  */
-export function insertRow(dir: -1 | 1): Command {
+export function insertRow(dir: -1 | 1, cell?: number): Command {
   return (state, dispatch) => {
-    const found = around(state);
+    const found = cell === undefined ? around(state) : aroundCell(state.doc, cell);
     if (!found) return false;
     const { table, pos } = found;
     const index = dir < 0 ? found.top : found.bottom;
@@ -322,8 +360,8 @@ export const deleteTable: Command = (state, dispatch) => {
   });
 };
 
-/** The table at `pos` rebuilt with each row passed through `row` (null: the row goes). */
-function rebuild(
+/** The table at `pos` rebuilt with each row passed through `row` (null: the row goes). @internal */
+export function rebuild(
   table: Node,
   attrs: Node["attrs"],
   row: (row: Node, index: number) => Node | null,
@@ -340,8 +378,9 @@ function rebuild(
 /**
  * A cell's `width` set in twips to the grid columns it spans, whatever it was (a percent or auto
  * width would keep Word from showing a column set by a command: 36.4's review).
+ * @internal
  */
-function twipsWidthFor(
+export function twipsWidthFor(
   attrs: Node["attrs"],
   grid: readonly number[],
   column: number,
@@ -359,8 +398,16 @@ function widthFor(attrs: Node["attrs"], grid: readonly number[], column: number,
   return { ...attrs, width: { value: Math.min(Math.max(value, 0), MAX_TWIPS), type: "dxa" } };
 }
 
-/** Replaces the table at `pos` with `next` and puts the caret in its cell at `row`, `column`. */
-function replaceTable(
+/**
+ * Whether `from..to` is too much for one change to carry to the others who edit `state`: their
+ * session would refuse it, and this editor would send nothing any more.
+ * @internal
+ */
+export const tooLargeToShare = (state: EditorState, from: number, to: number): boolean =>
+  isShared(state) && tooLargeToCarry(state.doc, from, to);
+
+/** Replaces the table at `pos` with `next` and puts the caret in its cell at `row`, `column`. @internal */
+export function replaceTable(
   tr: Transaction,
   pos: number,
   old: Node,
@@ -368,7 +415,7 @@ function replaceTable(
   row: number,
   column: number,
 ) {
-  tr.replace(pos, pos + old.nodeSize, new Slice(Fragment.from(next), 0, 0));
+  tr.step(rearrange(tr.doc, pos, pos + old.nodeSize, Fragment.from(next)));
   const grid = gridOf(next, pos);
   const at =
     grid.find(
@@ -382,12 +429,12 @@ function replaceTable(
  * Inserts an empty column left of the selection's first column (`dir` -1) or right of its last
  * (1), as wide as that column: a cell spanning the boundary grows by it; the new cells take
  * their neighbour's properties (a vertical merge too). Not while tracking (Foli does not
- * record column changes yet).
+ * record column changes yet). `cell`: beside the cell at that position, not the selection.
  */
-export function insertColumn(dir: -1 | 1): Command {
+export function insertColumn(dir: -1 | 1, cell?: number): Command {
   return (state, dispatch) => {
     if (tracking(state)) return false;
-    const found = around(state);
+    const found = cell === undefined ? around(state) : aroundCell(state.doc, cell);
     const paragraph = state.schema.nodes.paragraph;
     if (!found || !paragraph) return false;
     const { table, pos, top } = found;
@@ -504,8 +551,8 @@ export const deleteColumns: Command = (state, dispatch) => {
 
 // ---- Cells and properties (10.7b) --------------------------------------------------------------
 
-/** A cell holding only one empty paragraph. */
-const blank = (cell: Node) =>
+/** A cell holding only one empty paragraph. @internal */
+export const blank = (cell: Node) =>
   cell.childCount === 1 && !!cell.firstChild?.isTextblock && !cell.firstChild.content.size;
 
 /**
@@ -517,17 +564,28 @@ const blank = (cell: Node) =>
 export const mergeCells: Command = (state, dispatch) => {
   if (tracking(state) || !(state.selection instanceof CellSelection)) return false;
   const found = around(state);
-  const paragraph = state.schema.nodes.paragraph;
-  if (!found || !paragraph) return false;
-  const { table, pos, grid, top, bottom, left, right } = found;
+  const next = found && mergedTable(found);
+  if (!next) return false;
+  const { table, pos, top, left } = found;
+  return apply(state, dispatch, (tr) => replaceTable(tr, pos, table, next, top, left));
+};
+
+/**
+ * The table with the rectangle's cells merged into its first; null where cells do not fill it.
+ * @internal
+ */
+export function mergedTable(found: Around): Node | null {
+  const { table, grid, top, bottom, left, right } = found;
+  const { paragraph } = table.type.schema.nodes;
+  if (!paragraph) return null;
   const width = right - left + 1;
   const inside = grid.filter(
     (c) => c.row >= top && c.row <= bottom && c.column >= left && c.column <= right,
   );
-  if (inside.length < 2) return false;
+  if (inside.length < 2) return null;
   // Every grid place of the rectangle has a cell (no row starts or ends inside it).
   const area = inside.reduce((sum, c) => sum + c.span * c.rowSpan, 0);
-  if (area !== width * (bottom - top + 1)) return false;
+  if (area !== width * (bottom - top + 1)) return null;
   // Every cell's blocks, row by row (a covered cell's own text too: nothing is dropped).
   const content: Node[] = [];
   for (let r = top; r <= bottom; r++)
@@ -539,7 +597,7 @@ export const mergeCells: Command = (state, dispatch) => {
   if (!content.length || !content[content.length - 1]?.isTextblock)
     content.push(paragraph.create());
   const tableGrid = table.attrs.grid as number[];
-  const next = rebuild(table, table.attrs, (row, r) => {
+  return rebuild(table, table.attrs, (row, r) => {
     if (r < top || r > bottom) return row;
     const cells: Node[] = [];
     let merged = false;
@@ -569,9 +627,7 @@ export const mergeCells: Command = (state, dispatch) => {
     }
     return row.type.create(row.attrs, cells);
   });
-  if (!next) return false;
-  return apply(state, dispatch, (tr) => replaceTable(tr, pos, table, next, top, left));
-};
+}
 
 /**
  * Splits the selected merged cells back into their grid's cells (a horizontal span into one
@@ -725,8 +781,8 @@ export interface TableStyleOptions {
   bandedColumns: boolean;
 }
 
-/** What Word 16's Insert Table writes (`w:tblLook w:val="04A0"`). */
-const WORD_LOOK = {
+/** What Word 16's Insert Table writes (`w:tblLook w:val="04A0"`). @internal */
+export const WORD_LOOK = {
   firstRow: true,
   lastRow: false,
   firstColumn: true,
@@ -810,8 +866,8 @@ export function setCellShading(fill: string | null): Command {
   };
 }
 
-/** The narrowest a column gets by dragging its border, in twips (0.1 inch). */
-const MIN_COLUMN = 144;
+/** The narrowest a column gets by dragging its border, in twips (0.1 inch). @internal */
+export const MIN_COLUMN = 144;
 
 /**
  * The grid column whose right border `setColumnWidth` moves for the selection (the last column
@@ -899,7 +955,7 @@ export function setColumnWidth(
     if (!rebuilt) return false;
     return apply(state, dispatch, (tr) => {
       const selection = tr.selection.toJSON();
-      tr.replace(pos, pos + table.nodeSize, new Slice(Fragment.from(rebuilt), 0, 0));
+      tr.step(rearrange(tr.doc, pos, pos + table.nodeSize, Fragment.from(rebuilt)));
       // The same shape: the selection stays where it was.
       tr.setSelection(Selection.fromJSON(tr.doc, selection));
     });
@@ -1219,7 +1275,7 @@ function rebuilt(
   const built = next;
   return apply(state, dispatch, (tr) => {
     const selection = tr.selection.toJSON();
-    tr.replace(pos, pos + table.nodeSize, new Slice(Fragment.from(built), 0, 0));
+    tr.step(rearrange(tr.doc, pos, pos + table.nodeSize, Fragment.from(built)));
     tr.setSelection(Selection.fromJSON(tr.doc, selection));
   });
 }

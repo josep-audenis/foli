@@ -1076,6 +1076,34 @@ export declare class EditorView {
      * pointer (and the neighbour's facing edge). Whether it painted.
      */
     private paintMouseDown;
+    /** The table cell's edge under the pointer (within 8 px), with the cell's position. */
+    private edgeAt;
+    /** The position of the cell `td` draws. */
+    private cellAt;
+    private readonly tableChrome;
+    /** Marks the tables drawn from now on, while gridlines show. */
+    private gridlines;
+    /** Word's View Gridlines: on the pages, and in the header, footer or note open on them. */
+    private showGridlines;
+    /** The position of a top-level block of the document as it is now. */
+    private topLevel;
+    private takeFocus;
+    /** The "+" pressed: a row or a column after row or column `after` of `table`. */
+    private insertBeside;
+    /** The last place asked about, and whether the table can go there: a move over it asks once. */
+    private tried;
+    /** Between which of the body's blocks `table` would go, let go at a point of the window. */
+    private tablePlace;
+    /** Draw Table or its eraser, while on (53.6). */
+    private tableMode;
+    /** Whether lines of tables can be drawn: not where nothing can be written, nor while tracking. */
+    private drawsTables;
+    /** Word's Draw Table and Eraser on (until Escape, or null). Whether one is on. */
+    private drawTable;
+    /** A line drawn from cell `td`: it parts the cells of its table it goes at least half through. */
+    private drawLine;
+    /** A box drawn on the page: a table of one cell as large, at the paragraph there. */
+    private drawNewTable;
     /**
      * A press on a list's number, with either button, puts the caret in its paragraph and selects
      * the numbers of its level (51.5); dragged on from there, it selects text from the paragraph's
@@ -1581,6 +1609,9 @@ export declare function shapePreview(geometry: string, size?: number): {
 }[];
 
 // word/table.d.ts
+export {};
+
+// word/tablechrome.d.ts
 export {};
 
 // word/tabs.d.ts

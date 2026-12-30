@@ -214,6 +214,13 @@ const TABLE_METHODS: readonly ScriptMethod[] = (
     "splitCell",
     "setColumnWidth",
     "autoFitTable",
+    "setFormula",
+    "sortTable",
+    "textToTable",
+    "tableToText",
+    "splitTable",
+    "insertCell",
+    "deleteCell",
   ] as const
 ).map((name) => ({
   name,
@@ -739,7 +746,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
     name: "edit_table",
     untracked: true,
     description:
-      "handle: a table's, or a cell paragraph's; row, column as read numbers them (r2 c1). Tracked: insert_table (next to handle's block), insert_rows (next to row), delete_rows, set_cells, set_style, header_rows; shade, borders, properties (the table, or row, column, or the cell at both). Word cannot track: insert_columns, delete_columns (count from column), merge_cells (values: first and last cell), split_cell, column_width, autofit. Lengths in points. Returns the table as it reads.",
+      "handle: a table's, or a cell paragraph's; row, column as read numbers them (r2 c1). Tracked: insert_table (next to handle's block), insert_rows (next to row), delete_rows, set_cells, set_style, header_rows; shade, borders, properties (the table, or row, column, or the cell at both); formula (in the cell). Word cannot track: insert_columns, delete_columns (count from column), merge_cells (values: first and last cell), split_cell, column_width, autofit, sort (by values: { column, type, descending }; or the paragraphs handle to to), text_to_table (paragraphs handle to to), to_text, split_table (row starts the second), insert_cell, delete_cell (shift the row's others or the column's). Lengths in points. Returns the table as it reads.",
     // The objects' fields are said in words, and checked by the session (as page_setup's).
     inputSchema: args(
       {
@@ -762,6 +769,13 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
             "split_cell",
             "column_width",
             "autofit",
+            "formula",
+            "sort",
+            "text_to_table",
+            "to_text",
+            "split_table",
+            "insert_cell",
+            "delete_cell",
           ],
           description: "What to do.",
         },
@@ -781,7 +795,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         },
         header: {
           type: "boolean",
-          description: "insert_table: a repeated header row.",
+          description: "insert_table: a repeated header row; sort: the first row stays.",
         },
         style: {
           ...STRING_OR_NULL,
@@ -810,6 +824,12 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
           enum: ["contents", "window", "fixed", "distribute"],
           description: "autofit; contents fits at the next layout.",
         },
+        formula: { type: "string", description: "=SUM(ABOVE), =B2*C2." },
+        format: { type: "string", description: "formula's: #,##0.00." },
+        to: { type: "string", description: "The last paragraph's handle." },
+        separator: { type: "string", description: "One character between cells." },
+        shift: { type: "string", enum: ["row", "column"], description: "Default: row." },
+        into: { ...OBJECT, description: "split_cell: { rows, columns }; none: undo a merge." },
       },
       ["handle", "action"],
     ),
@@ -893,7 +913,52 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         case "split_cell":
           return (
             need("row", "column") ??
-            told(session.splitCell(handle, a.row as number, a.column as number))
+            told(session.splitCell(handle, a.row as number, a.column as number, a.into as never))
+          );
+        case "formula":
+          return (
+            need("row", "column", "formula") ??
+            told(
+              session.setFormula(
+                handle,
+                a.row as number,
+                a.column as number,
+                a.formula as string,
+                a.format as string | undefined,
+              ),
+            )
+          );
+        case "sort":
+          return (
+            need("values") ??
+            told(
+              session.sortTable(handle, a.values as never, {
+                ...(a.header === undefined ? {} : { header: a.header as boolean }),
+                ...(a.to === undefined ? {} : { to: a.to as string }),
+              }),
+            )
+          );
+        case "text_to_table":
+          return (
+            need("to") ??
+            told(session.textToTable(handle, a.to as string, a.separator as string | undefined))
+          );
+        case "to_text":
+          return told(session.tableToText(handle, a.separator as string | undefined));
+        case "split_table":
+          return need("row") ?? told(session.splitTable(handle, a.row as number));
+        case "insert_cell":
+        case "delete_cell":
+          return (
+            need("row", "column") ??
+            told(
+              session[a.action === "insert_cell" ? "insertCell" : "deleteCell"](
+                handle,
+                a.row as number,
+                a.column as number,
+                a.shift as never,
+              ),
+            )
           );
         case "column_width":
           return (
@@ -908,7 +973,7 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
       {
         name: "insertTable",
         signature:
-          "doc.insertTable(handle, cells, { where?, header?, style? }), insertRows(table, row, cells, where?), setCells(table, [{ row, column, text }]), setTableStyle(table, style | null), setHeaderRows(table, count), shadeCells(table, fill | null, at?), setCellBorders(table, borders, at?), setTableProperties(table, properties, at?), insertColumns(table, column, count?, where?), deleteColumns(table, column, count?), mergeCells(table, [first, last]), splitCell(table, row, column), setColumnWidth(table, column, width), autoFitTable(table, mode): { blocks, untracked? }; deleteRows(table, rows): { text, rows }; tableStyles(): string[]   // edit_table's actions; table: its handle; at: { row?, column? }; first, last: { row, column }",
+          "doc.insertTable(handle, cells, { where?, header?, style? }), insertRows(table, row, cells, where?), setCells(table, [{ row, column, text }]), setTableStyle(table, style | null), setHeaderRows(table, count), shadeCells(table, fill | null, at?), setCellBorders(table, borders, at?), setTableProperties(table, properties, at?), insertColumns(table, column, count?, where?), deleteColumns(table, column, count?), mergeCells(table, [first, last]), splitCell(table, row, column, into?), setFormula(table, row, column, formula, format?), sortTable(table, [{ column, type?, descending? }], { header?, to? }), textToTable(first, last, separator?), tableToText(table, separator?), splitTable(table, row), insertCell(table, row, column, shift?), deleteCell(table, row, column, shift?), setColumnWidth(table, column, width), autoFitTable(table, mode): { blocks, untracked? }; deleteRows(table, rows): { text, rows }; tableStyles(): string[]   // edit_table's actions; table: its handle; at: { row?, column? }; first, last: { row, column }",
         effect: "insert",
         call: (session, [a, b, c]: Args) => ({
           blocks: given(session.insertTable(a, b, c)).blocks,

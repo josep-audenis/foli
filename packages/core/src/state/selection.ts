@@ -6,6 +6,8 @@ export interface SelectionJSON {
   type: "text" | "node" | "all" | "cell";
   anchor: number;
   head: number;
+  /** A `cell` selection of whole rows. */
+  rows?: true;
 }
 
 /** A selection: an anchor (where it started) and a head (where it ends, the caret). */
@@ -158,9 +160,11 @@ export class TextSelection extends Selection {
   map(doc: Node, mapping: Mappable): Selection {
     const $head = doc.resolve(mapping.map(this.head));
     if (!$head.parent.inlineContent) return Selection.near($head);
-    // An anchor that lands outside text collapses the selection onto the head.
+    // An anchor that lands outside text, or that a change took elsewhere (rows someone sorted),
+    // collapses the selection onto the head.
     const $anchor = doc.resolve(mapping.map(this.anchor));
-    return new TextSelection($anchor.parent.inlineContent ? $anchor : $head, $head);
+    const whole = $anchor.parent.inlineContent && !mapping.breaks?.(this.from, this.to);
+    return new TextSelection(whole ? $anchor : $head, $head);
   }
 
   toJSON(): SelectionJSON {

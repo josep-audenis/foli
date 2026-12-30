@@ -73,7 +73,7 @@ import type { StorySide, StoryVariant } from "./sections.js";
 import { Selection, TextSelection } from "./selection.js";
 import { type Command, EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
 import { callListener, StoryEditing } from "./stories.js";
-import { tableKeymap } from "./tables.js";
+import { tableKeymap } from "./tablelayout.js";
 import { textBoxesPlugin } from "./textboxes.js";
 import {
   type ReviewView,
@@ -99,6 +99,7 @@ import {
   commentsPanePlugin,
   formatPainterPlugin,
   formattingMarksPlugin,
+  gridlinesPlugin,
   type ListKind,
   rulerPlugin,
   stylePanesPlugins,
@@ -280,6 +281,13 @@ export interface StoryView {
    * Optional: a view made before Phase 36 has none.
    */
   paintBorders?(pen: BorderJSON | null, ended?: () => void): void;
+  /**
+   * Word's Draw Table (53.6): `"draw"`, a drag draws a table, or a line that parts the cells it
+   * crosses; `"erase"`, a press on a line between two cells makes them one, on another hides it;
+   * null stops. `ended` is called when it stops (Escape, or a later call). Whether it is on.
+   * Optional: a view made before Phase 53 has none.
+   */
+  drawTable?(mode: "draw" | "erase" | null, ended?: () => void): boolean;
   /** Back from the note being edited to its reference, the caret after it. */
   toReference(): boolean;
   close(): void;
@@ -813,6 +821,7 @@ export function createEditor({
     numbersPlugin(),
     formattingMarksPlugin(),
     rulerPlugin(),
+    gridlinesPlugin(),
     alignmentGuidesPlugin(),
     commentsPanePlugin(),
     ...stylePanesPlugins(),
@@ -893,6 +902,7 @@ export function createEditor({
         numbersPlugin(),
         formattingMarksPlugin(),
         rulerPlugin(),
+        gridlinesPlugin(),
         alignmentGuidesPlugin(),
         commentsPanePlugin(),
         ...stylePanesPlugins(),

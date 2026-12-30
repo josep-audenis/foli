@@ -70,7 +70,7 @@ checklist in [testing/ime.md](testing/ime.md)):
 - Fields (11.8) show their stored results until updated (F9, the Fields menu, `updateFields`,
   `view.print()`); the browser's own Print menu does not update them. Updated: `PAGE`, `NUMPAGES`,
   `SECTIONPAGES`, `DATE`, `TIME`, `SEQ`, `REF`, `PAGEREF`, `TOC`, `MERGEFIELD`. Any other field
-  (`IF`, `STYLEREF`, formulas, form fields…), and a switch Foli does not follow (`TOC \c`, `\f`,
+  (`IF`, `STYLEREF`, form fields…), and a switch Foli does not follow (`TOC \c`, `\f`,
   `\l`, `\a`, `\s`, `\d`; `REF \f`, `\d`; the number words of `\* CardText`, `OrdText`,
   `DollarText`; a `\#` picture with backquotes, two points or a comma in its decimals), keeps its
   result and is reported; so does a reference to a missing bookmark or to a bookmark holding the
@@ -82,7 +82,10 @@ checklist in [testing/ime.md](testing/ime.md)):
   contents entries are plain: a heading's own italics are not carried over. Date names are in
   English. Codes shown cannot be edited there (Word's code editing, Shift+F9 for one field and
   Ctrl+F9 are not built); the last paragraph of a table of contents stays as an empty line under
-  its code. A field's own `w:dirty` is kept after an update. A `MERGEFIELD` with a date picture
+  its code. A formula (`=`, 53.5) is followed with Word's functions, cell references and a `\#`
+  picture; one with an error, with a named table (`Sales A1:B2`) or
+  over Foli's limits keeps its result and is reported, where Word writes `!Syntax Error`; see
+  [Tables](#tables). A field's own `w:dirty` is kept after an update. A `MERGEFIELD` with a date picture
   (`\@`) reads its value as a date only in ISO form (`2026-03-05`, a time after it or not); a
   date in a language's own numeric form (`5/3/2026`) shows as written (Phase 21: the document's
   language is not known there). A fraction in a roman, letter or ordinal number format shows its
@@ -276,6 +279,40 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - A row splits across pages between its lines; a row in a vertical merge, or (in the editor and its
   print; `renderDocument` and `exportPdf` break it, as Word does) holding a nested table, moves whole
   to the next page.
+- Typing in a very long table is slow: the view draws all its rows again at each key (500 rows of four
+  cells: about half a second in the development build, [benchmarks.md](benchmarks.md#table-layout-539)).
+- **Table Layout's commands** (Phase 53, [ADR-0029](decisions/ADR-0029-tables-rearranged.md)): Sort,
+  Convert Text to Table and Table to Text, Split Table, Split Cells, Insert and Delete Cells, Draw Table
+  and Eraser are off while tracking changes. (Word records some of these and
+  makes others without a word.) Insert and Delete Cells open for entire rows, and say why cells do not shift. A formula, a table moved, and rows inserted or deleted from the Insert and Delete
+  Cells dialogs are tracked.
+  - Sort is refused, with the reason, over cells merged down the table (as Word), when a field, a
+    comment or a bookmark runs over several of the things sorted, when a content control holds more than one and not all of them, when a section ends among them, and for paragraphs with a table between them. The order is the browser's for the language
+    (`Intl.Collator`): punctuation and hyphens can come out otherwise than in Word. Letters' case does not count, as in Word. A repeated header row
+    always stays at the top (Word sorts it too unless told). A date is read in the language's order of day
+    and month, with or without its names ("mar" before a date in figures is a Tuesday, else March); what is none comes first, as in Word. There are no Options
+    (case sensitive, sort a column only, another separator, sorting language).
+  - Text to table makes the table in Word's Table Grid (Word: no style), its columns as wide as each other; there is no AutoFit
+    choice in the dialog, and nothing in a content control, over a page or column break or a section's end is
+    converted. Both conversions are refused over tracked changes.
+  - Split Cells splits a cell merged down several rows only into a number that divides them, as Word.
+    Insert and Delete Cells are refused where a merged cell is in the way of the shift. The rows they leave
+    of different lengths are drawn and saved so (`w:gridAfter`).
+  - A formula reads numbers and writes its result with the separators of its text's language, where Word uses
+    the computer's: a document in English updated in a Word on a computer with decimal commas can give
+    another total there. Where the comma groups figures, as in English, `=MAX(100,200)` is one number and
+    `=IF(1>0,100,200)` has an argument too few: write a space after the comma (the dialog says so). What
+    an English Word reads there was not checked. A space between figures parts two numbers in every language, as Word does in Spanish. A percentage counts as its hundredth, as in Word. The dialog changes the formula the caret is in or beside (of two that touch, the one before it), or the one selected with nothing else. Results follow an update of the fields (F9,
+    Update Fields), not typing, as in Word. The dialog has no Paste Bookmark box (type the name), and offers six number formats beside what one types.
+  - Draw Table and Eraser work with a mouse or a pen on the body's pages, not in a header, footer, note or text box, and
+    not across pages; the eraser joins two cells at a time, and where two make no rectangle it only takes
+    the border off. A drawn table is inserted in the text where it was drawn, not at the very spot. From the keyboard: Insert Table,
+    Split Cells and Merge Cells. In Web Layout they work on its one sheet.
+  - The "+" and the table's handle are for a mouse, on the body's tables outside other tables, and are not
+    offered to assistive technology: Insert Above, Below, Left and Right, Select Table, and Move table up
+    and down (Table Layout ▸ Select; Alt+Shift+Up and Down with all of the table selected) do the same.
+    A table is not dragged into a header, a cell or another document. While tracking there is no "+" for columns.
+  - Gridlines are off again when the document is opened again (Word remembers).
 - Rows pasted into a table fill its cells from the selected one; columns beyond the table's are
   dropped (not reported).
 - A column's width is set by dragging its border with a mouse (not by touch) or from the keyboard (Table, Column width…: the
@@ -323,8 +360,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   its section (the first column's; in a header, footer or note the last section's), less the
   table's indent (Word reckons the 100 % against the table's own place).
 - Table Properties (36.3): Text wrapping is shown, not set (a floating table, `w:tblpPr`, is kept
-  as read; Foli makes none), and there is no Positioning… or Options… (cell spacing and default
-  margins). A column's width is not set while tracking changes (Word records it; Foli does not).
+  as read; Foli makes none and draws it in the text's flow), and there is no Positioning… (Phase 64). Cell spacing and default
+  margins are in Table Layout ▸ Cell Margins. A column's width is not set while tracking changes (Word records it; Foli does not).
   Preferred widths are lengths or percents, not Word's Auto for a cell. A table's alignment of
   Right uses `right`, not the bidirectional `end`.
 - Word's table style gallery (36.2): a style's colors are computed from the theme when it is
@@ -352,7 +389,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
 - While tracking, text in cells is tracked as everywhere; of the table's structure rows are
   (inserted and deleted as Word records them), and so are header rows, table styles and cell
   shading (as Word's `w:trPrChange`, `w:tblPrChange`, `w:tcPrChange`, 23.2). Column commands,
-  merging and splitting cells and column widths are refused: Word records them as cells
+  merging and splitting cells, column widths and what Phase 53 added (above) are refused: Word records them as cells
   inserted and deleted (`w:cellIns`, `w:cellDel`), a grid change (`w:tblGridChange`) and cell
   formatting together, which Foli does not model. A recorded change Word wrote is read, shown in
   the list of changes and accepted or rejected; rejecting one that restores a cell's span or
@@ -731,6 +768,26 @@ Real-time editing (Phase 22, 1.6; Phase 24; ADR-0012; [the guide](guides/collabo
   tab stop): the last confirmed wins; other envelope entries (other styles, other properties) merge.
 - A section's page width, height and orientation are properties of their own there: one person choosing
   another size while another turns the page leaves a size of both.
+- **Tables sorted, split, converted, shifted or moved while someone else works in them** (Phase 53,
+  [ADR-0029](decisions/ADR-0029-tables-rearranged.md)): what is typed in a cell goes with the cell, and
+  undo takes back one's own change only. Not merged, and left out whole, never in half: a sort (or its undo) and a
+  row, column or cell that someone else put in, took out or merged at the same moment; an undo that would take away a
+  cell someone else has written in; a deletion or a format over several cells that the other's change
+  moved apart; the shading of a cell that the other's merge or split makes wider or narrower. What was made in
+  something left out goes with it, without a message: a cell or a column put in, the words typed in it before they
+  were sent and a comment on them.
+- What a table held is compared with what it holds to find what moved. Where several cells beside each other are
+  equal, which one was deleted cannot be told, and what someone typed in one of them at that moment can come out in its equal neighbour
+  (in 1,512 random deletions of cells and columns in tables full of repeated figures, 38 times). Nor can it be told on which side of a blank cell a new blank one was put, or, when a merge is undone,
+  which of the merged cell's equal paragraphs (blank ones above all) came from which cell.
+  Two people undoing everything they did do not always end where they began (a paragraph split stays, or a table moved
+  is there twice), as before Phase 53.
+- A change that moves content carries it. In a shared document, Sort and both conversions are refused when that comes to more than
+  two million characters of JSON (some hundred pages of much formatted text), and a block moved past more than that is
+  deleted and inserted, so what someone types in it at that moment is lost. The other commands on a whole table
+  (columns, merge, split) are not refused: on a table so large the authority can refuse the step as `too-large`, which
+  stops the client, as before. A client of a release before Phase 53 takes these changes as a replaced
+  table: what its user typed there and had not sent yet is lost, as with every table command until now.
 - Two people pasting at once, before either has the other's edit: two bookmarks of one name both
   stay. Styles of one name become one, as when a paste finds the name in use: the definition
   confirmed first stays, for both texts.

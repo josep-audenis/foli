@@ -22,9 +22,11 @@ import {
   deleteBackward,
   deleteForward,
   deleteSelection,
+  drawTableLine,
   type Editor,
   type EditorState,
   ensureStory,
+  eraseTableLine,
   extendCellSelection,
   type Field,
   type FieldLayout,
@@ -36,12 +38,16 @@ import {
   formatPainterState,
   formattingMarksShown,
   goToCellVertically,
+  gridlinesShown,
+  insertColumn,
   insertControlText,
   insertHardBreak,
   insertLink,
   insertNote,
   insertPicture,
+  insertRow,
   insertShape,
+  insertTable,
   insertText,
   isSafeHref,
   joinHistory,
@@ -49,6 +55,8 @@ import {
   type Node as ModelNode,
   marksAt,
   mirrorMargins,
+  moveBlocks,
+  moveBlocksPlan,
   moveInlineObject,
   moveObject,
   type NavigationRequest,
@@ -87,6 +95,7 @@ import {
   sectionSettings,
   selectedNumbers,
   selectNumbers,
+  selectTablePart,
   setCellBorder,
   setColumnWidth,
   setLink,
@@ -122,6 +131,7 @@ import {
   editsStory,
   fitPaste,
   fitPastedV2,
+  gridOf,
   IMAGE_BUDGET,
   imageDataSize,
   isCommentOnly,
@@ -262,6 +272,12 @@ import {
   tableNode,
   type Unit,
 } from "./word/table.js";
+import {
+  GRIDLINES_ATTR,
+  ruleTables,
+  TABLE_CHROME_STYLES,
+  TableChrome,
+} from "./word/tablechrome.js";
 import { layoutTabs, TAB_ATTR } from "./word/tabs.js";
 
 /** What the flow needs of a table: no paragraph spacing or keep rules of its own. */
@@ -452,7 +468,9 @@ const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 /** How long a hint takes to fade, after its time (18.1). */
 const HINT_FADE = 400;
 
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:rgba(0,0,0,.14)}@media (forced-colors:active){[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{forced-color-adjust:none;background-color:Highlight;color:HighlightText!important}}@media print{[${FIELD_SELECTED_ATTR}],[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+/** Where tables are drawn: a page, or Web Layout's one sheet. */
+const DRAWN_ON = ".foli-page,.foli-story-flow";
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:rgba(0,0,0,.14)}@media (forced-colors:active){[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{forced-color-adjust:none;background-color:Highlight;color:HighlightText!important}}@media print{[${FIELD_SELECTED_ATTR}],[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${TABLE_CHROME_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -1068,6 +1086,45 @@ export class EditorView {
     this.editable = this.layout !== "read";
     this.noteMark = options.noteMark;
     const view = this;
+    this.tableChrome = new TableChrome<ModelNode>({
+      host,
+      ready: () =>
+        this.editable &&
+        !isCommentOnly(this.state) &&
+        !this.composing &&
+        !this.painter &&
+        !this.tableMode &&
+        !this.drag,
+      at: (target) => {
+        const found = this.drawnTable(target);
+        if (!found) return null;
+        const rows = this.drawnRows(found.element).map(([index, tr]) => ({
+          index,
+          bottom: tr.getBoundingClientRect().bottom,
+        }));
+        return { table: found.table, rect: found.rect, edges: found.edges, rows };
+      },
+      columns: () => !trackState(this.state)?.on,
+      movable: () => !editsStory(this.state),
+      visible: () => this.visibleBox(),
+      insert: (table, axis, after) => this.insertBeside(table, axis, after),
+      select: (table) => {
+        const pos = this.topLevel(table);
+        if (pos === null) return;
+        this.takeFocus();
+        const near = Selection.near(this.state.doc.resolve(pos + 1), 1);
+        this.dispatch(this.state.tr.setSelection(near));
+        this.run(selectTablePart("table"));
+        this.writeSelection(true);
+      },
+      place: (table, x, y) => this.tablePlace(table, x, y),
+      move: (table, to) => {
+        const pos = this.topLevel(table);
+        if (pos === null) return;
+        this.takeFocus();
+        this.run(moveBlocks(pos, pos + table.nodeSize, to), "Move");
+      },
+    });
     this.controlChrome = new ControlChrome({
       host,
       editor,
@@ -1121,6 +1178,7 @@ export class EditorView {
     this.review = trackState(this.state)?.view ?? "markup";
     this.fieldCodes = fieldCodesShown(this.state);
     this.showMarks(formattingMarksShown(this.state));
+    this.showGridlines(gridlinesShown(this.state));
     this.resizeObserver =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(this.onResize);
     this.observer = new MutationObserver(this.onMutations);
@@ -1150,6 +1208,7 @@ export class EditorView {
     this.listen("mouseup", this.onPaint);
     this.listen("wheel", this.onWheel);
     this.listen("pointerdown", this.onPointerDown);
+    this.listen("pointerover", (event: PointerEvent) => this.tableChrome.over(event));
     this.listen("mousemove", this.onMouseMove);
     this.listen("mouseleave", () => this.controlChrome.hover(null));
     this.listen("copy", this.onCopy);
@@ -1256,6 +1315,8 @@ export class EditorView {
     this.endHint();
     if (this.painter) this.paintBorders(null);
     this.controlChrome.destroy();
+    this.tableChrome.hide();
+    this.drawTable(null);
     if (this.editor.storyView === this.stories) this.editor.storyView = null;
     this.destroyed = true;
     // The zoom is the view's: a view made on the element later starts at 100%.
@@ -1264,6 +1325,7 @@ export class EditorView {
     this.peerMarks.clear();
     if (this.peersShown) this.showPeers(false);
     this.showMarks(false);
+    this.showGridlines(false);
     if (this.peerFrame) this.host.ownerDocument.defaultView?.cancelAnimationFrame(this.peerFrame);
     this.host.ownerDocument.fonts?.removeEventListener("loadingdone", this.onFontsLoaded);
     this.observer.disconnect();
@@ -1325,7 +1387,11 @@ export class EditorView {
       if (!options.editable && this.composing) this.onCompositionEnd();
       // Read Mode reads: nothing is typed into it (code may still change the document).
       this.editable = options.editable && this.layout !== "read";
-      if (!this.editable) this.closeStory(false);
+      if (!this.editable) {
+        this.closeStory(false);
+        this.tableChrome.hide();
+        this.drawTable(null);
+      }
       // A selected picture's handle only while it can be resized.
       this.endResize();
       this.showSelectedPicture();
@@ -1394,6 +1460,10 @@ export class EditorView {
   // ---------- rendering ----------
 
   private update(state: EditorState): void {
+    // Its place on the screen, and what it would do, are of the document as it was.
+    if (state.doc !== this.state.doc) this.tableChrome.hide();
+    if (this.tableMode && !this.drawsTables(state)) this.drawTable(null);
+    this.showGridlines(gridlinesShown(state));
     const marks = formattingMarksShown(state);
     const marksChanged = marks !== this.marksShown;
     this.showMarks(marks);
@@ -2393,6 +2463,7 @@ export class EditorView {
     rowHeights: (pos) => view.rowHeights(pos),
     fitColumns: (pos) => view.fitColumns(pos),
     paintBorders: (pen, ended) => view.paintBorders(pen, ended),
+    drawTable: (mode, ended) => view.drawTable(mode, ended),
     toReference: () => view.toReference(),
     close: () => view.closeStory(),
     get fieldLayout() {
@@ -3584,6 +3655,8 @@ export class EditorView {
     focus = true,
   ): void {
     const { region } = place;
+    this.tableChrome.hide();
+    this.drawTable(null);
     injectStyles(this.host);
     this.observer.disconnect();
     this.host.setAttribute("contenteditable", "false");
@@ -6696,6 +6769,7 @@ export class EditorView {
 
   /** Starts (`pen`) or stops (null) painting table cell edges. */
   private paintBorders(pen: BorderJSON | null, ended?: () => void): void {
+    if (pen) this.drawTable(null);
     const was = this.painter;
     this.painter = pen ? { pen, ended } : null;
     this.host.style.cursor = pen ? "crosshair" : "";
@@ -6710,8 +6784,17 @@ export class EditorView {
    */
   private paintMouseDown(event: MouseEvent): boolean {
     if (!this.painter || !this.editable) return false;
+    const edge = this.edgeAt(event);
+    if (!edge) return false;
+    event.preventDefault();
+    this.run(setCellBorder(edge.cell, edge.side, this.painter.pen), "Borders");
+    return true;
+  }
+
+  /** The table cell's edge under the pointer (within 8 px), with the cell's position. */
+  private edgeAt(event: MouseEvent) {
     const td = (event.target as Element | null)?.closest?.(`td[${FRAME_ATTR}]`);
-    if (!td || td.closest(`[${REPEATED_ATTR}]`) || !this.host.contains(td)) return false;
+    if (!td || td.closest(`[${REPEATED_ATTR}]`) || !this.host.contains(td)) return null;
     const box = td.getBoundingClientRect();
     const distances = {
       top: Math.abs(event.clientY - box.top),
@@ -6723,12 +6806,18 @@ export class EditorView {
       distances[a] <= distances[b] ? a : b,
     );
     // Near an edge only (Word paints where its pen touches a line).
-    if (distances[side] > 8) return false;
-    // The cell pressed: its first block's position (not its middle, which a nested table, a
-    // floating object or the window's edge may cover).
+    if (distances[side] > 8) return null;
+    const cell = this.cellAt(td);
+    return cell === null ? null : { cell, side };
+  }
+
+  /** The position of the cell `td` draws. */
+  private cellAt(td: Element): number | null {
+    // Its first block's position (not its middle, which a nested table, a floating object or the
+    // window's edge may cover).
     const block = td.firstElementChild;
     const at = block ? this.posFromDOM(block, 0) : null;
-    if (at === null) return false;
+    if (at === null) return null;
     const $pos = this.state.doc.resolve(at);
     // The pressed cell's depth: as many cells out as the td has cells around it on the page.
     let outer = 0;
@@ -6740,10 +6829,264 @@ export class EditorView {
     const cells: number[] = [];
     for (let d = 1; d <= $pos.depth; d++) if ($pos.node(d).type.name === "tableCell") cells.push(d);
     const depth = cells[outer] ?? cellDepth($pos);
-    if (depth < 0) return false;
-    event.preventDefault();
-    this.run(setCellBorder($pos.before(depth), side, this.painter.pen), "Borders");
+    return depth < 0 ? null : $pos.before(depth);
+  }
+
+  // ---------- Around tables (Phase 53) ----------
+
+  private readonly tableChrome: TableChrome<ModelNode>;
+  /** Marks the tables drawn from now on, while gridlines show. */
+  private gridlines: MutationObserver | null = null;
+
+  /** Word's View Gridlines: on the pages, and in the header, footer or note open on them. */
+  private showGridlines(on: boolean): void {
+    if (on === !!this.gridlines) return;
+    this.host.toggleAttribute(GRIDLINES_ATTR, on);
+    this.gridlines?.disconnect();
+    this.gridlines = null;
+    if (!on) return;
+    injectStyles(this.host);
+    ruleTables(this.host);
+    // Only what is drawn anew, wherever it is: a key costs nothing for the tables that stay.
+    this.gridlines = new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes)
+          if (node.nodeType === Node.ELEMENT_NODE) ruleTables(node as Element);
+    });
+    this.gridlines.observe(this.host, { childList: true, subtree: true });
+  }
+
+  /** The position of a top-level block of the document as it is now. */
+  private topLevel(node: ModelNode): number | null {
+    let pos: number | null = null;
+    this.state.doc.forEach((child, offset) => {
+      if (child === node) pos = offset;
+    });
+    return pos;
+  }
+
+  private takeFocus(): void {
+    if (!this.hasFocus()) this.host.focus({ preventScroll: true });
+  }
+
+  /** The "+" pressed: a row or a column after row or column `after` of `table`. */
+  private insertBeside(table: ModelNode, axis: "row" | "column", after: number): void {
+    const pos = this.topLevel(table);
+    if (pos === null) return;
+    const cell = gridOf(table, pos).find((c) =>
+      axis === "row" ? c.row + c.rowSpan - 1 === after : c.column + c.span - 1 === after,
+    );
+    if (!cell) return;
+    this.takeFocus();
+    if (axis === "row") this.run(insertRow(1, cell.pos), "Insert row below");
+    else this.run(insertColumn(1, cell.pos), "Insert column right");
+    this.writeSelection(true);
+  }
+
+  /** The last place asked about, and whether the table can go there: a move over it asks once. */
+  private tried: { doc: ModelNode; table: ModelNode; pos: number; can: boolean } | null = null;
+
+  /** Between which of the body's blocks `table` would go, let go at a point of the window. */
+  private tablePlace(table: ModelNode, x: number, y: number) {
+    const page = (this.pages.length ? this.pages : [this.host]).find((p) => {
+      const box = p.getBoundingClientRect();
+      return y >= box.top && y <= box.bottom && x >= box.left - 40 && x <= box.right + 40;
+    });
+    if (!page) return null;
+    const box = page.getBoundingClientRect();
+    const style = getComputedStyle(page);
+    const scale = this.scale();
+    // The handle is beside the text: what is level with the pointer in it.
+    const text = box.left + Number.parseFloat(style.paddingLeft) * scale + 4;
+    const within = Math.min(Math.max(x, text), box.right - 4);
+    const root = this.host.getRootNode() as Document | ShadowRoot;
+    for (const dy of [0, -8, 8, -20, 20]) {
+      const target = root.elementFromPoint?.(within, y + dy) ?? null;
+      if (!target || !this.host.contains(target)) continue;
+      let wrapper = target.closest(`[${FRAME_ATTR}="table"]`);
+      for (let up = wrapper; up; up = up.parentElement?.closest(`[${FRAME_ATTR}="table"]`) ?? null)
+        wrapper = up;
+      const element = wrapper ?? (this.blockElement(target) as Element | null);
+      if (!element) continue;
+      const found = this.posFromDOM(element, 0);
+      if (found === null) continue;
+      const { doc } = this.state;
+      const $found = doc.resolve(found);
+      const at = $found.depth ? $found.before(1) : found;
+      const node = doc.nodeAt(at);
+      if (!node || node === table) return null;
+      const rect = element.getBoundingClientRect();
+      const after = y + dy > rect.top + rect.height / 2;
+      const pos = after ? at + node.nodeSize : at;
+      if (this.tried?.doc !== doc || this.tried.table !== table || this.tried.pos !== pos) {
+        const from = this.topLevel(table) as number;
+        const plan = moveBlocksPlan(this.state, from, from + table.nodeSize, pos);
+        this.tried = { doc, table, pos, can: "recorded" in plan };
+      }
+      if (!this.tried.can) return null;
+      return { pos, line: boxOf(rect.left, after ? rect.bottom : rect.top, rect.width, 0) };
+    }
+    return null;
+  }
+
+  /** Draw Table or its eraser, while on (53.6). */
+  private tableMode: { mode: "draw" | "erase"; ended?: () => void; stop: () => void } | null = null;
+
+  /** Whether lines of tables can be drawn: not where nothing can be written, nor while tracking. */
+  private drawsTables(state: EditorState): boolean {
+    return this.editable && !isCommentOnly(state) && trackState(state)?.on !== true;
+  }
+
+  /** Word's Draw Table and Eraser on (until Escape, or null). Whether one is on. */
+  private drawTable(mode: "draw" | "erase" | null, ended?: () => void): boolean {
+    const was = this.tableMode;
+    this.tableMode = null;
+    was?.stop();
+    if (was?.ended && (!mode || was.ended !== ended)) was.ended();
+    if (!mode || this.mount || this.destroyed || !this.drawsTables(this.state)) return false;
+    if (this.painter) this.paintBorders(null);
+    this.tableChrome.hide();
+    const doc = this.host.ownerDocument;
+    const control = new AbortController();
+    const options = { capture: true, signal: control.signal };
+    let guide: HTMLElement | null = null;
+    let press: { x: number; y: number; id: number; td: HTMLElement | null } | null = null;
+    const away = () => {
+      guide?.remove();
+      guide = null;
+      press = null;
+    };
+    const down = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      const page = target?.closest?.(DRAWN_ON);
+      // Elsewhere: the app's own buttons.
+      if (!event.isPrimary || event.button !== 0 || !page || !this.host.contains(page)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.takeFocus();
+      if (mode === "erase") {
+        const edge = this.edgeAt(event);
+        if (edge) this.run(eraseTableLine(edge.cell, edge.side), "Eraser");
+        return;
+      }
+      const td = target?.closest<HTMLElement>(`td[${FRAME_ATTR}]`) ?? null;
+      press = { x: event.clientX, y: event.clientY, id: event.pointerId, td };
+      guide = doc.createElement("div");
+      guide.setAttribute("aria-hidden", "true");
+      guide.setAttribute("data-foli-drawn-outline", "");
+      Object.assign(guide.style, {
+        position: "fixed",
+        boxSizing: "border-box",
+        border: "1px dashed Highlight",
+        pointerEvents: "none",
+        zIndex: "2147483647",
+      });
+      doc.body.append(guide);
+      show(event);
+    };
+    const boxTo = (event: PointerEvent) => {
+      const start = press as NonNullable<typeof press>;
+      let [dx, dy] = [event.clientX - start.x, event.clientY - start.y];
+      // In a table, a line: down or across, whichever is longer.
+      if (start.td) {
+        if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+        else dx = 0;
+      }
+      return boxOf(
+        Math.min(start.x, start.x + dx),
+        Math.min(start.y, start.y + dy),
+        Math.abs(dx),
+        Math.abs(dy),
+      );
+    };
+    const show = (event: PointerEvent) => {
+      const box = boxTo(event);
+      Object.assign((guide as HTMLElement).style, {
+        left: `${box.left}px`,
+        top: `${box.top}px`,
+        width: `${Math.max(box.width, 1)}px`,
+        height: `${Math.max(box.height, 1)}px`,
+      });
+    };
+    const move = (event: PointerEvent) => {
+      if (press && event.pointerId === press.id) show(event);
+    };
+    const up = (event: PointerEvent) => {
+      if (!press || event.pointerId !== press.id) return;
+      const box = boxTo(event);
+      const { td } = press;
+      away();
+      if (event.type === "pointercancel") return;
+      if (td) this.drawLine(td, box);
+      else if (box.width > 16 && box.height > 8) this.drawNewTable(box);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.drawTable(null);
+    };
+    // A mouse event that follows the press would place the caret, or drag a border.
+    const mouse = (event: MouseEvent) => {
+      if (event.button !== 0 || !(event.target as Element | null)?.closest?.(DRAWN_ON)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    doc.addEventListener("pointerdown", down, options);
+    doc.addEventListener("pointermove", move, options);
+    doc.addEventListener("pointerup", up, options);
+    doc.addEventListener("pointercancel", up, options);
+    doc.addEventListener("keydown", key, options);
+    this.host.addEventListener("mousedown", mouse, options);
+    this.host.setAttribute("data-foli-table-mode", mode);
+    injectStyles(this.host);
+    const stop = () => {
+      control.abort();
+      away();
+      this.host.removeAttribute("data-foli-table-mode");
+    };
+    this.tableMode = { mode, stop, ...(ended ? { ended } : {}) };
     return true;
+  }
+
+  /** A line drawn from cell `td`: it parts the cells of its table it goes at least half through. */
+  private drawLine(td: HTMLElement, line: Box): void {
+    const table = td.closest("table");
+    const down = line.height > line.width;
+    if (!table || Math.max(line.width, line.height) < 6) return;
+    const cells: HTMLElement[] = [];
+    for (const tr of table.tBodies[0]?.rows ?? []) {
+      if (tr.hasAttribute(REPEATED_ATTR)) continue;
+      for (const cell of tr.cells) {
+        const box = cell.getBoundingClientRect();
+        const crossed = down
+          ? line.left > box.left && line.left < box.right
+          : line.top > box.top && line.top < box.bottom;
+        const along = down
+          ? (Math.min(line.bottom, box.bottom) - Math.max(line.top, box.top)) / box.height
+          : (Math.min(line.right, box.right) - Math.max(line.left, box.left)) / box.width;
+        if (crossed && along >= 0.5) cells.push(cell);
+      }
+    }
+    const first = cells[0]?.getBoundingClientRect();
+    const at = cells.flatMap((cell) => this.cellAt(cell) ?? []);
+    if (!first || !at.length) return;
+    const share = (line.left - first.left) / first.width;
+    this.run(drawTableLine(at, down ? "column" : "row", down ? share : undefined), "Draw Table");
+  }
+
+  /** A box drawn on the page: a table of one cell as large, at the paragraph there. */
+  private drawNewTable(box: Box): void {
+    const { doc } = this.state;
+    const pos = this.posAtPoint(box.left, box.top) ?? this.state.selection.to;
+    const near = Selection.near(doc.resolve(Math.min(pos, doc.content.size)));
+    // Above the paragraph it was drawn at.
+    const at = near.$from.parent.isTextblock ? near.$from.start() : near.from;
+    const twips = (px: number) => px / this.scale() / PX_PER_TWIP;
+    const size = { width: twips(box.width), height: twips(box.height) };
+    this.dispatch(this.state.tr.setSelection(TextSelection.create(doc, at)));
+    this.run(insertTable(1, 1, size), "Draw Table");
+    this.writeSelection(true);
   }
 
   /**

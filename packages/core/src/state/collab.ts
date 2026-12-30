@@ -8,6 +8,7 @@
  */
 import { deepEqual } from "../model/attrs.js";
 import type { Node } from "../model/index.js";
+import { recognized } from "../transform/rearrange.js";
 import type { Mappable } from "../transform/stepmap.js";
 import { AddMarkStep, RemoveMarkStep, Step, type StepJSON } from "../transform/steps.js";
 import type { CommentJSON } from "../v3/document.js";
@@ -24,9 +25,11 @@ import {
   deletedStyles,
   EnvelopeStep,
   missingDefinitions,
+  recognizedStoryEdit,
   removedDefinitions,
   removedPlaces,
   StoryEditStep,
+  StoryStep,
   stepDefinitions,
   storyStepsApply,
   type WordEnvelope,
@@ -281,7 +284,106 @@ export function receiveTransaction(
   return received(state, steps, clientIDs, from, new Map());
 }
 
-/** `receiveTransaction`, this editor's unconfirmed changes of the definitions in `keep` left out. */
+/** Whether `doc` has the reference of comment `id`. */
+function refersTo(doc: Node, id: number): boolean {
+  let found = false;
+  doc.descendants((node) => {
+    found ||= node.type.name === "commentReference" && node.attrs.id === id;
+    return !found;
+  });
+  return found;
+}
+
+/**
+ * A number for each of `docs`: equal ones have the same. Only what differs is read: they share the
+ * nodes that no step between them touched.
+ */
+function numbered(docs: readonly Node[]): number[] {
+  let parts = docs.map((doc) => doc.content.content);
+  for (;;) {
+    const [first = []] = parts;
+    let start = 0;
+    let end = 0;
+    const shortest = Math.min(...parts.map((part) => part.length));
+    while (start < shortest && parts.every((part) => part[start] === first[start])) start++;
+    while (
+      end < shortest - start &&
+      parts.every((part) => part.at(-1 - end) === first.at(-1 - end))
+    )
+      end++;
+    parts = parts.map((part) => part.slice(start, part.length - end));
+    // One block, or one cell, that differs in what it holds: on inside it.
+    const one = parts[0]?.[0];
+    const inside = parts.every(
+      (part) => part.length === 1 && !part[0]?.isText && one?.sameMarkup(part[0] as Node),
+    );
+    if (!inside) break;
+    parts = parts.map((part) => (part[0] as Node).content.content);
+  }
+  const numbers = new Map<string, number>();
+  const numberOf = (key: string) => {
+    const found = numbers.get(key) ?? numbers.size;
+    numbers.set(key, found);
+    return found;
+  };
+  // What a step left alone is the same node in the document after it: written out once.
+  const known = new WeakMap<Node, number>();
+  const ofNode = (node: Node): number => {
+    let found = known.get(node);
+    if (found === undefined) {
+      const { type, attrs, marks, text, content } = node;
+      const own = [type.name, attrs, marks.map((mark) => mark.toJSON()), text];
+      found = numberOf(JSON.stringify([own, content.content.map(ofNode)]));
+      known.set(node, found);
+    }
+    return found;
+  };
+  return parts.map((part) => numberOf(part.map(ofNode).join()));
+}
+
+/** Whether `step` changes the document: a comment's, a style's or a story's own change does not. */
+const ofDocument = (step: Step) =>
+  !(
+    step instanceof EnvelopeStep ||
+    step instanceof CommentStep ||
+    step instanceof StoryStep ||
+    step instanceof StoryEditStep
+  );
+
+/**
+ * The document before each of `unconfirmed`, and last `doc`, which they made; and those of them that
+ * come to nothing together (a change and its undo): the document is the same without them.
+ */
+function undone(
+  doc: Node,
+  unconfirmed: readonly Unconfirmed[],
+): { docs: Node[]; gone: Set<number> } {
+  const docs = [doc];
+  const sizes = new Set([doc.content.size]);
+  let changes = 0;
+  for (const { inverted } of [...unconfirmed].reverse()) {
+    let before = docs[0] as Node;
+    for (const inverse of inverted) before = inverse.apply(before).doc ?? before;
+    if (before !== docs[0]) {
+      changes++;
+      sizes.add(before.content.size);
+    }
+    docs.unshift(before);
+  }
+  const gone = new Set<number>();
+  // One change is not undone; typing makes each document longer than the last: none is there again.
+  if (changes < 2 || sizes.size > changes) return { docs, gone };
+  const numbers = numbered(docs);
+  for (let i = 0; i < unconfirmed.length; i++) {
+    const again = numbers.lastIndexOf(numbers[i] as number);
+    for (; i < again; i++) if (ofDocument((unconfirmed[i] as Unconfirmed).step)) gone.add(i);
+  }
+  return { docs, gone };
+}
+
+/**
+ * `receiveTransaction`, this editor's unconfirmed changes of the definitions in `keep` left out.
+ */
 function received(
   state: EditorState,
   steps: readonly Step[],
@@ -307,12 +409,22 @@ function received(
   const count = unconfirmed.length;
   // Ours taken back, last first; where each one's inverse ends in the mapping.
   const ends: number[] = [];
+  // What this editor undid before it was sent: neither taken back nor made again, or the change could
+  // be left out for what theirs did and its undo still put something there.
+  const { docs, gone } = undone(tr.doc, unconfirmed);
   for (let i = count - 1; i >= 0; i--) {
-    for (const inverse of (unconfirmed[i] as Unconfirmed).inverted) tr.step(inverse);
+    if (!gone.has(i))
+      for (const inverse of (unconfirmed[i] as Unconfirmed).inverted) tr.step(inverse);
     ends[i] = tr.steps.length;
   }
-  for (const step of theirs) tr.step(step);
   const context = wordContext(state);
+  // What theirs only moved is found, so that this editor's own places and changes follow it.
+  for (const step of theirs)
+    tr.step(
+      step instanceof StoryEditStep
+        ? recognizedStoryEdit(step, context?.stories, tr.steps)
+        : recognized(step, tr.doc),
+    );
   // Styles that someone, or this editor, deleted while text uses them: they stay deleted.
   const taken = count
     ? new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)])
@@ -320,6 +432,7 @@ function received(
   const deleted = [...deletedStyles(state, state.tr, taken), ...deletedStyles(state, tr, taken)];
   const rebased: Step[] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
+    if (gone.has(i)) return;
     const end = ends[i] as number;
     let mapped: Step | null = changesDefinition(step, keep)
       ? null
@@ -340,7 +453,11 @@ function received(
       if (mapped instanceof CommentStep && mapped.comment) {
         const id = mapped.id;
         const now = applyCommentSteps(context.envelope.comments, tr.steps).find((c) => c.id === id);
-        mapped = new CommentStep(id, mapped.comment, now ?? null, mapped.index);
+        // A new comment whose text went with a step left out goes with it: nowhere to show it.
+        mapped =
+          !now && refersTo(docs[i] as Node, id) && !refersTo(tr.doc, id)
+            ? null
+            : new CommentStep(id, mapped.comment, now ?? null, mapped.index);
       }
       // A story edit whose steps no longer apply to the story: left out (an edit lost, as
       // typing into text someone deleted is), never a receive the word plugin would refuse.

@@ -253,6 +253,20 @@ const NAMES = {
   tableDelete: 1,
   altText: 1,
   rotate: 1,
+  splitCells: 1,
+  textToTable: 1,
+  tableToText: 1,
+  selectTable: 1,
+  gridlines: 1,
+  drawTable: 1,
+  eraser: 1,
+  splitTable: 1,
+  tableRowHeight: 1,
+  tableColumnWidth: 1,
+  insertCells: 1,
+  deleteCells: 1,
+  sort: 1,
+  formula: 1,
 } satisfies Record<ToolbarItemName, 1>;
 
 /** Deletes the selection: a dry run says no at a caret. */

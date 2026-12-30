@@ -438,3 +438,127 @@ describe("a table wider than its page (47.3, #447)", () => {
     );
   });
 });
+
+describe("edit_table's rest of Table Layout (53.9)", () => {
+  const PRICES = [
+    ["Item", "Price"],
+    ["Tea", "12"],
+    ["Milk", "9"],
+    ["", ""],
+  ];
+  const priced = (untracked: boolean) => {
+    const session = openSession(
+      createDocument({ type: "doc", content: [p("Prices"), p("a\tb"), p("c\td"), p("End")] }),
+      { author: "Agent", untracked },
+    );
+    const first = ok(session.read()).blocks[0]?.handle as string;
+    const table = ok(session.insertTable(first, PRICES)).blocks[0]?.handle as string;
+    session.editor.commands.acceptAllChanges();
+    return { session, table };
+  };
+  const grid = (session: Session, n = 0) =>
+    (session.document().content.content?.filter((b) => b.type === "table")[n]?.content ?? []).map(
+      (row) =>
+        (row.content ?? []).map((cell) => /"text":"([^"]*)"/.exec(JSON.stringify(cell))?.[1]),
+    );
+
+  it("puts a formula in a cell, tracked, in place of its text", async () => {
+    const { session, table } = priced(false);
+    const done = ok(session.setFormula(table, 4, 2, "=SUM(ABOVE)", "0.00"));
+    expect(done.text).toContain("21.00");
+    expect(done.untracked).toBeUndefined();
+    expect(await xml(session)).toMatch(/<w:ins [^>]*>.*=SUM\(ABOVE\) \\# (&quot;|")0\.00/s);
+    // Another in its place: the first one's result is not in the sum, nor left behind.
+    expect(ok(session.setFormula(table, 4, 2, "=SUM(ABOVE)*2")).text).toContain("42");
+    const before = session.document();
+    expect(session.setFormula(table, 4, 2, "=1/0")).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/divides by zero.*Nothing was changed/),
+    });
+    expect(session.setFormula(table, 4, 2, "=B4")).toMatchObject({ ok: false });
+    expect(session.document()).toEqual(before);
+    session.editor.commands.rejectAllChanges();
+    expect(grid(session)[3]).toEqual([undefined, undefined]);
+  });
+
+  it("sorts, splits, converts and shifts cells, said as untracked; not without the option", () => {
+    const { session, table } = priced(true);
+    const sorted = ok(session.sortTable(table, [{ column: 2, descending: true }]));
+    expect(sorted.untracked).toEqual([`the rows of table ${table} sorted`]);
+    expect(grid(session).map((r) => r[1])).toEqual(["Price", "12", "9", undefined]);
+    ok(session.sortTable(table, [{ column: 1, type: "text" }], { header: true }));
+    expect(grid(session).map((r) => r[0])).toEqual(["Item", undefined, "Milk", "Tea"]);
+    expect(session.sortTable(table, [{ column: 5 }])).toMatchObject({
+      message: expect.stringContaining("no column 5"),
+    });
+
+    ok(session.insertCell(table, 3, 1));
+    expect(grid(session)[2]).toEqual([undefined, "Milk", "9"]);
+    ok(session.deleteCell(table, 3, 1));
+    expect(grid(session)[2]).toEqual(["Milk", "9"]);
+    ok(session.splitCell(table, 4, 1, { rows: 1, columns: 2 }));
+    expect(grid(session)[3]).toEqual(["Tea", undefined, "12"]);
+    expect(session.splitCell(table, 4, 1)).toMatchObject({
+      message: expect.stringContaining("say into how many"),
+    });
+
+    const split = ok(session.splitTable(table, 3));
+    expect(split.blocks.filter((b) => b.kind === "table")).toHaveLength(2);
+    expect(split.text.match(/Untracked/g)).toHaveLength(1);
+    expect(grid(session, 1)[0]?.[0]).toBe("Milk");
+
+    const text = ok(session.tableToText(table, ";"));
+    expect(text.blocks.map((b) => b.text)).toEqual(["Item;Price", ";"]);
+    const [a, b] = text.blocks.map((x) => x.handle) as [string, string];
+    const again = ok(session.textToTable(a, b));
+    expect(again.text).toMatch(/table, 2 rows, 2 columns/);
+    // Each is one undo step.
+    session.editor.commands.undo();
+    expect(session.document().content.content?.[1]?.type).toBe("paragraph");
+
+    const { session: tracked, table: same } = priced(false);
+    const before = tracked.document();
+    for (const refused of [
+      tracked.sortTable(same, [{ column: 1 }]),
+      tracked.tableToText(same),
+      tracked.splitTable(same, 2),
+      tracked.insertCell(same, 1, 1),
+      tracked.splitCell(same, 1, 1, { rows: 1, columns: 2 }),
+    ])
+      expect(refused).toMatchObject({ ok: false, message: expect.stringContaining("--untracked") });
+    expect(tracked.document()).toEqual(before);
+  });
+
+  it("sorts paragraphs, and says why it cannot", () => {
+    const { session, table } = priced(true);
+    const at = (text: string) =>
+      ok(session.read()).blocks.find((b) => b.text === text)?.handle as string;
+    const done = ok(
+      session.sortTable(at("a\tb"), [{ column: 2, descending: true }], {
+        to: at("c\td"),
+        header: false,
+      }),
+    );
+    expect(done.blocks.map((b) => b.text)).toEqual(["c\td", "a\tb"]);
+    ok(
+      session.mergeCells(table, [
+        { row: 1, column: 1 },
+        { row: 2, column: 1 },
+      ]),
+    );
+    expect(session.sortTable(table, [{ column: 1 }])).toMatchObject({
+      message: expect.stringMatching(/merged down its rows.*Nothing was changed/),
+    });
+    const edit = toolsFor({ reviewing: false, untracked: true }).find(
+      (t) => t.name === "edit_table",
+    );
+    const run = (input: object) => edit?.run(session, input as never);
+    expect(run({ handle: table, action: "sort" })).toMatchObject({ isError: true });
+    expect(run({ handle: table, action: "to_text", separator: "--" })).toMatchObject({
+      isError: true,
+    });
+    expect(
+      run({ handle: table, action: "formula", row: 4, column: 2, formula: "=SUM(ABOVE)" }),
+    ).toMatchObject({ text: expect.stringContaining("21") });
+  });
+});

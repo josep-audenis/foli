@@ -8,6 +8,8 @@ export { SYMBOL_BULLETS } from "./export/walk.js";
 export { isCommentOnly, resolvedCommentIds } from "./state/comments.js";
 // Word's equations (35.5): their characters, as find and the agent read them.
 export { equationText } from "./state/find.js";
+// A language's separators and currency (53.5), as formulas are read and written.
+export { type NumberStyle, numberStyle } from "./state/formula.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
 export {
   CommentStep,
@@ -46,11 +48,14 @@ export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
 // the text at a place, which pasted tables and pictures fit in (48.1).
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
+// The cells Sort goes by, for its dialog to follow (53.2).
+export { sortedCells } from "./state/sort.js";
 // A style's formatting set with the text's own commands (50.4, 50.8): the dialog and the agent.
 export { DRAFT_STYLE, draftLook, styleDraft } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
-// A cell around a position (36.5: the Border Painter finds the cell it paints).
-export { cellDepth } from "./state/tables.js";
+// A cell around a position (36.5: the Border Painter finds the cell it paints); a table's cells on
+// its grid (53.7: the cell a "+" is beside).
+export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
 export { galleryStyle, tinted } from "./state/tablestyles.js";
 export { untracked, withTrackState } from "./state/track.js";
