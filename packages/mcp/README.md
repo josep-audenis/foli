@@ -77,6 +77,7 @@ with a handle (`[b7]`), and edits by handle:
 | `move_block`                      | Moves a block, or a heading with its content, as a tracked move   |
 | `set_style`, `list_styles`        | Puts a paragraph in a style                                       |
 | `edit_style`                      | Makes, changes, renames and deletes styles (untracked)            |
+| `set_look`                        | Theme, colors, fonts, style set, paragraph spacing (untracked)    |
 | `comment`                         | Adds, lists, replies to, edits, resolves and deletes comments     |
 | `list_controls`, `fill_control`   | A template's content controls: fill; items, properties untracked  |
 | `update_fields`                   | Fills merge fields from data; updates dates and references        |

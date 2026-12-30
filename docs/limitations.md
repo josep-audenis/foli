@@ -348,7 +348,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   twips off the grid at 200% zoom (WebKit's automatic table layout): the model's widths are
   right and Word draws them as saved; a ruler handle sits on the border as drawn.
 - Cell borders (36.5): diagonal borders are drawn from the cell's own, not a table style's. The pen's
-  colors are Word's standard ones and Automatic (no theme colors or More Colors…), and its line
+  colors are Word's standard ones and Automatic (no theme colors or More Colors…: a border drawn
+  with it does not follow the theme), and its line
   styles nine of Word's; the pen is the page's (every editor's toolbar shares it, as Word's is
   the application's). The Border Painter paints with a mouse press near a cell's edge (not by
   touch, not by dragging along edges), in the body's tables, not in a header's, footer's, note's
@@ -370,9 +371,8 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   margins are in Table Layout ▸ Cell Margins. A column's width is not set while tracking changes (Word records it; Foli does not).
   Preferred widths are lengths or percents, not Word's Auto for a cell. A table's alignment of
   Right uses `right`, not the bidirectional `end`.
-- Word's table style gallery (36.2): a style's colors are computed from the theme when it is
-  added, within one level per channel of Word's own (its rounding is not public); changing the
-  theme afterwards (not a Foli command) leaves them. A built-in style Foli adds (Table Grid,
+- Word's table style gallery (36.2): a style's colors are computed from the theme, within one level per
+  channel of Word's own (its rounding is not public), and follow it (55). A built-in style Foli adds (Table Grid,
   Normal Table since 42.17, a gallery style) has no `w:uiPriority` or revision id, so Word's
   Styles pane orders it differently from Word's own copy; conditional formats Word writes with an empty `w:tblPr` are written without
   it; a new style's conditional formats are written from the model (what a condition copied from
@@ -491,14 +491,14 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   does, and counts them whole when only the selection is counted, as it does notes. A rotated box
   and text in another geometry are shapes (Phase 34). A linked box (text flowing from one box to
   the next), a box in a group or filled with a picture stay opaque, and so does a box in a
-  note, a comment or another box (Word allows none of these three). Theme colors of a box's fill
-  and line are read as plain colors (the file's theme link stays while unchanged). A changed box
+  note, a comment or another box (Word allows none of these three). A box's fill and line keep their link to the
+  theme (55); a VML-only box's are plain colors. A changed box
   loses its VML copy for Word 2007, and a VML-only box that changed is written as DrawingML.
   The agent reads a body's box's text after the body (43.7); a header's box's text it does not
   read.
 - Shapes (Phase 34, ADR-0017) are read from Word's DrawingML (`wps:wsp`) with their geometry,
-  turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as plain colors and
-  widths. A shape's outer shadow (42.12: `a:outerShdw` in its own `a:effectLst`, or without one
+  turn, flips, fill, gradient, line, dashes and arrow ends, a theme's style as widths and colors that
+  follow the theme (55). A shape's outer shadow (42.12: `a:outerShdw` in its own `a:effectLst`, or without one
   its style's, `a:effectRef` into the theme's effect styles; its color an RGB, black, white,
   system or plain theme color at any opacity) is drawn, sized and offset as Word's, not turned
   with the shape whatever its `rotWithShape` says; a skewed (perspective) shadow, a shadow color
@@ -509,8 +509,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   extension; Foli does not). A document saved before 42.12 has its shapes' own shadows read
   from what it kept, not its styles' (core has no theme effect styles): those stay in the file
   and are not drawn until the `.docx` is imported again. A custom dash is drawn solid (and kept in the file while the line's dash is not changed).
-  Colors are read without their transparency, saturation or hue changes (`alpha`, `satMod`,
-  `hueMod`): a semi-transparent fill is drawn opaque, the Office theme's gradients slightly off.
+  Colors are read without their transparency (`alpha`): a semi-transparent fill is drawn opaque.
   A line that came from the theme's style, once changed, is written without the theme's corner
   join and cap (Word's defaults then). A group, a drawing canvas, a shape filled with a picture or a
   pattern, a linked text box, vertical text in a shape, a VML-only shape (Word 2007), and a shape
@@ -534,7 +533,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   Outline, Colored Fill) for the theme's dark color and six accents, plain fill and outline colors,
   Word's line weights and dashes, arrows for lines, and (42.12) Shape Fill ▸ Gradient's No
   Gradient and its light and dark variations of the shape's color (the eight linear directions
-  and From Center, Word's stops written as RGB, not as tints of a theme color, a linear one
+  and From Center, a linear one
   scaled with the shape as Word's) and Shape Effects ▸
   Shadow's No Shadow and nine Outer presets. A gradient's other presets, More Gradients, pictures,
   textures, patterns, the Inner and Perspective shadows, Shadow Options, the other effects (glow,
@@ -542,7 +541,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   offered (a file's gradient is kept until another fill is chosen). The gradient's light and dark
   variations are taken from the shape's fill, which for a gradient read from a file is its first
   stop. A text box takes no gradient or shadow from the ribbon. A style's text color is written into
-  the shape's style (`a:fontRef`) as a plain color, the theme link lost; a shape without text
+  the shape's style (`a:fontRef`); a shape without text
   reads none, so a style chosen for it writes its color at each save.
   Insert ▸ Shapes (34.3) offers the shapes Foli draws (Word's
   gallery has more), named in English whatever the toolbar's language, and puts a shape in the
@@ -1124,8 +1123,9 @@ Details in the [package README](../packages/docx/README.md).
 - Keep the imported `package` with the document: a document that refers to parts of its
   original package (headers, footers, pictures, content kept verbatim with relationship ids)
   cannot be exported without it (`DocxError`).
-- The theme is read-only: export keeps the original part; a new package has none, so Word's
-  default theme applies.
+- The theme (55): only its colors and its fonts can be changed; its effects and the fonts it names for
+  single scripts stay as the file has them. A new package gets a theme part only when the document has a
+  theme or something that takes a color from one; else Word's default theme applies.
 - Elements Foli does not model (groups of shapes, canvases, Word 2016's newer charts...) are
   kept verbatim and exported, but are not editable. A value the model cannot hold (out of
   range, a unit such as `1.5cm`) stays in its element and is exported, but is not editable
@@ -1358,7 +1358,7 @@ order of the pane and the words of its menu are Foli's reading.
 - Not offered: Automatically update (a file's setting is kept, and Foli changes no style by itself for
   it), aliases (kept), locked or hidden styles, a keyboard shortcut for a style, a style's numbering
   in its own dialog (Define New Multilevel List's "Link level to style" sets it), making or changing table and list styles, Word's Style Inspector for table and list
-  formatting, style sets and importing styles from another document.
+  formatting, and importing styles from another document.
 - Deleting a style asks nothing: one undo gives it back, with its text. Its paragraphs go on naming it
   and show in the default style, in Word too (which drops the name when it saves).
 - Update to match the selection leaves the style's numbering, and its outline level unless the
@@ -1476,11 +1476,42 @@ order of the pane and the words of its menu are Foli's reading.
 - The ruler reads the pages again in the next animation frame: in a hidden browser tab it waits
   until the tab shows.
 
+## Themes and style sets (Phase 55)
+
+[ADR-0031](decisions/ADR-0031-themes-and-style-sets.md) has the table of what keeps its link to the theme.
+
+- **Releases before this one in a shared session.** A new theme, theme colors or fonts, a style set and the
+  paragraph spacing do not stop them, but they draw tables and drawings in the colors they had. What does
+  stop them (`unknown key`) is a change that stores a link of schema 20: inserting a shape or a cover page,
+  coloring a shape, a line or an underline from the theme's part of a palette, adding a chart's series, or
+  pasting such content. They cannot open or join a document that already holds one: every imported file
+  with a shape, a chart or SmartArt in its theme's colors does.
+- **Documents saved by a release before this one** have plain colors in their shapes, text boxes, charts
+  and SmartArt: a new theme does not change those in Foli until the `.docx` is imported again. Exported,
+  their files still have the links, so Word does draw them in the new theme.
+- Plain, whatever the theme: watermarks, VML text boxes, a pattern's own color, and, in a file whose
+  `w:clrSchemeMapping` is not the usual one (a dark page by its theme), its drawings; its text and borders
+  follow by the usual mapping.
+- A font chosen in the font box, theme fonts among them, is a name: it does not change with the theme.
+  Text in the document's own font does.
+- An underline whose theme color comes from its style takes that color as a plain one when its line is
+  changed.
+- Not offered: Word's Effects, a paragraph spacing of one's own (the agent has it), saving a theme, colors,
+  fonts or a style set under a name (an app can list its own in `themes`). Customize Fonts sets the Latin
+  fonts; those for East Asian and complex scripts stay.
+- A style set gives its look to the styles the document has and adds headings 1 to 3, Title, Subtitle and the
+  quotes. A heading 4 to 9 or a caption first used later comes with Word's look: choose the set again.
+- The look under the pointer is shown on the pages in documents of up to 2,000 blocks; in a longer one, or
+  while an input method composes, only the menus' samples show it.
+- An agent's own colors (`format_text`, `object`, `edit_table`) are plain RGB: they do not follow the theme.
+- Open, for a person: a real input method while someone else changes the theme (tested with a simulated
+  one), the menus and dialogs with NVDA, JAWS and VoiceOver and by touch.
+
 ## Page decoration (Phase 32)
 
 - The page color is drawn as its color: Fill Effects (a gradient, texture, pattern or picture
   behind the page) are kept in the file while the color stays, not drawn; a new color replaces
-  them, as Word's Page Color does. A theme color is drawn as the RGB value Word wrote beside it.
+  them, as Word's Page Color does. A theme color follows the theme (55).
   The page color is printed and in `exportPdf` (Word prints it only with "Print background
   colors and images" on).
 - Page borders are drawn as lines: an art border (apples, stars…) as a solid line of its width,
@@ -1489,8 +1520,6 @@ order of the pane and the words of its menu are Foli's reading.
   drawn; changing the borders writes them anew without them. Borders measured from the text
   are placed from the section's margins, not around a header or footer (Word's "Surround
   header" and "Surround footer" settings are kept, not applied).
-- Page Color sets the RGB value of the color picked, also for a theme color (Word writes the
-  theme color and its tint as well): changing the theme does not change it.
 - The Page Borders dialog has None, Box and Custom (not Word's Shadow and 3-D), no art borders
   and no preview; its sides are check boxes and one distance applies to every side.
 - Watermarks are Word's VML ones (`PowerPlusWaterMarkObject…`, `WordPictureWatermark…`): a
@@ -1591,8 +1620,7 @@ order of the pane and the words of its menu are Foli's reading.
   building block), but its fields are plain content controls, not bound to the document's
   properties as Word's are (filling the title does not set the file's title). A cover Word made
   is kept and replaced or removed as one; its look is drawn as its shapes and text boxes are. The
-  cover's colors are the theme's at insertion, written as RGB: changing the theme does not
-  recolor it. Its fields name no glossary placeholder: emptied in Word, one shows Word's generic
+  cover follows the theme (55); one inserted by a release before does not. Its fields name no glossary placeholder: emptied in Word, one shows Word's generic
   placeholder text.
 
 ## Export and views (Phase 37)

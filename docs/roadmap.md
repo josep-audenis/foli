@@ -7095,20 +7095,37 @@ new theme could not change them (limitations.md: table styles, shapes, covers).
 
 ### Tasks
 
-- [ ] 55.1 Which colors and fonts keep their link to the theme in the model, and which lose it: a
+- [x] 55.1 Which colors and fonts keep their link to the theme in the model, and which lose it: a
   table, and the links kept where they are lost now (a schema change with its migration if needed).
-- [ ] 55.2 Core: change the theme's colors and fonts as an undoable step; what draws from them is
+- [x] 55.2 Core: change the theme's colors and fonts as an undoable step; what draws from them is
   drawn again.
-- [ ] 55.3 Themes, Colors and Fonts menus with sets of Foli's own, a preview while the pointer is on
+- [x] 55.3 Themes, Colors and Fonts menus with sets of Foli's own, a preview while the pointer is on
   one, custom colors and fonts.
-- [ ] 55.4 Style sets (Foli's own) and Paragraph Spacing over 50's styles; Set as Default through a
+- [x] 55.4 Style sets (Foli's own) and Paragraph Spacing over 50's styles; Set as Default through a
   hook of the app's.
-- [ ] 55.5 Agent, docs, close.
+- [x] 55.5 Agent, docs, close.
+
+**Decided** ([ADR-0031](decisions/ADR-0031-themes-and-style-sets.md)): a color keeps its link to the theme and is
+computed when drawn; schema 20 holds the links that had no place, and only a document with one of them says 20.
+
+**Left out, each in limitations.md:** Word's Effects, a dialog for a paragraph spacing of one's own, themes and
+style sets saved under a name; the look under the pointer in documents of over 2,000 blocks; watermarks, VML
+boxes and patterns in the theme's colors.
+
+**Open, for a person:** a real input method while someone else changes the theme (tested with a simulated one); the
+menus and the two dialogs with NVDA, JAWS and VoiceOver, and by touch; Word's own menus were not looked at on
+the screen.
 
 ### Acceptance
 
 - A document's colors change with one choice, tables, shapes and charts with it, and Word shows the
   same after a save.
+
+Checked on 2026-12-30 from the keyboard (`word-themes.spec.ts`): one choice in Themes changes a heading, a table
+style with its bands, a shape and a chart, and one undo takes it back. The saved `.docx` opened in hidden Word 16:
+its twelve theme colors and two fonts are the theme's, the heading, the shape's fill and line and the chart's three
+series read as Foli draws them, and the PDF Word makes of it has Foli's colors for the table's header, bands and
+borders.
 
 ## Phase 56 — Review and protection · L → next minor
 
