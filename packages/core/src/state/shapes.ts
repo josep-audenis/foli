@@ -4,8 +4,16 @@
  * draws one (the theme's first accent), selected.
  */
 
+import { deepEqual } from "../model/attrs.js";
 import type { Node } from "../model/index.js";
 import { parseContent } from "../v3/document.js";
+import {
+  type ColorChangeJSON,
+  type ColorLinkJSON,
+  changedColor,
+  STANDARD_COLORS,
+  themeColor,
+} from "../v3/themecolor.js";
 import { attempt } from "./attempt.js";
 import { closeHistory } from "./history.js";
 import { NodeSelection, Selection } from "./selection.js";
@@ -34,60 +42,10 @@ export interface InsertShapeOptions {
 
 const INCH = 914_400;
 
-/** `hex`'s channels, 0 to 1. */
-const channels = (hex: string) =>
-  [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
-const toHex = (rgb: readonly number[]) =>
-  rgb
-    .map((c) =>
-      Math.round(Math.min(1, Math.max(0, c)) * 255)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")
-    .toUpperCase();
-const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const gamma = (l: number) => (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055);
-
-/** `hex` darkened to `factor` of its light (DrawingML's `a:shade`, in linear light as Word's). */
-const shade = (hex: string, factor: number) =>
-  toHex(channels(hex).map((c) => gamma(linear(c) * factor)));
-
-/**
- * DrawingML's `a:tint` (toward white, in linear light) or `a:shade`, then `a:satMod` (HSL
- * saturation times `sat`) of `hex`.
- */
-function modulated(hex: string, sat: number, tint?: number, darken?: number): string {
-  const [r, g, b] = channels(hex).map((c) => {
-    const l = linear(c);
-    return gamma(tint !== undefined ? l + (1 - l) * (1 - tint) : l * (darken ?? 1));
-  }) as [number, number, number];
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (!d) return toHex([r, g, b]);
-  let h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  const s = Math.min(1, (d / (1 - Math.abs(2 * l - 1))) * sat);
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const x = c * (1 - Math.abs((h % 2) - 1));
-  const m = l - c / 2;
-  h = Math.floor(h);
-  const rgb = [
-    [c, x, 0],
-    [x, c, 0],
-    [0, c, x],
-    [0, x, c],
-    [x, 0, c],
-    [c, 0, x],
-  ][h] as number[];
-  return toHex(rgb.map((v) => v + m));
-}
-
 /** A shape's gradient fill: its stops, linear at `angle` or from the center (`path`). */
 export interface ShapeGradient {
-  /** Position in 1000ths of a percent (0 to 100 000) and RRGGBB; two at least. */
-  stops: { position: number; color: string }[];
+  /** Position in 1000ths of a percent (0 to 100 000) and RRGGBB (of the theme: `theme`); two at least. */
+  stops: { position: number; color: string; theme?: ColorLinkJSON }[];
   /** Clockwise from left to right, in 60 000ths of a degree. */
   angle?: number;
   /** The angle in the shape's box made square (`a:lin scaled="1"`): a diagonal corner to corner. */
@@ -99,18 +57,26 @@ export interface ShapeGradient {
  * Word's Shape Fill ▸ Gradient of `color` (RRGGBB): a Light Variation (the color's tints, 66%,
  * 44.5% and 23.5%, saturated 160%) or a Dark Variation (its shades, 30%, 67.5% and 100%, saturated
  * 115%), linear at `angle` (60 000ths of a degree; Linear Down is 5 400 000) or, null, From Center.
+ * With `theme`, `color`'s link to the theme, its stops follow the theme.
  */
 export function gradientVariation(
   color: string,
   variation: "light" | "dark",
   angle: number | null,
+  theme?: ColorLinkJSON | null,
 ): ShapeGradient {
-  const steps =
-    variation === "light"
-      ? [0.66, 0.445, 0.235].map((tint) => modulated(color, 1.6, tint))
-      : [0.3, 0.675, 1].map((factor) => modulated(color, 1.15, undefined, factor));
+  const type = variation === "light" ? "tint" : "shade";
+  const satMod = { type: "satMod" as const, value: variation === "light" ? 160_000 : 115_000 };
+  const steps = variation === "light" ? [66_000, 44_500, 23_500] : [30_000, 67_500, 100_000];
   return {
-    stops: steps.map((stop, i) => ({ position: i * 50_000, color: stop })),
+    stops: steps.map((value, i) => {
+      const mods: ColorChangeJSON[] = [{ type, value }, satMod];
+      return {
+        position: i * 50_000,
+        color: changedColor(color, mods),
+        ...(theme ? { theme: { color: theme.color, mods: [...(theme.mods ?? []), ...mods] } } : {}),
+      };
+    }),
     // Word's gallery scales a linear one with the shape (`a:lin scaled="1"`).
     ...(angle === null ? { path: "circle" as const } : { angle, scaled: true }),
   };
@@ -120,6 +86,8 @@ export function gradientVariation(
 export interface ShapeShadow {
   /** RRGGBB, at `alpha` opacity (1000ths of a percent; missing: opaque). */
   color: string;
+  /** Its link to the theme, when it follows it. */
+  theme?: ColorLinkJSON;
   alpha?: number;
   /** In EMU. */
   blur?: number;
@@ -149,7 +117,8 @@ export function insertShape(geometry: string, options: InsertShapeOptions = {}):
     if (!$pos.parent.inlineContent) return false;
     const width = Math.max(0, Math.round(options.width ?? INCH));
     const height = Math.max(0, Math.round(options.height ?? INCH));
-    const accent = wordContext(state)?.envelope.theme?.colors?.accent1 ?? "156082";
+    const accent = accentOf(state);
+    const dark: ColorChangeJSON[] = [{ type: "shade", value: 15_000 }];
     const line = LINES.has(geometry);
     let node: ReturnType<typeof state.schema.node>;
     try {
@@ -165,14 +134,18 @@ export function insertShape(geometry: string, options: InsertShapeOptions = {}):
         },
         ...(options.flipH ? { flipH: true } : {}),
         ...(options.flipV ? { flipV: true } : {}),
-        fill: line ? null : accent,
+        ...(line ? { fill: null } : { fill: accent.color, fillTheme: accent.theme }),
         outline: line
           ? {
-              color: accent,
+              ...accent,
               width: 6350,
               ...(geometry === "straightConnector1" ? { tail: { type: "triangle" } } : {}),
             }
-          : { color: shade(accent, 0.15), width: 12_700 },
+          : {
+              color: changedColor(accent.color, dark),
+              theme: { ...accent.theme, mods: dark },
+              width: 12_700,
+            },
       });
       node.check();
     } catch {
@@ -186,6 +159,14 @@ export function insertShape(geometry: string, options: InsertShapeOptions = {}):
     return true;
   };
 }
+
+/** The theme's first accent (Office's without a theme) and its link. */
+const accentOf = (state: EditorState): { color: string; theme: ColorLinkJSON } => ({
+  color: (
+    themeColor(wordContext(state)?.envelope.theme, "accent1") ?? (STANDARD_COLORS.accent1 as string)
+  ).toUpperCase(),
+  theme: { color: "accent1" },
+});
 
 /** The shape at `pos`, or null. */
 const shapeAt = (state: EditorState, pos: number) => {
@@ -301,7 +282,15 @@ export function addShapeText(pos: number): Command {
       story: id,
       verticalAlign: node.attrs.verticalAlign ?? "center",
       // Light on its fill, as Word's style has it; dark on none.
-      textColor: node.attrs.textColor ?? (node.attrs.fill ? "FFFFFF" : "000000"),
+      ...(node.attrs.textColor
+        ? {}
+        : node.attrs.fillTheme
+          ? {
+              // On a color of the theme, the theme's own light, as Word's shape style.
+              textColor: themeColor(wordContext(state)?.envelope.theme, "lt1") ?? "FFFFFF",
+              textColorTheme: { color: "lt1" },
+            }
+          : { textColor: node.attrs.fill ? "FFFFFF" : "000000" }),
     });
     if (state.selection instanceof NodeSelection && state.selection.from === pos)
       tr.setSelection(NodeSelection.create(tr.doc, pos));
@@ -326,12 +315,16 @@ export function addShapeText(pos: number): Command {
 export interface ShapeLook {
   /** RRGGBB, or null for no fill (a gradient goes). */
   fill?: string | null;
+  /** The fill's link to the theme, given with `fill`: without it the fill is a color of its own. */
+  fillTheme?: ColorLinkJSON | null;
   /**
    * The line: null for none, else what changes of it (a line made where there was none is
    * black, ¾ pt, unless said). A text box's line has a color and a width only.
    */
   outline?: {
     color?: string;
+    /** The color's link to the theme, given with `color`: without it, a color of its own. */
+    theme?: ColorLinkJSON | null;
     width?: number;
     dash?: string | null;
     head?: { type: string; width?: string; length?: string } | null;
@@ -339,6 +332,8 @@ export interface ShapeLook {
   } | null;
   /** A shape's text color where its text sets none (a style's). */
   textColor?: string | null;
+  /** Its link to the theme, given with `textColor`. */
+  textColorTheme?: ColorLinkJSON | null;
   /** A shape's gradient fill (Shape Fill ▸ Gradient, 42.12), or null for its color alone. */
   gradient?: ShapeGradient | null;
   /** A shape's outer shadow (Shape Effects ▸ Shadow, 42.12), or null for none. */
@@ -360,6 +355,7 @@ export function setShapeLook(pos: number, look: ShapeLook): Command {
     const attrs: Record<string, unknown> = { ...node.attrs };
     if (look.fill !== undefined) {
       attrs.fill = look.fill;
+      attrs.fillTheme = (look.fill && look.fillTheme) || null;
       if (name === "shape") attrs.gradient = null;
     }
     if (look.outline !== undefined) {
@@ -370,18 +366,23 @@ export function setShapeLook(pos: number, look: ShapeLook): Command {
           unknown
         >;
         const next: Record<string, unknown> = { ...was };
+        if (look.outline.color !== undefined) delete next.theme;
         for (const [key, value] of Object.entries(look.outline)) {
           // Solid is no dash.
           if (value === null || (key === "dash" && value === "solid")) delete next[key];
           else if (value !== undefined) next[key] = value;
         }
-        attrs.outline = name === "textBox" ? { color: next.color, width: next.width } : next;
+        const { color, theme, width } = next;
+        attrs.outline = name === "textBox" ? { color, ...(theme ? { theme } : {}), width } : next;
       }
     }
-    if (look.textColor !== undefined && name === "shape") attrs.textColor = look.textColor;
+    if (look.textColor !== undefined && name === "shape") {
+      attrs.textColor = look.textColor;
+      attrs.textColorTheme = (look.textColor && look.textColorTheme) || null;
+    }
     if (look.gradient !== undefined && name === "shape") attrs.gradient = look.gradient;
     if (look.shadow !== undefined && name === "shape") attrs.shadow = look.shadow;
-    if (JSON.stringify(attrs) === JSON.stringify(node.attrs)) return false;
+    if (deepEqual(attrs, node.attrs)) return false;
     return attempt(state, dispatch, (tr) => {
       tr.setMeta(closeHistory, true);
       tr.setNodeMarkup(pos, node.type, attrs);

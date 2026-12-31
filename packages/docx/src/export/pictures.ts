@@ -224,6 +224,11 @@ export class Media {
    * read without the theme's effect styles, is not in the model, and is not taken off.
    */
   styleShadowsUnread = false;
+  /**
+   * Saved before schema 20 (Phase 55), which no document with a link to its theme is: a color of
+   * a drawing, an underline or a run's shading that is as it was read then is not changed.
+   */
+  linksUnread = false;
   /** The next VML shape number (`_x0000_s<n>`) above every one the output holds. */
   #nextShape = 2049;
 

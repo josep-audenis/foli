@@ -676,6 +676,35 @@ Typing ten keys in a document of 4,000 paragraphs, Chromium, `main` and the phas
 now. A query typed on 107 pages: 10 to 35 ms before and now. In WebKit a search that marks tens of thousands of matches
 in one paragraph of hundreds of pages takes seconds, as before the phase: its highlights, not the search.
 
+## A theme changed, and typing after it (Phase 55)
+
+**Run:** 2026-12-30, the development build in Chromium, one machine; medians in ms. "A theme and a style set" in the
+bench suite: a document of headings, text and a table, the choice until the pages are painted.
+
+| Done                                  | 1,008 paragraphs | 4,998 paragraphs |
+| ------------------------------------- | ---------------: | ---------------: |
+| Theme colors: chosen                  |               88 |              509 |
+| Theme colors: shown under the pointer |               82 |              486 |
+| Theme fonts: chosen                   |              101 |              575 |
+| Theme fonts: shown under the pointer  |               87 |              492 |
+| A style set: chosen                   |               94 |              498 |
+| A style set: shown under the pointer  |               91 |              492 |
+
+The pages show a look under the pointer in documents of up to 2,000 blocks, after it rests for 120 ms: at
+5,000 each entry would hold the page for half a second. A choice made has no such limit.
+
+Typing, `main` at `ce5f58b0` and the phase in turns, three times each, the middle
+of the three medians:
+
+| Done                                   | Before | After |
+| -------------------------------------- | -----: | ----: |
+| 61 pages: a key, its handler           |    9.0 |   8.6 |
+| 61 pages: a key, painted               |   13.1 |  12.7 |
+| 61 pages: pasted                       |   45.3 |  45.8 |
+| 500 rows: a key, its handler           |   37.0 |  36.9 |
+| 500 rows: a key, painted               |   47.9 |  48.2 |
+| 500 rows, gridlines on: a key, painted |   50.4 |  48.8 |
+
 ## Bundle size (Phase 6.4)
 
 **Run:** `pnpm size` (after `pnpm build`; part of `pnpm check`; source: `scripts/size.mjs`).

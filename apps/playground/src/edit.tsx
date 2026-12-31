@@ -6,6 +6,7 @@
  * itself and may give up (`docs/keyboard.md`), recording each it gets (`e2e/keymaps.spec.ts`).
  */
 import {
+  applyStyleSet,
   autoFormat,
   commentOnly,
   createEditor,
@@ -15,17 +16,28 @@ import {
   insertControl,
   insertEquation,
   insertPicture,
+  insertShape,
   insertTable,
+  type NamedTheme,
   Plugin,
   parseDocument,
   rulerShown,
   setRulerShown,
   setSectionSetup,
+  setTableStyle,
+  setTextColor,
   setViewLayout,
   viewLayout,
+  withDocumentLook,
   wordKeymap,
 } from "@folijs/core";
-import { type DocxPackage, exportDocx, type PackageImages, packageImages } from "@folijs/docx";
+import {
+  type DocxPackage,
+  exportDocx,
+  type PackageImages,
+  packageImages,
+  packageTheme,
+} from "@folijs/docx";
 import {
   developerTab,
   FoliChangeOptions,
@@ -309,9 +321,23 @@ function download(name: string, type: string, data: BlobPart): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Design ▸ Set as Default (55.4): Foli gives the look, this app keeps it for new documents. */
+const LOOK_KEY = "foli-playground-look";
+function newDocument(): FoliDocument {
+  try {
+    const kept = localStorage.getItem(LOOK_KEY);
+    return kept ? parseDocument(withDocumentLook(SAMPLE, JSON.parse(kept))) : SAMPLE;
+  } catch {
+    // Anyone can change what is stored: a look that cannot be used is as none.
+    return SAMPLE;
+  }
+}
+/** The opened file's own theme: on offer in the menus once the document has another. */
+let fileThemes: readonly NamedTheme[] = [];
+
 /** Word's File tab (37.3): the playground's own New, Open, Save and Save As. */
 const backstageProps = () => ({
-  onNew: () => load(SAMPLE),
+  onNew: () => load(newDocument()),
   onOpen: () => (document.getElementById("file") as HTMLInputElement).click(),
   onSave: () => (document.getElementById("save") as HTMLButtonElement).click(),
   // No PDF here: `exportPdf` needs a headless browser (an app's server).
@@ -357,6 +383,8 @@ const showToolbar = () => {
         comments
         commentOnly={commenting}
         upload={upload}
+        themes={fileThemes}
+        onSetAsDefault={(look) => localStorage.setItem(LOOK_KEY, JSON.stringify(look))}
         onClickCommand={() => view.focus()}
         {...(ribbon
           ? { tabs: RIBBON, overflow: "menu" as const, backstage: backstageProps() }
@@ -405,6 +433,8 @@ function load(document: FoliDocument, from?: DocxPackage, trackChanges = false):
   outlineShown = false;
   showOutline();
   original = from;
+  const own = from && packageTheme(from);
+  fileThemes = own ? [own] : [];
   showToolbar();
   imagesNotice.textContent = "";
   followKept();
@@ -517,7 +547,11 @@ declare global {
       validate(): true;
       /** Commands the tests run on a story's editor. */
       commands: {
+        applyStyleSet: typeof applyStyleSet;
         insertPicture: typeof insertPicture;
+        insertShape: typeof insertShape;
+        setTableStyle: typeof setTableStyle;
+        setTextColor: typeof setTextColor;
         insertTable: typeof insertTable;
         insertControl: typeof insertControl;
         insertEquation: typeof insertEquation;
@@ -557,7 +591,11 @@ window.foliEdit = {
     return true;
   },
   commands: {
+    applyStyleSet,
     insertPicture,
+    insertShape,
+    setTableStyle,
+    setTextColor,
     insertTable,
     insertControl,
     insertEquation,

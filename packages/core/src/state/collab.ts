@@ -21,11 +21,16 @@ import {
   applyCommentSteps,
   CommentStep,
   changesDefinition,
+  changesLook,
+  coversLook,
   type Definitions,
   deletedStyles,
   EnvelopeStep,
+  lookChanged,
+  lookParts,
   missingDefinitions,
   recognizedStoryEdit,
+  remadeChanges,
   removedDefinitions,
   removedPlaces,
   StoryEditStep,
@@ -115,8 +120,7 @@ function inverseOf(
     return [new CommentStep(step.id, step.previous, null, at < 0 ? step.index : at)];
   }
   // A style or list too: this editor's lists stay in the authority's order.
-  if (step instanceof EnvelopeStep && place !== undefined)
-    return [new EnvelopeStep(step.key, undefined, step.before, step.path, place)];
+  if (step instanceof EnvelopeStep && place !== undefined) return [step.invert(before, place)];
   const inverted = step.invert(before);
   if (!(step instanceof AddMarkStep || step instanceof RemoveMarkStep)) return [inverted];
   const after = step.apply(before).doc;
@@ -430,9 +434,25 @@ function received(
     ? new Map([...(current.removed ?? []), ...stepDefinitions(state, tr.steps)])
     : new Map();
   const deleted = [...deletedStyles(state, state.tr, taken), ...deletedStyles(state, tr, taken)];
+  // Someone else has chosen a look: this editor's undo (or redo) of an earlier one is left out, as
+  // is one that would take the theme they changed out of the document.
+  const chosen = lookParts(theirs);
+  const undoing = new Map<object, EnvelopeStep[]>();
+  for (const { step } of unconfirmed)
+    if (changesLook(step) && step.choice?.undone)
+      undoing.set(step.choice.of, [...(undoing.get(step.choice.of) ?? []), step]);
+  const covered = new Set<Step>(
+    [...undoing.values()].flatMap((steps) =>
+      coversLook(chosen, steps) ||
+      (chosen.has("theme") && steps.some((s) => s.key === "theme" && s.after === undefined))
+        ? steps
+        : [],
+    ),
+  );
   const rebased: Step[] = [];
+  const remade: [EnvelopeStep, EnvelopeStep][] = [];
   unconfirmed.forEach(({ step, inverted }, i) => {
-    if (gone.has(i)) return;
+    if (gone.has(i) || covered.has(step)) return;
     const end = ends[i] as number;
     let mapped: Step | null = changesDefinition(step, keep)
       ? null
@@ -446,6 +466,9 @@ function received(
         const done =
           (step.key === "resources" || step.after === undefined) &&
           deepEqual(step.before, step.after);
+        const [inverse] = inverted;
+        if (changesLook(step) && inverse instanceof EnvelopeStep && step.after !== undefined)
+          remade.push([inverse, step]);
         mapped = done ? null : step;
       }
       // A comment changed since by someone else: this change goes on from theirs (undo then
@@ -498,6 +521,8 @@ function received(
   };
   unconfirmed = inversesOf(rebased, (i) => tr.docBefore(start + i), envelope ?? undefined);
   const removed = count ? removedDefinitions(state, tr, current.removed, unconfirmed) : undefined;
+  if (remade.length) tr.setMeta(remadeChanges, remade);
+  if (chosen.size) tr.setMeta(lookChanged, chosen);
   return tr.setMeta(collabKey, { ...current, version, unconfirmed, removed });
 }
 

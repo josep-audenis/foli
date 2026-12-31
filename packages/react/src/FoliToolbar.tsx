@@ -13,6 +13,7 @@ import {
   autoHyphenation,
   CellSelection,
   type COVER_PAGES,
+  type ColorLinkJSON,
   type Command,
   type ControlJSON,
   canOutdent,
@@ -33,6 +34,7 @@ import {
   coverPageId,
   croppingAt,
   crossReferenceTargets,
+  type DocumentLook,
   deleteAllComments,
   deleteColumns,
   deleteComment,
@@ -40,6 +42,7 @@ import {
   deleteTable,
   distributeColumns,
   distributeRows,
+  documentLook,
   documentSections,
   type Editor,
   type EditorState,
@@ -84,6 +87,7 @@ import {
   mergeCells,
   mirrorMargins,
   moveTable,
+  type NamedTheme,
   type NavigationRequest,
   type NoteKind,
   type NotePropertiesJSON,
@@ -188,6 +192,8 @@ import {
   stopFormatPainter,
   stylesPaneShown,
   type TextCase,
+  type ThemeColorJSON,
+  type ThemeJSON,
   type Transaction,
   tableStyleAt,
   tableStyleOptions,
@@ -220,7 +226,20 @@ import {
   viewLayout,
   watermarkOf,
 } from "@folijs/core";
-import { making, onBody, wordContext } from "@folijs/core/internal";
+import {
+  changedColor,
+  themeColor as colorOfTheme,
+  drawingLink,
+  making,
+  onBody,
+  STANDARD_COLORS as STANDARD_THEME,
+  themedColor,
+  themedDrawing,
+  themedShading,
+  themeFill,
+  themeSlot,
+  wordContext,
+} from "@folijs/core/internal";
 import {
   type EditorViewOptions,
   EMU_PER_PX,
@@ -236,6 +255,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -295,7 +315,7 @@ import {
   useT,
 } from "./messages.js";
 import { PASTE_LABELS, PasteSpecialDialog } from "./PasteDialog.js";
-import { shade, shadesOf } from "./palette.js";
+import { type DialogColor, sameColor, shade, shadeLink, shadesOf } from "./palette.js";
 import {
   AltTextDialog,
   ClipboardDialog,
@@ -323,6 +343,14 @@ import {
 import { TablePropertiesDialog } from "./TableDialogs.js";
 import { TableLayoutDialog, type TableLayoutDialogName } from "./TableLayoutDialogs.js";
 import { TableStyleGallery } from "./TableStyleGallery.js";
+import {
+  SPACING_ACTIONS,
+  STYLE_SET_ACTIONS,
+  ThemeColorsDialog,
+  ThemeFontsDialog,
+  themeActions,
+  usePreview,
+} from "./Themes.js";
 import { defaultUnit, formatLength, type LengthUnit, parseLength } from "./units.js";
 import {
   FullScreenButton,
@@ -429,6 +457,17 @@ export interface FoliToolbarProps {
    * Without it, no Compare button.
    */
   compare?: ToolbarCompare | undefined;
+  /**
+   * Themes that Design ▸ Themes, Colors and Fonts list before Foli's own, by the names given: the
+   * organization's, or the one a file came with (`packageTheme` of `@folijs/docx`).
+   */
+  themes?: readonly NamedTheme[] | undefined;
+  /**
+   * Word's Design ▸ Set as Default: gets the document's look (its theme, defaults and styles; plain
+   * JSON) for the app to keep and give new documents (`withDocumentLook`). Foli stores nothing.
+   * Without it, no such button.
+   */
+  onSetAsDefault?: ((look: DocumentLook) => void) | undefined;
   /**
    * The Font box also lists the fonts installed on the machine (Chromium browsers): opening it
    * the first time asks the browser's permission. Default true; false never asks.
@@ -701,6 +740,11 @@ export interface ToolbarColor {
    * accessible name says so ("Accent 1, lighter 80%").
    */
   readonly shade?: number | undefined;
+  /**
+   * The color of the document's theme it is, when it is one: `pick` gets it, and what is given the
+   * color then follows the theme.
+   */
+  readonly theme?: ThemeColorJSON | undefined;
 }
 
 /**
@@ -719,8 +763,8 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
     readonly columns?: number | undefined;
     /** The color at the selection (null: none, or mixed). Runs after every transaction. */
     readonly value: (state: EditorState) => string | null;
-    /** What picking a color runs (null: the entry that removes it). */
-    readonly pick: (color: string | null) => Command;
+    /** What picking a color runs (null: the entry that removes it); `theme`: the entry's. */
+    readonly pick: (color: string | null, theme?: ThemeColorJSON) => Command;
     /**
      * A last entry, "More colors…", that opens the browser's color field: `pick` then gets any
      * `#rrggbb`. Default false: the palette only.
@@ -764,7 +808,8 @@ export interface ToolbarColorMenu extends ToolbarItemBase {
  * the lists' (Phase 51): `"bullet"`, `"numberFormat"` and `"multilevelList"` (Word's Define New
  * Bullet, Number Format and Multilevel List), `"listIndents"` and `"numberingValue"`; the table's
  * (Phase 53): `"sort"` (paragraphs or a table's rows), `"textToTable"`, `"tableToText"`,
- * `"splitCells"`, `"insertCells"`, `"deleteCells"` and `"formula"`.
+ * `"splitCells"`, `"insertCells"`, `"deleteCells"` and `"formula"`; and the theme's (Phase 55):
+ * `"themeColors"` and `"themeFonts"`.
  */
 export type ToolbarDialogName =
   | "sort"
@@ -809,7 +854,9 @@ export type ToolbarDialogName =
   | "crossReference"
   | "controlProperties"
   | "noteOptions"
-  | "columnWidth";
+  | "columnWidth"
+  | "themeColors"
+  | "themeFonts";
 
 /** What an app's dialog gets. */
 export interface ToolbarDialogProps {
@@ -1025,6 +1072,12 @@ export interface Action extends ToolbarAction {
   grid?: { rows: number; columns: number } | undefined;
   /** The heading of the part of the menu it is in (Light Variations), over its first entry. */
   heading?: string | undefined;
+  /** The pages show what it would do while the pointer or the keys rest on it (the body's state). */
+  previews?: boolean | undefined;
+  /** What it looks like, after its label; `state`: the body's. */
+  sample?: ((state: EditorState) => ReactNode) | undefined;
+  /** `label` is a name of the document's or the app's: shown as it is in every language. */
+  verbatim?: boolean | undefined;
 }
 
 /** The entries under each list menu's tiles (`ListMenu`), the menus told by them. */
@@ -1061,25 +1114,12 @@ const LIST_ACTIONS: Readonly<Record<ListMenuKind, readonly Action[]>> = {
   ],
 };
 
-/** Office's default theme (2023) for a document without one: its colors as `RRGGBB`. */
-const OFFICE_THEME: Readonly<Record<string, string>> = {
-  lt1: "FFFFFF",
-  dk1: "000000",
-  lt2: "E8E8E8",
-  dk2: "0E2841",
-  accent1: "156082",
-  accent2: "E97132",
-  accent3: "196B24",
-  accent4: "0F9ED5",
-  accent5: "A02B93",
-  accent6: "4EA72E",
-};
-/** Word's theme columns, in its order: the theme's slot, and its name. */
-const THEME_SLOTS = [
-  ["lt1", "Background 1"],
-  ["dk1", "Text 1"],
-  ["lt2", "Background 2"],
-  ["dk2", "Text 2"],
+/** Word's theme columns, in its order: the color as text names it, and its name. */
+const THEME_COLUMNS = [
+  ["background1", "Background 1"],
+  ["text1", "Text 1"],
+  ["background2", "Background 2"],
+  ["text2", "Text 2"],
   ["accent1", "Accent 1"],
   ["accent2", "Accent 2"],
   ["accent3", "Accent 3"],
@@ -1087,6 +1127,7 @@ const THEME_SLOTS = [
   ["accent5", "Accent 5"],
   ["accent6", "Accent 6"],
 ] as const;
+type ThemeColumn = (typeof THEME_COLUMNS)[number][0];
 /** Word's standard colors, the row under the theme's. */
 const STANDARD_COLORS: readonly ToolbarColor[] = [
   { name: "Dark red", color: "#c00000" },
@@ -1101,32 +1142,54 @@ const STANDARD_COLORS: readonly ToolbarColor[] = [
   { name: "Purple", color: "#7030a0" },
 ];
 
+/** The theme's color `name` (RRGGBB) as the document shows it; the standard one without a theme. */
+const themeColor = (state: EditorState, name: ThemeColumn) => slotColor(themeOf(state), name);
+const slotColor = (theme: ThemeJSON | undefined, name: ThemeColumn) => {
+  const value = colorOfTheme(theme, name);
+  return (value ?? (STANDARD_THEME[themeSlot(name) as string] as string)).toUpperCase();
+};
+
 /** Word's color grid for a theme: each theme color and five shades, then the standard colors. */
-const themeGrid = (theme: Readonly<Record<string, string>>): ToolbarColor[] => {
-  const columns = THEME_SLOTS.map(([slot, name]) => {
-    const value = theme[slot];
-    const color = `#${(value && /^[0-9a-f]{6}$/i.test(value) ? value : (OFFICE_THEME[slot] as string)).toLowerCase()}`;
-    return { name, color, shades: shadesOf(color) };
+const themeGrid = (theme: ThemeJSON | undefined): ToolbarColor[] => {
+  const columns = THEME_COLUMNS.map(([slot, name]) => {
+    const color = `#${slotColor(theme, slot).toLowerCase()}`;
+    return { slot, name, color, shades: shadesOf(color) };
   });
-  const rows: ToolbarColor[] = columns.map(({ name, color }) => ({ name, color }));
+  const rows: ToolbarColor[] = columns.map(({ slot, name, color }) => ({
+    name,
+    color,
+    theme: { color: slot },
+  }));
   for (let row = 0; row < 5; row++)
-    for (const { name, color, shades } of columns) {
+    for (const { slot, name, color, shades } of columns) {
       const percent = shades[row] as number;
-      rows.push({ name, color: shade(color, percent), shade: percent });
+      rows.push({
+        name,
+        color: shade(color, percent),
+        shade: percent,
+        theme: { color: slot, ...shadeLink(percent) },
+      });
     }
   return [...rows, ...STANDARD_COLORS];
 };
 // One grid per theme: it is the same until the theme changes.
 const grids = new WeakMap<object, ToolbarColor[]>();
+const NO_THEME = {};
+const themeOf = (state: EditorState) => wordContext(state)?.envelope.theme;
 const themeColors = (state: EditorState): readonly ToolbarColor[] => {
-  const theme = wordContext(state)?.envelope.theme?.colors ?? OFFICE_THEME;
-  let grid = grids.get(theme);
+  const theme = themeOf(state);
+  let grid = grids.get(theme ?? NO_THEME);
   if (!grid) {
     grid = themeGrid(theme);
-    grids.set(theme, grid);
+    grids.set(theme ?? NO_THEME, grid);
   }
   return grid;
 };
+/** The colors without their shades: what a dialog's box lists. */
+const plainColors = (state: EditorState) =>
+  themeColors(state).filter(
+    (c): c is ToolbarColor & DialogColor => c.shade === undefined && c.color !== null,
+  );
 const TEXT_COLORS = (state: EditorState): readonly ToolbarColor[] => [
   { name: "Automatic", color: null },
   ...themeColors(state),
@@ -1591,7 +1654,14 @@ const looks =
   };
 const outlineOf = (state: EditorState) =>
   selectedDrawing(state)?.node.attrs.outline as
-    | { color?: string; width?: number; dash?: string; head?: unknown; tail?: unknown }
+    | {
+        color?: string;
+        theme?: ColorLinkJSON | null;
+        width?: number;
+        dash?: string;
+        head?: unknown;
+        tail?: unknown;
+      }
     | null
     | undefined;
 const hex = (color: string | null) => (color ? color.slice(1).toUpperCase() : null);
@@ -1604,6 +1674,14 @@ const SHAPE_OUTLINES = (state: EditorState): readonly ToolbarColor[] => [
   { name: "No Outline", color: null },
   ...themeColors(state),
 ];
+
+/** What a drawing's `color` is among the swatches: the one with its link, which rounds otherwise. */
+const swatchOf = (state: EditorState, color: string, link: ColorLinkJSON | null | undefined) =>
+  (link &&
+    themeColors(state).find((c) => c.theme && sameLink(drawingLink(c.theme), link))?.color) ??
+  `#${color.toLowerCase()}`;
+const sameLink = (a: ColorLinkJSON, b: ColorLinkJSON) =>
+  a.color === b.color && JSON.stringify(a.mods ?? []) === JSON.stringify(b.mods ?? []);
 
 /** Shape Outline ▸ Weight: Word's widths, in points. */
 const WEIGHT_ACTIONS: readonly Action[] = (
@@ -1665,42 +1743,21 @@ const ARROW_ACTIONS: readonly Action[] = (
     lineSelected(state) && looks({ outline: { head, tail } })(state, dispatch),
 }));
 
-/** `hex`'s channels times `factor` (a darker shade, as a style's line). */
-const darker = (color: string, factor: number) =>
-  [0, 2, 4]
-    .map((i) => {
-      // In linear light, as Word shades.
-      const c = Number.parseInt(color.slice(i, i + 2), 16) / 255;
-      const l = (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * factor;
-      const s = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
-      return Math.round(s * 255)
-        .toString(16)
-        .padStart(2, "0");
-    })
-    .join("")
-    .toUpperCase();
-
 /**
  * Shape Styles: Word's gallery's first rows for the theme's dark text and six accents: Colored
  * Outline (white, the color's line, dark text) and Colored Fill (the color, its dark shade's line,
  * white text).
  */
-const themeColor = (state: EditorState, slot: string) => {
-  const value = wordContext(state)?.envelope.theme?.colors?.[slot];
-  return (
-    value && /^[0-9a-f]{6}$/i.test(value) ? value : (OFFICE_THEME[slot] as string)
-  ).toUpperCase();
-};
 const STYLE_ACTIONS: readonly Action[] = (
   [
-    { kind: "outline", slot: "dk1", label: "Colored Outline - Black, Dark 1" },
+    { kind: "outline", slot: "text1", label: "Colored Outline - Black, Dark 1" },
     { kind: "outline", slot: "accent1", label: "Colored Outline - Accent 1" },
     { kind: "outline", slot: "accent2", label: "Colored Outline - Accent 2" },
     { kind: "outline", slot: "accent3", label: "Colored Outline - Accent 3" },
     { kind: "outline", slot: "accent4", label: "Colored Outline - Accent 4" },
     { kind: "outline", slot: "accent5", label: "Colored Outline - Accent 5" },
     { kind: "outline", slot: "accent6", label: "Colored Outline - Accent 6" },
-    { kind: "fill", slot: "dk1", label: "Colored Fill - Black, Dark 1" },
+    { kind: "fill", slot: "text1", label: "Colored Fill - Black, Dark 1" },
     { kind: "fill", slot: "accent1", label: "Colored Fill - Accent 1" },
     { kind: "fill", slot: "accent2", label: "Colored Fill - Accent 2" },
     { kind: "fill", slot: "accent3", label: "Colored Fill - Accent 3" },
@@ -1710,21 +1767,38 @@ const STYLE_ACTIONS: readonly Action[] = (
   ] as const
 ).map(
   ({ kind, slot, label }): Action => ({
-    key: `style-${kind}-${slot}`,
+    key: `style-${kind}-${slot === "text1" ? "dk1" : slot}`,
     label,
     command: (state, dispatch) => {
       const color = themeColor(state, slot);
+      const theme = drawingLink({ color: slot });
+      // Its dark shade, in linear light, as Word's styles have it.
+      const dark = [{ type: "shade" as const, value: 50_000 }];
+      const link = (name: ThemeColumn) => ({
+        color: themeColor(state, name),
+        theme: drawingLink({ color: name }),
+      });
+      const [white, text] = [link("background1"), link("text1")];
       return looks(
         kind === "outline"
           ? {
-              fill: "FFFFFF",
-              outline: { color, width: 12_700, dash: "solid" },
-              textColor: themeColor(state, "dk1"),
+              fill: white.color,
+              fillTheme: white.theme,
+              outline: { color, theme, width: 12_700, dash: "solid" },
+              textColor: text.color,
+              textColorTheme: text.theme,
             }
           : {
               fill: color,
-              outline: { color: darker(color, 0.5), width: 12_700, dash: "solid" },
-              textColor: "FFFFFF",
+              fillTheme: theme,
+              outline: {
+                color: changedColor(color, dark),
+                theme: { ...theme, mods: dark },
+                width: 12_700,
+                dash: "solid",
+              },
+              textColor: white.color,
+              textColorTheme: white.theme,
             },
       )(state, dispatch);
     },
@@ -1764,11 +1838,19 @@ const GRADIENT_ACTIONS: readonly Action[] = [
         heading,
         command: (state, dispatch) => {
           // Of the shape's color: none to vary, no gradient.
-          const fill = selectedDrawing(state)?.node.attrs.fill;
+          const attrs = selectedDrawing(state)?.node.attrs;
+          const fill = attrs && themedDrawing(attrs, themeOf(state)).fill;
           return (
             shapeSelected(state) &&
             typeof fill === "string" &&
-            looks({ gradient: gradientVariation(fill, variation, angle) })(state, dispatch)
+            looks({
+              gradient: gradientVariation(
+                fill,
+                variation,
+                angle,
+                attrs?.fillTheme as ColorLinkJSON | null,
+              ),
+            })(state, dispatch)
           );
         },
       }),
@@ -2832,10 +2914,7 @@ export function dialogLists(state: EditorState) {
   return {
     fonts: fontOptions(state).map((option) => option.value),
     sizes: SIZES,
-    colors: themeColors(state).filter(
-      (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-        c.shade === undefined && c.color !== null,
-    ),
+    colors: plainColors(state),
   };
 }
 /** Keys that open a box's list (not the arrows that step its value on Windows). */
@@ -3123,10 +3202,11 @@ const GROUPS: Item[][] = [
         columns: 10,
         custom: true,
         value: (state) => {
-          const fill = (cellAt(state)?.attrs.shading as { fill?: string } | null)?.fill;
+          const shading = cellAt(state)?.attrs.shading as { fill?: string } | null | undefined;
+          const fill = shading && themedShading(shading, themeOf(state)).fill;
           return fill && fill.toLowerCase() !== "auto" ? `#${fill.toLowerCase()}` : null;
         },
-        pick: (color) => setCellShading(color ? color.slice(1).toUpperCase() : null),
+        pick: (color, theme) => setCellShading(hex(color), theme),
       },
     },
   ],
@@ -3645,10 +3725,14 @@ const RIBBON_ITEMS: readonly Item[] = [
       columns: 10,
       custom: true,
       value: (state) => {
-        const fill = selectedDrawing(state)?.node.attrs.fill;
-        return typeof fill === "string" ? `#${fill.toLowerCase()}` : null;
+        const attrs = selectedDrawing(state)?.node.attrs;
+        const fill = attrs && themedDrawing(attrs, themeOf(state)).fill;
+        return typeof fill === "string"
+          ? swatchOf(state, fill, attrs?.fillTheme as ColorLinkJSON | null)
+          : null;
       },
-      pick: (color) => looks({ fill: hex(color) }),
+      pick: (color, theme) =>
+        looks({ fill: hex(color), ...(theme ? { fillTheme: drawingLink(theme) } : {}) }),
     },
   },
   {
@@ -3669,10 +3753,16 @@ const RIBBON_ITEMS: readonly Item[] = [
       columns: 10,
       custom: true,
       value: (state) => {
-        const color = outlineOf(state)?.color;
-        return color ? `#${color.toLowerCase()}` : null;
+        const line = outlineOf(state);
+        const color = line && themedDrawing(line, themeOf(state)).color;
+        return color ? swatchOf(state, color, line.theme) : null;
       },
-      pick: (color) => looks({ outline: color ? { color: hex(color) as string } : null }),
+      pick: (color, theme) =>
+        looks({
+          outline: color
+            ? { color: hex(color) as string, ...(theme ? { theme: drawingLink(theme) } : {}) }
+            : null,
+        }),
     },
   },
   {
@@ -4043,7 +4133,51 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: (state) => insertShape("rect")(state),
     render: ShapeGallery,
   },
-  // Word's Design tab (Phase 32): its Page Background group.
+  // Word's Design tab: its Document Formatting group (Phase 55).
+  {
+    key: "themes",
+    label: "Themes",
+    text: "Themes",
+    enabled: isWord,
+    actions: themeActions("themes"),
+  },
+  {
+    key: "styleSets",
+    label: "Style Set",
+    text: "Style Set",
+    enabled: isWord,
+    actions: STYLE_SET_ACTIONS,
+  },
+  {
+    key: "themeColors",
+    label: "Theme Colors",
+    text: "Colors",
+    enabled: isWord,
+    actions: themeActions("themeColors"),
+  },
+  {
+    key: "themeFonts",
+    label: "Theme Fonts",
+    text: "Fonts",
+    enabled: isWord,
+    actions: themeActions("themeFonts"),
+  },
+  {
+    key: "documentSpacing",
+    label: "Paragraph spacing",
+    text: "Paragraph Spacing",
+    enabled: isWord,
+    actions: SPACING_ACTIONS,
+  },
+  {
+    key: "setAsDefault",
+    label: "Set as Default",
+    text: "Set as Default",
+    enabled: isWord,
+    // Shown only with the app's `onSetAsDefault`, which the toolbar gives it.
+    command: () => false,
+  },
+  // …and its Page Background group (Phase 32).
   {
     key: "pageColor",
     label: "Page color",
@@ -4057,7 +4191,7 @@ const RIBBON_ITEMS: readonly Item[] = [
         const color = pageColorOf(state);
         return color ? `#${color.toLowerCase()}` : null;
       },
-      pick: (color) => setPageColor(color ? color.slice(1).toUpperCase() : null),
+      pick: (color, theme) => setPageColor(hex(color), theme),
     },
   },
   // Layout ▸ Page Setup ▸ Hyphenation (38.4): Word's None and Automatic, for the document.
@@ -4100,12 +4234,20 @@ const RIBBON_ITEMS: readonly Item[] = [
       columns: 10,
       custom: true,
       value: (state) => {
-        const fill = paragraphBordersAt(state)?.shading?.fill;
+        const shading = paragraphBordersAt(state)?.shading;
+        const fill = shading && themedShading(shading, themeOf(state)).fill;
         return fill && fill.toLowerCase() !== "auto" ? `#${fill.toLowerCase()}` : null;
       },
-      pick: (color) =>
+      pick: (color, theme) =>
         setParagraphShading(
-          color ? { pattern: "clear", color: "auto", fill: color.slice(1).toUpperCase() } : null,
+          color
+            ? {
+                pattern: "clear",
+                color: "auto",
+                fill: hex(color) as string,
+                ...(theme ? themeFill(theme) : {}),
+              }
+            : null,
         ),
     },
   },
@@ -4438,10 +4580,21 @@ export type ToolbarItemName =
   | "cellBottomRight"
   | "tableDelete"
   | "altText"
-  | "rotate";
+  | "rotate"
+  | "themes"
+  | "styleSets"
+  | "themeColors"
+  | "themeFonts"
+  | "documentSpacing"
+  | "setAsDefault";
 
 /** The built-in menu buttons of `actions`. */
 type ToolbarMenuName =
+  | "themes"
+  | "styleSets"
+  | "themeColors"
+  | "themeFonts"
+  | "documentSpacing"
   | "selectTable"
   | "selectMenu"
   | "header"
@@ -4630,7 +4783,9 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "coverPage:V blankPage:NP pageBreak:B table:T picture:P shapes:SH link:I bookmark:K " +
     "crossReference:RF newComment:L header:H footer:O pageNumber:NU textBox:X fields:Q " +
     "dateTime:D equation:E symbol:U",
-  design: "watermark:PW pageColor:PC pageBorders:PB",
+  design:
+    "themes:TH styleSets:S themeColors:TC themeFonts:TF documentSpacing:PS setAsDefault:D " +
+    "watermark:PW pageColor:PC pageBorders:PB",
   layout:
     "margins:M orientation:O pageSize:SZ columns:J breaks:B lineNumbers:LN hyphenation:H " +
     "pageSetup:SP indentLeft:IL indentRight:IR spaceBefore:SB spaceAfter:SA " +
@@ -4873,6 +5028,15 @@ const RIBBON: readonly ToolbarTab[] = (() => {
       key: "design",
       label: "Design",
       items: [
+        group(
+          "Document Formatting",
+          large(t.themes),
+          large(t.styleSets),
+          large(t.themeColors),
+          large(t.themeFonts),
+          t.documentSpacing,
+          t.setAsDefault,
+        ),
         group("Page Background", large(t.watermark), large(t.pageColor), large(t.pageBorders)),
       ],
     },
@@ -5205,6 +5369,8 @@ const DIALOG_APPLIES: Record<ToolbarDialogName, (state: EditorState) => boolean>
   layout: (state) => objectLayoutEnabled(state),
   layoutWrapping: (state) => objectLayoutEnabled(state),
   layoutSize: (state) => objectLayoutEnabled(state),
+  themeColors: isWord,
+  themeFonts: isWord,
 };
 
 type ListDialogName =
@@ -5232,6 +5398,8 @@ const TABLE_DIALOGS: ReadonlySet<string> = new Set<TableLayoutDialogName>([
   "deleteCells",
   "formula",
 ]);
+const isThemeDialog = (name: string): name is "themeColors" | "themeFonts" =>
+  name === "themeColors" || name === "themeFonts";
 const isTableDialog = (name: string): name is TableLayoutDialogName => TABLE_DIALOGS.has(name);
 
 /** What there is only with a comments pane. */
@@ -5239,14 +5407,16 @@ const COMMENT_ITEMS: ReadonlySet<string> = new Set(["newComment", "showComments"
 
 /**
  * Whether a toolbar has what the item of `key` needs: a comments pane, the app's `compare`, the
- * editor's `autoFormat()`. @internal
+ * editor's `autoFormat()`, the app's `onSetAsDefault`. @internal
  */
 export const itemShown = (
   key: string,
   comments: boolean,
   comparable: boolean,
   autoFormats: boolean,
+  defaults = false,
 ) =>
+  (defaults || key !== "setAsDefault") &&
   (comments || !COMMENT_ITEMS.has(key)) &&
   (comparable || key !== "compare") &&
   (autoFormats || key !== "autoFormat");
@@ -5519,6 +5689,8 @@ export function FoliToolbar({
   comments = false,
   onlyOwnComments = false,
   compare,
+  themes,
+  onSetAsDefault,
   localFonts = true,
   units,
   upload,
@@ -5609,13 +5781,39 @@ export function FoliToolbar({
   const stableGroups = lastGroups.current;
   const comparable = compare !== undefined;
   const autoFormats = useEditorState(hasAutoFormat, { editor });
+  const defaults = onSetAsDefault !== undefined;
+  const setAsDefault = useRef(onSetAsDefault);
+  setAsDefault.current = onSetAsDefault;
+  const lastThemes = useRef(themes);
+  if (!sameItems(lastThemes.current, themes)) lastThemes.current = themes;
+  const ownThemes = lastThemes.current;
+  /** A built-in item with what the app gives it: its themes, where a default look goes. */
+  const equipped = useCallback(
+    (item: Item): Item => {
+      const { key } = item;
+      if (key === "setAsDefault")
+        return {
+          ...item,
+          command: (state, dispatch) => {
+            const look = documentLook(state);
+            if (look && dispatch) setAsDefault.current?.(look);
+            return look !== null;
+          },
+        };
+      if (!ownThemes?.length || !isFoliItem(item)) return item;
+      return key === "themes" || key === "themeColors" || key === "themeFonts"
+        ? { ...item, actions: themeActions(key, ownThemes) }
+        : item;
+    },
+    [ownThemes],
+  );
   const { groups, items, selectStates } = useMemo(() => {
     const groups = ((stableGroups ?? GROUPS) as ToolbarGroups)
       .map((group) => {
         const launcher = launcherOf(group) as Item | undefined;
-        const own = (itemsOf(group) as readonly Item[]).filter((item) =>
-          itemShown(item.key, comments, comparable, autoFormats),
-        );
+        const own = (itemsOf(group) as readonly Item[])
+          .filter((item) => itemShown(item.key, comments, comparable, autoFormats, defaults))
+          .map(equipped);
         // The launcher is the group's last item, for the arrow keys and the More panel.
         return {
           label: labelOf(group),
@@ -5634,7 +5832,17 @@ export function FoliToolbar({
         console.warn(`FoliToolbar: two items have the key "${twice}"; each needs its own`);
     }
     return { groups, items, selectStates: statesOf(items, body, commentOnly, onlyOwnComments) };
-  }, [stableGroups, comments, comparable, onlyOwnComments, body, commentOnly, autoFormats]);
+  }, [
+    stableGroups,
+    comments,
+    comparable,
+    onlyOwnComments,
+    body,
+    commentOnly,
+    autoFormats,
+    defaults,
+    equipped,
+  ]);
   const [menu, setMenu] = useState<string | null>(null);
   const states = useEditorState(selectStates, { editor, isEqual: sameStates });
   // While the list of undo steps is open: drawn again when they change (others' changes come).
@@ -6023,13 +6231,18 @@ export function FoliToolbar({
   }, [disabled, menuGone]);
 
   // The color last picked from each color button in two halves, which its press picks again.
-  const [lastColors, setLastColors] = useState<Readonly<Record<string, string | null>>>({});
-  const pressColor = (item: Item): string | null => {
-    const last = lastColors[givenKey(item)];
-    return last === undefined ? (item.colors?.press ?? null) : last;
+  type Picked = Pick<ToolbarColor, "color" | "theme">;
+  const [lastColors, setLastColors] = useState<Readonly<Record<string, Picked>>>({});
+  const pressColor = (item: Item): Picked => {
+    const last = lastColors[givenKey(item)] ?? { color: item.colors?.press ?? null };
+    if (!last.color || !last.theme) return last;
+    // One of the theme's: as the theme has it now.
+    const { color, theme } = last;
+    const now = themedColor(color.slice(1).toUpperCase(), theme, themeOf(editor.state));
+    return { color: `#${now.toLowerCase()}`, theme };
   };
-  const picked = (item: Item, color: string | null) => {
-    if (item.half) setLastColors((colors) => ({ ...colors, [givenKey(item)]: color }));
+  const picked = (item: Item, { color, theme }: Picked) => {
+    if (item.half) setLastColors((colors) => ({ ...colors, [givenKey(item)]: { color, theme } }));
   };
 
   /** A command took the focus elsewhere: what is shown over the document goes, as after a click. */
@@ -6048,9 +6261,10 @@ export function FoliToolbar({
       openBuiltIn(opens, restore);
       return "opened";
     }
+    const last = pressColor(item);
     const command =
       item.colors && item.half === "press"
-        ? item.colors.pick(pressColor(item))
+        ? item.colors.pick(last.color, last.theme)
         : (action?.command ?? (double && item.double ? item.double : item.command));
     if (!command || item.actions || typeof opens === "function") return;
     runHere(command, item.label, item.pressed ?? action?.checked);
@@ -6144,7 +6358,7 @@ export function FoliToolbar({
         for (const whole of [...itemsOf(group), ...(launcher ? [launcher] : [])] as Item[]) {
           // Quick access's own menu is of its buttons: not commands.
           if (whole.key === "quickAccessMenu") continue;
-          if (!itemShown(whole.key, comments, comparable, autoFormats)) continue;
+          if (!itemShown(whole.key, comments, comparable, autoFormats, defaults)) continue;
           const ours = isFoliItem(whole);
           if (!ours && seen.has(whole)) continue;
           const menuOurs = isFoliItem(whole, true);
@@ -6157,7 +6371,7 @@ export function FoliToolbar({
               ? { key, label, foli: own, id: `${own}/${label.replace("…", "")}` }
               : { key, label, id: `${to?.key ?? ""}:${key}` };
           };
-          for (const item of halves(whole)) {
+          for (const item of halves(equipped(whole))) {
             const state = () =>
               statesOf(
                 [item],
@@ -6211,7 +6425,7 @@ export function FoliToolbar({
               add({
                 ...named(
                   `${givenKey(item)}/${action.key}`,
-                  trLabel(action.label ?? action.key),
+                  action.verbatim ? action.label : trLabel(action.label ?? action.key),
                   arrow ? menuOurs : ours,
                 ),
                 where: [...where, label, ...(action.heading ? [trLabel(action.heading)] : [])],
@@ -6369,6 +6583,8 @@ export function FoliToolbar({
             return (current?.name === "symbol" && symbolInsert) ||
               // The clipboard's keys are not about the selection.
               (!replaced && current?.name === "clipboard") ||
+              // Nor are the theme's: they set only what was changed in them.
+              (!replaced && current && isThemeDialog(current.name)) ||
               // Nor is the change of a style: what others write meanwhile stays (`changeStyle`).
               (!replaced && current?.name === "style" && typeof current.style === "string") ||
               (current && kept?.eq(state.selection)) ||
@@ -6512,7 +6728,9 @@ export function FoliToolbar({
       | "lineNumbers"
       | "layout"
       | "layoutWrapping"
-      | "layoutSize";
+      | "layoutSize"
+      | "themeColors"
+      | "themeFonts";
     restore: HTMLElement | null;
     selection: EditorState["selection"];
     /** The style the style dialog changes, its document, and the editor it opened on. */
@@ -6531,10 +6749,12 @@ export function FoliToolbar({
       current &&
       (current.name === "style"
         ? current.document !== documentId || (!current.style && current.editor !== editor)
-        : (isListDialog(current.name) ||
-            isTableDialog(current.name) ||
-            current.name === "pasteSpecial") &&
-          current.editor !== editor)
+        : isThemeDialog(current.name)
+          ? current.document !== documentId
+          : (isListDialog(current.name) ||
+              isTableDialog(current.name) ||
+              current.name === "pasteSpecial") &&
+            current.editor !== editor)
         ? null
         : current,
     );
@@ -6680,7 +6900,8 @@ export function FoliToolbar({
         name === "lineNumbers" ||
         name === "layout" ||
         name === "layoutWrapping" ||
-        name === "layoutSize"
+        name === "layoutSize" ||
+        isThemeDialog(name)
       )
         setWordDialog({
           name,
@@ -6713,6 +6934,30 @@ export function FoliToolbar({
       return <MultilevelListDialog {...props} unit={unit} lists={dialogLists(editor.state)} />;
     if (name === "listIndents") return <ListIndentsDialog {...props} unit={unit} />;
     return <NumberingValueDialog {...props} />;
+  }
+
+  /** The open dialog of the theme's colors or fonts (Phase 55). */
+  function themeDialog({ name, restore }: NonNullable<typeof wordDialog>) {
+    const props = {
+      editor,
+      body,
+      onClose: (applied: boolean) => {
+        setWordDialog(null);
+        closed(applied, restore);
+      },
+    };
+    return (
+      <DialogCard anchor={restore} onDismiss={() => setWordDialog(null)}>
+        {name === "themeColors" ? (
+          <ThemeColorsDialog {...props} />
+        ) : (
+          <ThemeFontsDialog
+            {...props}
+            fonts={fontOptions(editor.state).map((font) => font.value)}
+          />
+        )}
+      </DialogCard>
+    );
   }
 
   function closeDialogs(keep?: "table") {
@@ -7617,7 +7862,8 @@ export function FoliToolbar({
                               aria-hidden="true"
                               style={{
                                 background:
-                                  (item.half ? pressColor(item) : state?.value) ?? "transparent",
+                                  (item.half ? pressColor(item).color : state?.value) ??
+                                  "transparent",
                               }}
                             />
                           )}
@@ -7661,6 +7907,7 @@ export function FoliToolbar({
                                   actions={actions}
                                   columns={item.columns}
                                   editor={editor}
+                                  body={body}
                                   state={editor.state}
                                   onPick={onPick}
                                   onClose={onClose}
@@ -7681,9 +7928,9 @@ export function FoliToolbar({
                               options={options}
                               columns={item.colors.columns}
                               current={state?.value ?? null}
-                              onPick={(color, pointer) => {
-                                editor.run(named(item.label, pick(color)));
-                                picked(item, color);
+                              onPick={(option, pointer) => {
+                                editor.run(named(item.label, pick(option.color, option.theme)));
+                                picked(item, option);
                                 setMenu(null);
                                 if (pointer) onClickCommand?.();
                                 else buttons.current[i]?.focus();
@@ -7737,7 +7984,7 @@ export function FoliToolbar({
                                     editor.state.tr.setSelection(opened.state.selection),
                                   );
                                 editor.run(named(item.label, pick(color)));
-                                picked(item, color);
+                                picked(item, { color });
                                 if (opened?.pointer) onClickCommand?.();
                               }}
                             />
@@ -7961,10 +8208,7 @@ export function FoliToolbar({
             {wordDialog?.name === "pageBorders" && !disabled && (
               <PageBordersDialog
                 editor={editor}
-                colors={themeColors(editor.state).filter(
-                  (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                    c.shade === undefined && c.color !== null,
-                )}
+                colors={plainColors(editor.state)}
                 onClose={(applied) => {
                   const { restore } = wordDialog;
                   setWordDialog(null);
@@ -8162,6 +8406,7 @@ export function FoliToolbar({
                 }}
               />
             )}
+            {wordDialog && isThemeDialog(wordDialog.name) && !disabled && themeDialog(wordDialog)}
             {wordDialog?.name === "lineNumbers" && !disabled && (
               <LineNumbersDialog
                 editor={editor}
@@ -8176,10 +8421,7 @@ export function FoliToolbar({
             {wordDialog?.name === "bordersShading" && !disabled && (
               <BordersShadingDialog
                 editor={editor}
-                colors={themeColors(editor.state).filter(
-                  (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                    c.shade === undefined && c.color !== null,
-                )}
+                colors={plainColors(editor.state)}
                 onClose={(applied) => {
                   const { restore } = wordDialog;
                   setWordDialog(null);
@@ -8191,10 +8433,7 @@ export function FoliToolbar({
               <WatermarkDialog
                 editor={editor}
                 fonts={fontOptions(editor.state).map((option) => option.value)}
-                colors={themeColors(editor.state).filter(
-                  (c): c is ToolbarColor & { color: string; name: ToolbarMessage } =>
-                    c.shade === undefined && c.color !== null,
-                )}
+                colors={plainColors(editor.state)}
                 upload={upload ?? undefined}
                 onClose={(applied) => {
                   const { restore } = wordDialog;
@@ -8377,7 +8616,7 @@ function ColorMenu({
   /** With it, the colors are swatches in a grid this wide, under the null entries. */
   columns?: number | undefined;
   current: string | null;
-  onPick: (color: string | null, pointer: boolean) => void;
+  onPick: (option: ToolbarColor, pointer: boolean) => void;
   onClose: (refocus: boolean) => void;
   /** With it, a last entry that asks for any color. */
   onCustom?: ((pointer: boolean) => void) | undefined;
@@ -8385,7 +8624,9 @@ function ColorMenu({
   const t = useT();
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   // One entry checked, also when two swatches have the same color.
-  const checked = options.findIndex((option) => option.color === current);
+  const exact = options.findIndex((option) => option.color === current);
+  const checked =
+    exact < 0 ? options.findIndex((option) => sameColor(option.color, current)) : exact;
   const grid = columns !== undefined && columns > 0;
   const rows = options.flatMap((option, i) => (grid && option.color === null ? [i] : []));
   const swatches = options.flatMap((option, i) => (grid && option.color === null ? [] : [i]));
@@ -8458,7 +8699,7 @@ function ColorMenu({
         tabIndex={-1}
         className={cell ? "foli-menu-cell" : "foli-menu-item"}
         onMouseDown={(event) => event.preventDefault()}
-        onClick={(event) => onPick(option.color, event.detail > 0)}
+        onClick={(event) => onPick(option, event.detail > 0)}
       >
         <span
           className="foli-menu-swatch"
@@ -8655,6 +8896,7 @@ function ActionMenu({
   actions,
   columns,
   editor,
+  body,
   state,
   onPick,
   onClose,
@@ -8667,12 +8909,30 @@ function ActionMenu({
   columns?: number | undefined;
   /** For `checked`, with `state`. */
   editor: Editor;
+  /** The body's editor: its pages show what an entry would do. */
+  body: Editor;
   state: EditorState;
   onPick: (action: Action, pointer: boolean) => void;
   onClose: (refocus: boolean) => void;
 }) {
   const t = useT();
+  const preview = usePreview(body);
+  /** The pointer or the keys rest on entry `i`: the pages show it, or nothing more. */
+  const rest = (i: number) => {
+    const action = actions[i];
+    if (actions.some((a) => a.previews))
+      preview(action?.previews && enabled[i] ? action.command : null);
+  };
   const items = useRef<(HTMLButtonElement | null)[]>([]);
+  // Under its button, but not past the window's edge.
+  const menu = useRef<HTMLDivElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    const element = menu.current;
+    if (!element) return;
+    const { left, right } = element.getBoundingClientRect();
+    const past = right + 8 - element.ownerDocument.documentElement.clientWidth;
+    if (past > 0) element.style.translate = `${-Math.min(past, Math.max(0, left - 8))}px 0`;
+  }, []);
   // The grid square under the pointer or focus (the table picker lights the squares up to it).
   const [hot, setHot] = useState<{ rows: number; columns: number } | null>(null);
   // Dry runs, once per opening (not after every transaction); the table picker's squares
@@ -8723,6 +8983,7 @@ function ActionMenu({
     if (next !== undefined) {
       event.preventDefault();
       items.current[next]?.focus();
+      rest(next);
     } else if (event.key === "Escape") {
       event.preventDefault();
       onClose(true);
@@ -8733,11 +8994,13 @@ function ActionMenu({
     <div
       role="menu"
       aria-label={label}
+      ref={menu}
       className={`foli-menu foli-menu-of-${kind}`}
       onKeyDown={onKeyDown}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose(false);
       }}
+      onMouseLeave={() => rest(-1)}
     >
       {(cells ? [actions.slice(0, cells), actions.slice(cells)] : [actions]).map((part, p) => {
         const entries = part.map((action, j) => {
@@ -8762,6 +9025,7 @@ function ActionMenu({
               if (enabled[i]) onPick(action, event.detail > 0);
             },
             onFocus: () => setHot(action.grid ?? null),
+            onMouseEnter: () => rest(i),
           };
           const { grid } = action;
           if (grid) {
@@ -8790,6 +9054,7 @@ function ActionMenu({
           const named = heading
             ? { "aria-label": `${t(action.label as ToolbarMessage)}, ${heading}` }
             : {};
+          const label = action.verbatim ? action.label : t(action.label as ToolbarMessage);
           const button = action.checked ? (
             <button
               key={action.key}
@@ -8798,11 +9063,15 @@ function ActionMenu({
               role="menuitemcheckbox"
               aria-checked={action.checked(state, editor)}
             >
-              {t(action.label as ToolbarMessage)}
+              {label}
+              {action.sample && " "}
+              {action.sample?.(body.state)}
             </button>
           ) : (
             <button key={action.key} {...props} {...named} role="menuitem">
-              {t(action.label as ToolbarMessage)}
+              {label}
+              {action.sample && " "}
+              {action.sample?.(body.state)}
             </button>
           );
           return heading && part[j - 1]?.heading !== action.heading ? (

@@ -8,7 +8,7 @@
  * text, a shape in a note, a comment or a text box, and a VML-only shape stay opaque.
  */
 import type { NodeJSON } from "@folijs/core";
-import { outerShadowOf } from "@folijs/core/internal";
+import { type ColorLinkJSON, LINK_NAMES, outerShadowOf } from "@folijs/core/internal";
 import type { DocxPackage } from "../package.js";
 import type { XmlElement } from "../xml.js";
 import { A, elements, integer, isW, REL } from "./ooxml.js";
@@ -16,14 +16,17 @@ import { floatOf, WP } from "./pictures.js";
 import { sourceOf } from "./properties.js";
 import {
   addStory,
-  colorOf,
   DEFAULT_INSET,
   descendant,
   emu,
   firstColor,
+  followsTheme,
   holdsBoxes,
   kid,
+  linkUnder,
   MC,
+  type Paint,
+  paintOf,
   plain,
   sameInset,
   type TextBoxContext,
@@ -81,21 +84,21 @@ function themeStyles(context: TextBoxContext): Styles {
 /** A style reference's (`a:fillRef`, `a:lnRef`) index and color. */
 function reference(el: XmlElement | undefined, context: TextBoxContext) {
   const idx = integer(plain(el, "idx"));
-  return { idx: idx ?? 0, color: colorOf(firstColor(el), context) };
+  return { idx: idx ?? 0, color: paintOf(firstColor(el), context) };
 }
 
 /** A gradient (`a:gradFill`) as the node's `gradient`; `placeholder` for a theme style's `phClr`. */
 function gradientOf(
   grad: XmlElement,
   context: TextBoxContext,
-  placeholder?: string,
+  placeholder?: Paint,
 ): Json | undefined {
   const stops: Json[] = [];
   for (const gs of elements(kid(grad, A, "gsLst") ?? grad).filter((e) => e.local === "gs")) {
     const position = integer(plain(gs, "pos"));
-    const color = colorOf(firstColor(gs), context, placeholder);
-    if (position === undefined || position < 0 || position > 100_000 || !color) return undefined;
-    stops.push({ position, color });
+    const paint = paintOf(firstColor(gs), context, placeholder);
+    if (position === undefined || position < 0 || position > 100_000 || !paint) return undefined;
+    stops.push({ position, ...paint });
   }
   if (stops.length < 2 || stops.length > 32) return undefined;
   const path = plain(kid(grad, A, "path"), "path");
@@ -111,23 +114,28 @@ function gradientOf(
 }
 
 /** What a fill element says: a color, a gradient, none; undefined for a fill Foli does not draw. */
-type Fill = { fill: string | null; gradient?: Json } | undefined;
+type Fill = { fill: string | null; fillTheme?: ColorLinkJSON; gradient?: Json } | undefined;
+
+const solid = (paint: Paint): { fill: string; fillTheme?: ColorLinkJSON; gradient?: Json } => ({
+  fill: paint.color,
+  ...linkUnder("fillTheme", paint),
+});
 
 function fillElement(
   el: XmlElement | undefined,
   context: TextBoxContext,
-  placeholder?: string,
+  placeholder?: Paint,
 ): Fill | "unknown" {
   if (!el) return undefined;
   if (el.local === "noFill") return { fill: null };
   if (el.local === "solidFill") {
-    const color = colorOf(firstColor(el), context, placeholder);
-    return color ? { fill: color } : "unknown";
+    const paint = paintOf(firstColor(el), context, placeholder);
+    return paint ? solid(paint) : "unknown";
   }
   if (el.local === "gradFill") {
     const gradient = gradientOf(el, context, placeholder);
     if (!gradient) return "unknown";
-    return { fill: (gradient.stops as Json[])[0]?.color as string, gradient };
+    return { ...solid((gradient.stops as unknown as Paint[])[0] as Paint), gradient };
   }
   // A picture, a pattern, the group's fill: not drawn.
   return "unknown";
@@ -156,7 +164,7 @@ export function shapeFill(
   const list = idx >= 1001 ? styles.backgrounds : styles.fills;
   const themed = list[(idx >= 1001 ? idx - 1001 : idx - 1) as number];
   // No theme to say (a new package): the reference's color as a solid fill, as Word's default.
-  if (!themed) return color ? { fill: color } : { fill: null };
+  if (!themed) return color ? solid(color) : { fill: null };
   return fillElement(themed, context, color) ?? { fill: null };
 }
 
@@ -198,14 +206,16 @@ export function shapeShadow(
   style: XmlElement | undefined,
   context: TextBoxContext,
 ): Json | undefined {
+  const links: Record<string, ColorLinkJSON> = {};
+  if (followsTheme(context)) for (const name of LINK_NAMES) links[name] = { color: name };
   if (kid(spPr, A, "effectLst") || kid(spPr, A, "effectDag"))
-    return outerShadowOf(sourceOf(context, spPr), themeColors(context));
+    return outerShadowOf(sourceOf(context, spPr), themeColors(context), links);
   const ref = kid(style, A, "effectRef");
   const { idx, color } = reference(ref, context);
   const themed = ref && idx > 0 ? themeStyles(context).effects[idx - 1] : undefined;
-  return themed
-    ? outerShadowOf(themed, { ...themeColors(context), ...(color ? { phClr: color } : {}) })
-    : undefined;
+  if (!themed) return undefined;
+  const colors = { ...themeColors(context), ...(color ? { phClr: color.color } : {}) };
+  return outerShadowOf(themed, colors, { ...links, ...linkUnder("phClr", color) });
 }
 
 /** The shape's line: its own `a:ln` over its style's (`a:lnRef` into the theme); null for none. */
@@ -223,7 +233,7 @@ export function shapeLine(
   let fill = fillElement(fillChild(ln), context);
   if (fill === undefined && ref && idx > 0)
     fill = themed ? fillElement(fillChild(themed), context, refColor) : undefined;
-  if (fill === undefined) fill = ref && idx > 0 && refColor ? { fill: refColor } : { fill: null };
+  if (fill === undefined) fill = ref && idx > 0 && refColor ? solid(refColor) : { fill: null };
   if (fill === "unknown") return "unknown";
   if (!fill.fill) return null;
   const width = emu(plain(ln, "w")) ?? emu(plain(themed, "w")) ?? 9525;
@@ -236,6 +246,7 @@ export function shapeLine(
   const tail = lineEnd(kid(ln, A, "tailEnd") ?? kid(themed, A, "tailEnd"));
   return {
     color: fill.fill,
+    ...(fill.fillTheme ? { theme: fill.fillTheme } : {}),
     width,
     ...(dash && dash !== "solid" && (DASHES.has(dash) || dash === "custom") ? { dash } : {}),
     ...(head ? { head } : {}),
@@ -393,7 +404,7 @@ function shapeIn(
     bottom: emu(plain(body, "bIns")) ?? DEFAULT_INSET.bottom,
   };
   const anchor = plain(body, "anchor");
-  const textColor = colorOf(firstColor(kid(style, A, "fontRef")), context);
+  const textColor = paintOf(firstColor(kid(style, A, "fontRef")), context);
   const docPr = kid(frame, WP, "docPr");
   const alt = plain(docPr, "descr");
   const title = plain(docPr, "title");
@@ -411,6 +422,7 @@ function shapeIn(
       ...(flag("flipH") ? { flipH: true } : {}),
       ...(flag("flipV") ? { flipV: true } : {}),
       fill: fill.fill,
+      ...(fill.fillTheme ? { fillTheme: fill.fillTheme } : {}),
       ...(fill.gradient ? { gradient: fill.gradient } : {}),
       outline,
       ...(shadow ? { shadow } : {}),
@@ -421,7 +433,9 @@ function shapeIn(
           ? { verticalAlign: "bottom" }
           : {}),
       ...(txbx && kid(body, A, "spAutoFit") ? { autoFit: true } : {}),
-      ...(txbx && textColor ? { textColor } : {}),
+      ...(txbx && textColor
+        ? { textColor: textColor.color, ...linkUnder("textColorTheme", textColor) }
+        : {}),
       ...(alt !== undefined ? { alt } : {}),
       ...(title !== undefined ? { title } : {}),
       ...(decorative === "1" || decorative === "true" ? { decorative: true } : {}),

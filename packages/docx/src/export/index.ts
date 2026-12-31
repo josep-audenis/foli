@@ -48,6 +48,7 @@ import {
 import { drawingXml, Media, pictureBytes } from "./pictures.js";
 import { same, sectionXml } from "./properties.js";
 import { textBoxXml } from "./textboxes.js";
+import { editedThemeXml, newThemeXml, refreshedColors, themeChanged, themeOfNew } from "./theme.js";
 import { adoptKeptTints } from "./tints.js";
 import {
   DEFAULT_NAMESPACES,
@@ -73,8 +74,21 @@ const CT = {
   footer: "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
   footnotes: "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
   endnotes: "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
+  theme: "application/vnd.openxmlformats-officedocument.theme+xml",
   rels: "application/vnd.openxmlformats-package.relationships+xml",
 };
+
+/** The parts whose colors may be links to the theme (beside the document, whose type varies). */
+const WITH_COLORS: ReadonlySet<string | undefined> = new Set([
+  CT.main,
+  CT.styles,
+  CT.numbering,
+  CT.comments,
+  CT.header,
+  CT.footer,
+  CT.footnotes,
+  CT.endnotes,
+]);
 
 const encoder = new TextEncoder();
 
@@ -379,6 +393,7 @@ export async function exportDocx(
   media.unchangedStory = unchanged;
   media.styleShadowsUnread =
     typeof document.schemaVersion === "number" && document.schemaVersion < 17;
+  media.linksUnread = typeof document.schemaVersion === "number" && document.schemaVersion < 20;
   if (!original) return newPackage(doc, referenced.isReferenced, options, media);
   const written = await intoPackage(
     doc,
@@ -552,7 +567,10 @@ async function intoPackage(
   // Content is written with `w:` and `r:`: where the part does not declare one, the body's start
   // tag does.
   const word = wordScope(
-    scoped(namespacesOf(main.root, main.source), declarationsOf(body)),
+    scoped(
+      { ...namespacesOf(main.root, main.source), linksUnread: media.linksUnread },
+      declarationsOf(body),
+    ),
     main.root,
     body,
   );
@@ -582,7 +600,10 @@ async function intoPackage(
   /** An existing part to write into: `w:` and `r:` in scope, declared by its root where needed. */
   const originalOf = (name: string): { o: OriginalPart; ns: Namespaces } => {
     const { root, source } = pkg.xml(name);
-    const scope = wordScope(namespacesOf(root, source), root);
+    const scope = wordScope(
+      { ...namespacesOf(root, source), linksUnread: media.linksUnread },
+      root,
+    );
     return { o: { root, source, declare: scope.declare }, ns: scope.namespaces };
   };
 
@@ -644,6 +665,20 @@ async function intoPackage(
     (o, ns) => numberingXml(doc, o, ns),
     numbered,
   );
+
+  // The theme (Phase 55): a document without one leaves the package's, if any, as it is.
+  const { theme } = doc;
+  const relatedTo = (type: string) =>
+    pkg.relationships(mainName).find((r) => r.type === type && !r.external)?.partName;
+  const retheme = !!theme && themeChanged(pkg, relatedTo(REL.theme), theme);
+  if (theme && retheme)
+    part(
+      REL.theme,
+      "/word/theme/theme1.xml",
+      CT.theme,
+      (o) => (o ? editedThemeXml(o.source, o.root, theme) : newThemeXml(theme)),
+      true,
+    );
 
   // Comments: their hyperlinks resolve against the comments part's relationships.
   const commentsName = pkg
@@ -789,6 +824,27 @@ async function intoPackage(
     }
   }
   if (rels.added.length) writeRelationships(mainName, rels);
+  if (theme && retheme) {
+    // The colors beside links to the theme, for readers that do not know themes (Word writes
+    // them too), in every part of text, those written above or not.
+    const decoder = new TextDecoder();
+    const names = new Set([mainName]);
+    for (const { partName, external } of pkg.relationships(mainName))
+      if (partName && !external && WITH_COLORS.has(pkg.part(partName)?.contentType))
+        names.add(partName);
+    for (const name of names) {
+      const written = replace.get(name);
+      const text = written ? decoder.decode(written) : pkg.text(name);
+      const now = refreshedColors(text, theme);
+      if (now !== text) replace.set(name, encoder.encode(utf8Declaration(now)));
+    }
+    for (const [i, one] of add.entries())
+      if (WITH_COLORS.has(one.contentType))
+        add[i] = {
+          ...one,
+          data: encoder.encode(refreshedColors(decoder.decode(one.data), theme)),
+        };
+  }
   // Charts whose data or title changed: their parts and workbooks (Phase 45).
   await writeCharts(media, replace);
   add.push(...media.added);
@@ -847,11 +903,12 @@ async function newPackage(
   media: Media,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const rels = new Relationships([]);
-  const context = contextFor(DEFAULT_NAMESPACES, rels, media, "/word/document.xml");
+  const namespaces = { ...DEFAULT_NAMESPACES, linksUnread: media.linksUnread };
+  const context = contextFor(namespaces, rels, media, "/word/document.xml");
   const { ext: _ext, ...color } = doc.settings?.background ?? {};
   const wanted = doc.settings?.background;
   const background = wanted && !noBackground(wanted) ? backgroundXml("w:", color) : "";
-  const main = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document ${NEW_ROOT_ATTRIBUTES}>${background}<w:body>${blocksXml(doc.content.content ?? [], context)}${bodySection(doc, DEFAULT_NAMESPACES)}</w:body></w:document>`;
+  const main = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<w:document ${NEW_ROOT_ATTRIBUTES}>${background}<w:body>${blocksXml(doc.content.content ?? [], context)}${bodySection(doc, namespaces)}</w:body></w:document>`;
   const parts: { name: string; text: string; contentType: string }[] = [
     { name: "/word/document.xml", text: main, contentType: CT.main },
   ];
@@ -859,13 +916,15 @@ async function newPackage(
     parts.push({ name, text, contentType });
     rels.add(type, relative("/word/document.xml", name), false);
   };
-  add("/word/styles.xml", REL.styles, CT.styles, stylesXml(doc, undefined, DEFAULT_NAMESPACES));
+  add("/word/styles.xml", REL.styles, CT.styles, stylesXml(doc, undefined, namespaces));
+  const theme = themeOfNew(doc);
+  if (theme) add("/word/theme/theme1.xml", REL.theme, CT.theme, newThemeXml(theme));
   if (doc.numbering.abstracts.length + doc.numbering.instances.length) {
     add(
       "/word/numbering.xml",
       REL.numbering,
       CT.numbering,
-      numberingXml(doc, undefined, DEFAULT_NAMESPACES),
+      numberingXml(doc, undefined, namespaces),
     );
   }
   for (const [id, story] of Object.entries(doc.stories ?? {})) {
@@ -877,11 +936,11 @@ async function newPackage(
     const partRels = new Relationships([]);
     const inner = blocksXml(
       story.content.content ?? [],
-      contextFor(DEFAULT_NAMESPACES, partRels, media, name),
+      contextFor(namespaces, partRels, media, name),
     );
     parts.push({
       name,
-      text: wrapPart(undefined, root, DEFAULT_NAMESPACES, inner),
+      text: wrapPart(undefined, root, namespaces, inner),
       contentType,
     });
     rels.add(rel, relative("/word/document.xml", name), false, id);
@@ -902,7 +961,7 @@ async function newPackage(
       rel,
       contentType,
       notesXml(kind, stories, {}, () => false, isReferenced, undefined, {
-        ...contextFor(DEFAULT_NAMESPACES, partRels, media, name),
+        ...contextFor(namespaces, partRels, media, name),
         note: kind,
       }),
     );
@@ -919,11 +978,7 @@ async function newPackage(
       "/word/comments.xml",
       REL.comments,
       CT.comments,
-      commentsXml(
-        doc,
-        undefined,
-        contextFor(DEFAULT_NAMESPACES, commentRels, media, "/word/comments.xml"),
-      ),
+      commentsXml(doc, undefined, contextFor(namespaces, commentRels, media, "/word/comments.xml")),
     );
     if (commentRels.added.length)
       parts.push({
@@ -961,6 +1016,10 @@ async function newPackage(
       text: newPropertiesXml(properties),
       contentType: CORE_PROPERTIES_TYPE,
     });
+  // The colors beside links as the theme has them now, for readers that do not know themes.
+  if (doc.theme)
+    for (const one of parts)
+      if (WITH_COLORS.has(one.contentType)) one.text = refreshedColors(one.text, doc.theme);
   const overrides = [...parts, ...media.added]
     .filter((p) => p.contentType !== CT.rels)
     .map(

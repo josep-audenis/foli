@@ -16,7 +16,7 @@ import {
   type ReviewView,
   type SectionJSON,
 } from "@folijs/core";
-import { htmlLang, Resolver } from "@folijs/core/internal";
+import { htmlLang, Resolver, themedBorders } from "@folijs/core/internal";
 import { customDrawing } from "../extension.js";
 import {
   type BlockBox,
@@ -567,7 +567,7 @@ export function renderDocument(
   const pageSetups: Section[] = [];
   for (let p = count - 1; p >= 0; p--)
     pageSetups[p] = bandsOf[p]?.[0] ?? pageSetups[p + 1] ?? (sections.at(-1) as Section);
-  const color = pageColor(document.settings);
+  const color = pageColor(document.settings, document.theme);
   const image = imageSource(document.resources, options.resource);
   /** Whether page `p` is an even one, by Word's number, of a document mirroring its margins (42.5). */
   const mirrored = (p: number) =>
@@ -586,7 +586,12 @@ export function renderDocument(
       made.page.style.setProperty("print-color-adjust", "exact");
       made.page.style.setProperty("-webkit-print-color-adjust", "exact");
     }
-    const frame = pageBordersElement(doc, section.setup.pageBorders, geometry, !!page?.first);
+    const frame = pageBordersElement(
+      doc,
+      themedBorders(section.setup.pageBorders ?? {}, document.theme),
+      geometry,
+      !!page?.first,
+    );
     if (frame) made.page.append(frame);
     if (page?.sectionPages)
       for (const watermark of regions.watermarks(page.section, page))

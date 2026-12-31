@@ -5,8 +5,8 @@
  * table, row and cell elements around its units, built from the model for the rows a page holds.
  * Built with createElement only.
  */
-import type { Node as ModelNode } from "@folijs/core";
-import type { CellFormat, Resolver } from "@folijs/core/internal";
+import type { Node as ModelNode, ThemeJSON } from "@folijs/core";
+import { type CellFormat, type Resolver, themedBorders } from "@folijs/core/internal";
 import {
   borderJsonCss,
   cellBox,
@@ -80,6 +80,8 @@ export interface Frame {
   readonly fit: string;
   /** The page's text height (px): how long a vertical cell's text may be (`cellBox`). */
   readonly textHeight: number;
+  /** What its cells' diagonal borders take their colors from (the formats have the others'). */
+  readonly theme: ThemeJSON | undefined;
 }
 
 /**
@@ -228,6 +230,7 @@ function frameOf(
     first,
     end: units.length,
     textHeight,
+    theme: resolver.theme,
   };
 }
 
@@ -579,7 +582,7 @@ function rowElement(
       const css = borderJsonCss(format.borders[side]);
       if (css) s.setProperty(`border-${side}`, css);
     }
-    const diagonals = diagonalCss(cell.node.attrs.borders);
+    const diagonals = diagonalCss(themedBorders(cell.node.attrs.borders ?? {}, frame.theme));
     if (diagonals) diagonalStyle(s, diagonals);
     const box = cellBox(
       td,

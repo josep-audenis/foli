@@ -19,9 +19,11 @@ import {
   type WatermarkJSON,
   watermarkOf,
 } from "@folijs/core";
+import { themedBorder, themedShading, wordContext } from "@folijs/core/internal";
 import { measureImageFile } from "@folijs/view";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type ToolbarMessage, useT } from "./messages.js";
+import { type DialogColor, fillColor, lineColor } from "./palette.js";
 import { formatLength, type LengthUnit, parseLength } from "./units.js";
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
@@ -69,6 +71,7 @@ const APPLY_NAMES = [
 type ApplyTo = (typeof APPLY_NAMES)[number][0];
 type Setting = "none" | "box" | "custom";
 
+const themeOf = (state: EditorState) => wordContext(state)?.envelope.theme;
 const isLine = (style: string | undefined) => !!style && style !== "none" && style !== "nil";
 
 /**
@@ -85,7 +88,7 @@ export function PageBordersDialog({
   onClose,
 }: {
   editor: Editor;
-  colors: readonly { name: ToolbarMessage; color: string }[];
+  colors: readonly DialogColor[];
   /** `applied`: the document changed. */
   onClose: (applied: boolean) => void;
 }) {
@@ -105,11 +108,13 @@ export function PageBordersDialog({
         ? "box"
         : "custom";
     const display = borders?.display;
+    const shown = line && themedBorder(line, themeOf(editor.state));
     return {
       borders,
+      line,
       setting,
       style: line?.style ?? "single",
-      color: line?.color && line.color !== "auto" ? `#${line.color.toLowerCase()}` : "auto",
+      color: shown?.color && shown.color !== "auto" ? `#${shown.color.toLowerCase()}` : "auto",
       width: line?.size ?? 4,
       sides: Object.fromEntries(
         SIDES.map((side) => [side, !present.length || present.includes(side)]),
@@ -152,7 +157,7 @@ export function PageBordersDialog({
       style,
       size: width,
       space,
-      color: color === "auto" ? "auto" : color.slice(1).toUpperCase(),
+      ...lineColor(colors, color, initial.color, initial.line),
     };
     const before = initial.borders;
     const borders =
@@ -445,7 +450,7 @@ export function WatermarkDialog({
 }: {
   editor: Editor;
   fonts: readonly string[];
-  colors: readonly { name: ToolbarMessage; color: string }[];
+  colors: readonly DialogColor[];
   upload: ((file: File) => Promise<string | { src: string }>) | undefined;
   onClose: (applied: boolean) => void;
 }) {
@@ -751,7 +756,7 @@ export function BordersShadingDialog({
   onClose,
 }: {
   editor: Editor;
-  colors: readonly { name: ToolbarMessage; color: string }[];
+  colors: readonly DialogColor[];
   onClose: (applied: boolean) => void;
 }) {
   const t = useT();
@@ -769,18 +774,22 @@ export function BordersShadingDialog({
         return b?.style === line?.style && b?.size === line?.size && b?.color === line?.color;
       });
     const shading = at?.shading ?? null;
+    // As they are drawn: a color that follows the theme may not be the one stored.
+    const theme = themeOf(editor.state);
     const hex = (value: string | undefined) =>
       value && value !== "auto" ? `#${value.toLowerCase()}` : "auto";
     return {
       borders,
+      line,
+      shading,
       setting: (!present.length ? "none" : box ? "box" : "custom") as Setting,
       style: line?.style ?? "single",
-      color: hex(line?.color),
+      color: hex(line && themedBorder(line, theme).color),
       width: line?.size ?? 4,
       sides: Object.fromEntries(
         PARAGRAPH_SIDES.map((side) => [side, present.includes(side)]),
       ) as Record<ParagraphSide, boolean>,
-      fill: hex(shading?.fill),
+      fill: hex(shading ? themedShading(shading, theme).fill : undefined),
       pattern: shading?.pattern ?? "clear",
       patternColor: hex(shading?.color),
     };
@@ -804,7 +813,12 @@ export function BordersShadingDialog({
     event.preventDefault();
     const commands: Command[] = [];
     if (bordersChanged) {
-      const line = { style, size: width, space: 1, color: rgb(color) };
+      const line = {
+        style,
+        size: width,
+        space: 1,
+        ...lineColor(colors, color, initial.color, initial.line),
+      };
       const own = initial.borders;
       const shown =
         setting === "box"
@@ -839,7 +853,11 @@ export function BordersShadingDialog({
         setParagraphShading(
           fill === "auto" && pattern === "clear"
             ? null
-            : { pattern, color: pattern === "clear" ? "auto" : rgb(patternColor), fill: rgb(fill) },
+            : {
+                pattern,
+                color: pattern === "clear" ? "auto" : rgb(patternColor),
+                ...fillColor(colors, fill, initial.fill, initial.shading),
+              },
         ),
       );
     if (!commands.length) return onClose(false);

@@ -9,6 +9,7 @@
  */
 import type { Mark, Node, NodeType } from "../model/index.js";
 import type { ControlJSON } from "../v3/document.js";
+import { drawingLink, STANDARD_COLORS, themeColor, themeSlot } from "../v3/themecolor.js";
 import { attempt } from "./attempt.js";
 import { freshControlId, placeholderRun } from "./controls.js";
 import { closeHistory } from "./history.js";
@@ -91,7 +92,7 @@ function breaksHere(state: EditorState): boolean {
 /**
  * Insert ▸ Cover Page: a cover of `design` at the document's start (Word's way: replacing the
  * current one), on a page of its own, its title, subtitle, author and date controls showing
- * their placeholders, in the theme's colors at insertion. One undo step; in the body only, not
+ * their placeholders, in the theme's colors (which it follows). One undo step; in the body only, not
  * while tracking.
  */
 export function insertCoverPage(design: CoverPageDesign): Command {
@@ -177,12 +178,18 @@ export const insertBlankPage: Command = (state, dispatch) => {
 
 // ---------- the designs ----------
 
+/** A color of the theme: its slot, by Word's name, and what it is in the document's theme. */
+interface Slot {
+  name: string;
+  value: string;
+}
+
 interface Field {
   alias: "Title" | "Subtitle" | "Author" | "Date";
   placeholder: string;
   /** Half points. */
   size: number;
-  color?: string;
+  color?: Slot;
   bold?: boolean;
 }
 
@@ -196,9 +203,13 @@ function coverBlocks(
 ): { blocks: Node[]; controls: Record<string, ControlJSON>; envelope: WordEnvelope } {
   const { schema } = state;
   const word = wordContext(state);
-  const theme = word?.envelope.theme?.colors ?? {};
-  const accent = theme.accent1 ?? "156082";
-  const dark = theme.dk2 ?? "0E2841";
+  const slot = (name: string): Slot => ({
+    name,
+    value: (themeColor(word?.envelope.theme, name) ??
+      STANDARD_COLORS[themeSlot(name) as string]) as string,
+  });
+  const accent = slot("accent1");
+  const dark = slot("text2");
   // The cover's page is the first section's: the first block's that ends one, else the last's.
   let section = word?.envelope.section;
   let found = false;
@@ -216,12 +227,13 @@ function coverBlocks(
     const type = schema.marks[name];
     return type ? [type.create(attrs)] : [];
   };
+  const colored = ({ name, value }: Slot) => ({ value, themeColor: name });
   /** A content control showing its placeholder, in the field's look. */
   const field = (f: Field): Node[] => {
     const id = freshControlId(controls, fresh);
     const format = [
       { type: "fontSize", attrs: { value: f.size, complexScript: f.size } },
-      ...(f.color ? [{ type: "color", attrs: { value: f.color } }] : []),
+      ...(f.color ? [{ type: "color", attrs: colored(f.color) }] : []),
       ...(f.bold ? [{ type: "bold" }] : []),
     ];
     const control: ControlJSON =
@@ -245,7 +257,7 @@ function coverBlocks(
     const looks = [
       ...made.run.marks,
       ...mark("fontSize", { value: f.size, complexScript: f.size }),
-      ...(f.color ? mark("color", { value: f.color }) : []),
+      ...(f.color ? mark("color", colored(f.color)) : []),
       ...(f.bold ? mark("bold", {}) : []),
     ];
     return [
@@ -255,7 +267,7 @@ function coverBlocks(
     ];
   };
   /** A rectangle fixed on the page, behind the text. */
-  const band = (x: number, y: number, width: number, height: number, fill: string): Node =>
+  const band = (x: number, y: number, width: number, height: number, fill: Slot): Node =>
     (schema.nodes.shape as NodeType).create({
       geometry: "rect",
       width: Math.round(width),
@@ -266,7 +278,8 @@ function coverBlocks(
         wrap: "behind",
         distance: { top: 0, bottom: 0, left: 114_300, right: 114_300 },
       },
-      fill,
+      fill: fill.value,
+      fillTheme: drawingLink({ color: fill.name }),
       outline: null,
     });
   const p = (attrs: Record<string, unknown>, content: Node[] = []) =>
@@ -304,7 +317,13 @@ function coverBlocks(
   } else {
     // Text only, centered, a rule under the title.
     const center = { justification: "center" };
-    const rule = { style: "single", size: 12, space: 8, color: accent };
+    const rule = {
+      style: "single",
+      size: 12,
+      space: 8,
+      color: accent.value,
+      themeColor: accent.name,
+    };
     blocks = [
       p({ ...space(4320), ...center, borders: { bottom: rule } }, field(title)),
       p({ ...space(240), ...center }, field(subtitle)),

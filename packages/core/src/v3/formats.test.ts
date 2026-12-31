@@ -21,6 +21,7 @@ import v16 from "../../fixtures/formats/v16-14-charts-smartart.json" with { type
 import v17 from "../../fixtures/formats/v17-07-picture-report.json" with { type: "json" };
 import v18 from "../../fixtures/formats/v18-14-charts-smartart.json" with { type: "json" };
 import v19 from "../../fixtures/formats/v19.json" with { type: "json" };
+import v20 from "../../fixtures/formats/v20.json" with { type: "json" };
 import type { NodeJSON } from "../model/index.js";
 import { createEditor } from "../state/index.js";
 import { parseDocument, SCHEMA_VERSION } from "./document.js";
@@ -38,9 +39,9 @@ import { parseDocument, SCHEMA_VERSION } from "./document.js";
  * corpus's 03 with its languages and do-not-check runs, Phase 38) for the next, v16 (the corpus's
  * 14 with charts and SmartArt, Phase 40) for the one after, v17 (the corpus's 07 with Word's
  * default tab stop, Phase 42) for the next, v18 (the corpus's 14 with its charts' data, Phase 45)
- * for the one after, v19 (a style of the reader's own in the gallery, Phase 50) for the next.
- * Never regenerate
- * them with the current code: they stand for documents already saved. A new format adds one.
+ * for the one after, v19 (a style of the reader's own in the gallery, Phase 50) for the next, v20 (a shape, an
+ * underline and a run's shading that follow the theme, Phase 55) for the one after. Never
+ * regenerate them with the current code: they stand for documents already saved. A new format adds one.
  */
 const fixtures: { name: string; json: { schemaVersion: number; content: unknown } }[] = [
   { name: "v1", json: v1 },
@@ -63,6 +64,7 @@ const fixtures: { name: string; json: { schemaVersion: number; content: unknown 
   { name: "v17 (default tab stop)", json: v17 },
   { name: "v18 (charts' data)", json: v18 },
   { name: "v19 (a style in the gallery)", json: v19 },
+  { name: "v20 (colors of the theme)", json: v20 },
 ];
 
 /** JSON with sorted keys, so key order does not count. */
@@ -99,9 +101,9 @@ describe("0.x formats", () => {
   it("has a fixture for every version", () => {
     const versions = new Set(fixtures.map((f) => f.json.schemaVersion));
     expect([...versions].sort()).toEqual([
-      1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 2, 3, 4, 5, 6, 7, 8, 9,
+      1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 2, 20, 3, 4, 5, 6, 7, 8, 9,
     ]);
-    expect(SCHEMA_VERSION).toBe(19);
+    expect(SCHEMA_VERSION).toBe(20);
   });
 
   for (const { name, json } of fixtures) {

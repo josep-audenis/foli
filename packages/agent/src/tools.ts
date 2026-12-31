@@ -6,6 +6,7 @@
  */
 import { OBJECT_WRAPS, UNDERLINE_STYLES } from "@folijs/core";
 import { CASES, SCRIPTS, type TextLook } from "./formatting.js";
+import { lookNames } from "./look.js";
 import type { Changed } from "./operations.js";
 import type { Ok, Result } from "./result.js";
 import { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
@@ -535,6 +536,55 @@ export const AGENT_TOOLS: readonly ToolDefinition[] = [
         effect: "edit",
         call(session, [a, b]: Args) {
           const { blocks, text, untracked } = given(session.editStyle(a, b));
+          return { blocks, text, ...(untracked ? { untracked } : {}) };
+        },
+      },
+    ],
+  },
+  {
+    name: "set_look",
+    untracked: true,
+    description:
+      "Changes how the whole document looks: what takes its color or font from the theme follows (tables, shapes and charts too), what has its own keeps it. Without arguments, says the look now. Word cannot track it.",
+    inputSchema: args({
+      theme: { type: "string", enum: lookNames.themes, description: "Colors and fonts." },
+      colors: {
+        anyOf: [{ type: "string" }, OBJECT],
+        description: "A theme's, or some: { accent1, dk1, lt1, dk2, lt2, hlink… }, RRGGBB.",
+      },
+      fonts: {
+        anyOf: [{ type: "string" }, OBJECT],
+        description: "A theme's, or { heading, body }.",
+      },
+      styleSet: {
+        type: "string",
+        enum: lookNames.styleSets,
+        description: "The title's, headings' and text's styles.",
+      },
+      spacing: {
+        anyOf: [{ type: "string" }, OBJECT],
+        description: `Between paragraphs: ${lookNames.spacings.join(", ")}, or { before, after, lines }, points and lines.`,
+      },
+    }),
+    run(session, a) {
+      const { document: _, ...change } = a;
+      return Object.keys(change).length
+        ? told(session.setLook(change as never))
+        : { text: session.look() };
+    },
+    methods: [
+      {
+        name: "look",
+        signature:
+          "doc.look(): string; setLook(change): { text, untracked? }   // change: set_look's arguments",
+        call: (session) => session.look(),
+      },
+      {
+        name: "setLook",
+        signature: "",
+        effect: "edit",
+        call(session, [a]: Args) {
+          const { blocks, text, untracked } = given(session.setLook(a));
           return { blocks, text, ...(untracked ? { untracked } : {}) };
         },
       },

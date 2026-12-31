@@ -333,22 +333,29 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * formatting compared and given, paragraph marks replaced and long transactions that do not hold every
  * document (13 kB; React and the agent carry all of it, the view 2 kB); in React the panel's options and
  * a formatting in words (3 kB); in agent `replace_text`'s look; 56 more strings in each language.
+ * All raised in 55.5 (core 201.3, view 240.2, React 460.2, FoliEditor 449.9, docx 112.6, pdf 26.5,
+ * agent 229.3, collab 101.1, pdf's renderer 161.6 and a locale 21.5 kB; 205.0, 245.0, 468.0, 458.0,
+ * 115.0, 27.0, 233.0, 103.0, 165.0 and 22.5 allowed): themes and style sets. In core the colors a
+ * theme gives as Word computes them (every package that draws or checks a document carries them), the
+ * eight themes and six style sets; in the view the look shown for a moment; in React five menus and
+ * two dialogs (4 kB); in docx the theme part changed in place; in agent `set_look`; 43 more strings
+ * in each language.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 202_752 },
-  { name: "@folijs/view", entry: dist("view"), budget: 247_808 },
-  { name: "@folijs/react", entry: dist("react"), budget: 466_944 },
-  { name: "FoliEditor only", entry: appEntry, budget: 456_704 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 112_640 },
-  { name: "@folijs/pdf", entry: dist("pdf"), budget: 26_624 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 231_424 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 102_400 },
+  { name: "@folijs/core", entry: dist("core"), budget: 209_920 },
+  { name: "@folijs/view", entry: dist("view"), budget: 250_880 },
+  { name: "@folijs/react", entry: dist("react"), budget: 479_232 },
+  { name: "FoliEditor only", entry: appEntry, budget: 468_992 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 117_760 },
+  { name: "@folijs/pdf", entry: dist("pdf"), budget: 27_648 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 238_592 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 105_472 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {
     name: "a locale (@folijs/react/locales/de)",
     entry: join(root, "packages", "react", "dist", "locales", "de.js").replaceAll("\\", "/"),
-    budget: 22_016,
+    budget: 23_040,
   },
 ];
 /** Bundles built as they ship (minified scripts): their gzipped bytes, with their budget. */
@@ -356,7 +363,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 164_864,
+    budget: 168_960,
   },
 ];
 

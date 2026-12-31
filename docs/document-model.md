@@ -222,7 +222,7 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   and (pictures too) `float.zOrder`, its place front to back (Word's `relativeHeight`, set by
   Bring Forward and Send Backward; left out, the file's is kept),
   and `ext`, the run content it was read from (`mc:AlternateContent`, `w:drawing` or `w:pict`).
-  Theme colors are read as RRGGBB. A story of kind `textBox` is `textbox:<n>`, or
+  Theme colors are read as RRGGBB, since v20 with their link (below). A story of kind `textBox` is `textbox:<n>`, or
   `textbox:<relationship id>/<n>` for a header's or footer's box; it holds what a note may and no
   page or column break; boxes are in the body, headers and footers only, never in a note, a
   comment or a box. In the editor a box that goes takes its story with it (one undo step).
@@ -246,7 +246,7 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   `a:outerShdw` or its style's, `color` RRGGBB, `alpha` opacity in 1000ths of a percent, `blur` and `distance`
   in EMU, `direction` in 60 000ths of a degree, `align` DrawingML's `tl`…`br` (left out: `b`),
   `scaleX`, `scaleY` in 1000ths of a percent; null none), and `ext`, the run content it was read
-  from. A theme's style is read as plain colors and widths; other effects stay in `ext`. Saved
+  from. A theme's style is read as colors (since v20 with their link) and widths; other effects stay in `ext`. Saved
   by a release before 42.12, a shape's own shadow is only in its `ext`: `parseDocument` adopts
   it (a style's is left to the file). Shapes are in the
   body, headers and footers only. Export writes a changed shape's transform, geometry, fill and
@@ -256,6 +256,16 @@ properties may hold only the marks that describe how text looks (`RUN_PROPERTY_M
   `themeColor`, a shading `themeFillTint` and `themeFillShade` beside its `themeFill` (hex bytes as
   Word writes them, "99"); `color` and `fill` stay the colors they give in the theme. Saved by a
   release before Phase 36, they are only in their elements' `ext`.
+- **Links to the theme** (v20, ADR-0031): in a `shape`, `textBox` or `graphic`, a color taken from the
+  theme has its link beside it: `{ color, mods? }`, `color` the slot's name (`accent1`, `tx1`, `bg2`…),
+  `mods` DrawingML's changes in the file's order, each `type` (`tint`, `shade`, `lumMod`, `lumOff`, `satMod`,
+  `satOff`, `hueMod`, `hueOff`, `alpha`) and `value`. Its key says whose it is: `theme` of `color` (an
+  outline's, a gradient stop's, a shadow's, a run's, a series'), `fillTheme` of `fill`, and so
+  `textColorTheme`, `lineTheme`, `gridTheme`, `borderTheme`, `colorsTheme` (a list, null where a point has
+  none); `fontTheme` (`major` or `minor`) of `font`. The `underline` mark has `themeColor`, `themeTint` and
+  `themeShade`, the `shading` mark `themeFill`, `themeFillTint` and `themeFillShade`. The color beside a link
+  is what it gave when written; what is drawn is computed from the document's theme (the stored one where
+  the two differ by rounding only).
 - **Document properties** (v14, ADR-0020): `properties` holds what `docProps/core.xml` says,
   Word's File ▸ Info: `title`, `subject`, `creator` (Author), `keywords`, `description`
   (Comments), `category`, `lastModifiedBy` (text, no control character), `created` and
@@ -350,7 +360,7 @@ interface FoliDocument {
   // table, row, cell and conditions (w:tblStylePr: firstRow, band1Horz… with the same parts)
   styles: StyleJSON[];
   numbering: { abstracts: AbstractNumberingJSON[]; instances: NumberingInstanceJSON[] };
-  theme?: ThemeJSON; // major/minor fonts, theme colors (read-only: export keeps the original part)
+  theme?: ThemeJSON; // major/minor fonts, theme colors (changed by `setTheme`; export edits the part)
   comments: CommentJSON[]; // id, author, initials, date, content (blocks), parent, done
   resources?: Record<string, ResourceJSON>; // contentType, size, part | url | data
   stories?: Record<string, StoryJSON>; // kind, noteType, content (a doc), ext: headers, footers, notes
@@ -412,7 +422,7 @@ describes it:
   formatting sets them. Complex-script bold and italic are kept apart.
 - Theme fonts resolve per script (`minorHAnsi` → the theme's minor Latin font), falling back to
   the font the file names when there is no theme; a theme color resolves through the color
-  scheme, and with a tint or shade is the computed color Word writes beside it. Without any
+  scheme, its tint or shade computed as Word does. Without any
   value: 10 pt and no font name (the view chooses).
 - Numbering: a level's paragraph properties come over the paragraph style's when the
   numbering is direct, under them when the style gives it (numbered headings); a style naming
@@ -618,7 +628,8 @@ Migrations never drop content. A published version never changes in place.
 | 16      | next minor  | v16 → v17: what `ext` kept is adopted (`w:suppressAutoHyphens`, `w:position`; the settings stay in the package)       |
 | 17      | next minor  | v17 → v18: only the version changes (a chart read before stays read-only until its `.docx` is imported again)         |
 | 18      | next minor  | v18 → v19: only the version changes (v19 only adds a style's `quick`)                                                 |
-| 19      | next minor  | — (the current version: styles edited, ADR-0026)                                                                      |
+| 19      | next minor  | v19 → v20: only the version changes (a drawing's colors stay plain until its `.docx` is imported again, ADR-0031)     |
+| 20      | next minor  | — (the current version: links to the theme, ADR-0031)                                                                 |
 
 From 1.4.0 a document is saved with the lowest version its content needs (ADR-0008): 5 unless a
 picture is rotated or cropped, so 1.0 to 1.3 keep reading what 1.4 saves without those; one that
@@ -638,7 +649,8 @@ theme tint or shade 13, from Phase 37 the document's properties (`properties`) 1
 38 a language or do-not-check mark 15, from Phase 40 a chart or SmartArt (`graphic`) 16, and
 from Phase 42 Don't hyphenate, a run's `position`, a paragraph mark's tracked `move`, a shape's
 `shadow`, `settings.defaultTabStop` or `settings.mirrorMargins` 17, and from Phase 45 a chart's
-`data`, `format`, `categoryValues` or `categoryFormat` 18, and from Phase 50 a style's `quick` 19, each refused in a document that says less.
+`data`, `format`, `categoryValues` or `categoryFormat` 18, and from Phase 50 a style's `quick` 19, and from Phase 55 a drawing's, an
+underline's or a run's shading's link to the theme 20, each refused in a document that says less.
 A document whose kept XML (an `ext`, a `runExt`) holds what an adoption reads (9: `w:pgBorders`,
 `w:lnNumType`, `w:suppressLineNumbers`; 15: `w:lang`, `w:noProof`; 17: `w:position`,
 `w:suppressAutoHyphens`, `a:outerShdw`) is saved with that schema at least (42.12), so a value

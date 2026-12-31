@@ -4,6 +4,13 @@ import { textBoxesIn } from "./edit.js";
 
 type Envelope = WordContext["envelope"];
 
+/** `envelope` with the theme, defaults, styles and lists of `look`. @internal */
+export function withLookOf(envelope: Envelope, look: Envelope): Envelope {
+  const { theme: _, ...rest } = envelope;
+  const { theme, defaults, styles, numbering } = look;
+  return { ...rest, ...(theme ? { theme } : {}), defaults, styles, numbering };
+}
+
 /** What a style gives the text that uses it: its name, its place in the gallery and what follows it do not. */
 const LOOK = [
   ...(["type", "basedOn", "isDefault", "paragraph", "run"] as const),

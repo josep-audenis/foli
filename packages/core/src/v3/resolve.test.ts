@@ -384,11 +384,16 @@ describe("Resolver: runs", () => {
       "44546A",
     );
     expect(run("Heading1", [mark("color", { value: "auto" })]).color).toBeNull();
-    // With a tint or a shade, Word writes the computed color in `value`.
+    // With a tint or a shade, Word writes the computed color in `value`; one of another theme is
+    // computed again, as Word draws it (Phase 55).
+    expect(
+      run(undefined, [mark("color", { value: "2F5496", themeColor: "accent1", themeShade: "BF" })])
+        .color,
+    ).toBe("2F5496");
     expect(
       run(undefined, [mark("color", { value: "0F4761", themeColor: "accent1", themeShade: "BF" })])
         .color,
-    ).toBe("0F4761");
+    ).toBe("2F5496");
     expect(
       run(undefined, [mark("color", { value: "595959", themeColor: "text1", themeTint: "A6" })])
         .color,

@@ -4,6 +4,8 @@
  */
 import { createAuthority } from "@folijs/collab";
 import {
+  applyStyleSet,
+  type Command,
   changeStyle,
   closeHistory,
   collab,
@@ -17,9 +19,12 @@ import {
   type PasteMode,
   parseDocument,
   receiveTransaction,
+  STYLE_SETS,
   Step,
   sendableSteps,
   setListLook,
+  setTheme,
+  THEMES,
 } from "@folijs/core";
 import { type FoliChange, FoliEditor, type FoliEditorHandle, wordRibbonTabs } from "@folijs/react";
 import { flushSync } from "react-dom";
@@ -254,6 +259,30 @@ const bench = {
     const ms = performance.now() - start;
     const now = [...document.querySelectorAll(".foli-page p, .foli-page h2")];
     return { ms, drawn: now.filter((e) => !before.has(e)).length };
+  },
+  /**
+   * The document's look changed (55): the `n`th theme's `colors`, or its `fonts`, or the `n`th
+   * style set. `shown`: only under the pointer, then taken away again. The time with what the
+   * browser owes of the layout.
+   */
+  look(what: "colors" | "fonts" | "set", n: number, shown: boolean): { ms: number; back: number } {
+    const editor = measured;
+    if (!editor) throw new Error("no editor");
+    const theme = THEMES[n % THEMES.length] as (typeof THEMES)[number];
+    const set = STYLE_SETS[n % STYLE_SETS.length] as (typeof STYLE_SETS)[number];
+    const command: Command =
+      what === "set" ? applyStyleSet(set.id) : setTheme({ [what]: theme[what] });
+    const timed = (run: () => unknown) => {
+      const start = performance.now();
+      if (run() === false && !shown) throw new Error("no change");
+      document.body.getBoundingClientRect();
+      return performance.now() - start;
+    };
+    if (!shown) return { ms: timed(() => editor.run(command)), back: 0 };
+    return {
+      ms: timed(() => editor.storyView?.preview?.(command)),
+      back: timed(() => editor.storyView?.preview?.(null)),
+    };
   },
   /** Ten formatted paragraphs pasted at the caret (52.4), laid out: the time of the event. */
   paste(): number {

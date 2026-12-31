@@ -341,7 +341,8 @@ export function instanceOf(el: XmlElement, context: Context): NumberingInstanceJ
  */
 export const DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
-const THEME_COLORS = [
+/** @internal The colors of a theme, in the file's order. */
+export const THEME_COLORS = [
   "dk1",
   "lt1",
   "dk2",

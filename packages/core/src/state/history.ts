@@ -1,3 +1,4 @@
+import { deepEqual } from "../model/attrs.js";
 import type { Node } from "../model/index.js";
 import { type Mappable, Mapping, type MapResult, type StepMap } from "../transform/stepmap.js";
 import {
@@ -22,11 +23,17 @@ import {
 } from "./state.js";
 import {
   addDefinitions,
+  afterEnvelopeSteps,
   applicableSteps,
   changesDefinition,
+  changesLook,
+  coversLook,
   type Definitions,
   EnvelopeStep,
+  getIn,
+  lookChanged,
   missingDefinitions,
+  remadeChanges,
   removedDefinitions,
   removedPlaces,
   StoryEditStep,
@@ -35,6 +42,7 @@ import {
   storedStepsApply,
   storyBody,
   storyStepsApply,
+  type WordEnvelope,
   wordContext,
 } from "./word.js";
 
@@ -52,6 +60,8 @@ export interface HistoryEvent {
   readonly mixed?: boolean;
   readonly steps: readonly Step[];
   readonly selection: SelectionJSON;
+  /** The parts others changed since of the look this chose (`lookParts`); all: they chose another. */
+  readonly looks?: ReadonlySet<string> | undefined;
 }
 
 let lastId = 0;
@@ -153,8 +163,11 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
         }
 
         if (!tr.addToHistory || (root && !root.addToHistory)) {
-          const done = rebase(hist.done, tr.mapping, tr.doc);
-          const undone = rebase(hist.undone, tr.mapping, tr.doc);
+          const own = madeAgain(hist.done, (tr.getMeta(remadeChanges) ?? []) as Remade);
+          const since = (events: readonly HistoryEvent[], was = events) =>
+            rebase(lookedOver(events, was, oldState, tr), tr.mapping, tr.doc);
+          const done = since(own, hist.done);
+          const undone = since(hist.undone);
           const removed = removedDefinitions(oldState, tr, hist.removed, [hist.done, hist.undone]);
           // Another editor's steps between two keys: the typing goes on as one undo step.
           if (isRemote(tr)) {
@@ -229,7 +242,7 @@ function invertedSteps(state: EditorState, tr: Transaction): Step[] {
   return tr.steps
     .map((step, i) =>
       step instanceof EnvelopeStep && places[i] !== undefined
-        ? new EnvelopeStep(step.key, step.after, step.before, step.path, places[i])
+        ? step.invert(tr.docBefore(i), places[i])
         : step.invert(tr.docBefore(i)),
     )
     .reverse();
@@ -391,6 +404,66 @@ function mapSelection(sel: SelectionJSON, mapping: Mappable): SelectionJSON {
 }
 
 /**
+ * `events`, each that chose a look with the parts of it that others have changed since (`tr`, a
+ * received transaction): none for one made again over theirs (other than in `was`), or whose look
+ * is there again.
+ */
+function lookedOver(
+  events: readonly HistoryEvent[],
+  was: readonly HistoryEvent[],
+  state: EditorState,
+  tr: Transaction,
+): readonly HistoryEvent[] {
+  const parts = tr.getMeta(lookChanged) as ReadonlySet<string> | undefined;
+  const envelope = parts && wordContext(state)?.envelope;
+  if (!parts || !envelope) return events;
+  const now = afterEnvelopeSteps(envelope, tr.steps);
+  return events.map((event, i) => {
+    if (!event.steps.some((s) => changesLook(s) && s.choice?.whole)) return event;
+    const looks =
+      lookThere(event, now) || event !== was[i]
+        ? undefined
+        : new Set([...(event.looks ?? []), ...parts]);
+    return { ...event, looks };
+  });
+}
+
+/** Whether the look that `event` left is the one in `now`: whoever changed it since took that back. */
+const lookThere = (event: HistoryEvent, now: WordEnvelope): boolean =>
+  event.steps.every(
+    (s) => !(changesLook(s) && s.choice?.whole) || deepEqual(getIn(now[s.key], s.path), s.before),
+  );
+
+type Remade = readonly (readonly [was: EnvelopeStep, now: EnvelopeStep])[];
+
+/**
+ * `events` once a received transaction took this editor's unsent changes of the theme, the defaults
+ * or a style back and made them again over others' (`remade`: each one's inverse, and the change
+ * as it is now): undo then gives back what the others made of it in the meantime, not what was
+ * there before both.
+ */
+function madeAgain(events: readonly HistoryEvent[], remade: Remade): readonly HistoryEvent[] {
+  if (!remade.length) return events;
+  // The last change was undone last: its inverse is in the last events.
+  const left = [...remade].reverse();
+  const out = [...events];
+  for (let e = out.length - 1; e >= 0 && left.length; e--) {
+    const event = out[e] as HistoryEvent;
+    let changed = false;
+    const steps = event.steps.map((step) => {
+      const json = step instanceof EnvelopeStep ? step.toJSON() : null;
+      const at = json ? left.findIndex(([was]) => deepEqual(was.toJSON(), json)) : -1;
+      if (at < 0) return step;
+      const [, now] = left.splice(at, 1)[0] as Remade[number];
+      changed = true;
+      return now.invert();
+    });
+    if (changed) out[e] = { ...event, steps };
+  }
+  return out;
+}
+
+/**
  * Moves stored events (the last applies to `doc` first) through an unrecorded change. Every
  * rebased step is applied to a running copy of the document; a step that no longer applies is
  * dropped and its map left out, so the remaining steps stay positioned for what undo will really do.
@@ -482,7 +555,11 @@ function historyCommand(redo: boolean): Command {
     if (dispatch) {
       let tr = state.tr;
       const context = wordContext(state);
-      let steps = applicableSteps(state, event.steps);
+      // Theirs may be gone by now, with a later change of this editor's undone just before.
+      const covered =
+        coversLook(event.looks ?? new Set(), event.steps) &&
+        !(context && lookThere(event, context.envelope));
+      let steps = applicableSteps(state, event.steps, covered);
       // The envelope changed outside history: the event is dropped whole, never half applied.
       if (context && !storedStepsApply(context, steps)) {
         const rest = source.slice(0, -1);
@@ -528,6 +605,7 @@ function historyCommand(redo: boolean): Command {
       if (context) storyStepsApply(context.stories, tr.steps);
       const reverse: HistoryEvent = {
         ...event,
+        looks: undefined,
         steps: invertedSteps(state, tr),
         selection: state.selection.toJSON(),
       };

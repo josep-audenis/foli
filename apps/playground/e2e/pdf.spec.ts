@@ -7,7 +7,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { parseDocument } from "@folijs/core";
+import { inflateSync } from "node:zlib";
+import { createEditor, parseDocument, setTheme, THEMES } from "@folijs/core";
 import { importDocx } from "@folijs/docx";
 import { exportPdf } from "@folijs/pdf";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
@@ -461,4 +462,42 @@ test("rows of different lengths, as Insert and Delete Cells leave them, keep the
   await printing.close();
   const pdf = await read(page, exported.pdf);
   expect(words(pdf.pages[0]?.text ?? "").split(" ")).toEqual(["a1", "b1", "c1", "a2", "b2"]);
+});
+
+test("prints a document's text and charts in the colors of the theme it was given (55.2)", async ({
+  context,
+}) => {
+  const { document } = await importDocx(
+    new Uint8Array(readFileSync(new URL("14-charts-smartart.docx", CORPUS))),
+  );
+  const editor = createEditor({ document });
+  editor.run(setTheme(THEMES[0] as (typeof THEMES)[number]));
+  const page = await context.newPage();
+  const { pdf } = await exportPdf(editor.getDocument(), { page });
+  /** The colors the pages are filled with, RRGGBB. */
+  const fills = new Set<string>();
+  const bytes = Buffer.from(pdf);
+  for (let at = bytes.indexOf("stream\n"); at >= 0; at = bytes.indexOf("stream\n", at + 7)) {
+    if (bytes.subarray(at - 3, at).toString() === "end") continue;
+    let text: string;
+    try {
+      text = inflateSync(bytes.subarray(at + 7, bytes.indexOf("endstream", at))).toString("latin1");
+    } catch {
+      continue;
+    }
+    for (const [, ...rgb] of text.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg\b/g))
+      fills.add(
+        rgb
+          .map((v) =>
+            Math.round(Number(v) * 255)
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join("")
+          .toUpperCase(),
+      );
+  }
+  // The first two accents, the headings' shade of the first; and nothing of the file's own.
+  expect([...fills]).toEqual(expect.arrayContaining(["1F6E9C", "D2602A", "175274"]));
+  expect(fills.has("156082")).toBe(false);
 });

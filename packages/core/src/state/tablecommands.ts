@@ -10,6 +10,7 @@
 import { FoliDocumentError, Fragment, type Node, type NodeType, Slice } from "../model/index.js";
 import { rearrange, tooLargeToCarry } from "../transform/rearrange.js";
 import type { BorderJSON, MeasureJSON } from "../v3/document.js";
+import { isThemeColor, type ThemeColorJSON, themeFill } from "../v3/themecolor.js";
 import { attempt } from "./attempt.js";
 import { deleteSelectionKeepingTables } from "./commands.js";
 import { closeHistory } from "./history.js";
@@ -840,17 +841,26 @@ export function setTableStyleOptions(change: Partial<TableStyleOptions>): Comman
 }
 
 /**
- * Shades the selected cells with `fill` (`RRGGBB`), or takes their shading off (null). While
+ * Shades the selected cells with `fill` (`RRGGBB`; `theme`: the color of the theme that it is),
+ * or takes their shading off (null). While
  * tracking, a tracked formatting change of each cell (`w:tcPrChange`).
  */
-export function setCellShading(fill: string | null): Command {
+export function setCellShading(fill: string | null, theme?: ThemeColorJSON): Command {
   return (state, dispatch) => {
     if (fill !== null && !/^[0-9A-Fa-f]{6}$/.test(fill)) return false;
+    if (theme && !isThemeColor(theme)) return false;
     const found = around(state);
     if (!found) return false;
     const { table, pos, top, bottom, left, right } = found;
     const shading =
-      fill === null ? null : { pattern: "clear", color: "auto", fill: fill.toUpperCase() };
+      fill === null
+        ? null
+        : {
+            pattern: "clear",
+            color: "auto",
+            fill: fill.toUpperCase(),
+            ...(theme ? themeFill(theme) : {}),
+          };
     return apply(state, dispatch, (tr) => {
       // Every cell of the rectangle, the ones a merge covers too: Word paints each row's part of
       // a merged cell from its own properties.

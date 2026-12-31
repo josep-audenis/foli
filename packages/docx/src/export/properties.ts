@@ -200,12 +200,21 @@ function markChildren(m: MarkJSON | undefined, type: string, ns: Namespaces): st
     case "highlight":
       return val("highlight", str("value"));
     case "underline":
-      return el("w:u", { "w:val": str("style") ?? "single", "w:color": str("color") });
+      return el("w:u", {
+        "w:val": str("style") ?? "single",
+        "w:color": str("color"),
+        "w:themeColor": str("themeColor"),
+        "w:themeTint": str("themeTint"),
+        "w:themeShade": str("themeShade"),
+      });
     case "shading":
       return el("w:shd", {
         "w:val": str("pattern"),
         "w:color": str("color") ?? "auto",
         "w:fill": str("fill") ?? "auto",
+        "w:themeFill": str("themeFill"),
+        "w:themeFillTint": str("themeFillTint"),
+        "w:themeFillShade": str("themeFillShade"),
       });
     case "verticalAlign":
       return val("vertAlign", str("value"));
@@ -236,6 +245,20 @@ function markChildren(m: MarkJSON | undefined, type: string, ns: Namespaces): st
   }
 }
 
+/**
+ * `read` (an underline or a run's shading as the file has it) without its link to the theme, as a
+ * document of before schema 20 has it, unless `now` has one.
+ */
+function known(read: MarkJSON, now: MarkJSON | undefined): MarkJSON {
+  if (!now || (read.type !== "underline" && read.type !== "shading")) return read;
+  const link = (key: string) => key.startsWith("theme");
+  if (Object.entries(now.attrs ?? {}).some(([key, v]) => link(key) && v != null)) return read;
+  return {
+    ...read,
+    attrs: Object.fromEntries(Object.entries(read.attrs ?? {}).filter(([key]) => !link(key))),
+  };
+}
+
 const RUN_MODELED = new Set(Object.values(MARK_CHILDREN).flat());
 
 /**
@@ -260,7 +283,16 @@ export function runPropertiesXml(
   const current = canonicalMarks(marks.filter((m) => owned(m.type)));
   const reread = original
     ? canonicalMarks(
-        runProperties(original.element, reading(original)).filter((m) => owned(m.type)),
+        runProperties(original.element, reading(original))
+          .filter((m) => owned(m.type))
+          .map((m) =>
+            ns.linksUnread
+              ? known(
+                  m,
+                  current.find((c) => c.type === m.type),
+                )
+              : m,
+          ),
       )
     : [];
   if (original && same(current, reread) && !extra) return ext as string;

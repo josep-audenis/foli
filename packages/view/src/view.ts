@@ -144,6 +144,8 @@ import {
   sameSpot,
   setComments,
   textWidthAt,
+  themedBorders,
+  themedDrawing,
   typedMarks,
   untracked,
   viewKeys,
@@ -267,7 +269,7 @@ import { NOTE_ATTR, type NoteGroup, PageNotes } from "./word/notes.js";
 import { measureLineRatio } from "./word/pages.js";
 import { type PeerDrawing, PeerMarks } from "./word/presence.js";
 import { PAGE_FIELDS, PageRegions, REGION_CLASS, REGION_CONTENT_CLASS } from "./word/regions.js";
-import { restyled } from "./word/restyle.js";
+import { restyled, withLookOf } from "./word/restyle.js";
 import { shapeSvg, withOwnIds } from "./word/shapes.js";
 import {
   changedRows,
@@ -476,6 +478,21 @@ const LINE_GEOMETRIES = new Set([
 /** An inch in layout px. */
 const INCH_PX = 96;
 /**
+ * Up to how many paragraphs the pages show a look under the pointer (`StoryView.preview`): each
+ * redraws them all (about 0.1 s for 1,000 in Chromium, 0.5 s for 5,000).
+ */
+const PREVIEW_BLOCKS = 2000;
+/** Where a reader is: each scroll offset, from the inside out, and a block in sight (its top). */
+interface ReadingPlace {
+  readonly scrolled: readonly (readonly [Element, number])[];
+  readonly at: {
+    readonly node: ModelNode;
+    readonly i: number;
+    readonly fragment: number;
+    readonly top: number;
+  } | null;
+}
+/**
  * Drawn objects: a picture, a text box, a shape (34.3; not a shape's text, which is in it), a
  * chart or SmartArt graphic (Phase 40).
  */
@@ -682,6 +699,8 @@ interface StoryMount extends OpenStory {
   view: EditorView;
   /** Moved to another page by a new layout: the focus went with the DOM. */
   moved: boolean;
+  /** It had the focus before the pages were last placed (`noteStoryFocus`), or while it had none. */
+  focused?: boolean;
 }
 
 /** A header or footer being edited. */
@@ -912,6 +931,13 @@ export class EditorView {
   private readonly resizeObserver: ResizeObserver | null;
   private readonly observed = new Set<Element>();
   private relayoutPending = false;
+  /** Another look of the document shown for a moment (`preview`); null: its own. */
+  private previewed: WordContext | null = null;
+  /**
+   * While a look is previewed: where the reader was before it, and the scroll offsets it left them
+   * at (others since: they scrolled).
+   */
+  private reading: { place: ReadingPlace; tops: readonly number[] } | null = null;
   /** A composition runs in this view. */
   composing = false;
   /** Set by Ctrl/Cmd+Shift+V for the paste event it triggers. */
@@ -1337,6 +1363,8 @@ export class EditorView {
     this.drawTable(null);
     if (this.editor.storyView === this.stories) this.editor.storyView = null;
     this.destroyed = true;
+    this.previewing(false);
+    this.host.style.removeProperty("overflow-anchor");
     // The zoom is the view's: a view made on the element later starts at 100%.
     this.host.style.removeProperty("zoom");
     this.unsubscribe();
@@ -1528,7 +1556,14 @@ export class EditorView {
     this.state = state;
     // Decorations that changed redraw their blocks (the others are reused).
     const decorated = this.decorate(state);
-    const redrawn = docChanged || decorated || resolvedChanged;
+    // What was shown of another look was of the document as it was.
+    const previewed = !!this.previewed && (envelope !== before || state.doc !== previous.doc);
+    if (previewed) {
+      this.previewed = null;
+      this.previewing(false);
+      this.mount?.view.previewOf(null);
+    }
+    const redrawn = docChanged || decorated || resolvedChanged || previewed;
     // A text box's text changed (33.2): the block holding it is drawn again (its key says so).
     const boxesChanged =
       storiesChanged &&
@@ -1601,9 +1636,12 @@ export class EditorView {
     }
     // Layout ▸ Hyphenation (38.4): `hyphens` is inherited, in each paragraph's `lang`.
     hyphenate(this.host, autoHyphenation(this.state));
+    this.holdPlace();
+    this.noteStoryFocus();
     try {
       this.renderPages();
       if (this.drawn.length) this.dropDrawn(false);
+      this.keepPlace();
       // Formatting marks follow every render: a change, a relayout, fonts loaded, a resize.
       this.onMarksMove();
     } catch (error) {
@@ -1616,36 +1654,134 @@ export class EditorView {
     }
   }
 
+  /** Where the reader is: the scroll offsets, and a block in sight. */
+  private readingPlace(): ReadingPlace {
+    const scrolled = scrollersOf(this.host).map((el) => [el, el.scrollTop] as const);
+    const last = scrolled.length - 1;
+    // The pages' area starts below every one that scrolls inside the window.
+    const low = Math.max(
+      0,
+      ...scrolled.slice(0, last).map(([el]) => el.getBoundingClientRect().top + el.clientTop),
+    );
+    let at: ReadingPlace["at"] = null;
+    for (const [i, { node, fragments }] of this.blocks.entries()) {
+      for (const [fragment, element] of fragments.entries()) {
+        const { top } = element.getBoundingClientRect();
+        if (!at || top <= low || at.top < low) at = { node, i, fragment, top };
+        if (top >= low) return { scrolled, at };
+      }
+    }
+    return { scrolled, at };
+  }
+
+  /** Before the pages are drawn: a reader who scrolled during a preview is where they went. */
+  private holdPlace(): void {
+    const { reading } = this;
+    if (reading?.place.scrolled.some(([el], i) => el.scrollTop !== reading.tops[i]))
+      reading.place = this.readingPlace();
+  }
+
+  /**
+   * After: a preview may have made the document shorter than where the reader was. Once it is over
+   * they are back there: as they were in the document as it was, by the block they read in
+   * another.
+   */
+  private keepPlace(): void {
+    const { reading } = this;
+    if (!reading) return;
+    const { scrolled, at } = reading.place;
+    if (this.previewed) {
+      reading.tops = scrolled.map(([el]) => el.scrollTop);
+      return;
+    }
+    this.reading = null;
+    // At once, also where the page scrolls smoothly: what follows measures it.
+    const scroll = (el: Element, top: number) => el.scrollTo?.({ top, behavior: "instant" });
+    for (const [el, top] of scrolled) scroll(el, top);
+    const block = at && (this.blocks.find(({ node }) => node === at.node) ?? this.blocks[at.i]);
+    const element = block?.fragments[Math.min(at?.fragment ?? 0, block.fragments.length - 1)];
+    let away = at && element ? element.getBoundingClientRect().top - at.top : 0;
+    if (Math.abs(away) >= 1)
+      for (const [el] of scrolled) {
+        const before = el.scrollTop;
+        scroll(el, before + away);
+        away -= el.scrollTop - before;
+      }
+    this.host.style.removeProperty("overflow-anchor");
+  }
+
+  /** What is drawn of the document's envelope: its own, or the look previewed. */
+  private look(): WordContext {
+    return this.previewed ?? (wordContext(this.state) as WordContext);
+  }
+
+  /** `StoryView.preview`: the document drawn as `command` would leave it; null: as it is. */
+  preview(command: Command | null): boolean {
+    let next: WordContext | null = null;
+    if (command && !this.composing && this.blocks.length <= PREVIEW_BLOCKS)
+      command(this.state, (tr) => {
+        next = wordContext(this.state.apply(tr));
+      });
+    if (this.destroyed || this.composing || (!next && !this.previewed)) return false;
+    if (next && !this.reading) {
+      const place = this.readingPlace();
+      this.reading = { place, tops: place.scrolled.map(([, top]) => top) };
+      // The browser's own way of keeping a reader's place would pass for their scrolling.
+      this.host.style.setProperty("overflow-anchor", "none");
+    }
+    this.previewed = next;
+    this.previewing(!!next);
+    this.render();
+    // Drawn again, the blocks lost the selection they showed. The focus stays in the menu.
+    this.writeSelection(false);
+    if (this.mount) this.mount.view.previewOf(next);
+    return !!next;
+  }
+
+  /** The look the body previews, in the story open in it. */
+  private previewOf(look: WordContext | null): void {
+    if (this.composing) return;
+    this.previewed = look;
+    this.render();
+  }
+
+  /** Listens for what ends a preview besides its menu: the window left, the pages printed. */
+  private previewing(on: boolean): void {
+    const win = this.host.ownerDocument.defaultView;
+    for (const event of ["blur", "beforeprint"])
+      if (on) win?.addEventListener(event, this.endPreview);
+      else win?.removeEventListener(event, this.endPreview);
+  }
+
+  private readonly endPreview = (): void => {
+    this.preview(null);
+  };
+
   private renderPages(): void {
     const { doc } = this.state;
     const ownerDocument = this.host.ownerDocument;
     // A new document (envelope) gets its renderer; nothing rendered before is reused then. An
     // editor's state always has one (`createEditor`).
-    const current = wordContext(this.state) as WordContext;
+    const current = this.look();
     const drawn = this.word?.context;
-    // The same document with other styles: a composition ends in the block it is in before its
-    // look changes, then what uses them is drawn again.
+    // The same document with other styles or another theme: a composition ends in the block it is
+    // in before its look changes, then what uses them is drawn again.
     const looks = drawn?.id === current.id && drawn.resolver !== current.resolver;
-    const change = looks ? restyled(drawn.envelope, current.envelope) : null;
-    const context: WordContext =
-      looks && change && this.composing
-        ? {
-            ...current,
-            envelope: {
-              ...current.envelope,
-              styles: drawn.envelope.styles,
-              numbering: drawn.envelope.numbering,
-            },
-            resolver: drawn.resolver,
-          }
-        : current;
-    const relook = context === current ? change : null;
+    const waits = looks && this.composing && drawn.envelope.settings === current.envelope.settings;
+    const context: WordContext = waits
+      ? {
+          ...current,
+          envelope: withLookOf(current.envelope, drawn.envelope),
+          resolver: drawn.resolver,
+        }
+      : current;
+    const relook = looks && !waits ? restyled(drawn.envelope, current.envelope) : null;
     // Fonts loaded: a new renderer (new line heights), but not while a composition runs in a
     // block it would redraw. What only stories or the settings changed leaves blocks as they are.
     const renewed =
       !drawn ||
       drawn.id !== context.id ||
-      (looks && !change) ||
+      (looks && !waits && !relook) ||
       drawn.envelope.section !== context.envelope.section ||
       drawn.envelope.resources !== context.envelope.resources ||
       drawn.envelope.comments !== context.envelope.comments ||
@@ -2534,7 +2670,8 @@ export class EditorView {
         bottom: Math.abs(bottom - margins.bottom * PX_PER_MM) < 0.01 ? "" : `${bottom}px`,
       };
     });
-    if (!mount) return;
+    // A look shown for a moment may have no such page: the story stays open for when it is over.
+    if (!mount || this.previewed) return;
     // Not shown anywhere any more (a variant turned on or off): the page's own story opens.
     if (home < 0) queueMicrotask(this.reopenStory);
     else if (home !== mount.page) {
@@ -2566,7 +2703,8 @@ export class EditorView {
     const { regions } = this;
     if (!regions) return true;
     if (this.composing) return true;
-    const context = wordContext(this.state) as WordContext;
+    this.noteStoryFocus();
+    const context = this.look();
     const spans = sectionSpans(this.state.doc, context.envelope.section);
     regions.setDocument(
       context.envelope,
@@ -2591,15 +2729,33 @@ export class EditorView {
     return true;
   }
 
-  /** The story being edited, moved with its region: the focus goes back to it. */
+  /** Before the pages are placed: whether the story being edited has the focus, which a move takes. */
+  private noteStoryFocus(): void {
+    const { mount } = this;
+    if (!mount) return;
+    // On no page of a look previewed: it is still owed what it had.
+    const owed = !!mount.focused && !mount.wrapper.isConnected;
+    mount.focused = owed || mount.wrapper.contains(this.activeElement());
+  }
+
+  /**
+   * The story being edited, moved with its region: the focus goes back to it, unless something
+   * outside the pages (a menu) has it.
+   */
   private afterPlace(): void {
     this.keepTextBox();
     this.drawControls();
     this.drawMatches();
     this.drawHint();
-    if (!this.mount?.moved) return;
-    this.mount.moved = false;
-    this.mount.view.focus();
+    const { mount } = this;
+    if (!mount) return;
+    const active = this.activeElement();
+    const lost = !!mount.focused && !mount.wrapper.contains(active);
+    if (!mount.moved && !lost) return;
+    mount.moved = false;
+    if (active && active !== active.ownerDocument.body && !this.host.contains(active))
+      mount.focused = false;
+    else if (mount.wrapper.isConnected) mount.view.focus();
   }
 
   // ---------- stories on their pages (ADR-0007) ----------
@@ -2618,6 +2774,7 @@ export class EditorView {
     objectPlacement: (pos) => view.objectPlacement(pos),
     objectRect: (pos) => view.objectRect(pos),
     drawShape: (geometry) => view.drawShape(geometry),
+    preview: (command) => view.preview(command),
     rowHeights: (pos) => view.rowHeights(pos),
     fitColumns: (pos) => view.fitColumns(pos),
     paintBorders: (pen, ended) => view.paintBorders(pen, ended),
@@ -3544,6 +3701,8 @@ export class EditorView {
     const main = this.story ? this.editor.storyView : null;
     if (main && main !== this.stories) return main.updateFields(options, editor);
     if (this.composing) this.onCompositionEnd();
+    // The pages of a look being previewed are not the document's.
+    this.preview(null);
     const report = updateFields(editor, { ...options, layout: this.fieldLayout() });
     const { only } = options;
     const range = !!only && typeof only !== "function";
@@ -4185,8 +4344,8 @@ export class EditorView {
         sheets[p - 1] ?? (layout[0] as BlockLayout | undefined)?.sheet ?? this.lastSheet();
     this.sheets = sheets.slice(0, count);
     while (this.pages.length < count) this.pages.push(this.createPage());
-    const context = this.paged ? wordContext(this.state) : null;
-    const color = pageColor(context?.envelope.settings) ?? "";
+    const context = this.paged ? this.look() : null;
+    const color = pageColor(context?.envelope.settings, context?.envelope.theme) ?? "";
     const setups = context ? this.sections() : [];
     // Line numbers (32.5): a holder on each page, filled once the pages are laid out.
     const numbered = setups.some((setup) => setup.lineNumbers);
@@ -4380,13 +4539,14 @@ export class EditorView {
     first: boolean,
   ): void {
     const box = pageBox(sheet);
-    const resources = wordContext(this.state)?.envelope.resources;
-    const key = `${pageBordersKey(borders, box, first)}|${watermarks.length ? JSON.stringify([watermarks, box]) : ""}`;
+    const { resources, theme } = this.look().envelope;
+    const drawn = borders && themedBorders(borders, theme);
+    const key = `${pageBordersKey(drawn, box, first)}|${watermarks.length ? JSON.stringify([watermarks, box]) : ""}`;
     const known = pageFrames.get(page);
     if (known?.key === key && known.resources === resources && known.resolve === this.resource)
       return;
     const doc = this.host.ownerDocument;
-    const frame = pageBordersElement(doc, borders, box, first);
+    const frame = pageBordersElement(doc, drawn, box, first);
     const image = imageSource(resources, this.resource ?? undefined);
     pageFrames.set(page, {
       key,
@@ -4582,7 +4742,8 @@ export class EditorView {
       // Between fragments: the start of the first one after the point (a block start, or
       // where a continuation starts), else the document end.
       const range = host.ownerDocument.createRange();
-      range.setStart(node, offset);
+      // WebKit keeps a point past the end when the blocks are drawn again with the focus elsewhere.
+      range.setStart(node, Math.min(offset, node.childNodes.length));
       const posOf = (i: number, f: number) =>
         f === 0 || !(this.blocks[i] as BlockDesc).node.isTextblock
           ? (this.starts[i] as number)
@@ -5162,12 +5323,17 @@ export class EditorView {
   }
 
   private hasFocus(): boolean {
-    // A shadow root's own: the document's is the shadow host.
-    const root = this.host.getRootNode() as Partial<Pick<Document, "activeElement">>;
-    const active = root.activeElement ?? this.host.ownerDocument.activeElement;
+    const active = this.activeElement();
     return (
       (active === this.host || this.host.contains(active)) && !this.mount?.wrapper.contains(active)
     );
+  }
+
+  /** What has the focus. */
+  private activeElement(): Element | null {
+    // A shadow root's own: the document's is the shadow host.
+    const root = this.host.getRootNode() as Partial<Pick<Document, "activeElement">>;
+    return root.activeElement ?? this.host.ownerDocument.activeElement;
   }
 
   /** Writes the model selection to the DOM unless the DOM already shows it (keeps native affinity). */
@@ -6322,7 +6488,10 @@ export class EditorView {
       ...g.attrs,
       adjust: { ...((g.attrs.adjust ?? {}) as Record<string, number>), ...adjust },
     };
-    const drawn = shapeSvg(attrs, this.host.ownerDocument);
+    const drawn = shapeSvg(
+      themedDrawing(attrs, wordContext(this.state)?.envelope.theme),
+      this.host.ownerDocument,
+    );
     const now = g.img.querySelector(":scope > svg");
     if (now) now.replaceWith(drawn);
     g.result = { adjust };
@@ -9506,6 +9675,16 @@ function clusterBoundary(doc: ModelNode, pos: number, forward: boolean): number 
   const cluster = graphemes.segment(text).containing(parentOffset);
   if (!cluster || cluster.index === parentOffset) return pos;
   return pos - parentOffset + cluster.index + (forward ? cluster.segment.length : 0);
+}
+
+/** What scrolls `host` up and down, from the inside out; the window's last. */
+function scrollersOf(host: HTMLElement): Element[] {
+  const { body, defaultView, documentElement, scrollingElement } = host.ownerDocument;
+  const found: Element[] = [];
+  for (let el: HTMLElement | null = host; el && el !== body; el = el.parentElement)
+    if (/auto|scroll|overlay/.test(defaultView?.getComputedStyle(el).overflowY ?? ""))
+      found.push(el);
+  return [...found, scrollingElement ?? documentElement];
 }
 
 /**

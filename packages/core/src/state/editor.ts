@@ -291,6 +291,13 @@ export interface StoryView {
    * Optional: a view made before Phase 53 has none.
    */
   drawTable?(mode: "draw" | "erase" | null, ended?: () => void): boolean;
+  /**
+   * Shows the document as `command` (a theme's, a style set's: one that changes how it looks, not
+   * what it says) would leave it, until null or any change of the document: on the pages only, no
+   * transaction, nothing to undo or send. A composition or a long document (`PREVIEW_BLOCKS`)
+   * is not previewed. Whether one is shown. Optional: a view made before Phase 55 has none.
+   */
+  preview?(command: Command | null): boolean;
   /** Back from the note being edited to its reference, the caret after it. */
   toReference(): boolean;
   close(): void;

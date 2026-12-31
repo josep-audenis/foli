@@ -6,9 +6,11 @@ import type {
   NodeJSON,
   PageBordersJSON,
   SectionJSON,
+  ThemeJSON,
   WatermarkJSON,
   WordSettingsJSON,
 } from "@folijs/core";
+import { themedBorder } from "@folijs/core/internal";
 import {
   borderJsonCss,
   FLOAT_ATTR,
@@ -42,8 +44,11 @@ export const LINE_NUMBERS_ATTR = "data-foli-line-numbers";
  * The page color as CSS (`#RRGGBB`), undefined when the document has none (or `auto`).
  * @internal
  */
-export function pageColor(settings: WordSettingsJSON | undefined): string | undefined {
-  const color = settings?.background?.color;
+export function pageColor(
+  settings: WordSettingsJSON | undefined,
+  theme: ThemeJSON | undefined,
+): string | undefined {
+  const color = settings?.background && themedBorder(settings.background, theme).color;
   return color && color !== "auto" ? `#${color}` : undefined;
 }
 

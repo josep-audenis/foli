@@ -68,7 +68,10 @@ export { styleLook } from "./state/styles.js";
 // its grid (53.7: the cell a "+" is beside).
 export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
 // Word's table style gallery (36.2): a style for a theme, a theme color's tint or shade.
-export { galleryStyle, tinted } from "./state/tablestyles.js";
+export { galleryStyle } from "./state/tablestyles.js";
+// The theme a document without one looks like, which `.docx` export writes for it, and which of
+// Foli's own a theme is (Phase 55).
+export { isTheme, namedTheme, ownTheme } from "./state/themes.js";
 export { untracked, withTrackState } from "./state/track.js";
 // …and their linear form's brackets, which the view's writer of it reads.
 export { CLOSE, OPEN } from "./state/unicodemath.js";
@@ -111,3 +114,27 @@ export {
 // DrawingML's preset geometries (Phase 34's shapes, Phase 40's SmartArt shapes read).
 export { GEOMETRIES } from "./v3/schema.js";
 export { styleListing, wordStyle } from "./v3/stylenames.js";
+// A document's theme colors computed, the one place for all packages (Phase 55, ADR-0031).
+export {
+  COLOR_CHANGES,
+  type ColorChangeJSON,
+  type ColorLinkJSON,
+  changedColor,
+  drawingLink,
+  hasLinks,
+  LINK_NAMES,
+  linkedColor,
+  STANDARD_COLORS,
+  THEME_SLOTS,
+  themeAttrs,
+  themeColor,
+  themedBorder,
+  themedBorders,
+  themedColor,
+  themedDrawing,
+  themedShading,
+  themeFill,
+  themeSlot,
+  tinted,
+  withoutLinks,
+} from "./v3/themecolor.js";

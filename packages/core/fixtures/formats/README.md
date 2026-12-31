@@ -24,6 +24,8 @@ and compares them; `src/formats.test.ts` (docx) takes them through `.docx` too.
 | `v16-14-charts-smartart.json`            |     16 | (Phase 40) | The corpus's 14 as Phase 40's `@folijs/docx` read it: nine charts and four SmartArt graphics             |
 | `v17-07-picture-report.json`             |     17 | (Phase 42) | The corpus's 07 as Phase 42's `@folijs/docx` read it: pictures, Word's default tab stop in the settings  |
 | `v18-14-charts-smartart.json`            |     18 | (Phase 45) | The corpus's 14 as v16 holds it, its eight drawn charts marked editable (`data`, `format`, ADR-0025)     |
+| `v19.json`                               |     19 | (Phase 50) | A style of the reader's own put in the gallery (hand-made before the release)                            |
+| `v20.json`                               |     20 | (Phase 55) | A shape, an underline and a run's shading that follow the theme (made by core's commands)                |
 
 `migrated/v1.json` and `migrated/v2.json` are what 1.x saves from the v1 and v2 fixtures (the
 migration to Word's model), reviewed when recorded in 12.11: a change to them is a change to

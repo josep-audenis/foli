@@ -6,6 +6,7 @@
  */
 import type { Node } from "../model/index.js";
 import { formatChartNumber } from "../v3/chartnumbers.js";
+import { type ColorLinkJSON, hasLinks, STANDARD_COLORS, themeColor } from "../v3/themecolor.js";
 import { attempt } from "./attempt.js";
 import { closeHistory } from "./history.js";
 import { NodeSelection } from "./selection.js";
@@ -58,8 +59,10 @@ interface ChartSeries extends Json {
   values: (number | null)[];
   x?: (number | null)[];
   color?: string | null;
+  theme?: ColorLinkJSON;
   colors?: (string | null)[];
-  line?: { color: string; width: number } | null;
+  colorsTheme?: (ColorLinkJSON | null)[];
+  line?: { color: string; theme?: ColorLinkJSON; width: number } | null;
 }
 interface Chart extends Json {
   type: string;
@@ -79,9 +82,6 @@ const MAX_SERIES = 255;
 const MAX_CELLS = 32_768;
 const MAX_NAME = 1024;
 const MAX_TITLE = 4096;
-
-/** Office's accents (2023), for a document without a theme. */
-const OFFICE = ["156082", "E97132", "196B24", "0F9ED5", "A02B93", "4EA72E"];
 
 const chartOf = (node: Node | null | undefined): Chart | null =>
   node?.type.name === "graphic" && node.attrs.kind === "chart" && node.attrs.chart
@@ -234,9 +234,14 @@ export function setChartData(pos: number, data: ChartDataEdit): Command {
     const scatter = chart.type === "scatter";
     if (chartDataProblem(node, data)) return false;
     const count = data.categories.length;
-    const accents = wordContext(state)?.envelope.theme?.colors;
+    const theme = wordContext(state)?.envelope.theme;
+    const slot = (i: number) => `accent${(i % 6) + 1}`;
     const accent = (i: number) =>
-      (accents?.[`accent${(i % 6) + 1}`] ?? OFFICE[i % 6] ?? "156082").toUpperCase();
+      (themeColor(theme, slot(i)) ?? (STANDARD_COLORS[slot(i)] as string)).toUpperCase();
+    // What is new follows the theme where the chart does (one with colors of its own, or read
+    // before schema 20, has no link).
+    const follows = hasLinks(chart);
+    const link = (i: number) => (follows ? { theme: { color: slot(i) } } : {});
     const last = chart.series[chart.series.length - 1];
     const x = scatter ? data.categories.map((c) => xOf(c) ?? null) : undefined;
     const series = data.series.map((s, i): ChartSeries => {
@@ -246,7 +251,8 @@ export function setChartData(pos: number, data: ChartDataEdit): Command {
       const look: ChartSeries = own ?? {
         ...(last ?? { values: [] }),
         color: accent(i),
-        ...(last?.line ? { line: { ...last.line, color: accent(i) } } : {}),
+        ...link(i),
+        ...(last?.line ? { line: { ...last.line, color: accent(i), ...link(i) } } : {}),
       };
       const out: ChartSeries = { ...look, name: s.name, values };
       if (x) out.x = x;
@@ -262,6 +268,14 @@ export function setChartData(pos: number, data: ChartDataEdit): Command {
               ? accent(k)
               : (look.colors?.[0] ?? accent(0)),
         );
+        if (follows)
+          out.colorsTheme = values.map((_, k) =>
+            k < (look.colors?.length ?? 0)
+              ? (look.colorsTheme?.[k] ?? null)
+              : varied
+                ? { color: slot(k) }
+                : (look.colorsTheme?.[0] ?? (look.colors?.[0] ? null : { color: slot(0) })),
+          );
       }
       return out;
     });

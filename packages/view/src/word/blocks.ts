@@ -13,6 +13,7 @@ import {
   type NodeJSON,
   type ResourceJSON,
   type SectionJSON,
+  type ThemeJSON,
 } from "@folijs/core";
 import {
   CUSTOM_TYPE,
@@ -24,6 +25,9 @@ import {
   type RunFormat,
   resolvedCommentIds,
   SYMBOL_BULLETS,
+  themedBorders,
+  themedColor,
+  themedDrawing,
   wordContext,
 } from "@folijs/core/internal";
 import { applyAttrs, type DecorationAttrs } from "../extension.js";
@@ -371,6 +375,7 @@ export function textBoxElement(
   doc: Document,
   options: BlockOptions,
 ): HTMLElement {
+  attrs = themedDrawing(attrs, document.theme);
   const id = String(attrs.story ?? "");
   const box = doc.createElement("span");
   box.setAttribute(TEXT_BOX_ATTR, id);
@@ -450,6 +455,7 @@ export function shapeElement(
   doc: Document,
   options: BlockOptions,
 ): HTMLElement {
+  attrs = themedDrawing(attrs, document.theme);
   const box = doc.createElement("span");
   box.setAttribute(SHAPE_ATTR, String(attrs.geometry ?? "rect"));
   const alt = typeof attrs.alt === "string" && attrs.alt ? attrs.alt : "";
@@ -1748,7 +1754,7 @@ function renderInline(
         else parent.append(pictureElement(attrs, doc, image));
         continue;
       case "graphic": {
-        const box = graphicElement(attrs, doc);
+        const box = graphicElement(themedDrawing(attrs, rendering?.document.theme), doc);
         if (attrs.float)
           floats.push(...floatElements(attrs, doc, image, context.geometry, box).nodes);
         else parent.append(box);
@@ -2014,7 +2020,14 @@ function runMarks(rPr: Element | undefined): MarkJSON[] {
   const underline = childValue(rPr, "u");
   if (underline) marks.push({ type: "underline", attrs: { style: underline } });
   const color = childValue(rPr, "color");
-  if (color) marks.push({ type: "color", attrs: { value: color } });
+  if (color) {
+    const attrs: Record<string, string> = { value: color };
+    for (const name of ["themeColor", "themeTint", "themeShade"]) {
+      const value = childValue(rPr, "color", name);
+      if (value) attrs[name] = value;
+    }
+    marks.push({ type: "color", attrs });
+  }
   const size = Number(childValue(rPr, "sz"));
   if (size > 0) marks.push({ type: "fontSize", attrs: { value: size } });
   const highlight = childValue(rPr, "highlight");
@@ -2033,13 +2046,31 @@ function runMarks(rPr: Element | undefined): MarkJSON[] {
   return marks;
 }
 
+/**
+ * The color element `el` names in `name` (`w:color`, `w:fill`), as `theme` gives it where the
+ * attributes `prefix`Color or Fill, Tint and Shade take it from the theme.
+ */
+function drawnColor(
+  el: Element,
+  name: "color" | "fill",
+  prefix: "theme" | "themeFill",
+  theme: ThemeJSON | undefined,
+): string | undefined {
+  const link = {
+    color: childValueOf(el, prefix === "theme" ? "themeColor" : prefix),
+    tint: childValueOf(el, `${prefix}Tint`),
+    shade: childValueOf(el, `${prefix}Shade`),
+  };
+  return themedColor(childValueOf(el, name), link, theme);
+}
+
 /** A WordprocessingML border (`w:top`, `w:insideH`…) as CSS; undefined when it says none. */
-function borderCss(border: Element | undefined): string | undefined {
+function borderCss(border: Element | undefined, theme: ThemeJSON | undefined): string | undefined {
   if (!border) return undefined;
   const value = childValueOf(border, "val") ?? "single";
   if (value === "nil" || value === "none") return "none";
   const size = Number(childValueOf(border, "sz") ?? 4);
-  const color = childValueOf(border, "color");
+  const color = drawnColor(border, "color", "theme", theme);
   const kind = BORDER_STYLES[value] ?? "solid";
   // Sizes in eighths of a point.
   const width = Math.max((size / 8) * (96 / 72), 0.5);
@@ -2074,7 +2105,7 @@ function opaqueTable(
   const tblPr = child(tbl, "tblPr");
   const borders = child(tblPr, "tblBorders");
   for (const side of ["top", "left", "bottom", "right"]) {
-    const css = borderCss(child(borders, side));
+    const css = borderCss(child(borders, side), resolver.theme);
     if (css) style.setProperty(`border-${side}`, css);
   }
   // Word's default cell margins: 0.08 inch left and right.
@@ -2097,8 +2128,8 @@ function opaqueTable(
   }
   table.append(colgroup);
   const inside = {
-    horizontal: borderCss(child(borders, "insideH")),
-    vertical: borderCss(child(borders, "insideV")),
+    horizontal: borderCss(child(borders, "insideH"), resolver.theme),
+    vertical: borderCss(child(borders, "insideV"), resolver.theme),
   };
   const body = doc.createElement("tbody");
   for (const tr of outermost(tbl, ROWS)) {
@@ -2114,7 +2145,8 @@ function opaqueTable(
       const cell = doc.createElement("td");
       const span = Number(childValue(tcPr, "gridSpan"));
       if (span > 1) cell.colSpan = span;
-      const fill = childValue(tcPr, "shd", "fill");
+      const shd = child(tcPr, "shd");
+      const fill = shd && drawnColor(shd, "fill", "themeFill", resolver.theme);
       if (fill && fill !== "auto") cell.style.backgroundColor = `#${fill}`;
       const m = margins(child(tcPr, "tcMar"), rowMargins);
       cell.style.padding = `${m.top}px ${m.right}px ${m.bottom}px ${m.left}px`;
@@ -2123,7 +2155,7 @@ function opaqueTable(
       if (inside.vertical) cell.style.borderLeft = cell.style.borderRight = inside.vertical;
       const own = child(tcPr, "tcBorders");
       for (const side of ["top", "left", "bottom", "right"]) {
-        const css = borderCss(child(own, side));
+        const css = borderCss(child(own, side), resolver.theme);
         if (css) cell.style.setProperty(`border-${side}`, css);
       }
       // A cell merged into the one above shows nothing of its own.
@@ -2365,7 +2397,7 @@ function modelTable(
         const css = borderJsonCss(format.borders[side]);
         if (css) cell.style.setProperty(`border-${side}`, css);
       }
-      const diagonals = diagonalCss(cellAttrs.borders);
+      const diagonals = diagonalCss(themedBorders(cellAttrs.borders ?? {}, resolver.theme));
       if (diagonals) diagonalStyle(cell.style, diagonals);
       row.append(cell);
       if (cellAttrs.vMerge === "continue") return;

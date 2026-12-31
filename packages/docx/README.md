@@ -201,8 +201,10 @@ included). Within the parts it writes:
   picture. Image relationships are matched by the part they point to. A drawing read in another
   part or package that refers to other relationships (an SVG's PNG fallback, a click link) is
   written fresh.
-- Not written: the theme (read-only in the model: the original part is kept; a new package has
-  none, so Word's default applies). Page margins Word requires but the document leaves out are
+- The theme's part is edited in place where the document's colors or fonts changed (the rest of it, its
+  effects among it, stays), with the plain values beside each link to it; a new package gets a part
+  when the document has a theme or takes a color from one. `packageTheme(pkg)` gives a file's own theme by
+  its name, for the toolbar's `themes`. Page margins Word requires but the document leaves out are
   written with Word's defaults. A part read as UTF-16 is written as UTF-8, declared so.
 
 Checked: the corpus exported without edits equals the original under the canonical comparison

@@ -1,4 +1,5 @@
 import { type Alignment, isColor } from "../schema.js";
+import type { ThemeColorJSON } from "../v3/themecolor.js";
 import type { Command, EditorState } from "./state.js";
 import {
   setWordAlign,
@@ -16,18 +17,20 @@ export const alignAt: (state: EditorState) => Alignment | null = wordAlignAt;
 export const setAlign: (align: Alignment) => Command = setWordAlign;
 
 /** Colors are lowercase `#rrggbb` (an uppercase one is lowered); others do not apply. */
-const colored =
-  (set: (color: string | null) => Command) =>
-  (color: string | null): Command => {
-    const value = color?.toLowerCase() ?? null;
-    return value !== null && !isColor(value) ? () => false : set(value);
-  };
+const colored = (color: string | null, set: (color: string | null) => Command): Command => {
+  const value = color?.toLowerCase() ?? null;
+  return value !== null && !isColor(value) ? () => false : set(value);
+};
 
-/** Text color (`#rrggbb`) for the selected or next typed text; `null` is Word's Automatic. */
-export const setTextColor = colored(setWordTextColor);
+/**
+ * Text color (`#rrggbb`) for the selected or next typed text; `null` is Word's Automatic. With
+ * `theme`, the color of the theme that it is: the text follows the theme.
+ */
+export const setTextColor = (color: string | null, theme?: ThemeColorJSON): Command =>
+  colored(color, (value) => setWordTextColor(value, theme));
 
 /** Highlight (`#rrggbb`) for the selected or next typed text; `null` removes it. */
-export const setHighlight = colored(setWordHighlight);
+export const setHighlight = (color: string | null): Command => colored(color, setWordHighlight);
 
 /** The text color or highlight all selected text shows (at a caret, typing's), or null. */
 export function colorAt(state: EditorState, name: "textColor" | "highlight"): string | null {

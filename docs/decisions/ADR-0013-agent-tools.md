@@ -128,6 +128,10 @@ the objects `format_text` and `format_paragraph` already describe, and only wher
 are allowed; elsewhere the words grow by `list_styles`' `details` and `format_text`'s `style`: about
 25,700, and 29,900 with `--code`.
 
+Phase 55 adds `set_look`, one tool for the document's theme, its colors and fonts, a style set and the
+paragraph spacing (1,128 characters with its schema), changed only where untracked edits are allowed;
+without arguments it says the look there is.
+
 Phase 54 gives `replace_text` Word's codes, wildcards, a formatting to find and one to give, as
 options of the tool there was: 1,815 characters with its schema (`format` and `give` are described in
 words), the list 28,339, and 32,938 with `--code`.

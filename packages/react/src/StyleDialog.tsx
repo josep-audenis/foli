@@ -23,6 +23,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { BordersShadingDialog } from "./DesignDialogs.js";
 import { useEditorState } from "./editor.js";
 import { type ToolbarMessage, useT } from "./messages.js";
+import type { DialogColor } from "./palette.js";
 import { styleName } from "./StyleGallery.js";
 import type { LengthUnit } from "./units.js";
 import { Field, FontDialog, LanguageDialog, ParagraphDialog, TabsDialog } from "./WordDialogs.js";
@@ -48,7 +49,7 @@ type Part = "font" | "paragraph" | "tabs" | "borders" | "language";
 interface Lists {
   fonts: readonly string[];
   sizes: readonly number[];
-  colors: readonly { name: ToolbarMessage; color: string }[];
+  colors: readonly DialogColor[];
 }
 
 /**

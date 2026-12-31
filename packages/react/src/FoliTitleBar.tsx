@@ -61,6 +61,7 @@ export interface FoliTitleBarProps {
   comments?: boolean | undefined;
   onlyOwnComments?: boolean | undefined;
   compare?: ToolbarCompare | undefined;
+  themes?: FoliToolbarProps["themes"];
   upload?: FoliToolbarProps["upload"];
   /** After a click ran a command (`FoliEditor` focuses the document). */
   onClickCommand?: (() => void) | undefined;
@@ -120,6 +121,7 @@ export function FoliTitleBar({
   comments = false,
   onlyOwnComments = false,
   compare,
+  themes,
   upload,
   onClickCommand,
   messages: ownMessages,
@@ -231,6 +233,7 @@ export function FoliTitleBar({
           comments={comments}
           onlyOwnComments={onlyOwnComments}
           compare={compare}
+          themes={themes}
           upload={upload}
           onClickCommand={onClickCommand}
           messages={ownMessages}

@@ -14,11 +14,13 @@ import type {
   NumberingInstanceJSON,
   NumberingLevelJSON,
   ParagraphPropertiesJSON,
+  ShadingJSON,
   StyleJSON,
   TableCondition,
   TablePropertiesJSON,
   ThemeJSON,
 } from "./document.js";
+import { themedBorder, themedBorders, themedColor, themedShading } from "./themecolor.js";
 
 type Json = Record<string, unknown>;
 
@@ -275,19 +277,9 @@ function togglesOf(marks: readonly MarkJSON[] | undefined): Partial<Record<Toggl
   return out;
 }
 
-/** Theme color names (`w:themeColor`) and the theme's color scheme entries they use. */
-const THEME_COLORS: Record<string, string> = {
-  text1: "dk1",
-  background1: "lt1",
-  text2: "dk2",
-  background2: "lt2",
-  dark1: "dk1",
-  light1: "lt1",
-  dark2: "dk2",
-  light2: "lt2",
-  hyperlink: "hlink",
-  followedHyperlink: "folHlink",
-};
+/** A shading's fill as `RRGGBB`; null for none. */
+const fillOf = (shading: ShadingJSON | undefined): string | null =>
+  !shading?.fill || shading.fill === "auto" ? null : shading.fill.toUpperCase();
 
 /** Run properties other than toggles, applied in order (later wins). */
 function mergeRun(
@@ -301,7 +293,9 @@ function mergeRun(
       case "underline": {
         const style = (a.style as string | undefined) ?? "single";
         target.underline = style === "none" ? null : style;
-        target.underlineColor = (a.color as string | null | undefined) ?? null;
+        const link = { color: a.themeColor, tint: a.themeTint, shade: a.themeShade };
+        target.underlineColor =
+          themedColor(a.color as string | null | undefined, link, theme) ?? null;
         break;
       }
       case "font":
@@ -318,12 +312,8 @@ function mergeRun(
         if (typeof a.complexScript === "number") target.sizeCs = a.complexScript;
         break;
       case "color": {
-        // With a tint or shade, `value` is the computed color: Word writes it there.
-        const themed =
-          a.themeColor && !a.themeTint && !a.themeShade
-            ? theme?.colors[THEME_COLORS[a.themeColor as string] ?? (a.themeColor as string)]
-            : undefined;
-        const value = (themed ?? a.value) as string | undefined;
+        const link = { color: a.themeColor, tint: a.themeTint, shade: a.themeShade };
+        const value = themedColor(a.value as string | undefined, link, theme);
         target.color = value === undefined || value === "auto" ? null : value.toUpperCase();
         break;
       }
@@ -331,8 +321,7 @@ function mergeRun(
         target.highlight = a.value === "none" ? null : (a.value as string);
         break;
       case "shading":
-        target.shading =
-          a.fill === "auto" || a.fill === undefined ? null : String(a.fill).toUpperCase();
+        target.shading = fillOf(themedShading(a as unknown as ShadingJSON, theme));
         break;
       case "verticalAlign":
         target.verticalAlign = a.value as RunFormat["verticalAlign"];
@@ -630,6 +619,11 @@ export class Resolver {
     return this.#envelope.settings?.doNotUseHTMLParagraphAutoSpacing === true;
   }
 
+  /** The document's theme: what its theme colors draw. */
+  get theme(): ThemeJSON | undefined {
+    return this.#envelope.theme;
+  }
+
   constructor(envelope: Envelope) {
     this.#envelope = envelope;
     // With duplicate ids, the first wins, as in Word.
@@ -692,6 +686,9 @@ export class Resolver {
     const out: Json = {};
     for (const s of chain) mergeTable(out, s.table as Json | undefined);
     mergeTable(out, attrs);
+    const { theme } = this.#envelope;
+    if (out.borders) out.borders = themedBorders(out.borders, theme);
+    if (out.shading) out.shading = themedShading(out.shading as ShadingJSON, theme);
     // A copy: the merged values are the styles' and the node's own objects.
     return structuredClone({
       ...(out as Omit<TableFormat, "style">),
@@ -716,8 +713,12 @@ export class Resolver {
       format.columnBandSize,
     );
     const layers = [...this.#layer(format.style, conditions).cell, cell as CellPropertiesJSON];
-    const fill = last(layers, (l) => l.shading)?.fill ?? format.shading?.fill;
-    const tableBorders = format.borders ?? {};
+    const { theme } = this.#envelope;
+    const own = last(layers, (l) => l.shading);
+    const shading = own && themedShading(own, theme);
+    // The row's exceptions may have colors of their own: the table's are drawn already.
+    const tableShading = format.shading && themedShading(format.shading, theme);
+    const tableBorders = themedBorders(format.borders ?? {}, theme);
     const edge = (
       side: Side,
       start: "start" | "end" | null,
@@ -736,7 +737,7 @@ export class Resolver {
     for (const [side, start, inside, outer] of sides) {
       const border = edge(side, start, inside, outer);
       // A copy: the border may be a style's or the node's own object.
-      if (border) borders[side] = { ...border };
+      if (border) borders[side] = { ...themedBorder(border, theme) };
     }
     const margin = (side: Side, start: "start" | "end" | null) =>
       twipsOf(
@@ -747,7 +748,7 @@ export class Resolver {
     return {
       style: format.style,
       conditions,
-      shading: fill === undefined || fill === "auto" ? null : fill.toUpperCase(),
+      shading: fillOf(shading?.fill ? shading : tableShading),
       borders,
       margins: {
         top: margin("top", null),
@@ -838,6 +839,9 @@ export class Resolver {
     const { style: _style, numbering: _numbering, ...direct } = props;
     mergeParagraph(paragraph, direct);
     const numbering = level ? { id: level.instance.id, level: level.index } : null;
+    const { theme } = this.#envelope;
+    if (paragraph.borders) paragraph.borders = themedBorders(paragraph.borders, theme);
+    if (paragraph.shading) paragraph.shading = themedShading(paragraph.shading, theme);
     // Cloned: the merged values may be the styles' own objects.
     return {
       paragraph: { ...cloneParagraph(paragraph), numbering },

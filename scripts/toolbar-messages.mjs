@@ -25,6 +25,7 @@ const sources = [
   "packages/react/src/FoliStyles.tsx",
   "packages/react/src/TableStyleGallery.tsx",
   "packages/react/src/ShapeGallery.tsx",
+  "packages/react/src/Themes.tsx",
   "packages/react/src/FoliMiniToolbar.tsx",
   "packages/react/src/FoliTitleBar.tsx",
   "packages/react/src/FoliLayoutOptions.tsx",
@@ -84,6 +85,12 @@ for (const match of code
 const tables = readFileSync("packages/core/src/state/tablegallery.ts", "utf8");
 for (const match of tables.matchAll(/\["([^"]+)","[^"]+",\d+,\d+\]/g))
   found.add(match[1].replace(/ Accent \d$/, ""));
+// The names of Foli's themes (`theme("Harbor", …)`), style sets and paragraph spacings.
+for (const file of ["themes", "stylesets"])
+  for (const match of readFileSync(`packages/core/src/state/${file}.ts`, "utf8").matchAll(
+    /(?:\btheme\(\s*|\{ id: "[a-z]+", name: )"([A-Z]\w*)"/g,
+  ))
+    found.add(match[1]);
 // The shapes gallery's groups and shapes.
 const shapes = readFileSync("packages/view/src/word/shapes.ts", "utf8");
 const gallery = shapes.slice(shapes.indexOf("export const SHAPE_GALLERY"));

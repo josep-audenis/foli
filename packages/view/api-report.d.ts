@@ -150,7 +150,7 @@ export {};
 export {};
 
 // view.d.ts
-import { type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type PasteMode, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
+import { type Command, type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type PasteMode, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
 import { type WideTable } from "./word/fit.js";
 interface DomPoint {
     node: Node;
@@ -320,6 +320,13 @@ export declare class EditorView {
     private readonly resizeObserver;
     private readonly observed;
     private relayoutPending;
+    /** Another look of the document shown for a moment (`preview`); null: its own. */
+    private previewed;
+    /**
+     * While a look is previewed: where the reader was before it, and the scroll offsets it left them
+     * at (others since: they scrolled).
+     */
+    private reading;
     /** A composition runs in this view. */
     composing: boolean;
     /** Set by Ctrl/Cmd+Shift+V for the paste event it triggers. */
@@ -489,6 +496,25 @@ export declare class EditorView {
      * Measurements are cached by node and the flow restarts at the first changed block (5.4).
      */
     private render;
+    /** Where the reader is: the scroll offsets, and a block in sight. */
+    private readingPlace;
+    /** Before the pages are drawn: a reader who scrolled during a preview is where they went. */
+    private holdPlace;
+    /**
+     * After: a preview may have made the document shorter than where the reader was. Once it is over
+     * they are back there: as they were in the document as it was, by the block they read in
+     * another.
+     */
+    private keepPlace;
+    /** What is drawn of the document's envelope: its own, or the look previewed. */
+    private look;
+    /** `StoryView.preview`: the document drawn as `command` would leave it; null: as it is. */
+    preview(command: Command | null): boolean;
+    /** The look the body previews, in the story open in it. */
+    private previewOf;
+    /** Listens for what ends a preview besides its menu: the window left, the pages printed. */
+    private previewing;
+    private readonly endPreview;
     private renderPages;
     /**
      * The rows of `frame` to draw and measure again, the others staying as `before` has them; null
@@ -530,7 +556,12 @@ export declare class EditorView {
      * new flow (`render`), or during a composition.
      */
     private redrawRegions;
-    /** The story being edited, moved with its region: the focus goes back to it. */
+    /** Before the pages are placed: whether the story being edited has the focus, which a move takes. */
+    private noteStoryFocus;
+    /**
+     * The story being edited, moved with its region: the focus goes back to it, unless something
+     * outside the pages (a menu) has it.
+     */
     private afterPlace;
     /** What the toolbar and code open stories through (`Editor.storyView`). */
     private readonly stories;
@@ -845,6 +876,8 @@ export declare class EditorView {
      */
     private domSelection;
     private hasFocus;
+    /** What has the focus. */
+    private activeElement;
     /** Writes the model selection to the DOM unless the DOM already shows it (keeps native affinity). */
     private writeSelection;
     /** `name`: what its undo step is called (52.2); made of a place, F4 does not make it again. */

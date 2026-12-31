@@ -166,6 +166,33 @@ test("a style changed in a 100-section document", async ({ page, browserName }) 
   test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
 });
 
+// 55: a theme or a style set chosen draws the whole document again; shown under the pointer, twice.
+for (const sections of [72, 357])
+  test(`a theme and a style set, ${sections * 14} paragraphs`, async ({ page, browserName }) => {
+    test.setTimeout(300_000);
+    await routeTestFont(page);
+    await page.goto("/bench.html");
+    await loadTestFont(page);
+    await page.evaluate((doc) => window.foliBench.mount(doc, 0, true), benchDocument(sections));
+    const result: Record<string, unknown> = { bench: "theme", browser: browserName, sections };
+    for (const what of ["colors", "fonts", "set"] as const)
+      for (const shown of [false, true]) {
+        const runs: { ms: number; back: number }[] = [];
+        for (let i = 0; i < 6; i++)
+          runs.push(
+            await page.evaluate(([w, n, s]) => window.foliBench.look(w, n, s), [
+              what,
+              i,
+              shown,
+            ] as const),
+          );
+        result[shown ? `${what}Preview` : what] = round(median(runs.map((run) => run.ms)));
+        if (shown) result[`${what}Back`] = round(median(runs.map((run) => run.back)));
+      }
+    console.log(`BENCH ${JSON.stringify(result)}`);
+    test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
+  });
+
 // 51.6: the menus of lists read the document's lists when they open, and a level changed draws again
 // only the paragraphs that show it: one of a hundred lists, eleven items and two inside of three.
 test("lists changed in the whole editor, 100 sections", async ({ page, browserName }) => {

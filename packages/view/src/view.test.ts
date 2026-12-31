@@ -217,6 +217,9 @@ describe("EditorView position mapping", () => {
     expect(view.posFromDOM(p, 0)).toBe(8); // before <strong>a</strong>
     expect(view.posFromDOM(p, 1)).toBe(9); // before the hard break
     expect(view.posFromDOM(p, 4)).toBe(13); // end of the paragraph
+    // Past a page's blocks, as WebKit says after they were drawn again: the document's end.
+    const page = p.parentElement as HTMLElement;
+    expect(view.posFromDOM(page, 99)).toBe(20);
     expect(view.posFromDOM(blocks(host)[2] as HTMLElement, 0)).toBe(15); // empty block
     expect(view.posFromDOM(blocks(host)[3] as HTMLElement, 2)).toBe(19); // after a trailing break
     expect(view.posFromDOM(host.firstChild as Node, 1)).toBe(7); // between blocks (in a page)

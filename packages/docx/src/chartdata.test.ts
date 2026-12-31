@@ -71,7 +71,7 @@ function editAll(editor: Editor): void {
 describe("a chart's data written back (45.3)", () => {
   it("reads where each corpus chart's data is (ADR-0025)", async () => {
     const { document } = await importDocx(corpus());
-    expect(document.schemaVersion).toBe(18);
+    expect(document.schemaVersion).toBe(20);
     const found = charts(document);
     expect(found.map((c) => c.data)).toEqual([
       "workbook",

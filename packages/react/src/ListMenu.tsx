@@ -19,6 +19,7 @@ import {
   setListLevel,
   setListLook,
   setMultilevelList,
+  type ThemeJSON,
 } from "@folijs/core";
 import {
   formatNumber,
@@ -27,6 +28,7 @@ import {
   sameLevels,
   sameLook,
   selectedLists,
+  themedColor,
   wordContext,
 } from "@folijs/core/internal";
 import {
@@ -75,19 +77,21 @@ export function numberText(
   });
 }
 
-/** A number's own formatting, for a tile or a preview. @internal */
-export function numberCss(run: Marks): CSSProperties {
+/** A number's own formatting in the document's `theme`, for a tile or a preview. @internal */
+export function numberCss(run: Marks, theme: ThemeJSON | undefined): CSSProperties {
   const attrs = (type: string) => run?.find((m) => m.type === type)?.attrs;
   const on = (type: string) => {
     const mark = run?.find((m) => m.type === type);
     return mark !== undefined && mark.attrs?.value !== false;
   };
   const font = attrs("font")?.ascii;
-  const color = attrs("color")?.value;
+  const { value, themeColor, themeTint, themeShade } = attrs("color") ?? {};
+  const link = { color: themeColor, tint: themeTint, shade: themeShade };
+  const color = themedColor(typeof value === "string" ? value : undefined, link, theme);
   const underline = attrs("underline")?.style;
   return {
     fontFamily: typeof font === "string" && !symbolFont(run) ? `"${font}"` : undefined,
-    color: typeof color === "string" && /^[0-9a-f]{6}$/i.test(color) ? `#${color}` : undefined,
+    color: color && /^[0-9a-f]{6}$/i.test(color) ? `#${color}` : undefined,
     fontWeight: on("bold") ? 700 : undefined,
     fontStyle: on("italic") ? "italic" : undefined,
     textDecoration: underline && underline !== "none" ? "underline" : undefined,
@@ -125,16 +129,18 @@ const oneLevel = (look: ListLook): NumberingLevelJSON[] => [{ level: 0, start: 1
 const Line = ({
   number,
   run,
+  theme,
   indent = 0,
   text,
 }: {
   number: string;
   run: Marks;
+  theme: ThemeJSON | undefined;
   indent?: number;
   text?: string | undefined;
 }) => (
   <span className="foli-list-line" style={{ paddingInlineStart: `${indent}em` }}>
-    <span style={numberCss(run)}>{number}</span>
+    <span style={numberCss(run, theme)}>{number}</span>
     {text ? <span className="foli-list-style">{text}</span> : <span className="foli-list-rule" />}
   </span>
 );
@@ -148,6 +154,7 @@ const some = <T,>(all: readonly T[], own: (one: T) => boolean): T[] =>
 /** The menu's tiles, from the state it opened on. */
 function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof useT>): Section[] {
   const at = listAt(state);
+  const theme = wordContext(state)?.envelope.theme;
   // A tile is checked when all that is selected is as it says.
   const selected = selectedLists(state);
   const looksNow = selected.map((item) => {
@@ -182,11 +189,11 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
         command: setListLook(one),
         checked: looksNow.length > 0 && looksNow.every((look) => sameLook(look, one)),
         content: bullet ? (
-          <span className="foli-list-bullet" style={numberCss(one.run)}>
+          <span className="foli-list-bullet" style={numberCss(one.run, theme)}>
             {lines[0]}
           </span>
         ) : (
-          lines.map((line) => <Line key={line} number={line} run={one.run} />)
+          lines.map((line) => <Line key={line} number={line} run={one.run} theme={theme} />)
         ),
       };
     });
@@ -208,6 +215,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
             key={l.level}
             number={numberText(levels, l.level)}
             run={l.run}
+            theme={theme}
             indent={l.level * 0.6}
             text={styleOf(l)}
           />
@@ -274,7 +282,7 @@ function sections(kind: ListMenuKind, state: EditorState, t: ReturnType<typeof u
           name: `${t("Level {level}", { level: l.level + 1 })}: ${number}`,
           command: setListLevel(l.level),
           checked: selected.every((item) => item?.level === l.level),
-          content: <span style={numberCss(l.run)}>{number || "–"}</span>,
+          content: <span style={numberCss(l.run, theme)}>{number || "–"}</span>,
         };
       }),
     });

@@ -5,7 +5,7 @@
  * cached values (`chart`) or SmartArt's cached drawing (`drawing`, Word's `dsp:drawing`). A chart
  * or diagram whose part cannot be read stays opaque.
  */
-import { formatChartNumber, GEOMETRIES } from "@folijs/core/internal";
+import { formatChartNumber, GEOMETRIES, themeSlot } from "@folijs/core/internal";
 import { chartSource, groupOf, seriesOf } from "../chartsource.js";
 import type { DocxPackage } from "../package.js";
 import type { XmlElement } from "../xml.js";
@@ -16,11 +16,14 @@ import { sourceOf } from "./properties.js";
 import { Recorder } from "./report.js";
 import { adjustOf, customOf, shapeFill, shapeLine } from "./shapes.js";
 import {
-  colorOf,
   descendant,
   emu,
   firstColor,
+  followsTheme,
   kid,
+  linkUnder,
+  type Paint,
+  paintOf,
   plain,
   type TextBoxContext,
   themeColors,
@@ -111,6 +114,12 @@ function themeFont(context: GraphicContext, face: string | undefined): string | 
   return face?.startsWith("+mj") ? found.major : found.minor;
 }
 
+/** The link of a font a part takes from the theme (`+mj-lt`, or its body font where it names none). */
+const fontLink = (context: GraphicContext, face: string | undefined): Json =>
+  (face && !face.startsWith("+")) || context.ownColors
+    ? {}
+    : { fontTheme: face?.startsWith("+mj") ? "major" : "minor" };
+
 /**
  * The `graphic` node's attributes for `drawing`; undefined for a drawing that is not a chart or
  * a diagram Foli reads (kept opaque).
@@ -140,7 +149,13 @@ export function graphicAttrs(drawing: XmlElement, context: GraphicContext): Json
     });
     // Past what a chart may hold: its placeholder (its title), kept instead of what was read.
     let chart = memo(context, part.name, () => {
-      const got = chartOf(root, context);
+      // An override of the theme, or a color mapping, of the part's own: its colors are not the
+      // document's theme's, whose changes it does not follow.
+      const own =
+        !!c(root, "clrMapOvr")?.attributes.some(
+          (a) => !a.prefix && a.value !== a.local && themeSlot(a.local) !== a.value,
+        ) || context.pkg.relationships(part.name).some((r) => /\/themeOverride$/.test(r.type));
+      const got = chartOf(root, own ? { ...context, ownColors: true } : context);
       if (got.type !== "other") Object.assign(got, dataOf(root, part.name, context));
       return cellsOf(got) > CHART_CELLS ? placeholder(got) : got;
     });
@@ -298,14 +313,14 @@ function labelsOf(
   return points(cache, number).map((v) => (v === null ? "" : formatChartNumber(v, code, lang)));
 }
 
-/** A shape's properties' (`c:spPr`) fill: RRGGBB, null for none, undefined when not said. */
+/** A shape's properties' (`c:spPr`) fill: its color, null for none, undefined when not said. */
 function fillColor(spPr: XmlElement | undefined, context: GraphicContext) {
   if (!spPr) return undefined;
   if (kid(spPr, A, "noFill")) return null;
   const solid = kid(spPr, A, "solidFill");
-  if (solid) return colorOf(firstColor(solid), context) ?? undefined;
+  if (solid) return paintOf(firstColor(solid), context);
   const grad = kid(spPr, A, "gradFill");
-  if (grad) return colorOf(firstColor(descendant(grad, A, "gs")), context) ?? undefined;
+  if (grad) return paintOf(firstColor(descendant(grad, A, "gs")), context);
   return undefined;
 }
 
@@ -316,20 +331,30 @@ function lineOf(spPr: XmlElement | undefined, context: GraphicContext) {
   const color = fillColor(ln, context);
   if (color === null) return null;
   if (!color) return undefined;
-  return { color, width: emu(plain(ln, "w")) ?? 9525 };
+  return { ...color, width: emu(plain(ln, "w")) ?? 9525 };
 }
 
 /** Text properties (`c:txPr` or `c:rich`'s first run) as a look: size, color, bold, italic. */
-function lookOf(text: XmlElement | undefined, context: GraphicContext): Json {
-  const p = kid(text, A, "p");
-  const props = [kid(kid(p, A, "pPr"), A, "defRPr"), kid(kid(p, A, "r"), A, "rPr")];
+function lookOf(
+  text: XmlElement | undefined,
+  context: GraphicContext,
+  /** Text whose own look comes over `text`'s. */
+  over?: XmlElement,
+): Json {
+  const props = [text, over].flatMap((from) => {
+    const p = kid(from, A, "p");
+    return [kid(kid(p, A, "pPr"), A, "defRPr"), kid(kid(p, A, "r"), A, "rPr")];
+  });
   const out: Json = {};
   for (const rPr of props) {
     if (!rPr) continue;
     const size = integer(plain(rPr, "sz"));
     if (size !== undefined && size >= 100 && size <= 400_000) out.size = size;
     const color = fillColor(rPr, context);
-    if (color) out.color = color;
+    if (color) {
+      delete out.theme;
+      Object.assign(out, color);
+    }
     const b = plain(rPr, "b");
     if (b !== undefined) out.bold = b === "1" || b === "true";
     const i = plain(rPr, "i");
@@ -360,8 +385,13 @@ const SYMBOLS = new Set([
   "dot",
 ]);
 /** Word's series colors when a chart part says none: the theme's accents in turn. */
-const accent = (index: number, context: GraphicContext) =>
-  themeColors(context)[`accent${(index % 6) + 1}`]?.toUpperCase();
+function accent(index: number, context: GraphicContext): Paint | undefined {
+  const name = `accent${(index % 6) + 1}`;
+  const color = themeColors(context)[name]?.toUpperCase();
+  return color
+    ? { color, ...(followsTheme(context) ? { theme: { color: name } } : {}) }
+    : undefined;
+}
 
 /**
  * What a chart part (`c:chartSpace`) is drawn from: its kind, title, legend, categories, series
@@ -419,9 +449,13 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     }
     const fill = fillColor(spPr, context);
     const line = lineOf(spPr, context);
+    const paint = (color: Paint | null | undefined) =>
+      Object.assign(out, { color: color?.color ?? null }, linkUnder("theme", color));
     if (type === "line" || type === "scatter") {
       out.line =
-        line === undefined ? { color: accent(index, context) ?? "4472C4", width: 28575 } : line;
+        line === undefined
+          ? { ...(accent(index, context) ?? { color: "4472C4" }), width: 28575 }
+          : line;
       const marker = c(ser, "marker");
       const symbol = val(c(marker, "symbol"));
       out.marker =
@@ -435,20 +469,16 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
       const size = integer(val(c(marker, "size")));
       if (size !== undefined && size >= 2 && size <= 72) out.markerSize = size;
       const markerFill = fillColor(c(marker, "spPr"), context);
-      out.color =
-        markerFill === undefined
-          ? line
-            ? line.color
-            : (accent(index, context) ?? null)
-          : markerFill;
+      paint(markerFill === undefined ? (line ? line : accent(index, context)) : markerFill);
       if (on(c(ser, "smooth"))) out.smooth = true;
     } else {
-      out.color = fill === undefined ? (accent(index, context) ?? null) : fill;
+      paint(fill === undefined ? accent(index, context) : fill);
       if (line) out.line = line;
     }
     if (pie) {
-      const colors: (string | null)[] = values.map((_, k) =>
-        vary ? (accent(k, context) ?? null) : (out.color as string | null),
+      const own = out.color == null ? null : (out as unknown as Paint);
+      const colors: (Paint | null)[] = values.map((_, k) =>
+        vary ? (accent(k, context) ?? null) : own,
       );
       for (const dPt of elements(ser).filter((e) => e.local === "dPt")) {
         const k = integer(val(c(dPt, "idx")));
@@ -456,7 +486,9 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
         if (k !== undefined && k >= 0 && k < colors.length && color !== undefined)
           colors[k] = color;
       }
-      out.colors = colors;
+      out.colors = colors.map((color) => color?.color ?? null);
+      if (colors.some((color) => color?.theme))
+        out.colorsTheme = colors.map((color) => color?.theme ?? null);
     }
     cells += cellsOf({ series: [out] });
     if (cells > CHART_CELLS) over = true;
@@ -500,8 +532,7 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     result.title = {
       text: (own ?? (only !== undefined ? String(only) : "Chart Title")).slice(0, 4096),
       ...(own === undefined ? { auto: true } : {}),
-      ...lookOf(c(titleEl, "txPr"), context),
-      ...lookOf(rich, context),
+      ...lookOf(c(titleEl, "txPr"), context, rich),
     };
   } else if (!on(c(chart, "autoTitleDeleted")) && only)
     result.title = { text: String(only).slice(0, 4096), auto: true };
@@ -525,9 +556,11 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
     const out: Json = { ...lookOf(c(valueAxis ?? categoryAxis, "txPr"), context) };
     const axisLine = lineOf(c(categoryAxis, "spPr"), context);
     out.line = axisLine ? axisLine.color : null;
+    Object.assign(out, linkUnder("lineTheme", axisLine));
     const grid = lineOf(c(c(valueAxis, "majorGridlines"), "spPr"), context);
     // Gridlines: none without the element or with a line of no fill; Word's gray when unsaid.
     out.grid = !c(valueAxis, "majorGridlines") || grid === null ? null : (grid?.color ?? "D9D9D9");
+    if (out.grid) Object.assign(out, linkUnder("gridTheme", grid));
     const format = plain(c(valueAxis, "numFmt"), "formatCode");
     if (format && format !== "General") out.format = format.slice(0, 255);
     const categoryFormat = plain(c(categoryAxis, "numFmt"), "formatCode");
@@ -573,12 +606,14 @@ export function chartOf(space: XmlElement, context: GraphicContext): Json {
   if (hole !== undefined && hole >= 1 && hole <= 90 && type === "doughnut") result.hole = hole;
   const spPr = c(space, "spPr");
   const fill = fillColor(spPr, context);
-  if (fill !== undefined) result.fill = fill;
+  if (fill !== undefined) result.fill = fill?.color ?? null;
+  Object.assign(result, linkUnder("fillTheme", fill));
   const border = lineOf(spPr, context);
   if (border !== undefined) result.border = border ? border.color : null;
+  Object.assign(result, linkUnder("borderTheme", border));
   const face = plain(descendant(c(space, "txPr"), A, "latin"), "typeface");
   const font = themeFont(context, face);
-  if (font) result.font = font;
+  if (font) Object.assign(result, { font }, fontLink(context, face));
   if (language) result.lang = language;
   if (over) return { type: "other", series: [], ...(result.title ? { title: result.title } : {}) };
   return result;
@@ -656,12 +691,13 @@ function diagramShape(sp: XmlElement, context: GraphicContext): Json | undefined
     ...(flag("flipH") ? { flipH: true } : {}),
     ...(flag("flipV") ? { flipV: true } : {}),
     fill: fill === "unknown" ? null : fill.fill,
+    ...(fill !== "unknown" && fill.fillTheme ? { fillTheme: fill.fillTheme } : {}),
     ...(fill !== "unknown" && fill.gradient ? { gradient: fill.gradient } : {}),
     outline: outline === "unknown" ? null : outline,
   };
   const body = kid(sp, DSP, "txBody");
   const fontRef = kid(style, A, "fontRef");
-  const textColor = colorOf(firstColor(fontRef), context);
+  const textColor = paintOf(firstColor(fontRef), context);
   const face = plain(fontRef, "idx") === "major" ? "+mj-lt" : "+mn-lt";
   const paragraphs: Json[] = [];
   for (const p of elements(body ?? sp).filter((e) => body && e.local === "p")) {
@@ -683,7 +719,7 @@ function diagramShape(sp: XmlElement, context: GraphicContext): Json | undefined
         ...(size !== undefined && size >= 100 && size <= 400_000 ? { size } : {}),
         ...(["1", "true"].includes(plain(rPr, "b") ?? "") ? { bold: true } : {}),
         ...(["1", "true"].includes(plain(rPr, "i") ?? "") ? { italic: true } : {}),
-        ...(color ? { color } : {}),
+        ...color,
       });
     }
     if (!runs.some((r) => r.text)) continue;
@@ -722,8 +758,9 @@ function diagramShape(sp: XmlElement, context: GraphicContext): Json | undefined
       const turn = (((integer(plain(box, "rot")) ?? 0) % 21_600_000) + 21_600_000) % 21_600_000;
       shape.textBox = { x: bx, y: by, width: bw, height: bh, ...(turn ? { rotation: turn } : {}) };
     }
-    const font = themeFont(context, plain(descendant(body, A, "latin"), "typeface") ?? face);
-    if (font) shape.font = font;
+    const typeface = plain(descendant(body, A, "latin"), "typeface") ?? face;
+    const font = themeFont(context, typeface);
+    if (font) Object.assign(shape, { font }, fontLink(context, typeface));
   }
   return shape;
 }

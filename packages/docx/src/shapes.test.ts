@@ -56,8 +56,12 @@ function patched(doc: FoliDocument, alt: string, patch: Attrs): FoliDocument {
   const copy = structuredClone(doc);
   const visit = (nodes: NodeJSON[] | undefined) => {
     for (const node of nodes ?? []) {
-      if (node.type === "shape" && node.attrs?.alt === alt)
-        (node as { attrs: Attrs }).attrs = { ...node.attrs, ...patch };
+      if (node.type === "shape" && node.attrs?.alt === alt) {
+        const attrs: Attrs = { ...node.attrs, ...patch };
+        // A color of its own has no link to the theme (what the setters do).
+        for (const key of Object.keys(patch)) delete attrs[`${key}Theme`];
+        (node as { attrs: Attrs }).attrs = attrs;
+      }
       visit(node.content as NodeJSON[] | undefined);
     }
   };
@@ -75,8 +79,8 @@ describe("shapes (Phase 34)", () => {
   it("reads the corpus's shapes with their geometry and look (12)", async () => {
     const { document, report } = await importDocx(corpus("12-shapes-poster.docx"));
     // 11 for shapes; 13 for Word's theme tints (ADR-0019); 14 for its properties (37.3); 15 for
-    // its languages (38.1); 17 for its default tab stop (42.3).
-    expect(document.schemaVersion).toBe(17);
+    // its languages (38.1); 17 for its default tab stop (42.3); 20 for its colors of the theme (55.1).
+    expect(document.schemaVersion).toBe(20);
     expect(report.opaque).toEqual({});
     const found = shapes(document);
     expect(found).toHaveLength(43);
@@ -119,7 +123,11 @@ describe("shapes (Phase 34)", () => {
     // The theme's style (fillRef, lnRef) resolved: Word's accent 1 and its shade.
     const rect = byAlt(document, "Preset 1");
     expect(rect.fill).toBe("156082");
-    expect(rect.outline).toEqual({ color: "042433", width: 12700 });
+    expect(rect.outline).toEqual({
+      color: "042433",
+      theme: { color: "accent1", mods: [{ type: "shade", value: 15000 }] },
+      width: 12700,
+    });
     expect(rect.float).toMatchObject({ wrap: "inFront", horizontal: { relativeTo: "page" } });
     expect(byAlt(document, "Rounded rectangle, adjusted").adjust).toEqual({ adj: 35000 });
     expect(byAlt(document, "Right triangle flipped")).toMatchObject({ flipH: true, flipV: true });

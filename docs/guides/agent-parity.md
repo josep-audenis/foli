@@ -118,11 +118,17 @@ below; they have no rows of their own. The areas are the groups of the ribbon (`
 
 ## Design
 
-| Area            | What a person does                       | Core command     | Agent tool / MCP tool (option)           |
-| --------------- | ---------------------------------------- | ---------------- | ---------------------------------------- |
-| Page Background | Watermark: text, custom, picture; remove | `setWatermark`   | `page_setup` `watermark` (`--untracked`) |
-| Page Background | Page color                               | `setPageColor`   | `page_setup` `pageColor` (`--untracked`) |
-| Page Background | Page borders                             | `setPageBorders` | `page_setup` `pageBorders`               |
+| Area                | What a person does                       | Core command                               | Agent tool / MCP tool (option)           |
+| ------------------- | ---------------------------------------- | ------------------------------------------ | ---------------------------------------- |
+| Document Formatting | Themes                                   | `setTheme`                                 | `set_look` `theme` (`--untracked`)       |
+| Document Formatting | Colors: a theme's, Customize Colors      | `setTheme({ colors })`                     | `set_look` `colors` (`--untracked`)      |
+| Document Formatting | Fonts: a theme's, Customize Fonts        | `setTheme({ fonts })`                      | `set_look` `fonts` (`--untracked`)       |
+| Document Formatting | Style Set                                | `applyStyleSet`                            | `set_look` `styleSet` (`--untracked`)    |
+| Document Formatting | Paragraph Spacing                        | `setDocumentSpacing`                       | `set_look` `spacing` (`--untracked`)     |
+| Document Formatting | Set as Default                           | `documentLook`, the app's `onSetAsDefault` | Not applicable: the app's own setting    |
+| Page Background     | Watermark: text, custom, picture; remove | `setWatermark`                             | `page_setup` `watermark` (`--untracked`) |
+| Page Background     | Page color                               | `setPageColor`                             | `page_setup` `pageColor` (`--untracked`) |
+| Page Background     | Page borders                             | `setPageBorders`                           | `page_setup` `pageBorders`               |
 
 ## Layout
 

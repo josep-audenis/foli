@@ -1806,6 +1806,25 @@ CSS framework.
 - `@folijs/docx`: `w:customStyle`, `w:qFormat` and `w:uiPriority` written for styles Foli made or
   changed. `@folijs/agent`: `styles.ts`, `edit_style`.
 
+### Themes and style sets (Phase 55, ADR-0031)
+
+- `@folijs/core`: `v3/themecolor.ts` is the one place that computes a color: a slot with Word's tint or
+  shade (`themedColor`), a slot with DrawingML's changes (`linkedColor`), a drawing's attributes with all
+  their links (`themedDrawing`, kept by object and theme). The resolver gives what it returns (runs,
+  paragraphs, tables, cells) the color the theme gives and keeps the link beside it. `state/themes.ts`: the
+  themes and `setTheme`, one `EnvelopeStep` on `theme`; `state/stylesets.ts`: the style sets, the
+  spacings, `documentLook`. Of two choices made at once, the later holds whole (`EnvelopeStep`'s `whole`,
+  which stays in the client). Schema 20: links in drawings, underlines and a run's shading.
+- `@folijs/view`: a change of the theme draws every block again (`restyled`), kept table rows too, headers,
+  notes and a story open in them; one that comes during a composition waits for its end. `preview` draws the
+  pages from another envelope (`look`) and touches no state.
+- `@folijs/react`: `Themes.tsx` (the menus' entries, the preview after a rest of 120 ms, the two dialogs);
+  `palette.ts` gives each swatch of the theme its link.
+- `@folijs/docx`: `paintOf` (`import/textboxes.ts`) reads a DrawingML color with its link for shapes, boxes,
+  charts and SmartArt; `export/theme.ts` edits the theme part in place or makes one, and writes the plain
+  values beside links again when the theme changed; `import/theme.ts`, `packageTheme`.
+- `@folijs/agent`: `look.ts`, `set_look`.
+
 ### Faster to use (Phase 52, ADR-0028)
 
 - **Names and Repeat** (`packages/core/src/state/change.ts`, `history.ts`, `undolist.ts`): `making`

@@ -395,8 +395,9 @@ Grid), Shading (a menu of cell fills; both in a table, tracked while tracking) �
 Up and Down on a closed box apply each value they pass (Chrome and Firefox on Windows), one
 undo step each. Text color and highlight are menu buttons (WAI-ARIA menu, `menuitemradio`
 items) with a palette, the current color checked: Text color and Shading show Word's grid (the
-document's theme colors, Office's when it has none, five shades each, then the ten standard
-colors, and "More colors…" for any color), Highlight Word's highlight colors; an app gives
+document's theme colors, the standard ones when it has none, five shades each, then the ten standard
+colors, and "More colors…" for any color; a theme color given to text, a cell, a border's fill, a page or a
+shape follows the document's theme from then on), Highlight Word's highlight colors; an app gives
 another palette ([Toolbar items](#toolbar-items)). Arrow keys (in a grid, Left and Right along
 a row, Up and Down along a column),
 Home and End move, Enter picks, Escape closes back to the button. The alignment buttons show
@@ -458,24 +459,26 @@ closes it and calls `onClickCommand` (the focus goes to the document, where the 
 Cancel returns the focus to the Table button. A change to the document or the selection closes
 it, and only one of the link and insert table dialogs is open at a time.
 
-| Prop                | Type                    | Default               | Notes                                                                                                                                                                                |
-| ------------------- | ----------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `editor`            | `Editor`                | context               |                                                                                                                                                                                      |
-| `disabled`          | `boolean`               | `false`               | Pass it whenever the canvas is `readOnly`.                                                                                                                                           |
-| `commentOnly`       | `boolean`               | `false`               | Every item off but the comments' own, Copy, Find, Select, Bookmark, Word Count, Show changes as, previous and next change, Navigate, the navigation pane, the ruler and field codes. |
-| `onlyOwnComments`   | `boolean`               | `false`               | Delete comment is on for the comments of the editor's `author` only (always so with `commentOnly`; `FoliEditor` passes its own).                                                     |
-| `compare`           | `ToolbarCompare`        | —                     | Opens the other document for Review ▸ Compare and shows the result (49.5); without it there is no Compare.                                                                           |
-| `onClickCommand`    | `() => void`            | —                     | After a click ran a command (`FoliEditor` focuses its canvas here).                                                                                                                  |
-| `label`             | `string`                | `"Formatting"`        | Accessible name.                                                                                                                                                                     |
-| `comments`          | `boolean`               | `false`               | Show New comment (only with a comments pane; `FoliEditor` passes it).                                                                                                                |
-| `upload`            | `(file) => Promise<…>`  | —                     | Where Picture… puts an inserted image file (`FoliEditor` passes its own).                                                                                                            |
-| `items`             | `ToolbarGroups`         | `defaultToolbarItems` | The items, in groups (a separator between groups).                                                                                                                                   |
-| `tabs`              | `readonly ToolbarTab[]` | —                     | Tabs over the toolbar, each with its groups of items, in place of `items` ([Toolbar tabs](#toolbar-tabs)).                                                                           |
-| `tab`, `defaultTab` | `string`                | the first tab         | The tab shown, by key: `tab` when the app decides, `defaultTab` only at first.                                                                                                       |
-| `onTabChange`       | `(key: string) => void` | —                     | Someone picked another tab.                                                                                                                                                          |
-| `overflow`          | `"wrap" \| "menu"`      | `"wrap"`              | What happens to items that do not fit: more rows, or one row and a More panel ([Overflow](#toolbar-overflow)).                                                                       |
-| `messages`          | `ToolbarMessages`       | English               | The toolbar's strings in another language, each by its English text ([Toolbar messages](#toolbar-messages)).                                                                         |
-| `className`         | `string`                | —                     | Added to `.foli-toolbar`.                                                                                                                                                            |
+| Prop                | Type                           | Default               | Notes                                                                                                                                                                                 |
+| ------------------- | ------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `editor`            | `Editor`                       | context               |                                                                                                                                                                                       |
+| `disabled`          | `boolean`                      | `false`               | Pass it whenever the canvas is `readOnly`.                                                                                                                                            |
+| `commentOnly`       | `boolean`                      | `false`               | Every item off but the comments' own, Copy, Find, Select, Bookmark, Word Count, Show changes as, previous and next change, Navigate, the navigation pane, the ruler and field codes.  |
+| `onlyOwnComments`   | `boolean`                      | `false`               | Delete comment is on for the comments of the editor's `author` only (always so with `commentOnly`; `FoliEditor` passes its own).                                                      |
+| `compare`           | `ToolbarCompare`               | —                     | Opens the other document for Review ▸ Compare and shows the result (49.5); without it there is no Compare.                                                                            |
+| `themes`            | `readonly NamedTheme[]`        | —                     | Themes that Design ▸ Themes, Colors and Fonts list before Foli's own, by the names given: an organization's, or a file's (`packageTheme`) (55.3).                                     |
+| `onSetAsDefault`    | `(look: DocumentLook) => void` | —                     | Design ▸ Set as Default: gets the document's look for the app to keep and give to new documents (`withDocumentLook`). Foli stores nothing; without it there is no such button (55.4). |
+| `onClickCommand`    | `() => void`                   | —                     | After a click ran a command (`FoliEditor` focuses its canvas here).                                                                                                                   |
+| `label`             | `string`                       | `"Formatting"`        | Accessible name.                                                                                                                                                                      |
+| `comments`          | `boolean`                      | `false`               | Show New comment (only with a comments pane; `FoliEditor` passes it).                                                                                                                 |
+| `upload`            | `(file) => Promise<…>`         | —                     | Where Picture… puts an inserted image file (`FoliEditor` passes its own).                                                                                                             |
+| `items`             | `ToolbarGroups`                | `defaultToolbarItems` | The items, in groups (a separator between groups).                                                                                                                                    |
+| `tabs`              | `readonly ToolbarTab[]`        | —                     | Tabs over the toolbar, each with its groups of items, in place of `items` ([Toolbar tabs](#toolbar-tabs)).                                                                            |
+| `tab`, `defaultTab` | `string`                       | the first tab         | The tab shown, by key: `tab` when the app decides, `defaultTab` only at first.                                                                                                        |
+| `onTabChange`       | `(key: string) => void`        | —                     | Someone picked another tab.                                                                                                                                                           |
+| `overflow`          | `"wrap" \| "menu"`             | `"wrap"`              | What happens to items that do not fit: more rows, or one row and a More panel ([Overflow](#toolbar-overflow)).                                                                        |
+| `messages`          | `ToolbarMessages`              | English               | The toolbar's strings in another language, each by its English text ([Toolbar messages](#toolbar-messages)).                                                                          |
+| `className`         | `string`                       | —                     | Added to `.foli-toolbar`.                                                                                                                                                             |
 
 #### Toolbar items
 
@@ -509,7 +512,10 @@ the selected paragraphs' value, blank when they differ; Enter sets it, ArrowUp a
 step a tenth of an inch or 6 pt, Escape or leaving the box puts it back), which `wordRibbonTabs`' Layout
 tab has in its Page Setup and Paragraph groups in place of the Section menu; `footnote`, `endnote` and `goToNote` (as the Notes menu: the
 caret goes into the note); `tableOfContents`, `updateFields`, `pageNumber`, `date` and
-`fieldCodes` (a toggle), as the Fields menu; Word's Design tab (Phase 32): `pageColor` (a color
+`fieldCodes` (a toggle), as the Fields menu; Word's Design tab: `themes`, `styleSets`, `themeColors`,
+`themeFonts` and `documentSpacing` (Phase 55: menus of Foli's own sets, each entry with a sample, shown on
+the pages while the pointer or the arrow keys rest on it; Customize Colors… and Customize Fonts… are
+dialogs) and `setAsDefault` (with `onSetAsDefault` only); (Phase 32) `pageColor` (a color
 menu: No Color and the theme's colors, More colors…; `setPageColor`) and `pageBorders` (Word's
 Page Borders dialog: None, Box or Custom; the line's style, color and width; which sides; Apply
 to the whole document, this section, its first page only or all but its first page; measured
@@ -584,8 +590,9 @@ the focus on the item, ArrowDown opens a menu. A copy of a built-in item with an
   `options` gives its `ToolbarOption`s (`{ value, label }`) for the state now (it runs after every transaction: keep it cheap),
   `value` the one shown (null or "": a blank entry; one that is not offered shows itself),
   `pick` the command a choice runs. `label` is its accessible name.
-- `colors: { options, value(state), pick(color) }`: a color menu button (as Text color).
-  `options` are `ToolbarColor`s (`{ name, color, shade? }`, `color` a lowercase `#rrggbb`, or
+- `colors: { options, value(state), pick(color, theme?) }`: a color menu button (as Text color).
+  `options` are `ToolbarColor`s (`{ name, color, shade?, theme? }`, `theme` the color of the document's
+  theme it is, `{ color, tint?, shade? }`, given to `pick`; `color` a lowercase `#rrggbb`, or
   null for the entry that removes it; `shade` a percent, lighter above 0, darker below, that the
   swatch's name says: "Accent 1, Lighter 80%"), or a function of the state giving them (the
   built-ins' grid follows the document's theme), `value` the color at the selection (checked in
@@ -604,8 +611,8 @@ the focus on the item, ArrowDown opens a menu. A copy of a built-in item with an
   `{ ...toolbarItems.font, select: { ...toolbarItems.font.select, options: () => myFonts } }`.
   The copy keeps the built-in's grid (`columns`) and "More colors…" (`custom`); for a list of
   named rows add `columns: undefined, custom: false`. The built-ins' `options` is a function of
-  the state: call it (`options(state)`) to extend their palette. The text color goes into the
-  document as it is, a plain color (a theme swatch does not follow a later theme change); a
+  the state: call it (`options(state)`) to extend their palette. A text color
+  goes into the document as it is; one with a `theme` follows the document's theme; a
   highlight outside Word's is written as shading. Keep text colors readable on white (4.5:1).
 
 Since 1.1 `toolbarItems` types its six boxes and three color menus as `ToolbarSelect` and
@@ -1245,6 +1252,20 @@ definitions (the Word 2013 to 2019 template's) the first time they are applied, 
   (`requestedStyle(tr)` reads which); `toggleStylesPane`, `stylesPaneShown(state)`,
   `toggleFormattingPane` and `formattingPaneShown(state)` are the panes'. `@folijs/view`'s
   `paragraphPreview(state, text)` draws `text` as the first paragraph of `state` looks.
+- The look of the whole document (Phase 55, [ADR-0031](decisions/ADR-0031-themes-and-style-sets.md)), each
+  command one undo step, none a tracked change (as in Word), refused in comment-only:
+  `setTheme({ colors?, fonts? })` changes the theme's colors (`dk1`, `lt1`, `dk2`, `lt2`, `accent1` to
+  `accent6`, `hlink`, `folHlink`; RRGGBB) and fonts (`major` for headings, `minor` for text, each
+  `latin`, `eastAsia`, `cs`), what is left out staying; `isThemeChange(change)` checks one from anywhere.
+  `THEMES` are Foli's own (`NamedTheme`: `id`, `name`, `colors`, `fonts`): `setTheme(THEMES[0])`.
+  `documentTheme(state)` is the document's, or what one without shows.
+  `applyStyleSet(id)`, `STYLE_SETS`, `styleSetAt(state)`; `setDocumentSpacing({ before, after, lines })`
+  (points, and lines as a multiple), `DOCUMENT_SPACINGS`, `documentSpacingAt(state)`.
+  For an app's default look: `documentLook(state)` gives the theme, defaults and styles as JSON
+  (`DocumentLook`), `withDocumentLook(document, look)` puts one on a new document.
+  A color given with its link follows the theme: `setTextColor("#1f6e9c", { color: "accent1" })`,
+  `setPageColor(color, theme)`, the `fillTheme`, `theme` and `textColorTheme` of `setShapeLook`,
+  `gradientVariation(color, variation, angle, theme)`; without it, it is a color of its own.
 - Counting: `countWords(state, { from?, to?, selection?, notes? })` is Word's Word Count without what only
   the pages know: `{ words, characters, charactersWithSpaces, paragraphs }` of the body (a range
   of it, the selection's ranges, or with its footnotes and endnotes, separators left out);
@@ -2083,6 +2104,10 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   paste while it can be switched (`PasteOffer`: `mode`, `modes`, `pos`), else null; `switchPaste(mode)`,
   in place, still one undo step, or false, nothing changed; `dismissPaste()`; `pasteMode` and `setPasteMode(mode)`; and
   `caretRect(pos)`, where a caret is drawn (viewport px).
+  `preview(command)` (optional; Phase 55) draws the document as a command of its look (`setTheme`,
+  `applyStyleSet`, `setDocumentSpacing`) would leave it, until `preview(null)`, any change of the document,
+  fields being updated, the window losing focus or printing; no transaction, nothing sent or in the undo list. False, and nothing
+  shown, in a document of over 2,000 blocks, during a composition, or for a command that changes nothing.
 - `view.wideTables()` (47.3): the body's tables drawn past their text's edge, as Word draws them
   too (fixed columns, or a width of their own wider than the page), each `{ index, page, by }`:
   its place among the document's top-level nodes, the page it starts on (0-based), and how far it
@@ -2325,6 +2350,8 @@ Details (what import keeps, what export writes, limits): the
   changes in it (`w:trackRevisions`; since 1.6 also the document's `settings.trackRevisions`,
   which makes it schema 7). `options` are `readPackage`'s.
 - `importPackage(pkg): DocxImport`: the same from a package already read.
+- `packageTheme(pkg): NamedTheme | undefined`: the theme the file came with, by its own name, for the
+  toolbar's `themes` (Phase 55).
 - `exportDocx(document, package?, options?): Promise<Uint8Array>`: the document as a `.docx`.
   With the package it was imported from, the parts Foli does not edit come back byte for byte
   and unchanged elements verbatim; without one, a new package is made (a document that refers

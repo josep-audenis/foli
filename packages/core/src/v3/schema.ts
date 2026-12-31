@@ -16,6 +16,7 @@ import {
   token,
   xml,
 } from "./check.js";
+import { COLOR_CHANGES, LINK_NAMES } from "./themecolor.js";
 
 /**
  * Schema v3: Word's document model ([ADR-0005](../../../../docs/decisions/ADR-0005-word-compatible-model.md)).
@@ -553,6 +554,28 @@ const lineEnd = shape(
 );
 
 /**
+ * A color taken from the theme (`a:schemeClr`; schema 20, ADR-0031): the slot's name and its
+ * changes in the file's order. Beside the color it is of: `theme` beside `color`, `fillTheme`
+ * beside `fill`… The color itself is what it gives in the document's theme, for a reader that
+ * does not know the link.
+ */
+const link = shape(
+  {
+    color: oneOf(LINK_NAMES),
+    mods: listOf(
+      shape({ type: oneOf(COLOR_CHANGES), value: int(-2_147_483_648, 2_147_483_647) }, [
+        "type",
+        "value",
+      ]),
+      16,
+    ),
+  },
+  ["color"],
+);
+/** A font of the theme's: its headings' or its text's (schema 20). */
+const fontLink = oneOf(["major", "minor"]);
+
+/**
  * A gradient fill (`a:gradFill`): its stops (position in 1000ths of a percent, 0 to 100 000, and
  * color), linear at `angle` (60 000ths of a degree, clockwise from left to right; `scaled`: in
  * the shape's box made square, so a diagonal runs corner to corner, `a:lin scaled="1"`) or from
@@ -564,7 +587,10 @@ const checkGradient: Check = shape(
     stops: (v) =>
       Array.isArray(v) && v.length < 2
         ? "must have at least 2 stops"
-        : listOf(shape({ position: int(0, 100_000), color }, ["position", "color"]), 32)(v),
+        : listOf(
+            shape({ position: int(0, 100_000), color, theme: link }, ["position", "color"]),
+            32,
+          )(v),
     angle: rotation,
     scaled: bool,
     path: oneOf(["circle", "rect", "shape"]),
@@ -581,6 +607,7 @@ const checkGradient: Check = shape(
 const checkShadow: Check = shape(
   {
     color,
+    theme: link,
     alpha: int(0, 100_000),
     blur: emu,
     distance: emu,
@@ -609,7 +636,7 @@ const checkCrop: Check = (v) => {
 
 /** A shape's line: color, width, Word's dash, its ends (schema 11, ADR-0017). */
 const checkOutline = shape(
-  { color, width: emu, dash: oneOf(DASHES), head: lineEnd, tail: lineEnd },
+  { color, theme: link, width: emu, dash: oneOf(DASHES), head: lineEnd, tail: lineEnd },
   ["color", "width"],
 );
 
@@ -623,7 +650,7 @@ const finite: Check = (v) =>
 /** A font size in hundredths of a point (DrawingML's `sz`: 1 to 4000 pt). */
 const fontSize = int(100, 400_000);
 /** How a chart's or a SmartArt shape's text looks. */
-const textLook = { size: fontSize, color, bold: bool, italic: bool };
+const textLook = { size: fontSize, color, theme: link, bold: bool, italic: bool };
 const MAX_POINTS = 4096;
 
 /** The kinds of chart Foli draws, and `other` for the rest (drawn as a placeholder). */
@@ -657,8 +684,11 @@ const chartShape: Check = shape(
           values: listOf(cell, MAX_POINTS),
           x: listOf(cell, MAX_POINTS),
           color: nullable(color),
+          theme: link,
           colors: listOf(nullable(color), MAX_POINTS),
-          line: nullable(shape({ color, width: emu }, ["color", "width"])),
+          /** The links of `colors`, by their places (null: a color of its own). */
+          colorsTheme: listOf(nullable(link), MAX_POINTS),
+          line: nullable(shape({ color, theme: link, width: emu }, ["color", "width"])),
           marker: oneOf(MARKERS),
           markerSize: int(2, 72),
           smooth: bool,
@@ -670,7 +700,9 @@ const chartShape: Check = shape(
     axes: shape({
       ...textLook,
       line: nullable(color),
+      lineTheme: link,
       grid: nullable(color),
+      gridTheme: link,
       format: str(255),
       categoryFormat: str(255),
       min: finite,
@@ -687,8 +719,11 @@ const chartShape: Check = shape(
     angle: int(0, 360),
     hole: int(1, 90),
     fill: nullable(color),
+    fillTheme: link,
     border: nullable(color),
+    borderTheme: link,
     font: text(255),
+    fontTheme: fontLink,
     lang: languageTag,
     /**
      * Where its data is (schema 18, ADR-0025): `workbook` (embedded, laid out as Word's: Foli
@@ -752,6 +787,7 @@ const diagramShape = shape(
     flipH: bool,
     flipV: bool,
     fill: nullable(color),
+    fillTheme: link,
     gradient: checkGradient,
     outline: nullable(checkOutline),
     text: listOf(diagramParagraph, 1000),
@@ -764,6 +800,7 @@ const diagramShape = shape(
     inset: shape({ left: emu, top: emu, right: emu, bottom: emu }),
     verticalAlign: oneOf(["top", "center", "bottom"]),
     font: text(255),
+    fontTheme: fontLink,
   },
   ["x", "y", "width", "height", "geometry"],
 );
@@ -1202,8 +1239,9 @@ export const schema = new Schema({
         float: nullableAttr(checkFloat),
         /** RRGGBB, or null for no fill. */
         fill: nullableAttr(color),
+        fillTheme: nullableAttr(link),
         /** Color RRGGBB and width in EMU, or null for no line. */
-        outline: nullableAttr(shape({ color, width: emu }, ["color", "width"])),
+        outline: nullableAttr(shape({ color, theme: link, width: emu }, ["color", "width"])),
         /** The space between the box and its text, in EMU (null: Word's 0.1" and 0.05"). */
         inset: nullableAttr(shape({ left: emu, top: emu, right: emu, bottom: emu })),
         /** Where the text sits in the box's height (null: at the top). */
@@ -1245,6 +1283,7 @@ export const schema = new Schema({
         flipV: nullableAttr(bool),
         /** RRGGBB, or null for no fill (`gradient` wins when set). */
         fill: nullableAttr(color),
+        fillTheme: nullableAttr(link),
         gradient: nullableAttr(checkGradient),
         /**
          * The line: color RRGGBB, width in EMU, Word's dash (`a:prstDash`: `dash`, `sysDot`…,
@@ -1260,6 +1299,7 @@ export const schema = new Schema({
         autoFit: nullableAttr(bool),
         /** The color of its text where the text sets none (the style's `a:fontRef`). */
         textColor: nullableAttr(color),
+        textColorTheme: nullableAttr(link),
         alt: nullableAttr(str(65_535)),
         title: nullableAttr(str(65_535)),
         decorative: nullableAttr(bool),
@@ -1351,7 +1391,14 @@ export const schema = new Schema({
     bold: toggleWithComplexScript,
     italic: toggleWithComplexScript,
     underline: {
-      attrs: { style: markAttr(token, "single"), color: markAttr(nullable(color), null) },
+      attrs: {
+        style: markAttr(token, "single"),
+        color: markAttr(nullable(color), null),
+        /** Of the theme (schema 20): `color` is what it gives. */
+        themeColor: markAttr(nullable(token), null),
+        themeTint: markAttr(nullable(hexByte), null),
+        themeShade: markAttr(nullable(hexByte), null),
+      },
     },
     strike: toggle,
     doubleStrike: toggle,
@@ -1392,6 +1439,10 @@ export const schema = new Schema({
         pattern: markAttr(token),
         color: markAttr(color, "auto"),
         fill: markAttr(color, "auto"),
+        /** Of the theme (schema 20): `fill` is what it gives. */
+        themeFill: markAttr(nullable(token), null),
+        themeFillTint: markAttr(nullable(hexByte), null),
+        themeFillShade: markAttr(nullable(hexByte), null),
       },
     },
     verticalAlign: { attrs: { value: markAttr(oneOf(VERTICAL_ALIGNS)) } },

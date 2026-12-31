@@ -161,9 +161,10 @@ export { DEFAULT_SETTINGS, type DocumentSettings, type FoliDocumentV2, PAGE_SIZE
 export { type ExportLoss, type ExportOptions, type ExportResult, exportHtml, exportMarkdown, exportText, type HtmlExportOptions, } from "./export/index.js";
 export { type AttributeSpec, type AttributeSpecs, type Attrs, ContentMatch, FoliDocumentError, Fragment, Mark, type MarkJSON, type MarkSpec, MarkType, Node, type NodeJSON, NodeRange, type NodeSpec, NodeType, ReplaceError, ResolvedPos, Schema, type SchemaSpec, Slice, type SliceJSON, TextNode, } from "./model/index.js";
 export { ALIGNMENTS, type Alignment, type BlockJSON, type BulletListJSON, type ColorMarkJSON, type DocJSON, type HardBreakJSON, HEADING_LEVELS, type HeadingJSON, type HeadingLevel, type HorizontalRuleJSON, type InlineJSON, isColor, isSafeHref, type LinkMarkJSON, type ListItemJSON, MARK_TYPES, type MarkName, type MarkNameJSON, type OrderedListJSON, type PageBreakJSON, type ParagraphJSON, SAFE_LINK_PROTOCOLS, SIMPLE_MARK_TYPES, type SimpleMarkJSON, type SimpleMarkName, type TextJSON, } from "./schema.js";
-export { AllSelection, type AppliedFormatting, type AutoFormatOptions, type AutoFormatRule, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, arrowAcrossLeaf, autoFitTable, autoFormat, autoFormatRules, autoFormatted, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellsRefused, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type ConvertRefused, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, canSort, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeList, changeName, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, continueNumbering, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, type DocumentLists, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteCells, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentOutline, documentProperties, documentSections, documentStyles, drawTableLine, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, eraseTableLine, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindFormat, type FindMatch, type FindOptions, type FindPlace, type FindProblem, type FindRange, type FindResult, FORMULA_FUNCTIONS, type FoliCommands, type FormattingLevel, type FormulaProblem, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, formulaAt, formulaResult, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, gridlinesShown, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertCells, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertFormula, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, moveTable, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, named, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, PASTE_MODES, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PasteMode, type PasteOffer, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, proposedFormula, type ReceivedBroadcast, type ReplaceOptions, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, redoOrRepeat, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, repeat, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type SortKey, type SortOptions, type SortRefused, type SortTarget, type SortType, type SplitCellsOptions, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, search, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, selectTablePart, sendableSteps, sequenceName, setAlign, setAutoFormatRule, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, similarFormat, sinkListItem, sort, sortTarget, spellingShown, splitBlock, splitCell, splitCells, splitCellsRefused, splitListItem, splitTable, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TextToTableOptions, type TextToTablePlan, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, tableToText, tableToTextRefused, textDirectionAt, textToTable, textToTablePlan, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UndoStep, type UpdateFieldsOptions, underlineAt, undo, undoAutoFormat, undoDepth, undoSteps, undoTo, unicodeMathToOmml, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, wordKeymap, wrapInList, } from "./state/index.js";
+export { AllSelection, type AppliedFormatting, type AutoFormatOptions, type AutoFormatRule, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, applyStyleSet, arrowAcrossLeaf, autoFitTable, autoFormat, autoFormatRules, autoFormatted, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellsRefused, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type ConvertRefused, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, canSort, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeList, changeName, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, continueNumbering, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, DOCUMENT_SPACINGS, type DocumentLists, type DocumentLook, type DocumentSpacing, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteCells, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentLook, documentOutline, documentProperties, documentSections, documentSpacingAt, documentStyles, documentTheme, drawTableLine, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, eraseTableLine, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindFormat, type FindMatch, type FindOptions, type FindPlace, type FindProblem, type FindRange, type FindResult, FORMULA_FUNCTIONS, type FoliCommands, type FormattingLevel, type FormulaProblem, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, formulaAt, formulaResult, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, gridlinesShown, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertCells, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertFormula, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, isThemeChange, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, moveTable, type NamedTheme, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, named, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, PASTE_MODES, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PasteMode, type PasteOffer, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, proposedFormula, type ReceivedBroadcast, type ReplaceOptions, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, redoOrRepeat, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, repeat, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type SortKey, type SortOptions, type SortRefused, type SortTarget, type SortType, type SplitCellsOptions, STYLE_SETS, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, type StyleSetId, search, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, selectTablePart, sendableSteps, sequenceName, setAlign, setAutoFormatRule, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setDocumentSpacing, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTheme, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, similarFormat, sinkListItem, sort, sortTarget, spellingShown, splitBlock, splitCell, splitCells, splitCellsRefused, splitListItem, splitTable, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, styleSetAt, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TextToTableOptions, type TextToTablePlan, THEMES, type ThemeChange, type ThemeColors, type ThemeFont, type ThemeSlot, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, tableToText, tableToTextRefused, textDirectionAt, textToTable, textToTablePlan, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UndoStep, type UpdateFieldsOptions, underlineAt, undo, undoAutoFormat, undoDepth, undoSteps, undoTo, unicodeMathToOmml, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, withDocumentLook, wordKeymap, wrapInList, } from "./state/index.js";
 export { AddMarkStep, canJoin, canSplit, findWrapping, liftTarget, type Mappable, Mapping, type MapResult, NodeMarkupBatchStep, NodeMarkupStep, type NodeTypeWithAttrs, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Step, type StepJSON, StepMap, type StepParser, StepResult, type StoryMaps, Transform, TransformError, } from "./transform/index.js";
 export { type AbstractNumberingJSON, type BorderJSON, type CellPropertiesJSON, type CommentJSON, type ContentOptions, type ControlJSON, createDocument, type DocumentPropertiesJSON, type Extension, type ExtensionNodeSpec, type FoliDocument, type FoliDocumentV3, type FoliDocumentV4, HIGHLIGHT_COLORS, halfPointsToPt, JUSTIFICATIONS, type Justification, type LineNumbersJSON, type MeasureJSON, migrateToV3, migrateToV4, migrateToV5, mmToTwips, type NotePropertiesJSON, type NumberingInstanceJSON, type NumberingLevelJSON, type PageBackgroundJSON, type PageBordersJSON, type ParagraphPropertiesJSON, type ParseOptions, parseContent, parseDocument, ptToTwips, type ResourceJSON, type RowPropertiesJSON, SCHEMA_VERSION, type SectionJSON, type ShadingJSON, type StoryJSON, type StyleJSON, TABLE_CONDITIONS, type TableCondition, type TableConditionJSON, type TablePropertiesJSON, type ThemeJSON, TWIPS_PER_INCH, TWIPS_PER_POINT, twipsToMm, twipsToPt, twipsToPx, type WatermarkJSON, type WordSettingsJSON, } from "./v3/index.js";
+export type { ColorChangeJSON, ColorLinkJSON, ThemeColorJSON } from "./v3/themecolor.js";
 
 // internal.d.ts
 export { SYMBOL_BULLETS } from "./export/walk.js";
@@ -180,7 +181,8 @@ export { sortedCells } from "./state/sort.js";
 export { DRAFT_STYLE, draftFormat, draftLook, formatDraft, styleDraft, } from "./state/styledraft.js";
 export { styleLook } from "./state/styles.js";
 export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
-export { galleryStyle, tinted } from "./state/tablestyles.js";
+export { galleryStyle } from "./state/tablestyles.js";
+export { isTheme, namedTheme, ownTheme } from "./state/themes.js";
 export { untracked, withTrackState } from "./state/track.js";
 export { CLOSE, OPEN } from "./state/unicodemath.js";
 export { type EnvelopeKey, type Story, usedResources } from "./state/word.js";
@@ -191,6 +193,7 @@ export { checkProperties, checkResource, IMAGE_BUDGET, imageDataSize, outerShado
 export { type CellFormat, type CellPlace, CUSTOM_TYPE, checkControl, checkSection, foreignTextOf, formatNumber, type ListMarker, type ParagraphFormat, Resolver, RUN_PROPERTY_MARKS, type RunFormat, schema, schemaWith, type TableFormat, tableConditions, withForeignText, } from "./v3/index.js";
 export { GEOMETRIES } from "./v3/schema.js";
 export { styleListing, wordStyle } from "./v3/stylenames.js";
+export { COLOR_CHANGES, type ColorChangeJSON, type ColorLinkJSON, changedColor, drawingLink, hasLinks, LINK_NAMES, linkedColor, STANDARD_COLORS, THEME_SLOTS, themeAttrs, themeColor, themedBorder, themedBorders, themedColor, themedDrawing, themedShading, themeFill, themeSlot, tinted, withoutLinks, } from "./v3/themecolor.js";
 
 // model/attrs.d.ts
 export type Attrs = Readonly<Record<string, unknown>>;
@@ -1483,7 +1486,7 @@ export declare function coverPageId(state: EditorState): string | null;
 /**
  * Insert ▸ Cover Page: a cover of `design` at the document's start (Word's way: replacing the
  * current one), on a page of its own, its title, subtitle, author and date controls showing
- * their placeholders, in the theme's colors at insertion. One undo step; in the body only, not
+ * their placeholders, in the theme's colors (which it follows). One undo step; in the body only, not
  * while tracking.
  */
 export declare function insertCoverPage(design: CoverPageDesign): Command;
@@ -1743,6 +1746,13 @@ export interface StoryView {
      * Optional: a view made before Phase 53 has none.
      */
     drawTable?(mode: "draw" | "erase" | null, ended?: () => void): boolean;
+    /**
+     * Shows the document as `command` (a theme's, a style set's: one that changes how it looks, not
+     * what it says) would leave it, until null or any change of the document: on the pages only, no
+     * transaction, nothing to undo or send. A composition or a long document (`PREVIEW_BLOCKS`)
+     * is not previewed. Whether one is shown. Optional: a view made before Phase 55 has none.
+     */
+    preview?(command: Command | null): boolean;
     /** Back from the note being edited to its reference, the caret after it. */
     toReference(): boolean;
     close(): void;
@@ -2542,13 +2552,17 @@ export declare function similarFormat(state: EditorState): FindFormat | null;
 
 // state/format.d.ts
 import { type Alignment } from "../schema.js";
+import type { ThemeColorJSON } from "../v3/themecolor.js";
 import type { Command, EditorState } from "./state.js";
 /** The alignment all selected paragraphs show, or null (mixed, or no paragraph). */
 export declare const alignAt: (state: EditorState) => Alignment | null;
 /** Aligns the selected paragraphs (`start` is the default). */
 export declare const setAlign: (align: Alignment) => Command;
-/** Text color (`#rrggbb`) for the selected or next typed text; `null` is Word's Automatic. */
-export declare const setTextColor: (color: string | null) => Command;
+/**
+ * Text color (`#rrggbb`) for the selected or next typed text; `null` is Word's Automatic. With
+ * `theme`, the color of the theme that it is: the text follows the theme.
+ */
+export declare const setTextColor: (color: string | null, theme?: ThemeColorJSON) => Command;
 /** Highlight (`#rrggbb`) for the selected or next typed text; `null` removes it. */
 export declare const setHighlight: (color: string | null) => Command;
 /** The text color or highlight all selected text shows (at a caret, typing's), or null. */
@@ -2653,11 +2667,13 @@ export { addShapeText, gradientVariation, type InsertShapeOptions, insertShape, 
 export { canSort, type SortKey, type SortOptions, type SortRefused, type SortTarget, type SortType, sort, sortTarget, } from "./sort.js";
 export { type Command, EditorState, type EditorStateConfig, isRemote, Plugin, PluginKey, type PluginSpec, remote, Transaction, } from "./state.js";
 export { type AppliedFormatting, applyStyle, changeStyle, characterStyleAt, clearFormattingOf, createStyle, deleteStyle, documentStyles, type FormattingLevel, formattingAt, type NewStyle, type StyleDefinition, type StyleInfo, type StyleProblem, setCharacterStyle, styleDefinition, styleFromSelection, styleProblem, updateStyleToSelection, usedStyles, } from "./styles.js";
+export { applyStyleSet, DOCUMENT_SPACINGS, type DocumentLook, type DocumentSpacing, documentLook, documentSpacingAt, STYLE_SETS, type StyleSetId, setDocumentSpacing, styleSetAt, withDocumentLook, } from "./stylesets.js";
 export { autoFitTable, type CellBorderPreset, type CellTextDirection, cellsHaveBorder, columnAt, DEFAULT_PEN, deleteColumns, deleteRows, deleteTable, distributeColumns, distributeRows, insertColumn, insertHorizontalRule, insertRow, insertTable, isHeaderRow, mergeCells, resizeTable, setCellBorder, setCellBorders, setCellShading, setColumnWidth, setRowHeight, setTableProperties, setTableStyle, setTableStyleOptions, setTextDirection, splitCell, type TableProperties, type TablePropertiesChange, type TableStyleOptions, tablePropertiesAt, tableStyleAt, tableStyleOptions, tableStyles, textDirectionAt, toggleHeaderRow, } from "./tablecommands.js";
 export { type CellsRefused, type ConvertRefused, deleteCells, drawTableLine, eraseTableLine, insertCells, moveTable, type SplitCellsOptions, selectTablePart, splitCells, splitCellsRefused, splitTable, type TextToTableOptions, type TextToTablePlan, tableToText, tableToTextRefused, textToTable, textToTablePlan, } from "./tablelayout.js";
 export { CellSelection, cellsAsTable, extendCellSelection, goToCell, goToCellVertically, keepTablesApart, pasteCells, } from "./tables.js";
 export { tableStyleGallery } from "./tablestyles.js";
 export { type InsertTextBoxOptions, insertTextBox, selectedTextBox, } from "./textboxes.js";
+export { documentTheme, isThemeChange, type NamedTheme, setTheme, THEMES, type ThemeChange, type ThemeColors, type ThemeFont, type ThemeSlot, } from "./themes.js";
 export { type ReviewView, setReviewView, setTrackChanges, type TrackState, trackState, trackTransaction, untracked, } from "./track.js";
 export { redoOrRepeat, repeat, type UndoStep, undoSteps, undoTo } from "./undolist.js";
 export { LinearFormError, unicodeMathToOmml } from "./unicodemath.js";
@@ -3304,6 +3320,11 @@ export declare function moveBlocksPlan(state: EditorState, from: number, to: num
 
 // state/pastelook.d.ts
 /**
+ * How pasted content looks (52.4, ADR-0028): Word's Keep Source Formatting and Merge Formatting,
+ * done to the content's JSON as `fitPaste` fits it. The document's own styles are the default and
+ * need nothing here; plain text has no look.
+ */
+/**
  * How a paste looks: as where it was copied (`"source"`), its styles as this document has them
  * (`"styles"`, Word's Use Destination Styles), as the text around it with its bold, italic and
  * underlined words (`"merge"`), or its text alone (`"text"`).
@@ -3476,6 +3497,7 @@ export declare const rejectChangeAndNext: Command;
 // state/sections.d.ts
 import type { Node } from "../model/index.js";
 import type { PageBordersJSON, ResourceJSON, SectionJSON, WatermarkJSON } from "../v3/document.js";
+import { type ThemeColorJSON } from "../v3/themecolor.js";
 import type { Command, EditorState } from "./state.js";
 export interface SectionColumns {
     /** Each column's width. */
@@ -3534,11 +3556,12 @@ export declare function setSectionSetup(setup: SectionSetup, index?: number): Co
  */
 export declare function setPageBorders(borders: PageBordersJSON | null, applyTo?: "section" | "document"): Command;
 /**
- * Sets the page color (Design ▸ Page Color, `#`-less RRGGBB), or removes it (null). The
+ * Sets the page color (Design ▸ Page Color, `#`-less RRGGBB; `theme`: the color of the theme that
+ * it is, which it follows), or removes it (null). The
  * document's, as in Word; not tracked (Word records no change of it). One undo step.
  */
-export declare function setPageColor(color: string | null): Command;
-/** The page color (`#`-less RRGGBB), null when the document has none. */
+export declare function setPageColor(color: string | null, theme?: ThemeColorJSON): Command;
+/** The page color as drawn (`#`-less RRGGBB), null when the document has none. */
 export declare function pageColorOf(state: EditorState): string | null;
 /** The document's sections in order, each with the paragraph holding it (the last: none). */
 export declare function documentSections(state: EditorState): {
@@ -3695,6 +3718,7 @@ export declare function marksAt($pos: ResolvedPos): readonly Mark[];
  * draws one (the theme's first accent), selected.
  */
 import type { Node } from "../model/index.js";
+import { type ColorLinkJSON } from "../v3/themecolor.js";
 import type { Command } from "./state.js";
 /** What `insertShape` makes. */
 export interface InsertShapeOptions {
@@ -3712,10 +3736,11 @@ export interface InsertShapeOptions {
 }
 /** A shape's gradient fill: its stops, linear at `angle` or from the center (`path`). */
 export interface ShapeGradient {
-    /** Position in 1000ths of a percent (0 to 100 000) and RRGGBB; two at least. */
+    /** Position in 1000ths of a percent (0 to 100 000) and RRGGBB (of the theme: `theme`); two at least. */
     stops: {
         position: number;
         color: string;
+        theme?: ColorLinkJSON;
     }[];
     /** Clockwise from left to right, in 60 000ths of a degree. */
     angle?: number;
@@ -3727,12 +3752,15 @@ export interface ShapeGradient {
  * Word's Shape Fill ▸ Gradient of `color` (RRGGBB): a Light Variation (the color's tints, 66%,
  * 44.5% and 23.5%, saturated 160%) or a Dark Variation (its shades, 30%, 67.5% and 100%, saturated
  * 115%), linear at `angle` (60 000ths of a degree; Linear Down is 5 400 000) or, null, From Center.
+ * With `theme`, `color`'s link to the theme, its stops follow the theme.
  */
-export declare function gradientVariation(color: string, variation: "light" | "dark", angle: number | null): ShapeGradient;
+export declare function gradientVariation(color: string, variation: "light" | "dark", angle: number | null, theme?: ColorLinkJSON | null): ShapeGradient;
 /** A shape's outer shadow (DrawingML's `a:outerShdw`). */
 export interface ShapeShadow {
     /** RRGGBB, at `alpha` opacity (1000ths of a percent; missing: opaque). */
     color: string;
+    /** Its link to the theme, when it follows it. */
+    theme?: ColorLinkJSON;
     alpha?: number;
     /** In EMU. */
     blur?: number;
@@ -3781,12 +3809,16 @@ export declare function addShapeText(pos: number): Command;
 export interface ShapeLook {
     /** RRGGBB, or null for no fill (a gradient goes). */
     fill?: string | null;
+    /** The fill's link to the theme, given with `fill`: without it the fill is a color of its own. */
+    fillTheme?: ColorLinkJSON | null;
     /**
      * The line: null for none, else what changes of it (a line made where there was none is
      * black, ¾ pt, unless said). A text box's line has a color and a width only.
      */
     outline?: {
         color?: string;
+        /** The color's link to the theme, given with `color`: without it, a color of its own. */
+        theme?: ColorLinkJSON | null;
         width?: number;
         dash?: string | null;
         head?: {
@@ -3802,6 +3834,8 @@ export interface ShapeLook {
     } | null;
     /** A shape's text color where its text sets none (a style's). */
     textColor?: string | null;
+    /** Its link to the theme, given with `textColor`. */
+    textColorTheme?: ColorLinkJSON | null;
     /** A shape's gradient fill (Shape Fill ▸ Gradient, 42.12), or null for its color alone. */
     gradient?: ShapeGradient | null;
     /** A shape's outer shadow (Shape Effects ▸ Shadow, 42.12), or null for none. */
@@ -4185,8 +4219,98 @@ export declare function clearFormattingOf(level: FormattingLevel): Command;
  */
 export declare function styleLook(state: EditorState, id: string): RunFormat | null;
 
+// state/stylesets.d.ts
+import { type FoliDocument, type StyleJSON, type ThemeJSON } from "../v3/document.js";
+import type { Command, EditorState } from "./state.js";
+/** A style set's id. */
+export type StyleSetId = "tidy" | "report" | "banner" | "press" | "signal" | "dense";
+/** Foli's own style sets, each with its name in English. */
+export declare const STYLE_SETS: readonly {
+    id: StyleSetId;
+    name: string;
+}[];
+/**
+ * Gives the document one of Foli's style sets: its text, headings, title, quotes and captions look
+ * as the set says, in the colors and fonts of its theme. The defaults and those styles change;
+ * kept are formatting given to text directly, styles the document made, table, list and character
+ * styles, and of each style its name, what it is based on and followed by, its list, its outline
+ * level and its place in the gallery. A document without a theme gets one (`setTheme`).
+ */
+export declare function applyStyleSet(id: StyleSetId): Command;
+/** The style set the document is in, as it stands; null for none, or one changed since. */
+export declare function styleSetAt(state: EditorState): StyleSetId | null;
+/** The space between paragraphs and lines: points before and after, and lines (multiples). */
+export interface DocumentSpacing {
+    before: number;
+    after: number;
+    lines: number;
+}
+/** Foli's own paragraph spacings, each with its name in English. */
+export declare const DOCUMENT_SPACINGS: readonly [{
+    readonly id: "flush";
+    readonly name: "Flush";
+    readonly before: 0;
+    readonly after: 0;
+    readonly lines: 1;
+}, {
+    readonly id: "snug";
+    readonly name: "Snug";
+    readonly before: 0;
+    readonly after: 4;
+    readonly lines: 1.05;
+}, {
+    readonly id: "even";
+    readonly name: "Even";
+    readonly before: 0;
+    readonly after: 6;
+    readonly lines: 1.15;
+}, {
+    readonly id: "airy";
+    readonly name: "Airy";
+    readonly before: 0;
+    readonly after: 9;
+    readonly lines: 1.3;
+}, {
+    readonly id: "roomy";
+    readonly name: "Roomy";
+    readonly before: 0;
+    readonly after: 12;
+    readonly lines: 1.5;
+}, {
+    readonly id: "twofold";
+    readonly name: "Twofold";
+    readonly before: 0;
+    readonly after: 8;
+    readonly lines: 2;
+}];
+/** The spacing of the document's plain text (its default paragraph style); null for exact lines. */
+export declare function documentSpacingAt(state: EditorState): DocumentSpacing | null;
+/**
+ * Sets the space between the document's paragraphs and lines: its defaults', and its default
+ * paragraph style's (Normal), which goes over them. Styles and paragraphs with a spacing of their
+ * own keep it. One undo step, not tracked.
+ */
+export declare function setDocumentSpacing({ before, after, lines: by }: DocumentSpacing): Command;
+/**
+ * How a document looks, without what it says: its theme, its defaults and its styles of text, for
+ * an app to keep (as JSON) and give a new document (`withDocumentLook`).
+ */
+export interface DocumentLook {
+    theme?: ThemeJSON;
+    defaults: Pick<FoliDocument["defaults"], "paragraph" | "run">;
+    styles: StyleJSON[];
+}
+/** The look of `state`'s document: its theme, defaults, and Word's styles that a set changes. */
+export declare function documentLook(state: EditorState): DocumentLook | null;
+/**
+ * `document`, a new one, with the look an app kept (`documentLook`). Its content, page and lists
+ * stay as they are. The result is checked when an editor opens it, as any document is.
+ */
+export declare function withDocumentLook(document: FoliDocument, look: DocumentLook): FoliDocument;
+
 // state/tablecommands.d.ts
 import type { BorderJSON, MeasureJSON } from "../v3/document.js";
+import { type ThemeColorJSON } from "../v3/themecolor.js";
 import type { Command, EditorState } from "./state.js";
 /**
  * Inserts a table of `rows` × `columns` empty cells at the caret, as Word does: before the
@@ -4290,10 +4414,11 @@ export declare function tableStyleOptions(state: EditorState): TableStyleOptions
  */
 export declare function setTableStyleOptions(change: Partial<TableStyleOptions>): Command;
 /**
- * Shades the selected cells with `fill` (`RRGGBB`), or takes their shading off (null). While
+ * Shades the selected cells with `fill` (`RRGGBB`; `theme`: the color of the theme that it is),
+ * or takes their shading off (null). While
  * tracking, a tracked formatting change of each cell (`w:tcPrChange`).
  */
-export declare function setCellShading(fill: string | null): Command;
+export declare function setCellShading(fill: string | null, theme?: ThemeColorJSON): Command;
 /**
  * The grid column whose right border `setColumnWidth` moves for the selection (the last column
  * it covers), with its table's position, its width and the widths it may take (`min`, `max`; the
@@ -4656,13 +4781,6 @@ export declare function pasteCells(tr: Transaction, table: Node): boolean;
  */
 import type { StyleJSON } from "../v3/document.js";
 /**
- * The color a theme color gives with Word's `w:themeTint` or `w:themeShade` (hex bytes): its
- * luminance scaled towards white by the tint, towards black by the shade (HSL).
- * shortcut: Word's own rounding is not public; this is within one level per channel of every
- * color Word 16 wrote for its gallery (`tablestyles.test.ts`), invisible, but not byte for byte.
- */
-export declare function tinted(color: string, tint?: string | null, shade?: string | null): string;
-/**
  * Word's table style gallery in its order: each style's name as `styles.xml` gives it ("Grid
  * Table 4 Accent 1"; Word shows "Grid Table 4 - Accent 1"), its family ("Grid Table 4") and
  * accent (0: none).
@@ -4703,6 +4821,73 @@ export interface InsertTextBoxOptions {
 export declare function insertTextBox(options?: InsertTextBoxOptions): Command;
 /** The text box selected (a node selection of one), or null. */
 export declare function selectedTextBox(state: EditorState): Node | null;
+
+// state/themes.d.ts
+import type { ThemeJSON } from "../v3/document.js";
+import { THEME_SLOTS } from "../v3/themecolor.js";
+import type { Command, EditorState } from "./state.js";
+import { type WordEnvelope } from "./word.js";
+/** A color slot of a theme, by its name in the file. */
+export type ThemeSlot = (typeof THEME_SLOTS)[number];
+/** A theme's twelve colors, RRGGBB. */
+export type ThemeColors = Record<ThemeSlot, string>;
+/** One of a theme's two fonts: for Latin text, East Asian text and complex scripts. */
+export interface ThemeFont {
+    latin: string;
+    eastAsia?: string;
+    cs?: string;
+}
+/** A theme with a name, as a menu offers it. */
+export interface NamedTheme {
+    id: string;
+    /** Its name in English; an app shows it in its reader's language. */
+    name: string;
+    colors: ThemeColors;
+    fonts: {
+        major: ThemeFont;
+        minor: ThemeFont;
+    };
+}
+/**
+ * Foli's own themes. Text, links and followed links are readable (4.5:1) on both backgrounds, and
+ * every accent stands out from white (3:1). Their fonts are those Foli has a free stand-in for, so a document
+ * breaks its lines alike where they are not installed.
+ */
+export declare const THEMES: readonly NamedTheme[];
+/**
+ * Whether `theme` has the colors, the fonts or both of `named`, which says nothing of the scripts it
+ * names no font for: a document keeps its own for those.
+ */
+export declare function isTheme(theme: ThemeJSON, named: Pick<NamedTheme, "colors" | "fonts">, what?: readonly ("colors" | "fonts")[]): boolean;
+/** The one of `THEMES` that `theme` is (`isTheme`); undefined for a file's own, or the reader's. */
+export declare const namedTheme: (theme: ThemeJSON, what?: readonly ("colors" | "fonts")[]) => NamedTheme | undefined;
+/** What to change of a theme; what is left out stays as it is. */
+export interface ThemeChange {
+    /** Colors by slot, RRGGBB. */
+    colors?: Partial<ThemeColors>;
+    /** The headings' font (`major`) and the text's (`minor`). An empty East Asian or complex-script font takes it away. */
+    fonts?: {
+        major?: Partial<ThemeFont>;
+        minor?: Partial<ThemeFont>;
+    };
+}
+/** Whether `change`, from anywhere, is one that `setTheme` can make: known slots, colors, fonts. */
+export declare function isThemeChange(change: ThemeChange): boolean;
+/**
+ * What a document without a theme shows: the standard colors, links in the color their style has,
+ * and its own font for both fonts.
+ */
+export declare function ownTheme({ defaults, styles, }: Pick<WordEnvelope, "defaults" | "styles">): ThemeJSON;
+/** The document's theme; for one without, the standard colors and the document's own font. */
+export declare function documentTheme(state: EditorState): ThemeJSON | null;
+/**
+ * Changes the document's theme: its colors, its fonts, or both (one of `THEMES`: a whole theme).
+ * One undo step, not tracked. What takes its color or font from the theme follows; what was given
+ * a color or a font of its own keeps it. A document without a theme gets one, and its text and
+ * headings take their fonts from it. Refused when `change` is not a theme's (`isThemeChange`) or
+ * changes nothing.
+ */
+export declare function setTheme(change: ThemeChange): Command;
 
 // state/track.d.ts
 /**
@@ -4907,9 +5092,21 @@ export declare class EnvelopeStep extends Step {
     readonly path: readonly string[];
     constructor(key: EnvelopeKey, before: unknown, after: unknown, path?: readonly string[], 
     /** @internal Where a list's new entry goes, not last (`removedPlaces`): never sent. */
-    index?: number | undefined);
+    index?: number | undefined, 
+    /**
+     * @internal The choice of a whole look (a theme, a style set) it is of. `whole`: one of those
+     * the choice sets whatever they were (else what came with it: a theme for a document without
+     * one); `undone`: it takes the choice back, or makes it again; `of`: the same object for all
+     * the steps of one choice. Never sent: what it gives is.
+     */
+    choice?: {
+        readonly whole: boolean;
+        readonly undone: boolean;
+        readonly of: object;
+    } | undefined);
     apply(doc: Node): StepResult;
-    invert(): Step;
+    /** `index`: where the entry it took from a list goes back to. */
+    invert(_doc?: Node, index?: number): EnvelopeStep;
     map(): Step;
     /**
      * This step made from `envelope` instead: its change merged over what is there now. A style
@@ -5107,6 +5304,7 @@ export declare function fitPaste(state: EditorState, content: unknown, definitio
  */
 import type { BorderJSON } from "../v3/document.js";
 import type { CellFormat, ParagraphFormat, RunFormat } from "../v3/resolve.js";
+import { type ThemeColorJSON } from "../v3/themecolor.js";
 import { type Command, type EditorState } from "./state.js";
 /**
  * The paragraph styles a style picker offers: the document's, its default first, then Word's
@@ -5402,9 +5600,9 @@ export declare const UNDERLINE_STYLES: readonly ["single", "words", "double", "t
 /**
  * The selected text (or the text typed next) underlined in `style`; null removes it. `color`
  * (`#rrggbb`, null for automatic; left out: the text's own stays) is the underline's color, as
- * Word's Font dialog sets it.
+ * Word's Font dialog sets it; `theme`, the color of the theme that it is (schema 20).
  */
-export declare function setUnderline(style: string | null, color?: string | null): Command;
+export declare function setUnderline(style: string | null, color?: string | null, theme?: ThemeColorJSON): Command;
 /** The underline style of the selected text (or the text typed next) if all the same: "none" for none. */
 export declare function underlineAt(state: EditorState): string | null;
 /** Whether the format painter has a format, and whether the next selection gets it. */
@@ -5504,6 +5702,10 @@ export interface ParagraphShading {
     pattern: string;
     color?: string;
     fill?: string;
+    /** The color of the theme that `fill` is (`accent1`…), with its tint or shade (a hex byte). */
+    themeFill?: string;
+    themeFillTint?: string;
+    themeFillShade?: string;
 }
 /**
  * Sets the selected paragraphs' shading, null removing it. One undo step; tracked as paragraph
@@ -5902,6 +6104,7 @@ export type Check = (value: unknown) => string | undefined;
 import { type MarkJSON, type Node, type NodeJSON } from "../model/index.js";
 import { type Check } from "./check.js";
 import { type ContentOptions, type ParseOptions } from "./extensions.js";
+import { type ColorLinkJSON } from "./themecolor.js";
 /**
  * The schema version of documents in the Word model (ADR-0005; v4 adds tables and pictures,
  * ADR-0006; v5 stories, fields, content controls and notes, ADR-0007; v6 a picture's rotation and
@@ -5911,9 +6114,10 @@ import { type ContentOptions, type ParseOptions } from "./extensions.js";
  * v13 theme tints, ADR-0019; v14 document properties, ADR-0020; v15 languages and proofing, ADR-0021;
  * v16 charts and SmartArt, ADR-0022; v17 Don't hyphenate, the default tab stop, mirrored margins
  * and a run's position, ADR-0023; v18 a chart's data edited: where it is and its number format,
- * ADR-0025; v19 a style put in the gallery or taken out of it, ADR-0026).
+ * ADR-0025; v19 a style put in the gallery or taken out of it, ADR-0026; v20 what a drawing, an
+ * underline and a run's shading take from the theme, ADR-0031).
  */
-export declare const SCHEMA_VERSION = 19;
+export declare const SCHEMA_VERSION = 20;
 /** Page setup of a section, in twips (1/1440 inch). Missing parts take Word's defaults. */
 export interface SectionJSON {
     pageSize?: {
@@ -6408,9 +6612,10 @@ export interface FoliDocument {
      * added (6: a picture's rotation or crop, 1.4; 10: text boxes; 11: shapes; 12: equations; 13:
      * theme tints; 14: document properties; 15: languages and proofing; 16: charts and SmartArt;
      * 17: Don't hyphenate, the default tab stop, mirrored margins and a run's position; 18: a
-     * chart's data edited; 19: a style put in the gallery or taken out of it).
+     * chart's data edited; 19: a style put in the gallery or taken out of it; 20: a drawing's, an
+     * underline's or a run's shading's color taken from the theme).
      */
-    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | typeof SCHEMA_VERSION;
+    schemaVersion: 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | typeof SCHEMA_VERSION;
     /** The last section's page setup (`w:body/w:sectPr`); earlier sections end at paragraphs. */
     section: SectionJSON;
     /** Document defaults (`w:docDefaults`). */
@@ -6492,8 +6697,9 @@ export declare function parseContent(value: unknown, options?: ContentOptions): 
  * the shape (42.12), as the `shape` node's `shadow`: its color an RGB, preset (black, white),
  * system or theme color (`colors`, the theme's) with only an `a:alpha`. Undefined for none, or for
  * one Foli does not draw (skewed, another color, in an `a:effectDag`): it stays in the kept XML.
+ * A theme color named in `links` gets that link (`theme`).
  */
-export declare function outerShadowOf(spPr: string, colors?: Readonly<Record<string, string>>): Record<string, unknown> | undefined;
+export declare function outerShadowOf(spPr: string, colors?: Readonly<Record<string, string>>, links?: Readonly<Record<string, ColorLinkJSON>>): Record<string, unknown> | undefined;
 /** Why a value is not a resource (undefined: it is). Exported by `core/internal`. */
 export declare const checkResource: Check;
 /**
@@ -6603,7 +6809,7 @@ export declare function migrateToV3(doc: FoliDocumentV2): FoliDocumentV3;
  * list markers numbering gives paragraphs (17.9). No DOM: the view turns these into CSS.
  */
 import type { MarkJSON } from "../model/index.js";
-import type { AbstractNumberingJSON, BorderJSON, FoliDocument, NumberingLevelJSON, ParagraphPropertiesJSON, TableCondition, TablePropertiesJSON } from "./document.js";
+import type { AbstractNumberingJSON, BorderJSON, FoliDocument, NumberingLevelJSON, ParagraphPropertiesJSON, TableCondition, TablePropertiesJSON, ThemeJSON } from "./document.js";
 type Json = Record<string, unknown>;
 /** Effective run formatting: what a run looks like after defaults, styles and direct marks. */
 export interface RunFormat {
@@ -6761,6 +6967,8 @@ export declare class Resolver {
     #private;
     /** Whether a paragraph's space after and the next one's space before add up (else: the larger). */
     get addsParagraphSpacing(): boolean;
+    /** The document's theme: what its theme colors draw. */
+    get theme(): ThemeJSON | undefined;
     constructor(envelope: Envelope);
     /** A table's effective properties (`attrs`: the table node's attributes); the caller's to change. */
     table(attrs: Json): TableFormat;
@@ -6864,6 +7072,113 @@ export declare function styleListing(style: StyleJSON): {
     priority: number;
     hidden: boolean;
 };
+
+// v3/themecolor.d.ts
+/**
+ * The colors a document takes from its theme (phase 55, ADR-0031): a theme color's name with
+ * Word's tint or shade (`w:themeColor`, `w:themeTint`…), or DrawingML's name with its changes in
+ * the file's order (`a:schemeClr`). The one place these are computed: drawing, the readers and
+ * writers and the toolbar's palettes use it. Checked against what Word 16 drew
+ * (`themecolor.test.ts`).
+ */
+import type { ThemeJSON } from "./document.js";
+/** The theme's color slots, in the file's order. */
+export declare const THEME_SLOTS: readonly ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"];
+/** What Word takes for a file without a theme part: Office's colors (2023). */
+export declare const STANDARD_COLORS: Readonly<Record<string, string>>;
+/** The slot a theme color's name means ("text1" is `dk1`); null for a name that is none. */
+export declare function themeSlot(name: string): string | null;
+/** DrawingML's changes of a color that a link may hold. */
+export declare const COLOR_CHANGES: readonly ["tint", "shade", "lumMod", "lumOff", "satMod", "satOff", "hueMod", "hueOff", "alpha"];
+/** The names a drawing's color may take a slot by (`a:schemeClr`). */
+export declare const LINK_NAMES: readonly string[];
+/** One change of a color, as DrawingML has it: 1000ths of a percent (`hueOff`: 60000ths of a degree). */
+export interface ColorChangeJSON {
+    type: (typeof COLOR_CHANGES)[number];
+    value: number;
+}
+/** A color taken from the theme in a drawing: the slot's name and its changes, in order. */
+export interface ColorLinkJSON {
+    /** `a:schemeClr`'s name: `accent1`…, `tx1`, `bg1`, `dk1`, `hlink`… */
+    color: string;
+    mods?: ColorChangeJSON[];
+}
+/**
+ * A color taken from the theme as text, borders and shading have it: Word's name of the slot
+ * (`accent1`, `text1`, `background2`, `hyperlink`…) with its tint (towards white) or shade
+ * (towards black), a hex byte: `99` keeps 60% of the color.
+ */
+export interface ThemeColorJSON {
+    color: string;
+    tint?: string;
+    shade?: string;
+}
+/** A color of the theme as the attributes of a mark, a border or the page color. */
+export declare const themeAttrs: ({ color, tint, shade }: ThemeColorJSON) => {
+    themeColor: string;
+    themeTint?: string;
+    themeShade?: string;
+};
+/** A color of the theme as the attributes of a shading's fill. */
+export declare const themeFill: ({ color, tint, shade }: ThemeColorJSON) => {
+    themeFill: string;
+    themeFillTint?: string;
+    themeFillShade?: string;
+};
+/** `link` as a drawing has it: the tint or shade as a change of luminance, as Word writes it. */
+export declare function drawingLink({ color, tint, shade }: ThemeColorJSON): ColorLinkJSON;
+/**
+ * The color a theme color gives with Word's `w:themeTint` or `w:themeShade` (hex bytes): its
+ * luminance scaled towards white by the tint, towards black by the shade (HSL). Of both, Word
+ * draws the tint.
+ * shortcut: Word's own rounding is not public; this is within one level per channel of every
+ * color Word 16 drew or wrote (the tests), invisible, but not byte for byte.
+ */
+export declare function tinted(color: string, tint?: string | null, shade?: string | null): string;
+/** `color` after DrawingML's `changes`, in their order as Word applies them; `alpha` is no color. */
+export declare function changedColor(color: string, changes: readonly ColorChangeJSON[]): string;
+/**
+ * The theme's color under `name`; undefined without a theme, for a name it does not have, or where
+ * a file has something else than a color.
+ */
+export declare function themeColor(theme: ThemeJSON | undefined, name: string): string | undefined;
+/**
+ * What a color with Word's theme attributes draws in `theme`: `stored` (the file's `w:val`)
+ * without a theme or a link.
+ */
+export declare function themedColor<T extends string | null | undefined>(stored: T, link: {
+    color?: unknown;
+    tint?: unknown;
+    shade?: unknown;
+}, theme: ThemeJSON | undefined): T | string;
+/** What a color with a drawing's link draws in `theme`; `stored` without a theme or a link. */
+export declare function linkedColor<T extends string | null | undefined>(stored: T, link: ColorLinkJSON | null | undefined, theme: ThemeJSON | undefined): T | string;
+/** Whether `value` (a drawing's attributes, or a part of them) holds a link to the theme. */
+export declare function hasLinks(value: unknown): boolean;
+/** `value` (a drawing's attributes, or a part of them) without its links to the theme. */
+export declare function withoutLinks<T>(value: T): T;
+/**
+ * A drawing's attributes (a shape's, a text box's, a chart's or a SmartArt drawing's) with the
+ * colors and fonts its links give in `theme`: the same object when none differs. Its keys say
+ * which: `theme` is `color`'s link, `fillTheme` is `fill`'s…
+ */
+export declare function themedDrawing<T extends object>(attrs: T, theme: ThemeJSON | undefined): T;
+/** A border (or a page's background) with the color it draws in `theme`. */
+export declare function themedBorder<T extends {
+    color?: string;
+    themeColor?: string;
+    themeTint?: string;
+    themeShade?: string;
+}>(border: T, theme: ThemeJSON | undefined): T;
+/** Each side's border with the color it draws in `theme`. */
+export declare function themedBorders<T extends object>(borders: T, theme: ThemeJSON | undefined): T;
+/** A shading with the fill it draws in `theme`. */
+export declare function themedShading<T extends {
+    fill?: string;
+    themeFill?: string;
+    themeFillTint?: string;
+    themeFillShade?: string;
+}>(shading: T, theme: ThemeJSON | undefined): T;
 
 // v3/units.d.ts
 /**

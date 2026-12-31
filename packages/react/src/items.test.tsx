@@ -267,6 +267,12 @@ const NAMES = {
   deleteCells: 1,
   sort: 1,
   formula: 1,
+  themes: 1,
+  styleSets: 1,
+  themeColors: 1,
+  themeFonts: 1,
+  documentSpacing: 1,
+  setAsDefault: 1,
 } satisfies Record<ToolbarItemName, 1>;
 
 /** Deletes the selection: a dry run says no at a caret. */
