@@ -74,6 +74,7 @@ const PEOPLE = [
 import "@folijs/react/styles.css";
 import { EditorView } from "@folijs/view";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot as createReactRoot } from "react-dom/client";
 import { keepDocument, keptDocument, openDocx } from "./keep.js";
 
@@ -431,11 +432,15 @@ function load(document: FoliDocument, from?: DocxPackage, trackChanges = false):
   unfollow();
   unfollow = followLayout();
   outlineShown = false;
-  showOutline();
   original = from;
   const own = from && packageTheme(from);
   fileThemes = own ? [own] : [];
-  showToolbar();
+  // At once: React would draw them in a later task, and until then a pick in the toolbar shown
+  // would go to the editor of the document before.
+  flushSync(() => {
+    showOutline();
+    showToolbar();
+  });
   imagesNotice.textContent = "";
   followKept();
 }
