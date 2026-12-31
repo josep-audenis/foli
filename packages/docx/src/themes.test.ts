@@ -447,7 +447,23 @@ describe("a document saved before schema 20 (ADR-0031, decisions 5 and 12)", () 
     const now = looks(await body(await exportDocx(editor.getDocument(), pkg)));
     // The third and the sixth say the same to both readers: written as the plain ones they are.
     for (const [i, look] of was.entries())
-      if (name === "themeless" || (i !== 2 && i !== 5)) expect(now[i]).toBe(look);
+      // Its reader gave the first three (colored by a style) and the text box no color at all, as
+      // if someone had taken them off: they have none.
+      if (name === "themeless" && (i < 3 || i === 6)) expect(now[i]).toContain("<a:noFill/>");
+      else if (name === "themeless" || (i !== 2 && i !== 5)) expect(now[i]).toBe(look);
+  });
+
+  it("a shape's colors taken off are off, also in a file without a theme part", async () => {
+    const { document, package: pkg } = await importDocx(await filesBefore20.themeless());
+    const editor = createEditor({ document });
+    expect(shapes(document)[0]).toMatchObject({ fillTheme: { color: "accent1" } });
+    editor.run(setShapeLook(1, { fill: null, outline: null }));
+    expect(editor.getDocument().schemaVersion).toBe(20);
+    const bytes = await exportDocx(editor.getDocument(), pkg);
+    const [first, second] = [...(await body(bytes)).matchAll(/<wps:spPr>.*?<\/wps:spPr>/g)];
+    expect(String(first)).toContain("<a:noFill/><a:ln><a:noFill/></a:ln>");
+    expect(String(second)).not.toContain("noFill");
+    expect(shapes((await importDocx(bytes)).document)[0]?.fill ?? null).toBeNull();
   });
 });
 

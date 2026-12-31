@@ -2106,7 +2106,7 @@ const view = new EditorView(host, editor, { editable: true, placeholder: "" });
   `caretRect(pos)`, where a caret is drawn (viewport px).
   `preview(command)` (optional; Phase 55) draws the document as a command of its look (`setTheme`,
   `applyStyleSet`, `setDocumentSpacing`) would leave it, until `preview(null)`, any change of the document,
-  the window losing focus or printing; no transaction, nothing sent or in the undo list. False, and nothing
+  fields being updated, the window losing focus or printing; no transaction, nothing sent or in the undo list. False, and nothing
   shown, in a document of over 2,000 blocks, during a composition, or for a command that changes nothing.
 - `view.wideTables()` (47.3): the body's tables drawn past their text's edge, as Word draws them
   too (fixed columns, or a width of their own wider than the page), each `{ index, page, by }`:

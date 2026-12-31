@@ -1490,10 +1490,13 @@ order of the pane and the words of its menu are Foli's reading.
   and SmartArt: a new theme does not change those in Foli until the `.docx` is imported again. Exported,
   their files still have the links, so Word does draw them in the new theme. Once such a document gets its
   first link of schema 20 (a shape inserted, say), what its drawings, underlines and shadings show is
-  written as plain colors, the same ones.
+  written as plain colors, the same ones. If its file has no theme part, a shape colored by its style and a
+  text box filled from the theme were shown without a fill, and are then written without one.
 - A plain color picked in place of a theme's, the very same color, is written plain. The one exception:
   once the last link of schema 20 is gone that way, the document says an earlier version again, and the file
-  keeps its links where the color is still the one they gave.
+  keeps its links where the color is still the one they gave. After a change of theme that color comes back
+  as the new theme's. In a file without a theme part the same holds for colors taken off: where a shape
+  colored by its style was the only thing with links, its fill and outline are there again in the saved file.
 - A theme part that cannot be read is replaced whole when the theme changes; until then it stays as it is.
 - When someone else changed the theme, or its colors or fonts alone, after your own whole theme, undoing
   yours changes nothing: theirs holds, and the theme of before does not come back.

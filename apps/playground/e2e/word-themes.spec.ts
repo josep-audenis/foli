@@ -227,6 +227,59 @@ test("a preview with fewer pages leaves an open footer, the focus and the menu",
   expect(await page.evaluate(() => window.foliEdit.editor.storyView?.open?.side)).toBe("footer");
 });
 
+test("a preview from code leaves the focus in an open header or footer", async ({ page }) => {
+  for (const side of ["footer", "header"] as const) {
+    await openLong(page);
+    const count = await pages(page);
+    await page.evaluate(([at, last]) => window.foliEdit.editor.storyView?.edit(at, last), [
+      side,
+      count - 1,
+    ] as const);
+    const focused = () =>
+      page.evaluate(() => !!document.activeElement?.closest(".foli-story-mount"));
+    expect(await focused()).toBe(true);
+    const preview = (on: boolean) =>
+      page.evaluate((shown) => {
+        const { editor, commands } = window.foliEdit;
+        return editor.storyView?.preview?.(shown ? commands.applyStyleSet("dense") : null);
+      }, on);
+    await preview(true);
+    expect(await pages(page)).toBeLessThan(count);
+    expect(await focused(), `${side}, shown`).toBe(true);
+    await preview(false);
+    expect(await pages(page)).toBe(count);
+    expect(await focused(), `${side}, over`).toBe(true);
+    await page.keyboard.type("Zq");
+    await expect(page.locator("section.foli-page .foli-story-mount")).toContainText("Zq");
+  }
+});
+
+test("the reader's place comes back where the page scrolls smoothly", async ({ page }) => {
+  await openLong(page);
+  // The pages in a box that scrolls.
+  const top = await page.evaluate(async () => {
+    const { view, editor, commands } = window.foliEdit;
+    const box = document.createElement("div");
+    box.style.cssText = "height: 600px; overflow: auto";
+    view.host.before(box);
+    box.append(view.host);
+    const frame = () => new Promise((done) => setTimeout(done, 300));
+    await frame();
+    box.scrollTop = box.scrollHeight;
+    box.style.scrollBehavior = "smooth";
+    const before = box.scrollTop;
+    editor.storyView?.preview?.(commands.applyStyleSet("dense"));
+    await frame();
+    const shown = box.scrollTop;
+    editor.storyView?.preview?.(null);
+    await frame();
+    return { before, shown, after: box.scrollTop };
+  });
+  expect(top.shown).toBeLessThan(top.before);
+  // Firefox keeps a part of a pixel.
+  expect(Math.abs(top.after - top.before)).toBeLessThan(1);
+});
+
 test("the reader stays at their place through a preview, and as far as a choice allows", async ({
   page,
 }) => {

@@ -699,6 +699,8 @@ interface StoryMount extends OpenStory {
   view: EditorView;
   /** Moved to another page by a new layout: the focus went with the DOM. */
   moved: boolean;
+  /** It had the focus before the pages were last placed (`noteStoryFocus`), or while it had none. */
+  focused?: boolean;
 }
 
 /** A header or footer being edited. */
@@ -1362,6 +1364,7 @@ export class EditorView {
     if (this.editor.storyView === this.stories) this.editor.storyView = null;
     this.destroyed = true;
     this.previewing(false);
+    this.host.style.removeProperty("overflow-anchor");
     // The zoom is the view's: a view made on the element later starts at 100%.
     this.host.style.removeProperty("zoom");
     this.unsubscribe();
@@ -1634,6 +1637,7 @@ export class EditorView {
     // Layout ▸ Hyphenation (38.4): `hyphens` is inherited, in each paragraph's `lang`.
     hyphenate(this.host, autoHyphenation(this.state));
     this.holdPlace();
+    this.noteStoryFocus();
     try {
       this.renderPages();
       if (this.drawn.length) this.dropDrawn(false);
@@ -1691,14 +1695,16 @@ export class EditorView {
       return;
     }
     this.reading = null;
-    for (const [el, top] of scrolled) el.scrollTop = top;
+    // At once, also where the page scrolls smoothly: what follows measures it.
+    const scroll = (el: Element, top: number) => el.scrollTo?.({ top, behavior: "instant" });
+    for (const [el, top] of scrolled) scroll(el, top);
     const block = at && (this.blocks.find(({ node }) => node === at.node) ?? this.blocks[at.i]);
     const element = block?.fragments[Math.min(at?.fragment ?? 0, block.fragments.length - 1)];
     let away = at && element ? element.getBoundingClientRect().top - at.top : 0;
     if (Math.abs(away) >= 1)
       for (const [el] of scrolled) {
         const before = el.scrollTop;
-        el.scrollTop += away;
+        scroll(el, before + away);
         away -= el.scrollTop - before;
       }
     this.host.style.removeProperty("overflow-anchor");
@@ -2697,6 +2703,7 @@ export class EditorView {
     const { regions } = this;
     if (!regions) return true;
     if (this.composing) return true;
+    this.noteStoryFocus();
     const context = this.look();
     const spans = sectionSpans(this.state.doc, context.envelope.section);
     regions.setDocument(
@@ -2722,6 +2729,15 @@ export class EditorView {
     return true;
   }
 
+  /** Before the pages are placed: whether the story being edited has the focus, which a move takes. */
+  private noteStoryFocus(): void {
+    const { mount } = this;
+    if (!mount) return;
+    // On no page of a look previewed: it is still owed what it had.
+    const owed = !!mount.focused && !mount.wrapper.isConnected;
+    mount.focused = owed || mount.wrapper.contains(this.activeElement());
+  }
+
   /**
    * The story being edited, moved with its region: the focus goes back to it, unless something
    * outside the pages (a menu) has it.
@@ -2731,11 +2747,15 @@ export class EditorView {
     this.drawControls();
     this.drawMatches();
     this.drawHint();
-    if (!this.mount?.moved) return;
-    this.mount.moved = false;
+    const { mount } = this;
+    if (!mount) return;
     const active = this.activeElement();
-    if (!active || active === active.ownerDocument.body || this.host.contains(active))
-      this.mount.view.focus();
+    const lost = !!mount.focused && !mount.wrapper.contains(active);
+    if (!mount.moved && !lost) return;
+    mount.moved = false;
+    if (active && active !== active.ownerDocument.body && !this.host.contains(active))
+      mount.focused = false;
+    else if (mount.wrapper.isConnected) mount.view.focus();
   }
 
   // ---------- stories on their pages (ADR-0007) ----------

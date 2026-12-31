@@ -225,6 +225,14 @@ describe("a look shown for a moment", () => {
     expect(view.preview(null)).toBe(false);
   });
 
+  it("leaves nothing on the element when the view goes meanwhile", () => {
+    const { view } = setup();
+    view.preview(setTheme(theme(3)));
+    expect(view.host.style.getPropertyValue("overflow-anchor")).toBe("none");
+    view.destroy();
+    expect(view.host.style.getPropertyValue("overflow-anchor")).toBe("");
+  });
+
   it("goes before fields are updated from the pages", () => {
     const { view, before } = setup();
     view.preview(setTheme(theme(3)));

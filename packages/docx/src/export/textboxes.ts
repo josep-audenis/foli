@@ -184,6 +184,8 @@ export function textBoxXml(
   const older =
     media.linksUnread ||
     (!!before &&
+      // None at all says nothing: it may be someone who took them off.
+      Object.keys(colors(before)).length > 0 &&
       same(colors(attrs), colors(before)) &&
       !same(colors(before), colors(inFile?.attrs)));
   attrs = asRead(attrs, read.attrs, older ? before : inFile?.attrs, older) as Json;

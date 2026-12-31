@@ -6,6 +6,7 @@
  * itself and may give up (`docs/keyboard.md`), recording each it gets (`e2e/keymaps.spec.ts`).
  */
 import {
+  applyStyleSet,
   autoFormat,
   commentOnly,
   createEditor,
@@ -546,6 +547,7 @@ declare global {
       validate(): true;
       /** Commands the tests run on a story's editor. */
       commands: {
+        applyStyleSet: typeof applyStyleSet;
         insertPicture: typeof insertPicture;
         insertShape: typeof insertShape;
         setTableStyle: typeof setTableStyle;
@@ -589,6 +591,7 @@ window.foliEdit = {
     return true;
   },
   commands: {
+    applyStyleSet,
     insertPicture,
     insertShape,
     setTableStyle,
