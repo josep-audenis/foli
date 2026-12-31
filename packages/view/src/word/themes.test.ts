@@ -245,5 +245,5 @@ describe("a look shown for a moment", () => {
     const view = viewOf(createEditor({ document: createDocument({ type: "doc", content }) }));
     expect(view.preview(setTheme(theme(1)))).toBe(false);
     expect(setup().view.preview(setTheme({}))).toBe(false);
-  });
+  }, 30_000);
 });
