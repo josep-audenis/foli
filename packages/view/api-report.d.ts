@@ -556,6 +556,8 @@ export declare class EditorView {
      * new flow (`render`), or during a composition.
      */
     private redrawRegions;
+    /** Before the pages are placed: whether the story being edited has the focus, which a move takes. */
+    private noteStoryFocus;
     /**
      * The story being edited, moved with its region: the focus goes back to it, unless something
      * outside the pages (a menu) has it.
