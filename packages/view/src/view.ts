@@ -2558,7 +2558,7 @@ export class EditorView {
     if (!note) return;
     // Its reference went (undone, or hidden with the changes): the note closes.
     const page = notePages.get(note.id);
-    if (page === undefined) queueMicrotask(() => this.closeStory(true));
+    if (page === undefined) this.onceDrawn(() => this.closeStory(!this.focusOutside()));
     else note.page = page;
   }
 
@@ -2673,7 +2673,7 @@ export class EditorView {
     // A look shown for a moment may have no such page: the story stays open for when it is over.
     if (!mount || this.previewed) return;
     // Not shown anywhere any more (a variant turned on or off): the page's own story opens.
-    if (home < 0) queueMicrotask(this.reopenStory);
+    if (home < 0) this.onceDrawn(this.reopenStory);
     else if (home !== mount.page) {
       mount.page = home;
       mount.moved = true;
@@ -2749,13 +2749,25 @@ export class EditorView {
     this.drawHint();
     const { mount } = this;
     if (!mount) return;
-    const active = this.activeElement();
-    const lost = !!mount.focused && !mount.wrapper.contains(active);
+    const lost = !!mount.focused && !mount.wrapper.contains(this.activeElement());
     if (!mount.moved && !lost) return;
     mount.moved = false;
-    if (active && active !== active.ownerDocument.body && !this.host.contains(active))
-      mount.focused = false;
+    if (this.focusOutside()) mount.focused = false;
     else if (mount.wrapper.isConnected) mount.view.focus();
+  }
+
+  /** Whether something outside the pages (a menu, a comment's box) has the focus: it keeps it. */
+  private focusOutside(): boolean {
+    const active = this.activeElement();
+    return !!active && active !== active.ownerDocument.body && !this.host.contains(active);
+  }
+
+  /**
+   * Runs `then` after what hears of this change has drawn it, in a microtask of its own (React):
+   * a field that goes with the change (the comment of a deleted text) has the focus until then.
+   */
+  private onceDrawn(then: () => void): void {
+    queueMicrotask(() => queueMicrotask(then));
   }
 
   // ---------- stories on their pages (ADR-0007) ----------
@@ -3985,7 +3997,7 @@ export class EditorView {
     if (mount?.side !== "textBox" || mount.wrapper.isConnected) return;
     const element = this.textBoxElement(mount.id)?.firstElementChild as HTMLElement | null;
     if (!element) {
-      queueMicrotask(() => this.closeStory(true));
+      this.onceDrawn(() => this.closeStory(!this.focusOutside()));
       return;
     }
     const shown = element.querySelector<HTMLElement>(`:scope > .${TEXT_BOX_CONTENT_CLASS}`);
@@ -4140,8 +4152,10 @@ export class EditorView {
     const { side, page, id } = mount;
     // A story that went (undone) is not made again.
     const create = !!wordContext(this.state)?.stories.has(id);
+    const focus = !this.focusOutside();
     this.closeStory(false);
-    if (!this.openStory(side, Math.min(page, this.facts.length - 1), create)) this.focus();
+    if (!this.openStory(side, Math.min(page, this.facts.length - 1), create, focus) && focus)
+      this.focus();
   };
 
   /** The margin of a page a mouse event is in, if it is on the page itself. */

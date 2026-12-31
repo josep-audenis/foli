@@ -339,6 +339,22 @@ test("the menus stay inside a narrow window", async ({ page }) => {
   }
 });
 
+test("Page Color's menu stays inside a narrow window, right to left too", async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.getByRole("tab", { name: "Design", exact: true }).click();
+  for (const dir of ["ltr", "rtl"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dir = value;
+    }, dir);
+    await button(page, "Page color").click();
+    const box = await page.getByRole("menu").boundingBox();
+    expect(box?.x, dir).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0), dir).toBeLessThanOrEqual(390);
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("colors and fonts of one's own, a style set, spacing and a default; axe", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "Design", exact: true }).click();

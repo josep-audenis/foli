@@ -8592,6 +8592,19 @@ function AppDialog({
   );
 }
 
+/** For a menu's element: under its button, but not past the window's edge. */
+function useMenuInWindow() {
+  const menu = useRef<HTMLDivElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    const element = menu.current;
+    if (!element) return;
+    const { left, right } = element.getBoundingClientRect();
+    const past = right + 8 - element.ownerDocument.documentElement.clientWidth;
+    if (past > 0) element.style.translate = `${-Math.min(past, Math.max(0, left - 8))}px 0`;
+  }, []);
+  return menu;
+}
+
 /** A color menu's palette for `state`. */
 const paletteOf = (colors: ToolbarColorMenu["colors"], state: EditorState) =>
   typeof colors.options === "function" ? colors.options(state) : colors.options;
@@ -8623,6 +8636,7 @@ function ColorMenu({
 }) {
   const t = useT();
   const items = useRef<(HTMLButtonElement | null)[]>([]);
+  const menu = useMenuInWindow();
   // One entry checked, also when two swatches have the same color.
   const exact = options.findIndex((option) => option.color === current);
   const checked =
@@ -8715,6 +8729,7 @@ function ColorMenu({
     <div
       role="menu"
       aria-label={label}
+      ref={menu}
       className="foli-menu"
       onKeyDown={onKeyDown}
       onBlur={(event) => {
@@ -8924,15 +8939,7 @@ function ActionMenu({
       preview(action?.previews && enabled[i] ? action.command : null);
   };
   const items = useRef<(HTMLButtonElement | null)[]>([]);
-  // Under its button, but not past the window's edge.
-  const menu = useRef<HTMLDivElement>(null);
-  useIsomorphicLayoutEffect(() => {
-    const element = menu.current;
-    if (!element) return;
-    const { left, right } = element.getBoundingClientRect();
-    const past = right + 8 - element.ownerDocument.documentElement.clientWidth;
-    if (past > 0) element.style.translate = `${-Math.min(past, Math.max(0, left - 8))}px 0`;
-  }, []);
+  const menu = useMenuInWindow();
   // The grid square under the pointer or focus (the table picker lights the squares up to it).
   const [hot, setHot] = useState<{ rows: number; columns: number } | null>(null);
   // Dry runs, once per opening (not after every transaction); the table picker's squares
