@@ -446,9 +446,9 @@ describe("a document saved before schema 20 (ADR-0031, decisions 5 and 12)", () 
     const was = looks(pkg.text("/word/document.xml"));
     const now = looks(await body(await exportDocx(editor.getDocument(), pkg)));
     // The third and the sixth say the same to both readers: written as the plain ones they are.
+    // Its reader gave the first three (colored by a style) and the text box no color at all, as
+    // if someone had taken them off: they have none.
     for (const [i, look] of was.entries())
-      // Its reader gave the first three (colored by a style) and the text box no color at all, as
-      // if someone had taken them off: they have none.
       if (name === "themeless" && (i < 3 || i === 6)) expect(now[i]).toContain("<a:noFill/>");
       else if (name === "themeless" || (i !== 2 && i !== 5)) expect(now[i]).toBe(look);
   });
