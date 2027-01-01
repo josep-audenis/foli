@@ -20,6 +20,7 @@ export { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
 export {
   type Checkpoint,
   openSession,
+  PROTECTED,
   type ReadOptions,
   type ReadResult,
   type Session,
