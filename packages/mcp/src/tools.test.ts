@@ -1,7 +1,7 @@
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createEditor, trackedChanges } from "@folijs/core";
+import { createEditor, documentProtection, protectDocument, trackedChanges } from "@folijs/core";
 import { exportDocx, importDocx } from "@folijs/docx";
 import { afterEach, describe, expect, it } from "vitest";
 import { foliServer } from "./server.js";
@@ -40,6 +40,41 @@ async function opened(name: string) {
   };
   return { client, call, first, handleOf, saved };
 }
+
+describe("a protected document (56.7)", () => {
+  it("is said to be when opened, refuses, and is saved protected", async () => {
+    const root = mkdtempSync(join(tmpdir(), "foli-mcp-"));
+    made.push(root);
+    const name = "03-offer-letter-template.docx";
+    const { document, package: pkg } = await importDocx(readFileSync(new URL(name, CORPUS)));
+    const editor = createEditor({ document });
+    await protectDocument(editor, "forms", "Secret1");
+    writeFileSync(join(root, "form.docx"), await exportDocx(editor.getDocument(), pkg));
+    const client = await connect(
+      foliServer({ root, version: "0.0.0", author: "Agent", code: true }),
+    );
+    const call = async (tool: string, args: Record<string, unknown> = {}) => {
+      const result = await client.callTool({ name: tool, arguments: args });
+      const text = (result.content as { text: string }[])[0]?.text ?? "";
+      return { text, refused: result.isError === true };
+    };
+    expect((await call("open", { path: "form.docx" })).text).toContain("is a protected form");
+    const inserted = await call("insert_paragraphs", { handle: "b1", paragraphs: ["New"] });
+    expect(inserted).toMatchObject({ refused: true });
+    expect(inserted.text).toContain("protected form");
+    const code = 'return doc.insertAfter("b1", ["New"])';
+    expect((await call("run", { code })).text).toContain("protected form");
+    const filled = await call("fill_control", { name: "position", value: "Data Engineer" });
+    expect(filled.refused).toBe(false);
+    expect((await call("save")).refused).toBe(false);
+    const saved = await importDocx(readFileSync(join(root, "form.agent.docx")));
+    const again = createEditor({ document: saved.document });
+    expect(documentProtection(again.state)).toMatchObject({ kind: "forms" });
+    expect(JSON.stringify(saved.document.content)).toContain("Data Engineer");
+    expect(JSON.stringify(saved.document.content)).not.toContain('"New"');
+    await client.close();
+  }, 30_000);
+});
 
 describe("the tools a client lists", () => {
   it("add review with --review, over a redlined document (23.8)", async () => {

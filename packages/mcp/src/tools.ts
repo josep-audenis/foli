@@ -5,6 +5,7 @@
  */
 import {
   INSTRUCTIONS as AGENT_INSTRUCTIONS,
+  PROTECTED,
   READ_LIMIT,
   type Session,
   toolsFor,
@@ -120,7 +121,9 @@ export function tools(
   const firstRead = (document: OpenDocument, limit: number): string => {
     const read = document.session.read({ limit });
     if (!read.ok) return read.message;
-    return read.text + (read.next ? `\n(more: read from "${read.next}")` : "");
+    const { protection } = document.session;
+    const note = protection ? `${PROTECTED[protection]}\n` : "";
+    return note + read.text + (read.next ? `\n(more: read from "${read.next}")` : "");
   };
 
   return [

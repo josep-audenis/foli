@@ -7,6 +7,7 @@
 import {
   applyStyleSet,
   type Command,
+  contrastRatio,
   DOCUMENT_SPACINGS,
   documentSpacingAt,
   documentTheme,
@@ -256,19 +257,6 @@ const READ: readonly (readonly [ThemeSlot, ThemeSlot])[] = [
   ["hlink", "lt1"],
   ["folHlink", "lt1"],
 ];
-/** The contrast of two colors (WCAG's), RRGGBB. */
-function contrast(a: string, b: string): number {
-  const light = (color: string) => {
-    const [r, g, b] = [0, 2, 4].map((i) => {
-      const c = Number.parseInt(color.slice(i, i + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number];
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
-  };
-  const [x, y] = [light(a), light(b)];
-  return Math.max(x, y) / Math.min(x, y);
-}
-
 const FONT_NAMES = [
   ["major", "Heading font"],
   ["minor", "Body font"],
@@ -341,7 +329,7 @@ export function ThemeColorsDialog({ editor, body, onClose }: ThemeDialogProps) {
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
   const preview = usePreview(body);
-  const hard = READ.some(([text, page]) => contrast(now[text], now[page]) < 4.5);
+  const hard = READ.some(([text, page]) => contrastRatio(now[text], now[page]) < 4.5);
   return (
     <ThemeDialog
       label={t("Theme Colors")}

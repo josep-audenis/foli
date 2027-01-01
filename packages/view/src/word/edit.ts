@@ -19,10 +19,12 @@ import {
 } from "@folijs/core";
 import {
   type CellFormat,
+  deletionHidden,
   type ListMarker,
+  type ReviewLook,
   type RunFormat,
   referencesIn,
-  resolvedCommentIds,
+  shownAs,
   themedDrawing,
   type WordContext,
 } from "@folijs/core/internal";
@@ -58,7 +60,6 @@ import {
   PX_PER_TWIP,
   parseOpaque,
   pictureElement,
-  type ReviewView,
   setInLine,
   shapeElement,
   styleLanguage,
@@ -66,6 +67,7 @@ import {
   styleRun,
   tagOf,
   textBoxElement,
+  unshadedComments,
   WORD_COLUMN_BREAK_ATTR,
   WORD_PAGE_BREAK_ATTR,
 } from "./blocks.js";
@@ -120,14 +122,27 @@ const NOT_IN_LINE = new Set([
   "fieldEnd",
 ]);
 
+/** The change a run shows: inserted, then deleted, as deleted. */
+const changeOf = (marks: readonly Mark[]) =>
+  marks.find((m) => m.type.name === "deletion") ?? marks.find((m) => m.type.name === "insertion");
+
 const REVIEW_MARKS = new Set(["insertion", "deletion", "formatChange"]);
 
-/** Whether a paragraph has tracked changes: in its text, its mark or its formatting. */
-function hasChanges(node: ModelNode): boolean {
-  if (node.attrs.revision || node.attrs.formatChange) return true;
+/** Whether a paragraph has tracked changes that show: in its text, its mark or its formatting. */
+function hasChanges(node: ModelNode, look: ReviewLook): boolean {
+  if (look.view === "final") return false;
+  const shows = (change: unknown, kind?: "formatting") =>
+    !!change && shownAs(look, (change as { author?: unknown }).author, kind) !== "final";
+  const revision = node.attrs.revision as { insertion?: unknown; deletion?: unknown } | null;
+  if (shows(revision?.insertion) || shows(revision?.deletion)) return true;
+  if (shows(node.attrs.formatChange, "formatting")) return true;
   let found = false;
   node.forEach((child) => {
-    if (child.marks.some((m) => REVIEW_MARKS.has(m.type.name))) found = true;
+    found ||= child.marks.some(
+      ({ type, attrs }) =>
+        REVIEW_MARKS.has(type.name) &&
+        shows(attrs, type.name === "formatChange" ? "formatting" : undefined),
+    );
   });
   return found;
 }
@@ -197,7 +212,7 @@ export class WordRenderer {
   /** For the clipboard (`clipboardBlocks`): links as links, list numbers as Word's HTML has them. */
   readonly #clipboard: boolean;
   /** How tracked changes show. */
-  readonly #review: ReviewView;
+  readonly #review: ReviewLook;
   /** Where pictures' images are shown from. */
   readonly #image: ImageSource | undefined;
   #markers: (ListMarker | null)[] = [];
@@ -234,7 +249,7 @@ export class WordRenderer {
     doc: Document,
     ratio: (family: string) => number,
     clipboard = false,
-    review: ReviewView = "markup",
+    review: ReviewLook = {},
     image?: ImageSource,
     codes = false,
   ) {
@@ -246,7 +261,7 @@ export class WordRenderer {
     this.#clipboard = clipboard;
     this.#review = review;
     this.#image = image ?? imageSource(context.envelope.resources);
-    this.#resolved = resolvedCommentIds(context.envelope.comments);
+    this.#resolved = unshadedComments(context.envelope.comments ?? [], review.markup);
   }
 
   get context(): WordContext {
@@ -360,7 +375,7 @@ export class WordRenderer {
     const display = this.#clipboard
       ? (fieldDisplay([childTypes(node)], false)[0] as FieldDisplay)
       : (this.#fields[index] ?? (fieldDisplay([[]], false)[0] as FieldDisplay));
-    const changed = this.#review !== "final" && hasChanges(node);
+    const changed = hasChanges(node, this.#review);
     // The line's own height is the paragraph mark's, as in `renderBlocks`.
     const mark = resolver.run(run, (node.attrs.markFormat ?? []) as MarkJSON[]);
     const fragments = [0, ...splits].map((_, i, all) => {
@@ -438,8 +453,7 @@ export class WordRenderer {
           if (name === "columnBreak") br.setAttribute(WORD_COLUMN_BREAK_ATTR, "");
           leaves.push({ dom: br, offset, size: 1 });
           // A deleted break breaks nothing in the views that show the text as accepted.
-          const gone =
-            this.#review !== "markup" && child.marks.some((m) => m.type.name === "deletion");
+          const gone = this.#gone(child.marks.find((m) => m.type.name === "deletion"));
           if (gone && !hidden) {
             const span = doc.createElement("span");
             span.style.display = "none";
@@ -510,7 +524,8 @@ export class WordRenderer {
             doc,
             {
               resolver: this.#context.resolver,
-              review: this.#review,
+              review: this.#review.view,
+              markup: this.#review.markup,
               fieldCodes: codes,
               lineRatio: this.#ratio,
               image: this.#image,
@@ -552,7 +567,7 @@ export class WordRenderer {
             markEquation(
               span,
               child.marks.map((m) => ({ type: m.type.name, attrs: m.attrs })),
-              this.#review,
+              shownAs(this.#review, changeOf(child.marks)?.attrs.author),
             );
             if (name === "opaqueInline") span.dataset.foliOpaque = String(child.attrs.label ?? "");
             span.setAttribute("contenteditable", "false");
@@ -714,6 +729,11 @@ export class WordRenderer {
     return span;
   }
 
+  /** Whether `mark` is a deletion whose content is out of the line. */
+  #gone(mark: Mark | undefined): boolean {
+    return mark?.type.name === "deletion" && deletionHidden(this.#review, mark.attrs.author);
+  }
+
   /** Tracked changes and comment shading around a rendered run. */
   #wrap(element: HTMLElement, marks: readonly Mark[], comments: ReadonlySet<number>): HTMLElement {
     if (comments.size && !this.#clipboard) {
@@ -724,13 +744,13 @@ export class WordRenderer {
     }
     let outer = element;
     // Text inserted, then deleted, shows as deleted (in the deleting author's color).
-    const change =
-      marks.find((m) => m.type.name === "deletion") ??
-      marks.find((m) => m.type.name === "insertion");
+    const change = changeOf(marks);
     if (change) {
       const { author, date } = change.attrs as { author: string; date: string | null };
       const inserted = change.type.name === "insertion";
-      outer = changeElement(this.#doc, inserted, author, date, this.#review);
+      // (In a balloon it is out of the line, as in the views that show it accepted.)
+      const view = this.#gone(change) ? "final" : shownAs(this.#review, author);
+      outer = changeElement(this.#doc, inserted, author, date, view);
       outer.append(element);
     }
     // Schema v3 keeps any target (`file:`…): only a safe one is a link in the page or on the

@@ -814,12 +814,44 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
   nextComment: [bubble, line("M9 10h6"), line("m12.5 7.5 2.5 2.5-2.5 2.5")],
   resolveComment: [bubble, line("m9 10 2 2 4-4")],
   showComments: [bubble, line("M8.5 8.500h7"), line("M8.5 11.500h5")],
+  // A padlock.
+  restrictEditing: [
+    ["rect", { x: "4", y: "11", width: "16", height: "11", rx: "2" }],
+    line("M8 11V7a4 4 0 0 1 8 0v4"),
+  ],
+  // A page with its changes listed beside it, and one with a balloon.
+  accessibility: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["circle", { cx: "12", cy: "7.5", r: "1" }],
+    line("m7 10.5 5 1 5-1"),
+    line("M12 11.5v3l-2 4"),
+    line("m12 14.5 2 4"),
+  ],
+  reviewingPane: [
+    ["rect", { x: "3", y: "4", width: "18", height: "16", rx: "1" }],
+    line("M10 4v16"),
+    line("M5 8h3"),
+    line("M5 12h3"),
+    line("M5 16h3"),
+  ],
+  showMarkup: [
+    ["rect", { x: "3", y: "3", width: "11", height: "18", rx: "1" }],
+    line("M6 9h5"),
+    line("M6 14h8"),
+    ["rect", { x: "17", y: "11", width: "5", height: "6", rx: "1" }],
+  ],
   compare: [
     ["rect", { x: "2", y: "4", width: "8", height: "16", rx: "1" }],
     ["rect", { x: "14", y: "4", width: "8", height: "16", rx: "1" }],
     line("M5 9h2"),
     line("M17 9h2"),
     line("M17 13h2"),
+  ],
+  combine: [
+    ["rect", { x: "2", y: "3", width: "7", height: "10", rx: "1" }],
+    ["rect", { x: "15", y: "3", width: "7", height: "10", rx: "1" }],
+    line("M5.5 13v2a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3v-2"),
+    line("M12 18v4"),
   ],
   tableDelete: [box, line("M3 9h18"), line("M9 3v18"), line("m13 13 5 5"), line("m18 13-5 5")],
   altText: [

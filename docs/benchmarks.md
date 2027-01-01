@@ -544,6 +544,31 @@ With the count as it was before (one run, Chromium, the same words on 89 pages) 
 45.7 ms and a key's handler 50 ms, against 0.15 and 29 ms. The rest of the handler is the document's
 own: the change read back as JSON (`onChange`, as in the other benchmarks), the layout and React.
 
+## Reviewing (Phase 56)
+
+**Run:** part of `pnpm bench:layout`; alone, `pnpm bench:layout -g "tracked changes in"`. The comparison is a
+script over the built packages, not in the repository.
+
+A document of 1,000 paragraphs on 56 pages with 3,000 tracked changes of two people, in the whole editor; 44 keys in its
+first paragraph. 2027-01-01, the owner's laptop, Chromium, development build, this phase (head) and `main` before
+it (base) in turns, ms:
+
+| What                                                    |       base |       head |
+| ------------------------------------------------------- | ---------: | ---------: |
+| a key's handler p50, changes in the line                | 24.1, 26.2 | 23.9, 26.0 |
+| its paint p50                                           | 30.0, 33.4 | 28.4, 33.0 |
+| a key's handler p50, with the Reviewing Pane open       |          — | 25.6, 21.2 |
+| its paint p50                                           |          — | 32.0, 27.4 |
+| a key's handler p50, with balloons                      |          — |       23.7 |
+| its paint p50: the balloons are drawn in the next frame |          — |       51.9 |
+| the Reviewing Pane opened, until painted                |          — | 21.4, 23.0 |
+| Check Accessibility opened, until painted               |          — | 56.3, 48.0 |
+| a key's handler p50 in the 61-page document, no changes |   7.6, 7.2 |   7.2, 7.4 |
+| its paint p50                                           |  10.0, 9.6 |  9.8, 10.0 |
+
+In Node.js, 1,500 paragraphs of 60 words (90,000 words), one in ten changed: `compareDocuments` 315 and 312 before, 334 and 343
+now (it reads the headers, notes and text boxes too); `combineDocuments` of two such copies 609 and 604; `checkAccessibility` 8 to 20.
+
 ## A style changed (50.7)
 
 "a style changed" in the bench suite: a document of 100 sections (1,414 blocks) in the development

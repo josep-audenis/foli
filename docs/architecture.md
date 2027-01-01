@@ -1841,6 +1841,25 @@ CSS framework.
 - **The search** (`FoliCommandSearch`): `commandsOf(editor)` asks the mounted toolbar for its items
   and menu entries as `ToolbarCommand`s, made when asked; running one is the code of a press.
 
+### Review and protection (Phase 56, ADR-0032)
+
+- **Protection** (`state/protection.ts`, `state/protecteddoc.ts`): a plugin's `filterTransaction`, in the body's editor
+  and in each story's, asks at each transaction what the document's protection lets through. Received transactions,
+  undo and redo pass. What it keeps is the envelope's control entry `foli:protection`, parsed once for each
+  entry object, so a key costs a lookup. `onlyFilled` (`state/controls.ts`) compares only the parts of the tree that
+  differ to tell a field filled from anything else. `state/passwordhash.ts` has the hashes, in slices.
+- **What the interface says**: `packages/react/src/protection.ts` (`closedBy`) gives the toolbar, menus and panes why an
+  item is off. The view makes the page read-only, or a form's fields the only editable text, by the same state.
+- **Show Markup** (`TrackState.markup`): the drawing of blocks asks `shownAs` for each change. Balloons
+  (`word/balloons.ts` in view) are one layer over the pages, made again in a frame for the pages near the
+  screen only.
+- **Reviewing Pane** (`state/reviewlist.ts`): the lines of each block are kept by its node, which an edit elsewhere does not
+  replace, so a key reads again only the block it changed. The pane draws the rows in sight.
+- **Compare and Combine** (`state/compare.ts`, `state/combine.ts`): generators, run at once or in slices that an
+  `AbortSignal` stops. Combine lines both documents up on the text they share and lays the two sets of changes on it.
+- **Check Accessibility** (`state/accessibility.ts`): one walk of the body and its stories, colors through the theme's
+  resolver and what is behind the text.
+
 ### Phase 42: the gaps of 29–40
 
 What the phase added to the structure (each task's own detail is in its section above):

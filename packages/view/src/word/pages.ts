@@ -15,8 +15,9 @@ import {
   type ResourceJSON,
   type ReviewView,
   type SectionJSON,
+  type ShownMarkup,
 } from "@folijs/core";
-import { htmlLang, Resolver, themedBorders } from "@folijs/core/internal";
+import { htmlLang, Resolver, shownAs, themedBorders } from "@folijs/core/internal";
 import { customDrawing } from "../extension.js";
 import {
   type BlockBox,
@@ -242,7 +243,9 @@ interface Section {
 /** `renderDocument`'s options. */
 export interface RenderDocumentOptions {
   /** `markup` (the default): insertions underlined, deletions struck through; `simple`, `final`: as if accepted. */
-  review?: ReviewView;
+  review?: ReviewView | undefined;
+  /** What Show Markup leaves out of it; balloons are the editor's: here deletions stay in the line. */
+  markup?: ShownMarkup | undefined;
   /** Fields show their codes instead of their results (Word's Alt+F9). */
   fieldCodes?: boolean;
   /**
@@ -285,11 +288,12 @@ export function renderDocument(
   const output = String(++outputs);
   // What notes show: numbers depend on the pages only where they restart on each.
   const model = document.stories ? parseContent(document.content) : null;
-  const hideDeleted = (options.review ?? "markup") !== "markup";
+  const look = { view: options.review, markup: options.markup };
+  const hideDeleted = (author: string) => shownAs(look, author) !== "markup";
   const numbersOf = (pageOf?: (pos: number, story: string) => number | undefined) =>
     model
       ? noteNumbers(model, document, { hideDeleted, ...(pageOf ? { pageOf } : {}) }).filter(
-          (n) => !hideDeleted || !n.deleted,
+          (n) => !n.hidden,
         )
       : [];
   let references = numbersOf();

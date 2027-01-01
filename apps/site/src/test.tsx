@@ -492,6 +492,8 @@ function Try() {
 
   /** The document Review ▸ Compare opened, until it is compared. */
   const other = useRef<{ name: string; pkg: DocxPackage; source: Uint8Array } | null>(null);
+  /** The file it is compared with: another may be open when that is done. */
+  const mine = useRef<Opened | null>(null);
   /** Review ▸ Compare (49.5) with a file of this computer. */
   const compare: ToolbarCompare = {
     open: async () => {
@@ -508,28 +510,39 @@ function Try() {
       };
     },
     current: async (document) => {
-      const pkg = openedRef.current?.pkg;
+      mine.current = openedRef.current;
+      const pkg = mine.current?.pkg;
       return pkg ? (await import("@folijs/docx")).embedImages(document, pkg).document : document;
     },
     // Shown as a file of its own, with the revised document's pictures: the one open stays under
-    // Recent as it is.
-    show: async (compared, revised) => {
-      const now = openedRef.current;
+    // Recent as it is. In its place when asked, kept as a version first.
+    replaces: true,
+    show: async (made, revised, { combined, replace }) => {
+      const now = mine.current;
       const chosen = other.current;
       if (!now || !chosen) return;
       const from = revised === "other" ? chosen : now;
-      await show(
+      const current = replace && editorRef.current?.editor?.getDocument();
+      if (current) await keepVersion(now.file, current);
+      const shown = await show(
         {
-          id: newId(),
-          name: `Compared ${from.name}`,
-          document: compared,
+          id: replace ? now.file : newId(),
+          name: replace ? now.name : `${combined ? "Combined" : "Compared"} ${from.name}`,
+          document: made,
           ...(from.source ? { source: from.source } : {}),
           trackChanges: false,
           changed: Date.now(),
         },
         from.pkg,
       );
-      setMessage(`What changed between ${now.name} and ${chosen.name}, as tracked changes.`);
+      if (!shown) return;
+      const names = `${now.name} and ${chosen.name}`;
+      const kept = current ? " The document as it was is kept as a version." : "";
+      setMessage(
+        (combined
+          ? `The tracked changes of ${names}, in one document.`
+          : `What changed between ${names}, as tracked changes.`) + kept,
+      );
     },
   };
 

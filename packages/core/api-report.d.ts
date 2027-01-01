@@ -161,7 +161,7 @@ export { DEFAULT_SETTINGS, type DocumentSettings, type FoliDocumentV2, PAGE_SIZE
 export { type ExportLoss, type ExportOptions, type ExportResult, exportHtml, exportMarkdown, exportText, type HtmlExportOptions, } from "./export/index.js";
 export { type AttributeSpec, type AttributeSpecs, type Attrs, ContentMatch, FoliDocumentError, Fragment, Mark, type MarkJSON, type MarkSpec, MarkType, Node, type NodeJSON, NodeRange, type NodeSpec, NodeType, ReplaceError, ResolvedPos, Schema, type SchemaSpec, Slice, type SliceJSON, TextNode, } from "./model/index.js";
 export { ALIGNMENTS, type Alignment, type BlockJSON, type BulletListJSON, type ColorMarkJSON, type DocJSON, type HardBreakJSON, HEADING_LEVELS, type HeadingJSON, type HeadingLevel, type HorizontalRuleJSON, type InlineJSON, isColor, isSafeHref, type LinkMarkJSON, type ListItemJSON, MARK_TYPES, type MarkName, type MarkNameJSON, type OrderedListJSON, type PageBreakJSON, type ParagraphJSON, SAFE_LINK_PROTOCOLS, SIMPLE_MARK_TYPES, type SimpleMarkJSON, type SimpleMarkName, type TextJSON, } from "./schema.js";
-export { AllSelection, type AppliedFormatting, type AutoFormatOptions, type AutoFormatRule, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, applyStyleSet, arrowAcrossLeaf, autoFitTable, autoFormat, autoFormatRules, autoFormatted, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellsRefused, type CellTextDirection, type Change, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type ConvertRefused, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, canSort, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changeIndent, changeList, changeName, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, continueNumbering, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, DOCUMENT_SPACINGS, type DocumentLists, type DocumentLook, type DocumentSpacing, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteCells, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentLook, documentOutline, documentProperties, documentSections, documentSpacingAt, documentStyles, documentTheme, drawTableLine, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, editComment, ensureStory, eraseTableLine, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindFormat, type FindMatch, type FindOptions, type FindPlace, type FindProblem, type FindRange, type FindResult, FORMULA_FUNCTIONS, type FoliCommands, type FormattingLevel, type FormulaProblem, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, formulaAt, formulaResult, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, gridlinesShown, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertCells, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertFormula, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, isThemeChange, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, moveTable, type NamedTheme, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, named, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, PASTE_MODES, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PasteMode, type PasteOffer, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, proposedFormula, type ReceivedBroadcast, type ReplaceOptions, type ReplaceRefusal, type ReplaceReport, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, redoOrRepeat, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, repeat, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, revealSelection, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type SortKey, type SortOptions, type SortRefused, type SortTarget, type SortType, type SplitCellsOptions, STYLE_SETS, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, type StyleSetId, search, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, selectTablePart, sendableSteps, sequenceName, setAlign, setAutoFormatRule, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setDocumentSpacing, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTheme, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, similarFormat, sinkListItem, sort, sortTarget, spellingShown, splitBlock, splitCell, splitCells, splitCellsRefused, splitListItem, splitTable, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, styleSetAt, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TextToTableOptions, type TextToTablePlan, THEMES, type ThemeChange, type ThemeColors, type ThemeFont, type ThemeSlot, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, tableToText, tableToTextRefused, textDirectionAt, textToTable, textToTablePlan, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleHeaderRow, toggleList, toggleMark, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UndoStep, type UpdateFieldsOptions, underlineAt, undo, undoAutoFormat, undoDepth, undoSteps, undoTo, unicodeMathToOmml, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, withDocumentLook, wordKeymap, wrapInList, } from "./state/index.js";
+export { type AccessibilityFix, type AccessibilityIssue, type AccessibilityIssueKind, type AccessibilitySeverity, AllSelection, type AppliedFormatting, type AutoFormatOptions, type AutoFormatRule, acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, acceptEntries, acceptShownChanges, accessibilityPaneShown, addComment, addRepeatingItem, addShapeText, alignAt, alignmentGuidesShown, alignObject, applyStyle, applyStyleSet, arrowAcrossLeaf, autoFitTable, autoFormat, autoFormatRules, autoFormatted, autoHyphenation, autolinkHref, type BookmarkInfo, type BookmarkResult, type BorderPreset, type BroadcastJSON, BULLET_LIBRARY, type BuiltInCommands, baseKeymap, type CaptionNumbering, type CaptionOptions, type CellBorderPreset, CellSelection, type CellsRefused, type CellTextDirection, type Change, type ChangedProperty, type ChangeFilter, type ChangeKind, type ChangeListOptions, type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, COVER_PAGES, type CollabOptions, type CombineOptions, type Command, type CommentContent, type CommentMatch, type CommentMention, type CommentOptions, type CommentStepsOptions, type CompareOptions, type CompareSettings, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, type ConvertRefused, type CountOptions, type CoverPageDesign, type CrossReference, type CrossReferenceTargets, canOutdent, canSort, cellsAsTable, cellsHaveBorder, chainCommands, changeCase, changedProperties, changeIndent, changeList, changeName, changeOutlineLevel, changeStyle, characterStyleAt, chartData, chartDataProblem, checkAccessibility, clearFormatting, clearFormattingOf, closeHistory, collab, colorAt, columnAt, combineDocuments, combineDocumentsAsync, commentAnchors, commentAt, commentMentions, commentOnly, commentsPaneShown, compareDocuments, compareDocumentsAsync, continueNumbering, contrastRatio, controlAt, controlIsReadOnly, controlProperties, controlsIn, controlValues, convertNotes, copyFormat, countWords, coverPageId, createEditor, createStyle, croppingAt, crossReferenceTargets, DEFAULT_PEN, type DeleteUnit, type DialogName, DOCUMENT_SPACINGS, type DocumentLists, type DocumentLook, type DocumentProtection, type DocumentSpacing, type DocumentTarget, defaultTabStop, deleteAllComments, deleteBackward, deleteBookmark, deleteCells, deleteColumns, deleteComment, deleteForward, deleteRows, deleteSelection, deleteStyle, deleteTable, demoteToBodyText, dialogRequest, distributeColumns, distributeRows, documentLists, documentLook, documentOutline, documentProperties, documentProtection, documentSections, documentSpacingAt, documentStyles, documentTheme, drawTableLine, type Editor, type EditorDocument, type EditorListener, type EditorOptions, EditorState, type EditorStateConfig, type EntryToSettle, editComment, ensureStory, entryText, eraseTableLine, extendCellSelection, type Field, type FieldDisplay, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, type FindFormat, type FindMatch, type FindOptions, type FindPlace, type FindProblem, type FindRange, type FindResult, FORMULA_FUNCTIONS, type FoliCommands, type FormattingLevel, type FormulaProblem, type FoundMatches, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, findAll, findInComments, findInText, fixAccessibility, focusModeOn, fontFamilyAt, fontSizeAt, formatDatePicture, formatNumericPicture, formatPainterState, formattingAt, formattingMarksShown, formattingPaneShown, formulaAt, formulaResult, getVersion, goTo, goToCell, goToCellVertically, gradientVariation, gridlinesShown, HIGHLIGHT_HEX, type HistoryOptions, hint, history, type InsertFieldOptions, type InsertNoteOptions, type InsertShapeOptions, type InsertTextBoxOptions, insertBlankPage, insertBookmark, insertCaption, insertCells, insertColumn, insertColumnBreak, insertControl, insertControlText, insertCoverPage, insertCrossReference, insertDate, insertEquation, insertField, insertFormula, insertHardBreak, insertHorizontalRule, insertLink, insertNote, insertPageBreak, insertPageNumber, insertPicture, insertRow, insertSectionBreak, insertShape, insertSymbol, insertTab, insertTable, insertTableOfContents, insertTableOfFigures, insertText, insertTextBox, isBookmarkName, isDisplayEquation, isHeaderRow, isMarkActive, isRemote, isThemeChange, joinBackward, joinForward, joinHistory, LinearFormError, type LineRule, type ListAt, type ListKind, type ListLook, languageAt, languageScript, liftListItem, liftListItemAtStart, lineSpacingAt, linkAt, linkEditorRequest, listAt, listBookmarks, listKeymap, listKindAt, listValueAt, type MoveRefused, MULTILEVEL_LIBRARY, marksAt, mentionText, mergeCells, mirrorMargins, moveBlocks, moveBlocksPlan, moveInlineObject, moveObject, moveOutlineItem, moveTable, type NamedTheme, type NavigationRequest, type NewPicture, type NewStyle, NodeSelection, type NoteKind, type NoteNumber, type NoteNumberOptions, NUDGE, NUMBER_LIBRARY, named, nextChange, nextChangeWrapping, nextComment, nextFontSize, nextFormField, nextMatch, noProofAt, normalizeHref, noteAtSelection, noteNumbers, noteProperties, noteTexts, OBJECT_POSITIONS, OBJECT_WRAPS, type ObjectAlign, type ObjectAnchor, type ObjectAxis, type ObjectFloat, type ObjectLayout, type ObjectOrder, type ObjectPlacement, type ObjectPosition, type ObjectWrap, type OpenStory, type OutlineEntry, type OutlineItem, objectMovesWithText, objectPosition, objectWrap, onlyCommentSteps, onRefusedEdit, openDialog, openLinkEditor, openStyleDialog, outlineItems, outlineLevelAt, PASTE_MODES, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, type PasteMode, type PasteOffer, type PictureCrop, Plugin, PluginKey, type PluginSpec, PRESET_ADJUSTS, type Presence, type PresenceMessage, type ProtectionKind, pageColorOf, pagesSideBySide, pageVariant, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, parseFieldInstruction, pasteCells, pasteFormat, presence, presenceMessage, previousChange, previousChangeWrapping, previousComment, previousFormField, proposedFormula, protectDocument, protectionAllowsInput, protectionOf, type ReceivedBroadcast, type ReplaceOptions, type ReplaceRefusal, type ReplaceReport, type ReviewEntry, type ReviewEntryKind, type ReviewView, type RulerGeometry, type RunEffects, receiveBroadcast, receivePresence, receiveTransaction, redo, redoDepth, redoOrRepeat, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, rejectEntries, rejectShownChanges, remote, removeCoverPage, removeLink, removeList, removePresence, removeSectionBreak, renameBookmark, repeat, replace, replaceAll, replaceInComments, replyToComment, requestedDialog, requestedStyle, requestsLinkEditor, resizeObject, resizeTable, resolveComment, restartNumbering, restrictPaneShown, revealSelection, reviewingPaneShown, reviewList, rulerShown, runFormatAt, runPositionAt, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type SelectedNumbers, Selection, type SelectionJSON, type SendableSteps, type ShapeGradient, type ShapeLook, type ShapeShadow, type ShownMarkup, type SortKey, type SortOptions, type SortRefused, type SortTarget, type SortType, type SplitCellsOptions, STYLE_SETS, type StorySide, type StoryVariant, type StoryView, type StyleDefinition, type StyleInfo, type StyleProblem, type StyleSetId, search, sectionAt, sectionColumns, sectionSettings, selectAll, selectedEquation, selectedNumbers, selectedObject, selectedPicture, selectedTextBox, selectNumbers, selectTablePart, sendableSteps, sequenceName, setAlign, setAutoFormatRule, setAutoHyphenation, setBlockType, setCellBorder, setCellBorders, setCellShading, setCharacterSpacing, setCharacterStyle, setChartData, setChartTitle, setColumnWidth, setControlProperties, setControlValue, setDefaultTabStop, setDifferentEvenPages, setDifferentFirstPage, setDocumentProperties, setDocumentSpacing, setEquation, setFocusMode, setFontFamily, setFontSize, setHighlight, setIndent, setLanguage, setLineSpacing, setLink, setListLevel, setListLook, setMirrorMargins, setMultilevelList, setNoProof, setNoteProperties, setObjectFloat, setObjectLayout, setObjectMovesWithText, setObjectOrder, setObjectPosition, setObjectSize, setObjectWrap, setOutlineLevel, setPageBorders, setPageColor, setPagesSideBySide, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, setReviewView, setRowHeight, setRulerShown, setRunEffects, setRunPosition, setSectionSetup, setShapeAdjust, setShapeLook, setShownMarkup, setSpellingShown, setStoryLinked, setTableProperties, setTableStyle, setTableStyleOptions, setTabStops, setTextColor, setTextDirection, setTheme, setTrackChanges, setUnderline, setVerticalAlign, setViewLayout, setWatermark, shapeAdjustNames, similarFormat, sinkListItem, sort, sortTarget, spellingShown, splitBlock, splitCell, splitCells, splitCellsRefused, splitListItem, splitTable, stepFontSize, stopFormatPainter, storyOfSection, styleDefinition, styleFromSelection, styleProblem, styleSetAt, stylesPaneShown, type TableOfContentsOptions, type TableOfFiguresOptions, type TableProperties, type TablePropertiesChange, type TableStyleOptions, type TabStop, type TextCase, TextSelection, type TextToTableOptions, type TextToTablePlan, THEMES, type ThemeChange, type ThemeColors, type ThemeFont, type ThemeSlot, type TrackState, Transaction, tablePropertiesAt, tableStyleAt, tableStyleGallery, tableStyleOptions, tableStyles, tableToText, tableToTextRefused, textDirectionAt, textToTable, textToTablePlan, toggleAccessibilityPane, toggleAlignmentGuides, toggleCommentsPane, toggleCrop, toggleFieldCodes, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleHeaderRow, toggleList, toggleMark, toggleRestrictPane, toggleReviewingPane, toggleRuler, toggleStylesPane, toggleVerticalAlign, trackedChanges, trackState, trackTransaction, typedText, UNDERLINE_STYLES, type UndoStep, type UnprotectResult, type UpdateFieldsOptions, underlineAt, undo, undoAutoFormat, undoDepth, undoSteps, undoTo, unicodeMathToOmml, unprotectDocument, untracked, updateFields, updateStyleToSelection, usedStyles, type VerticalAlign, type ViewLayout, verticalAlignAt, viewLayout, type WordCount, watermarkOf, withDocumentLook, wordKeymap, wrapInList, } from "./state/index.js";
 export { AddMarkStep, canJoin, canSplit, findWrapping, liftTarget, type Mappable, Mapping, type MapResult, NodeMarkupBatchStep, NodeMarkupStep, type NodeTypeWithAttrs, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, Step, type StepJSON, StepMap, type StepParser, StepResult, type StoryMaps, Transform, TransformError, } from "./transform/index.js";
 export { type AbstractNumberingJSON, type BorderJSON, type CellPropertiesJSON, type CommentJSON, type ContentOptions, type ControlJSON, createDocument, type DocumentPropertiesJSON, type Extension, type ExtensionNodeSpec, type FoliDocument, type FoliDocumentV3, type FoliDocumentV4, HIGHLIGHT_COLORS, halfPointsToPt, JUSTIFICATIONS, type Justification, type LineNumbersJSON, type MeasureJSON, migrateToV3, migrateToV4, migrateToV5, mmToTwips, type NotePropertiesJSON, type NumberingInstanceJSON, type NumberingLevelJSON, type PageBackgroundJSON, type PageBordersJSON, type ParagraphPropertiesJSON, type ParseOptions, parseContent, parseDocument, ptToTwips, type ResourceJSON, type RowPropertiesJSON, SCHEMA_VERSION, type SectionJSON, type ShadingJSON, type StoryJSON, type StyleJSON, TABLE_CONDITIONS, type TableCondition, type TableConditionJSON, type TablePropertiesJSON, type ThemeJSON, TWIPS_PER_INCH, TWIPS_PER_POINT, twipsToMm, twipsToPt, twipsToPx, type WatermarkJSON, type WordSettingsJSON, } from "./v3/index.js";
 export type { ColorChangeJSON, ColorLinkJSON, ThemeColorJSON } from "./v3/themecolor.js";
@@ -173,9 +173,11 @@ export { equationText, searchInComments } from "./state/find.js";
 export { plainQuery, withCodes } from "./state/findcodes.js";
 export { type NumberStyle, numberStyle } from "./state/formula.js";
 export { ID_SPACE, idSlotPlugin } from "./state/ids.js";
-export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, dismissAutoFormat, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, keepTablesApart, making, noteKindOf, onBody, type PasteLook, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
+export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelectionKeepingTables, dismissAutoFormat, documentJSON, EnvelopeStep, editorCommand, editsStory, type FittedPaste, fitPaste, fitPastedV2, formStop, keepTablesApart, making, noteKindOf, onBody, type PasteLook, PROTECTION, protectionAttributes, protectionEntry, referencesIn, StoryEditStep, StoryStep, sameSpot, setComments, tabGoesToField, typedMarks, viewKeys, type WordContext, type WordDefinitions, type WordEnvelope, withEnvelope, wordContext, } from "./state/index.js";
 export { rangeSelection } from "./state/layout.js";
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
+export type { PasswordAlgorithm, PasswordHash } from "./state/passwordhash.js";
+export { balloonEntries, placeOfEntry } from "./state/reviewlist.js";
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 export { sortedCells } from "./state/sort.js";
 export { DRAFT_STYLE, draftFormat, draftLook, formatDraft, styleDraft, } from "./state/styledraft.js";
@@ -183,7 +185,7 @@ export { styleLook } from "./state/styles.js";
 export { cellDepth, type GridCell, gridOf } from "./state/tables.js";
 export { galleryStyle } from "./state/tablestyles.js";
 export { isTheme, namedTheme, ownTheme } from "./state/themes.js";
-export { untracked, withTrackState } from "./state/track.js";
+export { deletionHidden, inLine, type ReviewLook, reviewLook, shownAs, untracked, withTrackState, } from "./state/track.js";
 export { CLOSE, OPEN } from "./state/unicodemath.js";
 export { type EnvelopeKey, type Story, usedResources } from "./state/word.js";
 export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
@@ -854,6 +856,80 @@ export interface DocJSON {
     content: BlockJSON[];
 }
 
+// state/accessibility.d.ts
+import type { Editor } from "./editor.js";
+import type { EditorState } from "./state.js";
+import { type Story } from "./word.js";
+/** What is wrong: each is explained by the one who shows it. */
+export type AccessibilityIssueKind = 
+/** A picture, shape or chart without alt text, not marked decorative. */
+"altText"
+/** A table whose first row is not a header row (repeated on each page). */
+ | "tableHeader"
+/** A table with merged cells. */
+ | "mergedCells"
+/** A heading two levels or more below the one before it. */
+ | "skippedHeading"
+/** Text too close in color to what is behind it. */
+ | "contrast"
+/** A link whose text does not say where it goes ("click here"). */
+ | "linkText"
+/** The document has no title. */
+ | "title"
+/** Text in no language: a screen reader has to guess how to say it. */
+ | "language";
+/** Word's three: content some people cannot read, can hardly read, could read more easily. */
+export type AccessibilitySeverity = "error" | "warning" | "tip";
+export interface AccessibilityIssue {
+    readonly kind: AccessibilityIssueKind;
+    readonly severity: AccessibilitySeverity;
+    /** The story it is in; null: the body. */
+    readonly story: string | null;
+    readonly part: "body" | Story["kind"];
+    /** Where it is, in its part's own tree (`title`: 0, the whole document's). */
+    readonly from: number;
+    readonly to: number;
+    /** The text it is about, or that the table starts with; at most 80 characters. */
+    readonly text: string;
+    /** What lacks alt text. */
+    readonly object?: "picture" | "shape" | "chart" | "smartArt";
+    /** A skipped heading's level, and the one that would follow. */
+    readonly level?: number;
+    readonly expected?: number;
+    /** Weak contrast: the two colors (`RRGGBB`) and their ratio, 1 to 21. */
+    readonly color?: string;
+    readonly background?: string;
+    readonly ratio?: number;
+}
+/** The contrast of two colors (WCAG's), `RRGGBB`: 1 to 21. */
+export declare function contrastRatio(a: string, b: string): number;
+/**
+ * Everything of the document that Word's Check Accessibility would name, the body's first, each
+ * part's in reading order. Deleted text (tracked) and hidden text are left out. Works through the
+ * whole document: for when it is asked for, not for each key. From a story's editor too.
+ *
+ * Text in Automatic color is taken as readable (Word draws it black or white), and so is text over
+ * a picture or a gradient, whose color is not one.
+ */
+export declare function checkAccessibility(state: EditorState): AccessibilityIssue[];
+/** What the person gives for a fix that needs words. */
+export interface AccessibilityFix {
+    /** The alt text. */
+    alt?: string;
+    /** Nothing to say: a screen reader passes it by. */
+    decorative?: boolean;
+    /** The document's title. */
+    title?: string;
+}
+/**
+ * Fixes `issue` as `checkAccessibility` found it in `editor`'s document as it is now: alt text
+ * (`fix.alt`, or `fix.decorative`), the document's title (`fix.title`), a table's first row as its
+ * header row, a heading at the level that follows, text in black or white. One undo step, a
+ * tracked change where Word tracks it. False when it is not there any more, when the document's
+ * protection refuses it, and for what takes a person: merged cells, a link's text, a language.
+ */
+export declare function fixAccessibility(editor: Editor, issue: AccessibilityIssue, fix?: AccessibilityFix): boolean;
+
 // state/attempt.d.ts
 export {};
 
@@ -1138,6 +1214,25 @@ export declare const removePresence: (state: EditorState, clientID: string | num
 export declare function presence(state: EditorState): readonly Presence[];
 export {};
 
+// state/combine.d.ts
+import { type FoliDocument } from "../v3/document.js";
+import { type CompareOptions } from "./compare.js";
+import { type EditorDocument } from "./editor.js";
+export interface CombineOptions extends CompareOptions {
+    /** Whose formatting change stays where both have one: the first document's by default. */
+    formattingFrom?: "original" | "revised";
+}
+/**
+ * One document with the tracked changes of both, each under its author's name and date. `options`
+ * are Compare's: `author` is whose what differs untracked is shown as, a setting that is false
+ * leaves that part as the original has it.
+ */
+export declare function combineDocuments(original: EditorDocument, revised: EditorDocument, options: CombineOptions): FoliDocument;
+/** `combineDocuments` a little at a time, as `compareDocumentsAsync` is to `compareDocuments`. */
+export declare function combineDocumentsAsync(original: EditorDocument, revised: EditorDocument, options: CombineOptions & {
+    signal?: AbortSignal;
+}): Promise<FoliDocument>;
+
 // state/commands.d.ts
 import { type Attrs, type MarkType, type NodeType } from "../model/index.js";
 import { type Command, type EditorState, Plugin, type Transaction } from "./state.js";
@@ -1304,7 +1399,7 @@ export interface CommentStepsOptions {
  * step that does not apply to `doc`.
  */
 export declare function onlyCommentSteps(doc: Node, steps: readonly Step[], options?: CommentStepsOptions): boolean;
-/** Whether `state` is in comment-only mode (`commentOnly()` among its plugins). */
+/** Whether `state` lets only comments change: `commentOnly()` among its plugins, or its document's protection. */
 export declare const isCommentOnly: (state: EditorState) => boolean;
 /**
  * Comment-only mode: refuses every local transaction that changes more than comments
@@ -1320,19 +1415,51 @@ export declare function commentOnly(options?: CommentStepsOptions): Plugin;
 // state/compare.d.ts
 import { type FoliDocument } from "../v3/document.js";
 import { type EditorDocument } from "./editor.js";
+/**
+ * What Word's Compare dialog asks to compare: each unless it is false. What is not compared is as
+ * the revised document has it, its difference unsaid.
+ */
+export interface CompareSettings {
+    /** "Cat" and "cat" are two words. */
+    case?: boolean;
+    /** Spaces and tabs. */
+    whiteSpace?: boolean;
+    /** Characters' and paragraphs' formatting. */
+    formatting?: boolean;
+    tables?: boolean;
+    /** Headers and footers. */
+    headers?: boolean;
+    /** Footnotes and endnotes. */
+    notes?: boolean;
+    textBoxes?: boolean;
+    fields?: boolean;
+    /** The comments only the original has are kept beside the revised document's. */
+    comments?: boolean;
+}
 export interface CompareOptions {
     /** Whose changes they are shown as (Word asks: "Label changes with"). */
     author: string;
     /** Their date, as Word writes it (UTC, to the second). Default: now. */
     date?: string;
+    settings?: CompareSettings;
+    /** What is shown changed in a word that differs: all of it (the default), or its characters. */
+    level?: "word" | "character";
 }
 /**
  * The revised document showing, as tracked changes in `author`'s name, how it differs from the
- * original: what to accept to get the revised one, to reject to get the original's body back.
+ * original: what to accept to get the revised one, to reject to get the original's text back.
  * Either may hold tracked changes: they are compared as if accepted. The result has the revised
- * document's envelope (styles, settings, sections, headers, footers, notes and comments).
+ * document's envelope (styles, settings, sections), without its protection, which would keep the
+ * changes from being accepted.
  */
 export declare function compareDocuments(original: EditorDocument, revised: EditorDocument, options: CompareOptions): FoliDocument;
+/**
+ * `compareDocuments` a little at a time, for a page that stays usable meanwhile; `signal` stops it
+ * (the promise rejects with its reason).
+ */
+export declare function compareDocumentsAsync(original: EditorDocument, revised: EditorDocument, options: CompareOptions & {
+    signal?: AbortSignal;
+}): Promise<FoliDocument>;
 
 // state/controls.d.ts
 /**
@@ -1553,9 +1680,10 @@ import type { FieldLayout, FieldsReport, UpdateFieldsOptions } from "./fieldupda
 import type { FindMatch, FindOptions } from "./find.js";
 import type { ObjectPlacement } from "./layout.js";
 import type { PasteMode } from "./pastelook.js";
+import { type DocumentProtection } from "./protecteddoc.js";
 import type { StorySide, StoryVariant } from "./sections.js";
 import { type Command, EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
-import { type ReviewView } from "./track.js";
+import { type ReviewView, type ShownMarkup } from "./track.js";
 import type { TabStop } from "./wordformat.js";
 import { type ListKind } from "./wordformat.js";
 /**
@@ -1584,6 +1712,14 @@ export interface EditorOptions {
     trackChanges?: boolean;
     /** How the editor's views show tracked changes at first (default `markup`). */
     reviewView?: ReviewView;
+    /**
+     * What to do with a protected document (Word's Restrict Editing: read only, comments, tracked
+     * changes or forms, `documentProtection`). `follow` (default): an edit it does not allow is not
+     * made, `run` and `commands` answer false for it and `onRefusedEdit` tells. `ignore`: every edit
+     * is made, for an app that fills or rewrites protected documents itself; the protection stays
+     * in the document.
+     */
+    protection?: "follow" | "ignore";
 }
 export type EditorListener = (state: EditorState, transactions: readonly Transaction[]) => void;
 /** A header, footer or note open for editing on its page. */
@@ -1863,6 +1999,8 @@ export interface BuiltInCommands {
     setTrackChanges(on: boolean, author?: string): boolean;
     /** How the editor's views show tracked changes. */
     setReviewView(view: ReviewView): boolean;
+    /** What those views show of the changes and comments (Word's Show Markup). */
+    setShownMarkup(markup: ShownMarkup): boolean;
     /** Accepts the change at the caret, or the changes in the selection. */
     acceptChange(): boolean;
     /** Rejects the change at the caret, or the changes in the selection. */
@@ -1911,9 +2049,12 @@ export interface Editor {
      */
     readonly settings: DocumentSettings;
     dispatch(tr: Transaction): void;
-    /** Runs a command; returns whether it applied. */
+    /** Runs a command; returns whether it applied (not when the document's protection refused it). */
     run(command: Command): boolean;
-    /** Dry run: whether a command would apply now. */
+    /**
+     * Dry run: whether a command would apply now. A document's protection is only asked when the
+     * command runs: `protectionAllowsInput` says whether the selection takes input.
+     */
     can(command: Command): boolean;
     /** Runs the first keymap command bound to `key` that applies, e.g. "Mod-b". */
     handleKey(key: string): boolean;
@@ -1987,6 +2128,11 @@ export interface Editor {
 /** A section's page setup as page settings (mm; the gutter added to the left margin, as Word does). */
 export declare function sectionSettings(section: SectionJSON): DocumentSettings;
 /**
+ * Calls `listener` each time the document's protection refuses an edit made in `editor`, its
+ * headers, footers, notes or text boxes: what Word says in its status bar. Returns what stops it.
+ */
+export declare function onRefusedEdit(editor: Editor, listener: (protection: DocumentProtection) => void): () => void;
+/**
  * The command `editor.commands[name](...args)` would run, for a dry run (`editor.can`): built-in
  * or a plugin's; undefined when the editor has no command of that name.
  */
@@ -1996,7 +2142,7 @@ export declare function editorCommand(editor: Editor, name: string, args: readon
  * with no keymap placed after the user's plugins and before the built-in ones.
  */
 export declare const viewKeys: PluginKey<never>;
-export declare function createEditor({ document, plugins, extensions, author, trackChanges, reviewView, }?: EditorOptions): Editor;
+export declare function createEditor({ document, plugins, extensions, author, trackChanges, reviewView, protection, }?: EditorOptions): Editor;
 
 // state/equations.d.ts
 /**
@@ -2628,18 +2774,20 @@ export declare const idSlotPlugin: (clientID: string | number) => Plugin<{
 }>;
 
 // state/index.d.ts
+export { type AccessibilityFix, type AccessibilityIssue, type AccessibilityIssueKind, type AccessibilitySeverity, checkAccessibility, contrastRatio, fixAccessibility, } from "./accessibility.js";
 export { type AutoFormatOptions, type AutoFormatRule, autoFormat, autoFormatRules, autoFormatted, dismissAutoFormat, setAutoFormatRule, typedText, undoAutoFormat, } from "./autoformat.js";
 export { changeName, making, named } from "./change.js";
 export { type ChartData, type ChartDataEdit, type ChartLock, type ChartSeriesData, chartData, chartDataProblem, setChartData, setChartTitle, } from "./charts.js";
 export { type BroadcastJSON, type CollabOptions, collab, getVersion, type Presence, type PresenceMessage, presence, presenceMessage, type ReceivedBroadcast, receiveBroadcast, receivePresence, receiveTransaction, removePresence, type SendableSteps, sendableSteps, } from "./collab.js";
+export { type CombineOptions, combineDocuments, combineDocumentsAsync } from "./combine.js";
 export { arrowAcrossLeaf, baseKeymap, type DeleteUnit, deleteBackward, deleteForward, deleteSelection, deleteSelectionKeepingTables, insertColumnBreak, insertHardBreak, insertPageBreak, insertSymbol, insertTab, insertText, isMarkActive, joinBackward, joinForward, selectAll, setBlockType, splitBlock, toggleMark, } from "./commands.js";
 export { addComment, type CommentContent, type CommentMention, type CommentOptions, type CommentStepsOptions, commentAnchors, commentAt, commentMentions, commentOnly, deleteAllComments, deleteComment, editComment, mentionText, nextComment, onlyCommentSteps, previousComment, replyToComment, resolveComment, } from "./comments.js";
-export { type CompareOptions, compareDocuments } from "./compare.js";
+export { type CompareOptions, type CompareSettings, compareDocuments, compareDocumentsAsync, } from "./compare.js";
 export { addRepeatingItem, type ControlInsertOptions, type ControlPropertiesPatch, type ControlRange, type ControlValue, type ControlValueInput, controlAt, controlIsReadOnly, controlProperties, controlSpot, controlsIn, controlValues, insertControl, insertControlText, setControlProperties, setControlValue, } from "./controls.js";
 export { type CountOptions, countWords, type WordCount } from "./count.js";
 export { COVER_PAGES, type CoverPageDesign, coverPageId, insertBlankPage, insertCoverPage, removeCoverPage, } from "./cover.js";
 export { chainCommands, type DialogName, dialogRequest, openDialog, openStyleDialog, requestedDialog, requestedStyle, } from "./dialogs.js";
-export { type BuiltInCommands, createEditor, type DocumentTarget, type Editor, type EditorDocument, type EditorListener, type EditorOptions, editorCommand, type FoliCommands, type FoundMatches, type NavigationRequest, type OpenStory, type PasteOffer, type RulerGeometry, type StoryView, sectionSettings, viewKeys, } from "./editor.js";
+export { type BuiltInCommands, createEditor, type DocumentTarget, type Editor, type EditorDocument, type EditorListener, type EditorOptions, editorCommand, type FoliCommands, type FoundMatches, type NavigationRequest, type OpenStory, onRefusedEdit, type PasteOffer, type RulerGeometry, type StoryView, sectionSettings, viewKeys, } from "./editor.js";
 export { insertEquation, isDisplayEquation, selectedEquation, setEquation, } from "./equations.js";
 export { caretStop, type Field, type FieldDisplay, fieldAround, fieldCodesShown, fieldDisplay, fieldsIn, sameSpot, toggleFieldCodes, } from "./fields.js";
 export { type CaptionNumbering, type CaptionOptions, type CrossReference, type CrossReferenceTargets, crossReferenceTargets, type FieldInstruction, type FieldLayout, type FieldPage, type FieldSkip, type FieldSkipReason, type FieldsReport, formatDatePicture, formatNumericPicture, formulaAt, formulaResult, type InsertFieldOptions, insertCaption, insertCrossReference, insertDate, insertField, insertFormula, insertPageNumber, insertTableOfContents, insertTableOfFigures, parseFieldInstruction, proposedFormula, sequenceName, type TableOfContentsOptions, type TableOfFiguresOptions, type UpdateFieldsOptions, updateFields, } from "./fieldupdate.js";
@@ -2660,7 +2808,10 @@ export { changeOutlineLevel, demoteToBodyText, type MoveRefused, moveBlocks, mov
 export { PASTE_MODES, type PasteMode } from "./pastelook.js";
 export { insertPicture, type NewPicture, type PictureCrop, selectedPicture, setPictureAlt, setPictureCrop, setPictureRotation, setPictureSize, } from "./pictures.js";
 export { documentProperties, setDocumentProperties } from "./properties.js";
-export { acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, type Change, type ChangeFilter, type ChangeKind, nextChange, nextChangeWrapping, previousChange, previousChangeWrapping, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, revealSelection, trackedChanges, } from "./review.js";
+export { type DocumentProtection, documentProtection, PROTECTION, type ProtectionKind, protectionAttributes, protectionEntry, protectionOf, } from "./protecteddoc.js";
+export { formStop, nextFormField, previousFormField, protectDocument, protectionAllowsInput, tabGoesToField, type UnprotectResult, unprotectDocument, } from "./protection.js";
+export { acceptAllChanges, acceptChange, acceptChangeAndNext, acceptChangesById, acceptEntries, acceptShownChanges, type Change, type ChangeFilter, type ChangeKind, nextChange, nextChangeWrapping, previousChange, previousChangeWrapping, rejectAllChanges, rejectChange, rejectChangeAndNext, rejectChangesById, rejectEntries, rejectShownChanges, revealSelection, trackedChanges, } from "./review.js";
+export { type ChangedProperty, changedProperties, type EntryToSettle, entryText, type ReviewEntry, type ReviewEntryKind, reviewList, } from "./reviewlist.js";
 export { documentSections, ensureStory, insertSectionBreak, pageColorOf, pageVariant, removeSectionBreak, type SectionAt, type SectionBreakKind, type SectionColumns, type SectionSetup, type StorySide, type StoryVariant, sectionAt, sectionColumns, setDifferentEvenPages, setDifferentFirstPage, setPageBorders, setPageColor, setSectionSetup, setStoryLinked, setWatermark, storyOfSection, watermarkOf, } from "./sections.js";
 export { AllSelection, marksAt, NodeSelection, Selection, type SelectionJSON, TextSelection, } from "./selection.js";
 export { addShapeText, gradientVariation, type InsertShapeOptions, insertShape, PRESET_ADJUSTS, type ShapeGradient, type ShapeLook, type ShapeShadow, setShapeAdjust, setShapeLook, shapeAdjustNames, } from "./shapes.js";
@@ -2674,13 +2825,13 @@ export { CellSelection, cellsAsTable, extendCellSelection, goToCell, goToCellVer
 export { tableStyleGallery } from "./tablestyles.js";
 export { type InsertTextBoxOptions, insertTextBox, selectedTextBox, } from "./textboxes.js";
 export { documentTheme, isThemeChange, type NamedTheme, setTheme, THEMES, type ThemeChange, type ThemeColors, type ThemeFont, type ThemeSlot, } from "./themes.js";
-export { type ReviewView, setReviewView, setTrackChanges, type TrackState, trackState, trackTransaction, untracked, } from "./track.js";
+export { type ReviewView, type ShownMarkup, setReviewView, setShownMarkup, setTrackChanges, type TrackState, trackState, trackTransaction, untracked, } from "./track.js";
 export { redoOrRepeat, repeat, type UndoStep, undoSteps, undoTo } from "./undolist.js";
 export { LinearFormError, unicodeMathToOmml } from "./unicodemath.js";
 export { focusModeOn, pagesSideBySide, setFocusMode, setPagesSideBySide, setViewLayout, type ViewLayout, viewLayout, } from "./views.js";
 export { CommentStep, documentJSON, EnvelopeStep, StoryEditStep, StoryStep, setComments, type WordContext, type WordEnvelope, withEnvelope, wordContext, } from "./word.js";
 export { copiedDefinitions, editsStory, type FittedPaste, fitPaste, fitPastedV2, onBody, type PasteLook, type WordDefinitions, } from "./wordclip.js";
-export { alignmentGuidesShown, autoHyphenation, type BorderPreset, canOutdent, changeCase, changeIndent, clearFormatting, commentsPaneShown, copyFormat, defaultTabStop, fontFamilyAt, fontSizeAt, formatPainterState, formattingMarksShown, formattingPaneShown, gridlinesShown, HIGHLIGHT_HEX, type LineRule, type ListKind, languageAt, languageScript, lineSpacingAt, mirrorMargins, nextFontSize, noProofAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, pasteFormat, type RunEffects, rulerShown, runFormatAt, runPositionAt, setAutoHyphenation, setCharacterSpacing, setDefaultTabStop, setFontFamily, setFontSize, setIndent, setLanguage, setLineSpacing, setListLevel, setMirrorMargins, setNoProof, setOutlineLevel, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setRulerShown, setRunEffects, setRunPosition, setSpellingShown, setTabStops, setUnderline, setVerticalAlign, spellingShown, stepFontSize, stopFormatPainter, stylesPaneShown, type TabStop, type TextCase, toggleAlignmentGuides, toggleCommentsPane, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleRuler, toggleStylesPane, toggleVerticalAlign, UNDERLINE_STYLES, underlineAt, type VerticalAlign, verticalAlignAt, } from "./wordformat.js";
+export { accessibilityPaneShown, alignmentGuidesShown, autoHyphenation, type BorderPreset, canOutdent, changeCase, changeIndent, clearFormatting, commentsPaneShown, copyFormat, defaultTabStop, fontFamilyAt, fontSizeAt, formatPainterState, formattingMarksShown, formattingPaneShown, gridlinesShown, HIGHLIGHT_HEX, type LineRule, type ListKind, languageAt, languageScript, lineSpacingAt, mirrorMargins, nextFontSize, noProofAt, type ParagraphBorders, type ParagraphFlags, type ParagraphFormatAt, type ParagraphShading, paragraphBordersAt, paragraphFormatAt, paragraphStyleAt, paragraphStyles, paragraphsHaveBorder, pasteFormat, type RunEffects, restrictPaneShown, reviewingPaneShown, rulerShown, runFormatAt, runPositionAt, setAutoHyphenation, setCharacterSpacing, setDefaultTabStop, setFontFamily, setFontSize, setIndent, setLanguage, setLineSpacing, setListLevel, setMirrorMargins, setNoProof, setOutlineLevel, setParagraphBorder, setParagraphBorders, setParagraphFlags, setParagraphShading, setParagraphSpacing, setParagraphStyle, setRulerShown, setRunEffects, setRunPosition, setSpellingShown, setTabStops, setUnderline, setVerticalAlign, spellingShown, stepFontSize, stopFormatPainter, stylesPaneShown, type TabStop, type TextCase, toggleAccessibilityPane, toggleAlignmentGuides, toggleCommentsPane, toggleFormattingMarks, toggleFormattingPane, toggleGridlines, toggleRestrictPane, toggleReviewingPane, toggleRuler, toggleStylesPane, toggleVerticalAlign, UNDERLINE_STYLES, underlineAt, type VerticalAlign, verticalAlignAt, } from "./wordformat.js";
 export { wordKeymap } from "./wordkeys.js";
 
 // state/layout.d.ts
@@ -3088,13 +3239,18 @@ export interface NoteNumber {
     text: string;
     /** Deleted as a tracked change. */
     deleted: boolean;
+    /** Deleted, and not shown (`hideDeleted`): it has no number. */
+    hidden?: boolean;
     customMark: boolean;
 }
 export interface NoteNumberOptions {
     /** The page a position is on: numbers restarting on each page need it. */
     pageOf?: (pos: number, story: string) => number | undefined;
-    /** Deleted references count for nothing (the views that show the changes as accepted). */
-    hideDeleted?: boolean;
+    /**
+     * Deleted references count for nothing (the views that show the changes as accepted); a
+     * function: those of the authors it is true for.
+     */
+    hideDeleted?: boolean | ((author: string) => boolean);
 }
 /**
  * Every note reference of `doc` in document order with its number: a counter per kind, from each
@@ -3318,6 +3474,29 @@ export declare function moveBlocksPlan(state: EditorState, from: number, to: num
     recorded: "move" | "deletion" | "none";
 };
 
+// state/passwordhash.d.ts
+/**
+ * The hash Word keeps of a protection's password (`w:documentProtection`; ECMA-376 part 1,
+ * 17.15.1.29, and part 4, 14.7.1): the password made a 32-bit key as Word has done since 1997, the
+ * key's hexadecimal text hashed with a salt, and the result hashed again with a counter as many
+ * times as the file says. It is not encryption: the document is readable without the password, and
+ * a 32-bit key hides little.
+ *
+ * Done here and not with the browser's `crypto.subtle`: a hundred thousand calls of it take seconds,
+ * and it has no MD5, nor is there one on a page without https.
+ */
+/** The algorithms Foli checks, as `w:algorithmName` writes them. */
+export type PasswordAlgorithm = "MD5" | "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
+/** What a file keeps of a password: never the password. */
+export interface PasswordHash {
+    readonly algorithm: PasswordAlgorithm;
+    /** Base64. */
+    readonly hash: string;
+    /** Base64; "" for none. */
+    readonly salt: string;
+    readonly spinCount: number;
+}
+
 // state/pastelook.d.ts
 /**
  * How pasted content looks (52.4, ADR-0028): Word's Keep Source Formatting and Merge Formatting,
@@ -3397,8 +3576,8 @@ export declare function setPictureRotation(pos: number, rotation: number): Comma
  */
 export declare function setPictureCrop(pos: number, crop: PictureCrop): Command;
 /**
- * Sets the alt text of the picture at `pos`, or marks it decorative (no alt text). Does not
- * apply with empty alt text unless decorative.
+ * Sets the alt text of the picture (shape, text box, chart) at `pos`, or marks it decorative (no
+ * alt text; a text box cannot be). Does not apply with empty alt text unless decorative.
  */
 export declare function setPictureAlt(pos: number, alt: string, decorative?: boolean): Command;
 
@@ -3423,6 +3602,112 @@ export declare function setDocumentProperties(changes: {
     [K in keyof DocumentPropertiesJSON]?: string | null;
 }): Command;
 
+// state/protecteddoc.d.ts
+/**
+ * A document's protection as it is kept (ADR-0032): Word's `w:documentProtection`, in the entry
+ * `PROTECTION` of the envelope's `controls`, a control no text names. There, and not among the
+ * settings, because the releases before this one stop a shared session at a setting they do not
+ * know, and take, keep and ignore such an entry.
+ */
+import type { ControlJSON, FoliDocument } from "../v3/document.js";
+import { type PasswordHash } from "./passwordhash.js";
+import { type EditorState } from "./state.js";
+/** What a protected document still lets its readers do, as `w:edit` says it. */
+export type ProtectionKind = "readOnly" | "comments" | "trackedChanges" | "forms";
+/** A document's protection, as Word's Restrict Editing starts it. A guard against slips, not security. */
+export interface DocumentProtection {
+    /**
+     * `readOnly`: nothing changes. `comments`: only comments do. `trackedChanges`: every change is
+     * tracked, none accepted or rejected. `forms`: only content controls are filled in.
+     */
+    readonly kind: ProtectionKind;
+    /**
+     * Whether stopping it takes a password. `unknown`: one hashed in a way Foli does not check, kept
+     * as it is, so only Word stops it.
+     */
+    readonly password: "none" | "set" | "unknown";
+    /** It also limits formatting to some styles (`w:formatting`), which Foli keeps and does not follow. */
+    readonly formatting: boolean;
+}
+/** The entry of the envelope's `controls` that says it. */
+export declare const PROTECTION = "foli:protection";
+/** The attributes of the one element of `xml`, by local name. */
+export declare function protectionAttributes(xml: string): Record<string, string>;
+/**
+ * The protection `state`'s document has and this editor follows, null for none (and with
+ * `createEditor({ protection: "ignore" })`). The same in the body's editor and its stories'.
+ */
+export declare const documentProtection: (state: EditorState) => DocumentProtection | null;
+/** The protection `document` opens with, null for none (also one that is set but not enforced). */
+export declare const protectionOf: (document: FoliDocument) => DocumentProtection | null;
+/**
+ * The entry for protection of `kind` (null: none, said so, since the file it came from
+ * may say another), its password's hash written as Word writes it.
+ */
+export declare function protectionEntry(kind: ProtectionKind | null, hash: PasswordHash | null, formatting: boolean): ControlJSON;
+
+// state/protection.d.ts
+/**
+ * A document's protection followed and set (Phase 56, ADR-0032): Word's Restrict Editing. A guard
+ * against slips, not security: the file is readable and changeable by anything that does not follow
+ * it.
+ *
+ * It holds in one place, a filter every transaction of the body's editor and of its stories' goes
+ * through, so typing, paste, a dialog, a command, an agent and code are refused alike. Steps
+ * received from others pass: an edit made before its author knew of the protection is kept whole,
+ * by everyone.
+ */
+import type { Editor } from "./editor.js";
+import { type ProtectionKind } from "./protecteddoc.js";
+import { type Command, type EditorState, type Transaction } from "./state.js";
+/**
+ * Whether the protection of `state`'s document takes input where the selection is (or at
+ * `from..to`): false where typing would change nothing. True without protection.
+ */
+export declare function protectionAllowsInput(state: EditorState, from?: number, to?: number): boolean;
+/**
+ * Protects `editor`'s document as Word's Yes, Start Enforcing Protection: `kind` is all it lets its
+ * readers do from now on, `password` what stopping it takes (none: anyone stops it). False when it
+ * is protected already, when another document was opened while the password was hashed, and in an
+ * editor that takes no such change (`commentOnly`). Undo does not take it back, and starts anew.
+ * The password is hashed as Word hashes it, in a second or less, and not kept.
+ */
+export declare function protectDocument(editor: Editor, kind: ProtectionKind, password?: string): Promise<boolean>;
+/**
+ * What came of stopping protection. `unknownPassword`: the password is hashed in a way Foli does
+ * not check: only Word stops it. `refused`: another document was opened while the password was
+ * checked, or the editor takes no such change (`commentOnly`).
+ */
+export type UnprotectResult = "stopped" | "notProtected" | "wrongPassword" | "unknownPassword" | "refused";
+/** Stops the protection of `editor`'s document, with its password when it has one. */
+export declare function unprotectDocument(editor: Editor, password?: string): Promise<UnprotectResult>;
+/** A place Tab stops at: a field of this tree, or a text box with fields, by its story. */
+type FormStop = {
+    readonly story: string;
+} | {
+    readonly go: Transaction;
+};
+/**
+ * Where Tab (`forward` false: Shift+Tab) goes from `state`'s selection, or from `pos`, in a
+ * protected form: a field of this tree, all it holds selected as Word does, or with `boxes` a text
+ * box that has fields, by its place in the text. Past the last one the first again with `wrap`,
+ * else undefined.
+ */
+export declare function formStop(state: EditorState, forward: boolean, { wrap, boxes, pos }?: {
+    wrap?: boolean;
+    boxes?: boolean;
+    pos?: number;
+}): FormStop | undefined;
+/**
+ * Whether Tab is a form's here: not in the text of a section the form leaves open, where it is Tab.
+ */
+export declare function tabGoesToField(state: EditorState): boolean;
+/** Tab in a protected form: the next field. */
+export declare const nextFormField: Command;
+/** Shift+Tab in a protected form: the field before. */
+export declare const previousFormField: Command;
+export {};
+
 // state/review.d.ts
 /**
  * Accepting and rejecting tracked changes (9.4), as Word does. A change is a run of content with
@@ -3438,6 +3723,7 @@ export declare function setDocumentProperties(changes: {
  */
 import type { Node } from "../model/index.js";
 import type { SectionJSON } from "../v3/document.js";
+import { type EntryToSettle } from "./reviewlist.js";
 import { type Command } from "./state.js";
 export type ChangeKind = "insertion" | "deletion" | "formatting" | "paragraphInsertion" | "paragraphDeletion" | "paragraphFormatting" | "sectionFormatting" | "rowInsertion" | "rowDeletion" | "tableFormatting";
 /** One tracked change of the document, where it is. */
@@ -3466,6 +3752,13 @@ export declare const acceptChange: Command;
 /** Rejects the change at the caret, or the changes in the selection. */
 export declare const rejectChange: Command;
 /**
+ * Accepts entries of `reviewList` (Word's Reviewing Pane), in any part of the document: an entry
+ * with its place (`from`) only there, one without wherever its ids are.
+ */
+export declare const acceptEntries: (entries: readonly EntryToSettle[]) => Command;
+/** Rejects them, as `acceptEntries` accepts them. */
+export declare const rejectEntries: (entries: readonly EntryToSettle[]) => Command;
+/**
  * Accepts the changes with these ids (`Change.id`, from `trackedChanges`), and only those (with a
  * tracked move's other end), in the editor's own tree. False when there is none of them.
  */
@@ -3476,6 +3769,13 @@ export declare const rejectChangesById: (ids: readonly number[]) => Command;
 export declare const acceptAllChanges: (author?: string) => Command;
 /** Rejects every change (of `author`, if given). */
 export declare const rejectAllChanges: (author?: string) => Command;
+/**
+ * Word's Accept All Changes Shown: every change but those Show Markup leaves out
+ * (`setShownMarkup`); false where it leaves none out (`acceptAllChanges` is for all).
+ */
+export declare const acceptShownChanges: Command;
+/** Word's Reject All Changes Shown, as `acceptShownChanges`. */
+export declare const rejectShownChanges: Command;
 /**
  * Meta of a transaction that went to a change: the view scrolls to the selection with room
  * around it, as find does, not just into the window's edge.
@@ -3493,6 +3793,57 @@ export declare const previousChangeWrapping: Command;
 export declare const acceptChangeAndNext: Command;
 /** Rejects the change at the caret, or the changes selected, and selects the next change. */
 export declare const rejectChangeAndNext: Command;
+
+// state/reviewlist.d.ts
+/**
+ * Word's Reviewing Pane (56.2): every tracked change of a document, in the body and in each
+ * header, footer, note and text box, as the lines a pane lists. What one person did in one go is
+ * one line (several paragraphs typed or deleted together, a move's two ends).
+ */
+import type { Node } from "../model/index.js";
+import { type ChangeKind } from "./review.js";
+import type { EditorState } from "./state.js";
+import { type Story } from "./word.js";
+/** What a line of the Reviewing Pane is about. */
+export type ReviewEntryKind = ChangeKind | "move";
+/** A line of the Reviewing Pane. */
+export interface ReviewEntry {
+    readonly kind: ReviewEntryKind;
+    /** The story it is in; null: the body. */
+    readonly story: string | null;
+    readonly part: "body" | Story["kind"];
+    /** The ids of its changes (`Change.id`). */
+    readonly ids: readonly number[];
+    readonly author: string;
+    readonly date: string | null;
+    /** Where it is, in its part's own tree; of a move, where it was moved to. */
+    readonly from: number;
+    readonly to: number;
+}
+/** A property a formatting change changed: `value` now (null: taken off). */
+export interface ChangedProperty {
+    /** The run mark's or attribute's name in the document (`bold`, `fontSize`, `indent`). */
+    readonly name: string;
+    readonly value: unknown;
+}
+/**
+ * What balloons can show of a top-level block, from the block's start: text moved away
+ * as a `move`, where it was.
+ */
+export declare function balloonEntries(block: Node): readonly ReviewEntry[];
+/** An entry to settle: with its place, only what is there. */
+export type EntryToSettle = Pick<ReviewEntry, "story" | "ids"> & Partial<Pick<ReviewEntry, "kind" | "from" | "to">>;
+/** Where a line read before is in `entries` (`reviewList`) read again; -1: gone. */
+export declare function placeOfEntry(entry: ReviewEntry, entries: readonly ReviewEntry[]): number;
+/**
+ * Every tracked change of the document, the headers', footers', notes' and text boxes' after the
+ * body's, as the lines of Word's Reviewing Pane. From a story's editor too: the whole document's.
+ */
+export declare function reviewList(state: EditorState): readonly ReviewEntry[];
+/** The text an entry of `reviewList` covers, at most `limit` characters (paragraphs as spaces). */
+export declare function entryText(state: EditorState, { story, from, to }: Pick<ReviewEntry, "story" | "from" | "to">, limit?: number): string;
+/** What a formatting entry of `reviewList` changed, as its first text or node has it now. */
+export declare function changedProperties(state: EditorState, { story, from, to, kind }: Pick<ReviewEntry, "story" | "from" | "to" | "kind">): ChangedProperty[];
 
 // state/sections.d.ts
 import type { Node } from "../model/index.js";
@@ -4911,6 +5262,23 @@ import { type Command, type EditorState, type Transaction } from "./state.js";
  * the bar), `final` (as if accepted).
  */
 export type ReviewView = "markup" | "simple" | "final";
+/** What Word's Show Markup shows of the changes and comments a view draws (56.1). */
+export interface ShownMarkup {
+    /** Insertions and deletions (default true); off, they show as accepted. */
+    readonly changes?: boolean | undefined;
+    /** Formatting changes (default true). */
+    readonly formatting?: boolean | undefined;
+    /** Comments: their text's shading (default true). */
+    readonly comments?: boolean | undefined;
+    /** People whose changes and comments do not show. */
+    readonly hiddenAuthors?: readonly string[] | undefined;
+    /**
+     * What stands in balloons beside the page: nothing (`inline`, the default), formatting changes,
+     * or deletions too (`all`), which then leave the line. Headers, notes, text boxes and what is
+     * printed show their changes in the line.
+     */
+    readonly balloons?: "inline" | "formatting" | "all" | undefined;
+}
 export interface TrackState {
     /** Whether edits are recorded as tracked changes. */
     readonly on: boolean;
@@ -4918,6 +5286,8 @@ export interface TrackState {
     readonly author: string;
     /** How changes show in a view of the editor (default `markup`). */
     readonly view?: ReviewView;
+    /** What the view shows of them (`setShownMarkup`). */
+    readonly markup?: ShownMarkup;
 }
 /** Set this meta (true) on a transaction to keep it out of tracking. */
 export declare const untracked = "untracked";
@@ -4933,6 +5303,28 @@ export declare const withTrackState: (tr: Transaction, state: TrackState) => Tra
 export declare function setTrackChanges(on: boolean, author?: string): Command;
 /** Shows tracked changes as `view` in the editor's views. Applies only to a schema v3 editor. */
 export declare function setReviewView(view: ReviewView): Command;
+/**
+ * Word's Show Markup: what the editor's views show of the changes and comments; what `markup`
+ * leaves out stays as it is. A way of looking, as `setReviewView`: no part of the document, its
+ * undo list or what other editors get. Applies only to a schema v3 editor.
+ */
+export declare function setShownMarkup(markup: ShownMarkup): Command;
+/** How changes are drawn: the review view, and what Show Markup leaves out of it. */
+export interface ReviewLook {
+    readonly view?: ReviewView | undefined;
+    readonly markup?: ShownMarkup | undefined;
+}
+/** How a change of `author` is drawn: one Show Markup leaves out, as accepted. */
+export declare function shownAs({ view, markup }: ReviewLook, author: unknown, kind?: "changes" | "formatting"): ReviewView;
+/** `look` with no balloons: where there are none, deletions stay in the line. */
+export declare const inLine: (look: ReviewLook) => ReviewLook;
+/** How the views of `state` draw changes: balloons beside the body's pages only. */
+export declare function reviewLook(state: EditorState): ReviewLook;
+/**
+ * Whether a deletion of `author` is out of the line: in every view but the markup, where
+ * Show Markup leaves it out, and in a balloon.
+ */
+export declare const deletionHidden: (look: ReviewLook, author: unknown) => boolean;
 /**
  * `tr` rebuilt as tracked changes when `state` tracks them (`tr` itself otherwise), or null when
  * it cannot be recorded (the edit is then not made: nothing is changed untracked).
@@ -5649,6 +6041,18 @@ export declare const setRulerShown: (on: boolean) => Command;
 export declare const commentsPaneShown: (state: EditorState) => boolean;
 /** Word's Review ▸ Show Comments: the pane shows, or is put away (`commentsPaneShown`). */
 export declare const toggleCommentsPane: Command;
+/** Whether the app shows Word's Restrict Editing pane (56.4), as `stylesPaneShown`. */
+export declare const restrictPaneShown: (state: EditorState) => boolean;
+/** Word's Review ▸ Restrict Editing: the pane shows, or is put away (`restrictPaneShown`). */
+export declare const toggleRestrictPane: Command;
+/** Whether the app shows Word's Reviewing Pane (56.2), as `stylesPaneShown`. */
+export declare const reviewingPaneShown: (state: EditorState) => boolean;
+/** Word's Review ▸ Reviewing Pane: it shows, or is put away (`reviewingPaneShown`). */
+export declare const toggleReviewingPane: Command;
+/** Whether the app shows what Check Accessibility found (56.6), as `stylesPaneShown`. */
+export declare const accessibilityPaneShown: (state: EditorState) => boolean;
+/** Word's Review ▸ Check Accessibility: its pane shows, or is put away (`accessibilityPaneShown`). */
+export declare const toggleAccessibilityPane: Command;
 /**
  * Whether the app shows Word's Styles pane (Home ▸ Styles' corner, Ctrl+Alt+Shift+S): the
  * editor only keeps the switch; `FoliEditor` shows the pane.

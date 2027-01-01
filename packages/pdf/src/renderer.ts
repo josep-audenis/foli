@@ -99,6 +99,7 @@ async function render({
   document: json,
   images,
   review,
+  markup,
   styles,
   lang = navigator.language || "en",
 }: RenderInput): Promise<Rendered> {
@@ -120,7 +121,7 @@ async function render({
   delete global.foliPdfExtensions;
   const extensions = Array.isArray(given) ? (given as Extension[]) : [];
   const show = (document: RenderInput["document"]): DocumentPages =>
-    renderDocument(document, container, { review, resource, extensions, lang });
+    renderDocument(document, container, { review, markup, resource, extensions, lang });
   const document = parseDocument(json, { extensions });
   let pages = show(document);
   const editor = createEditor({ document, extensions });

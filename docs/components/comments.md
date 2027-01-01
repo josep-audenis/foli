@@ -275,8 +275,13 @@ and reviewed with the toolbar or with commands. A typical review:
 3. The author goes through the changes: Previous and Next, Accept and Reject, Accept all and
    Reject all.
 
+Review ▸ Show Markup chooses what shows (comments, insertions and deletions, formatting, by person) and whether changes stand
+in balloons beside the page. Review ▸ Reviewing Pane lists every change, those in headers, footers, notes and text boxes too:
+Enter goes to one, Accept and Reject act on it. What Show Markup hides still counts: it is in the pane, and Accept all accepts
+it. Accept all changes shown, in Accept's menu, leaves it.
+
 The toolbar items for this are `trackChanges`, `reviewView`, `previousChange`, `nextChange`,
-`acceptChange`, `rejectChange`, `acceptAll` and `rejectAll` in `toolbarItems`; the Review tab of
+`acceptChange`, `rejectChange`, `acceptAll`, `rejectAll`, `showMarkup` and `reviewingPane` in `toolbarItems`; the Review tab of
 `defaultToolbarTabs` has them; in `wordRibbonTabs` Accept all and Reject all are in Accept's and
 Reject's menus. The same as commands:
 

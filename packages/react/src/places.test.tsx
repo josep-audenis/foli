@@ -426,6 +426,75 @@ describe("Review (49.5)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     warn.mockRestore();
   });
+
+  it("compares what is asked for, where it is asked for", async () => {
+    const editor = createEditor({ document: hello(), author: "Ana" });
+    const show = vi.fn();
+    const open = async () => ({
+      name: "old.docx",
+      document: word(p("HELLO world"), p("Second")),
+    });
+    review(editor, { compare: { open, show, replaces: true } });
+    press("Compare");
+    const inside = within(screen.getByRole("dialog", { name: "Compare" }));
+    await act(async () => press("Choose a document…"));
+    fireEvent.click(inside.getByText("More options"));
+    fireEvent.click(inside.getByRole("checkbox", { name: "Case changes" }));
+    fireEvent.click(inside.getByRole("radio", { name: "Characters" }));
+    fireEvent.click(inside.getByRole("radio", { name: "The document open now" }));
+    fireEvent.click(inside.getByRole("button", { name: "Compare" }));
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    const [made, revised, how] = show.mock.calls[0] as [FoliDocument, string, unknown];
+    expect(JSON.stringify(made)).not.toContain('"deletion"');
+    expect([revised, how]).toEqual(["current", { combined: false, replace: true }]);
+  });
+
+  it("leaves a document that changed while it was compared as it is", async () => {
+    const editor = createEditor({ document: hello(), author: "Ana" });
+    const show = vi.fn();
+    const open = async () => ({ name: "old.docx", document: word(p("Old")) });
+    // The app's own step is where time goes by: another person types, another document is opened.
+    const current = async (document: FoliDocument) => {
+      editor.commands.insertText("Meanwhile ");
+      return document;
+    };
+    review(editor, { compare: { open, show, current, replaces: true } });
+    press("Compare");
+    const inside = within(screen.getByRole("dialog", { name: "Compare" }));
+    await act(async () => press("Choose a document…"));
+    fireEvent.click(inside.getByText("More options"));
+    fireEvent.click(inside.getByRole("radio", { name: "The document open now" }));
+    fireEvent.click(inside.getByRole("button", { name: "Compare" }));
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    expect(show.mock.calls[0]?.[2]).toEqual({ combined: false, replace: false });
+    expect(JSON.stringify(show.mock.calls[0]?.[0])).not.toContain("Meanwhile");
+  });
+
+  it("combines two copies' changes: both people's, and whose formatting stays", async () => {
+    const start = word(p("Hello world"));
+    const ana = createEditor({ document: start, author: "Ana", trackChanges: true });
+    ana.commands.insertText("Well. ");
+    const bob = createEditor({ document: start, author: "Bob", trackChanges: true });
+    bob.select(12);
+    bob.commands.insertText(" again");
+    const show = vi.fn();
+    const open = async () => ({ name: "bob.docx", document: bob.getDocument() });
+    review(ana, { compare: { open, show } });
+    press("Combine");
+    const inside = within(screen.getByRole("dialog", { name: "Combine" }));
+    // No place to choose where the app has one only.
+    expect(inside.queryByText("Show the result in")).toBeNull();
+    await act(async () => press("Choose a document…"));
+    fireEvent.click(inside.getByRole("radio", { name: "The revised one" }));
+    fireEvent.click(inside.getByRole("radio", { name: "The revised one's" }));
+    fireEvent.click(inside.getByRole("button", { name: "Combine" }));
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    const [made, base, how] = show.mock.calls[0] as [FoliDocument, string, unknown];
+    expect([base, how]).toEqual(["current", { combined: true, replace: false }]);
+    const json = JSON.stringify(made);
+    expect(json).toContain('"author":"Ana"');
+    expect(json).toContain('"author":"Bob"');
+  });
 });
 
 describe("the arrangement before (49.9)", () => {

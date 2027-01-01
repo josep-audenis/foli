@@ -24,6 +24,7 @@ import { TextSelection } from "./selection.js";
 import { type Command, type EditorState, isRemote, Plugin, type Transaction } from "./state.js";
 import { nextRevisionId, untracked } from "./track.js";
 import {
+  followsEdit,
   type Story,
   StoryStep,
   setEnvelopeValue,
@@ -115,14 +116,19 @@ export interface NoteNumber {
   text: string;
   /** Deleted as a tracked change. */
   deleted: boolean;
+  /** Deleted, and not shown (`hideDeleted`): it has no number. */
+  hidden?: boolean;
   customMark: boolean;
 }
 
 export interface NoteNumberOptions {
   /** The page a position is on: numbers restarting on each page need it. */
   pageOf?: (pos: number, story: string) => number | undefined;
-  /** Deleted references count for nothing (the views that show the changes as accepted). */
-  hideDeleted?: boolean;
+  /**
+   * Deleted references count for nothing (the views that show the changes as accepted); a
+   * function: those of the authors it is true for.
+   */
+  hideDeleted?: boolean | ((author: string) => boolean);
 }
 
 /**
@@ -156,9 +162,12 @@ export function noteNumbers(
       if (!kind) continue;
       const pos = offset + ref.offset;
       const deleted = !!ref.deletion;
+      const { hideDeleted: hide } = options;
+      const hidden =
+        deleted && (typeof hide === "function" ? hide(String(ref.deletion?.attrs.author)) : !!hide);
       const entry = { story: ref.story, kind, pos, section, deleted, customMark: ref.customMark };
-      if (ref.customMark || (deleted && options.hideDeleted)) {
-        out.push({ ...entry, text: "" });
+      if (ref.customMark || hidden) {
+        out.push({ ...entry, text: "", ...(hidden ? { hidden } : {}) });
         continue;
       }
       const properties = noteProperties(envelope, kind, setup);
@@ -506,7 +515,7 @@ export function notesPlugin(): Plugin {
       if (!context || ![...context.stories.values()].some(isNote)) return null;
       const was = referenceMap(before.doc);
       const now = referenceMap(after.doc);
-      const tr: Transaction = after.tr.setMeta(untracked, true);
+      const tr: Transaction = after.tr.setMeta(untracked, true).setMeta(followsEdit, true);
       let revision = -1;
       const changed = (mark: Mark) => {
         revision = revision < 0 ? nextRevisionId(after) : freshId(after, revision);

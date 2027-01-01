@@ -12,6 +12,7 @@ import {
   parseDocument,
   type ResourceJSON,
   type ReviewView,
+  type ShownMarkup,
 } from "@folijs/core";
 
 /**
@@ -54,6 +55,8 @@ export interface ExportPdfOptions {
   resources?: ((key: string, resource: ResourceJSON) => PdfImage) | undefined;
   /** How tracked changes print: `markup` (default), `simple` or `final` (as if accepted). */
   review?: ReviewView | undefined;
+  /** What prints of them (Word's Show Markup); balloons never do: changes print in the line. */
+  markup?: ShownMarkup | undefined;
   /**
    * The language (`en-US`) of text the document gives none (no `w:lang` in its defaults, styles
    * or runs, as `createDocument`'s), which Chromium hyphenates in (Layout ▸ Hyphenation): the
@@ -104,6 +107,7 @@ export interface RenderInput {
   /** Image URLs by resource key; `null`: the picture's box. */
   images: Record<string, string | null>;
   review: ReviewView;
+  markup?: ShownMarkup | undefined;
   styles: string;
   lang: string | undefined;
 }
@@ -216,6 +220,7 @@ export async function exportPdf(
     document: valid,
     images: images(valid, options.resources),
     review: options.review ?? "markup",
+    ...(options.markup ? { markup: options.markup } : {}),
     styles: options.styles ?? "",
     lang: options.lang,
   };

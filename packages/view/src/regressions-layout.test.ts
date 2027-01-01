@@ -76,7 +76,7 @@ describe("tracked changes in the final view", () => {
         .marks.map((m) => m.type.name),
     ).toEqual(["deletion"]);
     const context = wordContext(editor.state) as WordContext;
-    const renderer = new WordRenderer(context, document, () => 1.2, false, "final");
+    const renderer = new WordRenderer(context, document, () => 1.2, false, { view: "final" });
     renderer.prepare(editor.state.doc.content.content);
     const { dom } = renderer.render(editor.state.doc.child(0), 0);
     const shown = [...dom.querySelectorAll<HTMLElement>(`br[${WORD_PAGE_BREAK_ATTR}]`)].filter(

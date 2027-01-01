@@ -41,6 +41,7 @@ import {
 } from "../v3/schema.js";
 import { freshId } from "./ids.js";
 import { givenSteps, MARK_ATTRS } from "./mark.js";
+import { documentProtection } from "./protecteddoc.js";
 import { NodeSelection, Selection, TextSelection } from "./selection.js";
 import {
   type Command,
@@ -50,7 +51,8 @@ import {
   PluginKey,
   type Transaction,
 } from "./state.js";
-import { EnvelopeStep, otherTrees, wordContext } from "./word.js";
+import { viewLayout } from "./views.js";
+import { EnvelopeStep, otherTrees, storyBody, wordContext } from "./word.js";
 
 /**
  * How tracked changes show: `markup` (inserted text underlined and deleted text struck through,
@@ -59,6 +61,24 @@ import { EnvelopeStep, otherTrees, wordContext } from "./word.js";
  */
 export type ReviewView = "markup" | "simple" | "final";
 
+/** What Word's Show Markup shows of the changes and comments a view draws (56.1). */
+export interface ShownMarkup {
+  /** Insertions and deletions (default true); off, they show as accepted. */
+  readonly changes?: boolean | undefined;
+  /** Formatting changes (default true). */
+  readonly formatting?: boolean | undefined;
+  /** Comments: their text's shading (default true). */
+  readonly comments?: boolean | undefined;
+  /** People whose changes and comments do not show. */
+  readonly hiddenAuthors?: readonly string[] | undefined;
+  /**
+   * What stands in balloons beside the page: nothing (`inline`, the default), formatting changes,
+   * or deletions too (`all`), which then leave the line. Headers, notes, text boxes and what is
+   * printed show their changes in the line.
+   */
+  readonly balloons?: "inline" | "formatting" | "all" | undefined;
+}
+
 export interface TrackState {
   /** Whether edits are recorded as tracked changes. */
   readonly on: boolean;
@@ -66,6 +86,8 @@ export interface TrackState {
   readonly author: string;
   /** How changes show in a view of the editor (default `markup`). */
   readonly view?: ReviewView;
+  /** What the view shows of them (`setShownMarkup`). */
+  readonly markup?: ShownMarkup;
   /** @internal On whatever the document's setting says (an agent's session). */
   readonly pinned?: boolean;
 }
@@ -168,7 +190,10 @@ interface ParagraphRevision {
 
 /** `value` with `on` as the document's settings say, when they say (ADR-0012). */
 function withSettings(value: TrackState, state: EditorState): TrackState {
-  const on = wordContext(state)?.envelope.settings?.trackRevisions;
+  // Protected for tracked changes only: on, whatever the setting or an app's own switch say.
+  const on =
+    documentProtection(state)?.kind === "trackedChanges" ||
+    wordContext(state)?.envelope.settings?.trackRevisions;
   return value.pinned || on === undefined || on === value.on ? value : { ...value, on };
 }
 
@@ -202,6 +227,7 @@ export function setTrackChanges(on: boolean, author?: string): Command {
   return (state, dispatch) => {
     const current = key.getState(state);
     if (!current || !state.schema.marks.insertion) return false;
+    if (!on && documentProtection(state)?.kind === "trackedChanges") return false;
     if (!dispatch) return true;
     const tr = state.tr.setMeta(key, { ...current, on, author: author ?? current.author });
     const before = wordContext(state)?.envelope.settings?.trackRevisions;
@@ -225,6 +251,56 @@ export function setReviewView(view: ReviewView): Command {
     return true;
   };
 }
+
+/**
+ * Word's Show Markup: what the editor's views show of the changes and comments; what `markup`
+ * leaves out stays as it is. A way of looking, as `setReviewView`: no part of the document, its
+ * undo list or what other editors get. Applies only to a schema v3 editor.
+ */
+export function setShownMarkup(markup: ShownMarkup): Command {
+  return (state, dispatch) => {
+    const current = key.getState(state);
+    if (!current || !state.schema.marks.insertion) return false;
+    dispatch?.(state.tr.setMeta(key, { ...current, markup: { ...current.markup, ...markup } }));
+    return true;
+  };
+}
+
+/** How changes are drawn: the review view, and what Show Markup leaves out of it. */
+export interface ReviewLook {
+  readonly view?: ReviewView | undefined;
+  readonly markup?: ShownMarkup | undefined;
+}
+
+/** How a change of `author` is drawn: one Show Markup leaves out, as accepted. */
+export function shownAs(
+  { view = "markup", markup }: ReviewLook,
+  author: unknown,
+  kind: "changes" | "formatting" = "changes",
+): ReviewView {
+  return markup?.[kind] === false || markup?.hiddenAuthors?.includes(String(author ?? ""))
+    ? "final"
+    : view;
+}
+
+/** `look` with no balloons: where there are none, deletions stay in the line. */
+export const inLine = (look: ReviewLook): ReviewLook => ({
+  view: look.view,
+  markup: look.markup && { ...look.markup, balloons: "inline" },
+});
+
+/** How the views of `state` draw changes: balloons beside the body's pages only. */
+export function reviewLook(state: EditorState): ReviewLook {
+  const look: ReviewLook = trackState(state) ?? {};
+  return storyBody(state) || viewLayout(state) !== "print" ? inLine(look) : look;
+}
+
+/**
+ * Whether a deletion of `author` is out of the line: in every view but the markup, where
+ * Show Markup leaves it out, and in a balloon.
+ */
+export const deletionHidden = (look: ReviewLook, author: unknown): boolean =>
+  shownAs(look, author) !== "markup" || look.markup?.balloons === "all";
 
 /** @internal Word's date: UTC, to the second. */
 export function now(): string {
@@ -368,7 +444,8 @@ export function trackTransaction(state: EditorState, tr: Transaction): Transacti
     tr.getMeta(untracked) ||
     tr.getMeta("historyOp") ||
     isRemote(tr) ||
-    !tr.addToHistory
+    // Protected for tracked changes, what an app keeps out of undo is tracked too.
+    (!tr.addToHistory && documentProtection(state)?.kind !== "trackedChanges")
   )
     return tr;
   try {

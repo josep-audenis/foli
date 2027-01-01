@@ -1,12 +1,15 @@
 import {
   createEditor,
   type DocumentTarget,
+  documentProtection,
   type Editor,
   type EditorDocument,
   type Extension,
   type FieldsReport,
   type FoliDocument,
   noteNumbers,
+  onRefusedEdit,
+  type ProtectionKind,
   Slice,
   type Step,
   tableStyles,
@@ -153,6 +156,13 @@ export interface Session {
   readonly reviewing: boolean;
   /** Whether the session makes what Word cannot track (`SessionOptions.untracked`). */
   readonly untracked: boolean;
+  /**
+   * What the document's protection (Word's Restrict Editing) lets be done: `readOnly` nothing,
+   * `comments` comments, `forms` content controls filled, `trackedChanges` everything but
+   * accepting and rejecting; null when it has none. What it does not is refused, all or nothing.
+   * The session does not stop protection: a person does.
+   */
+  readonly protection: ProtectionKind | null;
   /** The document as it is now, to save or to export (`exportDocx` of `@folijs/docx`). */
   document(): FoliDocument;
   /**
@@ -717,12 +727,15 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     return result;
   };
 
-  return {
+  const session: Session = {
     checkpoint,
     editor,
     author,
     reviewing: review,
     untracked: allowed,
+    get protection() {
+      return documentProtection(editor.state)?.kind ?? null;
+    },
     changes: () => (review ? { ok: true, ...listChanges(context) } : NO_REVIEW),
     acceptChanges: (ids, options) =>
       review ? resolveChanges(context, ids, true, options) : NO_REVIEW,
@@ -830,4 +843,111 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
       return whole(() => changeObject(context, handle, change));
     },
   };
+  // What the document's protection refuses (56.7): said before it is tried; and where it lets only
+  // a part of it be done (a field of a form in a header, which is closed), none of it is.
+  for (const name of EDITS) {
+    const own = session[name] as (...args: unknown[]) => Result;
+    const guarded = (...args: unknown[]): Result => {
+      const kind = session.protection;
+      if (!kind || (name === "object" && !changes(args[1]))) return own(...args);
+      const allowed = ALLOWED[kind];
+      if (allowed ? !allowed.has(name) : name === "acceptChanges" || name === "rejectChanges")
+        return refuse("refused", PROTECTED[kind]);
+      const point = checkpoint();
+      let refused = false;
+      const stop = onRefusedEdit(editor, () => {
+        refused = true;
+      });
+      try {
+        const result = own(...args);
+        if (refused || !result.ok) point.rollback();
+        else point.release();
+        return refused ? refuse("refused", PROTECTED[kind]) : result;
+      } catch (error) {
+        point.release();
+        throw error;
+      } finally {
+        stop();
+      }
+    };
+    Object.assign(session, { [name]: guarded });
+  }
+  return session;
 }
+
+/** Whether an object is to be changed, not only asked about (the tool gives an empty change). */
+const changes = (change: unknown): boolean =>
+  change !== undefined &&
+  (!change || typeof change !== "object" || Object.values(change).some((v) => v !== undefined));
+
+/** The operations that change the document. */
+const EDITS = [
+  "acceptChanges",
+  "rejectChanges",
+  "replaceText",
+  "insertAfter",
+  "insertBefore",
+  "deleteBlock",
+  "moveBlock",
+  "editStyle",
+  "setLook",
+  "setStyle",
+  "comment",
+  "replyToComment",
+  "editComment",
+  "resolveComment",
+  "deleteComment",
+  "fillControl",
+  "addControlItem",
+  "setControlProperties",
+  "updateFields",
+  "insertTable",
+  "insertRows",
+  "deleteRows",
+  "setCells",
+  "setTableStyle",
+  "shadeCells",
+  "setHeaderRows",
+  "setCellBorders",
+  "setTableProperties",
+  "insertColumns",
+  "deleteColumns",
+  "mergeCells",
+  "splitCell",
+  "setFormula",
+  "sortTable",
+  "textToTable",
+  "tableToText",
+  "splitTable",
+  "insertCell",
+  "deleteCell",
+  "setColumnWidth",
+  "autoFitTable",
+  "insertItem",
+  "formatParagraphs",
+  "formatText",
+  "pageSetup",
+  "object",
+] as const satisfies readonly (keyof Session)[];
+
+/** What each protection lets be done; null: all but accepting and rejecting. */
+const ALLOWED: Readonly<Record<ProtectionKind, ReadonlySet<string> | null>> = {
+  readOnly: new Set(),
+  comments: new Set([
+    "comment",
+    "replyToComment",
+    "editComment",
+    "resolveComment",
+    "deleteComment",
+  ]),
+  forms: new Set(["fillControl", "addControlItem"]),
+  trackedChanges: null,
+};
+const PERSON = "Only a person can stop the protection (Word: Review, Restrict Editing).";
+/** What each kind of protection lets an agent do, in words: a refusal's, and for who opens it. */
+export const PROTECTED: Readonly<Record<ProtectionKind, string>> = {
+  readOnly: `The document is protected as read-only: nothing in it can be changed. ${PERSON}`,
+  comments: `The document is protected: only comments can be added. Say in a comment what to change. ${PERSON}`,
+  forms: `The document is a protected form: only its content controls in the body can be filled. ${PERSON}`,
+  trackedChanges: `The document is protected for tracked changes: none can be accepted or rejected. ${PERSON}`,
+};

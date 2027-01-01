@@ -150,7 +150,7 @@ export {};
 export {};
 
 // view.d.ts
-import { type Command, type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type PasteMode, type ResourceJSON, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
+import { type Command, type DocumentTarget, type Editor, type EditorState, type FieldsReport, type FoundMatches, type ObjectPlacement, type PasteMode, type ResourceJSON, type ReviewEntry, type RulerGeometry, type StorySide, type UpdateFieldsOptions, type ViewLayout } from "@folijs/core";
 import { type WideTable } from "./word/fit.js";
 interface DomPoint {
     node: Node;
@@ -230,6 +230,11 @@ export interface EditorViewOptions {
      * app sets it (`zoom`). Without it (or `null`) the wheel stays the browser's.
      */
     onZoom?: ((zoom: number) => void) | null;
+    /**
+     * What a balloon beside the page says of its change (`setShownMarkup({ balloons })`), in the
+     * app's language. Default: in English, `Deleted: text`, `Formatted: bold`.
+     */
+    balloonText?: ((entry: ReviewEntry, state: EditorState) => string) | null;
 }
 /**
  * The editable view of an `Editor` from `@folijs/core`: renders its state into one
@@ -339,6 +344,8 @@ export declare class EditorView {
     private pending;
     private readonly observer;
     private readonly unsubscribe;
+    /** As the app says (`editable`); `editable`: and the layout and the document's protection. */
+    private editableAsked;
     private editable;
     /** Escape was the last key: Tab now leaves the editor. */
     private tabLeaves;
@@ -433,6 +440,12 @@ export declare class EditorView {
     private peersShown;
     /** Word's Show/Hide ¶ (29.5): the marks drawn over the text, while shown. */
     private readonly formattingMarks;
+    /** The balloons beside the pages (56.1), while the view shows any. */
+    private readonly balloons;
+    private balloonsShown;
+    /** On paper there are no balloons: what they hold is in the line meanwhile. */
+    private printing;
+    private balloonText;
     private marksShown;
     private marksFrame;
     /** The pages' zoom (29.6), and who asks for another on Ctrl+wheel. */
@@ -475,6 +488,21 @@ export declare class EditorView {
     focus(): void;
     /** Changes the given options; the others keep their value. */
     setOptions(options: EditorViewOptions): void;
+    /**
+     * Whether anything typed here goes into the document: Read Mode reads, and so does a document
+     * protected for reading or for comments (code may still change either one's).
+     */
+    private takesInput;
+    /** What editing leaves on the page goes or comes, as `takesInput` says now. */
+    private applyEditable;
+    /** Read-only: no caret and no browser editing; the text stays selectable and copyable. */
+    private showEditable;
+    /**
+     * In a protected form, a phone's keyboard only where something can be typed. An app's own
+     * `inputmode` stays.
+     */
+    private showInputMode;
+    private keyboardOff;
     /**
      * Marks the only block while the document is one empty textblock; CSS shows the text. Hidden
      * during a composition, whose text the model does not have yet.
@@ -641,6 +669,20 @@ export declare class EditorView {
      * fonts loaded, a resize) and each scroll or window resize, once per frame.
      */
     private showMarks;
+    /** How changes are drawn here: balloons stand beside pages only. */
+    private lookOf;
+    /** The pages as they are printed, from the app's own command or the browser's, and back. */
+    private readonly onPrint;
+    /** Balloons on or off, as `review` says: the column beside the pages too. */
+    private showBalloons;
+    /** A press on a balloon goes to its change. */
+    private readonly onBalloonPress;
+    /** What is drawn over the pages follows them while there is any: a scroll, a resize. */
+    private followPages;
+    /** The balloons of the pages near the screen. */
+    private drawBalloons;
+    /** The foot of the line of text at `pos` on the screen; of its block where no text shows. */
+    private changeSpot;
     private readonly onMarksMove;
     /** The marks of the paragraphs on pages near the screen: where each space, tab, break and end is. */
     private drawMarks;
@@ -1160,6 +1202,8 @@ export declare class EditorView {
     private tablePlace;
     /** Draw Table or its eraser, while on (53.6). */
     private tableMode;
+    /** Whether what is around the fields is closed: by comment-only mode, or a form's protection. */
+    private formClosed;
     /** Whether lines of tables can be drawn: not where nothing can be written, nor while tracking. */
     private drawsTables;
     /** Word's Draw Table and Eraser on (until Escape, or null). Whether one is on. */
@@ -1196,6 +1240,13 @@ export declare class EditorView {
     /** The href of the link an `<a>` shows, read from the model (the DOM is never the truth). */
     private linkHref;
     private onKeyDown;
+    /**
+     * Tab and Shift+Tab in a protected form (56.5), through its text boxes too; without one with
+     * fields, core's keys do.
+     */
+    private formKey;
+    /** To a form's next field from the selection, or from `pos`. */
+    private goToStop;
     /** Word's keys for notes, and Shift+Alt+N from a reference to its note. */
     private noteKey;
     /**
@@ -1379,6 +1430,16 @@ export declare function measureImageFile(file: File, doc: Document): Promise<{
 } | null>;
 export {};
 
+// word/balloons.d.ts
+/**
+ * Word's balloons (56.1): deletions and formatting changes beside the page they are on, each with
+ * a line to its place. Drawn as the formatting marks are (`marks.ts`): in a layer of its own over
+ * the window, for the pages near the screen, again after each render, scroll or resize. Nothing
+ * of it is in the document, and screen readers meet the changes in the Reviewing Pane
+ * (`aria-hidden`). Presses are the view's to read (`at`), so a wheel over it scrolls the pages.
+ */
+export {};
+
 // word/blocks.d.ts
 /**
  * Schema v3 blocks as DOM, formatted as Word formats them (8.6b): every paragraph's and run's
@@ -1529,7 +1590,7 @@ export {};
  * Word's spacing, keep rules, widow and orphan control and explicit breaks. Editing moves to
  * v3 in 8.7.
  */
-import { type Extension, type FieldLayout, type FoliDocument, type ResourceJSON, type ReviewView } from "@folijs/core";
+import { type Extension, type FieldLayout, type FoliDocument, type ResourceJSON, type ReviewView, type ShownMarkup } from "@folijs/core";
 import { type WideTable } from "./fit.js";
 export type { ReviewView } from "./blocks.js";
 /** The class of each page element. */
@@ -1575,7 +1636,9 @@ export interface DocumentPages {
 /** `renderDocument`'s options. */
 export interface RenderDocumentOptions {
     /** `markup` (the default): insertions underlined, deletions struck through; `simple`, `final`: as if accepted. */
-    review?: ReviewView;
+    review?: ReviewView | undefined;
+    /** What Show Markup leaves out of it; balloons are the editor's: here deletions stay in the line. */
+    markup?: ShownMarkup | undefined;
     /** Fields show their codes instead of their results (Word's Alt+F9). */
     fieldCodes?: boolean;
     /**

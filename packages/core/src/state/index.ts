@@ -1,4 +1,13 @@
 export {
+  type AccessibilityFix,
+  type AccessibilityIssue,
+  type AccessibilityIssueKind,
+  type AccessibilitySeverity,
+  checkAccessibility,
+  contrastRatio,
+  fixAccessibility,
+} from "./accessibility.js";
+export {
   type AutoFormatOptions,
   type AutoFormatRule,
   autoFormat,
@@ -37,6 +46,7 @@ export {
   type SendableSteps,
   sendableSteps,
 } from "./collab.js";
+export { type CombineOptions, combineDocuments, combineDocumentsAsync } from "./combine.js";
 export {
   arrowAcrossLeaf,
   baseKeymap,
@@ -79,7 +89,12 @@ export {
   replyToComment,
   resolveComment,
 } from "./comments.js";
-export { type CompareOptions, compareDocuments } from "./compare.js";
+export {
+  type CompareOptions,
+  type CompareSettings,
+  compareDocuments,
+  compareDocumentsAsync,
+} from "./compare.js";
 export {
   addRepeatingItem,
   type ControlInsertOptions,
@@ -129,6 +144,7 @@ export {
   type FoundMatches,
   type NavigationRequest,
   type OpenStory,
+  onRefusedEdit,
   type PasteOffer,
   type RulerGeometry,
   type StoryView,
@@ -350,10 +366,31 @@ export {
 } from "./pictures.js";
 export { documentProperties, setDocumentProperties } from "./properties.js";
 export {
+  type DocumentProtection,
+  documentProtection,
+  PROTECTION,
+  type ProtectionKind,
+  protectionAttributes,
+  protectionEntry,
+  protectionOf,
+} from "./protecteddoc.js";
+export {
+  formStop,
+  nextFormField,
+  previousFormField,
+  protectDocument,
+  protectionAllowsInput,
+  tabGoesToField,
+  type UnprotectResult,
+  unprotectDocument,
+} from "./protection.js";
+export {
   acceptAllChanges,
   acceptChange,
   acceptChangeAndNext,
   acceptChangesById,
+  acceptEntries,
+  acceptShownChanges,
   type Change,
   type ChangeFilter,
   type ChangeKind,
@@ -365,9 +402,20 @@ export {
   rejectChange,
   rejectChangeAndNext,
   rejectChangesById,
+  rejectEntries,
+  rejectShownChanges,
   revealSelection,
   trackedChanges,
 } from "./review.js";
+export {
+  type ChangedProperty,
+  changedProperties,
+  type EntryToSettle,
+  entryText,
+  type ReviewEntry,
+  type ReviewEntryKind,
+  reviewList,
+} from "./reviewlist.js";
 export {
   documentSections,
   ensureStory,
@@ -557,7 +605,9 @@ export {
 } from "./themes.js";
 export {
   type ReviewView,
+  type ShownMarkup,
   setReviewView,
+  setShownMarkup,
   setTrackChanges,
   type TrackState,
   trackState,
@@ -598,6 +648,7 @@ export {
   type WordDefinitions,
 } from "./wordclip.js";
 export {
+  accessibilityPaneShown,
   alignmentGuidesShown,
   autoHyphenation,
   type BorderPreset,
@@ -634,6 +685,8 @@ export {
   paragraphsHaveBorder,
   pasteFormat,
   type RunEffects,
+  restrictPaneShown,
+  reviewingPaneShown,
   rulerShown,
   runFormatAt,
   runPositionAt,
@@ -668,11 +721,14 @@ export {
   stylesPaneShown,
   type TabStop,
   type TextCase,
+  toggleAccessibilityPane,
   toggleAlignmentGuides,
   toggleCommentsPane,
   toggleFormattingMarks,
   toggleFormattingPane,
   toggleGridlines,
+  toggleRestrictPane,
+  toggleReviewingPane,
   toggleRuler,
   toggleStylesPane,
   toggleVerticalAlign,

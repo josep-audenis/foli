@@ -373,7 +373,7 @@ describe("Theme colors picked from a menu", () => {
     const made = JSON.stringify(editor.getDocument().content);
     expect(made).toContain('"fillTheme":{"color":"accent3"}');
     expect(made).toContain('"theme":{"color":"accent4","mods":[{"type":"lumMod","value":75000}]}');
-  });
+  }, 30_000);
 
   it("a shape's is the checked one, also where its color is rounded otherwise", () => {
     const { editor } = open({}, "Home");

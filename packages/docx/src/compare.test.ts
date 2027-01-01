@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import {
   acceptAllChanges,
+  combineDocuments,
   compareDocuments,
   createDocument,
   createEditor,
@@ -34,12 +35,20 @@ const MARKERS = new Set([
 const TABLE = /^table(Row|Cell)?$/;
 
 const compare = (a: FoliDocument, b: FoliDocument) =>
-  compareDocuments(a, b, { author: "Compare", date: "2026-11-30T12:00:00Z" });
-const resolved = (d: FoliDocument, accept: boolean) => {
+  compareDocuments(a, b, {
+    author: "Compare",
+    date: "2026-11-30T12:00:00Z",
+    // The original's comments, kept beside the revised one's, are in neither body.
+    settings: { comments: false },
+  });
+const settled = (d: FoliDocument, accept: boolean) => {
   const editor = createEditor({ document: d });
   editor.run(accept ? acceptAllChanges() : rejectAllChanges());
-  return editor.getDocument().content;
+  return editor.getDocument();
 };
+const resolved = (d: FoliDocument, accept: boolean) => settled(d, accept).content;
+const wordsOf = (node: NodeJSON | undefined): string =>
+  node ? (node.text ?? (node.content ?? []).map(wordsOf).join("")) : "";
 
 /**
  * A body as compared: kept ids and verbatim XML (`attributes`, `ext`, `runExt`) aside, and a
@@ -111,7 +120,27 @@ function check(a: FoliDocument, b: FoliDocument): string[] {
     normal(resolved(result, false), false),
     normal(resolved(a, true), false),
   );
-  return [...(accepted ? [`accept ${accepted}`] : []), ...(rejected ? [`reject ${rejected}`] : [])];
+  // Its headers, notes and boxes: the revised document's, and the original's words in its headers.
+  const stories: string[] = [];
+  const after = settled(result, true).stories ?? {};
+  for (const [id, story] of Object.entries(settled(b, true).stories ?? {})) {
+    const at = differs(after[id] && normal(after[id].content, true), normal(story.content, true));
+    if (at) stories.push(`accept ${id} ${at}`);
+  }
+  const before = settled(result, false).stories ?? {};
+  for (const side of ["headers", "footers"] as const) {
+    const [ours, theirs] = [a.section[side]?.default, result.section[side]?.default];
+    // Where each has one section, the two are in one place.
+    if (!ours || !theirs || JSON.stringify([a.content, b.content]).includes('"section":{'))
+      continue;
+    const words = wordsOf(settled(a, true).stories?.[ours]?.content);
+    if (wordsOf(before[theirs]?.content) !== words) stories.push(`reject ${side}`);
+  }
+  return [
+    ...stories,
+    ...(accepted ? [`accept ${accepted}`] : []),
+    ...(rejected ? [`reject ${rejected}`] : []),
+  ];
 }
 
 let docs: [string, FoliDocument, DocxImport | null][] = [];
@@ -163,6 +192,48 @@ describe("compareDocuments on the corpus", () => {
         await importDocx(await exportDocx(compare(original, revised), imported.package));
       } catch (error) {
         failures.push(`#${n} ${name} [${done}]: ${(error as Error).message.slice(0, 200)}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  }, 600_000);
+
+  it("combines two people's random edits of its documents, and saves them as .docx", async () => {
+    const random = rng(563);
+    const failures: string[] = [];
+    for (let n = 0; n < (ALL ? 250 : 40); n++) {
+      const k = 1 + Math.floor(random() * (docs.length - 1));
+      const [name, document, imported] = docs[k] as [string, FoliDocument, DocxImport];
+      const original = settled(document, true);
+      const styles = original.styles.filter((s) => s.type === "paragraph").map((s) => s.id);
+      const done: string[] = [];
+      const by = (author: string): FoliDocument | null => {
+        const json = structuredClone(original);
+        for (let e = 1 + Math.floor(random() * 4); e > 0; e--)
+          done.push(`${author} ${edit(json.content, random, styles)}`);
+        try {
+          return compareDocuments(original, parseDocument(json), { author });
+        } catch {
+          return null; // as above: not a case
+        }
+      };
+      const [ana, bob] = [by("Ana"), by("Bob")];
+      if (!ana || !bob) continue;
+      const fail = (what: string) => what && failures.push(`#${n} ${name} [${done}]: ${what}`);
+      try {
+        const both = combineDocuments(ana, bob, { author: "Me" });
+        parseDocument(JSON.parse(JSON.stringify(both)));
+        const same = (what: string, x: FoliDocument, y: FoliDocument) => {
+          const at = differs(normal(x.content, false), normal(y.content, false));
+          if (at) fail(`${what} ${at}`);
+        };
+        same("reject all", settled(both, false), settled(ana, false));
+        const editor = createEditor({ document: both });
+        editor.run(rejectAllChanges("Bob"));
+        same("Ana's", settled(editor.getDocument(), true), settled(ana, true));
+        same("itself", combineDocuments(ana, ana, { author: "Me" }), ana);
+        await importDocx(await exportDocx(both, imported.package));
+      } catch (error) {
+        fail((error as Error).message.slice(0, 200));
       }
     }
     expect(failures).toEqual([]);

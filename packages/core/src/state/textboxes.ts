@@ -12,7 +12,7 @@ import { NodeSelection } from "./selection.js";
 import type { Command, EditorState, Transaction } from "./state.js";
 import { isRemote, Plugin } from "./state.js";
 import { untracked } from "./track.js";
-import { type Story, StoryStep, storyAfter, storyBody, wordContext } from "./word.js";
+import { followsEdit, type Story, StoryStep, storyAfter, storyBody, wordContext } from "./word.js";
 
 const NONE: readonly string[] = [];
 const inBlocks = new WeakMap<Node, readonly string[]>();
@@ -87,7 +87,7 @@ export function textBoxesPlugin(): Plugin {
         return null;
       const shown = allBoxes(after);
       const shownBefore = allBoxes(before);
-      const tr: Transaction = after.tr.setMeta(untracked, true);
+      const tr: Transaction = after.tr.setMeta(untracked, true).setMeta(followsEdit, true);
       for (const [id, story] of now.stories) {
         if (story.kind !== "textBox" || shown.has(id) || !shownBefore.has(id)) continue;
         const current = storyAfter(after, tr, id);

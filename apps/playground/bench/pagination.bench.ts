@@ -99,6 +99,111 @@ test("61-page document in the whole editor", async ({ page, browserName }) => {
   expect(count.ms).toBeLessThan(1);
 });
 
+// 56: a key in a document of 3,000 tracked changes, in the line, in balloons and with the Reviewing Pane
+// open; the pane and Check Accessibility opened on it.
+test("3,000 tracked changes in the whole editor", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await routeTestFont(page);
+  await page.goto("/bench.html");
+  await loadTestFont(page);
+  const date = "2026-12-01T10:00:00Z";
+  let id = 0;
+  const mark = (type: string, more = {}) => ({
+    type,
+    attrs: { id: ++id, author: id % 2 ? "Ana" : "Bo", date, ...more },
+  });
+  const text = (value: string, ...marks: object[]) => ({ type: "text", text: value, marks });
+  const words = "the quick brown fox jumps over the lazy dog ".repeat(4);
+  const font = { type: "font", attrs: { ascii: "Foli Test", hAnsi: "Foli Test" } };
+  const json = {
+    schemaVersion: 20,
+    settings: {},
+    section: {
+      pageSize: { width: 11906, height: 16838 },
+      margins: { top: 1440, right: 1440, bottom: 1440, left: 1440, header: 708, footer: 708 },
+    },
+    defaults: {},
+    styles: [
+      {
+        id: "Normal",
+        type: "paragraph",
+        name: "Normal",
+        isDefault: true,
+        run: [font, { type: "fontSize", attrs: { value: 22 } }],
+      },
+    ],
+    numbering: { abstracts: [], instances: [] },
+    comments: [],
+    content: {
+      type: "doc",
+      content: Array.from({ length: 1000 }, () => ({
+        type: "paragraph",
+        content: [
+          text(words),
+          text("added here ", mark("insertion")),
+          text("taken out ", mark("deletion")),
+          text("bold", { type: "bold" }, mark("formatChange", { previous: [] })),
+        ],
+      })),
+    },
+  };
+  const mount = await page.evaluate((doc) => window.foliBench.mount(doc, 0, true), json);
+  const first = page.locator('[role="textbox"] p').first();
+  const keys = async () => {
+    await first.click({ position: { x: 2, y: 4 } });
+    let at = 0;
+    const typed = await keysOf(page, () => page.keyboard.type(TYPED[at++] ?? ""), 44);
+    return {
+      handlerP50: round(median(typed.map((s) => s.handlerMs))),
+      paintP50: round(median(typed.map((s) => s.paintMs))),
+    };
+  };
+  const result: Record<string, unknown> = {
+    bench: "review",
+    browser: browserName,
+    pages: mount.pages,
+    changes: id,
+    line: await keys(),
+  };
+  await page.getByRole("tab", { name: "Review" }).click();
+  const opened = async (button: string, region: string) => {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await expect(page.getByRole("region", { name: region })).toBeVisible();
+    return page.evaluate(
+      (name) =>
+        new Promise<number>((done) => {
+          const press = () =>
+            [...document.querySelectorAll("button")]
+              .find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)
+              ?.click();
+          press();
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              const start = performance.now();
+              press();
+              requestAnimationFrame(() => setTimeout(() => done(performance.now() - start)));
+            }),
+          );
+        }),
+      button,
+    );
+  };
+  // What the release before this phase has not.
+  if (await page.getByRole("button", { name: "Reviewing Pane", exact: true }).count()) {
+    result.paneOpen = round(await opened("Reviewing Pane", "Reviewing Pane"));
+    result.pane = await keys();
+    await page.getByRole("button", { name: "Reviewing Pane", exact: true }).click();
+    result.accessibilityOpen = round(await opened("Check Accessibility", "Accessibility"));
+    await page.getByRole("button", { name: "Check Accessibility", exact: true }).click();
+    await page.getByRole("button", { name: "Show Markup", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show revisions in balloons" }).click();
+    result.balloons = await keys();
+  }
+  console.log(`BENCH ${JSON.stringify(result)}`);
+  test.info().annotations.push({ type: "bench", description: JSON.stringify(result) });
+});
+
 // 52.6: the undo list, a paste given another look and the search for a command, on the same document:
 // none reads it.
 test("undo list, paste options and search in the whole editor", async ({ page, browserName }) => {

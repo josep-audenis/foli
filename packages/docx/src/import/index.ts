@@ -8,6 +8,7 @@ import {
   type StoryJSON,
   type WordSettingsJSON,
 } from "@folijs/core";
+import { PROTECTION } from "@folijs/core/internal";
 import { readBackground } from "../background.js";
 import { customFromWord } from "../custom.js";
 import { CORE_PROPERTIES_REL, readProperties } from "../docprops.js";
@@ -18,7 +19,7 @@ import {
   type Relationship,
   readPackage,
 } from "../package.js";
-import { readSettings, trackRevisionsOf } from "../settings.js";
+import { readProtection, readSettings, trackRevisionsOf } from "../settings.js";
 import type { XmlElement } from "../xml.js";
 import { blocks, type ContentContext, Moves, preservedIn } from "./content.js";
 import { child, isW, REL } from "./ooxml.js";
@@ -153,10 +154,12 @@ export function importPackage(pkg: DocxPackage): DocxImport {
   // A settings part Foli cannot read is kept as it is, and read as saying nothing.
   let trackRevisions = false;
   let settings: WordSettingsJSON | undefined;
+  let protection: ControlJSON | undefined;
   try {
     const root = related(REL.settings)?.root;
     trackRevisions = trackRevisionsOf(root);
     settings = readSettings(root);
+    protection = readProtection(root);
   } catch (error) {
     if (!(error instanceof DocxError)) throw error;
   }
@@ -191,9 +194,12 @@ export function importPackage(pkg: DocxPackage): DocxImport {
         ...(Object.keys(stories).length ? { stories } : {}),
         ...(settings ? { settings } : {}),
         ...(properties ? { properties } : {}),
-        ...(usedControls.size
+        ...(usedControls.size || protection
           ? {
-              controls: Object.fromEntries([...controls].filter(([id]) => usedControls.has(id))),
+              controls: {
+                ...Object.fromEntries([...controls].filter(([id]) => usedControls.has(id))),
+                ...(protection ? { [PROTECTION]: protection } : {}),
+              },
             }
           : {}),
         content: { type: "doc", content },

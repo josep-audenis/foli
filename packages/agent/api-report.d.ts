@@ -127,7 +127,7 @@ export type { ParagraphFormat } from "./paragraphs.js";
 export { type Block, formatBlocks } from "./read.js";
 export type { Ok, Refusal, Result } from "./result.js";
 export { invalid, type JsonSchema, type JsonSchemaOrAny } from "./schema.js";
-export { type Checkpoint, openSession, type ReadOptions, type ReadResult, type Session, type SessionOptions, } from "./session.js";
+export { type Checkpoint, openSession, PROTECTED, type ReadOptions, type ReadResult, type Session, type SessionOptions, } from "./session.js";
 export type { StyleChange, StyleItem } from "./styles.js";
 export type { CellBorders, CellPlace, CellText, InsertTableOptions, ShadeOptions, SortBy, SortTableOptions, TableFormat, } from "./tables.js";
 export type { Control, ControlPropertiesChange, Unfilled, UpdateFieldsOptions, } from "./templates.js";
@@ -734,7 +734,7 @@ export type JsonSchemaOrAny = JsonSchema | {
 export declare function invalid(value: unknown, schema: JsonSchemaOrAny, path?: string): string | null;
 
 // session.d.ts
-import { type DocumentTarget, type Editor, type EditorDocument, type Extension, type FieldsReport, type FoliDocument } from "@folijs/core";
+import { type DocumentTarget, type Editor, type EditorDocument, type Extension, type FieldsReport, type FoliDocument, type ProtectionKind } from "@folijs/core";
 import { type ChangeInfo, type ResolveOptions } from "./changes.js";
 import { type CommentInfo } from "./comments.js";
 import { type FormatOptions, type TextFormat } from "./formatting.js";
@@ -806,6 +806,13 @@ export interface Session {
     readonly reviewing: boolean;
     /** Whether the session makes what Word cannot track (`SessionOptions.untracked`). */
     readonly untracked: boolean;
+    /**
+     * What the document's protection (Word's Restrict Editing) lets be done: `readOnly` nothing,
+     * `comments` comments, `forms` content controls filled, `trackedChanges` everything but
+     * accepting and rejecting; null when it has none. What it does not is refused, all or nothing.
+     * The session does not stop protection: a person does.
+     */
+    readonly protection: ProtectionKind | null;
     /** The document as it is now, to save or to export (`exportDocx` of `@folijs/docx`). */
     document(): FoliDocument;
     /**
@@ -1091,6 +1098,8 @@ export interface Checkpoint {
  * Throws on a document that does not validate, and on an empty `author`.
  */
 export declare function openSession(document: EditorDocument, options: SessionOptions): Session;
+/** What each kind of protection lets an agent do, in words: a refusal's, and for who opens it. */
+export declare const PROTECTED: Readonly<Record<ProtectionKind, string>>;
 
 // stories.d.ts
 export {};

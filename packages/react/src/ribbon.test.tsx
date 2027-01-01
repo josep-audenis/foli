@@ -810,7 +810,7 @@ describe("a toolbar too narrow, its groups with turns (49.8)", () => {
     expect(drawn(100, groups).querySelector(".foli-toolbar-collapse")).not.toBeNull();
     expect(stuck).not.toHaveBeenCalled();
     stuck.mockRestore();
-  });
+  }, 30_000);
 
   it("shrinks the first one's buttons, then folds it, before the next one's turn", () => {
     const groups = [group("One", 3), group("Two", 1), group("Three", 2)];

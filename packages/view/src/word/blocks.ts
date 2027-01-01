@@ -5,6 +5,7 @@
  * createElement/textContent only (never innerHTML); the page layout is in `pages.ts`.
  */
 import {
+  type CommentJSON,
   type EditorState,
   type FieldDisplay,
   type FoliDocument,
@@ -22,9 +23,11 @@ import {
   type ListMarker,
   type ParagraphFormat,
   Resolver,
+  type ReviewLook,
   type RunFormat,
   resolvedCommentIds,
   SYMBOL_BULLETS,
+  shownAs,
   themedBorders,
   themedColor,
   themedDrawing,
@@ -54,8 +57,22 @@ export interface CustomDrawing {
  * parameter of every helper (cells, opaque blocks); fine while drawing stays synchronous.
  */
 let drawing: CustomDrawing | undefined;
-/** The resolved comments of that call's document: their text is not shaded (same shortcut). */
+/** That call's `unshadedComments` (same shortcut). */
 let resolved: ReadonlySet<number> = new Set();
+
+/**
+ * The comments whose text is not shaded: resolved, or left out by Show Markup.
+ * @internal
+ */
+export function unshadedComments(
+  comments: readonly CommentJSON[],
+  markup: ShownMarkup | undefined,
+): Set<number> {
+  const ids = resolvedCommentIds(comments);
+  for (const c of comments)
+    if (markup?.comments === false || markup?.hiddenAuthors?.includes(c.author)) ids.add(c.id);
+  return ids;
+}
 /** That call's document and options: what a text box draws its story with (same shortcut). */
 let rendering: { document: FoliDocument; options: BlockOptions } | null = null;
 
@@ -761,7 +778,7 @@ export function floatElements(
 /** How tracked changes show (`@folijs/core`'s, for `renderDocument` too). */
 export type { ReviewView } from "@folijs/core";
 
-import type { ReviewView } from "@folijs/core";
+import type { ReviewView, ShownMarkup } from "@folijs/core";
 
 /** Colors for the authors of changes (contrast 4.5:1 or more on white), picked by name. */
 const AUTHOR_COLORS = [
@@ -842,7 +859,9 @@ export function markEquation(
 /** @internal */
 export interface BlockOptions {
   /** `markup` (the default): insertions underlined, deletions struck through; `simple`, `final`: as if accepted. */
-  review?: ReviewView;
+  review?: ReviewView | undefined;
+  /** What is left out of `markup` and `simple` (Word's Show Markup); never in balloons here. */
+  markup?: ShownMarkup | undefined;
   /** Fields show their codes instead of their results (Word's Alt+F9). */
   fieldCodes?: boolean;
   /**
@@ -1225,7 +1244,7 @@ export function renderBlocks(
   const outerResolved = resolved;
   const outerRendering = rendering;
   drawing = options.custom;
-  resolved = resolvedCommentIds(document.comments ?? []);
+  resolved = unshadedComments(document.comments ?? [], options.markup);
   try {
     return renderBlocksNow(document, doc, options);
   } finally {
@@ -1240,7 +1259,7 @@ function renderBlocksNow(
   doc: Document,
   options: BlockOptions,
 ): WordBlock[] {
-  const review = options.review ?? "markup";
+  const review: ReviewLook = { view: options.review, markup: options.markup };
   const codes = options.fieldCodes === true;
   const ratios = new Map<string, number>();
   const ratio = (family: string) => {
@@ -1262,11 +1281,12 @@ function renderBlocksNow(
   // (not a table, and the document's last mark cannot be deleted).
   const joins = (index: number) => {
     const node = content[index];
-    const revision = node && (attrsOf(node).revision as { deletion?: unknown } | null | undefined);
+    const revision =
+      node && (attrsOf(node).revision as { deletion?: { author?: unknown } } | null | undefined);
     return (
-      review !== "markup" &&
       node?.type === "paragraph" &&
       !!revision?.deletion &&
+      shownAs(review, revision.deletion.author) !== "markup" &&
       content[index + 1]?.type === "paragraph"
     );
   };
@@ -1683,7 +1703,7 @@ export function markerElement(
 interface InlineContext {
   resolver: Resolver;
   doc: Document;
-  review: ReviewView;
+  review: ReviewLook;
   comments: Set<number>;
   ratio: (family: string) => number;
   image?: ImageSource | undefined;
@@ -1711,16 +1731,17 @@ function renderInline(
     const marks = (node.marks ?? []) as MarkJSON[];
     const inserted = marks.some((m) => m.type === "insertion");
     const deleted = marks.some((m) => m.type === "deletion");
-    if (deleted && review !== "markup") continue;
+    // Inserted, then deleted: shown as deleted, in the deleting author's color.
+    const change = marks.find((m) => m.type === (deleted ? "deletion" : "insertion"))?.attrs;
+    const view = shownAs(review, change?.author);
+    if (deleted && view !== "markup") continue;
     const attrs = (node.attrs ?? {}) as Record<string, unknown>;
     /** `element` in its tracked change's `ins` or `del`, in markup. */
     const tracked = (element: HTMLElement): HTMLElement => {
-      if (review !== "markup" || !(inserted || deleted)) return element;
-      // Inserted, then deleted: shown as deleted, in the deleting author's color.
-      const change = marks.find((m) => m.type === (deleted ? "deletion" : "insertion"))?.attrs;
+      if (view !== "markup" || !(inserted || deleted)) return element;
       const author = String(change?.author ?? "");
       const date = (change?.date as string | null | undefined) ?? null;
-      const wrapper = changeElement(doc, !deleted, author, date, review);
+      const wrapper = changeElement(doc, !deleted, author, date, view);
       wrapper.append(element);
       return wrapper;
     };
@@ -1821,7 +1842,7 @@ function renderInline(
         span.style.fontFamily = MATH_FONT;
         span.dataset.foliMath = xml?.localName === "oMathPara" ? "display" : "inline";
         span.append(math);
-        markEquation(span, marks, review);
+        markEquation(span, marks, view);
         parent.append(tracked(span));
         continue;
       }
@@ -1880,7 +1901,7 @@ export function opaqueBlock(
   geometry: FloatGeometry = floatGeometry(undefined),
   codes = false,
   notes?: BlockOptions["notes"],
-  review: ReviewView = "markup",
+  review: ReviewLook = {},
   /** The list marker of the next cell paragraph drawn (lists are numbered through tables). */
   markerOf: () => ListMarker | null = () => null,
 ): WordBlock {
@@ -2334,7 +2355,7 @@ function modelTable(
   geometry: FloatGeometry,
   codes: boolean,
   notes: BlockOptions["notes"],
-  review: ReviewView,
+  review: ReviewLook,
   markerOf: () => ListMarker | null,
 ): HTMLElement {
   const attrs = (node.attrs ?? {}) as Record<string, unknown>;

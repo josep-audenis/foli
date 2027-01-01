@@ -57,7 +57,15 @@ import { TextSelection } from "./selection.js";
 import type { EditorState, Transaction } from "./state.js";
 import { editTrees } from "./stories.js";
 import { styleFor } from "./styles.js";
-import { trackState, trackTransaction, untracked } from "./track.js";
+import {
+  deletionHidden,
+  inLine,
+  type ReviewLook,
+  reviewLook,
+  shownAs,
+  trackTransaction,
+  untracked,
+} from "./track.js";
 import {
   type Story,
   setComments,
@@ -432,7 +440,8 @@ interface Line extends Strip {
 /** What shows, which decides what can be found. */
 interface Scope {
   codes: boolean;
-  hideDeleted: boolean;
+  /** How the changes show: deleted text out of the line is not found. */
+  look: ReviewLook;
   controls: Readonly<Record<string, ControlJSON>> | undefined;
   stories: ReadonlyMap<string, Story> | undefined;
 }
@@ -539,7 +548,9 @@ const BREAKS: Readonly<Record<string, string>> = {
 
 /** The lines of `tree`, kept while the tree and what shows stay the same (typing in the panel). */
 function linesOf(tree: Node, scope: Scope, story: boolean, anchors = false): Known {
-  const key = `${scope.codes}|${scope.hideDeleted}`;
+  const look = story ? inLine(scope.look) : scope.look;
+  const key = `${scope.codes}|${look.view}|${JSON.stringify(look.markup)}`;
+  const gone = (author: unknown) => deletionHidden(look, author);
   const kept = known[anchors ? 1 : 0];
   const cached = kept.get(tree);
   if (cached?.key === key && cached.controls === scope.controls) return cached;
@@ -577,7 +588,9 @@ function linesOf(tree: Node, scope: Scope, story: boolean, anchors = false): Kno
         }
         return;
       }
-      if (hasMark(child, "hidden") || (scope.hideDeleted && hasMark(child, "deletion"))) return;
+      if (hasMark(child, "hidden")) return;
+      const deletion = child.marks.find((m) => m.type.name === "deletion");
+      if (deletion && gone(deletion.attrs.author)) return;
       const { marks } = child;
       if (child.isText) add(child.text as string, at, marks);
       else if (name === "tab") add("\t", at, marks);
@@ -591,7 +604,7 @@ function linesOf(tree: Node, scope: Scope, story: boolean, anchors = false): Kno
         name === "equation" ||
         (name === "opaqueInline" && MATH.test(String(child.attrs.xml ?? "")))
       ) {
-        const value = equationText(String(child.attrs.xml), scope.hideDeleted);
+        const value = equationText(String(child.attrs.xml), shownAs(look, null) !== "markup");
         // An empty one still parts the words around it, as any other object.
         if (value) add(value, at, marks, "code");
         else text += WALL;
@@ -612,7 +625,7 @@ function linesOf(tree: Node, scope: Scope, story: boolean, anchors = false): Kno
 }
 
 /** The paragraphs of `known` that follow one another, joined, with their ends between them. */
-function flowsOf(known: Known, scope: Scope): Strip[] {
+function flowsOf(known: Known, scope: Scope, story: boolean): Strip[] {
   if (known.flows) return known.flows;
   const flows: Strip[] = [];
   const { lines } = known;
@@ -632,10 +645,13 @@ function flowsOf(known: Known, scope: Scope): Strip[] {
     const next = lines[i + 1];
     const follows = next?.parent === line.parent && next.from === line.to + 2;
     const { attrs } = line.node;
-    const revision = attrs.revision as { deletion?: unknown } | null | undefined;
+    const revision = attrs.revision as { deletion?: { author?: unknown } } | null | undefined;
+    const gone =
+      !!revision?.deletion &&
+      deletionHidden(story ? inLine(scope.look) : scope.look, revision.deletion.author);
     // A cell's end is not a paragraph's, as in Word; a deleted end shows only in the markup.
     const none = !follows && line.parent.type.name === "tableCell" && endsParent(line);
-    if (!none && !(scope.hideDeleted && revision?.deletion && follows)) {
+    if (!none && !(gone && follows)) {
       flow.pieces.push({
         at: length,
         length: 1,
@@ -865,7 +881,9 @@ function hitsIn(
   // Comments and field starts are characters only for a query that asks for them (`^a`, `^d`).
   const anchors = named.includes(COMMENT) || named.includes(FIELD);
   const known = linesOf(tree, scope, id !== null, anchors);
-  const strips: readonly Strip[] = seeker.crosses ? flowsOf(known, scope) : known.lines;
+  const strips: readonly Strip[] = seeker.crosses
+    ? flowsOf(known, scope, id !== null)
+    : known.lines;
   if (format && !context) return;
   const test = format && context ? formatTest(context, format) : null;
   const fits = test && context ? fitsOf(target, context, test) : null;
@@ -937,11 +955,10 @@ function hitsIn(
 const bodyState = (state: EditorState) => storyBody(state)?.state ?? state;
 
 const scopeOf = (body: EditorState): Scope => {
-  const view = trackState(body)?.view ?? "markup";
   const word = wordContext(body);
   return {
     codes: fieldCodesShown(body),
-    hideDeleted: view !== "markup",
+    look: reviewLook(body),
     controls: word?.envelope.controls,
     stories: word?.stories,
   };
@@ -1676,6 +1693,9 @@ export function replaceInComments(
     const tr = body.tr.setMeta(untracked, true).setMeta(closeHistory, true);
     if (added) withEnvelope(tr, added);
     host.dispatch(setComments(tr, comments, next));
+    // Refused (the document is protected): none of them was replaced.
+    if (bodyState(editor.state) === body)
+      return { ...report, replaced: 0, refused: report.refused + report.replaced };
   }
   return report;
 }

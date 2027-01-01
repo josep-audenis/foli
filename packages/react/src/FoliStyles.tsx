@@ -105,7 +105,8 @@ export function FoliStyles({ readOnly = false, ...props }: FoliStylesProps) {
   );
 }
 
-function Pane({
+/** A pane beside the pages: its name, a button and Escape to put it away. @internal */
+export function Pane({
   t,
   label,
   onClose,

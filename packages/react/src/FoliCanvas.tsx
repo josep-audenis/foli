@@ -1,20 +1,23 @@
 import {
   type Editor,
+  type EditorState,
   type PasteMode,
   pagesSideBySide,
+  type ReviewEntry,
   selectedNumbers,
   type ViewLayout,
   viewLayout,
 } from "@folijs/core";
 import { EditorView, type EditorViewOptions } from "@folijs/view";
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
   useActiveEditor,
   useEditorOrContext,
   useEditorState,
   useIsomorphicLayoutEffect,
 } from "./editor.js";
-import { translate, useMessages } from "./messages.js";
+import { translate, translator, useMessages } from "./messages.js";
+import { reviewText } from "./review-text.js";
 
 /** The canvas's strings, in English (39.1): its default `label`, and what it announces. */
 export const canvasMessages = ["Document", "Numbers or bullets of level {level} selected"] as const;
@@ -101,7 +104,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
   },
   ref,
 ) {
-  const messages = useMessages(undefined);
+  const messages = useMessages<Partial<Readonly<Record<string, string>>>>(undefined);
   const label = givenLabel ?? translate(messages, "Document");
   const editor = useEditorOrContext(given, "FoliCanvas");
   const editorLayout = useEditorState(viewLayout, { editor });
@@ -156,6 +159,11 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     latestPaste.current?.(mode);
   }).current;
 
+  const balloonText = useMemo(() => {
+    const t = translator(messages);
+    return (entry: ReviewEntry, state: EditorState) => reviewText(t, state, entry);
+  }, [messages]);
+
   // The options at the moment the view is made: its first render already uses them (no web
   // image fetched before the app's resolver is in place).
   const options = {
@@ -168,6 +176,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     onPasteMode,
     zoom,
     onZoom: wheel.current,
+    balloonText,
   };
   const optionsRef = useRef(options);
   optionsRef.current = options;
@@ -201,6 +210,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
       pasteMode: paste.mode,
       zoom,
       onZoom: wheel.current,
+      balloonText,
     });
   }, [
     editor,
@@ -213,6 +223,7 @@ export const FoliCanvas = forwardRef<FoliCanvasHandle, FoliCanvasProps>(function
     paste.mode,
     zoom,
     wheel.current,
+    balloonText,
   ]);
 
   return (

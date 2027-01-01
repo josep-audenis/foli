@@ -756,6 +756,15 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   date of resolving is kept); deleted comments are not kept anywhere. Two people of one name in
   one comment are told apart by name only: every `@Name` links the latest picked. A Word mention
   with other formatting than its link is not editable in the pane (replied to, resolved, deleted).
+- Show Markup (56.1): changes show in the line by default (Word's default is formatting in balloons).
+  Balloons stand beside the body's pages in Print Layout with all markup shown; headers, footers, notes, text
+  boxes, print (the browser's own command too), PDF and the print preview show changes in the line. Those that do not fit beside their page are
+  counted in the last (`… +3`), and all are in the Reviewing Pane. A balloon is not a place the keyboard
+  or a screen reader reaches: the pane is. With comments off only their shading goes; the
+  comments pane has its own switch. An app that makes its own `EditorView` gives `balloonText` for
+  another language than English. With balloons shown, a key is painted a frame or so later
+  ([benchmarks.md](benchmarks.md)).
+- The Reviewing Pane (56.2) lists tracked changes, not comments (Word lists both); those are in the comments pane.
 - Comment-only mode (`commentOnly`, 1.10) is enforced in the client by a transaction filter: an
   app that lets untrusted users save checks their changes on its server (`onlyCommentSteps`).
   Comments stay body-only, so a commenter cannot comment in headers, footers or notes. Without
@@ -768,6 +777,46 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   an edit, with the edit (before, they stayed; not checked against what Word does). The tracking switch is the
   document's (`settings.trackRevisions`, schema 7): a document with it set, or an imported
   `.docx` that tracks changes, cannot be read by 1.5 or earlier.
+
+## Protection (Phase 56)
+
+A document's protection ([ADR-0032](decisions/ADR-0032-review-and-protection.md)) is a guard against slips, not
+security: the document is not encrypted, and who has the file can take the protection out.
+
+- Kept in the file and not followed, each closed in Foli where Word opens it: the ranges some people may edit
+  (`w:permStart`, `w:permEnd`), legacy form fields (`w:ffData`), and the headers of a form's open sections.
+- Formatting limited to some styles (`w:formatting`, locked styles) is kept and not followed: where the
+  protection takes edits, it takes any formatting. Restrict Editing does not offer it.
+- A form takes no new comments (Word's object model takes them), a control of a kind Foli does not model stays
+  closed, and no protected document but one for tracked changes has its properties edited.
+- Tab in a form goes through the body's fields and the text boxes' in it. A header's or a note's fields are their own
+  round, entered with a double click or the toolbar.
+- A password hashed with MD2, MD4, RIPEMD-128, RIPEMD-160 or WHIRLPOOL, or more than 10,000,000 times, is kept and
+  cannot be checked: only Word stops that protection. Word looks at the first 15 characters of a password, and so
+  does Foli.
+- `editor.can()` does not ask protection (but for accepting, rejecting and turning tracking off): a custom toolbar item
+  reads `documentProtection` or `protectionAllowsInput`. Foli's toolbar turns its own items off and leaves an app's
+  on; what such an item does is refused all the same.
+- "Tracked changes" refuses Foli's commands that accept, reject or turn tracking off. An app that takes a
+  change's mark away with steps of its own is not stopped: a server that must hold it checks what it receives.
+- A form's field takes no note and no text box, and a table only where the field is a table's cell, also when it is of
+  rich text. Lists, alignment, spacing and borders are on where whole paragraphs are in the field, not in one that is
+  in a line.
+- In a shared session a client of an earlier release does not follow it, and its own `.docx` export leaves it out.
+
+## Check Accessibility (Phase 56)
+
+- It finds eight things: alt text missing, tables without a header row, merged cells, headings skipped, weak contrast,
+  links that say nothing, no title, no language. Word's checker has more rules, a picture that
+  is not in line with the text among them.
+- Contrast: 4.5:1, and 3:1 for text of 18 points, or 14 and bold. Text with the automatic color is taken as readable, as
+  Word switches it to white on dark fills; Foli draws it black. Text over a picture, a gradient or an object that stands
+  behind it is not judged.
+- Only Word's "Repeat as header row" makes a header row. Tables of one row or one column are left out.
+- The first heading may be of any level, and only the body's are read. A web address as a link's text is not said to be
+  unclear. The link texts that say nothing are known in Foli's seven languages.
+- Objects inside a group are not checked, as Foli keeps the group whole. Merged cells, a link's text and a language are explained
+  and gone to, not fixed with a press.
 
 ## Collaboration
 
@@ -1048,6 +1097,10 @@ Unstable (0.x). Details in the [package README](../packages/agent/README.md).
 - The tools' words (names, descriptions, schemas) cost a model about 25,700 characters, 29,900
   with code mode's `run`, and the instructions 2,700 (43.9, ADR-0013): a large part of a small
   model's context. Not yet tried with a fresh model over every tool of Phase 43.
+
+- A protected document (56.7) is edited as its protection allows: a form's controls in the body are filled, comments
+  are added, or nothing. A session does not start or stop protection, and there is no tool to combine two copies or to check
+  accessibility.
 
 ## The MCP server (`@folijs/mcp`)
 
@@ -1669,12 +1722,16 @@ order of the pane and the words of its menu are Foli's reading.
   them (`embedImages`), as the try page does up to its budget (3 MB an image, 10 MB a document). A
   picture replaced by another under the same part name, with the same size on the page, alt text and
   other properties, is not marked as a change: the revised one shows.
-- Compare (`compareDocuments`, 42.13) compares the body only: the result's headers, footers,
-  notes, comments, styles, numbering and section setups are the revised document's, unmarked.
-  Word's options are fixed at its defaults (word level, formatting on); moves are a deletion
-  and an insertion; a table's, row's or cell's properties, a section break and the paragraph
-  mark's own formatting are not compared, so Reject All does not bring back the original's
-  section breaks, paragraph mark formatting or table, row and cell properties. A table whose
+- Compare (`compareDocuments`, 42.13, 56.3) compares the body, headers, footers, notes, text boxes and
+  comments. The result's styles, numbering and section setups are the revised document's,
+  unmarked, and the result is not protected. Moves are a deletion and an insertion (Word's
+  "Moves" is not offered); a table's, row's or cell's properties, a section break and the
+  paragraph mark's own formatting are not compared, so Reject All does not bring back the original's
+  section breaks, paragraph mark formatting or table, row and cell properties. A header only the
+  original has is added with its text deleted: accepting leaves an empty header. Where the two have another
+  number of sections, which section a header was of is not known: it is then the revised document's, and the
+  original's own are added only where the revised has none. A comment only the
+  original has stays beside the revised's, and accepting or rejecting does not take it away. A table whose
   number of columns changed is deleted and inserted whole, with a paragraph between them (Word's
   tables cannot touch) that accepting and rejecting remove. Deleted content keeps the original's
   style ids, read in the revised document's definitions, and its list numbering where the
@@ -1695,4 +1752,16 @@ order of the pane and the words of its menu are Foli's reading.
   document has its content marked inserted, but Word keeps the control itself when rejecting
   (Word does not track controls): Word's Reject All on the comparison keeps an inserted control as
   an empty placeholder. Beyond the bounds,
-  large changed regions show as deleted and inserted whole rather than word by word.
+  large changed regions show as deleted and inserted whole rather than word by word. Rejecting an inserted table row that
+  starts a vertical merge leaves that row's text, still marked as inserted, in the row below it; no text of the
+  original is lost.
+- Combine (`combineDocuments`, 56.3) keeps the first document's controls, bookmarks and sections; the
+  second's own are dropped, their text kept. Of two formatting changes of one text it keeps one
+  (`formattingFrom`), unmarked; formatting added to text whose formatting change is still pending is part of that change,
+  so what the second copy added there is kept only with `"revised"`. At one place the first's insertion comes before the second's (Word puts the second's
+  first). Its tracked changes say what each copy did; what one copy had accepted already is nobody's change in it.
+  Where that leaves it open (the other copy still has that change, a row was emptied by it, a letter repeats beside
+  it), the text can show once more as the user's own change, and is then to be rejected there. What the two have
+  different without tracking in a link's address or in a table row's properties (the header row) is not
+  marked: the first's stays. Where sections share a header in the first and not in the second, the section
+  with another in the second gets a header of its own, which it keeps when the changes are rejected.

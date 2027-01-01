@@ -10,8 +10,10 @@ import {
   type Step,
 } from "../transform/steps.js";
 import { TransformError } from "../transform/transform.js";
+import type { ControlJSON } from "../v3/document.js";
 import { changeName, runningChange } from "./change.js";
 import { isShared } from "./ids.js";
+import { keptProtection, PROTECTION, protectionKey } from "./protecteddoc.js";
 import { Selection, type SelectionJSON } from "./selection.js";
 import {
   type Command,
@@ -134,6 +136,8 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
         const own = tr.getMeta(historyKey) as HistoryState | undefined;
         if (own) return own;
         if (!tr.docChanged) return hist;
+        // Protected from now on: what was done before is not undone under it, as in Word.
+        if (startsProtection(tr, oldState)) return EMPTY;
 
         const root = tr.getMeta("appendedTransaction") as Transaction | undefined;
         const rootOp = root?.getMeta(historyOp) as "undo" | "redo" | undefined;
@@ -230,6 +234,25 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
       },
     },
   });
+}
+
+/**
+ * Whether `tr` protects the document (in another way than it was), for an editor that follows it.
+ * Received steps make one's own unconfirmed start or stop again: what counts is how it ends.
+ */
+function startsProtection(tr: Transaction, state: EditorState): boolean {
+  const last = tr.steps
+    .filter(
+      (step) =>
+        step instanceof EnvelopeStep && step.key === "controls" && step.path[0] === PROTECTION,
+    )
+    .at(-1) as EnvelopeStep | undefined;
+  if (!last || !state.plugins.some((plugin) => plugin.key === protectionKey)) return false;
+  const was = wordContext(state)?.envelope.controls?.[PROTECTION];
+  return (
+    !!keptProtection({ [PROTECTION]: last.after as ControlJSON })?.protection &&
+    JSON.stringify(last.after) !== JSON.stringify(was)
+  );
 }
 
 /**

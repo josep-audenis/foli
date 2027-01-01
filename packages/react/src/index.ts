@@ -10,6 +10,7 @@ export {
   useEditorState,
   useFoliEditor,
 } from "./editor.js";
+export { FoliAccessibility, type FoliAccessibilityProps } from "./FoliAccessibility.js";
 export {
   type BackstageMessages,
   backstageMessages,
@@ -71,6 +72,8 @@ export {
   type PrintPreviewMessages,
   printPreviewMessages,
 } from "./FoliPrintPreview.js";
+export { FoliRestrictEditing, type FoliRestrictEditingProps } from "./FoliRestrictEditing.js";
+export { FoliReviewingPane, type FoliReviewingPaneProps } from "./FoliReviewingPane.js";
 export {
   FoliRuler,
   type FoliRulerProps,

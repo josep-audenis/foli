@@ -702,6 +702,14 @@ export const lookChanged = "lookChanged";
  */
 export const remadeChanges = "remadeChanges";
 
+/**
+ * On a transaction a plugin of Foli's appends (true): it takes away or records what goes with the
+ * edit before it (a comment, a note, a text box's text). What let the edit be made lets this be
+ * made too, or half of it would stay.
+ * @internal
+ */
+export const followsEdit = "followsEdit";
+
 Step.jsonID("envelope", (_schema, value) => {
   const json = record(value, "$", ["stepType", "key", "path", "before", "after"]);
   const key = json.key as EnvelopeKey;
@@ -848,6 +856,26 @@ function storyEditResult(step: StoryEditStep, doc: Node): Node | null {
     storyResults.set(step, result);
   }
   return result;
+}
+
+/**
+ * The stories `steps` change, each as it is in `stories` and as they leave it (null: none).
+ * @internal
+ */
+export function changedStories(
+  stories: ReadonlyMap<string, Story>,
+  steps: readonly Step[],
+): { before: Story | null; after: Story | null }[] {
+  const now = new Map<string, Story | null>();
+  for (const step of steps) {
+    if (step instanceof StoryStep) now.set(step.id, step.after);
+    else if (step instanceof StoryEditStep) {
+      const story = now.has(step.id) ? now.get(step.id) : stories.get(step.id);
+      const doc = story && storyEditResult(step, story.doc);
+      if (story && doc) now.set(step.id, { ...story, doc });
+    }
+  }
+  return [...now].map(([id, after]) => ({ before: stories.get(id) ?? null, after }));
 }
 
 /** `doc` after `steps`, or null when one does not apply. */

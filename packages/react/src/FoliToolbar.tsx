@@ -3,6 +3,8 @@ import {
   acceptAllChanges,
   acceptChange,
   acceptChangeAndNext,
+  acceptShownChanges,
+  accessibilityPaneShown,
   addComment,
   addRepeatingItem,
   alignAt,
@@ -43,6 +45,7 @@ import {
   distributeColumns,
   distributeRows,
   documentLook,
+  documentProtection,
   documentSections,
   type Editor,
   type EditorState,
@@ -119,6 +122,7 @@ import {
   rejectAllChanges,
   rejectChange,
   rejectChangeAndNext,
+  rejectShownChanges,
   removeCoverPage,
   removeLink,
   removeSectionBreak,
@@ -127,6 +131,9 @@ import {
   requestedStyle,
   requestsLinkEditor,
   resolveComment,
+  restrictPaneShown,
+  reviewingPaneShown,
+  reviewList,
   rulerShown,
   type SectionJSON,
   type SectionSetup,
@@ -174,6 +181,7 @@ import {
   setReviewView,
   setSectionSetup,
   setShapeLook,
+  setShownMarkup,
   setSpellingShown,
   setStoryLinked,
   setTableProperties,
@@ -199,6 +207,7 @@ import {
   tableStyleOptions,
   tableStyles,
   textDirectionAt,
+  toggleAccessibilityPane,
   toggleAlignmentGuides,
   toggleCommentsPane,
   toggleCrop,
@@ -208,6 +217,8 @@ import {
   toggleHeaderRow,
   toggleList,
   toggleMark,
+  toggleRestrictPane,
+  toggleReviewingPane,
   toggleRuler,
   toggleStylesPane,
   toggleVerticalAlign,
@@ -317,6 +328,7 @@ import {
 } from "./messages.js";
 import { PASTE_LABELS, PasteSpecialDialog } from "./PasteDialog.js";
 import { type DialogColor, sameColor, shade, shadeLink, shadesOf } from "./palette.js";
+import { closedBy, PROTECTED } from "./protection.js";
 import {
   AltTextDialog,
   ClipboardDialog,
@@ -1079,6 +1091,78 @@ export interface Action extends ToolbarAction {
   sample?: ((state: EditorState) => ReactNode) | undefined;
   /** `label` is a name of the document's or the app's: shown as it is in every language. */
   verbatim?: boolean | undefined;
+}
+
+/** At most so many people to choose from in Show Markup. */
+const MOST_PEOPLE = 40;
+
+/** Show Markup's entries: what shows of the changes, where, and whose. */
+function markupActions(body: Editor): readonly Action[] {
+  const markup = (state: EditorState) => trackState(state)?.markup;
+  const kinds = [
+    ["comments", "Comments"],
+    ["changes", "Insertions and deletions"],
+    ["formatting", "Formatting"],
+  ] as const;
+  const balloons = [
+    ["all", "Show revisions in balloons"],
+    ["inline", "Show all revisions inline"],
+    ["formatting", "Show only formatting in balloons"],
+  ] as const;
+  const { state } = body;
+  const hidden = markup(state)?.hiddenAuthors ?? [];
+  const people = [
+    ...new Set([
+      ...hidden,
+      ...reviewList(state).map((entry) => entry.author),
+      ...(wordContext(state)?.envelope.comments ?? []).map((comment) => comment.author),
+    ]),
+  ]
+    .sort((a, b) => a.localeCompare(b))
+    .slice(0, MOST_PEOPLE);
+  return [
+    ...kinds.map(
+      ([key, label]): Action => ({
+        key,
+        label,
+        checked: (now) => markup(now)?.[key] !== false,
+        command: (now, dispatch) =>
+          setShownMarkup({ [key]: markup(now)?.[key] === false })(now, dispatch),
+      }),
+    ),
+    ...balloons.map(
+      ([value, label]): Action => ({
+        key: `balloons-${value}`,
+        label,
+        heading: "Balloons",
+        checked: (now) => (markup(now)?.balloons ?? "inline") === value,
+        command: setShownMarkup({ balloons: value }),
+      }),
+    ),
+    {
+      key: "everyone",
+      label: "All reviewers",
+      heading: "Specific people",
+      checked: (now) => !markup(now)?.hiddenAuthors?.length,
+      command: setShownMarkup({ hiddenAuthors: [] }),
+    },
+    ...people.map((author): Action => {
+      const out = (now: EditorState) => markup(now)?.hiddenAuthors ?? [];
+      return {
+        key: `person:${author}`,
+        label: author || "Unknown author",
+        verbatim: author !== "",
+        heading: "Specific people",
+        checked: (now) => !out(now).includes(author),
+        command: (now, dispatch) =>
+          setShownMarkup({
+            hiddenAuthors: out(now).includes(author)
+              ? out(now).filter((name) => name !== author)
+              : [...out(now), author],
+          })(now, dispatch),
+      };
+    }),
+  ];
 }
 
 /** The entries under each list menu's tiles (`ListMenu`), the menus told by them. */
@@ -3499,11 +3583,54 @@ const RIBBON_ITEMS: readonly Item[] = [
     command: toggleCommentsPane,
   },
   {
+    // Word's Review ▸ Accessibility ▸ Check Accessibility (56.6).
+    key: "accessibility",
+    label: "Check Accessibility",
+    text: "Check Accessibility",
+    enabled: isWord,
+    pressed: accessibilityPaneShown,
+    command: toggleAccessibilityPane,
+  },
+  {
+    // Word's Review ▸ Tracking ▸ Reviewing Pane (56.2).
+    key: "reviewingPane",
+    label: "Reviewing Pane",
+    text: "Reviewing Pane",
+    enabled: isWord,
+    pressed: reviewingPaneShown,
+    command: toggleReviewingPane,
+  },
+  {
+    // Word's Review ▸ Tracking ▸ Show Markup (56.1).
+    key: "showMarkup",
+    label: "Show Markup",
+    text: "Show Markup",
+    enabled: (state) => trackState(state) !== null,
+    actions: markupActions,
+  },
+  {
+    // Word's Review ▸ Protect (56.4).
+    key: "restrictEditing",
+    label: "Restrict Editing",
+    text: "Restrict Editing",
+    enabled: isWord,
+    pressed: restrictPaneShown,
+    command: toggleRestrictPane,
+  },
+  {
     key: "compare",
     label: "Compare",
     text: "Compare",
     enabled: isWord,
     dialog: (props: ToolbarDialogProps) => <CompareDialog {...props} />,
+  },
+  {
+    // Word's Review ▸ Compare ▸ Combine (56.3).
+    key: "combine",
+    label: "Combine",
+    text: "Combine",
+    enabled: isWord,
+    dialog: (props: ToolbarDialogProps) => <CompareDialog {...props} combine />,
   },
   // Table Layout, Picture Format and the Arrange groups (49.6).
   ...CELL_PLACES,
@@ -4569,7 +4696,12 @@ export type ToolbarItemName =
   | "nextComment"
   | "resolveComment"
   | "showComments"
+  | "restrictEditing"
+  | "accessibility"
+  | "reviewingPane"
+  | "showMarkup"
   | "compare"
+  | "combine"
   | "cellTopLeft"
   | "cellCenterLeft"
   | "cellBottomLeft"
@@ -4637,6 +4769,7 @@ type ToolbarDialogItemName =
   | "formula"
   | "wordCount"
   | "compare"
+  | "combine"
   | "altText"
   | "language"
   | "keyboardShortcuts"
@@ -4797,7 +4930,8 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "tableOfFigures:G updateFigures:V crossReference:RF",
   review:
     "spelling:Q wordCount:W newComment:C2 deleteComment:D previousComment:V nextComment:N " +
-    "showComments:P1 reviewView:TD compare:M",
+    "showComments:P1 reviewView:TD compare:M combine:B restrictEditing:PE " +
+    "showMarkup:TM reviewingPane:TP accessibility:A1",
   view:
     "readMode:F printLayout:P webLayout:L1 outlineView:U focusMode:O ruler:R navigationPane:K " +
     "zoom100:J onePage:1 multiplePages:2 pageWidth:I",
@@ -4842,11 +4976,13 @@ const DELETE_COMMENT_ACTIONS = (body: Editor) => commentActions(body).slice(0, 2
 const ACCEPT_ACTIONS: readonly Action[] = [
   { key: "acceptNext", label: "Accept and move to next", command: acceptChangeAndNext },
   { key: "acceptThis", label: "Accept change", command: acceptChange },
+  { key: "acceptShown", label: "Accept all changes shown", command: acceptShownChanges },
   { key: "acceptAll", label: "Accept all changes", command: acceptAllChanges() },
 ];
 const REJECT_ACTIONS: readonly Action[] = [
   { key: "rejectNext", label: "Reject and move to next", command: rejectChangeAndNext },
   { key: "rejectThis", label: "Reject change", command: rejectChange },
+  { key: "rejectShown", label: "Reject all changes shown", command: rejectShownChanges },
   { key: "rejectAll", label: "Reject all changes", command: rejectAllChanges() },
 ];
 
@@ -4877,7 +5013,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
     home: ["Editing", "Paragraph", "Font", "Clipboard"],
     insert: ["Links", "Pages", "Text", "Symbols", "Illustrations", "Header & Footer", "Tables"],
     layout: ["Arrange", "Paragraph", "Page Setup"],
-    review: ["Language", "Comments", "Compare", "Tracking", "Proofing"],
+    review: ["Language", "Accessibility", "Protect", "Comments", "Compare", "Tracking", "Proofing"],
     tableLayout: ["Draw", "Data", "Table", "Merge", "Cell Size", "Alignment", "Rows & Columns"],
   };
   const drawIcons = (tab: ToolbarTab): ToolbarTab => {
@@ -5083,6 +5219,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
       label: "Review",
       items: [
         group("Proofing", large(t.spelling), t.wordCount, t.autoFormat),
+        group("Accessibility", large(t.accessibility)),
         group("Language", large(t.language)),
         group(
           "Comments",
@@ -5097,7 +5234,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
           t.resolveComment,
           t.showComments,
         ),
-        group("Markup", t.reviewView),
+        group("Markup", t.reviewView, t.showMarkup, t.reviewingPane),
         group(
           "Tracking",
           large(t.trackChanges),
@@ -5115,7 +5252,8 @@ const RIBBON: readonly ToolbarTab[] = (() => {
           t.previousChange,
           t.nextChange,
         ),
-        group("Compare", large(t.compare)),
+        group("Compare", large(t.compare), t.combine),
+        group("Protect", large(t.restrictEditing)),
       ],
     },
     {
@@ -5269,6 +5407,12 @@ const FOLI_ITEMS = [
     }),
   ),
 ] as readonly Item[];
+const FOLI_KEYS: ReadonlySet<string> = new Set(FOLI_ITEMS.map((item) => item.key));
+/** Why the document's protection turns `item` off; an app's own is the app's to turn off. */
+const protectedFrom = (item: Item, state: EditorState) => {
+  const key = givenKey(item);
+  return FOLI_KEYS.has(key) ? closedBy(state, key) : null;
+};
 /**
  * Whether `item` is Foli's own, a copy with another label or icon too: it does what that does.
  * `menu`: whether the menu of its arrow is.
@@ -5419,7 +5563,7 @@ export const itemShown = (
 ) =>
   (defaults || key !== "setAsDefault") &&
   (comments || !COMMENT_ITEMS.has(key)) &&
-  (comparable || key !== "compare") &&
+  (comparable || (key !== "compare" && key !== "combine")) &&
   (autoFormats || key !== "autoFormat");
 
 /** The built-in items a comment-only toolbar keeps: commenting, review navigation, the view. */
@@ -5435,6 +5579,9 @@ const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
   "resolveComment",
   "showComments",
   "wordCount",
+  "reviewingPane",
+  "showMarkup",
+  "accessibility",
   "copy",
   "find",
   "selectMenu",
@@ -5461,6 +5608,7 @@ const statesOf =
       pressed: item.pressed?.(state, editor),
       enabled:
         (commentOnly && !COMMENT_ONLY_ITEMS.has(givenKey(item))) ||
+        protectedFrom(item, state) !== null ||
         ((commentOnly || ownComments) &&
           givenKey(item) === "deleteComment" &&
           // Of the thread at the caret, when it is the author's; not every comment at once.
@@ -5738,6 +5886,13 @@ export function FoliToolbar({
   };
   // A story open on its page takes the formatting commands; the body otherwise.
   const editor = useActiveEditor(body);
+  // Drawn again when it changes: what is off says why.
+  const protection = useEditorState(documentProtection, { editor });
+  /** What a pointer over `item` shows: its name, and why it is off when the document's protection is. */
+  const why = (item: Item, name: string) => {
+    const kind = protection && protectedFrom(item, editor.state);
+    return kind ? `${name}. ${tr(PROTECTED[kind])}` : name;
+  };
   // The tabs shown now (a tab with `visible` comes and goes with the selection), as their keys.
   const shownKeys = useEditorState(
     (state, active) =>
@@ -6462,7 +6617,7 @@ export function FoliToolbar({
   });
   linkOwner.current.commands = commands;
   linkOwner.current.disabled = disabled;
-  linkOwner.current.commentOnly = commentOnly;
+  linkOwner.current.commentOnly = commentOnly || closedBy(editor.state, "fontSettings") !== null;
   linkOwner.current.open = dialog !== null;
   /** `name`: what its undo step is called (52.2), Repeat making it again; `on`: a toggle's state. */
   const runHere = (
@@ -7489,7 +7644,12 @@ export function FoliToolbar({
         {backstage && backstageOpen && (
           <FoliBackstage
             {...backstage}
-            readOnly={backstage.readOnly || disabled || commentOnly}
+            readOnly={
+              backstage.readOnly ||
+              disabled ||
+              commentOnly ||
+              closedBy(body.state, "documentProperties") !== null
+            }
             editor={body}
             onBack={closeBackstage}
           />
@@ -7705,8 +7865,8 @@ export function FoliToolbar({
                             className={`foli-toolbar-select foli-toolbar-${item.key}`}
                             aria-label={trLabel(item.label)}
                             title={
-                              drawn === value
-                                ? trLabel(item.label)
+                              drawn === value || off
+                                ? why(item, trLabel(item.label))
                                 : drawn === null
                                   ? tr("{font} is not on this device: shown in another font", {
                                       font: value,
@@ -7807,7 +7967,7 @@ export function FoliToolbar({
                               ? name
                               : undefined
                           }
-                          title={name}
+                          title={why(item, name)}
                           aria-pressed={item.pressed ? Boolean(state?.pressed) : undefined}
                           aria-haspopup={opens ? "menu" : item.dialog ? "dialog" : undefined}
                           aria-expanded={opens ? menu === item.key : undefined}

@@ -72,6 +72,7 @@ const versionOf = (state: EditorState) => state.doc;
 /** The envelope: headers, footers, notes, styles and the last section's setup change it. */
 const envelopeOf = (state: EditorState) => wordContext(state)?.envelope ?? null;
 const reviewOf = (state: EditorState) => trackState(state)?.view ?? "markup";
+const markupOf = (state: EditorState) => trackState(state)?.markup;
 const setupOf = (state: EditorState) => sectionAt(state)?.setup ?? null;
 
 /**
@@ -126,6 +127,7 @@ export function FoliPrintPreview({
   const doc = useEditorState(versionOf, { editor });
   const envelope = useEditorState(envelopeOf, { editor });
   const review = useEditorState(reviewOf, { editor });
+  const markup = useEditorState(markupOf, { editor });
   const setup = useEditorState(setupOf, { editor });
   const pagesRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLElement>(null);
@@ -151,6 +153,7 @@ export function FoliPrintPreview({
       container.style.zoom = "";
       const pages = printedPages(editor.getDocument(), container, {
         review,
+        markup,
         ...(resource ? { resource } : {}),
         extensions: editor.extensions ?? [],
         // Text with no language in the page's, as the editor's (not the dialog's UI locale).
@@ -173,7 +176,7 @@ export function FoliPrintPreview({
       rendered.current?.destroy();
       rendered.current = null;
     };
-  }, [editor, doc, envelope, review, resource]);
+  }, [editor, doc, envelope, review, markup, resource]);
 
   /** The zoom that shows the page shown whole in the preview's area. */
   const fit = () => {

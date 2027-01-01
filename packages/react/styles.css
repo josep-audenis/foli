@@ -1505,6 +1505,58 @@
   overflow-wrap: anywhere;
 }
 
+/* Restrict Editing (56.4). */
+.foli-restrict p {
+  margin: 8px 0;
+}
+.foli-restrict fieldset {
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+.foli-restrict legend {
+  padding: 0 0 4px;
+}
+.foli-restrict form label {
+  display: block;
+  padding: 2px 0;
+}
+.foli-restrict input[type="radio"] {
+  margin-inline: 0 6px;
+}
+.foli-restrict input[type="password"] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  margin-bottom: 4px;
+  font: inherit;
+}
+.foli-restrict .foli-restrict-error {
+  color: var(--foli-error-color, #b3261e);
+}
+/* Why an edit was refused, for a moment. */
+.foli-protected-note {
+  position: fixed;
+  inset-block-end: 40px;
+  inset-inline: 0;
+  z-index: 21;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin-inline: auto;
+  padding: 8px 16px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+  background: var(--foli-toolbar-background);
+  color: var(--foli-toolbar-color);
+  pointer-events: none;
+}
+@media print {
+  .foli-protected-note {
+    display: none;
+  }
+}
+
 /* New Style and Modify Style: the preview on the page's own ground. */
 .foli-style-preview {
   max-height: 10em;
@@ -2345,6 +2397,17 @@
   padding: 4px 8px;
   border: 1px solid var(--foli-border-color);
   border-radius: 4px;
+}
+.foli-compare details {
+  flex-basis: 100%;
+}
+.foli-compare details fieldset {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.foli-compare .foli-compare-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
 }
 .foli-clipboard-dialog h2,
 .foli-clipboard-dialog p,
@@ -3238,4 +3301,102 @@
 
 .foli-chart-data-locked {
   margin: 0;
+}
+
+/* The Reviewing Pane (56.2): rows of one height, drawn only in sight. */
+.foli-accessibility p {
+  margin: 8px 0 0;
+}
+.foli-accessibility h3 {
+  margin: 12px 0 4px;
+  font-size: 1em;
+}
+.foli-accessibility summary {
+  padding: 4px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.foli-accessibility ul {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.foli-accessibility li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--foli-border-color);
+}
+.foli-accessibility-go {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.foli-accessibility form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+.foli-accessibility form input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+.foli-reviewing .foli-styles-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.foli-reviewing p {
+  margin: 8px 0 0;
+}
+.foli-reviewing-counts {
+  opacity: 0.8;
+}
+.foli-reviewing-list {
+  flex: 1;
+  min-height: 12em;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+}
+.foli-reviewing-entry {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 4.5em;
+  padding: 4px 6px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--foli-border-color);
+  cursor: pointer;
+}
+.foli-reviewing-entry:hover {
+  background: var(--foli-toolbar-hover);
+}
+.foli-reviewing-entry[aria-selected="true"] {
+  background: var(--foli-toolbar-pressed);
+}
+.foli-reviewing-who {
+  overflow: hidden;
+  font-size: 0.9em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foli-reviewing-text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (forced-colors: active) {
+  .foli-reviewing-entry[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

@@ -6,6 +6,7 @@ import {
   deleteColumns,
   deleteRows,
   deleteTable,
+  documentProtection,
   type Editor,
   type EditorState,
   insertColumn,
@@ -13,6 +14,7 @@ import {
   mergeCells,
   openDialog,
   openLinkEditor,
+  protectionAllowsInput,
   rejectChange,
   restartNumbering,
   splitCell,
@@ -21,6 +23,7 @@ import { making, wordContext } from "@folijs/core/internal";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { cutOrCopy, pasteClipboard } from "./clipboard.js";
 import { useLang, useMessages } from "./messages.js";
+import { fillsParagraphs } from "./protection.js";
 
 /** One entry of the right-click menu. */
 export interface ContextMenuItem {
@@ -215,6 +218,13 @@ export interface FoliContextMenuProps {
 /** What a read-only and a comment-only document offer. */
 const READ_ONLY = new Set(["copy"]);
 const COMMENT_ONLY = new Set(["copy", "newComment"]);
+/** What a protected form offers in a field: text and how it looks, not what is around it. */
+const FILLING = new Set(["cut", "copy", "paste", "font", "link"]);
+/** And where whole paragraphs are in the field. */
+const FILLING_PARAGRAPHS = new Set([
+  ...FILLING,
+  ..."paragraph listIndents restartNumbering continueNumbering numberingValue".split(" "),
+]);
 
 /**
  * Word's right-click menu for the document: a WAI-ARIA menu at the pointer (`.foli-menu`, as the
@@ -237,7 +247,20 @@ export function FoliContextMenu({
   const t = (label: string) => messages?.[label] ?? label;
   const all = typeof items === "function" ? items(defaultContextMenuItems) : items;
   const state = editor.state;
-  const allowed = readOnly ? READ_ONLY : commentOnly ? COMMENT_ONLY : null;
+  // The app's mode and the document's protection: the stricter holds.
+  const kind = documentProtection(state)?.kind;
+  const allowed =
+    readOnly ||
+    kind === "readOnly" ||
+    (kind === "forms" && (commentOnly || !protectionAllowsInput(state)))
+      ? READ_ONLY
+      : commentOnly || kind === "comments"
+        ? COMMENT_ONLY
+        : kind === "forms"
+          ? fillsParagraphs(state)
+            ? FILLING_PARAGRAPHS
+            : FILLING
+          : null;
   // Once, when it opens: the dry runs read the document.
   const [shown] = useState(() =>
     all.filter((item) => (!allowed || allowed.has(item.key)) && (item.enabled?.(state) ?? true)),

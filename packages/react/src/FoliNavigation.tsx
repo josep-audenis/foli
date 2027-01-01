@@ -423,6 +423,7 @@ function searchKey(state: EditorState): readonly unknown[] {
     envelope?.defaults,
     envelope?.theme,
     trackState(state)?.view,
+    trackState(state)?.markup,
     fieldCodesShown(state),
   ];
 }

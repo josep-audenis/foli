@@ -4,10 +4,13 @@
  * `w:defaultTabStop`, `w:mirrorMargins`, `w:evenAndOddHeaders`
  * and the note properties
  * of `w:footnotePr` and `w:endnotePr`, and reads `w:doNotUseHTMLParagraphAutoSpacing`; with a page
- * color it turns on `w:displayBackgroundShape` (Word shows the color only then). The rest is kept
+ * color it turns on `w:displayBackgroundShape` (Word shows the color only then).
+ * `w:documentProtection` is read into an entry of the document's `controls` (ADR-0032), all its
+ * attributes, and written back from there. The rest is kept
  * verbatim, and so is the part when none of them changes.
  */
-import type { NotePropertiesJSON, WordSettingsJSON } from "@folijs/core";
+import type { ControlJSON, NotePropertiesJSON, WordSettingsJSON } from "@folijs/core";
+import { protectionAttributes } from "@folijs/core/internal";
 import { noBackground } from "./background.js";
 import { child, isW, toggle, W } from "./import/ooxml.js";
 import { parseXml, type XmlElement } from "./xml.js";
@@ -198,6 +201,56 @@ export function withTrackRevisions(source: string, root: XmlElement, on: boolean
   return placed(source, root, "trackRevisions", on ? `<${prefixOf(root)}trackRevisions/>` : "");
 }
 
+const escaped = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+/** A `w:documentProtection` with `attributes`, "" for none. */
+const protectionXml = (prefix: string, attributes: Readonly<Record<string, string>>): string => {
+  const written = Object.entries(attributes).map(
+    ([name, value]) => ` ${prefix}${name}="${escaped(value)}"`,
+  );
+  return written.length ? `<${prefix}documentProtection${written.join("")}/>` : "";
+};
+
+/** The attributes of `settings`' `w:documentProtection`, null without one. */
+function protectionIn(settings: XmlElement | undefined): Record<string, string> | null {
+  const element = settings && elementsOf(settings).find((c) => isW(c, "documentProtection"));
+  return element
+    ? Object.fromEntries(
+        element.attributes.filter((a) => a.ns === W).map((a) => [a.local, a.value]),
+      )
+    : null;
+}
+
+/**
+ * The document's protection as the model keeps it, undefined when the part says none.
+ * @internal
+ */
+export function readProtection(settings: XmlElement | undefined): ControlJSON | undefined {
+  // An element that says nothing protects nothing: the part keeps it as it is.
+  const ext = protectionXml("w:", protectionIn(settings) ?? {});
+  return ext ? { kind: "other", ext } : undefined;
+}
+
+/**
+ * `source` (a settings part, `root` its `w:settings`) protected as `protection` says; as it is when
+ * it already says so.
+ * @internal
+ */
+export function withProtection(
+  source: string,
+  root: XmlElement,
+  protection: ControlJSON | undefined,
+): string {
+  if (!protection) return source;
+  const wanted = protectionAttributes(protection.ext ?? "");
+  const now = protectionIn(root) ?? {};
+  const names = new Set([...Object.keys(wanted), ...Object.keys(now)]);
+  return [...names].every((name) => wanted[name] === now[name])
+    ? source
+    : placed(source, root, "documentProtection", protectionXml(prefixOf(root), wanted));
+}
+
 /** A note properties element: `kept` (its separators, verbatim) after the properties. */
 function notesXml(prefix: string, local: string, v: NotePropertiesJSON, kept = ""): string {
   const value = (name: string, x: string | number | undefined) =>
@@ -310,6 +363,7 @@ export function newSettingsXml(
   trackRevisions: boolean,
   settings: WordSettingsJSON = {},
   fresh = false,
+  protection?: ControlJSON,
 ): string {
   const compat =
     (settings.doNotUseHTMLParagraphAutoSpacing ? `<w:${SPACING}/>` : "") +
@@ -334,6 +388,7 @@ export function newSettingsXml(
     (settings.mirrorMargins ? "<w:mirrorMargins/>" : "") +
     (settings.hideSpellingErrors ? "<w:hideSpellingErrors/>" : "") +
     (trackRevisions ? "<w:trackRevisions/>" : "") +
+    (protection ? protectionXml("w:", protectionAttributes(protection.ext ?? "")) : "") +
     (settings.defaultTabStop !== undefined
       ? `<w:defaultTabStop w:val="${settings.defaultTabStop}"/>`
       : "") +

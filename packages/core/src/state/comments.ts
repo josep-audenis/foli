@@ -13,6 +13,7 @@ import { ReplaceStep, type Step } from "../transform/steps.js";
 import type { CommentJSON } from "../v3/document.js";
 import { closeHistory } from "./history.js";
 import { freshId } from "./ids.js";
+import { documentProtection } from "./protecteddoc.js";
 import { revealSelection } from "./review.js";
 import { AllSelection, Selection, TextSelection } from "./selection.js";
 import {
@@ -24,7 +25,7 @@ import {
   type Transaction,
 } from "./state.js";
 import { now, REVIEW_MARKS, trackState, untracked } from "./track.js";
-import { CommentStep, setComments, storyBody, wordContext } from "./word.js";
+import { CommentStep, followsEdit, setComments, storyBody, wordContext } from "./word.js";
 
 const ANCHORS = new Set(["commentStart", "commentEnd", "commentReference"]);
 
@@ -557,8 +558,9 @@ export function onlyCommentSteps(
 
 const commentOnlyKey = new PluginKey("commentOnly");
 
-/** Whether `state` is in comment-only mode (`commentOnly()` among its plugins). */
+/** Whether `state` lets only comments change: `commentOnly()` among its plugins, or its document's protection. */
 export const isCommentOnly = (state: EditorState): boolean =>
+  documentProtection(state)?.kind === "comments" ||
   state.plugins.some((plugin) => plugin.spec.key === commentOnlyKey);
 
 /**
@@ -615,7 +617,7 @@ export function commentsPlugin(): Plugin {
           for (const t of thread(comments, id)) gone.add(t);
       const present = [...gone].filter((id) => comments.some((c) => c.id === id));
       if (!present.length) return null;
-      const tr = newState.tr.setMeta(untracked, true);
+      const tr = newState.tr.setMeta(untracked, true).setMeta(followsEdit, true);
       removeComments(tr, comments, new Set(present));
       return tr;
     },

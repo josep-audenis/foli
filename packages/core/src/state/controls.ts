@@ -20,7 +20,7 @@ import {
 import { isSafeLink } from "../schema.js";
 import { Mapping } from "../transform/stepmap.js";
 import { TransformError } from "../transform/transform.js";
-import type { ControlJSON } from "../v3/document.js";
+import type { ControlJSON, SectionJSON } from "../v3/document.js";
 import { parseContent } from "../v3/document.js";
 import { writeCustom } from "../v3/extensions.js";
 import { attempt } from "./attempt.js";
@@ -28,6 +28,7 @@ import { insertHardBreak, insertText } from "./commands.js";
 import { formatDatePicture } from "./fieldupdate.js";
 import { closeHistory, joinHistory } from "./history.js";
 import { idsOf } from "./ids.js";
+import { documentProtection } from "./protecteddoc.js";
 import { marksAt, Selection, TextSelection } from "./selection.js";
 import { type Command, type EditorState, isRemote, Plugin, type Transaction } from "./state.js";
 import { trackedDeletes, trackTransaction } from "./track.js";
@@ -56,11 +57,15 @@ export interface ControlRange {
 }
 
 /**
- * On a transaction: `value` fills a control, `accept` and `reject` resolve tracked changes, `fields`
- * updates fields: what Word lets through where typing is refused.
+ * On a transaction: `value` fills a control, `item` adds an item to a repeating section, `accept` and
+ * `reject` resolve tracked changes, `fields` updates fields: what Word lets through where typing is
+ * refused.
  * @internal
  */
 export const controlEdit = "controlEdit";
+/** Meta: the ids of the controls that are given a value, and stay though all they held goes. */
+const filledControls = "filledControls";
+const filledBy = (tr: Transaction) => (tr.getMeta(filledControls) ?? []) as readonly string[];
 
 const LOCKED_CONTENT = new Set(["contentLocked", "sdtContentLocked"]);
 const LOCKED_CONTROL = new Set(["sdtLocked", "sdtContentLocked"]);
@@ -368,6 +373,229 @@ function signature(
   return parts.join("\u0001");
 }
 
+// ---------- filling in a form ----------
+
+const FILLABLE = new Set<ControlJSON["kind"]>([
+  "text",
+  "richText",
+  "dropDown",
+  "comboBox",
+  "date",
+  "checkbox",
+  "picture",
+]);
+
+/** Whether a form protected for filling in lets `control` be filled. @internal */
+export const controlIsFillable = (control: ControlJSON | undefined): boolean =>
+  !!control && FILLABLE.has(control.kind) && !controlIsReadOnly(control) && !control.deleted;
+
+/**
+ * The places of `tree` a form lets be filled, in order, none in another: the content of each
+ * outermost control that can be (of the cells, for one around cells or rows, whose table stays as
+ * it is). `items`: a repeating section too, whose items come and go. @internal
+ */
+export function fillableRanges(
+  tree: Node,
+  controls: Controls | undefined,
+  items = false,
+): readonly ControlRange[] {
+  if (!controls) return [];
+  const known = items ? undefined : fillable.get(tree);
+  if (known && known.controls === controls) return known.ranges;
+  const ranges: ControlRange[] = [];
+  let end = -1;
+  for (const range of controlsIn(tree)) {
+    if (range.from < end) continue;
+    const control = Object.hasOwn(controls, range.id) ? controls[range.id] : undefined;
+    const section = items && control?.kind === "repeating" && !control.noInsertDelete;
+    if (!section && !controlIsFillable(control)) continue;
+    end = range.to;
+    if (section || range.level === "inline" || range.level === "block") ranges.push(range);
+    else
+      tree.nodesBetween(range.from, range.to, (node, pos) => {
+        if (node.type.name !== "tableCell") return !node.isTextblock;
+        if (pos < range.from) return true;
+        const inside = { from: pos + 1, to: pos + node.nodeSize - 1 };
+        ranges.push({
+          ...range,
+          ...inside,
+          contentFrom: firstCaret(tree, inside.from),
+          contentTo: lastCaret(tree, inside.to),
+        });
+        return false;
+      });
+  }
+  if (!items) fillable.set(tree, { controls, ranges });
+  return ranges;
+}
+const fillable = new WeakMap<Node, { controls: Controls; ranges: readonly ControlRange[] }>();
+
+/** Children `start..end` of a node whose content starts at `at`. */
+interface Run {
+  readonly node: Node;
+  readonly at: number;
+  start: number;
+  end: number;
+}
+const sizeOf = (run: Run, from: number, to: number) => {
+  let size = 0;
+  for (let i = from; i < to; i++) size += run.node.child(i).nodeSize;
+  return size;
+};
+
+/**
+ * Whether children `a` of one tree and `b` of another differ only inside what can be filled. Goes
+ * down to the smallest node that holds every difference first: a key in a long table compares a
+ * paragraph, not the table.
+ */
+function runsFilled(
+  before: Node,
+  a: Run,
+  holesBefore: readonly ControlRange[],
+  after: Node,
+  b: Run,
+  holesAfter: readonly ControlRange[],
+): boolean {
+  const [first, last] = [a.start, a.end];
+  let [x, y] = [a, b];
+  let fromX = x.at + sizeOf(x, 0, x.start);
+  let fromY = y.at + sizeOf(y, 0, y.start);
+  for (;;) {
+    while (x.start < x.end && y.start < y.end && x.node.child(x.start) === y.node.child(y.start)) {
+      const size = x.node.child(x.start).nodeSize;
+      fromX += size;
+      fromY += size;
+      x.start++;
+      y.start++;
+    }
+    while (
+      x.start < x.end &&
+      y.start < y.end &&
+      x.node.child(x.end - 1) === y.node.child(y.end - 1)
+    ) {
+      x.end--;
+      y.end--;
+    }
+    if (x.start === x.end && y.start === y.end) return true;
+    if (x.end - x.start !== 1 || y.end - y.start !== 1) break;
+    const one = x.node.child(x.start);
+    const other = y.node.child(y.start);
+    if (one.isLeaf || !one.sameMarkup(other)) break;
+    x = { node: one, at: fromX + 1, start: 0, end: one.childCount };
+    y = { node: other, at: fromY + 1, start: 0, end: other.childCount };
+    fromX++;
+    fromY++;
+  }
+  // With what is beside it: a paragraph put in at the edge of a field is of the field next to it.
+  if (x.start > (x.node === a.node ? first : 0)) {
+    const { nodeSize } = x.node.child(--x.start);
+    y.start--;
+    fromX -= nodeSize;
+    fromY -= nodeSize;
+  }
+  if (x.end < (x.node === a.node ? last : x.node.childCount)) {
+    x.end++;
+    y.end++;
+  }
+  const rest = (tree: Node, run: Run, from: number, holes: readonly ControlRange[]) => {
+    const to = from + sizeOf(run, run.start, run.end);
+    const near = holes.filter((h) => h.to > from && h.from < to);
+    const sections: unknown[] = [];
+    for (let i = run.start; i < run.end; i++)
+      sections.push(run.node.child(i).attrs.section ?? null);
+    const range = { id: "", level: "block", from, to, contentFrom: from, contentTo: to } as const;
+    // A section's page setup is in its last paragraph, which a field may hold.
+    return signature(tree, range, near, true) + JSON.stringify(sections.filter(Boolean));
+  };
+  return rest(before, x, fromX, holesBefore) === rest(after, y, fromY, holesAfter);
+}
+
+/** The sections of a body: the children of each, and whether form protection leaves it open. */
+function sectionsOf(tree: Node, last: SectionJSON | undefined) {
+  const sections: { start: number; end: number; json: unknown; open: boolean }[] = [];
+  let start = 0;
+  const close = (end: number, json: unknown) => {
+    sections.push({ start, end, json, open: sectionIsOpen(json) });
+    start = end;
+  };
+  tree.forEach((child, _offset, index) => {
+    if (child.attrs.section) close(index + 1, child.attrs.section);
+  });
+  close(tree.childCount, last);
+  return sections;
+}
+
+/** Whether form protection leaves `section` open (`w:formProt` off, kept in its XML). */
+function sectionIsOpen(section: unknown): boolean {
+  const ext = (section as SectionJSON | null | undefined)?.ext;
+  if (!ext?.includes("formProt")) return false;
+  // What it was before a tracked change says nothing of what it is.
+  const now = ext.replace(/<(?:[\w.-]+:)?sectPrChange\b[\s\S]*$/, "");
+  return /<(?:[\w.-]+:)?formProt\b[^>]*:val="(?:0|false|off)"/.test(now);
+}
+
+/**
+ * Whether `after` is `before` with only its form filled in: nothing differs outside what can be
+ * filled and the sections left open. `section`: the body's last one; undefined in a story, where
+ * no section is open. @internal
+ */
+export function onlyFilled(
+  before: Node,
+  after: Node,
+  controls: { before: Controls | undefined; after: Controls | undefined },
+  section: SectionJSON | undefined,
+  items: boolean,
+): boolean {
+  if (before === after) return true;
+  const holesBefore = fillableRanges(before, controls.before, items);
+  const holesAfter = fillableRanges(after, controls.after, items);
+  const was = sectionsOf(before, section);
+  if (!was.some((s) => s.open))
+    return runsFilled(
+      before,
+      { node: before, at: 0, start: 0, end: before.childCount },
+      holesBefore,
+      after,
+      { node: after, at: 0, start: 0, end: after.childCount },
+      holesAfter,
+    );
+  const now = sectionsOf(after, section);
+  return (
+    was.length === now.length &&
+    was.every((s, i) => {
+      const other = now[i] as (typeof now)[number];
+      return (
+        (s.json === other.json || JSON.stringify(s.json) === JSON.stringify(other.json)) &&
+        (s.open ||
+          runsFilled(
+            before,
+            { node: before, at: 0, start: s.start, end: s.end },
+            holesBefore,
+            after,
+            { node: after, at: 0, start: other.start, end: other.end },
+            holesAfter,
+          ))
+      );
+    })
+  );
+}
+
+/** Whether `from..to` of `tree` is where a protected form takes input. @internal */
+export function fillableAt(
+  tree: Node,
+  controls: Controls | undefined,
+  section: SectionJSON | undefined,
+  from: number,
+  to: number,
+): boolean {
+  if (fillableRanges(tree, controls).some((r) => r.contentFrom <= from && to <= r.contentTo))
+    return true;
+  const sections = sectionsOf(tree, section);
+  if (!sections.some((s) => s.open)) return false;
+  const [first, last] = [tree.resolve(from).index(0), tree.resolve(to).index(0)];
+  return sections.some((s) => s.open && s.start <= first && last < s.end);
+}
+
 /** Whether one of `deleted` (ranges of the same tree) takes in all of `range` and goes past it. */
 const deletedWhole = (range: ControlRange, deleted: readonly (readonly [number, number])[]) =>
   deleted.some(
@@ -376,6 +604,30 @@ const deletedWhole = (range: ControlRange, deleted: readonly (readonly [number, 
       b >= range.contentTo &&
       (a < range.contentFrom || b > range.contentTo),
   );
+
+/**
+ * Whether `tr`, rebuilt as tracked changes, deletes a whole field of `state`'s form that is in no
+ * other: its text is only marked, and the control goes when that is accepted. @internal
+ */
+export function deletesField(
+  tr: Transaction,
+  tree: Node,
+  controls: Controls | undefined,
+  section: SectionJSON | undefined,
+): boolean {
+  const deleted = (tr.getMeta(trackedDeletes) ?? []) as [number, number][];
+  if (!deleted.length) return false;
+  const filled = controlsIn(tree).filter((range) => filledBy(tr).includes(range.id));
+  // A field given a value stays, and what is in it is part of what it held.
+  const fields = fillableRanges(tree, controls).filter(
+    (field) => !filled.some(({ from, to }) => from <= field.from && field.to <= to),
+  );
+  return deleted.some(
+    (range) =>
+      fields.some((field) => deletedWhole(field, [range])) &&
+      !fillableAt(tree, controls, section, ...range),
+  );
+}
 
 function inlineNodes(tree: Node, range: ControlRange): Node[] {
   const nodes: Node[] = [];
@@ -442,7 +694,7 @@ function allowed(tr: Transaction, state: EditorState): boolean {
     const now = after.ranges[at] as ControlRange;
     if (contentOf(state.doc, range).eq(contentOf(tr.doc, now))) continue;
     // The control itself deleted while tracking: as when it is deleted, what it holds is not edited.
-    if (deletedWhole(range, deleted)) {
+    if (deletedWhole(range, deleted) && !filledBy(tr).includes(range.id)) {
       if (LOCKED_CONTROL.has(control.lock ?? "")) return false;
       continue;
     }
@@ -700,6 +952,7 @@ function reconcile(
   const edit = roots.map((t) => t.getMeta(controlEdit)).find(Boolean);
   const reviewed = edit === "accept" || edit === "reject";
   const deleted = roots.flatMap((t) => (t.getMeta(trackedDeletes) ?? []) as [number, number][]);
+  const filled = roots.flatMap(filledBy);
   let envelope = envelopeNow;
   const controls: Record<string, ControlJSON> = { ...current };
   let changed = false;
@@ -739,7 +992,7 @@ function reconcile(
     if (!control || !earlier) continue;
     if (contentOf(old.doc, earlier).eq(contentOf(state.doc, range))) continue;
     // Deleted whole while tracking: accepting takes the control too, rejecting gives it back.
-    if (deletedWhole(earlier, deleted)) {
+    if (deletedWhole(earlier, deleted) && !filled.includes(range.id)) {
       if (!control.deleted) set(range.id, { ...control, deleted: true });
       continue;
     }
@@ -1322,6 +1575,10 @@ export function setControlValue(target: string, value: ControlValueInput, join =
     if (!found.length) return false;
     const tr = state.tr;
     tr.setMeta(controlEdit, "value").setMeta(join ? joinHistory : closeHistory, true);
+    tr.setMeta(
+      filledControls,
+      found.map(({ range }) => range.id),
+    );
     const controls: Record<string, ControlJSON> = { ...context.envelope.controls };
     try {
       for (const { range, next } of [...found].reverse()) {
@@ -1645,10 +1902,15 @@ export function addRepeatingItem(target?: string): Command {
       nodes.push(state.schema.nodeFromJSON(renamed(node.toJSON())));
     });
     return attempt(state, dispatch, (tr) => {
-      tr.setMeta(closeHistory, true);
+      tr.setMeta(closeHistory, true).setMeta(controlEdit, "item");
       tr.insert(item.to, Fragment.fromArray(nodes));
-      setEnvelopeValue(state, tr, "controls", { ...controls, ...added });
-      tr.setSelection(Selection.near(tr.doc.resolve(item.to), 1));
+      const all = { ...controls, ...added };
+      setEnvelopeValue(state, tr, "controls", all);
+      // In a protected form in the new item's first field: beside it nothing is taken.
+      const field =
+        documentProtection(state)?.kind === "forms" &&
+        fillableRanges(tr.doc, all).find((r) => r.from >= item.to);
+      tr.setSelection(Selection.near(tr.doc.resolve(field ? field.contentFrom : item.to), 1));
     });
   };
 }
