@@ -98,7 +98,9 @@ are `defaultContextMenuItems`:
 
 Only entries that apply now are shown: the table's outside a table, Accept off a change. If none
 applies, the menu does not open. In a read-only editor it offers only Copy; in a comment-only one
-Copy and New comment.
+Copy and New comment. A protected document (Word's Restrict Editing) offers what its protection allows: those same
+entries, or in a form's field Cut, Copy, Paste, Font… and Link…, with Paragraph… and the list's where whole paragraphs
+are in the field. In all of these your own entries are left out too.
 
 Font…, Paragraph…, Link… and the lists' open dialogs the toolbar draws. They need a `FoliToolbar` for the
 same editor (`FoliEditor`'s, or a `hidden` one).

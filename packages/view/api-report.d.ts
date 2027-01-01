@@ -443,6 +443,8 @@ export declare class EditorView {
     /** The balloons beside the pages (56.1), while the view shows any. */
     private readonly balloons;
     private balloonsShown;
+    /** On paper there are no balloons: what they hold is in the line meanwhile. */
+    private printing;
     private balloonText;
     private marksShown;
     private marksFrame;
@@ -669,6 +671,8 @@ export declare class EditorView {
     private showMarks;
     /** How changes are drawn here: balloons stand beside pages only. */
     private lookOf;
+    /** The pages as they are printed, from the app's own command or the browser's, and back. */
+    private readonly onPrint;
     /** Balloons on or off, as `review` says: the column beside the pages too. */
     private showBalloons;
     /** A press on a balloon goes to its change. */

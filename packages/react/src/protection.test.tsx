@@ -140,6 +140,8 @@ describe("a protected document's toolbar", () => {
     expect(off("Center")).toBe(false);
     fireEvent.click(button("Center"));
     expect(JSON.stringify(editor.getDocument().content)).toContain('"center"');
+    tab("Insert");
+    expect(off("Table")).toBe(true);
   });
 
   it("offers no comment in a form's context menu, whatever the app lets one do", () => {

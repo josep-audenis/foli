@@ -104,12 +104,13 @@ export function fillsParagraphs(state: EditorState): boolean {
 
 /** Whether a form's item is on where the selection is. */
 function fills(state: EditorState, key: string): boolean {
-  if (FILLING_PARAGRAPHS.has(key)) return allowsInput(state) && fillsParagraphs(state);
-  if (!FILLING.has(key) || !allowsInput(state)) return false;
-  if (key !== "equation") return true;
-  // A field of plain text holds none.
+  const inParagraphs = FILLING_PARAGRAPHS.has(key);
+  if (!inParagraphs && !FILLING.has(key)) return false;
+  if (!allowsInput(state) || (inParagraphs && !fillsParagraphs(state))) return false;
   const field = controlAt(state.doc, state.selection.from);
-  return !field || controlProperties(state, field.id)?.kind !== "text";
+  // A field of plain text holds no equation, one around paragraphs no table beside them.
+  if (key === "equation") return !field || controlProperties(state, field.id)?.kind !== "text";
+  return key !== "table" || !field || field.level === "cell" || field.level === "row";
 }
 
 /** @internal Why the built-in item `key` is off in `state` for the document's protection, null when it is not. */

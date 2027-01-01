@@ -1179,7 +1179,8 @@ the views show, `trackState(state).markup`. `ShownMarkup`: `changes` (insertions
 or exported. `acceptShownChanges` and `rejectShownChanges` are Word's Accept and Reject All Changes Shown: `false` while
 nothing is hidden. `reviewList(state)` gives the Reviewing Pane's lines (`ReviewEntry`: `kind`, `story`, `part`, `ids`,
 `author`, `date`, `from`, `to`) from every part of the document; what one person did in one go is one line.
-`acceptEntries(entries)` and `rejectEntries(entries)` are commands on them, `entryText(state, entry)` a line's text and
+`acceptEntries(entries)` and `rejectEntries(entries)` are commands on them: each settles its own line (of several of one id the
+nearest to its `from`; a move at both ends), `entryText(state, entry)` a line's text and
 `changedProperties(state, entry)` what a formatting change changed.
 
 Protection (56.4, [ADR-0032](decisions/ADR-0032-review-and-protection.md)): a document that Word's Restrict Editing protects is
@@ -1188,8 +1189,10 @@ edited only as it says. `documentProtection(state)` gives it (`{ kind, password,
 `protectionOf(document)` reads it from a document. An edit it refuses changes nothing: `editor.run` and the commands return
 `false`, and `onRefusedEdit(editor, listener)` calls `listener`. `createEditor({ protection: "ignore" })` does not follow it and
 keeps it in the document. `protectionAllowsInput(state, from?, to?)` says whether the selection, or a range, takes typing.
-`await protectDocument(editor, kind, password?)` starts it (`false` when the document is protected already).
-`await unprotectDocument(editor, password?)` stops it: `"stopped"`, `"notProtected"`, `"wrongPassword"` or `"unknownPassword"`.
+`await protectDocument(editor, kind, password?)` starts it (`false` when the document is protected already, when another one
+was opened while the password was hashed, or when the editor takes no such change).
+`await unprotectDocument(editor, password?)` stops it: `"stopped"`, `"notProtected"`, `"wrongPassword"`, `"unknownPassword"` or
+`"refused"` (another document was opened meanwhile, or the editor takes no such change).
 Neither is undone, and starting empties the undo list. The password is hashed as Word hashes it and not kept. In a form,
 `nextFormField` and `previousFormField` (Tab, Shift+Tab) go from field to field. It is a guard against slips, not access control.
 

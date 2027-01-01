@@ -30,7 +30,10 @@ Word 16, hidden, through its object model and the files it saves.
    fields, drawing handles, a command of an app or an agent: each is a transaction, and is made whole or not at
    all. The toolbar, menus and panes read the same state to turn off what it refuses and to say why, but do not
    decide. What passes the filter: changes received from others, undo and redo (the list starts empty when
-   protection does, so it holds only what was allowed), and starting or stopping protection.
+   protection does, so it holds only what was allowed), starting or stopping protection, and the notes and text
+   boxes that go with a reference an allowed edit took away. "Tracked changes" tracks every edit, one kept out of
+   the undo list too. It knows accepting and rejecting by Foli's commands for them: an app's own steps that take a
+   change's mark away pass, as the marks say nothing of who may (the other three kinds refuse them).
 2. **The stricter of the app's mode and the document's protection holds.** An app that makes an editor
    `readOnly` or `commentOnly` keeps that whatever the document allows.
 3. **An app sees it.** Opening a document changes nothing in it. Edits of a protected document are refused
@@ -61,12 +64,15 @@ Word 16, hidden, through its object model and the files it saves.
    accepts it. Accept All Changes Shown is a command of its own. A hidden insertion or deletion is drawn as
    accepted, so Next passes only a deletion that nobody sees.
 9. **Balloons stand beside the page** and move no page break. The default is changes in the line; Word's is
-   formatting in balloons. Print, PDF and the print preview show changes in the line.
+   formatting in balloons. Print, PDF and the print preview show changes in the line: the editor's own pages
+   are drawn so while the browser prints them.
 10. **Compare reads headers, footers, notes, text boxes and comments too.** Accepting all gives the revised
     document and rejecting all the original, in the limits that [limitations.md](../limitations.md) lists. Word's
     "Moves" is not offered: a move is a deletion and an insertion.
 11. **Combine** adds the second document's changes to the first. What differs without being tracked shows as the
-    user's own change. Of two formatting changes of one text, one stays, by `formattingFrom`.
+    user's own change; where the two do not say it all, [limitations.md](../limitations.md) lists it. Of two
+    formatting changes of one text, one stays, by `formattingFrom`. The pane's Compare and Combine put their result in
+    the open document's place only if that is still as it was when they started.
 12. **Check Accessibility is a pure function of the state** (`checkAccessibility`). The pane runs it when it opens
     and a second after the last change. `fixAccessibility` finds the issue again before it fixes it, in one undo step.
 

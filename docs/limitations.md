@@ -758,7 +758,7 @@ Custom nodes and marks, plugins and toolbar items ([extensions](guides/extension
   with other formatting than its link is not editable in the pane (replied to, resolved, deleted).
 - Show Markup (56.1): changes show in the line by default (Word's default is formatting in balloons).
   Balloons stand beside the body's pages in Print Layout with all markup shown; headers, footers, notes, text
-  boxes, print, PDF and the print preview show changes in the line. Those that do not fit beside their page are
+  boxes, print (the browser's own command too), PDF and the print preview show changes in the line. Those that do not fit beside their page are
   counted in the last (`… +3`), and all are in the Reviewing Pane. A balloon is not a place the keyboard
   or a screen reader reaches: the pane is. With comments off only their shading goes; the
   comments pane has its own switch. An app that makes its own `EditorView` gives `balloonText` for
@@ -797,6 +797,11 @@ security: the document is not encrypted, and who has the file can take the prote
 - `editor.can()` does not ask protection (but for accepting, rejecting and turning tracking off): a custom toolbar item
   reads `documentProtection` or `protectionAllowsInput`. Foli's toolbar turns its own items off and leaves an app's
   on; what such an item does is refused all the same.
+- "Tracked changes" refuses Foli's commands that accept, reject or turn tracking off. An app that takes a
+  change's mark away with steps of its own is not stopped: a server that must hold it checks what it receives.
+- A form's field takes no note and no text box, and a table only where the field is a table's cell, also when it is of
+  rich text. Lists, alignment, spacing and borders are on where whole paragraphs are in the field, not in one that is
+  in a line.
 - In a shared session a client of an earlier release does not follow it, and its own `.docx` export leaves it out.
 
 ## Check Accessibility (Phase 56)
@@ -1723,7 +1728,9 @@ order of the pane and the words of its menu are Foli's reading.
   "Moves" is not offered); a table's, row's or cell's properties, a section break and the
   paragraph mark's own formatting are not compared, so Reject All does not bring back the original's
   section breaks, paragraph mark formatting or table, row and cell properties. A header only the
-  original has is added with its text deleted: accepting leaves an empty header. A comment only the
+  original has is added with its text deleted: accepting leaves an empty header. Where the two have another
+  number of sections, which section a header was of is not known: it is then the revised document's, and the
+  original's own are added only where the revised has none. A comment only the
   original has stays beside the revised's, and accepting or rejecting does not take it away. A table whose
   number of columns changed is deleted and inserted whole, with a paragraph between them (Word's
   tables cannot touch) that accepting and rejecting remove. Deleted content keeps the original's
@@ -1749,6 +1756,8 @@ order of the pane and the words of its menu are Foli's reading.
 - Combine (`combineDocuments`, 56.3) keeps the first document's controls, bookmarks and sections; the
   second's own are dropped, their text kept. Of two formatting changes of one text it keeps one
   (`formattingFrom`). At one place the first's insertion comes before the second's (Word puts the second's
-  first). Where words repeat, so that it is open which of them changed, something one
-  copy had accepted already can show again as the user's own change: nothing is lost, and Reject All
-  still gives the original. Headers that one section shares with another are combined once.
+  first). Its tracked changes say what each copy did; what one copy had accepted already is nobody's change in it.
+  Where that leaves it open (the other copy still has that change, a row was emptied by it, a letter repeats beside
+  it), the text can show once more as the user's own change, and is then to be rejected there. What the two have
+  different without tracking in a link's address or in a table row's properties (the header row) is not
+  marked: the first's stays. Headers that one section shares with another are combined once.

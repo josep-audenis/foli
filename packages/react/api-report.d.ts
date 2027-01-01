@@ -28,6 +28,8 @@ export interface FoliAccessibilityProps {
     readOnly?: boolean | undefined;
     /** The toolbar's translations (`FoliToolbarProps.messages`). */
     messages?: ToolbarMessages | undefined;
+    /** What takes the focus back when the pane closes: the document (`FoliStyles`). */
+    onClickCommand?: (() => void) | undefined;
 }
 /** The pane, while its switch is on (`accessibilityPaneShown`). `FoliEditor` has it beside the pages. */
 export declare function FoliAccessibility({ readOnly, ...props }: FoliAccessibilityProps): import("react").JSX.Element | null;
@@ -638,6 +640,8 @@ export interface FoliRestrictEditingProps {
     readOnly?: boolean | undefined;
     /** The toolbar's translations (`FoliToolbarProps.messages`). */
     messages?: ToolbarMessages | undefined;
+    /** What takes the focus back when the pane closes: the document (`FoliStyles`). */
+    onClickCommand?: (() => void) | undefined;
 }
 /** The pane, while its switch is on (`restrictPaneShown`). `FoliEditor` has it beside the pages. */
 export declare function FoliRestrictEditing({ readOnly, ...props }: FoliRestrictEditingProps): import("react").JSX.Element | null;
@@ -657,6 +661,8 @@ export interface FoliReviewingPaneProps {
     readOnly?: boolean | undefined;
     /** The toolbar's translations (`FoliToolbarProps.messages`). */
     messages?: ToolbarMessages | undefined;
+    /** What takes the focus back when the pane closes: the document (`FoliStyles`). */
+    onClickCommand?: (() => void) | undefined;
 }
 /** The pane, while its switch is on (`reviewingPaneShown`). `FoliEditor` has it beside the pages. */
 export declare function FoliReviewingPane({ readOnly, ...props }: FoliReviewingPaneProps): import("react").JSX.Element | null;
@@ -723,6 +729,8 @@ export interface FoliStatusBarProps {
     onZoomChange?: ((zoom: number) => void) | undefined;
     /** The zoom that fits a page's width or the whole page (`FoliCanvasHandle.fitZoom`). */
     fitZoom?: ((kind: "width" | "page") => number) | undefined;
+    /** The app lets nobody change the document: "Protected" opens no pane (56.4). */
+    readOnly?: boolean | undefined;
     messages?: StatusBarMessages | undefined;
     className?: string | undefined;
 }
@@ -733,7 +741,7 @@ export interface FoliStatusBarProps {
  * and the zoom (minus, slider, plus, fit width, whole page). Pages come from the view of the
  * editor (`editor.storyView`): without one that part is empty.
  */
-export declare function FoliStatusBar({ editor: given, page, words, language, trackChanges, saved, zoom, onZoomChange, fitZoom, messages: ownMessages, className, }: FoliStatusBarProps): import("react").JSX.Element;
+export declare function FoliStatusBar({ editor: given, page, words, language, trackChanges, saved, zoom, onZoomChange, fitZoom, readOnly, messages: ownMessages, className, }: FoliStatusBarProps): import("react").JSX.Element;
 
 // FoliStyles.d.ts
 /**
