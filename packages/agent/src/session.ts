@@ -849,7 +849,8 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     const own = session[name] as (...args: unknown[]) => Result;
     const guarded = (...args: unknown[]): Result => {
       const kind = session.protection;
-      if (!kind) return own(...args);
+      // An object asked about, not changed.
+      if (!kind || (name === "object" && args[1] === undefined)) return own(...args);
       const allowed = ALLOWED[kind];
       if (allowed ? !allowed.has(name) : name === "acceptChanges" || name === "rejectChanges")
         return refuse("refused", PROTECTED[kind]);

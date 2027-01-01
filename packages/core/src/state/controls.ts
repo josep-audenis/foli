@@ -28,6 +28,7 @@ import { insertHardBreak, insertText } from "./commands.js";
 import { formatDatePicture } from "./fieldupdate.js";
 import { closeHistory, joinHistory } from "./history.js";
 import { idsOf } from "./ids.js";
+import { documentProtection } from "./protecteddoc.js";
 import { marksAt, Selection, TextSelection } from "./selection.js";
 import { type Command, type EditorState, isRemote, Plugin, type Transaction } from "./state.js";
 import { trackedDeletes, trackTransaction } from "./track.js";
@@ -600,6 +601,24 @@ const deletedWhole = (range: ControlRange, deleted: readonly (readonly [number, 
       b >= range.contentTo &&
       (a < range.contentFrom || b > range.contentTo),
   );
+
+/**
+ * Whether `tr`, rebuilt as tracked changes, deletes a whole field of `state`'s form that is in no
+ * other: its text is only marked, and the control goes when that is accepted. @internal
+ */
+export function deletesField(
+  tr: Transaction,
+  tree: Node,
+  controls: Controls | undefined,
+  section: SectionJSON | undefined,
+): boolean {
+  const deleted = (tr.getMeta(trackedDeletes) ?? []) as [number, number][];
+  return deleted.some(
+    (range) =>
+      fillableRanges(tree, controls).some((field) => deletedWhole(field, [range])) &&
+      !fillableAt(tree, controls, section, ...range),
+  );
+}
 
 function inlineNodes(tree: Node, range: ControlRange): Node[] {
   const nodes: Node[] = [];
@@ -1871,8 +1890,13 @@ export function addRepeatingItem(target?: string): Command {
     return attempt(state, dispatch, (tr) => {
       tr.setMeta(closeHistory, true).setMeta(controlEdit, "item");
       tr.insert(item.to, Fragment.fromArray(nodes));
-      setEnvelopeValue(state, tr, "controls", { ...controls, ...added });
-      tr.setSelection(Selection.near(tr.doc.resolve(item.to), 1));
+      const all = { ...controls, ...added };
+      setEnvelopeValue(state, tr, "controls", all);
+      // In a protected form in the new item's first field: beside it nothing is taken.
+      const field =
+        documentProtection(state)?.kind === "forms" &&
+        fillableRanges(tr.doc, all).find((r) => r.from >= item.to);
+      tr.setSelection(Selection.near(tr.doc.resolve(field ? field.contentFrom : item.to), 1));
     });
   };
 }

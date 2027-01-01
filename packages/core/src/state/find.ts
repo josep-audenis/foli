@@ -1693,6 +1693,9 @@ export function replaceInComments(
     const tr = body.tr.setMeta(untracked, true).setMeta(closeHistory, true);
     if (added) withEnvelope(tr, added);
     host.dispatch(setComments(tr, comments, next));
+    // Refused (the document is protected): none of them was replaced.
+    if (bodyState(editor.state) === body)
+      return { ...report, replaced: 0, refused: report.refused + report.replaced };
   }
   return report;
 }

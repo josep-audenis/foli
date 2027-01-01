@@ -10,8 +10,8 @@
  */
 
 import type { Node } from "../model/index.js";
-import { commentsGone, onlyCommentSteps } from "./comments.js";
-import { controlEdit, fillableAt, fillableRanges, onlyFilled } from "./controls.js";
+import { onlyCommentSteps } from "./comments.js";
+import { controlEdit, deletesField, fillableAt, fillableRanges, onlyFilled } from "./controls.js";
 import type { Editor } from "./editor.js";
 import { historyOp, type StoryEdit, storyEdit } from "./history.js";
 import { checkPassword, hashPassword, type PasswordHash } from "./passwordhash.js";
@@ -26,7 +26,14 @@ import {
 import { revealSelection } from "./review.js";
 import { TextSelection } from "./selection.js";
 import { type Command, type EditorState, isRemote, Plugin, type Transaction } from "./state.js";
-import { CommentStep, changedStories, EnvelopeStep, storyBody, wordContext } from "./word.js";
+import {
+  CommentStep,
+  changedStories,
+  EnvelopeStep,
+  followsEdit,
+  storyBody,
+  wordContext,
+} from "./word.js";
 
 /** On a transaction (true): it starts or stops protection, which protection itself lets through. */
 const setsProtection = "setsProtection";
@@ -67,17 +74,18 @@ function onlyFillsIn(tr: Transaction, state: EditorState): boolean {
   const items = edit === "item";
   let controls = context.envelope.controls;
   for (const step of tr.steps) {
-    // A comment goes with the text of a field it was on.
-    if (step instanceof CommentStep && (step.comment || !tr.getMeta(commentsGone))) return false;
+    if (step instanceof CommentStep) return false;
     if (!(step instanceof EnvelopeStep)) continue;
     if (!fillsIn(step, items)) return false;
     if (step.key === "controls")
       controls = { ...controls, [step.path[0] as string]: step.after as never };
   }
+  const last = storyBody(state) ? undefined : context.envelope.section;
+  if (deletesField(tr, state.doc, context.envelope.controls, last)) return false;
   const both = { before: context.envelope.controls, after: controls };
-  const filled = (before: Node, after: Node, section = false) =>
-    onlyFilled(before, after, both, section ? context.envelope.section : undefined, items);
-  if (!filled(state.doc, tr.doc, !storyBody(state))) return false;
+  const filled = (before: Node, after: Node, section?: typeof last) =>
+    onlyFilled(before, after, both, section, items);
+  if (!filled(state.doc, tr.doc, last)) return false;
   for (const { before, after } of changedStories(context.stories, tr.steps))
     if (!before || !after || before.kind !== after.kind || !filled(before.doc, after.doc))
       return false;
@@ -87,7 +95,13 @@ function onlyFillsIn(tr: Transaction, state: EditorState): boolean {
 /** Whether protection of `kind` lets `tr` be made in `state`. */
 function lets(kind: ProtectionKind, tr: Transaction, state: EditorState): boolean {
   // Undo's list starts empty when protection does (history.ts): what it holds was allowed.
-  if (!tr.docChanged || isRemote(tr) || tr.getMeta(setsProtection) || tr.getMeta(historyOp))
+  if (
+    !tr.docChanged ||
+    isRemote(tr) ||
+    tr.getMeta(setsProtection) ||
+    tr.getMeta(historyOp) ||
+    tr.getMeta(followsEdit)
+  )
     return true;
   switch (kind) {
     case "readOnly":
@@ -111,6 +125,12 @@ function lets(kind: ProtectionKind, tr: Transaction, state: EditorState): boolea
     case "forms":
       return onlyFillsIn(tr, state);
   }
+}
+
+/** Whether it is the protection of `state`'s document that refuses `tr`. @internal */
+export function protectionRefuses(tr: Transaction, state: EditorState): boolean {
+  const kind = documentProtection(state)?.kind;
+  return !!kind && !lets(kind, tr, state);
 }
 
 /**
@@ -166,37 +186,49 @@ function setProtection(kind: ProtectionKind | null, hash: PasswordHash | null): 
 /**
  * Protects `editor`'s document as Word's Yes, Start Enforcing Protection: `kind` is all it lets its
  * readers do from now on, `password` what stopping it takes (none: anyone stops it). False when it
- * is protected already. Undo does not take it back, and starts anew. The password is hashed as
- * Word hashes it, in a second or less, and not kept.
+ * is protected already, when another document was opened while the password was hashed, and in an
+ * editor that takes no such change (`commentOnly`). Undo does not take it back, and starts anew.
+ * The password is hashed as Word hashes it, in a second or less, and not kept.
  */
 export async function protectDocument(
   editor: Editor,
   kind: ProtectionKind,
   password = "",
 ): Promise<boolean> {
-  const taken = () => !wordContext(editor.state) || !!keptOf(editor.state)?.protection;
-  if (taken()) return false;
+  const id = wordContext(editor.state)?.id;
+  const taken = () => !!keptOf(editor.state)?.protection;
+  if (!id || taken()) return false;
   const hash = password ? await hashPassword(password) : null;
   // Someone else protected it while this was hashing: theirs holds.
-  return !taken() && editor.run(setProtection(kind, hash));
+  if (wordContext(editor.state)?.id !== id || taken()) return false;
+  return editor.run(setProtection(kind, hash)) && taken();
 }
 
 /**
  * What came of stopping protection. `unknownPassword`: the password is hashed in a way Foli does
- * not check: only Word stops it.
+ * not check: only Word stops it. `refused`: another document was opened while the password was
+ * checked, or the editor takes no such change (`commentOnly`).
  */
-export type UnprotectResult = "stopped" | "notProtected" | "wrongPassword" | "unknownPassword";
+export type UnprotectResult =
+  | "stopped"
+  | "notProtected"
+  | "wrongPassword"
+  | "unknownPassword"
+  | "refused";
 
 /** Stops the protection of `editor`'s document, with its password when it has one. */
 export async function unprotectDocument(editor: Editor, password = ""): Promise<UnprotectResult> {
+  const id = wordContext(editor.state)?.id;
   for (;;) {
     const kept = keptOf(editor.state);
     if (!kept?.protection) return "notProtected";
     if (kept.protection.password === "unknown") return "unknownPassword";
     if (kept.hash && !(await checkPassword(password, kept.hash))) return "wrongPassword";
+    if (wordContext(editor.state)?.id !== id) return "refused";
     // Another protection by now (someone stopped it and started again): asked again of that one.
     if (keptOf(editor.state) !== kept) continue;
-    return editor.run(setProtection(null, null)) ? "stopped" : "notProtected";
+    editor.run(setProtection(null, null));
+    return keptOf(editor.state)?.protection ? "refused" : "stopped";
   }
 }
 

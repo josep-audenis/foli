@@ -34,6 +34,13 @@ describe("a document's protection (ADR-0032)", () => {
     expect(await settingsOf(await exportDocx(document))).toContain(WORD);
   });
 
+  it("is none where the element says nothing, which opens and stays as it is", async () => {
+    const bytes = await file("<w:documentProtection/>");
+    const { document, package: pkg } = await importDocx(bytes);
+    expect(protectionOf(document)).toBeNull();
+    expect(await settingsOf(await exportDocx(document, pkg))).toBe(await settingsOf(bytes));
+  });
+
   it("is stopped with the password Word gave it, and is then gone from the file", async () => {
     const { document, package: pkg } = await importDocx(await file(WORD));
     const editor = createEditor({ document });

@@ -10,9 +10,11 @@ import {
   SCHEMA_VERSION,
 } from "../v3/document.js";
 import { collab, receiveTransaction, sendableSteps } from "./collab.js";
-import { insertText, toggleMark } from "./commands.js";
+import { deleteSelection, insertText, toggleMark } from "./commands.js";
+import { commentOnly } from "./comments.js";
 import { addRepeatingItem, controlsIn, setControlProperties, setControlValue } from "./controls.js";
 import { createEditor, type Editor, type EditorOptions, onRefusedEdit } from "./editor.js";
+import { replaceInComments } from "./find.js";
 import { redo, undo, undoDepth } from "./history.js";
 import { hashPasswordWith } from "./passwordhash.js";
 import {
@@ -476,5 +478,170 @@ describe("in a shared session", () => {
     expect(a.getDocument()).toEqual(b.getDocument());
     expect(documentProtection(b.state)?.kind).toBe("forms");
     expect(controlsIn(a.state.doc)).toHaveLength(1);
+  });
+});
+
+describe("at the filter's edges", () => {
+  it("does not delete a field while tracking either, and says so", () => {
+    const editor = open(
+      "forms",
+      {},
+      { schemaVersion: SCHEMA_VERSION, settings: { trackRevisions: true } },
+    );
+    for (const id of ["name", "rich"]) {
+      const { from, to } = at(editor, id);
+      editor.select(from, to);
+      expect(editor.run(deleteSelection), id).toBe(false);
+      expect(editor.getDocument().controls?.[id]?.deleted, id).toBeUndefined();
+    }
+    // What a field holds is deleted, tracked.
+    const { contentFrom, contentTo } = at(editor, "name");
+    editor.select(contentFrom, contentTo);
+    expect(editor.run(deleteSelection)).toBe(true);
+    expect(JSON.stringify(editor.getDocument().content)).toContain('"deletion"');
+  });
+
+  it("takes a note and a text box away with the text of the field they are in", () => {
+    const holding = (trackRevisions: boolean) =>
+      open(
+        "forms",
+        {},
+        {
+          content: {
+            type: "doc",
+            content: [
+              within(
+                p(
+                  "Rich ",
+                  { type: "noteReference", attrs: { story: "footnote:1" } } as NodeJSON,
+                  {
+                    type: "textBox",
+                    attrs: { story: "textbox:1", width: 914400, height: 914400 },
+                  } as NodeJSON,
+                ),
+                "rich",
+              ),
+              p("End"),
+            ],
+          },
+          section: {},
+          stories: {
+            "footnote:1": { kind: "footnote", content: { type: "doc", content: [p("NOTE")] } },
+            "textbox:1": story("textBox", p("BOX")),
+          },
+          settings: { trackRevisions },
+          schemaVersion: SCHEMA_VERSION,
+        },
+      );
+    for (const tracking of [false, true]) {
+      const editor = holding(tracking);
+      const { contentFrom, contentTo } = at(editor, "rich");
+      editor.select(contentFrom, contentTo);
+      expect(editor.run(insertText("x"))).toBe(true);
+      const stories = editor.getDocument().stories ?? {};
+      if (tracking) expect(JSON.stringify(stories["footnote:1"])).toContain('"deletion"');
+      else expect(Object.keys(stories)).toEqual([]);
+    }
+  });
+
+  it("tracks what an app keeps out of undo", () => {
+    const editor = open("trackedChanges");
+    editor.dispatch(editor.state.tr.insertText("X", 1).setMeta("addToHistory", false));
+    expect(all(editor).startsWith("X")).toBe(true);
+    expect(JSON.stringify(editor.getDocument().content)).toContain('"insertion"');
+  });
+
+  it("says whether it was started or stopped where an editor takes only comments", async () => {
+    const free = open(null, { plugins: [commentOnly()] });
+    expect(await protectDocument(free, "readOnly")).toBe(false);
+    const held = open("forms", { plugins: [commentOnly()] });
+    expect(await unprotectDocument(held)).toBe("refused");
+    expect(documentProtection(held.state)?.kind).toBe("forms");
+  });
+
+  it("is not put on, or taken from, a document opened while the password was hashed", async () => {
+    const editor = open(null);
+    const started = protectDocument(editor, "readOnly", "Secret1");
+    editor.setDocument(form(null));
+    expect(await started).toBe(false);
+    expect(documentProtection(editor.state)).toBeNull();
+    await protectDocument(editor, "readOnly", "Secret1");
+    const stopped = unprotectDocument(editor, "Secret1");
+    editor.setDocument(form("forms"));
+    expect(await stopped).toBe("refused");
+    expect(documentProtection(editor.state)?.kind).toBe("forms");
+  });
+
+  it("is not blamed for what a control's lock refuses", () => {
+    const editor = open("trackedChanges");
+    let told = 0;
+    onRefusedEdit(editor, () => told++);
+    type(editor, "locked", "x");
+    expect(all(editor)).toBe(all(open("trackedChanges")));
+    expect(told).toBe(0);
+    header(editor).run((state, dispatch) => {
+      dispatch?.(state.tr.insertText("x", 1).setMeta("controlEdit", "reject"));
+      return true;
+    });
+    expect(told).toBe(1);
+  });
+
+  it("is told of by what replaces in comments", () => {
+    const mark = (name: string) => ({ type: name, attrs: { id: 0 } }) as NodeJSON;
+    const editor = open(
+      "readOnly",
+      {},
+      {
+        content: {
+          type: "doc",
+          content: [p(mark("commentStart"), "Hi", mark("commentEnd"), mark("commentReference"))],
+        },
+        comments: [
+          { id: 0, author: "A", date: "2024-01-01T00:00:00Z", initials: "A", content: [p("old")] },
+        ],
+      },
+    );
+    expect(replaceInComments(editor, "old", "new")).toMatchObject({ replaced: 0, refused: 1 });
+  });
+
+  it("puts the caret in the first field of a new item", () => {
+    const editor = open(
+      "forms",
+      {},
+      {
+        content: {
+          type: "doc",
+          content: [within(p(inline("entry", text("one"))), "list", "item"), p("End")],
+        },
+      },
+    );
+    editor.select(at(editor, "entry").contentFrom);
+    expect(editor.run(addRepeatingItem())).toBe(true);
+    expect(editor.run(insertText("z"))).toBe(true);
+  });
+
+  it("keeps the undo of who started it when another's edit arrives first", async () => {
+    const [a, b] = [1, 2].map((clientID) => open(null, { plugins: [collab({ clientID })] })) as [
+      Editor,
+      Editor,
+    ];
+    await protectDocument(a, "trackedChanges");
+    a.select(1);
+    a.run(insertText("mine "));
+    b.select(b.state.doc.content.size - 1);
+    b.run(insertText("t"));
+    const sent = sendableSteps(b.state);
+    if (!sent) throw new Error("nothing to send");
+    const steps = sent.steps.map((s) => Step.fromJSON(a.state.schema, s.toJSON()));
+    a.dispatch(
+      receiveTransaction(
+        a.state,
+        steps,
+        steps.map(() => 2),
+      ),
+    );
+    expect(undoDepth(a.state)).toBe(1);
+    expect(a.commands.undo()).toBe(true);
+    expect(all(a)).not.toContain("mine");
   });
 });

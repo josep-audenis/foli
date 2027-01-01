@@ -24,6 +24,7 @@ import { TextSelection } from "./selection.js";
 import { type Command, type EditorState, isRemote, Plugin, type Transaction } from "./state.js";
 import { nextRevisionId, untracked } from "./track.js";
 import {
+  followsEdit,
   type Story,
   StoryStep,
   setEnvelopeValue,
@@ -514,7 +515,7 @@ export function notesPlugin(): Plugin {
       if (!context || ![...context.stories.values()].some(isNote)) return null;
       const was = referenceMap(before.doc);
       const now = referenceMap(after.doc);
-      const tr: Transaction = after.tr.setMeta(untracked, true);
+      const tr: Transaction = after.tr.setMeta(untracked, true).setMeta(followsEdit, true);
       let revision = -1;
       const changed = (mark: Mark) => {
         revision = revision < 0 ? nextRevisionId(after) : freshId(after, revision);

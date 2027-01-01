@@ -62,7 +62,7 @@ import { notesPlugin } from "./notes.js";
 import { numbersPlugin } from "./numbering.js";
 import type { PasteMode } from "./pastelook.js";
 import { type DocumentProtection, documentProtection } from "./protecteddoc.js";
-import { protectionPlugin } from "./protection.js";
+import { protectionPlugin, protectionRefuses } from "./protection.js";
 import {
   acceptAllChanges,
   acceptChange,
@@ -73,14 +73,7 @@ import {
 } from "./review.js";
 import type { StorySide, StoryVariant } from "./sections.js";
 import { Selection, TextSelection } from "./selection.js";
-import {
-  type Command,
-  EditorState,
-  isRemote,
-  Plugin,
-  PluginKey,
-  type Transaction,
-} from "./state.js";
+import { type Command, EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
 import { callListener, StoryEditing } from "./stories.js";
 import { tableKeymap } from "./tablelayout.js";
 import { textBoxesPlugin } from "./textboxes.js";
@@ -870,10 +863,10 @@ export function createEditor({
   let track: TrackState = { on: trackChanges, author, view: reviewView };
   const followed = protection === "follow" ? [protectionPlugin()] : [];
   const refusals: Refusals = { count: 0, listeners: new Set() };
-  /** Counts `tr`, which changed nothing, when it is the document's protection that refused it. */
-  const refused = (tr: Transaction) => {
-    const kept = tr.docChanged && !isRemote(tr) ? documentProtection(state) : null;
-    if (!kept) return;
+  /** Counts `tr`, which changed nothing in `at`, when it is the document's protection that refused it. */
+  const refused = (tr: Transaction, at: EditorState) => {
+    const kept = documentProtection(at);
+    if (!kept || !protectionRefuses(tr, at)) return;
     refusals.count++;
     for (const listener of refusals.listeners) listener(kept);
   };
@@ -922,7 +915,7 @@ export function createEditor({
     const result = state.applyTransaction(tracked);
     state = result.state;
     if (!result.transactions.length) {
-      refused(tr);
+      refused(tracked, state);
       return;
     }
     // The stories first: a view of the body redraws them from what they now are.
@@ -1001,7 +994,9 @@ export function createEditor({
         const [before, count] = [editing.state, refusals.count];
         editing.dispatch(tr);
         // By the story's own filter: what the body's refused is counted there.
-        if (editing.alive && editing.state === before && refusals.count === count) refused(tr);
+        if (!editing.alive || editing.state !== before || refusals.count !== count) return;
+        const tracked = trackTransaction(before, tr);
+        if (tracked) refused(tracked, before);
       },
       settings,
       getDocument: () => ({ ...getDocument(), content: writeCustom(editing.state.doc.toJSON()) }),

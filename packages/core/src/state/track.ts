@@ -444,7 +444,8 @@ export function trackTransaction(state: EditorState, tr: Transaction): Transacti
     tr.getMeta(untracked) ||
     tr.getMeta("historyOp") ||
     isRemote(tr) ||
-    !tr.addToHistory
+    // Protected for tracked changes, what an app keeps out of undo is tracked too.
+    (!tr.addToHistory && documentProtection(state)?.kind !== "trackedChanges")
   )
     return tr;
   try {

@@ -702,6 +702,14 @@ export const lookChanged = "lookChanged";
  */
 export const remadeChanges = "remadeChanges";
 
+/**
+ * On a transaction a plugin of Foli's appends (true): it takes away or records what goes with the
+ * edit before it (a comment, a note, a text box's text). What let the edit be made lets this be
+ * made too, or half of it would stay.
+ * @internal
+ */
+export const followsEdit = "followsEdit";
+
 Step.jsonID("envelope", (_schema, value) => {
   const json = record(value, "$", ["stepType", "key", "path", "before", "after"]);
   const key = json.key as EnvelopeKey;

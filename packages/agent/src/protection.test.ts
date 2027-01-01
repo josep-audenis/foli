@@ -81,4 +81,35 @@ describe("a protected document", () => {
     expect(session.protection).toBeNull();
     expect(session.insertAfter(handle, ["New"]).ok).toBe(true);
   });
+
+  it("lets an object be read, and tells a control's lock from the protection", async () => {
+    const doc = async (kind: ProtectionKind) => {
+      const { document } = await corpus("07-picture-report");
+      const lock = { lock: { kind: "text", lock: "contentLocked" } } as const;
+      const first = {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Lock " },
+          { type: "controlStart", attrs: { id: "lock" } },
+          { type: "text", text: "fixed" },
+          { type: "controlEnd", attrs: { id: "lock" } },
+        ],
+      };
+      return {
+        ...document,
+        content: { ...document.content, content: [first, ...(document.content.content ?? [])] },
+        controls: { ...lock, [PROTECTION]: protectionEntry(kind, null, false) },
+      } as FoliDocument;
+    };
+    const closed = openSession(await doc("readOnly"), { author: "Agent" });
+    closed.read();
+    expect(closed.object("o1").ok).toBe(true);
+    expect(closed.object("o1", { alt: "x" })).toMatchObject({ message: PROTECTED.readOnly });
+    const tracked = openSession(await doc("trackedChanges"), { author: "Agent" });
+    tracked.read();
+    expect(tracked.formatText("b1", { bold: true })).toMatchObject({
+      ok: true,
+      text: expect.stringContaining("in a locked content control"),
+    });
+  });
 });

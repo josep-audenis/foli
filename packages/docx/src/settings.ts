@@ -227,8 +227,9 @@ function protectionIn(settings: XmlElement | undefined): Record<string, string> 
  * @internal
  */
 export function readProtection(settings: XmlElement | undefined): ControlJSON | undefined {
-  const attributes = protectionIn(settings);
-  return attributes ? { kind: "other", ext: protectionXml("w:", attributes) } : undefined;
+  // An element that says nothing protects nothing: the part keeps it as it is.
+  const ext = protectionXml("w:", protectionIn(settings) ?? {});
+  return ext ? { kind: "other", ext } : undefined;
 }
 
 /**
