@@ -563,6 +563,15 @@ export declare class EditorView {
      * outside the pages (a menu) has it.
      */
     private afterPlace;
+    /** Whether something outside the pages (a menu, a comment's box) has the focus: it keeps it. */
+    private focusOutside;
+    /**
+     * The open story's place went: runs `then`, if it is still the one open, after what hears of this
+     * change has drawn it, in a microtask of its own (React). A field that goes with the change (the
+     * comment of a deleted text) has the focus until then. `focus`: the document is to have it, as
+     * the story had it, or was given it meanwhile, or nothing outside the pages has it.
+     */
+    private onceDrawn;
     /** What the toolbar and code open stories through (`Editor.storyView`). */
     private readonly stories;
     /** Read Mode's flow, the width of a screen of its columns and its direction (1, or -1 RTL). */
