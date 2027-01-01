@@ -19,6 +19,7 @@ import { RUN_PROPERTY_MARKS } from "../v3/schema.js";
 import { controlEdit, controlsPlugin, readOnlyAt } from "./controls.js";
 import { closeHistory } from "./history.js";
 import { MARK_ATTRS } from "./mark.js";
+import { documentProtection } from "./protecteddoc.js";
 import { absorbSection, lastSection, resolveSectionChange } from "./sections.js";
 import { NodeSelection, TextSelection } from "./selection.js";
 import { type Command, EditorState, type Transaction } from "./state.js";
@@ -646,7 +647,8 @@ function command(
   pick?: (state: EditorState) => Change[],
 ): Command {
   const run: Command = (state, dispatch) => {
-    if (!state.schema.marks.insertion) return false;
+    // No kind of protection lets a change be accepted or rejected.
+    if (!state.schema.marks.insertion || documentProtection(state)) return false;
     const body = everywhere ? storyBody(state) : null;
     if (body) return dispatch ? body.run(run) : body.can(run);
     const controls = wordContext(state)?.envelope.controls;

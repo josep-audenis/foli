@@ -16,6 +16,7 @@ import {
   type StoryJSON,
   type WatermarkJSON,
 } from "@folijs/core";
+import { PROTECTION } from "@folijs/core/internal";
 import { backgroundXml, noBackground, withBackground } from "../background.js";
 import { customToWord } from "../custom.js";
 import {
@@ -28,7 +29,7 @@ import { controlsUsed, packageStories } from "../import/index.js";
 import { child, isW, REL, W } from "../import/ooxml.js";
 import { noteIds } from "../import/stories.js";
 import { DocxError, type DocxPackage, type NewPart, readPackage } from "../package.js";
-import { newSettingsXml, withSettings, withTrackRevisions } from "../settings.js";
+import { newSettingsXml, withProtection, withSettings, withTrackRevisions } from "../settings.js";
 import { readWatermark, watermarkXml } from "../watermark.js";
 import { parseXml, type XmlElement } from "../xml.js";
 import { deflateEntry, writeZip } from "../zip.js";
@@ -764,22 +765,24 @@ async function intoPackage(
   }
 
   const { settings } = doc;
+  const protection = doc.controls?.[PROTECTION];
   // The document's switch when not told otherwise (ADR-0012); neither: the package's.
   const trackRevisions = options.trackRevisions ?? settings?.trackRevisions;
-  if (trackRevisions !== undefined || settings) {
+  if (trackRevisions !== undefined || settings || protection) {
     part(
       REL.settings,
       "/word/settings.xml",
       CT.settings,
       (o) => {
-        if (!o) return newSettingsXml(!!trackRevisions, settings);
+        if (!o) return newSettingsXml(!!trackRevisions, settings, false, protection);
+        const guarded = withProtection(o.source, o.root, protection);
         const source =
           trackRevisions === undefined
-            ? o.source
-            : withTrackRevisions(o.source, o.root, trackRevisions);
+            ? guarded
+            : withTrackRevisions(guarded, parseXml(guarded).root, trackRevisions);
         return settings ? withSettings(source, parseXml(source).root, settings) : source;
       },
-      !!trackRevisions || !!settings,
+      !!trackRevisions || !!settings || !!protection,
     );
   }
 
@@ -1000,7 +1003,12 @@ async function newPackage(
     "/word/settings.xml",
     REL.settings,
     CT.settings,
-    newSettingsXml(!!(options.trackRevisions ?? doc.settings?.trackRevisions), doc.settings, true),
+    newSettingsXml(
+      !!(options.trackRevisions ?? doc.settings?.trackRevisions),
+      doc.settings,
+      true,
+      doc.controls?.[PROTECTION],
+    ),
   );
   parts.push({
     name: "/word/_rels/document.xml.rels",

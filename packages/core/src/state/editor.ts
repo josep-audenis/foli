@@ -61,6 +61,8 @@ import { liftListItem, listKeymap, sinkListItem, toggleList, wrapInList } from "
 import { notesPlugin } from "./notes.js";
 import { numbersPlugin } from "./numbering.js";
 import type { PasteMode } from "./pastelook.js";
+import { type DocumentProtection, documentProtection } from "./protecteddoc.js";
+import { protectionPlugin } from "./protection.js";
 import {
   acceptAllChanges,
   acceptChange,
@@ -71,7 +73,14 @@ import {
 } from "./review.js";
 import type { StorySide, StoryVariant } from "./sections.js";
 import { Selection, TextSelection } from "./selection.js";
-import { type Command, EditorState, Plugin, PluginKey, type Transaction } from "./state.js";
+import {
+  type Command,
+  EditorState,
+  isRemote,
+  Plugin,
+  PluginKey,
+  type Transaction,
+} from "./state.js";
 import { callListener, StoryEditing } from "./stories.js";
 import { tableKeymap } from "./tablelayout.js";
 import { textBoxesPlugin } from "./textboxes.js";
@@ -132,6 +141,14 @@ export interface EditorOptions {
   trackChanges?: boolean;
   /** How the editor's views show tracked changes at first (default `markup`). */
   reviewView?: ReviewView;
+  /**
+   * What to do with a protected document (Word's Restrict Editing: read only, comments, tracked
+   * changes or forms, `documentProtection`). `follow` (default): an edit it does not allow is not
+   * made, `run` and `commands` answer false for it and `onRefusedEdit` tells. `ignore`: every edit
+   * is made, for an app that fills or rewrites protected documents itself; the protection stays
+   * in the document.
+   */
+  protection?: "follow" | "ignore";
 }
 
 export type EditorListener = (state: EditorState, transactions: readonly Transaction[]) => void;
@@ -452,9 +469,12 @@ export interface Editor {
    */
   readonly settings: DocumentSettings;
   dispatch(tr: Transaction): void;
-  /** Runs a command; returns whether it applied. */
+  /** Runs a command; returns whether it applied (not when the document's protection refused it). */
   run(command: Command): boolean;
-  /** Dry run: whether a command would apply now. */
+  /**
+   * Dry run: whether a command would apply now. A document's protection is only asked when the
+   * command runs: `protectionAllowsInput` says whether the selection takes input.
+   */
   can(command: Command): boolean;
   /** Runs the first keymap command bound to `key` that applies, e.g. "Mod-b". */
   handleKey(key: string): boolean;
@@ -583,13 +603,38 @@ interface EditorParts {
   withExtensions(plugins: readonly Plugin[]): readonly Plugin[];
   /** Makes `plugins` (with the extensions') the editor's own, in the body and its stories. */
   reconfigure(plugins: readonly Plugin[]): void;
+  /** What tells of the edits the document's protection refused. */
+  refusals: Refusals;
   /** Whether the document changed since it was last saved, and marking it saved (39.3). */
   saved: { dirty(): boolean; mark(state?: EditorState): void };
 }
 
+/** The edits refused so far, in the body and its stories, and who is told of each. */
+interface Refusals {
+  count: number;
+  readonly listeners: Set<(protection: DocumentProtection) => void>;
+}
+const refusalsOf = new WeakMap<Editor, Refusals>();
+
+/**
+ * Calls `listener` each time the document's protection refuses an edit made in `editor`, its
+ * headers, footers, notes or text boxes: what Word says in its status bar. Returns what stops it.
+ */
+export function onRefusedEdit(
+  editor: Editor,
+  listener: (protection: DocumentProtection) => void,
+): () => void {
+  const listeners = refusalsOf.get(editor)?.listeners;
+  listeners?.add(listener);
+  return () => void listeners?.delete(listener);
+}
+
 function makeEditor(parts: EditorParts): Editor {
-  const { dispatch } = parts;
-  const run = (command: Command) => command(parts.state(), dispatch);
+  const { dispatch, refusals } = parts;
+  const run = (command: Command) => {
+    const before = refusals.count;
+    return command(parts.state(), dispatch) && refusals.count === before;
+  };
   /** This editor and, from the body's, those of the stories holding controls. */
   const withStories = (): { editor: Editor; story?: string }[] => {
     const state = parts.state();
@@ -683,6 +728,7 @@ function makeEditor(parts: EditorParts): Editor {
       const state = parts.state();
       return state.plugins.some((plugin) => {
         const command = plugin.spec.keymap?.[key];
+        // A key whose edit was refused was taken: it does nothing else.
         return command ? making({ repeat: command }, () => command(state, dispatch)) : false;
       });
     },
@@ -735,6 +781,7 @@ function makeEditor(parts: EditorParts): Editor {
     },
   };
   commandFactories.set(self, () => current().factories);
+  refusalsOf.set(self, refusals);
   return self;
 }
 
@@ -804,6 +851,7 @@ export function createEditor({
   author = "Author",
   trackChanges = false,
   reviewView = "markup",
+  protection = "follow",
 }: EditorOptions = {}): Editor {
   const schema = schemaWith(extensions);
   const withExtensions = (list: readonly Plugin[]) => [
@@ -815,9 +863,19 @@ export function createEditor({
   const load = (next: EditorDocument) => loadDocument(next, extensions, schema);
   let loaded = load(document);
   let track: TrackState = { on: trackChanges, author, view: reviewView };
+  const followed = protection === "follow" ? [protectionPlugin()] : [];
+  const refusals: Refusals = { count: 0, listeners: new Set() };
+  /** Counts `tr`, which changed nothing, when it is the document's protection that refused it. */
+  const refused = (tr: Transaction) => {
+    const kept = tr.docChanged && !isRemote(tr) ? documentProtection(state) : null;
+    if (!kept) return;
+    refusals.count++;
+    for (const listener of refusals.listeners) listener(kept);
+  };
   const pluginsFor = ({ envelope }: Loaded) => [
     ...own,
     new Plugin({ key: viewKeys }),
+    ...followed,
     history(),
     wordPlugin(envelope),
     trackPlugin(track),
@@ -858,7 +916,10 @@ export function createEditor({
     if (!tracked) return;
     const result = state.applyTransaction(tracked);
     state = result.state;
-    if (!result.transactions.length) return;
+    if (!result.transactions.length) {
+      refused(tr);
+      return;
+    }
     // The stories first: a view of the body redraws them from what they now are.
     for (const [id, { editing }] of stories) {
       editing.sync(result.transactions);
@@ -866,7 +927,10 @@ export function createEditor({
     }
     notify(result.transactions);
   };
-  const run = (command: Command) => command(state, dispatch);
+  const run = (command: Command) => {
+    const before = refusals.count;
+    return command(state, dispatch) && refusals.count === before;
+  };
   let current = { section: loaded.envelope.section, settings: loaded.settings };
   const settings = () => {
     // The last section's page setup, as it is now (`setSectionSetup` changes it).
@@ -903,6 +967,7 @@ export function createEditor({
       plugins: (context: WordContext, value) => [
         ...own,
         new Plugin({ key: viewKeys }),
+        ...followed,
         wordPlugin(context.envelope, context),
         trackPlugin(value ?? track),
         fieldsPlugin(),
@@ -927,7 +992,12 @@ export function createEditor({
     });
     const editor = makeEditor({
       state: () => editing.state,
-      dispatch: editing.dispatch,
+      dispatch(tr) {
+        const [before, count] = [editing.state, refusals.count];
+        editing.dispatch(tr);
+        // By the story's own filter: what the body's refused is counted there.
+        if (editing.alive && editing.state === before && refusals.count === count) refused(tr);
+      },
       settings,
       getDocument: () => ({ ...getDocument(), content: writeCustom(editing.state.doc.toJSON()) }),
       setDocument(next) {
@@ -950,6 +1020,7 @@ export function createEditor({
       plugins: () => own,
       withExtensions,
       reconfigure: (next) => reconfigure(next),
+      refusals,
       saved,
     });
     stories.set(id, { editing, editor });
@@ -996,6 +1067,7 @@ export function createEditor({
     plugins: () => own,
     withExtensions,
     reconfigure,
+    refusals,
     saved,
   });
 }

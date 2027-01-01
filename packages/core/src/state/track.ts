@@ -41,6 +41,7 @@ import {
 } from "../v3/schema.js";
 import { freshId } from "./ids.js";
 import { givenSteps, MARK_ATTRS } from "./mark.js";
+import { documentProtection } from "./protecteddoc.js";
 import { NodeSelection, Selection, TextSelection } from "./selection.js";
 import {
   type Command,
@@ -168,7 +169,10 @@ interface ParagraphRevision {
 
 /** `value` with `on` as the document's settings say, when they say (ADR-0012). */
 function withSettings(value: TrackState, state: EditorState): TrackState {
-  const on = wordContext(state)?.envelope.settings?.trackRevisions;
+  // Protected for tracked changes only: on, whatever the setting or an app's own switch say.
+  const on =
+    documentProtection(state)?.kind === "trackedChanges" ||
+    wordContext(state)?.envelope.settings?.trackRevisions;
   return value.pinned || on === undefined || on === value.on ? value : { ...value, on };
 }
 
@@ -202,6 +206,7 @@ export function setTrackChanges(on: boolean, author?: string): Command {
   return (state, dispatch) => {
     const current = key.getState(state);
     if (!current || !state.schema.marks.insertion) return false;
+    if (!on && documentProtection(state)?.kind === "trackedChanges") return false;
     if (!dispatch) return true;
     const tr = state.tr.setMeta(key, { ...current, on, author: author ?? current.author });
     const before = wordContext(state)?.envelope.settings?.trackRevisions;

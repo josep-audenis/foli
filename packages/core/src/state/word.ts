@@ -850,6 +850,26 @@ function storyEditResult(step: StoryEditStep, doc: Node): Node | null {
   return result;
 }
 
+/**
+ * The stories `steps` change, each as it is in `stories` and as they leave it (null: none).
+ * @internal
+ */
+export function changedStories(
+  stories: ReadonlyMap<string, Story>,
+  steps: readonly Step[],
+): { before: Story | null; after: Story | null }[] {
+  const now = new Map<string, Story | null>();
+  for (const step of steps) {
+    if (step instanceof StoryStep) now.set(step.id, step.after);
+    else if (step instanceof StoryEditStep) {
+      const story = now.has(step.id) ? now.get(step.id) : stories.get(step.id);
+      const doc = story && storyEditResult(step, story.doc);
+      if (story && doc) now.set(step.id, { ...story, doc });
+    }
+  }
+  return [...now].map(([id, after]) => ({ before: stories.get(id) ?? null, after }));
+}
+
 /** `doc` after `steps`, or null when one does not apply. */
 function applyAll(doc: Node, steps: readonly Step[]): Node | null {
   let current = doc;

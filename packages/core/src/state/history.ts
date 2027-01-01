@@ -10,8 +10,10 @@ import {
   type Step,
 } from "../transform/steps.js";
 import { TransformError } from "../transform/transform.js";
+import type { ControlJSON } from "../v3/document.js";
 import { changeName, runningChange } from "./change.js";
 import { isShared } from "./ids.js";
+import { keptProtection, PROTECTION, protectionKey } from "./protecteddoc.js";
 import { Selection, type SelectionJSON } from "./selection.js";
 import {
   type Command,
@@ -134,6 +136,8 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
         const own = tr.getMeta(historyKey) as HistoryState | undefined;
         if (own) return own;
         if (!tr.docChanged) return hist;
+        // Protected from now on: what was done before is not undone under it, as in Word.
+        if (startsProtection(tr, oldState)) return EMPTY;
 
         const root = tr.getMeta("appendedTransaction") as Transaction | undefined;
         const rootOp = root?.getMeta(historyOp) as "undo" | "redo" | undefined;
@@ -231,6 +235,16 @@ export function history({ newGroupDelay = 500, depth = 100 }: HistoryOptions = {
     },
   });
 }
+
+/** Whether `tr` protects the document (in another way than it was), for an editor that follows it. */
+const startsProtection = (tr: Transaction, state: EditorState): boolean =>
+  tr.steps.some(
+    (step) =>
+      step instanceof EnvelopeStep &&
+      step.key === "controls" &&
+      step.path[0] === PROTECTION &&
+      !!keptProtection({ [PROTECTION]: step.after as ControlJSON })?.protection,
+  ) && state.plugins.some((plugin) => plugin.key === protectionKey);
 
 /**
  * The steps that take `tr` (from `state`) back, in order. A style or list goes back to its place

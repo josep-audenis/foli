@@ -579,6 +579,9 @@ export function commentOnly(options: CommentStepsOptions = {}): Plugin {
 
 const key = new PluginKey("comments");
 
+/** @internal On a transaction (true): it takes away comments whose text an edit took. */
+export const commentsGone = "commentsGone";
+
 /** Whether one of `tr`'s steps replaced content holding a comment's reference mark. */
 function removesReference(tr: Transaction): boolean {
   return tr.steps.some((step, i) => {
@@ -615,7 +618,7 @@ export function commentsPlugin(): Plugin {
           for (const t of thread(comments, id)) gone.add(t);
       const present = [...gone].filter((id) => comments.some((c) => c.id === id));
       if (!present.length) return null;
-      const tr = newState.tr.setMeta(untracked, true);
+      const tr = newState.tr.setMeta(untracked, true).setMeta(commentsGone, true);
       removeComments(tr, comments, new Set(present));
       return tr;
     },

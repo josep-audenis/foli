@@ -129,6 +129,7 @@ export {
   type FoundMatches,
   type NavigationRequest,
   type OpenStory,
+  onRefusedEdit,
   type PasteOffer,
   type RulerGeometry,
   type StoryView,
@@ -349,6 +350,23 @@ export {
   setPictureSize,
 } from "./pictures.js";
 export { documentProperties, setDocumentProperties } from "./properties.js";
+export {
+  type DocumentProtection,
+  documentProtection,
+  PROTECTION,
+  type ProtectionKind,
+  protectionAttributes,
+  protectionEntry,
+  protectionOf,
+} from "./protecteddoc.js";
+export {
+  nextFormField,
+  previousFormField,
+  protectDocument,
+  protectionAllowsInput,
+  type UnprotectResult,
+  unprotectDocument,
+} from "./protection.js";
 export {
   acceptAllChanges,
   acceptChange,
