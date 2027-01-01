@@ -66,19 +66,23 @@ const DOCUMENT: Json = {
   },
 };
 
-/** Opens the second paragraph's `kind`. */
-async function open(page: Page, kind: string) {
-  await page.goto("/edit.html?toolbar");
+/** Opens the second paragraph's `kind`, or the header or footer of page `at` (from 0). */
+async function open(
+  page: Page,
+  kind: string,
+  { document = DOCUMENT, url = "?toolbar", tracked = false, at = 1 } = {},
+) {
+  await page.goto(`/edit.html${url}`);
   await page.waitForFunction(() => "foliEdit" in window);
   const opened = await page.evaluate(
-    ([document, what]) => {
-      window.foliEdit.load(document as never);
+    ([document, what, tracked, at]) => {
+      window.foliEdit.load(document as never, tracked);
       const { view } = window.foliEdit;
       if (what === "note") return view.openNote("footnote:1");
       if (what === "text box") return view.openTextBox("textbox:1");
-      return view.openStory(what as "header" | "footer", 1);
+      return view.openStory(what as "header" | "footer", at);
     },
-    [DOCUMENT, kind] as const,
+    [document, kind, tracked, at] as const,
   );
   expect(opened).toBe(true);
   await expect(page.locator(".foli-story-mount [contenteditable=true]")).toBeFocused();
@@ -145,3 +149,105 @@ for (const [kind, next] of [
     expect(await saved(page)).toContain("Zq");
   });
 }
+
+// With the ribbon: it gives the focus back itself when what had it goes, to the selected tab.
+for (const [name, at, item, next] of [
+  ["Different first page off", 0, "Different first page", "h1"],
+  ["Link to Previous", 1, "Link to previous", "h1"],
+] as const) {
+  test(`${name}, picked in the ribbon: typing goes on in the header that opens`, async ({
+    page,
+  }) => {
+    const first = section("1") as { headers: Json };
+    const document = structuredClone(DOCUMENT) as typeof DOCUMENT & {
+      content: { content: { attrs: Json }[] };
+      stories: Json;
+    };
+    if (at === 0) {
+      const [paragraph] = document.content.content;
+      if (paragraph)
+        paragraph.attrs.section = {
+          ...first,
+          titlePage: true,
+          headers: { ...first.headers, first: "hf" },
+        };
+      document.stories.hf = story("header", "First");
+    }
+    await open(page, "header", { document, url: "", at });
+    await page.keyboard.type("ab");
+    await page.getByRole("tab", { name: "Insert", exact: true }).click();
+    await page.getByRole("button", { name: "Header", exact: true }).first().click();
+    await page.getByRole("menu").getByText(item, { exact: true }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(page.locator(".foli-story-mount [contenteditable=true]")).toBeFocused();
+    expect(await page.evaluate(() => window.foliEdit.editor.storyView?.open?.id)).toBe(next);
+    await page.keyboard.type("Zq");
+    expect(await saved(page)).toContain("Zq");
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(await saved(page)).not.toContain("Zq");
+  });
+}
+
+test("No Markup, picked in the ribbon, hides the open note's reference: typing goes on in the document", async ({
+  page,
+}) => {
+  await open(page, "note", { url: "", tracked: true });
+  // Tracked: the reference stays, struck.
+  expect(await takeAway(page)).toBe("footnote:1");
+  await page.getByRole("tab", { name: "Review", exact: true }).click();
+  const markup = page.locator("select", { has: page.locator("option[value=final]") }).first();
+  // As the pointer picks: the box has the focus while its list is open.
+  await markup.dispatchEvent("pointerdown");
+  await markup.dispatchEvent("mousedown");
+  await markup.focus();
+  await markup.selectOption("final");
+  await expect(page.locator(".foli-story-mount")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Document" })).toBeFocused();
+  await page.keyboard.type("Zq");
+  expect(await saved(page)).toContain("Zq");
+});
+
+test("a focus the story was owed during a preview is not taken from the find panel later", async ({
+  page,
+}) => {
+  // The footer of the pages after the first, on a second page that the preview does away with.
+  const document = {
+    ...DOCUMENT,
+    section: { ...PAGE, titlePage: true, footers: { first: "f1", default: "f2" } },
+    defaults: { paragraph: { spacing: { after: 160, line: 276, lineRule: "auto" } } },
+    comments: [],
+    content: { type: "doc", content: [paragraph("One")] },
+  };
+  await open(page, "footer", { document, at: 0 });
+  await page.waitForFunction(() => window.foliEdit.editor.navigation !== null);
+  await page.keyboard.press("ControlOrMeta+h");
+  const query = page.getByLabel("Find what");
+  await expect(query).toBeVisible();
+  const opened = await page.evaluate(() => {
+    const { editor, view, commands } = window.foliEdit;
+    view.closeStory();
+    const pages = () => window.document.querySelectorAll("section.foli-page").length;
+    while (pages() < 2) {
+      editor.select(1);
+      editor.dispatch(editor.state.tr.split(1));
+    }
+    view.openStory("footer", 1);
+    editor.storyView?.preview?.(commands.applyStyleSet("dense"));
+    view.focus();
+    return { pages: pages(), open: editor.storyView?.open?.id };
+  });
+  expect(opened).toEqual({ pages: 1, open: "f2" });
+  await expect(page.locator(".foli-story-mount")).toHaveCount(0);
+  await query.click();
+  await page.keyboard.type("ab");
+  await page.evaluate(() => {
+    const { editor } = window.foliEdit;
+    // All but the first paragraph: no second page any more.
+    const { doc, tr } = editor.state;
+    editor.dispatch(tr.delete(doc.child(0).nodeSize, doc.content.size));
+  });
+  await page.keyboard.type("cd");
+  await expect(query).toBeFocused();
+  await expect(query).toHaveValue("abcd");
+  expect(await page.evaluate(() => window.foliEdit.editor.storyView?.open?.id)).toBe("f1");
+});

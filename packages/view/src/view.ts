@@ -1415,6 +1415,8 @@ export class EditorView {
   /** Focuses the host, shows the model selection in it and scrolls it into view. */
   focus(): void {
     if (this.mount) {
+      // Off the pages until `onceDrawn`: it cannot take the focus yet, and is owed it.
+      if (!this.mount.wrapper.isConnected) this.mount.focused = true;
       this.mount.view.focus();
       return;
     }
@@ -2558,7 +2560,7 @@ export class EditorView {
     if (!note) return;
     // Its reference went (undone, or hidden with the changes): the note closes.
     const page = notePages.get(note.id);
-    if (page === undefined) this.onceDrawn(() => this.closeStory(!this.focusOutside()));
+    if (page === undefined) this.onceDrawn((focus) => this.closeStory(focus));
     else note.page = page;
   }
 
@@ -2763,11 +2765,18 @@ export class EditorView {
   }
 
   /**
-   * Runs `then` after what hears of this change has drawn it, in a microtask of its own (React):
-   * a field that goes with the change (the comment of a deleted text) has the focus until then.
+   * The open story's place went: runs `then`, if it is still the one open, after what hears of this
+   * change has drawn it, in a microtask of its own (React). A field that goes with the change (the
+   * comment of a deleted text) has the focus until then. `focus`: the document is to have it, as
+   * the story had it, or was given it meanwhile, or nothing outside the pages has it.
    */
-  private onceDrawn(then: () => void): void {
-    queueMicrotask(() => queueMicrotask(then));
+  private onceDrawn(then: (focus: boolean) => void): void {
+    const { mount } = this;
+    queueMicrotask(() =>
+      queueMicrotask(() => {
+        if (mount && mount === this.mount) then(!!mount.focused || !this.focusOutside());
+      }),
+    );
   }
 
   // ---------- stories on their pages (ADR-0007) ----------
@@ -3997,7 +4006,7 @@ export class EditorView {
     if (mount?.side !== "textBox" || mount.wrapper.isConnected) return;
     const element = this.textBoxElement(mount.id)?.firstElementChild as HTMLElement | null;
     if (!element) {
-      this.onceDrawn(() => this.closeStory(!this.focusOutside()));
+      this.onceDrawn((focus) => this.closeStory(focus));
       return;
     }
     const shown = element.querySelector<HTMLElement>(`:scope > .${TEXT_BOX_CONTENT_CLASS}`);
@@ -4145,14 +4154,13 @@ export class EditorView {
   }
 
   /** The page's own story, after what was open is shown nowhere any more. */
-  private reopenStory = (): void => {
+  private reopenStory = (focus: boolean): void => {
     const { mount } = this;
     if (!mount || mount.side === "note" || mount.side === "textBox" || this.facts.length === 0)
       return;
     const { side, page, id } = mount;
     // A story that went (undone) is not made again.
     const create = !!wordContext(this.state)?.stories.has(id);
-    const focus = !this.focusOutside();
     this.closeStory(false);
     if (!this.openStory(side, Math.min(page, this.facts.length - 1), create, focus) && focus)
       this.focus();

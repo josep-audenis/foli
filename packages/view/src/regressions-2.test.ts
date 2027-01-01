@@ -375,6 +375,23 @@ describe("the open story's place taken away by someone else's edit", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it.each(cases)("%s: a story opened meanwhile stays open", async (_, make, open) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = createEditor({ document: parseDocument(make()) });
+    const view = new EditorView(host, editor);
+    views.push(view);
+    expect(open(view)).toBe(true);
+    const from = editor.state.doc.child(0).nodeSize;
+    editor.dispatch(editor.state.tr.delete(from, from + editor.state.doc.child(1).nodeSize));
+    await Promise.resolve();
+    expect(view.openStory("footer", 0)).toBe(true);
+    const opened = host.querySelector(".foli-story-mount");
+    await new Promise((done) => setTimeout(done));
+    expect(host.querySelector(".foli-story-mount")).toBe(opened);
+    expect(opened?.contains(document.activeElement)).toBe(true);
+  });
+
   it.each(cases)("%s: the focus it had stays in the document", async (_, make, open, next) => {
     const after = await takenAway(make, open);
     expect(after.open).toBe(next);
