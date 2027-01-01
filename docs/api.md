@@ -1179,8 +1179,9 @@ the views show, `trackState(state).markup`. `ShownMarkup`: `changes` (insertions
 or exported. `acceptShownChanges` and `rejectShownChanges` are Word's Accept and Reject All Changes Shown: `false` while
 nothing is hidden. `reviewList(state)` gives the Reviewing Pane's lines (`ReviewEntry`: `kind`, `story`, `part`, `ids`,
 `author`, `date`, `from`, `to`) from every part of the document; what one person did in one go is one line.
-`acceptEntries(entries)` and `rejectEntries(entries)` are commands on them: each settles its own line (of several of one id the
-nearest to its `from`; a move at both ends), `entryText(state, entry)` a line's text and
+`acceptEntries(entries)` and `rejectEntries(entries)` are commands on them: each settles its own line, also after
+text typed before it moved it (a move at both ends; of a copy of an entry, the line of its first change nearest to its
+`from`), `entryText(state, entry)` a line's text and
 `changedProperties(state, entry)` what a formatting change changed.
 
 Protection (56.4, [ADR-0032](decisions/ADR-0032-review-and-protection.md)): a document that Word's Restrict Editing protects is

@@ -56,7 +56,7 @@ export { rangeSelection } from "./state/layout.js";
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 export type { PasswordAlgorithm, PasswordHash } from "./state/passwordhash.js";
 // What the balloons beside a page show (56.1).
-export { balloonEntries } from "./state/reviewlist.js";
+export { balloonEntries, placeOfEntry } from "./state/reviewlist.js";
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
 // the text at a place, which pasted tables and pictures fit in (48.1).
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";

@@ -1752,12 +1752,16 @@ order of the pane and the words of its menu are Foli's reading.
   document has its content marked inserted, but Word keeps the control itself when rejecting
   (Word does not track controls): Word's Reject All on the comparison keeps an inserted control as
   an empty placeholder. Beyond the bounds,
-  large changed regions show as deleted and inserted whole rather than word by word.
+  large changed regions show as deleted and inserted whole rather than word by word. Rejecting an inserted table row that
+  starts a vertical merge leaves that row's text, still marked as inserted, in the row below it; no text of the
+  original is lost.
 - Combine (`combineDocuments`, 56.3) keeps the first document's controls, bookmarks and sections; the
   second's own are dropped, their text kept. Of two formatting changes of one text it keeps one
-  (`formattingFrom`). At one place the first's insertion comes before the second's (Word puts the second's
+  (`formattingFrom`), unmarked; formatting added to text whose formatting change is still pending is part of that change,
+  so what the second copy added there is kept only with `"revised"`. At one place the first's insertion comes before the second's (Word puts the second's
   first). Its tracked changes say what each copy did; what one copy had accepted already is nobody's change in it.
   Where that leaves it open (the other copy still has that change, a row was emptied by it, a letter repeats beside
   it), the text can show once more as the user's own change, and is then to be rejected there. What the two have
   different without tracking in a link's address or in a table row's properties (the header row) is not
-  marked: the first's stays. Headers that one section shares with another are combined once.
+  marked: the first's stays. Where sections share a header in the first and not in the second, the section
+  with another in the second gets a header of its own, which it keeps when the changes are rejected.

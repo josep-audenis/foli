@@ -63,6 +63,9 @@ export interface ControlRange {
  * @internal
  */
 export const controlEdit = "controlEdit";
+/** Meta: the ids of the controls that are given a value, and stay though all they held goes. */
+const filledControls = "filledControls";
+const filledBy = (tr: Transaction) => (tr.getMeta(filledControls) ?? []) as readonly string[];
 
 const LOCKED_CONTENT = new Set(["contentLocked", "sdtContentLocked"]);
 const LOCKED_CONTROL = new Set(["sdtLocked", "sdtContentLocked"]);
@@ -613,9 +616,15 @@ export function deletesField(
   section: SectionJSON | undefined,
 ): boolean {
   const deleted = (tr.getMeta(trackedDeletes) ?? []) as [number, number][];
+  if (!deleted.length) return false;
+  const filled = controlsIn(tree).filter((range) => filledBy(tr).includes(range.id));
+  // A field given a value stays, and what is in it is part of what it held.
+  const fields = fillableRanges(tree, controls).filter(
+    (field) => !filled.some(({ from, to }) => from <= field.from && field.to <= to),
+  );
   return deleted.some(
     (range) =>
-      fillableRanges(tree, controls).some((field) => deletedWhole(field, [range])) &&
+      fields.some((field) => deletedWhole(field, [range])) &&
       !fillableAt(tree, controls, section, ...range),
   );
 }
@@ -685,7 +694,7 @@ function allowed(tr: Transaction, state: EditorState): boolean {
     const now = after.ranges[at] as ControlRange;
     if (contentOf(state.doc, range).eq(contentOf(tr.doc, now))) continue;
     // The control itself deleted while tracking: as when it is deleted, what it holds is not edited.
-    if (deletedWhole(range, deleted)) {
+    if (deletedWhole(range, deleted) && !filledBy(tr).includes(range.id)) {
       if (LOCKED_CONTROL.has(control.lock ?? "")) return false;
       continue;
     }
@@ -943,6 +952,7 @@ function reconcile(
   const edit = roots.map((t) => t.getMeta(controlEdit)).find(Boolean);
   const reviewed = edit === "accept" || edit === "reject";
   const deleted = roots.flatMap((t) => (t.getMeta(trackedDeletes) ?? []) as [number, number][]);
+  const filled = roots.flatMap(filledBy);
   let envelope = envelopeNow;
   const controls: Record<string, ControlJSON> = { ...current };
   let changed = false;
@@ -982,7 +992,7 @@ function reconcile(
     if (!control || !earlier) continue;
     if (contentOf(old.doc, earlier).eq(contentOf(state.doc, range))) continue;
     // Deleted whole while tracking: accepting takes the control too, rejecting gives it back.
-    if (deletedWhole(earlier, deleted)) {
+    if (deletedWhole(earlier, deleted) && !filled.includes(range.id)) {
       if (!control.deleted) set(range.id, { ...control, deleted: true });
       continue;
     }
@@ -1565,6 +1575,10 @@ export function setControlValue(target: string, value: ControlValueInput, join =
     if (!found.length) return false;
     const tr = state.tr;
     tr.setMeta(controlEdit, "value").setMeta(join ? joinHistory : closeHistory, true);
+    tr.setMeta(
+      filledControls,
+      found.map(({ range }) => range.id),
+    );
     const controls: Record<string, ControlJSON> = { ...context.envelope.controls };
     try {
       for (const { range, next } of [...found].reverse()) {

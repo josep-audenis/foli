@@ -32,7 +32,9 @@ import {
   protectionAllowsInput,
   unprotectDocument,
 } from "./protection.js";
+import { acceptAllChanges, rejectAllChanges } from "./review.js";
 import { setSectionSetup } from "./sections.js";
+import { followsEdit } from "./word.js";
 
 // A password's 100,000 rounds take seconds while every test runs.
 vi.setConfig({ testTimeout: 30_000 });
@@ -99,6 +101,10 @@ const at = (editor: Editor, id: string) => {
   const range = controlsIn(editor.state.doc).find((r) => r.id === id);
   if (!range) throw new Error(`no ${id}`);
   return range;
+};
+const fieldText = (editor: Editor, id: string) => {
+  const { from, to } = at(editor, id);
+  return editor.state.doc.textBetween(from, to, "|", "");
 };
 /** Types at the end of a field. */
 const type = (editor: Editor, id: string, value: string) => {
@@ -502,6 +508,28 @@ describe("at the filter's edges", () => {
     editor.select(contentFrom, contentTo);
     expect(editor.run(deleteSelection)).toBe(true);
     expect(JSON.stringify(editor.getDocument().content)).toContain('"deletion"');
+  });
+
+  it("fills a whole field with paragraphs while tracking, and the field stays", async () => {
+    const tracking = { schemaVersion: SCHEMA_VERSION, settings: { trackRevisions: true } };
+    // Without protection too, where the field was marked deleted: it went when that was accepted.
+    for (const kind of ["forms", null] as const)
+      for (const settle of [acceptAllChanges, rejectAllChanges]) {
+        const editor = open(kind, {}, tracking);
+        const was = fieldText(editor, "rich");
+        expect(editor.run(setControlValue("rich", { content: [p("A"), p("B")] }))).toBe(true);
+        expect(editor.getDocument().controls?.rich).not.toHaveProperty("deleted");
+        if (kind) await unprotectDocument(editor);
+        expect(editor.run(settle())).toBe(true);
+        expect(fieldText(editor, "rich")).toBe(settle === acceptAllChanges ? "A|B" : was);
+      }
+  });
+
+  it("lets a plugin's follow-up change other parts, not the text", () => {
+    const editor = open("readOnly");
+    const before = all(editor);
+    editor.dispatch(editor.state.tr.insertText("x", 1).setMeta(followsEdit, true));
+    expect(all(editor)).toBe(before);
   });
 
   it("takes a note and a text box away with the text of the field they are in", () => {

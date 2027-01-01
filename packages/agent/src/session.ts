@@ -849,8 +849,7 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
     const own = session[name] as (...args: unknown[]) => Result;
     const guarded = (...args: unknown[]): Result => {
       const kind = session.protection;
-      // An object asked about, not changed.
-      if (!kind || (name === "object" && args[1] === undefined)) return own(...args);
+      if (!kind || (name === "object" && !changes(args[1]))) return own(...args);
       const allowed = ALLOWED[kind];
       if (allowed ? !allowed.has(name) : name === "acceptChanges" || name === "rejectChanges")
         return refuse("refused", PROTECTED[kind]);
@@ -875,6 +874,11 @@ export function openSession(document: EditorDocument, options: SessionOptions): 
   }
   return session;
 }
+
+/** Whether an object is to be changed, not only asked about (the tool gives an empty change). */
+const changes = (change: unknown): boolean =>
+  change !== undefined &&
+  (!change || typeof change !== "object" || Object.values(change).some((v) => v !== undefined));
 
 /** The operations that change the document. */
 const EDITS = [

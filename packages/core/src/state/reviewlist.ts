@@ -46,6 +46,10 @@ const JOINS: Partial<Record<ChangeKind, "insertion" | "deletion">> = {
 /** To the minute, as Word tells one go from the next. */
 const minute = (date: string | null) => date?.slice(0, 16) ?? null;
 
+/** The list each line was read in, and of each list the line of every change, in order. */
+const lists = new WeakMap<ReviewEntry, readonly ReviewEntry[]>();
+const linesOf = new WeakMap<readonly ReviewEntry[], readonly ReviewEntry[]>();
+
 function entriesOf(
   changes: readonly Change[],
   story: string | null,
@@ -53,6 +57,7 @@ function entriesOf(
 ): ReviewEntry[] {
   type Open = { -readonly [K in keyof ReviewEntry]: ReviewEntry[K] } & { ids: number[] };
   const out: Open[] = [];
+  const lines: Open[] = [];
   /** The line each kind's next change may go on, and each move's. */
   const open = new Map<string, Open>();
   const moves = new Map<string, { entry: Open; placed: boolean }>();
@@ -60,6 +65,7 @@ function entriesOf(
     const family = JOINS[c.kind] ?? c.kind;
     const moved = c.move === null ? undefined : moves.get(c.move);
     if (moved) {
+      lines.push(moved.entry);
       if (!moved.entry.ids.includes(c.id)) moved.entry.ids.push(c.id);
       // Where it went, once that is met: the first line found may be where it came from.
       if (family === "insertion") {
@@ -79,6 +85,7 @@ function entriesOf(
       c.from - before.to <= 2 &&
       (before.ids.at(-1) === c.id || (!!JOINS[c.kind] && minute(before.date) === minute(c.date)));
     if (before && goesOn) {
+      lines.push(before);
       if (before.ids.at(-1) !== c.id) before.ids.push(c.id);
       before.to = Math.max(before.to, c.to);
       // A paragraph's mark with text in it: a line about text.
@@ -96,10 +103,36 @@ function entriesOf(
       to: c.to,
     };
     out.push(entry);
+    lines.push(entry);
     if (c.move !== null) moves.set(c.move, { entry, placed: family === "insertion" });
     else open.set(family, entry);
   }
+  for (const entry of out) lists.set(entry, out);
+  linesOf.set(out, lines);
   return out;
+}
+
+const indexes = new WeakMap<readonly ReviewEntry[], Map<string, ReviewEntry[]>>();
+/** Of each line, which it is of those with the same kind and id. */
+const turns = new WeakMap<ReviewEntry, Map<string, number>>();
+/** The lines of a list by kind and id. */
+function byChange(list: readonly ReviewEntry[]): Map<string, ReviewEntry[]> {
+  let index = indexes.get(list);
+  if (index) return index;
+  index = new Map();
+  for (const entry of list) {
+    const turn = new Map<string, number>();
+    for (const id of new Set(entry.ids)) {
+      const key = `${familyOf(entry.kind)} ${id}`;
+      const lines = index.get(key) ?? [];
+      turn.set(key, lines.length);
+      lines.push(entry);
+      index.set(key, lines);
+    }
+    turns.set(entry, turn);
+  }
+  indexes.set(list, index);
+  return index;
 }
 
 /** @internal The lines of a balloon: what left the line, and what was formatted. */
@@ -161,58 +194,66 @@ export function entriesIn(
 export type EntryToSettle = Pick<ReviewEntry, "story" | "ids"> &
   Partial<Pick<ReviewEntry, "kind" | "from" | "to">>;
 
+const familyOf = (kind: ReviewEntryKind): string => JOINS[kind as ChangeKind] ?? kind;
+
 /**
- * The changes of one part that `wanted` are about, a move's both ends. Ids can be in several
- * places (a text typed in, a file that repeats them): of an entry with its place, the lines of
- * `now` nearest to it with its ids. @internal
+ * The line of `now`, a part's list, that `entry` is by its change `id`. One id can be on several
+ * (a text typed in, a file that repeats ids): while they are as many as in the list `entry` was
+ * read in, the one whose turn it is, as text typed before them moves them all; else the nearest
+ * to where it was.
+ */
+function lineNow(
+  entry: EntryToSettle,
+  id: number,
+  now: readonly ReviewEntry[],
+): ReviewEntry | undefined {
+  const { kind, from = 0 } = entry;
+  const key = `${kind && familyOf(kind)} ${id}`;
+  const list = lists.get(entry as ReviewEntry);
+  const was = list && byChange(list).get(key);
+  const lines = kind ? (byChange(now).get(key) ?? []) : now.filter((line) => line.ids.includes(id));
+  if (was?.length === lines.length) return lines[turns.get(entry as ReviewEntry)?.get(key) ?? -1];
+  let nearest = lines[0];
+  for (const line of lines)
+    if (Math.abs(line.from - from) < Math.abs((nearest as ReviewEntry).from - from)) nearest = line;
+  return nearest;
+}
+
+/** Where a line read before is in `entries` (`reviewList`) read again; -1: gone. */
+export function placeOfEntry(entry: ReviewEntry, entries: readonly ReviewEntry[]): number {
+  const same = entries.indexOf(entry);
+  const first = same < 0 ? entries.find((e) => e.story === entry.story) : undefined;
+  const line = first && lineNow(entry, entry.ids[0] as number, lists.get(first) ?? entries);
+  return line ? entries.indexOf(line) : same;
+}
+
+/**
+ * The changes of one part that `wanted` are about, a move's both ends: `all` its changes, `now`
+ * its lines. Of an entry with its place, only those of its own line. @internal
  */
 export function changesOfEntries(
   all: readonly Change[],
   now: readonly ReviewEntry[],
   wanted: readonly EntryToSettle[],
 ): Change[] {
-  const family = (kind: ReviewEntryKind) => JOINS[kind as ChangeKind] ?? kind;
-  const lines = new Map<number, ReviewEntry[]>();
-  for (const entry of now)
+  /** The changes meant wherever they are, and those of each line. */
+  const anywhere = new Set<number>();
+  const meant = new Map<ReviewEntry, Set<number>>();
+  for (const entry of wanted)
     for (const id of entry.ids) {
-      const list = lines.get(id);
-      if (list) list.push(entry);
-      else lines.set(id, [entry]);
+      if (entry.from === undefined) {
+        anywhere.add(id);
+        continue;
+      }
+      const line = lineNow(entry, id, now);
+      if (line) meant.set(line, (meant.get(line) ?? new Set()).add(id));
     }
-  /** By id, where its changes are meant: null anywhere. */
-  const places = new Map<number, Set<ReviewEntry> | null>();
-  for (const { ids, kind, from } of wanted)
-    for (const id of ids) {
-      if (from === undefined) places.set(id, null);
-      if (from === undefined || places.get(id) === null) continue;
-      let nearest: ReviewEntry | undefined;
-      for (const line of lines.get(id) ?? [])
-        if (
-          (kind === undefined || family(line.kind) === family(kind)) &&
-          (!nearest || Math.abs(line.from - from) < Math.abs(nearest.from - from))
-        )
-          nearest = line;
-      if (!nearest) continue;
-      const list = places.get(id) ?? new Set();
-      list.add(nearest);
-      places.set(id, list);
-    }
-  const isMeant = (c: Change) => {
-    const at = places.get(c.id);
-    if (at === undefined) return false;
-    if (at === null) return true;
-    for (const line of at)
-      if (
-        line.kind === "move"
-          ? c.move !== null
-          : family(line.kind) === family(c.kind) && c.from >= line.from && c.to <= line.to
-      )
-        return true;
-    return false;
-  };
+  const lines = linesOf.get(now) ?? [];
+  const isMeant = (c: Change, i: number) =>
+    anywhere.has(c.id) || !!meant.get(lines[i] as ReviewEntry)?.has(c.id);
   const moves = new Set<string>();
-  for (const c of all) if (c.move !== null && isMeant(c)) moves.add(c.move);
-  return all.filter((c) => (c.move === null ? isMeant(c) : moves.has(c.move)));
+  for (const [i, c] of all.entries()) if (c.move !== null && isMeant(c, i)) moves.add(c.move);
+  return all.filter((c, i) => (c.move === null ? isMeant(c, i) : moves.has(c.move)));
 }
 
 /**

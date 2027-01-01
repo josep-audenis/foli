@@ -100,7 +100,8 @@ function lets(kind: ProtectionKind, tr: Transaction, state: EditorState): boolea
     isRemote(tr) ||
     tr.getMeta(setsProtection) ||
     tr.getMeta(historyOp) ||
-    tr.getMeta(followsEdit)
+    // What goes with an allowed edit is in other parts, or a comment's anchors.
+    (tr.getMeta(followsEdit) && (tr.doc === tr.before || onlyCommentSteps(tr.before, tr.steps)))
   )
     return true;
   switch (kind) {

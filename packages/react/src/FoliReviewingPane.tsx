@@ -14,7 +14,13 @@ import {
   reviewList,
   toggleReviewingPane,
 } from "@folijs/core";
-import { deletionHidden, inLine, reviewLook, wordContext } from "@folijs/core/internal";
+import {
+  deletionHidden,
+  inLine,
+  placeOfEntry,
+  reviewLook,
+  wordContext,
+} from "@folijs/core/internal";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useEditorOrContext, useEditorState, useIsomorphicLayoutEffect } from "./editor.js";
 import { Pane } from "./FoliStyles.js";
@@ -86,20 +92,9 @@ const familyOf = ({ kind }: ReviewEntry): keyof typeof KIND_LABELS =>
         : "formatting";
 
 const keyOf = (entry: ReviewEntry) => `${entry.story ?? ""} ${entry.kind} ${entry.ids[0]}`;
-/**
- * Where `entry` is in `entries`, -1 when it is gone. In a list read again: the nearest line of its
- * first change, as one change can be on several (another typed in it; a file that repeats ids).
- */
-function placeOf(entry: ReviewEntry | null, entries: readonly ReviewEntry[]): number {
-  const same = entry ? entries.indexOf(entry) : -1;
-  if (!entry || same >= 0) return same;
-  const key = keyOf(entry);
-  const away = (i: number) => Math.abs((entries[i] as ReviewEntry).from - entry.from);
-  let found = -1;
-  for (const [i, other] of entries.entries())
-    if (keyOf(other) === key && (found < 0 || away(i) < away(found))) found = i;
-  return found;
-}
+/** Where `entry` is in `entries`, of this list or of one read after it; -1 when it is gone. */
+const placeOf = (entry: ReviewEntry | null, entries: readonly ReviewEntry[]) =>
+  entry ? placeOfEntry(entry, entries) : -1;
 
 /** After the last change to the document, how long until the list is read again. */
 const READ_MS = 150;

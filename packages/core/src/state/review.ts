@@ -309,6 +309,8 @@ function resolve(
   const rowsGoing = new Map<number, [number, number][]>();
   /** Whether whole rows or paragraphs go: what lies inside them must not be removed again. */
   let wholes = false;
+  /** Paragraphs (their positions) kept, empty, where all around them goes. */
+  const kept = new Set<number>();
   /** The rows that go (their positions), and whether `node` at `pos` is a table they all are. */
   const goingRows = new Set(
     changes.filter((c) => c.kind === (accept ? "rowDeletion" : "rowInsertion")).map((c) => c.from),
@@ -510,6 +512,19 @@ function resolve(
     );
     removed.length = 0;
     removed.push(...outer);
+    // A cell (or the document) losing every block keeps the last, empty: it ends with one.
+    for (const range of outer) {
+      const [s, e] = range;
+      const $end = tr.doc.resolve(e);
+      const last = $end.nodeBefore;
+      if (!last?.isTextblock || $end.nodeAfter || !covered($end.parent, $end.start(), outer))
+        continue;
+      const at = e - last.nodeSize;
+      kept.add(at);
+      removed.splice(removed.indexOf(range), 1);
+      if (s < at) removed.push([s, at]);
+      if (last.content.size) removed.push([at + 1, e - 1]);
+    }
   }
   // A vertical merge starting in rows that go is restarted in the row after them, before they
   // go (from the document as it is then: what was accepted inside that row is kept).
@@ -547,7 +562,9 @@ function resolve(
     ...removed.map(([s, e]) => ({ at: s, run: () => tr.delete(s, e) })),
     ...joins
       .filter(
-        ({ pos }) => !(rowsGoing.size || wholes) || !removed.some(([s, e]) => s < pos && pos < e),
+        ({ pos }) =>
+          !(rowsGoing.size || wholes) ||
+          (!kept.has(pos) && !removed.some(([s, e]) => s < pos && pos < e)),
       )
       .map(({ pos, keepFirst }) => ({ at: pos - 1, run: () => join(tr, pos, keepFirst) })),
   ].sort((a, b) => b.at - a.at);

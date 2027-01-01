@@ -177,7 +177,7 @@ export { CommentStep, caretStop, controlSpot, copiedDefinitions, deleteSelection
 export { rangeSelection } from "./state/layout.js";
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
 export type { PasswordAlgorithm, PasswordHash } from "./state/passwordhash.js";
-export { balloonEntries } from "./state/reviewlist.js";
+export { balloonEntries, placeOfEntry } from "./state/reviewlist.js";
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
 export { sortedCells } from "./state/sort.js";
 export { DRAFT_STYLE, draftFormat, draftLook, formatDraft, styleDraft, } from "./state/styledraft.js";
@@ -3833,6 +3833,8 @@ export interface ChangedProperty {
 export declare function balloonEntries(block: Node): readonly ReviewEntry[];
 /** An entry to settle: with its place, only what is there. */
 export type EntryToSettle = Pick<ReviewEntry, "story" | "ids"> & Partial<Pick<ReviewEntry, "kind" | "from" | "to">>;
+/** Where a line read before is in `entries` (`reviewList`) read again; -1: gone. */
+export declare function placeOfEntry(entry: ReviewEntry, entries: readonly ReviewEntry[]): number;
 /**
  * Every tracked change of the document, the headers', footers', notes' and text boxes' after the
  * body's, as the lines of Word's Reviewing Pane. From a story's editor too: the whole document's.

@@ -6,7 +6,13 @@ import { findAll } from "./find.js";
 import { undo } from "./history.js";
 import { noteNumbers } from "./notes.js";
 import { acceptChange, acceptEntries, nextChange, rejectEntries } from "./review.js";
-import { changedProperties, entryText, reviewList } from "./reviewlist.js";
+import {
+  changedProperties,
+  entryText,
+  placeOfEntry,
+  type ReviewEntry,
+  reviewList,
+} from "./reviewlist.js";
 import { TextSelection } from "./selection.js";
 import { trackState } from "./track.js";
 
@@ -101,12 +107,58 @@ describe("reviewList", () => {
     expect(all.state.doc.textContent).toBe("wide -First-Second");
   });
 
+  it("knows a line read before typing moved it from another of its id", () => {
+    const ins = (text: string, id: number, author = "Ana") => ({
+      type: "text",
+      text,
+      marks: [{ type: "insertion", attrs: by(id, author) }],
+    });
+    const content = [ins("he", 1), ins("ZZ", 2, "Bo"), ins("llo", 1)];
+    const left = ["12345ZZllo", "12345hello", "12345heZZ"];
+    for (const [i, text] of left.entries()) {
+      const editor = open(document([{ type: "paragraph", content }]));
+      const line = reviewList(editor.state)[i] as ReviewEntry;
+      editor.dispatch(editor.state.tr.insertText("12345", 1));
+      const entries = reviewList(editor.state);
+      expect(placeOfEntry(line, entries)).toBe(i);
+      expect(editor.run(rejectEntries([line]))).toBe(true);
+      expect(editor.state.doc.textContent).toBe(text);
+    }
+  });
+
+  it("leaves a cell its last paragraph when the text of several is rejected", () => {
+    const ins = { type: "insertion", attrs: by(1) };
+    const cell = (...content: object[]) => ({ type: "tableCell", content });
+    const row = (revision: object | null, ...content: object[]) => ({
+      type: "tableRow",
+      attrs: { revision },
+      content,
+    });
+    const inserted = (text: string) => p(text, { revision: { insertion: by(1) } }, [ins]);
+    const rows = [
+      row(null, cell(p("a")), cell(p("b"))),
+      row({ insertion: by(1) }, cell(inserted("first"), inserted("second")), cell(inserted("new"))),
+    ];
+    const editor = open(
+      document([{ type: "table", attrs: { grid: [2000, 2000] }, content: rows }, p("end")]),
+    );
+    const line = reviewList(editor.state).find((e) => e.kind === "insertion") as ReviewEntry;
+    expect(entryText(editor.state, line)).toBe("first second");
+    expect(editor.run(rejectEntries([line]))).toBe(true);
+    const cells: string[][] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "tableCell")
+        cells.push(Array.from({ length: node.childCount }, (_, i) => node.child(i).textContent));
+    });
+    expect(cells).toEqual([["a"], ["b"], [""], ["new"]]);
+  });
+
   it("settles a long list in time that grows with it, not with its square", () => {
-    const many = (n: number) =>
+    const many = (n: number, id = (i: number) => 2 * i) =>
       open(
         document(
           Array.from({ length: n }, (_, i) =>
-            p(`a${i}`, undefined, [{ type: "insertion", attrs: by(2 * i, i % 2 ? "Ana" : "Bo") }]),
+            p(`a${i}`, undefined, [{ type: "insertion", attrs: by(id(i), i % 2 ? "Ana" : "Bo") }]),
           ),
         ),
       );
@@ -117,6 +169,13 @@ describe("reviewList", () => {
     expect(editor.can(acceptEntries(list))).toBe(true);
     // 10 ms here; over a second when the ids were copied for each.
     expect(performance.now() - start).toBeLessThan(500);
+    // As many of one id (a compared table's): 5 seconds when each was looked for among all.
+    const one = many(10_000, () => 1);
+    const same = reviewList(one.state);
+    expect(same).toHaveLength(10_000);
+    const from = performance.now();
+    expect(one.can(acceptEntries(same))).toBe(true);
+    expect(performance.now() - from).toBeLessThan(500);
   }, 30_000);
 
   it("reads a header's changes and resolves them from the body, as one undo step", () => {

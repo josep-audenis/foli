@@ -144,6 +144,22 @@ describe("the Reviewing Pane", () => {
     expect(editor.state.doc.textContent).toBe("first mine lastplainend");
   });
 
+  it("stays on the line chosen while text typed before it moves the lines of its change", async () => {
+    const piece = (text: string, mark: object) => p(text, mark).content?.[0] as NodeJSON;
+    const content = [piece("Hello ", ins(1)), piece("wide ", ins(2, "Bo")), piece("world", ins(1))];
+    const editor = open(changed([{ type: "paragraph", content }], { section: {}, stories: {} }));
+    act(() => void editor.run(toggleReviewingPane));
+    fireEvent.click(options()[2] as HTMLElement);
+    for (const letter of "Dear all, ")
+      act(() => editor.dispatch(editor.state.tr.insertText(letter, 1).setMeta("remote", true)));
+    const chosen = () => options().findIndex((o) => o.getAttribute("aria-selected") === "true");
+    await waitFor(() => expect(text(options()[0] as HTMLElement)).toBe("Inserted: Hello"));
+    await act(() => new Promise((done) => setTimeout(done, 200)));
+    expect(chosen()).toBe(2);
+    fireEvent.click(within(pane()).getByRole("button", { name: "Reject" }));
+    expect(editor.state.doc.textContent).toMatch(/Hello wide $/);
+  });
+
   it("gives the focus back: to the document when it closes, to the count when its list goes", async () => {
     const editor = open(changed([p("one", ins(1)), p("end")], { stories: {}, section: {} }));
     act(() => void editor.run(toggleReviewingPane));

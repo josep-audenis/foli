@@ -7,7 +7,7 @@ import {
 } from "@folijs/core";
 import { PROTECTION, protectionEntry } from "@folijs/core/internal";
 import { describe, expect, it } from "vitest";
-import { openSession, PROTECTED } from "./index.js";
+import { AGENT_TOOLS, agentTools, openSession, PROTECTED } from "./index.js";
 import { corpus } from "./testing/corpus.js";
 
 const load = async (kind: ProtectionKind | null, name = "03-offer-letter-template") => {
@@ -105,6 +105,20 @@ describe("a protected document", () => {
     closed.read();
     expect(closed.object("o1").ok).toBe(true);
     expect(closed.object("o1", { alt: "x" })).toMatchObject({ message: PROTECTED.readOnly });
+    for (const kind of ["readOnly", "comments", "forms"] as const) {
+      const session = openSession(await doc(kind), { author: "Agent" });
+      session.read();
+      // The tool, and code mode, ask with a change that has nothing in it.
+      const tool = agentTools(session).find((t) => t.name === "object");
+      expect(tool?.run({ handle: "o1" }).isError, kind).toBeUndefined();
+      expect(tool?.run({ handle: "o1", alt: "x" }), kind).toMatchObject({
+        isError: true,
+        text: expect.stringContaining(PROTECTED[kind]),
+      });
+      const method = AGENT_TOOLS.find((t) => t.name === "object")?.methods[0];
+      expect(method?.call(session, ["o1"]), kind).toHaveProperty("text");
+      expect(() => method?.call(session, ["o1", { alt: "x" }]), kind).toThrow();
+    }
     const tracked = openSession(await doc("trackedChanges"), { author: "Agent" });
     tracked.read();
     expect(tracked.formatText("b1", { bold: true })).toMatchObject({
