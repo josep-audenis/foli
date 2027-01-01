@@ -59,6 +59,22 @@ test("the style box makes a heading; Enter after it goes back to Normal", async 
   );
 });
 
+test("a loaded document has its own toolbar at once, not the last document's", async ({ page }) => {
+  await open(page, [paragraph("First")]);
+  // In one task: a pick right after `load` must reach the document it loaded.
+  const box = await page.evaluate(() => {
+    window.foliEdit.load(window.foliEdit.sample);
+    const select = document.querySelector<HTMLSelectElement>(".foli-toolbar-style");
+    if (!select) throw new Error("no style box");
+    const shown = select.value;
+    select.value = "Normal";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return shown;
+  });
+  expect(box).toBe("Heading1");
+  await expect(editor(page).locator("h1")).toHaveCount(0);
+});
+
 test("font size and alignment apply to the selection, and undo one at a time", async ({ page }) => {
   await open(page, [paragraph("Sized text")]);
   await page.keyboard.press(`${MOD}+a`);
