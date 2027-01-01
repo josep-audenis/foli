@@ -47,7 +47,7 @@ const says = (document: FoliDocument) => {
       .join("");
   let head = "";
   return [
-    ...(document.content.content ?? []).slice(0, -1).map((block) => block.attrs?.section),
+    ...(document.content.content ?? []).flatMap((block) => block.attrs?.section ?? []),
     document.section,
   ].map((setup) => {
     head = (setup as FoliDocument["section"]).headers?.default ?? head;
@@ -87,6 +87,28 @@ it.each([
   expect(says(settled(both, rejectAllChanges))).toEqual(says(original));
   const { document } = await importDocx(await exportDocx(both));
   expect(says(settled(document, acceptAllChanges))).toEqual(says(revised));
+});
+
+it("leaves no header behind of a section that only the second has", () => {
+  const two = sections(["h0", null], { h0: story("header", text("One")) });
+  const both = combineDocuments(two, own, { author: "Me" });
+  expect(says(settled(both, acceptAllChanges))).toEqual(["One", "Two"]);
+  expect(Object.keys(both.stories ?? {})).toHaveLength(2);
+});
+
+it("keeps a header the second uses in two places apart where only one is the first's", () => {
+  const twice = (stories: Record<string, StoryJSON>, section: object) => {
+    const document = sections(["h0", null], stories);
+    return parseDocument({ ...document, section } as FoliDocument);
+  };
+  const first = twice({ h0: story("header", text("One")) }, {});
+  const other = twice(
+    { h0: story("header", text("One")), h1: story("header", text("Two")) },
+    { headers: { default: "h1", even: "h1" } },
+  );
+  const both = combineDocuments(first, other, { author: "Me" });
+  expect(says(settled(both, acceptAllChanges))).toEqual(["One", "Two"]);
+  expect(says(settled(both, rejectAllChanges))).toEqual(["One", "One"]);
 });
 
 it("saves headers that only the second has", async () => {

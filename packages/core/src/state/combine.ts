@@ -733,7 +733,9 @@ function* combining(
     const made = shown.get(ours) ?? new Map<string, string>();
     shown.set(ours, made);
     if (!made.has(id_)) {
-      const to = !made.size ? ours : stories[id_] ? freeKey(id_) : id_;
+      // A section only the second has is none of the result's.
+      if (made.size && place.section >= a.sections.length) continue;
+      const to = made.size ? freeKey(id_) : ours;
       made.set(id_, to);
       yield* inBoth(ours, id_, to);
     }
