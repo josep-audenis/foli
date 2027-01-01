@@ -9,7 +9,7 @@ import {
   type StoryJSON,
 } from "@folijs/core";
 import { Resolver } from "@folijs/core/internal";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { htmlToDoc } from "./clipboard.js";
 import { EditorView } from "./index.js";
 import { headerHeight } from "./word/pages.js";
@@ -276,6 +276,110 @@ describe("a header closed while the host has the focus", () => {
     document.dispatchEvent(new Event("selectionchange"));
     expect(editor.state.selection.head).toBe(13);
     expect(document.getSelection()?.focusNode?.textContent).toBe("three");
+  });
+});
+
+describe("the open story's place taken away by someone else's edit", () => {
+  const story = (kind: StoryJSON["kind"], value: string): StoryJSON => ({
+    kind,
+    content: { type: "doc", content: [p(text(value))] },
+  });
+  /** Three pages: the first two sections have a header and a footer each, the last its own. */
+  const sections = () => {
+    const base = createDocument({ type: "doc", content: [] }).section;
+    const setup = (id: string) => ({
+      ...base,
+      headers: { default: `h${id}` },
+      footers: { default: `f${id}` },
+    });
+    const ids = ["1", "2", "3"];
+    const stories = Object.fromEntries(
+      ids.flatMap((id) => [
+        [`h${id}`, story("header", `Head ${id}`)],
+        [`f${id}`, story("footer", `Foot ${id}`)],
+      ]),
+    );
+    const content = [
+      { ...p(text("one")), attrs: { section: setup("1") } },
+      { ...p(text("two")), attrs: { section: setup("2") } },
+      p(text("three")),
+    ];
+    return {
+      ...createDocument({ type: "doc", content }),
+      section: setup("3"),
+      stories,
+    };
+  };
+  /** The second paragraph holds what the story `id` is of. */
+  const holding = (id: string, kind: StoryJSON["kind"], node: NodeJSON) => () => ({
+    ...createDocument({
+      type: "doc",
+      content: [p(text("one")), p(text("two"), node), p(text("three"))],
+    }),
+    stories: { [id]: story(kind, "Story") },
+  });
+  const box = { story: "textbox:1", width: 1_828_800, height: 914_400 };
+  const cases: [string, () => FoliDocument, (view: EditorView) => boolean, string | null][] = [
+    ["header", sections, (view) => view.openStory("header", 1), "h3"],
+    ["footer", sections, (view) => view.openStory("footer", 1), "f3"],
+    [
+      "note",
+      holding("footnote:1", "footnote", { type: "noteReference", attrs: { story: "footnote:1" } }),
+      (view) => view.openNote("footnote:1"),
+      null,
+    ],
+    [
+      "text box",
+      holding("textbox:1", "textBox", { type: "textBox", attrs: box }),
+      (view) => view.openTextBox("textbox:1"),
+      null,
+    ],
+  ];
+
+  /** The story open, then the second paragraph deleted; `field` has the focus meanwhile, if given. */
+  async function takenAway(
+    make: () => FoliDocument,
+    open: (view: EditorView) => boolean,
+    field?: HTMLElement,
+  ) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = createEditor({ document: parseDocument(make()) });
+    const view = new EditorView(host, editor);
+    views.push(view);
+    expect(open(view)).toBe(true);
+    if (field) {
+      document.body.append(field);
+      field.focus();
+    }
+    // By another person: a change of the body, whose view is not where this one types.
+    const from = editor.state.doc.child(0).nodeSize;
+    editor.dispatch(editor.state.tr.delete(from, from + editor.state.doc.child(1).nodeSize));
+    await new Promise((done) => setTimeout(done));
+    return { host, view, open: editor.storyView?.open?.id ?? null };
+  }
+
+  // jsdom measures no ranges; a note's lines ask for them.
+  const { getClientRects } = Range.prototype;
+  beforeAll(() => {
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  });
+  afterAll(() => {
+    Range.prototype.getClientRects = getClientRects;
+  });
+
+  it.each(cases)("%s: a field outside the pages keeps the focus", async (_, make, open, next) => {
+    const field = document.createElement("input");
+    const after = await takenAway(make, open, field);
+    expect(after.open).toBe(next);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it.each(cases)("%s: the focus it had stays in the document", async (_, make, open, next) => {
+    const after = await takenAway(make, open);
+    expect(after.open).toBe(next);
+    const mount = after.host.querySelector(".foli-story-mount [contenteditable=true]");
+    expect(document.activeElement).toBe(next ? mount : after.host);
   });
 });
 
