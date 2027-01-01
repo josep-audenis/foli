@@ -242,6 +242,7 @@ const NAMES = {
   showComments: 1,
   compare: 1,
   combine: 1,
+  accessibility: 1,
   restrictEditing: 1,
   reviewingPane: 1,
   showMarkup: 1,

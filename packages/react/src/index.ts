@@ -10,6 +10,7 @@ export {
   useEditorState,
   useFoliEditor,
 } from "./editor.js";
+export { FoliAccessibility, type FoliAccessibilityProps } from "./FoliAccessibility.js";
 export {
   type BackstageMessages,
   backstageMessages,

@@ -4,6 +4,7 @@ import {
   acceptChange,
   acceptChangeAndNext,
   acceptShownChanges,
+  accessibilityPaneShown,
   addComment,
   addRepeatingItem,
   alignAt,
@@ -206,6 +207,7 @@ import {
   tableStyleOptions,
   tableStyles,
   textDirectionAt,
+  toggleAccessibilityPane,
   toggleAlignmentGuides,
   toggleCommentsPane,
   toggleCrop,
@@ -3581,6 +3583,15 @@ const RIBBON_ITEMS: readonly Item[] = [
     command: toggleCommentsPane,
   },
   {
+    // Word's Review ▸ Accessibility ▸ Check Accessibility (56.6).
+    key: "accessibility",
+    label: "Check Accessibility",
+    text: "Check Accessibility",
+    enabled: isWord,
+    pressed: accessibilityPaneShown,
+    command: toggleAccessibilityPane,
+  },
+  {
     // Word's Review ▸ Tracking ▸ Reviewing Pane (56.2).
     key: "reviewingPane",
     label: "Reviewing Pane",
@@ -4686,6 +4697,7 @@ export type ToolbarItemName =
   | "resolveComment"
   | "showComments"
   | "restrictEditing"
+  | "accessibility"
   | "reviewingPane"
   | "showMarkup"
   | "compare"
@@ -4919,7 +4931,7 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
   review:
     "spelling:Q wordCount:W newComment:C2 deleteComment:D previousComment:V nextComment:N " +
     "showComments:P1 reviewView:TD compare:M combine:B restrictEditing:PE " +
-    "showMarkup:TM reviewingPane:TP",
+    "showMarkup:TM reviewingPane:TP accessibility:A1",
   view:
     "readMode:F printLayout:P webLayout:L1 outlineView:U focusMode:O ruler:R navigationPane:K " +
     "zoom100:J onePage:1 multiplePages:2 pageWidth:I",
@@ -5001,7 +5013,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
     home: ["Editing", "Paragraph", "Font", "Clipboard"],
     insert: ["Links", "Pages", "Text", "Symbols", "Illustrations", "Header & Footer", "Tables"],
     layout: ["Arrange", "Paragraph", "Page Setup"],
-    review: ["Language", "Protect", "Comments", "Compare", "Tracking", "Proofing"],
+    review: ["Language", "Accessibility", "Protect", "Comments", "Compare", "Tracking", "Proofing"],
     tableLayout: ["Draw", "Data", "Table", "Merge", "Cell Size", "Alignment", "Rows & Columns"],
   };
   const drawIcons = (tab: ToolbarTab): ToolbarTab => {
@@ -5207,6 +5219,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
       label: "Review",
       items: [
         group("Proofing", large(t.spelling), t.wordCount, t.autoFormat),
+        group("Accessibility", large(t.accessibility)),
         group("Language", large(t.language)),
         group(
           "Comments",

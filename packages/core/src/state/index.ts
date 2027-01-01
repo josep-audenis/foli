@@ -1,4 +1,13 @@
 export {
+  type AccessibilityFix,
+  type AccessibilityIssue,
+  type AccessibilityIssueKind,
+  type AccessibilitySeverity,
+  checkAccessibility,
+  contrastRatio,
+  fixAccessibility,
+} from "./accessibility.js";
+export {
   type AutoFormatOptions,
   type AutoFormatRule,
   autoFormat,

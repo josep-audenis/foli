@@ -40,6 +40,7 @@ import {
 } from "@folijs/docx";
 import {
   developerTab,
+  FoliAccessibility,
   FoliChangeOptions,
   FoliComments,
   FoliContextMenu,
@@ -405,6 +406,7 @@ const showToolbar = () => {
       {/* Word's Restrict Editing and Reviewing Pane (Phase 56). */}
       <FoliRestrictEditing editor={editor} readOnly={commenting} />
       <FoliReviewingPane editor={editor} readOnly={commenting} />
+      <FoliAccessibility editor={editor} readOnly={commenting} />
       <FoliComments
         editor={editor}
         onlyOwnComments={commenting}

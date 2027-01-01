@@ -27,6 +27,7 @@ const sources = [
   "packages/react/src/protection.ts",
   "packages/react/src/FoliReviewingPane.tsx",
   "packages/react/src/review-text.ts",
+  "packages/react/src/FoliAccessibility.tsx",
   "packages/react/src/TableStyleGallery.tsx",
   "packages/react/src/ShapeGallery.tsx",
   "packages/react/src/Themes.tsx",
@@ -84,6 +85,11 @@ for (const name of [
   "PROPERTY_LABELS",
   "PART_LABELS",
   "KIND_LABELS",
+  "SEVERITY_LABELS",
+  "ISSUE_LABELS",
+  "WHY_LABELS",
+  "OBJECT_LABELS",
+  "FIX_LABELS",
 ]) {
   const from = code.indexOf(`const ${name}`);
   for (const match of code.slice(from, code.indexOf("};", from)).matchAll(new RegExp(string, "g")))

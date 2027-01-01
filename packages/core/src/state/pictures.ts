@@ -226,13 +226,14 @@ function changePicture(
 }
 
 /**
- * Sets the alt text of the picture at `pos`, or marks it decorative (no alt text). Does not
- * apply with empty alt text unless decorative.
+ * Sets the alt text of the picture (shape, text box, chart) at `pos`, or marks it decorative (no
+ * alt text; a text box cannot be). Does not apply with empty alt text unless decorative.
  */
 export function setPictureAlt(pos: number, alt: string, decorative = false): Command {
   return (state, dispatch) => {
-    const node = pictureAt(state, pos);
-    if (!node || !validText(alt)) return false;
+    const node = pos >= 0 && pos < state.doc.content.size ? state.doc.nodeAt(pos) : null;
+    if (!node || !("alt" in node.attrs) || !validText(alt)) return false;
+    if (decorative && !("decorative" in node.attrs)) return false;
     // A decorative picture has no alt text (a screen reader passes it by).
     const text = decorative ? null : alt.trim() || null;
     if (!text && !decorative) return false;
@@ -243,7 +244,7 @@ export function setPictureAlt(pos: number, alt: string, decorative = false): Com
       tr.setNodeMarkup(pos, node.type, {
         ...node.attrs,
         alt: text,
-        decorative: decorative || null,
+        ...("decorative" in node.attrs ? { decorative: decorative || null } : {}),
       });
       if (state.selection instanceof NodeSelection && state.selection.from === pos)
         tr.setSelection(NodeSelection.create(tr.doc, pos));

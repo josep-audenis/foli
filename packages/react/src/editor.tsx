@@ -54,6 +54,8 @@ export interface UseFoliEditorOptions {
   author?: string | undefined;
   /** Read once: record edits as tracked changes from the start (a `.docx`'s `trackRevisions`). */
   trackChanges?: boolean | undefined;
+  /** Read once: whether a document's protection is followed (`createEditor`'s `protection`). */
+  protection?: "follow" | "ignore" | undefined;
   /** Read once: how tracked changes show at first (default `markup`). */
   reviewView?: ReviewView | undefined;
 }
@@ -71,6 +73,7 @@ export function useFoliEditor(options: UseFoliEditorOptions = {}): Editor {
       extensions,
       author,
       trackChanges,
+      protection,
       reviewView,
     } = options;
     return createEditor({
@@ -79,6 +82,7 @@ export function useFoliEditor(options: UseFoliEditorOptions = {}): Editor {
       ...(extensions && { extensions }),
       ...(author !== undefined && { author }),
       ...(trackChanges !== undefined && { trackChanges }),
+      ...(protection !== undefined && { protection }),
       ...(reviewView !== undefined && { reviewView }),
     });
   });

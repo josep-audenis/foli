@@ -820,6 +820,13 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
     line("M8 11V7a4 4 0 0 1 8 0v4"),
   ],
   // A page with its changes listed beside it, and one with a balloon.
+  accessibility: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["circle", { cx: "12", cy: "7.5", r: "1" }],
+    line("m7 10.5 5 1 5-1"),
+    line("M12 11.5v3l-2 4"),
+    line("m12 14.5 2 4"),
+  ],
   reviewingPane: [
     ["rect", { x: "3", y: "4", width: "18", height: "16", rx: "1" }],
     line("M10 4v16"),

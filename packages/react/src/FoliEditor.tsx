@@ -38,6 +38,7 @@ import {
   useFoliEditor,
   useIsomorphicLayoutEffect,
 } from "./editor.js";
+import { FoliAccessibility } from "./FoliAccessibility.js";
 import { FoliCanvas, type FoliCanvasHandle, type FoliCanvasProps } from "./FoliCanvas.js";
 import { FoliChangeOptions } from "./FoliChangeOptions.js";
 import { FoliComments, type MentionEvent, type MentionSource } from "./FoliComments.js";
@@ -97,6 +98,11 @@ export interface FoliEditorProps extends Omit<FoliCanvasProps, "editor"> {
   author?: string | undefined;
   /** Read once on mount: record edits as tracked changes (the toolbar turns it on and off). */
   trackChanges?: boolean | undefined;
+  /**
+   * Read once on mount: `"ignore"` lets every edit through in a protected document
+   * (`createEditor`'s `protection`). Default: the document's protection is followed.
+   */
+  protection?: "follow" | "ignore" | undefined;
   /** Read once on mount: how tracked changes show (the toolbar changes it). */
   reviewView?: ReviewView | undefined;
   /**
@@ -238,6 +244,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     extensions,
     author,
     trackChanges,
+    protection: givenProtection,
     reviewView,
     onChange,
     toolbar = true,
@@ -296,6 +303,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     extensions,
     author,
     trackChanges,
+    protection: givenProtection,
     reviewView,
   });
   editorRef.current = editor;
@@ -561,6 +569,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           )}
           {!focusing && (
             <FoliReviewingPane
+              editor={editor}
+              readOnly={appReadOnly || commentOnly}
+              messages={toolbarProps?.messages}
+            />
+          )}
+          {!focusing && (
+            <FoliAccessibility
               editor={editor}
               readOnly={appReadOnly || commentOnly}
               messages={toolbarProps?.messages}

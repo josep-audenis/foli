@@ -3299,6 +3299,47 @@
 }
 
 /* The Reviewing Pane (56.2): rows of one height, drawn only in sight. */
+.foli-accessibility p {
+  margin: 8px 0 0;
+}
+.foli-accessibility h3 {
+  margin: 12px 0 4px;
+  font-size: 1em;
+}
+.foli-accessibility summary {
+  padding: 4px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.foli-accessibility ul {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.foli-accessibility li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--foli-border-color);
+}
+.foli-accessibility-go {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.foli-accessibility form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+}
+.foli-accessibility form input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
 .foli-reviewing .foli-styles-pane {
   display: flex;
   flex-direction: column;
