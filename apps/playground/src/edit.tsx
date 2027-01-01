@@ -50,6 +50,8 @@ import {
   FoliNavigation,
   FoliOutline,
   FoliPrintPreview,
+  FoliRestrictEditing,
+  FoliReviewingPane,
   FoliRuler,
   type FoliRulerProps,
   FoliStatusBar,
@@ -400,6 +402,9 @@ const showToolbar = () => {
   commentsPane.render(
     <>
       <FoliStyles editor={editor} readOnly={commenting} onClickCommand={() => view.focus()} />
+      {/* Word's Restrict Editing and Reviewing Pane (Phase 56). */}
+      <FoliRestrictEditing editor={editor} readOnly={commenting} />
+      <FoliReviewingPane editor={editor} readOnly={commenting} />
       <FoliComments
         editor={editor}
         onlyOwnComments={commenting}

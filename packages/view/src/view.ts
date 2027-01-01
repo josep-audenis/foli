@@ -2477,7 +2477,6 @@ export class EditorView {
         split.flatMap((desc) => desc.fragments),
         tabStop,
       );
-      this.afterPlace();
     }
     const placed = items.map((item, i) => elementsOf(item, i));
     const placedPages = pages;
@@ -2504,6 +2503,8 @@ export class EditorView {
     this.owner = new Map(
       blocks.flatMap((desc) => desc.fragments.map((fragment) => [fragment, desc] as const)),
     );
+    // What is drawn over the text asks where it is: once the blocks are this render's.
+    if (!this.composing) this.afterPlace();
     this.unflowed = this.composing;
     this.observeSizes();
     this.showPlaceholder();
