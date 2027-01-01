@@ -280,6 +280,25 @@ const all = (d: FoliDocument) =>
     }),
   );
 
+describe("rows and replies", () => {
+  it("marks the cell that differs in a row of figures, not the row", () => {
+    const made = compare(
+      doc(table(["1", "100", "3"]), p("x")),
+      doc(table(["1", "200", "3"]), p("x")),
+    );
+    expect(kinds(made).map(([kind]) => kind)).not.toContain("rowDeletion");
+    expect(kinds(made).flatMap(([, words]) => words || [])).toEqual(["100", "200"]);
+  });
+
+  it("leaves out a reply only the original has with the comments", () => {
+    const reply = { id: 1, author: "B", parent: 0, content: [p("reply")] };
+    const a = { ...full("old"), comments: [...full("old").comments, reply] } as FoliDocument;
+    expect(compare(a, full("old")).comments).toHaveLength(2);
+    const off = { author: "C", settings: { comments: false } };
+    expect(compareDocuments(a, full("old"), off).comments).toHaveLength(1);
+  });
+});
+
 describe("headers, notes, text boxes and comments (56.3)", () => {
   it("compares each with the one in its place", () => {
     const result = compare(full("old"), full("new"));
@@ -321,6 +340,54 @@ describe("headers, notes, text boxes and comments (56.3)", () => {
     const gone = compare(full("old"), none);
     const id = gone.section.headers?.default as string;
     expect(all(gone)[id]).toEqual(["-Head old"]);
+  });
+
+  it("keeps the text box of a header only the original has, and its picture", () => {
+    const story = (kind: string, content: NodeJSON[]) =>
+      ({ kind, content: { type: "doc", content } }) as never;
+    const picture = { type: "picture", attrs: { resource: "r", width: 900, height: 900 } };
+    const box = { type: "textBox", attrs: { story: "b", width: 900_000, height: 300_000 } };
+    const a = {
+      ...doc(p("x")),
+      schemaVersion: 20,
+      section: { headers: { default: "h" } },
+      stories: { h: story("header", [p([text("H"), box])]), b: story("textBox", [p([picture])]) },
+      resources: { r: { contentType: "image/png", url: "ours.png" } },
+    } as FoliDocument;
+    const b = {
+      ...doc(p([picture])),
+      schemaVersion: 20,
+      resources: { r: { contentType: "image/png", url: "theirs.png" } },
+    } as FoliDocument;
+    const result = compare(a, b);
+    const kept = result.stories?.b?.content.content?.[0]?.content?.[0];
+    expect(result.resources?.[String(kept?.attrs?.resource)]).toMatchObject({ url: "ours.png" });
+    expect(result.resources?.r).toMatchObject({ url: "theirs.png" });
+  });
+
+  it("shows a section's own header gone for the one of the section before", () => {
+    const story = (words: string) =>
+      ({ kind: "header", content: { type: "doc", content: [p(words)] } }) as never;
+    const first = {
+      ...p("One"),
+      attrs: { section: { headers: { default: "h1" } } },
+    };
+    const a = {
+      ...doc(first, p("Two")),
+      schemaVersion: 20,
+      section: { headers: { default: "h2" } },
+      stories: { h1: story("Head one"), h2: story("Head two") },
+    } as FoliDocument;
+    const b = {
+      ...doc(first, p("Two")),
+      schemaVersion: 20,
+      stories: { h1: story("Head one") },
+    } as FoliDocument;
+    const result = compare(a, b);
+    const own = result.section.headers?.default as string;
+    expect(all(result)).toEqual({ body: [], h1: [], [own]: ["-two", "+one"] });
+    const same = { ...a, stories: { ...a.stories, h2: story("Head one") } } as FoliDocument;
+    expect(compare(same, b).section.headers).toBeUndefined();
   });
 
   it("finds a story changed behind a paragraph that reads the same, renumbered notes too", () => {
@@ -400,6 +467,11 @@ describe("what is compared (56.3)", () => {
 
   it("shows the characters changed, a joined emoji whole", () => {
     const level = { level: "character" };
+    const long = Array.from({ length: 500 }, (_, i) => `word${i % 50}`).join(" ");
+    expect(all(made(p(`cat ${long} end`), p(`cart ${long} ends`), level)).body).toEqual([
+      "+r",
+      "+s",
+    ]);
     expect(all(made(p("the colour of it"), p("the color of it"), level)).body).toEqual(["-u"]);
     const [family, smaller] = ["👨‍👩‍👧", "👨‍👩‍👦"];
     expect(all(made(p(`same words ${family}`), p(`same words ${smaller}`), level)).body).toEqual([
@@ -432,6 +504,14 @@ describe("diff", () => {
   it("is a longest common subsequence", () => {
     expect(ops("abcdef", "abxdeyf")).toBe("ab-c+xde+yf");
     expect(ops("", "ab")).toBe("+a+b");
+  });
+
+  it("goes on part by part where nothing occurs once", () => {
+    const [a, b] = [5000, 4990].map((n) => Array.from({ length: n }, (_, i) => `k${i % 7}`));
+    const out = diff(a as string[], b as string[]);
+    expect(out.filter(([op]) => op !== 0).length).toBeLessThan(40);
+    expect(out.filter(([op]) => op !== 2).map(([, i]) => i)).toEqual([...(a as string[]).keys()]);
+    expect(out.filter(([op]) => op !== 1).map(([, , j]) => j)).toEqual([...(b as string[]).keys()]);
   });
 
   it("falls back to patience beyond its budget, and to delete and insert", () => {

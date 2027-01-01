@@ -103,6 +103,8 @@ interface Piece {
   readonly nodes: readonly Node[];
   /** The change it is inserted by. */
   readonly by: Change | null;
+  /** An insertion both copies have, and this part of it the first alone: the second took it out. */
+  readonly gone?: boolean;
 }
 
 const children = (node: Node) => Array.from({ length: node.childCount }, (_, i) => node.child(i));
@@ -119,8 +121,35 @@ function bare(node: Node): unknown {
     : rest;
 }
 
-/** The pieces of a list of blocks. */
-function piecesOf(blocks: readonly Node[], fields: boolean): Piece[] {
+/** What a field was before its changes: without its markers, however its text is cut. */
+function fieldBefore(nodes: readonly Node[]): string {
+  const parts: unknown[] = [];
+  let text = "";
+  for (const node of nodes) {
+    if (MARKERS.has(node.type.name) || markOf(node, "insertion")) continue;
+    if (node.isText) {
+      text += (node as TextNode).text;
+      continue;
+    }
+    parts.push(text, bare(node));
+    text = "";
+  }
+  return `f${JSON.stringify([...parts, text])}`;
+}
+
+/** Whether someone has split a paragraph in a field of it: it is then no one piece. */
+function cutsField(block: Node): boolean {
+  if (!block.isTextblock || !revisionOf(block).insertion) return false;
+  let depth = 0;
+  block.forEach((node) => {
+    if (node.type.name === "fieldStart") depth++;
+    else if (node.type.name === "fieldEnd") depth--;
+  });
+  return depth > 0;
+}
+
+/** The pieces of a list of blocks; with `inside` a field's own content, piece by piece. */
+function piecesOf(blocks: readonly Node[], fields: boolean, inside = false): Piece[] {
   const out: Piece[] = [];
   const inline = (nodes: readonly Node[], key: string, marker = false) => {
     const insertion = markOf(nodes[0] as Node, "insertion");
@@ -147,11 +176,10 @@ function piecesOf(blocks: readonly Node[], fields: boolean): Piece[] {
     }
     let field: Node[] | null = null;
     let depth = 0;
-    const closed = (nodes: readonly Node[]) =>
-      inline(nodes, fields ? `f${JSON.stringify(nodes.map(bare))}` : "f");
+    const closed = (nodes: readonly Node[]) => inline(nodes, fields ? fieldBefore(nodes) : "f");
     block.forEach((node) => {
       const name = node.type.name;
-      if (!field && name !== "fieldStart") {
+      if (inside || (!field && name !== "fieldStart")) {
         if (node.isText) {
           const by = (markOf(node, "insertion")?.attrs as Change | undefined) ?? null;
           const key = (node as TextNode).text;
@@ -186,11 +214,19 @@ const part = (piece: Piece, from: number, to: number): Piece => {
 class Reader {
   private at = 0;
   private offset = 0;
-  constructor(private readonly pieces: readonly Piece[]) {}
-  /** Those not in the text before the changes that stand here. */
+  constructor(
+    private readonly pieces: readonly Piece[],
+    private readonly isLoose: (piece: Piece) => boolean,
+  ) {}
+  /** Those not compared that stand here. */
   loose(): Piece[] {
     const from = this.at;
-    while (!this.offset && this.pieces[this.at]?.loose) this.at++;
+    while (
+      !this.offset &&
+      this.at < this.pieces.length &&
+      this.isLoose(this.pieces[this.at] as Piece)
+    )
+      this.at++;
     return this.pieces.slice(from, this.at);
   }
   /** What is left of the piece here. */
@@ -242,162 +278,42 @@ function* combining(
   const pairs: [ours: string, theirs: string][] = [];
 
   /** The words of the text before the changes, whatever pieces they are in, and the other pieces. */
-  const unitsOf = (pieces: readonly Piece[], cutBy = level): Units => {
-    const units: Units = {
-      keys: [],
-      sizes: [],
-      deleted: new Set(),
-      loose: new Map(),
-      partly: new Set(),
-      from: [],
-    };
-    const { keys, sizes, deleted, loose, partly, from } = units;
-    // A run of text, and its pieces by where they start in it.
+  const unitsOf = (pieces: readonly Piece[]): Units => {
+    const units: Units = { keys: [], sizes: [] };
     let text = "";
-    let run: { at: number; piece: Piece; index: number }[] = [];
     const flush = () => {
-      let next = 0;
-      for (const word of text.matchAll(cutBy)) {
-        const [start, end] = [word.index, word.index + word[0].length];
-        const unit = keys.length;
-        let gone = 0;
-        // From the piece the word starts in, if it started before it.
-        while (next && (run[next - 1] as { at: number }).at === start) next--;
-        for (let k = next; k < run.length && (run[k] as { at: number }).at < end; k++) {
-          const { at, piece } = run[k] as (typeof run)[number];
-          if (piece.loose) {
-            if (at === start) {
-              loose.set(unit, (loose.get(unit) ?? "") + looseText(piece));
-              partly.add(unit - 1);
-            }
-            if (at >= start) partly.add(unit);
-            continue;
-          }
-          if (at + piece.size <= start) continue;
-          if (at <= start) from[unit] = [(run[k] as { index: number }).index, start - at];
-          if (isDeleted(piece)) gone += Math.min(end, at + piece.size) - Math.max(start, at);
-        }
-        if (gone) deleted.add(unit);
-        if (gone && gone < end - start) partly.add(unit);
-        keys.push(`t${words(word[0])}`);
-        sizes.push(word[0].length);
-        // The next word may start in the same piece.
-        while (next < run.length) {
-          const { at, piece } = run[next] as (typeof run)[number];
-          if (piece.loose ? at >= end : at + piece.size > end) break;
-          next++;
-        }
-      }
-      // What is loose after the last word stands before what follows.
-      const after = run.filter(({ at, piece }) => piece.loose && at === text.length);
-      if (after.length) {
-        loose.set(keys.length, after.map(({ piece }) => looseText(piece)).join(""));
-        partly.add(keys.length - 1);
+      for (const [word] of text.matchAll(level)) {
+        units.keys.push(`t${words(word)}`);
+        units.sizes.push(word.length);
       }
       text = "";
-      run = [];
     };
-    for (const [index, piece] of pieces.entries()) {
-      if (piece.loose || piece.kind === "text") {
-        run.push({ at: text.length, piece, index });
-        if (!piece.loose) text += piece.key;
+    for (const piece of pieces) {
+      if (piece.loose) continue;
+      if (piece.kind === "text") {
+        text += piece.key;
         continue;
       }
       flush();
-      if (isDeleted(piece)) deleted.add(keys.length);
-      from[keys.length] = [index, 0];
-      keys.push(piece.key);
-      sizes.push(1);
+      units.keys.push(piece.key);
+      units.sizes.push(1);
     }
     flush();
     return units;
   };
-  const looseText = (piece: Piece) => (piece.kind === "text" ? words(piece.key) : piece.key);
-
-  /** The pieces of some units, with what is loose before and after them. */
-  const within = (pieces: readonly Piece[], units: Units, first: number, last: number): Piece[] => {
-    let [index, offset] = units.from[first] as [number, number];
-    const out: Piece[] = [];
-    let size = 0;
-    for (let k = first; k < last; k++) size += units.sizes[k] as number;
-    if (!offset) while (pieces[index - 1]?.loose) index--;
-    for (; size && pieces[index]; index++) {
-      const piece = pieces[index] as Piece;
-      if (piece.loose) {
-        out.push(piece);
-        continue;
-      }
-      const taken = Math.min(size, piece.size - offset);
-      out.push(part(piece, offset, offset + taken));
-      size -= taken;
-      // The piece goes on past them.
-      if (!size && offset + taken < piece.size) return out;
-      offset = 0;
-    }
-    while (pieces[index]?.loose) out.push(pieces[index++] as Piece);
-    return out;
-  };
-
-  /**
-   * What the copies share and what only one has, in characters: `[op, of the first, of the second]`.
-   * By words; by characters where the tracked changes of one copy, which the other has accepted,
-   * go through words and are all there is.
-   */
-  const shares = (p: readonly Piece[], q: readonly Piece[]): [number, number, number][] => {
-    const [m, n] = [unitsOf(p), unitsOf(q)];
-    const ops = explained(diff(m.keys, n.keys, budget), m, n);
-    const out: [number, number, number][] = [];
-    const add = (list: typeof ops, x: Units, y: Units) => {
-      for (const [op, i, j] of list)
-        out.push([
-          op,
-          op === INS ? 0 : (x.sizes[i] as number),
-          op === DEL ? 0 : (y.sizes[j] as number),
-        ]);
-    };
-    const isGap = (k: number) =>
-      !/[\p{L}\p{N}]/u.test(textOf(m.keys[(ops[k] as number[])[1] as number] as string));
-    for (let from = 0; from < ops.length; from++) {
-      if (ops[from]?.[0] === EQ) {
-        add([ops[from] as (typeof ops)[number]], m, n);
-        continue;
-      }
-      // The ends of this difference, and of the next ones with no word between.
-      const ends: number[] = [];
-      for (let to = from; ops[to] && ends.length < MAX_MET; to++) {
-        if (ops[to]?.[0] === EQ) {
-          if (!isGap(to)) break;
-        } else if (!ops[to + 1] || ops[to + 1]?.[0] === EQ) ends.push(to + 1);
-      }
-      const first = ends[0] as number;
-      // A word put in place of another, the space after it with it.
-      if (ops[first]?.[0] === EQ && isGap(first)) {
-        const whole = replaced(ops.slice(from, first + 1), m, n);
-        if (whole) {
-          add(whole, m, n);
-          from = first;
-          continue;
-        }
-      }
-      let found = 0;
-      for (let end = ends.pop(); end && !found; end = ends.pop()) {
-        const region = ops.slice(from, end);
-        const mine = region.filter(([op]) => op !== INS).map(([, i]) => i);
-        const its = region.filter(([op]) => op !== DEL).map(([, , j]) => j);
-        if (!mine.length || !its.length) continue;
-        if (!mine.some((u) => m.partly.has(u)) && !its.some((u) => n.partly.has(u))) continue;
-        const x = unitsOf(within(p, m, mine[0] as number, (mine.at(-1) as number) + 1), CHARACTER);
-        const y = unitsOf(within(q, n, its[0] as number, (its.at(-1) as number) + 1), CHARACTER);
-        const fine = explained(diff(x.keys, y.keys, budget), x, y);
-        // Only where the changes say it all: words that differ are not taken apart.
-        if (!allExplained(fine, x, y)) continue;
-        add(fine, x, y);
-        found = end;
-      }
-      if (!found) add(ops.slice(from, first), m, n);
-      from = (found || first) - 1;
-    }
-    return out;
+  /** What the texts before the changes share, by words: `[op, of the first, of the second]`. */
+  const shares = (p: readonly Piece[], q: readonly Piece[]): Found["list"] => {
+    const [x, y] = [unitsOf(p), unitsOf(q)];
+    const isSpace = (key: string) => key === "t " || key === TAB;
+    return diff(x.keys, y.keys, budget).map(([op, i, j]) => {
+      // Spaces not compared are as the first copy has them.
+      const key = (op === INS ? y.keys[j] : x.keys[i]) as string;
+      return [
+        !on("whiteSpace") && isSpace(key) ? EQ : op,
+        op === INS ? 0 : (x.sizes[i] as number),
+        op === DEL ? 0 : (y.sizes[j] as number),
+      ];
+    });
   };
 
   /** Which formatting change stays, and the formatting with it: the second copy's, or ours. */
@@ -493,13 +409,7 @@ function* combining(
       node.marks,
     );
   };
-  const isDeleted = (piece: Piece) => {
-    const node = piece.nodes[0] as Node;
-    if (piece.kind === "end") return !!revisionOf(node).deletion;
-    if (piece.kind === "block")
-      return children(node).every((row) => "revision" in row.attrs && revisionOf(row).deletion);
-    return !!markOf(node, "deletion");
-  };
+  const isDeleted = (piece: Piece) => !!deletionOf(piece);
 
   /** The blocks of both copies' text in one place. */
   const blocks = function* (x: readonly Node[], y: readonly Node[]): Steps<Node[]> {
@@ -515,24 +425,34 @@ function* combining(
         end(schema.nodes.paragraph?.create() as Node, { revision: { insertion: record() } });
       out.push(node);
     };
+    /** The changes of the first copy where the two are being compared. */
+    let known: ReadonlySet<string | null> = new Set();
+    /** Those both have there: neither copy has accepted them. */
+    let both: ReadonlySet<string | null> = new Set();
     /** A piece only one copy has. */
     const only = (piece: Piece, side: "a" | "b") => {
       const given = piece.nodes[0] as Node;
       let { nodes } = piece;
       if (side === "b" && piece.kind !== "end") nodes = nodes.flatMap(ownless);
-      // A deletion the other copy has accepted is still pending, as an insertion is.
-      if (piece.loose || isDeleted(piece)) label = null;
-      else if (piece.kind !== "end")
-        nodes = nodes.map((node) => asChange(node, side === "a" ? "deletion" : "insertion"));
+      // A deletion the other copy has accepted is still pending, as an insertion is; not one the
+      // other has too, whose text was then put in beside it.
+      const isKnown = side === "b" && !piece.by && !piece.marker && known.has(ownChange(piece));
+      const pending = !isKnown && ((piece.by && !piece.gone) || piece.marker || isDeleted(piece));
+      const kind = side === "a" ? "deletion" : "insertion";
+      if (pending) label = null;
       if (piece.kind === "end") {
         const attrs: Record<string, unknown> = { ...given.attrs };
         if (side === "b") attrs.controls = attrs.section = null;
-        if (!piece.loose && !isDeleted(piece)) {
-          const kind = side === "a" ? "deletion" : "insertion";
-          attrs.revision = { ...revisionOf(given), [kind]: labelled(kind) };
-        }
+        if (!pending) attrs.revision = { ...revisionOf(given), [kind]: labelled(kind) };
         end(given, attrs);
-      } else if (piece.kind === "block") nodes.forEach(block);
+        return;
+      }
+      if (piece.gone && piece.kind !== "block" && !isDeleted(piece))
+        nodes = nodes.map((node) =>
+          node.mark(schema.mark(kind, labelled(kind)).addToSet(node.marks)),
+        );
+      else if (!pending) nodes = nodes.map((node) => asChange(node, kind));
+      if (piece.kind === "block") nodes.forEach(block);
       else line.push(...nodes);
     };
     const pair = function* (p: Piece, q: Piece): Steps<void> {
@@ -542,6 +462,9 @@ function* combining(
       else if (p.kind === "block")
         block(u.type.name === "table" && on("tables") ? yield* table(u, v) : u);
       else if (p.marker) line.push(...p.nodes);
+      else if (p.nodes.length + q.nodes.length > 2 && on("fields"))
+        // A field: what each has changed in it.
+        yield* merge(inField(p), inField(q));
       else
         for (const [k, node] of p.nodes.entries()) {
           const same = p.nodes.length === q.nodes.length ? (q.nodes[k] as Node) : v;
@@ -550,100 +473,139 @@ function* combining(
           line.push(inlinePair(node, same));
         }
     };
+    /** What a field holds, without its paragraph's end. */
+    const inField = (piece: Piece) =>
+      piecesOf([schema.nodes.paragraph?.create(null, piece.nodes) as Node], true, true).slice(
+        0,
+        -1,
+      );
 
-    /** What stands in one place in the two copies, beside the text they share. */
-    let ours: Piece[] = [];
-    let others: Piece[] = [];
-    const gap = function* (): Steps<void> {
-      const p = joined(ours).flatMap(cut);
-      const q = joined(others).flatMap(cut);
-      ours = [];
-      others = [];
-      // One insertion both have (made before the copies were).
-      const shared = (i: number, j: number) => {
-        const [s, t] = [p[i] as Piece, q[j] as Piece];
-        return (
-          s.key === t.key && s.kind === t.kind && (s.marker ? t.marker : sameChange(s.by, t.by))
-        );
+    /**
+     * Goes through both as `ops` say, which count what is not loose: what both have as pairs,
+     * what stands between two of those to `next`.
+     */
+    const walk = function* (
+      p: readonly Piece[],
+      q: readonly Piece[],
+      ops: readonly (readonly [op: number, ours: number, theirs: number])[],
+      isLoose: readonly [(piece: Piece) => boolean, (piece: Piece) => boolean],
+      next: (ours: readonly Piece[], others: readonly Piece[]) => Steps<void>,
+    ): Steps<void> {
+      const [left, right] = [new Reader(p, isLoose[0]), new Reader(q, isLoose[1])];
+      let ours: Piece[] = [];
+      let others: Piece[] = [];
+      const gap = function* (): Steps<void> {
+        if (!ours.length && !others.length) return;
+        yield* next(ours, others);
+        ours = [];
+        others = [];
       };
-      const fits = p.length * q.length <= Math.min(MAX_CELLS, budget.cells);
-      if (fits) budget.cells -= p.length * q.length;
-      const ops = fits
-        ? lcs(p.length, q.length, shared)
-        : [...p.map((_, i) => [DEL, i, -1]), ...q.map((_, j) => [INS, -1, j])];
-      let dels: Piece[] = [];
-      let inss: Piece[] = [];
-      for (const [op, i, j] of ops) {
-        if (op === DEL) dels.push(p[i as number] as Piece);
-        else if (op === INS) inss.push(q[j as number] as Piece);
-        else {
-          yield* apart(dels, inss);
-          dels = [];
-          inss = [];
-          yield* pair(p[i as number] as Piece, q[j as number] as Piece);
+      let steps = 0;
+      for (const [op, first, second] of ops) {
+        if (!(++steps & 1023)) yield;
+        let [r, s] = [first, second];
+        if (op !== EQ) {
+          while (r) {
+            ours.push(...left.loose());
+            const size = Math.min(r, left.rest);
+            const taken = left.take(size);
+            ours.push(op === GONE ? { ...taken, gone: true } : taken);
+            r -= size;
+          }
+          while (s) {
+            others.push(...right.loose());
+            const size = Math.min(s, right.rest);
+            others.push(right.take(size));
+            s -= size;
+          }
+          continue;
+        }
+        while (r || s) {
+          if (r) ours.push(...left.loose());
+          if (s) others.push(...right.loose());
+          yield* gap();
+          if (r && s) {
+            const size = Math.min(r, s, left.rest, right.rest);
+            yield* pair(left.take(size), right.take(size));
+            r -= size;
+            s -= size;
+          } else if (r) {
+            // Spaces not compared: the first copy's.
+            const size = Math.min(r, left.rest);
+            line.push(...left.take(size).nodes);
+            r -= size;
+          } else {
+            const size = Math.min(s, right.rest);
+            right.take(size);
+            s -= size;
+          }
         }
       }
-      yield* apart(dels, inss);
-    };
-    /** The same, sharing no insertion: one pending here and accepted there is one all the same. */
-    const apart = function* (p: readonly Piece[], q: readonly Piece[]): Steps<void> {
-      let [i, j] = [0, 0];
-      for (;;) {
-        const met = meeting(p, q, i, j);
-        if (!met) break;
-        for (; i < met.i; i++) only(p[i] as Piece, "a");
-        for (; j < met.j; j++) only(q[j] as Piece, "b");
-        for (let k = 0; k < met.length; k++) yield* pair(p[i++] as Piece, q[j++] as Piece);
-      }
-      for (; i < p.length; i++) only(p[i] as Piece, "a");
-      for (; j < q.length; j++) only(q[j] as Piece, "b");
+      ours.push(...left.loose());
+      others.push(...right.loose());
+      yield* gap();
     };
 
-    const [p, q] = [piecesOf(x, on("fields")), piecesOf(y, on("fields"))];
-    const [left, right] = [new Reader(p), new Reader(q)];
-    let steps = 0;
-    for (const [op, first, second] of shares(p, q)) {
-      if (!(++steps & 1023)) yield;
-      let [r, s] = [first, second];
-      if (op !== EQ) {
-        while (r) {
-          ours.push(...left.loose());
-          const size = Math.min(r, left.rest);
-          ours.push(left.take(size));
-          r -= size;
+    /** What stands in one place in the two copies beside the text they share, by `PASSES`. */
+    const gap = (pass: number) =>
+      function* (p: readonly Piece[], q: readonly Piece[]): Steps<void> {
+        const how = PASSES[pass];
+        if (!how || !p.length || !q.length) {
+          for (const piece of joined(p)) only(piece, "a");
+          for (const piece of joined(q)) only(piece, "b");
+          return;
         }
-        while (s) {
-          others.push(...right.loose());
-          const size = Math.min(s, right.rest);
-          others.push(right.take(size));
-          s -= size;
+        const ops = how(p, q, budget, both);
+        if (!ops) yield* gap(pass + 1)(p, q);
+        else yield* walk(p, q, ops.list, ops.isLoose, gap(pass + 1));
+      };
+    const isLoose = (piece: Piece) => piece.loose;
+    const isMarker = (piece: Piece) => piece.marker;
+    /**
+     * Two texts, paragraph by paragraph first, so that one that repeats is not mixed up. Where the
+     * changes of both say all that differs, by them; else by words.
+     */
+    const merge = function* (p: readonly Piece[], q: readonly Piece[]): Steps<void> {
+      const around = [known, both] as const;
+      const [x, y] = [linesOf(p), linesOf(q)];
+      const keys = (lines: readonly Piece[][]) =>
+        lines.map((pieces) => unitsOf(pieces).keys.join("\u0001"));
+      const isPlain = (pieces: readonly Piece[]) =>
+        pieces.every((piece) => !piece.by && !piece.marker && !deletionOf(piece));
+      /** Paragraphs side by side, each list up to one that says the same in both. */
+      let places: (readonly [Piece[], Piece[]])[] = [];
+      const flush = function* (): Steps<void> {
+        const [ours, others] = [0, 1].map((side) =>
+          places.flatMap((place) => place[side] as Piece[]),
+        );
+        const all = explained(ours as Piece[], others as Piece[], budget);
+        const parts = all ? [[ours, others] as [Piece[], Piece[]]] : places;
+        places = [];
+        for (const [a, b] of parts) {
+          yield;
+          const ops = all ?? explained(a, b, budget);
+          known = new Set(ops ? [] : a.map(ownChange));
+          both = new Set(ops ? [] : b.map(ownChange).filter((change) => known.has(change)));
+          if (ops) yield* walk(a, b, ops, [isMarker, isMarker], gap(PASSES.length));
+          else yield* walk(a, b, shares(a, b), [isLoose, isLoose], gap(0));
         }
-        continue;
+      };
+      let [i, j] = [0, 0];
+      for (const [op, r, s] of diff(keys(x), keys(y), budget)) {
+        if (op !== EQ) continue;
+        const [line, other] = [x[r] as Piece[], y[s] as Piece[]];
+        if (i === r && j === s && isPlain(line) && isPlain(other)) {
+          if (places.length) yield* flush();
+          yield* walk(line, other, shares(line, other), [isLoose, isLoose], gap(0));
+        } else places.push([x.slice(i, r + 1).flat(), y.slice(j, s + 1).flat()]);
+        [i, j] = [r + 1, s + 1];
       }
-      while (r || s) {
-        if (r) ours.push(...left.loose());
-        if (s) others.push(...right.loose());
-        if (ours.length || others.length) yield* gap();
-        if (r && s) {
-          const size = Math.min(r, s, left.rest, right.rest);
-          yield* pair(left.take(size), right.take(size));
-          r -= size;
-          s -= size;
-        } else if (r) {
-          // Spaces not compared: the first copy's.
-          const size = Math.min(r, left.rest);
-          line.push(...left.take(size).nodes);
-          r -= size;
-        } else {
-          const size = Math.min(s, right.rest);
-          right.take(size);
-          s -= size;
-        }
-      }
-    }
-    ours.push(...left.loose());
-    others.push(...right.loose());
-    if (ours.length || others.length) yield* gap();
+      places.push([x.slice(i).flat(), y.slice(j).flat()]);
+      yield* flush();
+      [known, both] = around;
+    };
+    const isCut = x.some(cutsField) || y.some(cutsField);
+    yield* merge(piecesOf(x, on("fields"), isCut), piecesOf(y, on("fields"), isCut));
     return tablesApart(out, record);
   };
 
@@ -651,8 +613,6 @@ function* combining(
   const table = function* (t: Node, u: Node): Steps<Node> {
     const [x, y] = [children(t), children(u)];
     const isLoose = (row: Node) => !!revisionOf(row).insertion;
-    const [p, q] = [x.filter((r) => !isLoose(r)), y.filter((r) => !isLoose(r))];
-    const keyOf = (row: Node) => `${row.childCount} ${textBefore(row)}`;
     const rows: Node[] = [];
     const pair = function* (r: Node, s: Node): Steps<void> {
       label = null;
@@ -670,60 +630,44 @@ function* combining(
       const attrs = attrsPair(r, s, TABLE_RECORDED.tableRow as readonly string[]);
       rows.push(r.type.create(attrs, cells, r.marks));
     };
+    /** A row only one copy has: as it is when it is its change, or has one. */
+    const only = (row: Node, side: "a" | "b") => {
+      const { insertion, deletion } = revisionOf(row);
+      const isKnown =
+        side === "b" &&
+        x.some((other) => sameChange(revisionOf(other).deletion ?? null, deletion ?? null));
+      const pending = !!insertion || (!!deletion && !isKnown);
+      if (pending) label = null;
+      for (const own of side === "a" ? [row] : ownless(row))
+        rows.push(pending ? own : asChange(own, side === "a" ? "deletion" : "insertion"));
+    };
+    /** The rows of both between two they share, those each has inserted in their places. */
+    const region = function* (p: readonly Node[], q: readonly Node[]): Steps<void> {
+      let [i, j] = [0, 0];
+      for (const [r, s] of rowPairs(p, q, budget)) {
+        for (; i < r; i++) only(p[i] as Node, "a");
+        for (; j < s; j++) only(q[j] as Node, "b");
+        yield* pair(p[i++] as Node, q[j++] as Node);
+      }
+      for (; i < p.length; i++) only(p[i] as Node, "a");
+      for (; j < q.length; j++) only(q[j] as Node, "b");
+    };
     let [i, j] = [0, 0];
-    /** The rows each has inserted here. */
-    const loose = function* (): Steps<void> {
-      const from = i;
-      while (x[i] && isLoose(x[i] as Node)) i++;
-      const mine = x.slice(from, i);
-      for (; y[j] && isLoose(y[j] as Node); j++) {
-        const row = y[j] as Node;
-        const k = mine.findIndex(
-          (r) =>
-            sameChange(revisionOf(r).insertion ?? null, revisionOf(row).insertion ?? null) &&
-            r.childCount === row.childCount &&
-            r.textContent === row.textContent,
-        );
-        if (k < 0) {
-          label = null;
-          rows.push(...ownless(row));
-          continue;
-        }
-        rows.push(...mine.splice(0, k));
-        yield* pair(mine.shift() as Node, row);
+    let from: [number, number] = [0, 0];
+    const keys = (all: readonly Node[]) =>
+      all.filter((row) => !isLoose(row)).map((row) => rowText(row, ["insertion"]));
+    for (const [op] of diff(keys(x), keys(y), budget)) {
+      if (op !== INS) while (isLoose(x[i] as Node)) i++;
+      if (op !== DEL) while (isLoose(y[j] as Node)) j++;
+      if (op === EQ) {
+        yield* region(x.slice(from[0], i), y.slice(from[1], j));
+        yield* pair(x[i] as Node, y[j] as Node);
+        from = [i + 1, j + 1];
       }
-      rows.push(...mine);
-    };
-    let dels: Node[] = [];
-    let inss: Node[] = [];
-    const flush = function* (): Steps<void> {
-      // Those not deleted in either copy, where there are as many: the same rows, changed.
-      const isGone = (row: Node) => !!revisionOf(row).deletion;
-      const mine = dels.filter((row) => !isGone(row));
-      const its = inss.filter((row) => !isGone(row));
-      const alike =
-        mine.length === its.length &&
-        mine.every((row, k) => row.childCount === (its[k] as Node).childCount);
-      for (const row of dels) {
-        if (isGone(row)) rows.push(row);
-        else if (alike) yield* pair(row, its.shift() as Node);
-        else rows.push(asChange(row, "deletion"));
-      }
-      for (const row of inss)
-        if (isGone(row) || !alike)
-          for (const own of ownless(row)) rows.push(isGone(row) ? own : asChange(own, "insertion"));
-      dels = [];
-      inss = [];
-    };
-    for (const [op] of diff(p.map(keyOf), q.map(keyOf), budget)) {
-      if (op === EQ) yield* flush();
-      yield* loose();
-      if (op === DEL) dels.push(x[i++] as Node);
-      else if (op === INS) inss.push(y[j++] as Node);
-      else yield* pair(x[i++] as Node, y[j++] as Node);
+      if (op !== INS) i++;
+      if (op !== DEL) j++;
     }
-    yield* flush();
-    yield* loose();
+    yield* region(x.slice(from[0]), y.slice(from[1]));
     return t.type.create(attrsPair(t, u, TABLE_RECORDED.table as readonly string[]), rows, t.marks);
   };
 
@@ -799,7 +743,7 @@ function* combining(
     schemaVersion: SCHEMA_VERSION,
     styles: [...a.doc.styles, ...styles],
     numbering: withLists(a.doc.numbering, adopted.document.numbering, lists),
-    comments: [...a.doc.comments, ...comments.kept(anchored)],
+    comments: [...a.doc.comments, ...(on("comments") ? comments.kept(anchored) : [])],
     ...(controls ? { controls } : {}),
     ...(Object.keys(resources).length ? { resources } : {}),
     ...(Object.keys(stories).length ? { stories } : {}),
@@ -810,132 +754,198 @@ function* combining(
 interface Units {
   readonly keys: string[];
   readonly sizes: number[];
-  /** Those a tracked deletion touches. */
-  readonly deleted: Set<number>;
-  /** What is inserted before each. */
-  readonly loose: Map<number, string>;
-  /** Those a deletion or an insertion goes through, or touches. */
-  readonly partly: Set<number>;
-  /** The piece each starts in, and where in it. */
-  readonly from: [piece: number, offset: number][];
+}
+
+/** The pieces paragraph by paragraph of the text before the changes, the last one open. */
+function linesOf(pieces: readonly Piece[]): Piece[][] {
+  const out: Piece[][] = [[]];
+  for (const piece of pieces) {
+    (out.at(-1) as Piece[]).push(piece);
+    if (!piece.loose && (piece.kind === "end" || piece.kind === "block")) out.push([]);
+  }
+  return out;
+}
+
+/** Costs more than all that is only in one copy as its change. */
+const UNSAID = 1 << 20;
+/** As long as all of two texts being changes costs less. */
+const MAX_LENGTH = 200_000;
+const MAX_COST = 1 << 30;
+/**
+ * What is inserted or deleted in one alone, one text that is two changes, and an insertion that the
+ * other has as text: accepted there, but not when that is how two insertions beside text that reads
+ * the same are told from it.
+ */
+const COST = { inserted: 4, deleted: 3, other: 2, accepted: 5 };
+
+/** Times a text is tried again with a change held to be wholly in both copies, or in one. */
+const MAX_TRIES = 8;
+
+/** A text with its changes, character by character (an object is one). */
+interface Said {
+  readonly what: number[];
+  /** The stretch of one change it is in; -1 for the text both had. */
+  readonly run: number[];
+  readonly change: number[];
+  readonly inserted: boolean[];
+  /** What it costs that only this copy has it. */
+  readonly cost: number[];
+  /** Not in the other copy. */
+  readonly alone: boolean[];
 }
 
 /**
- * Differences and what follows them as one deletion and one insertion, when that is what a copy has
- * tracked and the other accepted.
+ * The walk of two texts, what is inserted in them with the rest, when their tracked changes say all
+ * that differs: what is in one alone is its change, or one the other has accepted. Null when
+ * something differs beside them, or there is too much.
  */
-function replaced(
-  ops: ReturnType<typeof diff>,
-  a: Units,
-  b: Units,
-): ReturnType<typeof diff> | null {
-  const mine = ops.filter(([op]) => op !== INS).map(([, i]) => i);
-  const its = ops.filter(([op]) => op !== DEL).map(([, , j]) => j);
-  const explains = (x: Units, gone: readonly number[], y: Units, put: readonly number[]) => {
-    const text = put.map((unit) => textOf(y.keys[unit] as string)).join("");
-    const [before, after] = [gone[0] as number, (gone.at(-1) as number) + 1];
-    return (
-      gone.every((unit) => x.deleted.has(unit)) &&
-      (x.loose.get(before) === text || x.loose.get(after) === text)
-    );
+function explained(
+  p: readonly Piece[],
+  q: readonly Piece[],
+  budget: { cells: number },
+): Found["list"] | null {
+  const ids = new Map<string, number>();
+  const intern = (key: string) => {
+    const known = ids.get(key);
+    if (known !== undefined) return known;
+    ids.set(key, ids.size);
+    return ids.size - 1;
   };
-  return explains(a, mine, b, its) || explains(b, its, a, mine)
-    ? [
-        ...mine.map((i): [number, number, number] => [DEL, i, -1]),
-        ...its.map((j): [number, number, number] => [INS, -1, j]),
-      ]
-    : null;
-}
-
-/** Whether each difference is what one copy has deleted or inserted and the other has accepted. */
-function allExplained(ops: ReturnType<typeof diff>, a: Units, b: Units): boolean {
-  let place = [0, 0];
-  for (let from = 0; from < ops.length; ) {
-    const [op, i, j] = ops[from] as [number, number, number];
-    if (op === EQ) {
-      place = [i + 1, j + 1];
-      from++;
-      continue;
-    }
-    const [own, other] = op === DEL ? [a, b] : [b, a];
-    const at = op === DEL ? i : j;
-    let size = 0;
-    while (ops[from + size]?.[0] === op) size++;
-    const units = Array.from({ length: size }, (_, k) => at + k);
-    const text = units.map((unit) => textOf(own.keys[unit] as string)).join("");
-    const inserted = other.loose.get(place[op === DEL ? 1 : 0] as number) === text;
-    if (!inserted && !units.every((unit) => own.deleted.has(unit))) return false;
-    place[op === DEL ? 0 : 1] = at + size;
-    from += size;
-  }
-  return true;
-}
-const textOf = (key: string) => (key[0] === "t" ? key.slice(1) : key);
-
-/** Differences beside each other tried as one. */
-const MAX_MET = 6;
-/** As far as a difference is moved to where it is explained. */
-const MAX_SLIDE = 64;
-
-/**
- * The same differences where the changes of the copies explain them: in "a b b" and "a b" either
- * "b" can be the one that is gone, and it is the one a copy has deleted (or inserted).
- */
-function explained(ops: ReturnType<typeof diff>, a: Units, b: Units): ReturnType<typeof diff> {
-  for (let from = 0; from < ops.length; from++) {
-    const op = (ops[from] as [number, number, number])[0];
-    if (op === EQ) continue;
-    let to = from;
-    while (ops[to] && ops[to]?.[0] === op) to++;
-    const before = from ? ops[from - 1] : undefined;
-    if ((ops[to] && ops[to]?.[0] !== EQ) || (before && before[0] !== EQ)) {
-      while (ops[to] && ops[to]?.[0] !== EQ) to++;
-      from = to;
-      continue;
-    }
-    const side = op === DEL ? 1 : 2;
-    const [own, other] = op === DEL ? [a, b] : [b, a];
-    const size = to - from;
-    const start = (ops[from] as number[])[side] as number;
-    /** The other copy's place the difference is at, when it starts at `start + shift`. */
-    const place = (before ? (before[3 - side] as number) : -1) + 1;
-    const score = (shift: number) => {
-      let text = "";
-      let gone = 0;
-      for (let k = 0; k < size; k++) {
-        text += textOf(own.keys[start + shift + k] as string);
-        if (own.deleted.has(start + shift + k)) gone++;
-      }
-      return other.loose.get(place + shift) === text ? size + 1 : gone;
-    };
-    let best = { shift: 0, score: score(0) };
-    const consider = (shift: number) => {
-      const found = score(shift);
-      if (found > best.score) best = { shift, score: found };
-    };
-    for (let s = 1; s <= MAX_SLIDE && ops[to + s - 1]?.[0] === EQ; s++) {
-      if (own.keys[start + s - 1] !== own.keys[start + s - 1 + size]) break;
-      consider(s);
-    }
-    for (let s = 1; s <= MAX_SLIDE && ops[from - s]?.[0] === EQ; s++) {
-      if (own.keys[start - s] !== own.keys[start - s + size]) break;
-      consider(-s);
-    }
-    const { shift } = best;
-    if (shift) {
-      const [low, high] = [Math.min(from, from + shift), Math.max(to, to + shift)];
-      let i = start + Math.min(0, shift);
-      let j = place + Math.min(0, shift);
-      for (let k = low; k < high; k++) {
-        const moved = k >= from + shift && k < to + shift;
-        const mine = i++;
-        const its = moved ? -1 : j++;
-        ops[k] = op === DEL ? [moved ? DEL : EQ, mine, its] : [moved ? INS : EQ, its, mine];
+  const none = intern("");
+  const read = (pieces: readonly Piece[]): Said => {
+    const said: Said = { what: [], run: [], change: [], inserted: [], cost: [], alone: [] };
+    let run = -1;
+    let last = none;
+    for (const piece of pieces) {
+      if (piece.marker) continue;
+      const change = intern(ownChange(piece) ?? "");
+      // A paragraph's end, or an object, is a change of its own.
+      if (piece.kind !== "text" || change !== last) run++;
+      last = piece.kind === "text" ? change : none;
+      for (let k = 0; k < piece.size; k++) {
+        said.what.push(intern(piece.kind === "text" ? `t${piece.key[k]}` : piece.key));
+        said.run.push(change === none ? -1 : run);
+        said.change.push(change);
+        said.inserted.push(!!piece.by);
+        // What is deleted goes sooner than what is inserted.
+        said.cost.push(
+          change === none ? UNSAID : piece.by && !deletionOf(piece) ? COST.inserted : COST.deleted,
+        );
+        said.alone.push(false);
       }
     }
-    from = Math.max(to, to + shift);
+    return said;
+  };
+  const [x, y] = [read(p), read(q)];
+  // What two people have inserted is there twice, what two have deleted is one text.
+  const same = (i: number, j: number) =>
+    x.what[i] === y.what[j] &&
+    (x.change[i] === y.change[j] || !x.inserted[i] || !y.inserted[j]) &&
+    !x.alone[i] &&
+    !y.alone[j];
+  const other = (i: number, j: number) =>
+    x.inserted[i] !== y.inserted[j]
+      ? COST.accepted
+      : x.run[i] === -1 || y.run[j] === -1 || x.change[i] === y.change[j]
+        ? 0
+        : COST.other;
+  const alike = (i: number, j: number) =>
+    x.what[i] === y.what[j] && x.change[i] === y.change[j] && x.inserted[i] === y.inserted[j];
+  let [m, n] = [x.what.length, y.what.length];
+  let head = 0;
+  while (head < m && head < n && alike(head, head)) head++;
+  let tail = 0;
+  while (tail < m - head && tail < n - head && alike(m - 1 - tail, n - 1 - tail)) tail++;
+  [m, n] = [m - head - tail, n - head - tail];
+  const w = n + 1;
+  if (m + n > MAX_LENGTH || m * n > MAX_CELLS) return null;
+  const table = new Int32Array((m + 1) * w);
+  const solve = (): Found["list"] | null => {
+    if (m * n > budget.cells) return null;
+    budget.cells -= m * n;
+    table[m * w + n] = 0;
+    for (let i = m; i >= 0; i--)
+      for (let j = n; j >= 0; j--) {
+        if (i === m && j === n) continue;
+        const at = i * w + j;
+        let least = MAX_COST as number;
+        if (i < m)
+          least = Math.min(least, (table[at + w] as number) + (x.cost[head + i] as number));
+        if (j < n)
+          least = Math.min(least, (table[at + 1] as number) + (y.cost[head + j] as number));
+        if (i < m && j < n && same(head + i, head + j))
+          least = Math.min(least, (table[at + w + 1] as number) + other(head + i, head + j));
+        table[at] = least;
+      }
+    if ((table[0] as number) >= UNSAID) return null;
+    const out: Found["list"] = head ? [[EQ, head, head]] : [];
+    let [i, j] = [0, 0];
+    while (i < m || j < n) {
+      const at = i * w + j;
+      const here = table[at] as number;
+      if (
+        i < m &&
+        j < n &&
+        same(head + i, head + j) &&
+        here === (table[at + w + 1] as number) + other(head + i, head + j)
+      ) {
+        out.push([EQ, 1, 1]);
+        i++;
+        j++;
+      } else if (i < m && here === (table[at + w] as number) + (x.cost[head + i] as number)) {
+        out.push([DEL, 1, 0]);
+        i++;
+      } else {
+        out.push([INS, 0, 1]);
+        j++;
+      }
+    }
+    if (tail) out.push([EQ, tail, tail]);
+    return out;
+  };
+  /** A stretch of one change of which both have only a part. */
+  const half = (ops: Found["list"]): { of: Said; run: number } | null => {
+    for (const [side, of] of [x, y].entries()) {
+      const met = new Map<number, boolean>();
+      let at = 0;
+      for (const op of ops)
+        for (let k = op[side + 1] as number; k > 0; k--, at++) {
+          const run = of.run[at] as number;
+          // Inserted and deleted again: gone where both are accepted.
+          if (run < 0 || (op[0] !== EQ && of.inserted[at] && of.cost[at] === COST.deleted))
+            continue;
+          if (met.has(run) && met.get(run) !== (op[0] === EQ)) return { of, run };
+          met.set(run, op[0] === EQ);
+        }
+    }
+    return null;
+  };
+  const tried = new Map<Said, Set<number>>([
+    [x, new Set()],
+    [y, new Set()],
+  ]);
+  type Cut = { of: Said; run: number } | null;
+  let held: Cut = null;
+  for (let tries = 0; tries < MAX_TRIES; tries++) {
+    const ops = solve();
+    const cut: Cut = ops ? half(ops) : held;
+    if (ops && !cut) return ops;
+    if (!cut) return null;
+    if (ops && tried.get(cut.of)?.has(cut.run)) return null;
+    // All of it in both; when that cannot be, none of it.
+    const { of, run } = cut;
+    for (const [at, other] of of.run.entries()) {
+      if (other !== run) continue;
+      const again = of.inserted[at] && of.cost[at] === COST.deleted;
+      if (!ops) {
+        of.alone[at] = true;
+        if (of.cost[at] === UNSAID) of.cost[at] = COST.inserted;
+      } else if (!again) of.cost[at] = UNSAID;
+    }
+    tried.get(of)?.add(run);
+    held = ops ? cut : null;
   }
-  return ops;
+  return null;
 }
 
 /** Texts beside each other that are alike, as one again. */
@@ -952,62 +962,300 @@ function joined(pieces: readonly Piece[]): Piece[] {
   return out;
 }
 
-/** A text piece by its words; the others whole. */
-const cut = (piece: Piece): Piece[] =>
-  piece.kind === "text"
-    ? [...piece.key.matchAll(WORD)].map((word) =>
-        part(piece, word.index, word.index + word[0].length),
-      )
-    : [piece];
+/** An operation of a walk: a part of an insertion both have which the second copy took out. */
+const GONE = 3;
+const TAB = `n${JSON.stringify({ type: "tab" })}`;
 
-/** From `i` and `j` on, the first run one copy has inserted that is the other's plain text. */
-function meeting(
+interface Found {
+  readonly list: [op: number, ours: number, theirs: number][];
+  readonly isLoose: readonly [(piece: Piece) => boolean, (piece: Piece) => boolean];
+}
+/** What two copies share of some pieces of theirs, or null for nothing. */
+type Pass = (
   p: readonly Piece[],
   q: readonly Piece[],
-  i: number,
-  j: number,
-): { i: number; j: number; length: number } | null {
-  const find = (x: readonly Piece[], y: readonly Piece[], i: number, j: number) => {
-    for (let from = i; from < x.length; ) {
-      const first = x[from] as Piece;
-      let to = from + 1;
-      if (!first.by) {
-        from = to;
-        continue;
-      }
-      while (to < x.length && sameChange((x[to] as Piece).by, first.by)) to++;
-      for (let at = j; at + to - from <= y.length; at++) {
-        let k = 0;
-        while (
-          k < to - from &&
-          !(y[at + k] as Piece).loose &&
-          (x[from + k] as Piece).key === (y[at + k] as Piece).key &&
-          (x[from + k] as Piece).kind === (y[at + k] as Piece).kind
-        )
-          k++;
-        if (k === to - from) return { x: from, y: at, length: k };
-      }
-      from = to;
-    }
-    return null;
+  budget: { cells: number },
+  /** Changes both copies have there: neither has accepted them. */
+  both: ReadonlySet<string | null>,
+) => Found | null;
+
+const changeKey = (change: Change) => JSON.stringify([change.author, change.date ?? null]);
+/** The change a table is deleted by: its first row's, when each is. */
+const rowsDeleted = (table: Node): Change | undefined => {
+  const rows = children(table).map((row) =>
+    "revision" in row.attrs ? revisionOf(row).deletion : undefined,
+  );
+  return rows.every(Boolean) ? rows[0] : undefined;
+};
+const deletionOf = (piece: Piece): Change | null =>
+  (piece.kind === "end"
+    ? revisionOf(piece.nodes[0] as Node).deletion
+    : piece.kind === "block"
+      ? rowsDeleted(piece.nodes[0] as Node)
+      : (markOf(piece.nodes[0] as Node, "deletion")?.attrs as Change | undefined)) ?? null;
+/** The change a piece is of: who inserted it, else who deletes it. */
+const ownChange = (piece: Piece): string | null => {
+  if (piece.marker) return null;
+  if (piece.by) return `+${changeKey(piece.by)}`;
+  const deletion = deletionOf(piece);
+  return deletion && `-${changeKey(deletion)}`;
+};
+
+/** A word of what some pieces say together, or an object. */
+interface Word {
+  readonly key: string;
+  readonly size: number;
+  /** The stretch of one change it is in. */
+  readonly run: number;
+  readonly inserted: boolean;
+}
+/** The words of the pieces `of` gives a change for, whatever pieces they are cut in. */
+function wordsIn(pieces: readonly Piece[], of: (piece: Piece) => string | null): Word[] {
+  const out: Word[] = [];
+  let run = -1;
+  let last: string | null = null;
+  let text = "";
+  let inserted = false;
+  const flush = () => {
+    for (const [word] of text.matchAll(WORD))
+      out.push({ key: `${last}t${word}`, size: word.length, run, inserted });
+    text = "";
   };
-  const ours = find(p, q, i, j);
-  const others = find(q, p, j, i);
-  if (ours && (!others || ours.x <= others.y)) return { i: ours.x, j: ours.y, length: ours.length };
-  return others && { i: others.y, j: others.x, length: others.length };
+  for (const piece of pieces) {
+    const change = of(piece);
+    if (change === null) continue;
+    if (change !== last || piece.kind !== "text") {
+      flush();
+      run++;
+    }
+    last = piece.kind === "text" ? change : null;
+    inserted = !!piece.by;
+    if (piece.kind === "text") text += piece.key;
+    else {
+      flush();
+      out.push({ key: `${change}${piece.key}`, size: 1, run, inserted });
+    }
+  }
+  flush();
+  return out;
 }
 
-/** What a row said before its changes. */
-function textBefore(row: Node): string {
-  let text = "";
-  row.descendants((node) => {
-    if (node.isText) {
-      if (!markOf(node, "insertion")) text += (node as TextNode).text;
-    } else if (node.isTextblock && !revisionOf(node).insertion) text += "¶";
-    return true;
+/**
+ * The walk of two lists of words: what is the same in order, where that is at least `share` of a
+ * stretch in the copy that has it as a change. What is left of a stretch the first has inserted is
+ * taken out by the second.
+ */
+function shared(
+  x: readonly Word[],
+  y: readonly Word[],
+  share: number,
+  budget: { cells: number },
+): Found["list"] | null {
+  const ops = diff(
+    x.map((w) => w.key),
+    y.map((w) => w.key),
+    budget,
+  );
+  const weigh = (words: readonly Word[]) => {
+    const all = new Map<number, { size: number; met: number }>();
+    for (const { run, size } of words) {
+      const of = all.get(run) ?? { size: 0, met: 0 };
+      of.size += size;
+      all.set(run, of);
+    }
+    return all;
+  };
+  const [ours, theirs] = [weigh(x), weigh(y)];
+  for (const [op, i, j] of ops)
+    if (op === EQ) {
+      const [v, w] = [x[i] as Word, y[j] as Word];
+      (ours.get(v.run) as { met: number }).met += v.size;
+      (theirs.get(w.run) as { met: number }).met += w.size;
+    }
+  const holds = (i: number, j: number) => {
+    const [v, w] = [x[i] as Word, y[j] as Word];
+    const of = (word: Word, all: typeof ours) => {
+      const { met, size } = all.get(word.run) as { met: number; size: number };
+      return met >= size * share;
+    };
+    return (!v.inserted || of(v, ours)) && (!w.inserted || of(w, theirs));
+  };
+  const met = new Set<number>();
+  for (const [op, i, j] of ops) if (op === EQ && holds(i, j)) met.add((x[i] as Word).run);
+  if (!met.size) return null;
+  return ops.flatMap(([op, i, j]): Found["list"] => {
+    const [v, w] = [x[i] as Word, y[j] as Word];
+    if (op === EQ && holds(i, j)) return [[EQ, v.size, w.size]];
+    return [
+      ...(op === INS ? [] : [[v.inserted && met.has(v.run) ? GONE : DEL, v.size, 0] as const]),
+      ...(op === DEL ? [] : [[INS, 0, w.size] as const]),
+    ].map((found) => [...found]);
   });
-  return text;
 }
+
+/**
+ * How what stands in one place in the two copies is matched, one way after the other, each on what
+ * the one before it left:
+ * 1. a change both have (made before the copies were), whatever each has changed in it since;
+ * 2. and 3. an insertion pending in one that the other has accepted;
+ * 4. a deletion pending in the second of text that differs in the first.
+ */
+const PASSES: readonly Pass[] = [
+  (p, q, budget) => {
+    const [ours, theirs] = [new Set(p.map(ownChange)), new Set(q.map(ownChange))];
+    const own = (piece: Piece) => {
+      const change = ownChange(piece);
+      return change !== null && ours.has(change) && theirs.has(change) ? change : null;
+    };
+    const list = shared(wordsIn(p, own), wordsIn(q, own), 0, budget);
+    const isLoose = (piece: Piece) => own(piece) === null;
+    return list && { list, isLoose: [isLoose, isLoose] };
+  },
+  (p, q, budget, both) => {
+    const own = insertedBut(both);
+    const list = shared(wordsIn(p, own), wordsIn(q, plain), 0.5, budget);
+    return (
+      list && { list, isLoose: [(piece) => own(piece) === null, (piece) => plain(piece) === null] }
+    );
+  },
+  (p, q, budget, both) => {
+    const own = insertedBut(both);
+    const list = shared(wordsIn(p, plain), wordsIn(q, own), 0.5, budget);
+    return (
+      list && { list, isLoose: [(piece) => plain(piece) === null, (piece) => own(piece) === null] }
+    );
+  },
+  (p, q) => {
+    const isDeletion = (piece: Piece) => piece.kind === "text" && !piece.by && !!deletionOf(piece);
+    const isPlain = (piece: Piece) => piece.kind === "text" && !piece.by && !deletionOf(piece);
+    const said = (pieces: readonly Piece[], is: (piece: Piece) => boolean) =>
+      pieces.filter(is).map((piece) => piece.key);
+    const text = said(p, isPlain).join("");
+    const list: Found["list"] = [];
+    let at = 0;
+    for (const words of said(q, isDeletion)) {
+      const found = text.indexOf(words, at);
+      if (found < 0) list.push([INS, 0, words.length]);
+      else {
+        if (found > at) list.push([DEL, found - at, 0]);
+        list.push([EQ, words.length, words.length]);
+        at = found + words.length;
+      }
+    }
+    if (!at) return null;
+    if (at < text.length) list.push([DEL, text.length - at, 0]);
+    return { list, isLoose: [(piece) => !isPlain(piece), (piece) => !isDeletion(piece)] };
+  },
+];
+/** For pieces matched whoever's they are. */
+const insertedBut = (both: ReadonlySet<string | null>) => (piece: Piece) =>
+  piece.by && !piece.marker && !both.has(ownChange(piece)) ? "" : null;
+const plain = (piece: Piece) => (piece.loose ? null : "");
+
+/** What a row says, cell by cell, without what is inserted in it, what is deleted, or both. */
+function rowText(row: Node, without: readonly (keyof Revision)[]): string {
+  const textOf = (node: Node): string => {
+    if (node.isText)
+      return without.some((kind) => markOf(node, kind)) ? "" : (node as TextNode).text;
+    const inside = children(node).map(textOf).join("");
+    return node.isTextblock && !without.some((kind) => revisionOf(node)[kind])
+      ? `${inside}¶`
+      : node.type.name === "tableCell"
+        ? `${inside}\u0001`
+        : inside;
+  };
+  return textOf(row);
+}
+
+/**
+ * The rows of two regions that are the same ones, changed: those that say the same, then those that
+ * say about the same, then, where as many are left between two of those, in order.
+ */
+function rowPairs(
+  p: readonly Node[],
+  q: readonly Node[],
+  budget: { cells: number },
+): [number, number][] {
+  const can = (r: Node, s: Node) => {
+    const [by, other] = [revisionOf(r).insertion, revisionOf(s).insertion];
+    return r.childCount === s.childCount && (!by || !other || sameChange(by, other));
+  };
+  const words = new Map<Node, string[]>();
+  const wordsOf = (row: Node) => {
+    let list = words.get(row);
+    if (!list) {
+      list = (row.textContent.match(WORD) ?? []).filter((word) => word.trim());
+      words.set(row, list);
+    }
+    return list;
+  };
+  const isAlike = (r: Node, s: Node) => {
+    const [x, y] = [wordsOf(r), [...wordsOf(s)]];
+    let met = 0;
+    for (const word of x) {
+      const at = y.indexOf(word);
+      if (at >= 0) {
+        met++;
+        y.splice(at, 1);
+      }
+    }
+    return 2 * met >= (x.length + wordsOf(s).length) / 2 && (met > 0 || !(x.length + y.length));
+  };
+  const isPlain = (row: Node) => !revisionOf(row).insertion && !revisionOf(row).deletion;
+  const states = new Map<Node, readonly string[]>();
+  /** What a row says with its changes, before and after them. */
+  const statesOf = (row: Node) => {
+    let list = states.get(row);
+    if (!list) {
+      list = [[], ["insertion"], ["deletion"], ["insertion", "deletion"]].map((without) =>
+        rowText(row, without as (keyof Revision)[]),
+      );
+      states.set(row, list);
+    }
+    return list;
+  };
+  const ways: ((r: Node, s: Node) => boolean)[] = [
+    (r, s) => can(r, s) && statesOf(r).some((text) => statesOf(s).includes(text)),
+    (r, s) => can(r, s) && isAlike(r, s),
+  ];
+  const out: [number, number][] = [];
+  const between = (i0: number, i1: number, j0: number, j1: number, way: number): void => {
+    const [m, n] = [i1 - i0, j1 - j0];
+    if (!m || !n) return;
+    const same = ways[way];
+    if (!same) {
+      // As many that nobody has inserted or deleted: the same rows, all of them changed.
+      const pick = (rows: readonly Node[], from: number, to: number) =>
+        Array.from({ length: to - from }, (_, k) => from + k).filter((k) =>
+          isPlain(rows[k] as Node),
+        );
+      const [mine, its] = [pick(p, i0, i1), pick(q, j0, j1)];
+      if (
+        mine.length === its.length &&
+        mine.every((i, k) => can(p[i] as Node, q[its[k] as number] as Node))
+      )
+        for (const [k, i] of mine.entries()) out.push([i, its[k] as number]);
+      return;
+    }
+    if (m * n > Math.min(MAX_ROWS, budget.cells)) {
+      between(i0, i1, j0, j1, ways.length);
+      return;
+    }
+    budget.cells -= m * n;
+    let [i, j] = [i0, j0];
+    for (const [op, r, s] of lcs(m, n, (r, s) => same(p[i0 + r] as Node, q[j0 + s] as Node))) {
+      if (op !== EQ) continue;
+      between(i, i0 + r, j, j0 + s, way + 1);
+      out.push([i0 + r, j0 + s]);
+      [i, j] = [i0 + r + 1, j0 + s + 1];
+    }
+    between(i, i1, j, j1, way + 1);
+  };
+  between(0, p.length, 0, q.length, 0);
+  return out;
+}
+/** Pairs of rows tried as alike. */
+const MAX_ROWS = 250_000;
 
 /**
  * The second copy's document ready to go into the first's: its changes, comments, lists, stories

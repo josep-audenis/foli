@@ -252,6 +252,131 @@ describe("combineDocuments", () => {
     expect(Object.keys(both.resources ?? {})).toEqual(["r"]);
   });
 
+  it("holds an insertion both have once, when one of them edits in a word of it", () => {
+    const start = by("Carol", base, (e) => type(e, "One ", "wonderful stuff "));
+    const edits: [(e: Editor) => void, string[]][] = [
+      [(e) => cut(e, "ful"), ["Carol+wonderful stuff ", "Bob-ful"]],
+      [(e) => type(e, "wonder", "X"), ["Carol+wonder", "Bob+X", "Carol+ful stuff "]],
+      [
+        (e) => {
+          e.select(find(e, "ful"));
+          e.commands.splitBlock();
+        },
+        ["Carol+wonder", "Bob+<paragraphInsertion>", "Carol+ful stuff "],
+      ],
+    ];
+    for (const [edit, want] of edits) {
+      const bob = by("Bob", start, edit);
+      for (const both of [combine(start, bob), combine(bob, start)]) {
+        expect(changes(both)).toEqual(want);
+        expect(plain(rejected(both))).toEqual(plain(base));
+      }
+    }
+  });
+
+  it("holds a row both have once, when one of them edits in it or takes it out", () => {
+    const rows = doc(table(["one two", "b"], ["three four", "d"]), p("End."));
+    const start = by("Carol", rows, (e) => {
+      e.select(find(e, "three"));
+      e.run(insertRow(-1));
+      e.commands.insertText("new");
+    });
+    const typed = by("Bob", start, (e) => type(e, "new", " more"));
+    expect(changes(combine(start, typed))).toEqual(changes(typed));
+    expect(plain(combine(typed, start))).toEqual(plain(typed));
+    const split = by("Ana", rows, (e) => {
+      e.select(find(e, " four"));
+      e.commands.splitBlock();
+    });
+    const gone = by("Bob", rows, (e) => {
+      e.select(find(e, "three"));
+      e.run(deleteRows);
+    });
+    for (const both of [combine(split, gone), combine(gone, split)]) {
+      expect([...changes(both)].sort()).toEqual(["Ana+<paragraphInsertion>", "Bob-<rowDeletion>"]);
+      expect(plain(rejected(both))).toEqual(plain(rows));
+      expect(JSON.stringify(settled(both, (e) => e.run(acceptAllChanges())))).not.toContain("four");
+    }
+  });
+
+  it("leaves an inserted row below the row it was put below", () => {
+    const rows = (first: string) => doc(table([first, "b"], ["three", "d"]), p("End."));
+    const ana = by("Ana", rows("one two"), (e) => {
+      e.select(find(e, "one"));
+      e.run(insertRow(1));
+      e.commands.insertText("NEW");
+    });
+    for (const both of [combine(ana, rows("one 2")), combine(rows("one 2"), ana)])
+      expect(JSON.stringify(both.content)).toMatch(/one .*NEW.*three/);
+  });
+
+  it("keeps to what changed where the same text comes again and again", () => {
+    const form = doc(...Array.from({ length: 60 }, () => ["Name", "Date", "Sign"].map(p)).flat());
+    const edit = (who: string, place: number) =>
+      by(who, form, (e) => {
+        let pos = 0;
+        e.state.doc.forEach((_, offset, index) => {
+          if (index === place) pos = offset;
+        });
+        e.select(pos + 5);
+        e.commands.insertText(" full");
+      });
+    const [ana, bob] = [edit("Ana", 31), edit("Bob", 120)];
+    expect(changes(combine(ana, bob))).toEqual(["Ana+ full", "Bob+ full"]);
+    const accepted = settled(ana, (e) => e.run(acceptAllChanges()));
+    expect(changes(combine(ana, accepted))).toEqual(["Ana+ full"]);
+    const lines = (n: number) => doc(...Array.from({ length: n }, () => p("the same line")));
+    const both = combine(lines(3000), lines(2990));
+    expect(changes(both).filter((change) => !change.startsWith("Me-"))).toEqual([]);
+    expect(changes(both).length).toBeLessThanOrEqual(20);
+    expect(plain(rejected(both))).toEqual(plain(lines(3000)));
+  });
+
+  it("takes a field one has split a paragraph in, or typed in, for the same field", () => {
+    const field = doc(
+      p([
+        text("See "),
+        { type: "fieldStart" },
+        { type: "fieldCode", attrs: { text: " REF x " } },
+        { type: "fieldSeparator" },
+        text("Section one"),
+        { type: "fieldEnd" },
+        text("."),
+      ]),
+      p("End."),
+    );
+    const split = by("Ana", field, (e) => {
+      e.select(find(e, "one"));
+      e.commands.splitBlock();
+    });
+    const typed = by("Ana", field, (e) => type(e, "one", "!"));
+    for (const ana of [split, typed]) {
+      expect(plain(combine(ana, field))).toEqual(plain(ana));
+      expect(plain(combine(field, ana))).toEqual(plain(ana));
+    }
+  });
+
+  it("leaves replies out with comments, and spaces when they are not compared", () => {
+    const comment = (id: number, author: string, parent?: number) => ({
+      id,
+      author,
+      content: [p("said")],
+      ...(parent === undefined ? {} : { parent }),
+    });
+    const body = p([
+      { type: "commentStart", attrs: { id: 0 } },
+      text("x"),
+      { type: "commentEnd", attrs: { id: 0 } },
+      { type: "commentReference", attrs: { id: 0 } },
+    ]);
+    const one = { ...doc(body), comments: [comment(0, "A")] };
+    const two = { ...doc(body), comments: [comment(0, "A"), comment(1, "B", 0)] };
+    expect(combine(one, two).comments).toHaveLength(2);
+    expect(combine(one, two, { settings: { comments: false } }).comments).toHaveLength(1);
+    const off = { settings: { whiteSpace: false } };
+    expect(changes(combine(doc(p("end  .")), doc(p("end.")), off))).toEqual([]);
+  });
+
   it("stops when asked", async () => {
     const stop = new AbortController();
     stop.abort(new Error("stopped"));
@@ -326,9 +451,6 @@ describe("combineDocuments", () => {
       const hers = settled(both, (e) => e.run(rejectAllChanges("Bob")));
       expect(changes(hers).join("|"), where).toBe(changes(ana).join("|"));
     }
-    // shortcut: where repeated words leave it open which one changed, what is accepted in one copy
-    // can show again as the user's own change; never lost, and rejecting all is still the original.
-    expect(twice[0], out.join("\n")).toBeLessThanOrEqual(3);
-    expect(twice[1]).toBeLessThanOrEqual(20);
+    expect(twice, out.join("\n")).toEqual([0, 0]);
   }, 30_000);
 });

@@ -11,18 +11,11 @@
  * settings are the revised document's.
  *
  * The work is bounded: a diff fills a table of at most `MAX_CELLS` cells (and all of them
- * together `BUDGET`); beyond, it matches on what appears once in both (patience), and what is
- * still too large is deleted and inserted whole.
+ * together `BUDGET`); beyond, it matches on what appears once in both (patience), then part by
+ * part, and what the budget does not reach is deleted and inserted whole.
  */
 import { deepEqual } from "../model/attrs.js";
-import {
-  Fragment,
-  type Mark,
-  type Node,
-  type NodeJSON,
-  type Schema,
-  type TextNode,
-} from "../model/index.js";
+import { Fragment, type Mark, type Node, type NodeJSON, type TextNode } from "../model/index.js";
 import {
   type CommentJSON,
   type FoliDocument,
@@ -72,8 +65,10 @@ export interface CompareOptions {
   level?: "word" | "character";
 }
 
-/** @internal Cells of one diff's table; beyond, patience, then delete and insert. */
+/** @internal Cells of one diff's table; beyond, patience, then part by part. */
 export const MAX_CELLS = 4_000_000;
+/** The side of the table moved along what is longer and has nothing that occurs once. */
+const WINDOW = 1000;
 /** @internal Cells of all diffs of one comparison together. */
 export const BUDGET = 50_000_000;
 /** Region pairs tried as alike before pairing in order. */
@@ -103,6 +98,8 @@ export const MARKERS = new Set([
 export const RUN_MARKS = new Set<string>(RUN_PROPERTY_MARKS);
 /** @internal Word's comparison granularity: words, runs of spaces, each other character. */
 export const WORD = /[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu;
+/** As `WORD`, a joined emoji whole. */
+const WHOLE = /[\p{L}\p{M}\p{N}_]+|\s+|\P{M}(?:\p{M}|\p{EMod}|\u200d\P{M})*/gu;
 /** @internal Each character as read: with its marks, a joined emoji whole. */
 export const CHARACTER = /\P{M}(?:\p{M}|\p{EMod}|\u200d\P{M})*|\p{M}+/gsu;
 /** @internal */
@@ -181,7 +178,7 @@ function* comparing(
   /** The comments of the original alone whose place is in the result, by their id there. */
   const anchored = new Set<number>();
   const cut = {
-    word: options.level === "character" ? CHARACTER : WORD,
+    word: options.level === "character" ? WHOLE : WORD,
     text: (word: string) => {
       const cased = on("case") ? word : word.toLowerCase();
       return on("whiteSpace") ? cased : cased.replace(/\s+/g, " ");
@@ -196,14 +193,47 @@ function* comparing(
     }
     return list;
   };
+  const characters = ({ key, nodes }: Token): Token[] =>
+    key[0] === "t"
+      ? ((nodes[0] as TextNode).text.match(CHARACTER) ?? []).map((c) => ({
+          key: `t${cut.text(c)}`,
+          nodes: [(nodes[0] as TextNode).withText(c)],
+        }))
+      : [{ key, nodes }];
+  /** What two paragraphs share, by words; by level, of the words that differ the characters. */
+  const shared = (p: Node, q: Node): { x: Token[]; y: Token[]; ops: Op[] } => {
+    const [x, y] = [tokens(p), tokens(q)];
+    const ops = diff(keys(x), keys(y), budget);
+    if (options.level !== "character") return { x, y, ops };
+    const fine: { x: Token[]; y: Token[]; ops: Op[] } = { x: [], y: [], ops: [] };
+    let [gone, come]: [Token[], Token[]] = [[], []];
+    const flush = () => {
+      const [i0, j0] = [fine.x.length, fine.y.length];
+      for (const token of gone) fine.x.push(token);
+      for (const token of come) fine.y.push(token);
+      for (const [op, i, j] of diff(keys(gone), keys(come), budget))
+        fine.ops.push([op, i + i0, j + j0]);
+      [gone, come] = [[], []];
+    };
+    for (const [op, i, j] of ops) {
+      if (op === DEL) gone.push(...characters(x[i] as Token));
+      else if (op === INS) come.push(...characters(y[j] as Token));
+      else {
+        flush();
+        fine.ops.push([EQ, fine.x.length, fine.y.length]);
+        fine.x.push(x[i] as Token);
+        fine.y.push(y[j] as Token);
+      }
+    }
+    flush();
+    return fine;
+  };
   const wordsOf = new WeakMap<Node, readonly string[]>();
   /** What two blocks are alike by: their words, whatever the level. */
   const words = (block: Node) => {
     let list = wordsOf.get(block);
     if (!list) {
-      list = (block.textContent.match(WORD) ?? [])
-        .filter((word) => word.trim().length > 1)
-        .map(cut.text);
+      list = (block.textContent.match(WORD) ?? []).filter((word) => word.trim()).map(cut.text);
       wordsOf.set(block, list);
     }
     return list;
@@ -237,7 +267,9 @@ function* comparing(
     if (ours && theirs && (kind === "stories" || !deepEqual(ours, theirs))) {
       // A note's key is its kind and a number (`footnote:3`); a picture's any text.
       const colon = key.lastIndexOf(":");
-      const prefix = colon < 0 ? `${key}~` : key.slice(0, colon + 1);
+      // A header's is a relationship's id.
+      const prefix =
+        colon < 0 ? `${key}${kind === "stories" ? "_" : "~"}` : key.slice(0, colon + 1);
       let n = 1;
       while (taken[kind].has(`${prefix}${n}`)) n++;
       to = `${prefix}${n}`;
@@ -252,9 +284,25 @@ function* comparing(
     } else if (ours && to !== key) {
       // Not its start tag either: that names the old key's note.
       const { ext: _, ...rest } = ours as StoryJSON;
-      kept.stories[to] = rest;
-    } else if (ours && !theirs) (kept[kind] as Record<string, unknown>)[to] = ours;
+      kept.stories[to] = { ...rest, content: rekeyed(rest.content) };
+    } else if (ours && !theirs)
+      (kept[kind] as Record<string, unknown>)[to] =
+        kind === "stories" ? { ...ours, content: rekeyed((ours as StoryJSON).content) } : ours;
     return to;
+  };
+  /** A kept story's content, referring to what the result keeps of the original. */
+  const rekeyed = (node: NodeJSON): NodeJSON => {
+    const { story, resource } = node.attrs ?? {};
+    const attrs = {
+      ...node.attrs,
+      ...(typeof story === "string" ? { story: keyOf("stories", story) } : {}),
+      ...(typeof resource === "string" ? { resource: keyOf("resources", resource) } : {}),
+    };
+    return {
+      ...node,
+      ...(node.attrs ? { attrs } : {}),
+      ...(node.content ? { content: node.content.map(rekeyed) } : {}),
+    };
   };
   /** An inline node of the original's, referring to what the result keeps of the original. */
   const fromOriginal = (node: Node): Node => {
@@ -379,13 +427,12 @@ function* comparing(
     const attrs = { ...q.attrs };
     if (on("formatting") && !sameProperties(p.attrs, q.attrs))
       attrs.formatChange = { ...record(), previous: propertiesOf(p.attrs) };
-    const x = tokens(p);
-    const y = tokens(q);
+    const { x, y, ops } = shared(p, q);
     const out: Node[] = [];
     let deletion: Mark | null = null;
     let insertion: Mark | null = null;
     let format: { previous: string; mark: Mark } | null = null;
-    for (const [op, i, j] of diff(keys(x), keys(y), budget)) {
+    for (const [op, i, j] of ops) {
       if (op !== EQ && !on("whiteSpace")) {
         const { key, nodes } = (op === DEL ? x[i] : y[j]) as Token;
         if (key === "t " || nodes[0]?.type.name === "tab") {
@@ -498,9 +545,29 @@ function* comparing(
   // Headers and footers: each section's own with the one the original shows there.
   const gone: { section: number; side: StorySide; variant: StoryVariant; id: string }[] = [];
   if (on("headers"))
-    for (const { section, side, variant, ours, theirs } of headerPlaces(a.sections, b.sections)) {
-      if (theirs) pairs.push([ours ?? "", theirs]);
-      else if (ours) gone.push({ section, side, variant, id: keyOf("stories", ours) });
+    for (const { section, side, variant, ours, theirs, inherits } of headerPlaces(
+      a.sections,
+      b.sections,
+    )) {
+      if (theirs && !inherits) {
+        pairs.push([ours ?? "", theirs]);
+        continue;
+      }
+      const was = ours && a.stories.get(ours)?.doc;
+      // With a section more or less, the one of this number is another: the revised document's.
+      if (theirs && a.sections.length !== b.sections.length) continue;
+      const is = theirs ? b.stories.get(theirs)?.doc : undefined;
+      if (!was || (is && was.eq(is) && !refers(was))) continue;
+      // The result has it in this section too: what it says deleted, what shows there now inserted.
+      const id = keyOf("stories", ours);
+      const content = is
+        ? yield* blocks(children(was), children(is))
+        : lastKept(children(was).flatMap(deleted));
+      kept.stories[id] = {
+        ...(kept.stories[id] as StoryJSON),
+        content: schema.topNodeType.create(null, content).toJSON(),
+      };
+      gone.push({ section, side, variant, id });
     }
   // A story compared may hold others (a header's text box).
   const wanted = { header: "headers", footer: "headers", textBox: "textBoxes" } as const;
@@ -517,14 +584,6 @@ function* comparing(
   const stories: Record<string, StoryJSON> = { ...kept.stories, ...b.doc.stories };
   for (const [id, node] of compared)
     stories[id] = { ...(b.doc.stories?.[id] as StoryJSON), content: node.toJSON() };
-  for (const { id } of gone) {
-    const story = stories[id] as StoryJSON;
-    const { doc } = schemaStory(schema, story);
-    stories[id] = {
-      ...story,
-      content: schema.topNodeType.create(null, lastKept(children(doc).flatMap(deleted))).toJSON(),
-    };
-  }
   const resources = { ...kept.resources, ...b.doc.resources };
   const content = body.toJSON();
   const controls = withoutProtection(b.doc.controls);
@@ -533,7 +592,7 @@ function* comparing(
     ...envelope,
     ...withHeaders(content, b.doc.section, gone),
     schemaVersion: SCHEMA_VERSION,
-    comments: [...b.doc.comments, ...comments.kept(anchored)],
+    comments: [...b.doc.comments, ...(on("comments") ? comments.kept(anchored) : [])],
     ...(controls ? { controls } : {}),
     ...(Object.keys(resources).length ? { resources } : {}),
     ...(Object.keys(stories).length ? { stories } : {}),
@@ -565,10 +624,6 @@ export function lastKept(blocks: Node[]): Node[] {
     : blocks;
 }
 
-const schemaStory = (schema: Schema, story: StoryJSON) => ({
-  doc: schema.nodeFromJSON(story.content),
-});
-
 /** Whether a block equal in both may still differ: in the notes and boxes it refers to. */
 function refers(block: Node): boolean {
   let found = false;
@@ -581,7 +636,8 @@ function refers(block: Node): boolean {
 
 /**
  * Where headers and footers stand in both documents, section by section: where the second has one
- * of its own, with what the first shows there; and where only the first has one. @internal
+ * of its own, with what the first shows there; and where only the first has one of its own, with
+ * what the second shows there, from a section before, if anything. @internal
  */
 export function* headerPlaces(
   a: readonly SectionJSON[],
@@ -592,15 +648,17 @@ export function* headerPlaces(
   variant: StoryVariant;
   ours: string | null;
   theirs: string | null;
+  /** What the second shows there is not that section's own. */
+  inherits: boolean;
 }> {
   for (const [section, setup] of b.entries())
     for (const side of ["header", "footer"] as const)
       for (const variant of ["default", "first", "even"] as const) {
         const own = setup[side === "header" ? "headers" : "footers"]?.[variant];
         const ours = storyOfSection(a, section, side, variant);
-        if (own) yield { section, side, variant, ours: ours?.id ?? null, theirs: own };
-        else if (ours?.section === section && !storyOfSection(b, section, side, variant))
-          yield { section, side, variant, ours: ours.id, theirs: null };
+        const theirs = own ?? storyOfSection(b, section, side, variant)?.id ?? null;
+        if (own || ours?.section === section)
+          yield { section, side, variant, ours: ours?.id ?? null, theirs, inherits: !own };
       }
 }
 
@@ -902,7 +960,8 @@ function* regions<T>(
 /**
  * A shortest edit of `a` into `b`: what is equal, deleted and inserted, in order. Common ends
  * first; the middle by a longest common subsequence while its table fits the budget, else by
- * patience (the keys found once in each, kept in order) and the gaps between them so.
+ * patience (the keys found once in each, kept in order) and the gaps between them so, or part by
+ * part.
  * @internal
  */
 export function diff(a: readonly string[], b: readonly string[], budget = { cells: BUDGET }): Op[] {
@@ -957,8 +1016,23 @@ function range(
     }
     range(x, y, i, e, j, f, budget, out, false);
   } else {
-    for (let i = s; i < e; i++) out.push([DEL, i, -1]);
-    for (let j = t; j < f; j++) out.push([INS, -1, j]);
+    // Nothing that occurs once to go by: a table of a part, moved along both by half of it.
+    let [i, j] = [s, t];
+    while (i < e && j < f) {
+      const [w, h] = [Math.min(WINDOW, e - i), Math.min(WINDOW, f - j)];
+      if (w * h > budget.cells) break;
+      budget.cells -= w * h;
+      const [from, to] = [i, j];
+      const half = [w < e - i ? i + w / 2 : e, h < f - j ? j + h / 2 : f] as const;
+      for (const [op, r, c] of lcs(w, h, (r, c) => x[from + r] === y[to + c])) {
+        if (i >= half[0] || j >= half[1]) break;
+        out.push([op, op === INS ? -1 : from + r, op === DEL ? -1 : to + c]);
+        if (op !== INS) i++;
+        if (op !== DEL) j++;
+      }
+    }
+    for (; i < e; i++) out.push([DEL, i, -1]);
+    for (; j < f; j++) out.push([INS, -1, j]);
   }
   for (let k = 0; k < tail; k++) out.push([EQ, e + k, f + k]);
 }
