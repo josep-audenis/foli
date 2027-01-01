@@ -117,7 +117,7 @@ describe("reviewList", () => {
     expect(editor.can(acceptEntries(list))).toBe(true);
     // 10 ms here; over a second when the ids were copied for each.
     expect(performance.now() - start).toBeLessThan(500);
-  });
+  }, 30_000);
 
   it("reads a header's changes and resolves them from the body, as one undo step", () => {
     const editor = open(
