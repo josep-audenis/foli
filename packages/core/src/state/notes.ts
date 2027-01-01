@@ -115,14 +115,19 @@ export interface NoteNumber {
   text: string;
   /** Deleted as a tracked change. */
   deleted: boolean;
+  /** Deleted, and not shown (`hideDeleted`): it has no number. */
+  hidden?: boolean;
   customMark: boolean;
 }
 
 export interface NoteNumberOptions {
   /** The page a position is on: numbers restarting on each page need it. */
   pageOf?: (pos: number, story: string) => number | undefined;
-  /** Deleted references count for nothing (the views that show the changes as accepted). */
-  hideDeleted?: boolean;
+  /**
+   * Deleted references count for nothing (the views that show the changes as accepted); a
+   * function: those of the authors it is true for.
+   */
+  hideDeleted?: boolean | ((author: string) => boolean);
 }
 
 /**
@@ -156,9 +161,12 @@ export function noteNumbers(
       if (!kind) continue;
       const pos = offset + ref.offset;
       const deleted = !!ref.deletion;
+      const { hideDeleted: hide } = options;
+      const hidden =
+        deleted && (typeof hide === "function" ? hide(String(ref.deletion?.attrs.author)) : !!hide);
       const entry = { story: ref.story, kind, pos, section, deleted, customMark: ref.customMark };
-      if (ref.customMark || (deleted && options.hideDeleted)) {
-        out.push({ ...entry, text: "" });
+      if (ref.customMark || hidden) {
+        out.push({ ...entry, text: "", ...(hidden ? { hidden } : {}) });
         continue;
       }
       const properties = noteProperties(envelope, kind, setup);

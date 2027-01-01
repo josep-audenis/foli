@@ -3,6 +3,7 @@ import {
   acceptAllChanges,
   acceptChange,
   acceptChangeAndNext,
+  acceptShownChanges,
   addComment,
   addRepeatingItem,
   alignAt,
@@ -120,6 +121,7 @@ import {
   rejectAllChanges,
   rejectChange,
   rejectChangeAndNext,
+  rejectShownChanges,
   removeCoverPage,
   removeLink,
   removeSectionBreak,
@@ -129,6 +131,8 @@ import {
   requestsLinkEditor,
   resolveComment,
   restrictPaneShown,
+  reviewingPaneShown,
+  reviewList,
   rulerShown,
   type SectionJSON,
   type SectionSetup,
@@ -176,6 +180,7 @@ import {
   setReviewView,
   setSectionSetup,
   setShapeLook,
+  setShownMarkup,
   setSpellingShown,
   setStoryLinked,
   setTableProperties,
@@ -211,6 +216,7 @@ import {
   toggleList,
   toggleMark,
   toggleRestrictPane,
+  toggleReviewingPane,
   toggleRuler,
   toggleStylesPane,
   toggleVerticalAlign,
@@ -1083,6 +1089,78 @@ export interface Action extends ToolbarAction {
   sample?: ((state: EditorState) => ReactNode) | undefined;
   /** `label` is a name of the document's or the app's: shown as it is in every language. */
   verbatim?: boolean | undefined;
+}
+
+/** At most so many people to choose from in Show Markup. */
+const MOST_PEOPLE = 40;
+
+/** Show Markup's entries: what shows of the changes, where, and whose. */
+function markupActions(body: Editor): readonly Action[] {
+  const markup = (state: EditorState) => trackState(state)?.markup;
+  const kinds = [
+    ["comments", "Comments"],
+    ["changes", "Insertions and deletions"],
+    ["formatting", "Formatting"],
+  ] as const;
+  const balloons = [
+    ["all", "Show revisions in balloons"],
+    ["inline", "Show all revisions inline"],
+    ["formatting", "Show only formatting in balloons"],
+  ] as const;
+  const { state } = body;
+  const hidden = markup(state)?.hiddenAuthors ?? [];
+  const people = [
+    ...new Set([
+      ...hidden,
+      ...reviewList(state).map((entry) => entry.author),
+      ...(wordContext(state)?.envelope.comments ?? []).map((comment) => comment.author),
+    ]),
+  ]
+    .sort((a, b) => a.localeCompare(b))
+    .slice(0, MOST_PEOPLE);
+  return [
+    ...kinds.map(
+      ([key, label]): Action => ({
+        key,
+        label,
+        checked: (now) => markup(now)?.[key] !== false,
+        command: (now, dispatch) =>
+          setShownMarkup({ [key]: markup(now)?.[key] === false })(now, dispatch),
+      }),
+    ),
+    ...balloons.map(
+      ([value, label]): Action => ({
+        key: `balloons-${value}`,
+        label,
+        heading: "Balloons",
+        checked: (now) => (markup(now)?.balloons ?? "inline") === value,
+        command: setShownMarkup({ balloons: value }),
+      }),
+    ),
+    {
+      key: "everyone",
+      label: "All reviewers",
+      heading: "Specific people",
+      checked: (now) => !markup(now)?.hiddenAuthors?.length,
+      command: setShownMarkup({ hiddenAuthors: [] }),
+    },
+    ...people.map((author): Action => {
+      const out = (now: EditorState) => markup(now)?.hiddenAuthors ?? [];
+      return {
+        key: `person:${author}`,
+        label: author || "Unknown author",
+        verbatim: author !== "",
+        heading: "Specific people",
+        checked: (now) => !out(now).includes(author),
+        command: (now, dispatch) =>
+          setShownMarkup({
+            hiddenAuthors: out(now).includes(author)
+              ? out(now).filter((name) => name !== author)
+              : [...out(now), author],
+          })(now, dispatch),
+      };
+    }),
+  ];
 }
 
 /** The entries under each list menu's tiles (`ListMenu`), the menus told by them. */
@@ -3503,6 +3581,23 @@ const RIBBON_ITEMS: readonly Item[] = [
     command: toggleCommentsPane,
   },
   {
+    // Word's Review ▸ Tracking ▸ Reviewing Pane (56.2).
+    key: "reviewingPane",
+    label: "Reviewing Pane",
+    text: "Reviewing Pane",
+    enabled: isWord,
+    pressed: reviewingPaneShown,
+    command: toggleReviewingPane,
+  },
+  {
+    // Word's Review ▸ Tracking ▸ Show Markup (56.1).
+    key: "showMarkup",
+    label: "Show Markup",
+    text: "Show Markup",
+    enabled: (state) => trackState(state) !== null,
+    actions: markupActions,
+  },
+  {
     // Word's Review ▸ Protect (56.4).
     key: "restrictEditing",
     label: "Restrict Editing",
@@ -4583,6 +4678,8 @@ export type ToolbarItemName =
   | "resolveComment"
   | "showComments"
   | "restrictEditing"
+  | "reviewingPane"
+  | "showMarkup"
   | "compare"
   | "cellTopLeft"
   | "cellCenterLeft"
@@ -4811,7 +4908,8 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "tableOfFigures:G updateFigures:V crossReference:RF",
   review:
     "spelling:Q wordCount:W newComment:C2 deleteComment:D previousComment:V nextComment:N " +
-    "showComments:P1 reviewView:TD compare:M restrictEditing:PE",
+    "showComments:P1 reviewView:TD compare:M restrictEditing:PE " +
+    "showMarkup:TM reviewingPane:TP",
   view:
     "readMode:F printLayout:P webLayout:L1 outlineView:U focusMode:O ruler:R navigationPane:K " +
     "zoom100:J onePage:1 multiplePages:2 pageWidth:I",
@@ -4856,11 +4954,13 @@ const DELETE_COMMENT_ACTIONS = (body: Editor) => commentActions(body).slice(0, 2
 const ACCEPT_ACTIONS: readonly Action[] = [
   { key: "acceptNext", label: "Accept and move to next", command: acceptChangeAndNext },
   { key: "acceptThis", label: "Accept change", command: acceptChange },
+  { key: "acceptShown", label: "Accept all changes shown", command: acceptShownChanges },
   { key: "acceptAll", label: "Accept all changes", command: acceptAllChanges() },
 ];
 const REJECT_ACTIONS: readonly Action[] = [
   { key: "rejectNext", label: "Reject and move to next", command: rejectChangeAndNext },
   { key: "rejectThis", label: "Reject change", command: rejectChange },
+  { key: "rejectShown", label: "Reject all changes shown", command: rejectShownChanges },
   { key: "rejectAll", label: "Reject all changes", command: rejectAllChanges() },
 ];
 
@@ -5111,7 +5211,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
           t.resolveComment,
           t.showComments,
         ),
-        group("Markup", t.reviewView),
+        group("Markup", t.reviewView, t.showMarkup, t.reviewingPane),
         group(
           "Tracking",
           large(t.trackChanges),

@@ -54,6 +54,8 @@ export {
 export { rangeSelection } from "./state/layout.js";
 // What two lists have the same (Phase 51), for the list menus' tiles.
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
+// What the balloons beside a page show (56.1).
+export { balloonEntries } from "./state/reviewlist.js";
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
 // the text at a place, which pasted tables and pictures fit in (48.1).
 export { type TableOverflow, textWidthAt, wideTables } from "./state/sections.js";
@@ -77,13 +79,20 @@ export { galleryStyle } from "./state/tablestyles.js";
 // The theme a document without one looks like, which `.docx` export writes for it, and which of
 // Foli's own a theme is (Phase 55).
 export { isTheme, namedTheme, ownTheme } from "./state/themes.js";
-export { untracked, withTrackState } from "./state/track.js";
+export {
+  deletionHidden,
+  inLine,
+  type ReviewLook,
+  reviewLook,
+  shownAs,
+  untracked,
+  withTrackState,
+} from "./state/track.js";
 // …and their linear form's brackets, which the view's writer of it reads.
 export { CLOSE, OPEN } from "./state/unicodemath.js";
 export { type EnvelopeKey, type Story, usedResources } from "./state/word.js";
 // The `lang` a run's text is in, for the view's DOM (42.8).
 export { htmlLang, LANGUAGE_TAG } from "./state/wordformat.js";
-
 // Numbers as a chart shows them (Phase 40): chart categories read, axis and data labels drawn.
 export { formatChartNumber } from "./v3/chartnumbers.js";
 export type { Check } from "./v3/check.js";

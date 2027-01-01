@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import { createDocument, type FoliDocument, parseDocument } from "../v3/document.js";
+import { deleteBackward } from "./commands.js";
+import { createEditor } from "./editor.js";
+import { findAll } from "./find.js";
+import { undo } from "./history.js";
+import { noteNumbers } from "./notes.js";
+import { acceptChange, acceptEntries, nextChange, rejectEntries } from "./review.js";
+import { changedProperties, entryText, reviewList } from "./reviewlist.js";
+import { TextSelection } from "./selection.js";
+import { trackState } from "./track.js";
+
+const p = (text: string, attrs?: object, marks?: object[]) => ({
+  type: "paragraph",
+  ...(attrs ? { attrs } : {}),
+  content: [{ type: "text", text, ...(marks ? { marks } : {}) }],
+});
+const by = (id: number, author = "Ana", extra = {}) => ({
+  id,
+  author,
+  date: "2026-01-02T10:00:00Z",
+  ...extra,
+});
+const document = (content: object[], stories: object = {}) =>
+  parseDocument({
+    ...createDocument(),
+    content: { type: "doc", content },
+    section: { headers: { default: "h1" } },
+    stories: {
+      h1: { kind: "header", content: { type: "doc", content: [p("Head ")] } },
+      ...stories,
+    },
+  } as never);
+const open = (doc: FoliDocument) => createEditor({ document: doc, author: "Me" });
+const lines = (editor: ReturnType<typeof open>) =>
+  reviewList(editor.state).map(
+    (e) => `${e.part} ${e.kind} ${e.author} ${entryText(editor.state, e)}`,
+  );
+
+describe("reviewList", () => {
+  it("lists typing over several paragraphs as one line, by person", () => {
+    const editor = open(
+      document([
+        p("one", { revision: { insertion: by(1) } }, [{ type: "insertion", attrs: by(1) }]),
+        p("two", undefined, [{ type: "insertion", attrs: by(2) }]),
+        p("three", undefined, [{ type: "insertion", attrs: by(3, "Bo") }]),
+      ]),
+    );
+    expect(lines(editor)).toEqual(["body insertion Ana one two", "body insertion Bo three"]);
+    const [first] = reviewList(editor.state);
+    expect(first?.ids).toEqual([1, 2]);
+  });
+
+  it("lists a move once, where it went, and accepts it whole", () => {
+    const moved = { move: "move1" };
+    const editor = open(
+      document([
+        p("gone", undefined, [{ type: "deletion", attrs: by(1, "Ana", moved) }]),
+        p("middle"),
+        p("gone", undefined, [{ type: "insertion", attrs: by(2, "Ana", moved) }]),
+      ]),
+    );
+    const list = reviewList(editor.state);
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ kind: "move", ids: [1, 2] });
+    expect(list[0]?.from).toBeGreaterThan(8);
+    expect(editor.run(acceptEntries(list))).toBe(true);
+    expect(reviewList(editor.state)).toEqual([]);
+    expect(editor.state.doc.textContent).toBe("middlegone");
+  });
+
+  it("reads a header's changes and resolves them from the body, as one undo step", () => {
+    const editor = open(
+      document([p("body", undefined, [{ type: "deletion", attrs: by(1) }]), p("end")], {
+        h1: {
+          kind: "header",
+          content: {
+            type: "doc",
+            content: [p("Head", undefined, [{ type: "insertion", attrs: by(7, "Bo") }])],
+          },
+        },
+      }),
+    );
+    expect(lines(editor)).toEqual(["body deletion Ana body", "header insertion Bo Head"]);
+    const header = reviewList(editor.state).filter((e) => e.story);
+    expect(editor.run(rejectEntries(header))).toBe(true);
+    expect(lines(editor)).toEqual(["body deletion Ana body"]);
+    editor.run(undo);
+    expect(lines(editor)).toHaveLength(2);
+    expect(editor.run(acceptEntries(reviewList(editor.state)))).toBe(true);
+    expect(lines(editor)).toEqual([]);
+    editor.run(undo);
+    expect(lines(editor)).toHaveLength(2);
+  });
+
+  it("says what a formatting change changed", () => {
+    const editor = open(
+      document([
+        p("bold", undefined, [
+          { type: "bold" },
+          { type: "fontSize", attrs: { value: 28 } },
+          {
+            type: "formatChange",
+            attrs: {
+              ...by(1),
+              previous: [{ type: "italic" }, { type: "fontSize", attrs: { value: 28 } }],
+            },
+          },
+        ]),
+        p("centred", {
+          justification: "center",
+          formatChange: { ...by(2), previous: { spacing: { after: 200 } } },
+        }),
+      ]),
+    );
+    const [run, paragraph] = reviewList(editor.state);
+    expect(changedProperties(editor.state, run as never).map((c) => [c.name, !!c.value])).toEqual([
+      ["bold", true],
+      ["italic", false],
+    ]);
+    expect(
+      changedProperties(editor.state, paragraph as never)
+        .map((c) => c.name)
+        .sort(),
+    ).toEqual(["justification", "spacing"]);
+  });
+
+  it("gives the same list for a document that stayed the same", () => {
+    const editor = open(document([p("x", undefined, [{ type: "insertion", attrs: by(1) }])]));
+    expect(reviewList(editor.state)).toBe(reviewList(editor.state));
+  });
+});
+
+describe("setShownMarkup", () => {
+  const ins = (id: number, author: string) => [{ type: "insertion", attrs: by(id, author) }];
+  const del = (id: number, author: string) => [{ type: "deletion", attrs: by(id, author) }];
+  const runs = (...content: [string, object[]?][]) => ({
+    type: "paragraph",
+    content: content.map(([text, marks]) => ({ type: "text", text, ...(marks ? { marks } : {}) })),
+  });
+  const changed = () =>
+    open(document([runs(["ab"], ["gone", del(1, "Bo")], ["cd"], ["new", ins(2, "Bo")]), p("end")]));
+  const at = (editor: ReturnType<typeof open>, pos: number) =>
+    editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos)));
+
+  it("is no part of the document, its undo list or what is sent", () => {
+    const editor = changed();
+    const { doc } = editor.state;
+    const json = JSON.stringify(editor.getDocument());
+    expect(editor.commands.setShownMarkup({ hiddenAuthors: ["Bo"] })).toBe(true);
+    expect(editor.commands.setShownMarkup({ comments: false })).toBe(true);
+    expect(trackState(editor.state)?.markup).toEqual({ hiddenAuthors: ["Bo"], comments: false });
+    expect(editor.state.doc).toBe(doc);
+    expect(JSON.stringify(editor.getDocument())).toBe(json);
+    expect(editor.run(undo)).toBe(false);
+  });
+
+  it("steps Backspace over deleted text that is not shown, and leaves shown text to it", () => {
+    for (const markup of [
+      { changes: false },
+      { hiddenAuthors: ["Bo"] },
+      { balloons: "all" },
+    ] as const) {
+      const editor = changed();
+      editor.commands.setShownMarkup(markup);
+      at(editor, 7);
+      editor.run(deleteBackward());
+      expect(editor.state.doc.firstChild?.textContent).toBe("agonecdnew");
+    }
+    const editor = changed();
+    editor.commands.setShownMarkup({ hiddenAuthors: ["Ana"], formatting: false });
+    at(editor, 7);
+    editor.run(deleteBackward());
+    expect(editor.state.doc.firstChild?.textContent).toBe("abgoncdnew");
+  });
+
+  it("finds what shows only", () => {
+    const editor = changed();
+    expect(findAll(editor, "gone")).toHaveLength(1);
+    editor.commands.setShownMarkup({ hiddenAuthors: ["Bo"] });
+    expect(findAll(editor, "gone")).toHaveLength(0);
+    expect(findAll(editor, "abcdnew")).toHaveLength(1);
+  });
+
+  it("goes to hidden changes, but never into deleted text nobody sees", () => {
+    const editor = changed();
+    editor.commands.setShownMarkup({ hiddenAuthors: ["Bo"] });
+    at(editor, 1);
+    expect(editor.run(nextChange)).toBe(true);
+    expect([editor.state.selection.from, editor.state.selection.to]).toEqual([9, 12]);
+    // In a balloon it is seen: the place it was deleted at.
+    editor.commands.setShownMarkup({ hiddenAuthors: [], balloons: "all" });
+    at(editor, 1);
+    expect(editor.run(nextChange)).toBe(true);
+    expect([editor.state.selection.from, editor.state.selection.to]).toEqual([3, 3]);
+    expect(editor.run(acceptChange)).toBe(true);
+    expect(editor.state.doc.firstChild?.textContent).toBe("abcdnew");
+  });
+
+  it("lists every change, shown or not", () => {
+    const editor = changed();
+    editor.commands.setShownMarkup({ changes: false, hiddenAuthors: ["Bo"] });
+    expect(lines(editor)).toHaveLength(2);
+  });
+
+  it("numbers the notes that show", () => {
+    const editor = open(
+      document(
+        [
+          {
+            type: "paragraph",
+            content: [
+              { type: "noteReference", attrs: { story: "footnote:1" }, marks: del(1, "Bo") },
+              { type: "noteReference", attrs: { story: "footnote:2" } },
+            ],
+          },
+        ],
+        Object.fromEntries(
+          ["footnote:1", "footnote:2"].map((id) => [
+            id,
+            { kind: "footnote", content: { type: "doc", content: [p("note")] } },
+          ]),
+        ),
+      ),
+    );
+    const envelope = editor.getDocument() as FoliDocument;
+    const shown = (hideDeleted: (author: string) => boolean) =>
+      noteNumbers(editor.state.doc, envelope, { hideDeleted }).map((n) => n.text);
+    expect(shown(() => false)).toEqual(["1", "2"]);
+    expect(shown((author) => author === "Bo")).toEqual(["", "1"]);
+  });
+});

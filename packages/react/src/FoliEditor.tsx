@@ -47,6 +47,7 @@ import { FoliMiniToolbar, type FoliMiniToolbarProps } from "./FoliMiniToolbar.js
 import { FoliNavigation } from "./FoliNavigation.js";
 import { FoliOutline } from "./FoliOutline.js";
 import { FoliRestrictEditing, ProtectedNote } from "./FoliRestrictEditing.js";
+import { FoliReviewingPane } from "./FoliReviewingPane.js";
 import { FoliRuler, type FoliRulerProps } from "./FoliRuler.js";
 import { FoliStatusBar, type FoliStatusBarProps } from "./FoliStatusBar.js";
 import { FoliStyles } from "./FoliStyles.js";
@@ -553,6 +554,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           )}
           {!focusing && (
             <FoliRestrictEditing
+              editor={editor}
+              readOnly={appReadOnly || commentOnly}
+              messages={toolbarProps?.messages}
+            />
+          )}
+          {!focusing && (
+            <FoliReviewingPane
               editor={editor}
               readOnly={appReadOnly || commentOnly}
               messages={toolbarProps?.messages}

@@ -374,6 +374,8 @@ export {
   acceptChange,
   acceptChangeAndNext,
   acceptChangesById,
+  acceptEntries,
+  acceptShownChanges,
   type Change,
   type ChangeFilter,
   type ChangeKind,
@@ -385,9 +387,19 @@ export {
   rejectChange,
   rejectChangeAndNext,
   rejectChangesById,
+  rejectEntries,
+  rejectShownChanges,
   revealSelection,
   trackedChanges,
 } from "./review.js";
+export {
+  type ChangedProperty,
+  changedProperties,
+  entryText,
+  type ReviewEntry,
+  type ReviewEntryKind,
+  reviewList,
+} from "./reviewlist.js";
 export {
   documentSections,
   ensureStory,
@@ -577,7 +589,9 @@ export {
 } from "./themes.js";
 export {
   type ReviewView,
+  type ShownMarkup,
   setReviewView,
+  setShownMarkup,
   setTrackChanges,
   type TrackState,
   trackState,

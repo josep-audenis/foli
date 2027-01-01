@@ -30,7 +30,7 @@ import {
   type Transaction,
 } from "./state.js";
 import { CellSelection, deleteAcrossTables, emptyCells, keepTablesApart } from "./tables.js";
-import { trackState } from "./track.js";
+import { deletionHidden, reviewLook, trackState } from "./track.js";
 import { redoOrRepeat } from "./undolist.js";
 import {
   isMarker,
@@ -214,16 +214,17 @@ function forwardExtent($pos: ResolvedPos, unit: DeleteUnit, textOnly = false): n
 }
 
 /**
- * Whether Backspace and Delete step over deleted text: while tracking, and wherever the review
- * view hides it.
+ * Content a tracked change deleted (still in the document until accepted) that Backspace and
+ * Delete step over: all of it while tracking, else what the view does not show.
  */
-function skipsDeleted(state: EditorState): boolean {
+function skipsDeleted(state: EditorState): (node: Node) => boolean {
   const track = trackState(state);
-  return track?.on === true || (track?.view ?? "markup") !== "markup";
+  const look = reviewLook(state);
+  return (node) => {
+    const deletion = node.marks.find((m) => m.type.name === "deletion");
+    return !!deletion && (track?.on === true || deletionHidden(look, deletion.attrs.author));
+  };
 }
-
-/** Content a tracked change deleted (still in the document until accepted). */
-const isDeleted = (node: Node) => node.marks.some((m) => m.type.name === "deletion");
 
 /**
  * Backspace or Delete arriving at a field's marker (`node`, at `pos`) selects the field whole, as
@@ -251,12 +252,11 @@ export function deleteBackward(unit: DeleteUnit = "char"): Command {
     // Invisible markers (a bookmark, a comment's range) stay: the character before them goes.
     // While tracking, so does text already deleted: Backspace deletes what is before it.
     const word = wordContext(state);
-    const tracking = skipsDeleted(state);
+    const skips = skipsDeleted(state);
     let $pos = found;
     while ($pos.parentOffset > 0) {
       const before = $pos.nodeBefore;
-      if (tracking && before && isDeleted(before))
-        $pos = state.doc.resolve($pos.pos - before.nodeSize);
+      if (before && skips(before)) $pos = state.doc.resolve($pos.pos - before.nodeSize);
       else if (selectFieldAt(state, dispatch, before, $pos.pos - 1)) return true;
       else if (isMarker(word, before)) $pos = state.doc.resolve($pos.pos - 1);
       else break;
@@ -279,12 +279,11 @@ export function deleteForward(unit: DeleteUnit = "char"): Command {
     const found = caret(state);
     if (!found) return false;
     const word = wordContext(state);
-    const tracking = skipsDeleted(state);
+    const skips = skipsDeleted(state);
     let $pos = found;
     while ($pos.parentOffset < $pos.parent.content.size) {
       const after = $pos.nodeAfter;
-      if (tracking && after && isDeleted(after))
-        $pos = state.doc.resolve($pos.pos + after.nodeSize);
+      if (after && skips(after)) $pos = state.doc.resolve($pos.pos + after.nodeSize);
       else if (selectFieldAt(state, dispatch, after, $pos.pos)) return true;
       else if (isMarker(word, after)) $pos = state.doc.resolve($pos.pos + 1);
       else break;

@@ -819,6 +819,20 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
     ["rect", { x: "4", y: "11", width: "16", height: "11", rx: "2" }],
     line("M8 11V7a4 4 0 0 1 8 0v4"),
   ],
+  // A page with its changes listed beside it, and one with a balloon.
+  reviewingPane: [
+    ["rect", { x: "3", y: "4", width: "18", height: "16", rx: "1" }],
+    line("M10 4v16"),
+    line("M5 8h3"),
+    line("M5 12h3"),
+    line("M5 16h3"),
+  ],
+  showMarkup: [
+    ["rect", { x: "3", y: "3", width: "11", height: "18", rx: "1" }],
+    line("M6 9h5"),
+    line("M6 14h8"),
+    ["rect", { x: "17", y: "11", width: "5", height: "6", rx: "1" }],
+  ],
   compare: [
     ["rect", { x: "2", y: "4", width: "8", height: "16", rx: "1" }],
     ["rect", { x: "14", y: "4", width: "8", height: "16", rx: "1" }],

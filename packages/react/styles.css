@@ -3286,3 +3286,60 @@
 .foli-chart-data-locked {
   margin: 0;
 }
+
+/* The Reviewing Pane (56.2): rows of one height, drawn only in sight. */
+.foli-reviewing .foli-styles-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.foli-reviewing p {
+  margin: 8px 0 0;
+}
+.foli-reviewing-counts {
+  opacity: 0.8;
+}
+.foli-reviewing-list {
+  flex: 1;
+  min-height: 12em;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+}
+.foli-reviewing-entry {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 4.5em;
+  padding: 4px 6px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--foli-border-color);
+  cursor: pointer;
+}
+.foli-reviewing-entry:hover {
+  background: var(--foli-toolbar-hover);
+}
+.foli-reviewing-entry[aria-selected="true"] {
+  background: var(--foli-toolbar-pressed);
+}
+.foli-reviewing-who {
+  overflow: hidden;
+  font-size: 0.9em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foli-reviewing-text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (forced-colors: active) {
+  .foli-reviewing-entry[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

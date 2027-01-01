@@ -86,7 +86,9 @@ import { tableKeymap } from "./tablelayout.js";
 import { textBoxesPlugin } from "./textboxes.js";
 import {
   type ReviewView,
+  type ShownMarkup,
   setReviewView,
+  setShownMarkup,
   setTrackChanges,
   type TrackState,
   trackPlugin,
@@ -420,6 +422,8 @@ export interface BuiltInCommands {
   setTrackChanges(on: boolean, author?: string): boolean;
   /** How the editor's views show tracked changes. */
   setReviewView(view: ReviewView): boolean;
+  /** What those views show of the changes and comments (Word's Show Markup). */
+  setShownMarkup(markup: ShownMarkup): boolean;
   /** Accepts the change at the caret, or the changes in the selection. */
   acceptChange(): boolean;
   /** Rejects the change at the caret, or the changes in the selection. */
@@ -676,6 +680,7 @@ function makeEditor(parts: EditorParts): Editor {
     setHighlight: (color) => setHighlight(color),
     setTrackChanges: (on, name) => setTrackChanges(on, name),
     setReviewView: (view) => setReviewView(view),
+    setShownMarkup: (markup) => setShownMarkup(markup),
     acceptChange: () => acceptChange,
     rejectChange: () => rejectChange,
     acceptAllChanges: (name) => acceptAllChanges(name),

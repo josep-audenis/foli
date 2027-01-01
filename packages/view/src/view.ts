@@ -11,6 +11,7 @@ import {
   type Command,
   type ControlRange,
   cellsAsTable,
+  changedProperties,
   changeIndent,
   closeHistory,
   controlAt,
@@ -27,6 +28,7 @@ import {
   type Editor,
   type EditorState,
   ensureStory,
+  entryText,
   eraseTableLine,
   extendCellSelection,
   type Field,
@@ -83,7 +85,7 @@ import {
   presence,
   protectionAllowsInput,
   type ResourceJSON,
-  type ReviewView,
+  type ReviewEntry,
   type RulerGeometry,
   redo,
   resizeObject,
@@ -125,11 +127,13 @@ import {
   type WordSettingsJSON,
 } from "@folijs/core";
 import {
+  balloonEntries,
   caretStop,
   cellDepth,
   checkResource,
   controlSpot,
   deleteSelectionKeepingTables,
+  deletionHidden,
   editsStory,
   fitPaste,
   fitPastedV2,
@@ -137,15 +141,19 @@ import {
   gridOf,
   IMAGE_BUDGET,
   imageDataSize,
+  inLine,
   isCommentOnly,
   keepTablesApart,
   making,
+  type ReviewLook,
   rangeSelection,
   referencesIn,
   resolvedCommentIds,
+  reviewLook,
   StoryStep,
   sameSpot,
   setComments,
+  shownAs,
   tabGoesToField,
   textWidthAt,
   themedBorders,
@@ -209,6 +217,14 @@ import {
 import { printStyles, SHEET_ATTR } from "./print.js";
 import { type BlockDesc, type LeafDesc, PAGE_BREAK_ATTR } from "./render.js";
 import {
+  BALLOON_COLUMN,
+  BALLOON_STYLES,
+  BALLOONS_ATTR,
+  type Balloon,
+  Balloons,
+} from "./word/balloons.js";
+import {
+  authorColor,
   EMU_PER_PX,
   FLOAT_ATTR,
   hyphenate,
@@ -445,6 +461,11 @@ export interface EditorViewOptions {
    * app sets it (`zoom`). Without it (or `null`) the wheel stays the browser's.
    */
   onZoom?: ((zoom: number) => void) | null;
+  /**
+   * What a balloon beside the page says of its change (`setShownMarkup({ balloons })`), in the
+   * app's language. Default: in English, `Deleted: text`, `Formatted: bold`.
+   */
+  balloonText?: ((entry: ReviewEntry, state: EditorState) => string) | null;
 }
 
 /** A tab stop on the ruler. */
@@ -519,7 +540,17 @@ const HINT_FADE = 400;
 
 /** Where tables are drawn: a page, or Web Layout's one sheet. */
 const DRAWN_ON = ".foli-page,.foli-story-flow";
-const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:rgba(0,0,0,.14)}@media (forced-colors:active){[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{forced-color-adjust:none;background-color:Highlight;color:HighlightText!important}}@media print{[${FIELD_SELECTED_ATTR}],[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${TABLE_CHROME_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}`;
+const STYLES = `.foli-format-painter [contenteditable=true]{cursor:copy}[data-foli-drawing] .foli-page,[data-foli-drawing] .foli-page *{cursor:crosshair}[${FIELD_SELECTED_ATTR}]{background-color:rgba(0,0,0,.14)}[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:rgba(0,0,0,.14)}@media (forced-colors:active){[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{forced-color-adjust:none;background-color:Highlight;color:HighlightText!important}}@media print{[${FIELD_SELECTED_ATTR}],[${NUMBERS_ATTR}],[${NUMBERS_ATTR}] span{background-color:transparent}}.foli-in-story>.foli-page>:not(.foli-region,[${PAGE_DECORATION_ATTR}],[data-foli-guide]){opacity:.45}.foli-story-mount{pointer-events:auto;outline:1px dashed GrayText;outline-offset:2px}.foli-story-mount>[contenteditable=true]:focus{outline:none}@media print{.foli-in-story>.foli-page>:not(.foli-region){opacity:1}.foli-story-mount{outline:none}}.${CELL_CLASS}{box-shadow:inset 0 0 0 9999px rgba(0,120,215,.22)}[${CELLS_ATTR}] ::selection{background:transparent}[data-foli-no-alt]{outline:2px dashed #b45309;outline-offset:-2px}@media print{[data-foli-no-alt]{outline:none}}[${PICTURE_SELECTED_ATTR}]{position:relative;outline:2px solid Highlight}[${PICTURE_SELECTED_ATTR}]:has(>[style*=clip-path]){outline:none}[${PICTURE_SELECTED_ATTR}]>[style*=clip-path]{outline:2px solid Highlight;outline-offset:-2px}[data-foli-rotate]{position:absolute;left:50%;top:-24px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border:1px solid Highlight;border-radius:50%;background:Canvas;cursor:grab;touch-action:none;forced-color-adjust:none}[data-foli-adjust]{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid #806000;background:#ffd700;transform:rotate(45deg);cursor:pointer;touch-action:none;forced-color-adjust:none}@media print{[data-foli-rotate],[data-foli-adjust]{display:none}}[${PICTURE_SELECTED_ATTR}]{touch-action:none}[data-foli-handles]{position:absolute;box-sizing:border-box;pointer-events:none}[data-foli-resize]{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;border:1px solid Canvas;background:Highlight;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;forced-color-adjust:none}[data-foli-resize*=n]{top:0}[data-foli-resize*=s]{top:100%}[data-foli-resize*=w]{left:0}[data-foli-resize*=e]{left:100%}[data-foli-resize=n],[data-foli-resize=s]{left:50%;cursor:ns-resize}[data-foli-resize=e],[data-foli-resize=w]{top:50%;cursor:ew-resize}[data-foli-resize=nw],[data-foli-resize=se]{cursor:nwse-resize}[data-foli-resize=ne],[data-foli-resize=sw]{cursor:nesw-resize}@media (any-pointer:coarse){[data-foli-resize]{width:24px;height:24px;margin:-12px 0 0 -12px}}@media print{[${PICTURE_SELECTED_ATTR}],[${PICTURE_SELECTED_ATTR}]>*{outline:none}[data-foli-handles]{display:none}}[data-foli-crop]{position:absolute;box-sizing:border-box;background:CanvasText;border:1px solid Canvas;touch-action:none;user-select:none;-webkit-user-select:none;forced-color-adjust:none}[data-foli-crop=left],[data-foli-crop=right]{top:50%;width:6px;height:22px;margin-top:-11px;cursor:ew-resize}[data-foli-crop=top],[data-foli-crop=bottom]{left:50%;width:22px;height:6px;margin-left:-11px;cursor:ns-resize}[data-foli-crop=left]{left:-3px}[data-foli-crop=right]{right:-3px}[data-foli-crop=top]{top:-3px}[data-foli-crop=bottom]{bottom:-3px}@media print{[data-foli-crop]{display:none}}[${PLACEHOLDER_ATTR}]::before{content:attr(${PLACEHOLDER_ATTR});content:attr(${PLACEHOLDER_ATTR}) / "";float:inline-start;height:0;pointer-events:none;color:GrayText}${GUIDE_STYLES}${CONTROL_STYLES}${TABLE_CHROME_STYLES}${MATCH_STYLES}${LAYOUT_STYLES}${BALLOON_STYLES}`;
+
+/** A balloon's words without an app's (`ViewOptions.balloonText`). */
+const balloonText = (entry: ReviewEntry, state: EditorState): string =>
+  entry.kind === "move"
+    ? `Moved: ${entryText(state, entry)}`
+    : entry.kind.toLowerCase().includes("deletion")
+      ? `Deleted: ${entryText(state, entry) || "¶"}`
+      : `Formatted: ${changedProperties(state, entry)
+          .map((p) => p.name)
+          .join(", ")}`;
 
 /**
  * Adds the view's stylesheet once per document or shadow root, when a placeholder is first shown
@@ -1024,7 +1055,7 @@ export class EditorView {
   /** The app's URLs for pictures' images (`EditorViewOptions.resource`). */
   private resource: EditorViewOptions["resource"];
   /** How tracked changes show. */
-  private review: ReviewView = "markup";
+  private review: ReviewLook = {};
   /** Whether fields show their codes (`toggleFieldCodes`). */
   private fieldCodes = false;
   /** The elements shaded for the fields the selection is in. */
@@ -1081,6 +1112,10 @@ export class EditorView {
   private peersShown = false;
   /** Word's Show/Hide ¶ (29.5): the marks drawn over the text, while shown. */
   private readonly formattingMarks: FormattingMarks;
+  /** The balloons beside the pages (56.1), while the view shows any. */
+  private readonly balloons: Balloons;
+  private balloonsShown = false;
+  private balloonText: (entry: ReviewEntry, state: EditorState) => string = balloonText;
   private marksShown = false;
   private marksFrame = 0;
   /** The pages' zoom (29.6), and who asks for another on Ctrl+wheel. */
@@ -1126,6 +1161,8 @@ export class EditorView {
     this.matchMarks = new MatchMarks(host.ownerDocument);
     this.peerMarks = new PeerMarks(host.ownerDocument);
     this.formattingMarks = new FormattingMarks(host.ownerDocument);
+    this.balloons = new Balloons(host.ownerDocument);
+    this.balloonText = options.balloonText ?? balloonText;
     this.hintMarks = new HintMarks(host.ownerDocument);
     this.story = options.paged === false;
     // The outline is the app's (React's `FoliOutline`): a view of it shows the pages.
@@ -1190,7 +1227,10 @@ export class EditorView {
     });
     const storyOptions = {
       get review() {
-        return view.review;
+        return view.review.view;
+      },
+      get markup() {
+        return view.review.markup;
       },
       get fieldCodes() {
         return view.fieldCodes;
@@ -1225,7 +1265,8 @@ export class EditorView {
     host.style.whiteSpace = "pre-wrap";
     host.style.overflowWrap = "break-word";
     host.replaceChildren();
-    this.review = trackState(this.state)?.view ?? "markup";
+    this.review = this.lookOf(this.state);
+    this.showBalloons();
     this.fieldCodes = fieldCodesShown(this.state);
     this.showMarks(formattingMarksShown(this.state));
     this.showGridlines(gridlinesShown(this.state));
@@ -1377,6 +1418,8 @@ export class EditorView {
     this.peerMarks.clear();
     if (this.peersShown) this.showPeers(false);
     this.showMarks(false);
+    this.review = {};
+    this.showBalloons();
     this.showGridlines(false);
     if (this.peerFrame) this.host.ownerDocument.defaultView?.cancelAnimationFrame(this.peerFrame);
     this.host.ownerDocument.fonts?.removeEventListener("loadingdone", this.onFontsLoaded);
@@ -1451,6 +1494,10 @@ export class EditorView {
       // What is drawn from screen positions follows.
       this.onMarksMove();
       if (this.peersShown) this.onPeerScroll();
+    }
+    if (options.balloonText !== undefined) {
+      this.balloonText = options.balloonText ?? balloonText;
+      this.onMarksMove();
     }
     if (options.upload !== undefined) this.upload = options.upload ?? undefined;
     if (options.webImage !== undefined) this.webImage = options.webImage ?? undefined;
@@ -1563,11 +1610,15 @@ export class EditorView {
     this.host.classList.toggle("foli-format-painter", formatPainterState(state).armed !== null);
     // A resize is of the picture at its position when it started: the document changed, over.
     if (state.doc !== this.state.doc) this.onResizeCancel();
-    const review = trackState(state)?.view ?? "markup";
-    // Another review view (`setReviewView`): every block drawn again, by a new renderer.
-    const reviewChanged = review !== this.review;
+    const review = this.lookOf(state);
+    // Another review view (`setReviewView`, `setShownMarkup`): every block drawn again, by a new
+    // renderer.
+    const reviewChanged =
+      (review.view ?? "markup") !== (this.review.view ?? "markup") ||
+      JSON.stringify(review.markup) !== JSON.stringify(this.review.markup);
+    this.review = review;
     if (reviewChanged) {
-      this.review = review;
+      this.showBalloons();
       this.word = null;
     }
     // Codes shown or hidden: every block and story drawn again.
@@ -2503,13 +2554,12 @@ export class EditorView {
     if (!this.paged) return [];
     const { doc } = this.state;
     const { envelope } = wordContext(this.state) as WordContext;
-    const hideDeleted = this.review !== "markup";
     const all = noteNumbers(doc, envelope, {
-      hideDeleted,
+      hideDeleted: (author) => deletionHidden(this.review, author),
       pageOf: (_pos, story) => this.notePages.get(story),
     });
     this.shownNotes = JSON.stringify(all.map((n) => n.text));
-    return hideDeleted ? all.filter((n) => !n.deleted) : all;
+    return all.filter((n) => !n.hidden);
   }
 
   /**
@@ -3093,7 +3143,8 @@ export class EditorView {
     const spans: { block: number; from: number; to: number }[] = [];
     // What the copy draws, as `renderBlocks` draws it: no cell a merge covers; outside the
     // markup view no deleted text, and a paragraph whose mark is deleted joined to the next.
-    const hidden = this.review !== "markup";
+    const hides = (change: unknown) =>
+      !!change && shownAs(this.review, (change as { author?: unknown }).author) !== "markup";
     let block = 0;
     let next = 0;
     /** The text of paragraphs joined into the one drawn next: its characters come after it. */
@@ -3106,11 +3157,15 @@ export class EditorView {
       const slots = numbers.filter((field) => field.from >= start && field.to <= end);
       /** The characters drawn before position `a`: text, a tab as one, and a page's number. */
       const shown = (a: number) => {
-        let n = slots.filter((f) => a > f.resultFrom && !(hidden && f.deleted)).length;
+        let n = slots.filter(
+          (f) =>
+            a > f.resultFrom &&
+            !hides(tree.nodeAt(f.from)?.marks.find((m) => m.type.name === "deletion")?.attrs),
+        ).length;
         node.forEach((child, offset) => {
           const at = start + offset;
           if (at >= a || slots.some((f) => at >= f.from && at < f.to)) return;
-          if (hidden && child.marks.some((m) => m.type.name === "deletion")) return;
+          if (hides(child.marks.find((m) => m.type.name === "deletion")?.attrs)) return;
           if (child.isText) n += Math.min(child.nodeSize, a - at);
           else if (child.type.name === "tab") n += 1;
         });
@@ -3124,9 +3179,8 @@ export class EditorView {
       }
       const revision = node.attrs.revision as { deletion?: unknown } | null;
       const joins =
-        hidden &&
         node.type.name === "paragraph" &&
-        !!revision?.deletion &&
+        hides(revision?.deletion) &&
         // Only the story's own paragraphs: a cell's are drawn apart, joined or not.
         parent === tree &&
         parent.maybeChild(index + 1)?.type.name === "paragraph";
@@ -3353,6 +3407,46 @@ export class EditorView {
   private showMarks(on: boolean): void {
     if (on === this.marksShown) return;
     this.marksShown = on;
+    if (!on) this.formattingMarks.clear();
+    this.followPages();
+  }
+
+  /** How changes are drawn here: balloons stand beside pages only. */
+  private lookOf(state: EditorState): ReviewLook {
+    const look = reviewLook(state);
+    return this.paged ? look : inLine(look);
+  }
+
+  /** Balloons on or off, as `review` says: the column beside the pages too. */
+  private showBalloons(): void {
+    const { view = "markup", markup } = this.review;
+    const on = this.paged && view === "markup" && (markup?.balloons ?? "inline") !== "inline";
+    if (on === this.balloonsShown) return;
+    this.balloonsShown = on;
+    if (on) injectStyles(this.host);
+    else this.balloons.clear();
+    this.host.toggleAttribute(BALLOONS_ATTR, on);
+    const listen = on ? "addEventListener" : "removeEventListener";
+    this.host.ownerDocument[listen]("pointerdown", this.onBalloonPress as EventListener, true);
+    this.followPages();
+  }
+
+  /** A press on a balloon goes to its change. */
+  private readonly onBalloonPress = (event: PointerEvent): void => {
+    const { target } = event;
+    // Not through a menu or a dialog over it.
+    if (event.button !== 0 || !(target instanceof Node)) return;
+    if (!target.contains(this.host) && !this.host.contains(target)) return;
+    const found = this.balloons.at(event.clientX, event.clientY);
+    if (!found) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.reveal({ story: null, from: found.from, to: found.to }, { focus: true });
+  };
+
+  /** What is drawn over the pages follows them while there is any: a scroll, a resize. */
+  private followPages(): void {
+    const on = this.marksShown || this.balloonsShown;
     const doc = this.host.ownerDocument;
     const win = doc.defaultView;
     const listen = on ? "addEventListener" : "removeEventListener";
@@ -3362,16 +3456,65 @@ export class EditorView {
     else {
       if (this.marksFrame) win?.cancelAnimationFrame(this.marksFrame);
       this.marksFrame = 0;
-      this.formattingMarks.clear();
     }
+  }
+
+  /** The balloons of the pages near the screen. */
+  private drawBalloons(): void {
+    const near = this.pagesNearView();
+    const pages = new Map(
+      [...near].map((i) => [i, (this.pages[i] as HTMLElement).getBoundingClientRect()]),
+    );
+    const all = this.review.markup?.balloons === "all";
+    const found: Balloon[] = [];
+    this.state.doc.forEach((block, offset) => {
+      const entries = balloonEntries(block);
+      if (!entries.length || !this.blockNear(offset, near)) return;
+      for (const own of entries) {
+        const gone = own.kind === "move" || own.kind.toLowerCase().includes("deletion");
+        if (gone && !all) continue;
+        if (shownAs(this.review, own.author, gone ? "changes" : "formatting") !== "markup")
+          continue;
+        const entry = { ...own, from: own.from + offset, to: own.to + offset };
+        const at = this.changeSpot(entry.from);
+        if (!at) continue;
+        const page = [...pages].find(
+          ([, r]) =>
+            at.y >= r.top && at.y <= r.bottom + 1 && at.x >= r.left - 1 && at.x <= r.right + 1,
+        );
+        if (!page) continue;
+        found.push({
+          text: this.balloonText(entry, this.state),
+          color: authorColor(entry.author),
+          page: page[0],
+          ...at,
+          from: entry.from,
+          // Deleted text is out of the line: the place it was at.
+          to: gone || own.kind === "sectionFormatting" ? entry.from : entry.to,
+        });
+      }
+    });
+    this.balloons.draw(found, pages, this.scale(), this.visibleBox());
+  }
+
+  /** The foot of the line of text at `pos` on the screen; of its block where no text shows. */
+  private changeSpot(pos: number): { x: number; y: number } | null {
+    const caret = this.caretAt(pos);
+    if (caret) return { x: caret.left, y: caret.top + caret.height };
+    const dom = this.blocks[this.blockFrom(pos)]?.dom;
+    if (!(dom instanceof HTMLElement)) return null;
+    const { left, top, height } = dom.getBoundingClientRect();
+    return height ? { x: left, y: top + Math.min(height, 20) } : null;
   }
 
   private readonly onMarksMove = (): void => {
     const win = this.host.ownerDocument.defaultView;
-    if (!this.marksShown || this.marksFrame || !win) return;
+    if (!(this.marksShown || this.balloonsShown) || this.marksFrame || !win) return;
     this.marksFrame = win.requestAnimationFrame(() => {
       this.marksFrame = 0;
-      if (!this.destroyed && this.marksShown) this.drawMarks();
+      if (this.destroyed) return;
+      if (this.marksShown) this.drawMarks();
+      if (this.balloonsShown) this.drawBalloons();
     });
   };
 
@@ -7095,7 +7238,8 @@ export class EditorView {
     // The height from where the editor starts to the bottom of what can show it (its clipping
     // ancestors and the window), not its own bottom, which moves with the zoom.
     const box = this.visibleBox(false);
-    const across = ((host.width - 32) / shown.width) * this.zoom;
+    const column = this.balloonsShown ? BALLOON_COLUMN * this.scale() : 0;
+    const across = ((host.width - 32) / (shown.width + column)) * this.zoom;
     const down = ((box.bottom - Math.max(host.top, box.top) - 32) / shown.height) * this.zoom;
     return zoomIn(kind === "width" ? across : Math.min(across, down));
   }

@@ -72,6 +72,7 @@ export {
   printPreviewMessages,
 } from "./FoliPrintPreview.js";
 export { FoliRestrictEditing, type FoliRestrictEditingProps } from "./FoliRestrictEditing.js";
+export { FoliReviewingPane, type FoliReviewingPaneProps } from "./FoliReviewingPane.js";
 export {
   FoliRuler,
   type FoliRulerProps,

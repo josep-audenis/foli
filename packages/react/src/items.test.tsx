@@ -242,6 +242,8 @@ const NAMES = {
   showComments: 1,
   compare: 1,
   restrictEditing: 1,
+  reviewingPane: 1,
+  showMarkup: 1,
   cellTopLeft: 1,
   cellCenterLeft: 1,
   cellBottomLeft: 1,

@@ -25,6 +25,8 @@ const sources = [
   "packages/react/src/FoliStyles.tsx",
   "packages/react/src/FoliRestrictEditing.tsx",
   "packages/react/src/protection.ts",
+  "packages/react/src/FoliReviewingPane.tsx",
+  "packages/react/src/review-text.ts",
   "packages/react/src/TableStyleGallery.tsx",
   "packages/react/src/ShapeGallery.tsx",
   "packages/react/src/Themes.tsx",
@@ -72,7 +74,17 @@ for (const pattern of patterns)
   for (const match of code.matchAll(pattern)) found.add(JSON.parse(`"${match[1]}"`));
 // The page setup fields' labels (`width: "Page width (cm)",` in SETUP_LABELS).
 // So are the ways to paste and what AutoFormat stops doing.
-for (const name of ["SETUP_LABELS", "PASTE_LABELS", "STOP_LABELS", "PROTECTED", "ALLOWS"]) {
+for (const name of [
+  "SETUP_LABELS",
+  "PASTE_LABELS",
+  "STOP_LABELS",
+  "PROTECTED",
+  "ALLOWS",
+  "ENTRY_LABELS",
+  "PROPERTY_LABELS",
+  "PART_LABELS",
+  "KIND_LABELS",
+]) {
   const from = code.indexOf(`const ${name}`);
   for (const match of code.slice(from, code.indexOf("};", from)).matchAll(new RegExp(string, "g")))
     found.add(JSON.parse(`"${match[1]}"`));

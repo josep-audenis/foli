@@ -20,13 +20,23 @@ import { controlEdit, controlsPlugin, readOnlyAt } from "./controls.js";
 import { closeHistory } from "./history.js";
 import { MARK_ATTRS } from "./mark.js";
 import { documentProtection } from "./protecteddoc.js";
+import { type ReviewEntry, reviewList } from "./reviewlist.js";
 import { absorbSection, lastSection, resolveSectionChange } from "./sections.js";
 import { NodeSelection, TextSelection } from "./selection.js";
 import { type Command, EditorState, type Transaction } from "./state.js";
 import { keepTablesApart, rowRestartingMerges } from "./tables.js";
-import { RECORDED, TABLE_RECORDED, trackState, untracked } from "./track.js";
 import {
-  StoryStep,
+  deletionHidden,
+  inLine,
+  RECORDED,
+  type ReviewLook,
+  reviewLook,
+  shownAs,
+  TABLE_RECORDED,
+  trackState,
+  untracked,
+} from "./track.js";
+import {
   setEnvelopeValue,
   storyAfter,
   storyBody,
@@ -88,6 +98,10 @@ interface Revision {
  */
 export function trackedChanges(doc: Node, last?: SectionJSON): Change[] {
   const changes: Change[] = [];
+  doc.forEach((block, offset) => {
+    for (const c of changesOfBlock(block))
+      changes.push({ ...c, from: c.from + offset, to: c.to + offset });
+  });
   const end = doc.content.size;
   if (last?.change && doc.lastChild?.isTextblock)
     changes.push({
@@ -99,6 +113,19 @@ export function trackedChanges(doc: Node, last?: SectionJSON): Change[] {
       to: end,
       move: null,
     });
+  return changes.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+const inBlocks = new WeakMap<Node, readonly Change[]>();
+const NO_CHANGES: readonly Change[] = [];
+
+/**
+ * @internal The changes of a top-level block, from its start: kept, so a key reads one block again.
+ */
+export function changesOfBlock(top: Node): readonly Change[] {
+  const kept = inBlocks.get(top);
+  if (kept) return kept;
+  const changes: Change[] = [];
   const flush = (run: { mark: Mark; from: number; to: number }) => {
     const attrs = run.mark.attrs;
     changes.push({
@@ -112,7 +139,7 @@ export function trackedChanges(doc: Node, last?: SectionJSON): Change[] {
     });
   };
   // Every paragraph, those in table cells too; a table row's own insertion or deletion.
-  doc.descendants((block, offset) => {
+  const visit = (block: Node, offset: number): boolean => {
     // A table's, row's or cell's recorded formatting: the whole node.
     const format = TABLE_RECORDED[block.type.name] && (block.attrs.formatChange as Revision | null);
     if (format)
@@ -169,8 +196,11 @@ export function trackedChanges(doc: Node, last?: SectionJSON): Change[] {
     if (revision?.deletion)
       changes.push(paragraphChange("paragraphDeletion", revision.deletion, offset, block));
     return false;
-  });
-  return changes.sort((a, b) => a.from - b.from || a.to - b.to);
+  };
+  if (visit(top, 0)) top.descendants((node, pos) => visit(node, pos + 1));
+  const found = changes.length ? changes : NO_CHANGES;
+  inBlocks.set(top, found);
+  return found;
 }
 
 /** A paragraph's change: its mark (the closing token), or its content for its formatting. */
@@ -644,7 +674,9 @@ function command(
   /** Every story too: accepting or rejecting all changes of the document. */
   everywhere = false,
   /** The changes themselves, in place of those `range` touches. */
-  pick?: (state: EditorState) => Change[],
+  pick?: (state: EditorState) => readonly Change[],
+  /** With `everywhere`: those of a story. */
+  pickIn?: (id: string, doc: Node) => readonly Change[],
 ): Command {
   const run: Command = (state, dispatch) => {
     // No kind of protection lets a change be accepted or rejected.
@@ -673,9 +705,10 @@ function command(
       });
     const stories = everywhere
       ? [...(wordContext(state)?.stories ?? [])].flatMap(([id, story]) => {
-          const inStory = changesIn(story.doc, undefined, 0, story.doc.content.size, filter).filter(
-            open(story.doc),
-          );
+          const inStory = (
+            pickIn?.(id, story.doc) ??
+            changesIn(story.doc, undefined, 0, story.doc.content.size, filter)
+          ).filter(open(story.doc));
           return inStory.length ? [{ id, story, changes: inStory }] : [];
         })
       : [];
@@ -729,13 +762,39 @@ export const acceptChange: Command = command(true, selected);
 /** Rejects the change at the caret, or the changes in the selection. */
 export const rejectChange: Command = command(false, selected);
 /** The changes with these ids (as `trackedChanges` gives them), with a move's other end. */
-const byId = (ids: readonly number[]) => (state: EditorState) => {
+const byId = (ids: readonly number[]) => (state: EditorState) =>
+  withIds(trackedChanges(state.doc, wordContext(state)?.envelope.section), ids);
+
+function withIds(all: readonly Change[], ids: readonly number[]): Change[] {
   const wanted = new Set(ids);
-  const all = trackedChanges(state.doc, wordContext(state)?.envelope.section);
-  const picked = all.filter((c) => wanted.has(c.id));
-  const moves = new Set(picked.map((c) => c.move).filter((m) => m !== null));
+  const moves = new Set<string>();
+  for (const c of all) if (c.move !== null && wanted.has(c.id)) moves.add(c.move);
   return all.filter((c) => wanted.has(c.id) || (c.move !== null && moves.has(c.move)));
+}
+
+/** Accepts or rejects entries of `reviewList`, wherever they are: one undo step. */
+const resolveEntries = (
+  accept: boolean,
+  entries: readonly Pick<ReviewEntry, "story" | "ids">[],
+): Command => {
+  const ids = new Map<string | null, number[]>();
+  for (const e of entries) ids.set(e.story, [...(ids.get(e.story) ?? []), ...e.ids]);
+  return command(
+    accept,
+    () => [],
+    undefined,
+    true,
+    (state) => (ids.has(null) ? byId(ids.get(null) as number[])(state) : []),
+    (id, doc) => (ids.has(id) ? withIds(trackedChanges(doc), ids.get(id) as number[]) : []),
+  );
 };
+/** Accepts entries of `reviewList` (Word's Reviewing Pane), in any part of the document. */
+export const acceptEntries = (entries: readonly Pick<ReviewEntry, "story" | "ids">[]): Command =>
+  resolveEntries(true, entries);
+/** Rejects them, as `acceptEntries` accepts them. */
+export const rejectEntries = (entries: readonly Pick<ReviewEntry, "story" | "ids">[]): Command =>
+  resolveEntries(false, entries);
+
 /**
  * Accepts the changes with these ids (`Change.id`, from `trackedChanges`), and only those (with a
  * tracked move's other end), in the editor's own tree. False when there is none of them.
@@ -752,6 +811,30 @@ export const acceptAllChanges = (author?: string): Command =>
 export const rejectAllChanges = (author?: string): Command =>
   command(false, everything, author === undefined ? {} : { author }, true);
 
+/** Accepts (rejects) the changes Show Markup shows; false where it leaves none out. */
+const resolveShown =
+  (accept: boolean): Command =>
+  (state, dispatch) => {
+    const look: ReviewLook = trackState(state) ?? {};
+    const all = reviewList(state);
+    const shown = all.filter(
+      (e) =>
+        shownAs(
+          { markup: look.markup },
+          e.author,
+          /formatting$/i.test(e.kind) ? "formatting" : "changes",
+        ) !== "final",
+    );
+    return shown.length < all.length && resolveEntries(accept, shown)(state, dispatch);
+  };
+/**
+ * Word's Accept All Changes Shown: every change but those Show Markup leaves out
+ * (`setShownMarkup`); false where it leaves none out (`acceptAllChanges` is for all).
+ */
+export const acceptShownChanges: Command = resolveShown(true);
+/** Word's Reject All Changes Shown, as `acceptShownChanges`. */
+export const rejectShownChanges: Command = resolveShown(false);
+
 /**
  * Meta of a transaction that went to a change: the view scrolls to the selection with room
  * around it, as find does, not just into the window's edge.
@@ -760,16 +843,20 @@ export const revealSelection = "revealSelection";
 
 /** The changes `nextChange` stops at, each with the selection it makes, in that order. */
 function stops(state: EditorState): { change: Change; from: number; to: number }[] {
-  // Where the review view hides deleted content, only what it shows.
-  const hidden = (trackState(state)?.view ?? "markup") !== "markup";
+  // Deleted content the view does not show is passed over (no caret where nobody sees it); what
+  // else Show Markup leaves out is a stop all the same. In a balloon, the place it was deleted at.
+  const look = reviewLook(state);
+  const shown = inLine(look);
+  const gone = (c: Change) => c.kind === "deletion" || c.kind === "paragraphDeletion";
   return trackedChanges(state.doc, wordContext(state)?.envelope.section)
-    .filter((c) => !hidden || (c.kind !== "deletion" && c.kind !== "paragraphDeletion"))
+    .filter((c) => !gone(c) || !deletionHidden(shown, c.author))
     .map((change) => {
       // A paragraph mark: the caret at the end of its paragraph.
       const mark =
         change.kind === "paragraphInsertion" ||
         change.kind === "paragraphDeletion" ||
-        change.kind === "sectionFormatting";
+        change.kind === "sectionFormatting" ||
+        (change.kind === "deletion" && deletionHidden(look, change.author));
       return { change, from: change.from, to: mark ? change.from : change.to };
     })
     .sort((a, b) => a.from - b.from || a.to - b.to);
