@@ -209,6 +209,62 @@ describe("combineDocuments", () => {
     ).toHaveLength(1);
   });
 
+  it("keeps a header two sections share, and the other copy's own of the second", () => {
+    const head = (...words: object[]) =>
+      ({ kind: "header", content: { type: "doc", content: [p(words as never)] } }) as never;
+    const typed = { type: "insertion", attrs: { id: 7, author: "Bob", date: null } };
+    const sections = (second: string | null, stories: object) =>
+      ({
+        ...doc({ ...p("One"), attrs: { section: { headers: { default: "h0" } } } }, p("Two")),
+        section: second ? { headers: { default: second } } : {},
+        stories,
+      }) as FoliDocument;
+    const ana = sections(null, { h0: head(text("Chapter one")) });
+    const bob = sections("h1", {
+      h0: head(text("Chapter one"), { ...text(" BOB"), marks: [typed] }),
+      h1: head(text("Chapter two")),
+    });
+    /** What each section's header says, with every change accepted or rejected. */
+    const says = (d: FoliDocument, settle: typeof acceptAllChanges) => {
+      const editor = createEditor({ document: d });
+      editor.run(settle());
+      const { content, section, stories } = editor.getDocument();
+      const first = content.content?.[0]?.attrs?.section as FoliDocument["section"] | undefined;
+      return [first?.headers?.default, section.headers?.default ?? first?.headers?.default].map(
+        (id) =>
+          JSON.stringify(stories?.[id as string]?.content)
+            .match(/(?<="text":")[^"]*/g)
+            ?.join(""),
+      );
+    };
+    const [one, two] = [combine(ana, bob), combine(bob, ana)];
+    // Bob's typing is Bob's still, and no section says what is another's.
+    for (const both of [one, two]) expect(JSON.stringify(both.stories)).toMatch(/"Bob"/);
+    expect(says(one, acceptAllChanges)).toEqual(["Chapter one BOB", "Chapter two"]);
+    expect(says(one, rejectAllChanges)).toEqual(["Chapter one", "Chapter one"]);
+    expect(says(two, acceptAllChanges)).toEqual(["Chapter one BOB", "Chapter one"]);
+    expect(says(two, rejectAllChanges)).toEqual(["Chapter one", "Chapter two"]);
+  });
+
+  it("takes formatting added to a pending formatting change for one of two", () => {
+    const pending = (...more: object[]) =>
+      doc(
+        p([
+          {
+            ...text("Hello"),
+            marks: [
+              { type: "bold" },
+              ...more,
+              { type: "formatChange", attrs: { id: 1, author: "Carol", date: null, previous: [] } },
+            ],
+          } as never,
+        ]),
+      );
+    const [ana, bob] = [pending(), pending({ type: "italic" })];
+    expect(JSON.stringify(combine(ana, bob, { formattingFrom: "revised" }))).toContain("italic");
+    expect(JSON.stringify(combine(ana, bob))).not.toContain("italic");
+  });
+
   it("brings the notes, pictures, lists and styles the second has", () => {
     const list = {
       abstracts: [{ id: 1, levels: [] }],

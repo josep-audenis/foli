@@ -317,17 +317,20 @@ function* combining(
   };
 
   /** Which formatting change stays, and the formatting with it: the second copy's, or ours. */
-  const theirs = (ours: Change | null, other_: Change | null) =>
-    !!other_ && (!ours || (options.formattingFrom === "revised" && !sameChange(ours, other_)));
+  const theirs = (ours: Change | null, other_: Change | null, isSame: boolean) =>
+    !!other_ &&
+    (!ours || (options.formattingFrom === "revised" && !(isSame && sameChange(ours, other_))));
 
   /** One inline node of both. */
   const inlinePair = (x: Node, y: Node): Node => {
     const [fx, fy] = [markOf(x, "formatChange"), markOf(y, "formatChange")];
     const isFormat = (m: Mark) => RUN_MARKS.has(m.type.name) || m.type.name === "formatChange";
     let format = x.marks.filter(isFormat);
-    if (theirs(fx?.attrs as Change | null, fy?.attrs as Change | null))
+    // What is formatted further while its change is pending stays that change, in one copy alone.
+    const isSame = runMarks(x) === runMarks(y);
+    if (theirs(fx?.attrs as Change | null, fy?.attrs as Change | null, isSame))
       format = y.marks.filter(isFormat);
-    else if (!fx && !fy && on("formatting") && runMarks(x) !== runMarks(y))
+    else if (!fx && !fy && on("formatting") && !isSame)
       format = [
         ...y.marks.filter(isFormat),
         schema.mark("formatChange", { ...record(), previous: JSON.parse(runMarks(x)) }),
@@ -357,7 +360,8 @@ function* combining(
   const attrsPair = (x: Node, y: Node, keys: readonly string[]): Attrs => {
     const [fx, fy] = [x.attrs.formatChange, y.attrs.formatChange] as (Change | null)[];
     const attrs: Record<string, unknown> = { ...x.attrs };
-    if (theirs(fx ?? null, fy ?? null)) {
+    const isSame = keys.every((key) => deepEqual(x.attrs[key] ?? null, y.attrs[key] ?? null));
+    if (theirs(fx ?? null, fy ?? null, isSame)) {
       for (const key of keys) attrs[key] = y.attrs[key] ?? null;
       attrs.formatChange = fy;
     } else if (
@@ -673,36 +677,75 @@ function* combining(
 
   const body = schema.topNodeType.create(null, yield* blocks(children(a.node), children(b.node)));
   const stories: Record<string, StoryJSON> = { ...a.doc.stories };
-  const added: {
+  interface Head {
     section: number;
     side: "header" | "footer";
     variant: "default" | "first" | "even";
     id: string;
-  }[] = [];
+  }
+  const added: Head[] = [];
+  const heads: (Head & { ours: string })[] = [];
   if (on("headers"))
     for (const { section, side, variant, ours, theirs: id_ } of headerPlaces(
       a.sections,
       b.sections,
     )) {
       if (!id_) continue;
-      if (ours) pairs.push([ours, id_]);
+      if (ours) heads.push({ section, side, variant, ours, id: id_ });
       else if (section < a.sections.length) added.push({ section, side, variant, id: id_ });
     }
+  const ourStories = new Map(a.stories);
+  /** A key like `id` that no story has. */
+  const freeKey = (id: string) => {
+    let to = id;
+    for (let n = 1; stories[to] || b.stories.has(to); n++) to = `${id}_${n}`;
+    return to;
+  };
+  /** The first copy's `node` once more, with text boxes of its own. */
+  const copyOf = (node: Node): Node => {
+    const attrs: Record<string, unknown> = { ...node.attrs };
+    const story = typeof attrs.story === "string" ? ourStories.get(attrs.story) : undefined;
+    if (story) {
+      const to = freeKey(attrs.story as string);
+      stories[to] = stories[attrs.story as string] as StoryJSON;
+      ourStories.set(to, story);
+      attrs.story = to;
+    }
+    return node.isText ? node : node.type.create(attrs, children(node).map(copyOf), node.marks);
+  };
+  /** Both copies' text of a story, as the story `to`. */
+  const inBoth = function* (ours: string, id_: string, to = ours): Steps<void> {
+    const [x, y] = [ourStories.get(ours), b.stories.get(id_)];
+    if (!x || !y) return;
+    const own = to === ours ? children(x.doc) : children(x.doc).map(copyOf);
+    const content = yield* blocks(own, children(y.doc));
+    stories[to] = {
+      ...(a.doc.stories?.[ours] ?? (stories[ours] as StoryJSON)),
+      content: schema.topNodeType.create(null, content).toJSON(),
+    };
+  };
+  // A header that is one of the first copy's for several sections, and not of the second's: a
+  // header of its own in those where the second has another.
+  /** What the result has for each of ours, by what the second shows there. */
+  const shown = new Map<string, Map<string, string>>();
+  const split: Head[] = [];
+  for (const { ours, id: id_, ...place } of heads) {
+    const made = shown.get(ours) ?? new Map<string, string>();
+    shown.set(ours, made);
+    if (!made.has(id_)) {
+      const to = !made.size ? ours : stories[id_] ? freeKey(id_) : id_;
+      made.set(id_, to);
+      yield* inBoth(ours, id_, to);
+    }
+    if (made.size > 1) split.push({ ...place, id: made.get(id_) as string });
+  }
   const done = new Set<string>();
   for (let next = pairs.pop(); next; next = pairs.pop()) {
     const [ours, id_] = next;
-    const [x, y] = [a.stories.get(ours), b.stories.get(id_)];
-    // shortcut: a header both show, that the second has for two sections, is combined with the
-    // first of them met; the other's changes are left out.
-    if (!x || !y || done.has(ours)) continue;
-    const part_ = { header: "headers", footer: "headers", textBox: "textBoxes" } as const;
-    if (!on(x.kind in part_ ? part_[x.kind as keyof typeof part_] : "notes")) continue;
+    const kind = ourStories.get(ours)?.kind;
+    if (done.has(ours) || !on(kind === "textBox" ? "textBoxes" : "notes")) continue;
     done.add(ours);
-    const content = yield* blocks(children(x.doc), children(y.doc));
-    stories[ours] = {
-      ...(a.doc.stories?.[ours] as StoryJSON),
-      content: schema.topNodeType.create(null, content).toJSON(),
-    };
+    yield* inBoth(ours, id_);
   }
   for (const { id: id_ } of added) {
     const story = b.stories.get(id_);
@@ -739,7 +782,7 @@ function* combining(
   const { controls: _, ...envelope } = a.doc;
   return parseDocument({
     ...envelope,
-    ...withHeaders(content, a.doc.section, added),
+    ...withHeaders(content, a.doc.section, [...added, ...split]),
     schemaVersion: SCHEMA_VERSION,
     styles: [...a.doc.styles, ...styles],
     numbering: withLists(a.doc.numbering, adopted.document.numbering, lists),
@@ -1271,9 +1314,9 @@ function adopt(
   const used = new Set([...Object.keys(into.stories ?? {}), ...Object.keys(other.stories ?? {})]);
   let free = 1;
   for (const key of Object.keys(other.stories ?? {})) {
-    // A note's key is its kind and a number.
+    // A note's key is its kind and a number, a header's its relationship's id.
     const colon = key.lastIndexOf(":");
-    const prefix = colon < 0 ? `${key}~` : key.slice(0, colon + 1);
+    const prefix = colon < 0 ? `${key}_` : key.slice(0, colon + 1);
     while (used.has(`${prefix}${free}`)) free++;
     used.add(`${prefix}${free}`);
     stories.set(key, `${prefix}${free}`);
