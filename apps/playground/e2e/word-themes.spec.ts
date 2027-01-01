@@ -6,7 +6,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /** What the page threw, by test: an entry's click may throw after it changed the document. */
 const thrown: string[] = [];
@@ -352,6 +352,52 @@ test("Page Color's menu stays inside a narrow window, right to left too", async 
     expect(box?.x, dir).toBeGreaterThanOrEqual(0);
     expect((box?.x ?? 0) + (box?.width ?? 0), dir).toBeLessThanOrEqual(390);
     await page.keyboard.press("Escape");
+  }
+});
+
+test("Home's groups and their menus stay inside a narrow window, right to left too", async ({
+  page,
+}) => {
+  await open(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.getByRole("tab", { name: "Home", exact: true }).click();
+  const groups = page.locator(".foli-toolbar-collapse");
+  const panel = page.locator(".foli-toolbar-collapsed-panel:not([hidden])");
+  await expect(groups.filter({ hasText: "Paragraph" })).toBeVisible();
+  /** Those of `boxes` past the window's edges, by name. */
+  const outside = (boxes: Locator) =>
+    boxes.evaluateAll((all) =>
+      all.flatMap((element) => {
+        const { left, right, width } = element.getBoundingClientRect();
+        const out = width > 0 && (left < 0 || right > document.documentElement.clientWidth);
+        return out
+          ? [`${element.getAttribute("aria-label") ?? element.textContent} ${left} to ${right}`]
+          : [];
+      }),
+    );
+  for (const dir of ["ltr", "rtl"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dir = value;
+    }, dir);
+    const out: string[] = [];
+    let menus = 0;
+    for (const group of await groups.all()) {
+      await group.click();
+      out.push(...(await outside(panel.getByRole("button"))));
+      for (const arrow of await panel.locator("button[aria-haspopup=menu]:enabled").all()) {
+        // By script: a button outside the window takes no click.
+        await arrow.evaluate((element: HTMLElement) => element.click());
+        await expect(page.getByRole("menu")).toBeVisible();
+        out.push(...(await outside(page.getByRole("menu"))));
+        menus++;
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      }
+      await group.click();
+      await expect(panel).toHaveCount(0);
+    }
+    expect(out, dir).toEqual([]);
+    expect(menus, dir).toBeGreaterThanOrEqual(8);
   }
 });
 

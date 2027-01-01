@@ -37,11 +37,11 @@ import {
   type MouseEvent,
   type ReactNode,
   useEffect,
-  useRef,
   useState,
 } from "react";
 import { rightStep } from "./direction.js";
 import type { ToolbarAction } from "./FoliToolbar.js";
+import { useMenuInWindow } from "./menu-in-window.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 import { styleName } from "./StyleGallery.js";
 
@@ -324,7 +324,7 @@ export function ListMenu<A extends ToolbarAction>({
       enabled: actions.map((action) => action.command(state)),
     };
   });
-  const menu = useRef<HTMLDivElement>(null);
+  const menu = useMenuInWindow();
   const entries = () => [...(menu.current?.querySelectorAll<HTMLElement>("button") ?? [])];
   // biome-ignore lint/correctness/useExhaustiveDependencies: focus once, on open.
   useEffect(() => {

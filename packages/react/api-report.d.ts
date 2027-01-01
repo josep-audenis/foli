@@ -1586,6 +1586,9 @@ import type { CompleteLocale } from "../locale.js";
 export declare const pt: CompleteLocale;
 export default pt;
 
+// menu-in-window.d.ts
+export {};
+
 // messages.d.ts
 import { type ReactNode } from "react";
 /**
