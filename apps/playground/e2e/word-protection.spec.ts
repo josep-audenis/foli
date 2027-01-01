@@ -73,7 +73,10 @@ const selected = (page: Page) => page.evaluate(() => String(getSelection()));
 const caret = (page: Page, pos: number) =>
   page.evaluate((at) => window.foliEdit.editor.select(at), pos);
 
-test("a form takes typing, pasting and deleting in its fields alone", async ({ page }) => {
+test("a form takes typing, pasting and deleting in its fields alone", async ({
+  page,
+  browserName,
+}) => {
   await open(page, form("forms"));
   await caret(page, 2);
   await page.keyboard.type("x");
@@ -86,20 +89,29 @@ test("a form takes typing, pasting and deleting in its fields alone", async ({ p
   expect(await selected(page)).toContain("Name: Ann here");
   await page.keyboard.press("Backspace");
   expect(await body(page)).toBe("Name: Ann hereBox: City: RomeThe end");
+  // Firefox gives a clipboard event made by a page no data: there the page's own text is copied.
+  const copies = browserName === "firefox";
+  const word = copies ? "Name:" : "PASTED";
+  if (copies) {
+    await page.evaluate(() => window.foliEdit.editor.select(1, 6));
+    await page.keyboard.press("ControlOrMeta+c");
+  }
   const paste = () =>
-    editor(page).evaluate((host) => {
-      const data = new DataTransfer();
-      data.setData("text/plain", "PASTED");
-      host.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-      );
-    });
+    copies
+      ? page.keyboard.press("ControlOrMeta+v")
+      : editor(page).evaluate((host) => {
+          const data = new DataTransfer();
+          data.setData("text/plain", "PASTED");
+          host.dispatchEvent(
+            new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+          );
+        });
   await caret(page, 3);
   await paste();
-  expect(await body(page)).not.toContain("PASTED");
+  expect(await body(page)).toBe("Name: Ann hereBox: City: RomeThe end");
   await caret(page, 9);
   await paste();
-  expect(await body(page)).toContain("APASTEDnn");
+  await expect.poll(() => body(page)).toContain(`A${word}nn`);
   await page.keyboard.press("ControlOrMeta+z");
   await page.keyboard.type("bc");
   expect(await body(page)).toContain("Name: Abcnn here");
@@ -167,7 +179,8 @@ test("Restrict Editing starts and stops a form's protection from the keyboard", 
   expect(results.violations).toEqual([]);
   const first = pane(page).getByRole("radio", { name: "No changes (read only)" });
   await first.focus();
-  await page.keyboard.press("ArrowUp");
+  // Down to the last: WebKit does not go round.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
   await expect(pane(page).getByRole("radio", { name: "Filling in forms" })).toBeChecked();
   await page.keyboard.press("Tab");
   await page.keyboard.type("Secret1");

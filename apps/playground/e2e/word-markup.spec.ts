@@ -56,9 +56,11 @@ async function open(page: Page, document: Json): Promise<void> {
 async function review(page: Page, name: string): Promise<void> {
   await page.getByRole("tab", { name: "Review" }).click();
   const button = page.getByRole("button", { name, exact: true });
-  // In a narrow window its group is a button that opens it.
-  if (!(await button.isVisible()))
-    await page.getByRole("button", { name: "Markup", exact: true }).click();
+  // In a narrow window its group is a button that opens it, or under More.
+  for (const opener of ["Markup", "More"]) {
+    const there = page.getByRole("button", { name: opener, exact: true });
+    if (!(await button.isVisible()) && (await there.isVisible())) await there.click();
+  }
   await button.click();
 }
 async function markup(page: Page, name: string | RegExp): Promise<void> {
