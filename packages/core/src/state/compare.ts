@@ -72,9 +72,9 @@ export interface CompareOptions {
   level?: "word" | "character";
 }
 
-/** Cells of one diff's table; beyond, patience, then delete and insert. */
+/** @internal Cells of one diff's table; beyond, patience, then delete and insert. */
 export const MAX_CELLS = 4_000_000;
-/** Cells of all diffs of one comparison together. */
+/** @internal Cells of all diffs of one comparison together. */
 export const BUDGET = 50_000_000;
 /** Region pairs tried as alike before pairing in order. */
 const MAX_PAIRS = 2_500;
@@ -101,10 +101,11 @@ export const MARKERS = new Set([
 ]);
 /** @internal */
 export const RUN_MARKS = new Set<string>(RUN_PROPERTY_MARKS);
-/** Word's comparison granularity: words, runs of spaces, each other character. */
+/** @internal Word's comparison granularity: words, runs of spaces, each other character. */
 export const WORD = /[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu;
-/** Each character as read: with its marks, a joined emoji whole. */
+/** @internal Each character as read: with its marks, a joined emoji whole. */
 export const CHARACTER = /\P{M}(?:\p{M}|\p{EMod}|\u200d\P{M})*|\p{M}+/gsu;
+/** @internal */
 export const COMMENT_MARKERS = new Set(["commentStart", "commentEnd", "commentReference"]);
 
 /**

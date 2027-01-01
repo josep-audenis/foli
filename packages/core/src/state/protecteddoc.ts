@@ -29,7 +29,7 @@ export interface DocumentProtection {
   readonly formatting: boolean;
 }
 
-/** @internal The entry of the envelope's `controls` that says it. */
+/** The entry of the envelope's `controls` that says it. */
 export const PROTECTION = "foli:protection";
 
 const KINDS: ReadonlySet<string> = new Set<ProtectionKind>([
@@ -67,7 +67,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   amp: "&",
 };
 
-/** The attributes of the one element of `xml`, by local name. @internal */
+/** The attributes of the one element of `xml`, by local name. */
 export function protectionAttributes(xml: string): Record<string, string> {
   const out: Record<string, string> = Object.create(null);
   // One element without children: bounded by the length the model takes.
@@ -152,7 +152,7 @@ export const protectionOf = (document: FoliDocument): DocumentProtection | null 
   keptProtection(document.controls)?.protection ?? null;
 
 /**
- * @internal The entry for protection of `kind` (null: none, said so, since the file it came from
+ * The entry for protection of `kind` (null: none, said so, since the file it came from
  * may say another), its password's hash written as Word writes it.
  */
 export function protectionEntry(

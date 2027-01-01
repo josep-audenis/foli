@@ -115,7 +115,7 @@ const IN_BALLOONS = new Set<ChangeKind>([
 const balloons = new WeakMap<Node, readonly ReviewEntry[]>();
 
 /**
- * @internal What balloons can show of a top-level block, from the block's start: text moved away
+ * What balloons can show of a top-level block, from the block's start: text moved away
  * as a `move`, where it was.
  */
 export function balloonEntries(block: Node): readonly ReviewEntry[] {

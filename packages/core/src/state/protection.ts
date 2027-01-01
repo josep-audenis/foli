@@ -209,7 +209,7 @@ type FormStop = { readonly story: string } | { readonly go: Transaction };
  * Where Tab (`forward` false: Shift+Tab) goes from `state`'s selection, or from `pos`, in a
  * protected form: a field of this tree, all it holds selected as Word does, or with `boxes` a text
  * box that has fields, by its place in the text. Past the last one the first again with `wrap`,
- * else undefined. @internal
+ * else undefined.
  */
 export function formStop(
   state: EditorState,
@@ -247,7 +247,6 @@ export function formStop(
 
 /**
  * Whether Tab is a form's here: not in the text of a section the form leaves open, where it is Tab.
- * @internal
  */
 export function tabGoesToField(state: EditorState): boolean {
   if (documentProtection(state)?.kind !== "forms") return false;

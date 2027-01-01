@@ -266,13 +266,13 @@ export function setShownMarkup(markup: ShownMarkup): Command {
   };
 }
 
-/** @internal How changes are drawn: the review view, and what Show Markup leaves out of it. */
+/** How changes are drawn: the review view, and what Show Markup leaves out of it. */
 export interface ReviewLook {
   readonly view?: ReviewView | undefined;
   readonly markup?: ShownMarkup | undefined;
 }
 
-/** @internal How a change of `author` is drawn: one Show Markup leaves out, as accepted. */
+/** How a change of `author` is drawn: one Show Markup leaves out, as accepted. */
 export function shownAs(
   { view = "markup", markup }: ReviewLook,
   author: unknown,
@@ -283,20 +283,20 @@ export function shownAs(
     : view;
 }
 
-/** @internal `look` with no balloons: where there are none, deletions stay in the line. */
+/** `look` with no balloons: where there are none, deletions stay in the line. */
 export const inLine = (look: ReviewLook): ReviewLook => ({
   view: look.view,
   markup: look.markup && { ...look.markup, balloons: "inline" },
 });
 
-/** @internal How the views of `state` draw changes: balloons beside the body's pages only. */
+/** How the views of `state` draw changes: balloons beside the body's pages only. */
 export function reviewLook(state: EditorState): ReviewLook {
   const look: ReviewLook = trackState(state) ?? {};
   return storyBody(state) || viewLayout(state) !== "print" ? inLine(look) : look;
 }
 
 /**
- * @internal Whether a deletion of `author` is out of the line: in every view but the markup, where
+ * Whether a deletion of `author` is out of the line: in every view but the markup, where
  * Show Markup leaves it out, and in a balloon.
  */
 export const deletionHidden = (look: ReviewLook, author: unknown): boolean =>

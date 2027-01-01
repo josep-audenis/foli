@@ -8,9 +8,9 @@
 
 /** @internal The column beside a page that holds them, in CSS px at 100%. */
 export const BALLOON_COLUMN = 232;
-/** On the host: balloons stand beside its pages. */
+/** @internal On the host: balloons stand beside its pages. */
 export const BALLOONS_ATTR = "data-foli-balloons";
-/** The host keeps the column free, and a page wider than the window can be scrolled to it. */
+/** @internal The host keeps the column free, and a page wider than the window can be scrolled to it. */
 export const BALLOON_STYLES = `[${BALLOONS_ATTR}]{padding-right:${BALLOON_COLUMN}px}[${BALLOONS_ATTR}]>.foli-page::after{content:"";position:absolute;left:100%;top:0;width:${BALLOON_COLUMN}px;height:1px;pointer-events:none}.foli-canvas-side-by-side [${BALLOONS_ATTR}]{padding-right:0}.foli-canvas-side-by-side [${BALLOONS_ATTR}]>.foli-page{margin-right:${BALLOON_COLUMN}px!important}@media print{[${BALLOONS_ATTR}]{padding-right:0!important}[${BALLOONS_ATTR}]>.foli-page{margin-right:auto!important}[${BALLOONS_ATTR}]>.foli-page::after{display:none}.foli-balloons{display:none!important}}`;
 
 /** @internal One balloon, and where its change is on the screen (viewport coordinates). */

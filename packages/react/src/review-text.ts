@@ -76,7 +76,7 @@ function property(t: Translate, { name, value }: ChangedProperty): string | null
   return t(label);
 }
 
-/** `Deleted: the text`, `Formatted: Bold, Font size: 14 pt`: an entry of `reviewList`. */
+/** @internal `Deleted: the text`, `Formatted: Bold, Font size: 14 pt`: an entry of `reviewList`. */
 export function reviewText(t: Translate, state: EditorState, entry: ReviewEntry): string {
   const label = t(ENTRY_LABELS[entry.kind]);
   const formatting = entry.kind.endsWith("ormatting");

@@ -7,7 +7,7 @@ import {
 } from "@folijs/core";
 import type { ToolbarMessage } from "./messages.js";
 
-/** Why an item is off, or an edit was refused. */
+/** @internal Why an item is off, or an edit was refused. */
 export const PROTECTED: Readonly<Record<ProtectionKind, ToolbarMessage>> = {
   readOnly: "This document is protected: it can only be read.",
   comments: "This document is protected: only comments can be added.",
@@ -85,7 +85,7 @@ function allowsInput(state: EditorState): boolean {
   return input;
 }
 
-/** Why the built-in item `key` is off in `state` for the document's protection, null when it is not. */
+/** @internal Why the built-in item `key` is off in `state` for the document's protection, null when it is not. */
 export function closedBy(state: EditorState, key: string): ProtectionKind | null {
   const kind = documentProtection(state)?.kind;
   if (!kind) return null;

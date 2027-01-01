@@ -22,8 +22,9 @@ export interface PasswordHash {
   readonly spinCount: number;
 }
 
-/** Word's own count, and the most a file may ask for (the format's limit). */
+/** @internal Word's own count, and the most a file may ask for (the format's limit). */
 export const SPIN_COUNT = 100_000;
+/** @internal */
 export const MAX_SPIN_COUNT = 10_000_000;
 /** Word looks at this many characters. */
 const PASSWORD_LENGTH = 15;
@@ -442,13 +443,13 @@ export async function hashPasswordWith(
 }
 
 /**
- * What a file keeps of `password`, as Word writes it: SHA-512, 100,000 times. Word looks at the
+ * @internal What a file keeps of `password`, as Word writes it: SHA-512, 100,000 times. Word looks at the
  * first 15 characters.
  */
 export const hashPassword = (password: string): Promise<PasswordHash> =>
   hashPasswordWith(password, "SHA-512", SPIN_COUNT);
 
-/** Whether `password` is the one `kept` was made of. */
+/** @internal Whether `password` is the one `kept` was made of. */
 export async function checkPassword(password: string, kept: PasswordHash): Promise<boolean> {
   const salt = fromBase64(kept.salt);
   const wanted = fromBase64(kept.hash);

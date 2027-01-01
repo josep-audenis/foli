@@ -54,6 +54,7 @@ export {
 export { rangeSelection } from "./state/layout.js";
 // What two lists have the same (Phase 51), for the list menus' tiles.
 export { lookOf, sameLevels, sameLook, selectedLists, UNWRITABLE } from "./state/numbering.js";
+export type { PasswordAlgorithm, PasswordHash } from "./state/passwordhash.js";
 // What the balloons beside a page show (56.1).
 export { balloonEntries } from "./state/reviewlist.js";
 // How far a body's tables are from fitting their text (47.3), for the agent's read; the width of
