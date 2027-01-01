@@ -401,6 +401,32 @@ test("Home's groups and their menus stay inside a narrow window, right to left t
   }
 });
 
+test("Shapes' menu stays inside a narrow window, right to left too", async ({ page }) => {
+  await open(page);
+  // Selected, for Shape Format.
+  await page.evaluate(() => {
+    const { editor, commands } = window.foliEdit;
+    editor.select(1);
+    editor.run(commands.insertShape("rect"));
+  });
+  await page.setViewportSize({ width: 390, height: 700 });
+  for (const dir of ["ltr", "rtl"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dir = value;
+    }, dir);
+    for (const tab of ["Insert", "Shape Format"]) {
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      if (tab === "Insert") await button(page, "Illustrations").click();
+      await button(page, "Shapes").click();
+      const box = await page.getByRole("menu").boundingBox();
+      expect.soft(box?.x, `${tab} ${dir}`).toBeGreaterThanOrEqual(0);
+      expect.soft((box?.x ?? 0) + (box?.width ?? 0), `${tab} ${dir}`).toBeLessThanOrEqual(390);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+  }
+});
+
 test("colors and fonts of one's own, a style set, spacing and a default; axe", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "Design", exact: true }).click();

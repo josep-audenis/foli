@@ -3,6 +3,7 @@ import { SHAPE_GALLERY, shapePreview } from "@folijs/view";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { ToolbarCustomProps } from "./FoliToolbar.js";
 import { toolbarIcons } from "./icons.js";
+import { useMenuInWindow } from "./menu-in-window.js";
 import { type ToolbarMessage, useT } from "./messages.js";
 
 const SHAPES = SHAPE_GALLERY.flatMap((group) => group.shapes);
@@ -40,7 +41,7 @@ export function ShapeGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
   const id = useId();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
-  const menu = useRef<HTMLDivElement>(null);
+  const menu = useMenuInWindow(open);
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   // Open, a press anywhere else closes it.
   useEffect(() => {
@@ -53,7 +54,7 @@ export function ShapeGallery({ editor, disabled, tabIndex, ref, onFocus }: Toolb
     doc.addEventListener("pointerdown", away, true);
     items.current[0]?.focus();
     return () => doc.removeEventListener("pointerdown", away, true);
-  }, [open]);
+  }, [open, menu]);
   const close = () => {
     setOpen(false);
     button.current?.focus();
