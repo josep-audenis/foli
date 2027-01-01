@@ -73,7 +73,7 @@ describe("a protected document (56.7)", () => {
     expect(JSON.stringify(saved.document.content)).toContain("Data Engineer");
     expect(JSON.stringify(saved.document.content)).not.toContain('"New"');
     await client.close();
-  });
+  }, 30_000);
 });
 
 describe("the tools a client lists", () => {

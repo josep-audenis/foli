@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   checkPassword,
   digest,
@@ -6,6 +6,9 @@ import {
   type PasswordAlgorithm,
   SPIN_COUNT,
 } from "./passwordhash.js";
+
+// A password's 100,000 rounds take seconds while every test runs.
+vi.setConfig({ testTimeout: 30_000 });
 
 const text = (s: string) => new TextEncoder().encode(s);
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");

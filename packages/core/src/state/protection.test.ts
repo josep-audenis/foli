@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { NodeJSON } from "../model/index.js";
 import { Step } from "../transform/steps.js";
 import {
@@ -33,6 +33,9 @@ import {
   unprotectDocument,
 } from "./protection.js";
 import { setSectionSetup } from "./sections.js";
+
+// A password's 100,000 rounds take seconds while every test runs.
+vi.setConfig({ testTimeout: 30_000 });
 
 const text = (value: string): NodeJSON => ({ type: "text", text: value });
 const inline = (id: string, ...content: NodeJSON[]): NodeJSON[] => [
@@ -363,7 +366,7 @@ describe("starting and stopping", () => {
     expect(editor.commands.insertText("X")).toBe(true);
     expect(await unprotectDocument(editor)).toBe("notProtected");
     expect(editor.run(redo)).toBe(false);
-  }, 30_000);
+  });
 
   it("leaves tracking on, as Word", async () => {
     const editor = open(null);
@@ -570,7 +573,7 @@ describe("at the filter's edges", () => {
     editor.setDocument(form("forms"));
     expect(await stopped).toBe("refused");
     expect(documentProtection(editor.state)?.kind).toBe("forms");
-  }, 30_000);
+  });
 
   it("is not blamed for what a control's lock refuses", () => {
     const editor = open("trackedChanges");
