@@ -73,7 +73,8 @@ Word 16, hidden, through its object model and the files it saves.
 ## Not followed, and kept in the file
 
 Editable ranges (`w:permStart`, `w:permEnd`), legacy form fields (`w:ffData`), formatting limited to some styles
-(`w:formatting`), and open sections' headers. Foli never takes more input than Word there, only less.
+(`w:formatting`), and open sections' headers. Foli takes less input there than
+Word, with one exception: it does not limit formatting, so it lets through formatting that Word would refuse.
 
 ## Consequences
 
