@@ -25,7 +25,8 @@ Peer dependencies: `react` and `react-dom` 18.2+ or 19, and `@folijs/core` and `
 exactly its own version (since 1.0.0). Stylesheet: `@folijs/react/styles.css`
 ([styling.md](styling.md)). Stable with the components: their props and handles
 (`FoliEditorProps`, `FoliEditorHandle`, `FoliChange`, `FoliCanvasProps`, `FoliCanvasHandle`,
-`FoliCommentsProps`, `FoliNavigationProps`, `FoliStylesProps`, `FoliToolbarProps`), the toolbar's items
+`FoliCommentsProps`, `FoliNavigationProps`, `FoliStylesProps`, `FoliRestrictEditingProps`,
+`FoliReviewingPaneProps`, `FoliAccessibilityProps`, `FoliToolbarProps`), the toolbar's items
 (`ToolbarItem`, `ToolbarButton`, `ToolbarMenu`, `ToolbarAction`, `ToolbarSelect`, `ToolbarOption`,
 `ToolbarColorMenu`, `ToolbarColor`, `ToolbarDialog`, `ToolbarDialogName`, `ToolbarDialogProps`, `ToolbarCustom`,
 `ToolbarCustomProps`, `ToolbarItemName`, `toolbarItems`,
@@ -72,6 +73,7 @@ migrated (`parseDocument`), and what it reports is v5.
 | `onlyOwnComments`   | `boolean`                                                                                                | `commentOnly` | The comments pane edits and deletes only `author`'s comments (`FoliComments`).                                                                                                                                                    |
 | `readOnly`          | `boolean`                                                                                                | `false`       | Read, select, copy; no editing. Disables the toolbar.                                                                                                                                                                             |
 | `commentOnly`       | `boolean`                                                                                                | `false`       | Select, copy, find and comment; no other change. Read-only canvas, a toolbar of comment and review items, core's `commentOnly()` plugin. 1.10.                                                                                    |
+| `protection`        | `"follow" \| "ignore"`                                                                                   | `"follow"`    | Whether a protected document is edited only as its protection says (56.4, `createEditor`'s). Read once.                                                                                                                           |
 | `placeholder`       | `string`                                                                                                 | `""`          | Shown while the document is empty.                                                                                                                                                                                                |
 | `label`             | `string`                                                                                                 | `"Document"`  | Accessible name of the editable area.                                                                                                                                                                                             |
 | `upload`            | `(file) => Promise<…>`                                                                                   | —             | Where pasted, dropped and inserted image files go (the view's `upload`); the toolbar's Picture too.                                                                                                                               |
@@ -372,6 +374,21 @@ leaves them out), `messages` (the toolbar's), `onClickCommand` (after a press ap
 - **Applied formatting** (`.foli-styles-applied`): Shift+F1 or `toggleFormattingPane`. The paragraph's
   style and its own formatting, the text's style and its own, each with a Clear button of its own.
 
+### `<FoliRestrictEditing>`, `<FoliReviewingPane>`, `<FoliAccessibility>`
+
+Three panes of Word's Review tab (Phase 56), each a column beside the pages. `FoliEditor` includes them; alone,
+render each next to the view of the same editor. Each renders nothing until its switch is on (`toggleRestrictPane`,
+`toggleReviewingPane`, `toggleAccessibilityPane`, and the toolbar's items). Props: `editor` (default: the nearest
+provider's), `readOnly`, `messages` (the toolbar's).
+
+- **Restrict Editing** (`.foli-restrict`): what readers may do, and a password or none; then what is allowed now, and
+  Stop Protection. With `readOnly` it does not show.
+- **Reviewing Pane** (`.foli-reviewing`): every tracked change of the document, its headers', notes' and text boxes' too,
+  in a list with one tab stop. Up, Down, Home and End move, Enter goes to the change; Accept and Reject act on the
+  current one and keep the focus in the pane. With `readOnly` it only lists.
+- **Accessibility** (`.foli-accessibility`): what `checkAccessibility` finds, by severity, each explained, gone to, and fixed
+  where a press can fix it. It checks when it opens and a second after the last change. With `readOnly` it only lists.
+
 ### `<FoliToolbar>`
 
 Word's controls: paragraph style (with Word's Heading 1 to 3 when the document has not used
@@ -465,7 +482,7 @@ it, and only one of the link and insert table dialogs is open at a time.
 | `disabled`          | `boolean`                      | `false`               | Pass it whenever the canvas is `readOnly`.                                                                                                                                            |
 | `commentOnly`       | `boolean`                      | `false`               | Every item off but the comments' own, Copy, Find, Select, Bookmark, Word Count, Show changes as, previous and next change, Navigate, the navigation pane, the ruler and field codes.  |
 | `onlyOwnComments`   | `boolean`                      | `false`               | Delete comment is on for the comments of the editor's `author` only (always so with `commentOnly`; `FoliEditor` passes its own).                                                      |
-| `compare`           | `ToolbarCompare`               | —                     | Opens the other document for Review ▸ Compare and shows the result (49.5); without it there is no Compare.                                                                            |
+| `compare`           | `ToolbarCompare`               | —                     | Opens the other document for Review ▸ Compare and Combine and shows the result (49.5, 56.3); without it there is neither.                                                             |
 | `themes`            | `readonly NamedTheme[]`        | —                     | Themes that Design ▸ Themes, Colors and Fonts list before Foli's own, by the names given: an organization's, or a file's (`packageTheme`) (55.3).                                     |
 | `onSetAsDefault`    | `(look: DocumentLook) => void` | —                     | Design ▸ Set as Default: gets the document's look for the app to keep and give to new documents (`withDocumentLook`). Foli stores nothing; without it there is no such button (55.4). |
 | `onClickCommand`    | `() => void`                   | —                     | After a click ran a command (`FoliEditor` focuses its canvas here).                                                                                                                   |
@@ -1107,7 +1124,7 @@ This whole section is internal (`@folijs/core/internal`): the renderers and `.do
 
 ### Editor
 
-`createEditor({ document?, plugins?, extensions?, author?, trackChanges?, reviewView? }): Editor`: a headless editor (state, commands, undo
+`createEditor({ document?, plugins?, extensions?, author?, trackChanges?, reviewView?, protection? }): Editor`: a headless editor (state, commands, undo
 history, change notifications) of a Word's model document (schema v5). The document is
 validated and, when saved by 0.1.0 to 0.5.0, migrated (`parseDocument`; default:
 `createDocument()`); `setDocument` behaves the same way. `editor.reconfigure({ plugins })` (24.5)
@@ -1155,6 +1172,33 @@ text is hidden, not removed, so positions and editing are unchanged; the caret n
 it, next and previous change skip it. While tracking, and wherever it is hidden, Backspace and
 Delete step over deleted text.
 
+Show Markup (56.1): `setShownMarkup(markup)` (`editor.commands.setShownMarkup`) sets what of the changes and comments
+the views show, `trackState(state).markup`. `ShownMarkup`: `changes` (insertions and deletions), `formatting`,
+`comments` (each on unless `false`), `hiddenAuthors` (a list of names) and `balloons` (`"inline"`, the default;
+`"formatting"`; `"all"`). What is hidden is drawn as accepted. It is not in the document, the undo list, or what is sent
+or exported. `acceptShownChanges` and `rejectShownChanges` are Word's Accept and Reject All Changes Shown: `false` while
+nothing is hidden. `reviewList(state)` gives the Reviewing Pane's lines (`ReviewEntry`: `kind`, `story`, `part`, `ids`,
+`author`, `date`, `from`, `to`) from every part of the document; what one person did in one go is one line.
+`acceptEntries(entries)` and `rejectEntries(entries)` are commands on them, `entryText(state, entry)` a line's text and
+`changedProperties(state, entry)` what a formatting change changed.
+
+Protection (56.4, [ADR-0032](decisions/ADR-0032-review-and-protection.md)): a document that Word's Restrict Editing protects is
+edited only as it says. `documentProtection(state)` gives it (`{ kind, password, formatting }`; `kind` is `"readOnly"`,
+`"comments"`, `"trackedChanges"` or `"forms"`; `password` is `"none"`, `"set"` or `"unknown"`, one only Word can check), or `null`;
+`protectionOf(document)` reads it from a document. An edit it refuses changes nothing: `editor.run` and the commands return
+`false`, and `onRefusedEdit(editor, listener)` calls `listener`. `createEditor({ protection: "ignore" })` does not follow it and
+keeps it in the document. `protectionAllowsInput(state, from?, to?)` says whether the selection, or a range, takes typing.
+`await protectDocument(editor, kind, password?)` starts it (`false` when the document is protected already).
+`await unprotectDocument(editor, password?)` stops it: `"stopped"`, `"notProtected"`, `"wrongPassword"` or `"unknownPassword"`.
+Neither is undone, and starting empties the undo list. The password is hashed as Word hashes it and not kept. In a form,
+`nextFormField` and `previousFormField` (Tab, Shift+Tab) go from field to field. It is a guard against slips, not access control.
+
+Accessibility (56.6): `checkAccessibility(state)` gives Word's Check Accessibility's findings (`AccessibilityIssue`: `kind`,
+`severity`, where it is, and what it is about) without changing anything. `fixAccessibility(editor, issue, fix?)` fixes one, in one undo
+step: a table's header row, a heading's level, the text's color, and with `fix` the alt text (`alt`, or `decorative`) or the
+document's `title`. It is `false` when the issue is not there any more, for a document whose protection refuses it, and for merged
+cells, link texts and languages. `contrastRatio(a, b)` is WCAG's ratio of two `RRGGBB` colors.
+
 Comments (not tracked changes; each its own undo step): `editor.commands.addComment(content,
 { author?, initials? })` comments the selection (its range around it, the reference mark after
 it; at a caret, a point; select-all, the whole text), `replyToComment(id, content, options?)`
@@ -1201,13 +1245,21 @@ inserted paragraph mark joins it with the next, which keeps its own properties: 
 mark's), drops deletion records and restores recorded formatting. Both ends of a move go together.
 
 Compare (42.13), Word's Review ▸ Compare: `compareDocuments(original, revised, { author,
-date? })` returns a `FoliDocument`: the revised one (its envelope: styles, settings, sections,
-headers, footers, notes, comments) whose body shows, as tracked changes in `author`'s name
-(`date` default now), how it differs from the original's. Accepting them all gives the revised
-body; rejecting them all gives the original's text, paragraphs and tables, without what
+date?, settings?, level? })` returns a `FoliDocument`: the revised one (its styles, settings and sections)
+whose body, headers, footers, notes and text boxes show, as tracked changes in `author`'s name
+(`date` default now), how they differ from the original's (56.3). `settings` are Word's options, each on unless it is
+`false`: `case`, `whiteSpace`, `formatting`, `tables`, `headers`, `notes`, `textBoxes`, `fields`, `comments`; what is
+not compared is as the revised document has it, unmarked. `level` is `"word"` (the default) or
+`"character"`. Accepting them all gives the revised
+document; rejecting them all gives the original's text, paragraphs and tables, without what
 compare does not record (its section breaks, its paragraph marks' formatting, the bookmarks,
 comment anchors and controls' ends in its deleted text: limitations.md). Both are compared as
-if their own changes were accepted. The original's notes, text boxes and pictures its deleted
+if their own changes were accepted. `compareDocumentsAsync(original, revised, { …, signal? })` does it a little at a
+time, so a page stays usable, and stops when `signal` is aborted.
+`combineDocuments(original, revised, { …, formattingFrom? })` and `combineDocumentsAsync` are Word's Combine: the first
+document with the tracked changes of both, each under its author's name and date; what differs untracked shows
+as `author`'s. Of two formatting changes of one text, `formattingFrom` (`"original"`, the default, or `"revised"`) says whose stays.
+The original's notes, text boxes and pictures the deleted
 text refers to are kept, under keys of their own where the revised document uses theirs for
 something else (a note, whenever the revised document has its key: one reference a note, as
 Word reads it, 43.8); such a picture is not in the revised document's package, so `exportDocx` with
@@ -2659,7 +2711,8 @@ version (since 1.0.0). Details: the
 - `ExportPdfOptions`: `page` (a `PdfPage`), `resources(key, resource)` (a picture's image:
   `{ data, contentType }`, as a `.docx` package part is, an image `data:` URL, `null` for its
   box, `undefined` for the resource's own `data:` URL; a web URL prints the box), `review`
-  (`"markup"`, the default; `"simple"`; `"final"`), `lang` (42.7: the language, `en-US`, of
+  (`"markup"`, the default; `"simple"`; `"final"`), `markup` (56.1: a
+  `ShownMarkup`, what prints of them, in the line), `lang` (42.7: the language, `en-US`, of
   text the document gives none, which Chromium hyphenates in; default the page's
   `navigator.language`; the document's default language comes first), `styles` (CSS added first, such as
   `@font-face` rules with `data:` URLs; every face declared is loaded before the layout),

@@ -44,6 +44,7 @@ describe("exportPdf", () => {
     expect(calls[1]?.arg).toEqual({ content: "/* the renderer */" });
     const input = calls[2]?.arg as RenderInput;
     expect(input.review).toBe("markup");
+    expect(input).not.toHaveProperty("markup");
     expect(input.styles).toBe("");
     // The page's own language (`navigator.language`) for text with none, unless given (42.7).
     expect(input.lang).toBeUndefined();
@@ -55,6 +56,13 @@ describe("exportPdf", () => {
       tagged: true,
     });
     expect(result).toEqual({ pdf: PDF, pages: 3, fields: FIELDS, wideTables: [] });
+  });
+
+  it("prints what Show Markup is given to show (56.1)", async () => {
+    const { page, calls } = fakePage();
+    await exportPdf(createDocument(), { page, markup: { formatting: false } });
+    const input = calls[2]?.arg as RenderInput;
+    expect(input.markup).toEqual({ formatting: false });
   });
 
   it("runs the app's extensions script before the renderer, the custom content kept (19.3)", async () => {

@@ -7,18 +7,21 @@ lists every prop.
 
 ## Which component does what
 
-| Component                                         | What it shows                                                     | Guide                                                           |
-| ------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------- |
-| `FoliEditor`                                      | The whole editor: toolbar, pages, comments, and the optional bars | [FoliEditor](editor.md)                                         |
-| `FoliCanvas`                                      | The pages alone                                                   | [Canvas, provider and hooks](canvas-and-hooks.md)               |
-| `FoliEditorProvider`, hooks                       | The editor for your own components                                | [Canvas, provider and hooks](canvas-and-hooks.md)               |
-| `FoliToolbar`                                     | A toolbar, a set of tabs or Word's ribbon                         | [FoliToolbar](toolbar.md)                                       |
-| `FoliMiniToolbar`, `FoliContextMenu`              | The toolbar over a selection, the right-click menu                | [Mini toolbar and context menu](menus.md)                       |
-| `FoliComments`                                    | The comments pane beside the pages                                | [FoliComments](comments.md)                                     |
-| `FoliNavigation`, `FoliOutline`                   | Find, replace and go to; headings; Word's Outline view            | [Navigation pane and outline](navigation.md)                    |
-| `FoliStyles`                                      | The Styles pane, what is applied here                             | [Styles pane](styles.md)                                        |
-| `FoliRuler`, `FoliStatusBar`, `FoliLayoutOptions` | Rulers, the status bar with zoom, a picture's layout button       | [Ruler, status bar and layout options](ruler-and-status-bar.md) |
-| `FoliBackstage`, `FoliPrintPreview`               | The File tab, the print preview                                   | [Backstage and print preview](backstage-and-print.md)           |
+| Component                                         | What it shows                                                     | Guide                                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `FoliEditor`                                      | The whole editor: toolbar, pages, comments, and the optional bars | [FoliEditor](editor.md)                                                        |
+| `FoliCanvas`                                      | The pages alone                                                   | [Canvas, provider and hooks](canvas-and-hooks.md)                              |
+| `FoliEditorProvider`, hooks                       | The editor for your own components                                | [Canvas, provider and hooks](canvas-and-hooks.md)                              |
+| `FoliToolbar`                                     | A toolbar, a set of tabs or Word's ribbon                         | [FoliToolbar](toolbar.md)                                                      |
+| `FoliMiniToolbar`, `FoliContextMenu`              | The toolbar over a selection, the right-click menu                | [Mini toolbar and context menu](menus.md)                                      |
+| `FoliComments`                                    | The comments pane beside the pages                                | [FoliComments](comments.md)                                                    |
+| `FoliNavigation`, `FoliOutline`                   | Find, replace and go to; headings; Word's Outline view            | [Navigation pane and outline](navigation.md)                                   |
+| `FoliStyles`                                      | The Styles pane, what is applied here                             | [Styles pane](styles.md)                                                       |
+| `FoliReviewingPane`                               | Every tracked change, accepted or rejected from a list            | [Reviewing](comments.md#reviewing-with-tracked-changes)                        |
+| `FoliRestrictEditing`                             | What readers may do to the document                               | [Protected documents](editor.md#protected-documents)                           |
+| `FoliAccessibility`                               | Check Accessibility: what is wrong, why, and its fix              | [Reference](../api.md#folirestrictediting-folireviewingpane-foliaccessibility) |
+| `FoliRuler`, `FoliStatusBar`, `FoliLayoutOptions` | Rulers, the status bar with zoom, a picture's layout button       | [Ruler, status bar and layout options](ruler-and-status-bar.md)                |
+| `FoliBackstage`, `FoliPrintPreview`               | The File tab, the print preview                                   | [Backstage and print preview](backstage-and-print.md)                          |
 
 ## Two ways to put them together
 

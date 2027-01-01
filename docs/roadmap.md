@@ -67,7 +67,7 @@ place that says what is in progress; check it before starting work.
 | 53 Tables: the rest           | ✅ Done                  | —                            | 53.1–53.7 and 53.9 merged (#482); floating tables: 64; open for a person: screen readers on the new dialogs, Draw Table with a pen and by touch, a visible Word; not released yet                                    |
 | 54 Find and select            | ✅ Done                  | —                            | 54.1–54.6 merged (#484); open for a person: screen readers, touch, a visible Word; not released yet                                                                                                                  |
 | 55 Themes and style sets      | ✅ Done                  | —                            | 55.1–55.5 merged (#485); open for a person: a real input method during a change of theme, screen readers, touch, a visible Word; not released yet                                                                    |
-| 56 Review and protection      | In progress              | `phase-56/review-protection` | Planned 2026-12-26                                                                                                                                                                                                   |
+| 56 Review and protection      | In review                | `phase-56/review-protection` | 56.1–56.7 built, one PR; Word checked both ways                                                                                                                                                                      |
 | 57 Spelling                   | Ready                    | —                            | Planned 2026-12-26                                                                                                                                                                                                   |
 | 58 Objects and picture looks  | Ready                    | —                            | Planned 2026-12-26                                                                                                                                                                                                   |
 | 59 Charts inserted            | Ready                    | —                            | Planned 2026-12-26                                                                                                                                                                                                   |
@@ -6737,7 +6737,7 @@ made for it), whose controls were read as text.
 | Design         | **Document Formatting**: Themes, style sets, Colors, Fonts, Paragraph Spacing, Set as Default (55) · **Page Background**                                                                                                                                                                                                                                                                                                                                                             |
 | Layout         | **Page Setup** · **Paragraph**: indents and spacing only · **Arrange**: Position, Wrap Text, Bring Forward, Send Backward; Selection Pane (58); Align; Group (58); Rotate                                                                                                                                                                                                                                                                                                            |
 | References     | **Table of Contents**: Table of Contents; Add Text (61); Update Table · **Footnotes**: Insert Footnote, Insert Endnote; Next Footnote (61); Show Notes; then Foli's menu of what Word keeps in the launcher's dialog · **Citations & Bibliography** (61) · **Captions**: Insert Caption, Insert Table of Figures, Update Table, Cross-reference · **Index** (61)                                                                                                                     |
-| Review         | **Proofing**: Spelling (Foli's own: 57), Word Count · **Accessibility** (56) · **Language** · **Comments**: New, Delete, Previous, Next, Show Comments; Resolve (Word: only in the comment itself) · **Markup**: what is shown; Show Markup, Reviewing Pane (56) · **Tracking**: Track Changes, Accept and Reject with their menus, Previous, Next · **Compare** · **Protect** (56)                                                                                                  |
+| Review         | **Proofing**: Spelling (Foli's own: 57), Word Count · **Accessibility**: Check Accessibility · **Language** · **Comments**: New, Delete, Previous, Next, Show Comments; Resolve (Word: only in the comment itself) · **Markup**: what is shown; Show Markup, Reviewing Pane · **Tracking**: Track Changes, Accept and Reject with their menus, Previous, Next · **Compare**: Compare, Combine · **Protect**: Restrict Editing                                                        |
 | View           | **Views**: Read Mode, Print Layout, Web Layout, Outline; Draft (62) · **Immersive**: Focus, Full Screen (Foli's) · **Page Movement** (62) · **Show**: Ruler; Gridlines (62); Navigation Pane · **Zoom**: Zoom dialog (62), 100%, One Page, Multiple Pages, Page Width · **Window** (62)                                                                                                                                                                                              |
 | Developer      | Off unless the app turns it on, as in Word: **Controls** with their properties; field codes                                                                                                                                                                                                                                                                                                                                                                                          |
 | Help           | Keyboard shortcuts                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -7134,22 +7134,40 @@ borders.
 
 ### Tasks
 
-- [ ] 56.1 Show Markup: comments, insertions and deletions, formatting, by person; changes in
+- [x] 56.1 Show Markup: comments, insertions and deletions, formatting, by person; changes in
   balloons or in the line.
-- [ ] 56.2 The Reviewing Pane: every change, headers' and notes' included, with accept and reject.
-- [ ] 56.3 Compare's dialog (the options of Word's, headers and notes compared too), then Combine.
-- [ ] 56.4 A document's protection followed when it is opened (read only, comments, tracked changes,
+- [x] 56.2 The Reviewing Pane: every change, headers' and notes' included, with accept and reject.
+- [x] 56.3 Compare's dialog (the options of Word's, headers and notes compared too), then Combine.
+- [x] 56.4 A document's protection followed when it is opened (read only, comments, tracked changes,
   forms), and set: Restrict Editing with its password written as the format asks. It is a guard
   against slips, not security, and says so.
-- [ ] 56.5 Filling in forms: only the content controls take input, Tab goes to the next.
-- [ ] 56.6 Check Accessibility: alt text missing, tables without a header row, headings skipped,
+- [x] 56.5 Filling in forms: only the content controls take input, Tab goes to the next.
+- [x] 56.6 Check Accessibility: alt text missing, tables without a header row, headings skipped,
   weak contrast, links that say nothing; each explained, gone to, fixed with a press where it can
   be.
-- [ ] 56.7 Agent (a protected file is refused or edited as its protection allows), docs, close.
+- [x] 56.7 Agent (a protected file is refused or edited as its protection allows), docs, close.
+
+**Decided** ([ADR-0032](decisions/ADR-0032-review-and-protection.md)): protection is enforced by one filter in core and
+kept where released clients take and ignore it, so the schema stays 20; an app may ignore it, and is told of each
+refusal. Show Markup is not in the document. Compare's "Moves" is left out.
+
+**Left out, each in limitations.md:** editable ranges, legacy form fields and limited formatting (kept, not followed);
+comments in the Reviewing Pane; balloons in print; Check Accessibility's rules beyond eight.
+
+**Open, for a person:** Restrict Editing, the Reviewing Pane, Check Accessibility and a form's fields with NVDA, JAWS and
+VoiceOver, and by touch; a phone's keyboard in a form; a real input method while someone else protects the document
+(tested with a simulated one); Word's own panes were not looked at on the screen.
 
 ### Acceptance
 
 - A form protected in Word opens in Foli with only its fields open to input, and the reverse.
+
+Checked on 2027-01-01 with hidden Word 16, both ways, for the four kinds, with a password and without. A letter with
+content controls protected by Word as a form takes typing in Foli at 12 of 72 places tried, all in its controls, and
+refuses the other 60; read only and comments refuse all 72. The same letter protected by Foli has Word's
+`ProtectionType`, takes a field's value and refuses text outside; `Unprotect` takes Foli's password and refuses a wrong
+one. Word's Accept All and Reject All on a comparison by Foli give the revised and the original document, header, note, text box
+and table included.
 
 ## Phase 57 — Spelling of Foli's own · L → next minor
 

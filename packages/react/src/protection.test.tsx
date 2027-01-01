@@ -165,4 +165,12 @@ describe("Restrict Editing", () => {
     act(() => void editor.run(toggleRestrictPane));
     expect(screen.queryByRole("region", { name: "Restrict Editing" })).toBeNull();
   });
+
+  it("is not followed by an app that says so, and stays in the document", () => {
+    const editor = open("readOnly", { protection: "ignore" });
+    expect(editor.commands.insertText("x")).toBe(true);
+    tab("Home");
+    expect(off("Bold")).toBe(false);
+    expect(editor.getDocument().controls?.[PROTECTION]).toBeDefined();
+  });
 });

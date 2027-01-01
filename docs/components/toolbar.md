@@ -583,22 +583,22 @@ An icon is any `ReactNode`: your own SVG, a symbol, or an icon from your app's s
 in, with Foli's own icons and texts. A command Foli does not have is left out: no button stands in
 for it.
 
-| Tab            | Groups                                                                        |
-| -------------- | ----------------------------------------------------------------------------- |
-| Home           | Undo, Clipboard, Font, Paragraph, Styles, Editing                             |
-| Insert         | Pages, Tables, Illustrations, Links, Comments, Header & Footer, Text, Symbols |
-| Design         | Page Background                                                               |
-| Layout         | Page Setup, Paragraph, Arrange                                                |
-| References     | Table of Contents, Footnotes, Captions                                        |
-| Review         | Proofing, Language, Comments, Markup, Tracking, Compare                       |
-| View           | Views, Immersive, Show, Zoom                                                  |
-| Help           | Help                                                                          |
-| Table Design   | In a table: Table Style Options, Table Styles, Borders                        |
-| Table Layout   | In a table: Table, Draw, Rows & Columns, Merge, Cell Size, Alignment, Data    |
-| Picture Format | On a picture: Adjust, Accessibility, Arrange, Size                            |
-| Shape Format   | On a text box or a shape: Insert Shapes, Shape Styles, Arrange, Size          |
-| Chart Design   | On a chart: Data                                                              |
-| Format         | On a chart or a SmartArt graphic: Arrange, Size                               |
+| Tab            | Groups                                                                          |
+| -------------- | ------------------------------------------------------------------------------- |
+| Home           | Undo, Clipboard, Font, Paragraph, Styles, Editing                               |
+| Insert         | Pages, Tables, Illustrations, Links, Comments, Header & Footer, Text, Symbols   |
+| Design         | Page Background                                                                 |
+| Layout         | Page Setup, Paragraph, Arrange                                                  |
+| References     | Table of Contents, Footnotes, Captions                                          |
+| Review         | Proofing, Accessibility, Language, Comments, Markup, Tracking, Compare, Protect |
+| View           | Views, Immersive, Show, Zoom                                                    |
+| Help           | Help                                                                            |
+| Table Design   | In a table: Table Style Options, Table Styles, Borders                          |
+| Table Layout   | In a table: Table, Draw, Rows & Columns, Merge, Cell Size, Alignment, Data      |
+| Picture Format | On a picture: Adjust, Accessibility, Arrange, Size                              |
+| Shape Format   | On a text box or a shape: Insert Shapes, Shape Styles, Arrange, Size            |
+| Chart Design   | On a chart: Data                                                                |
+| Format         | On a chart or a SmartArt graphic: Arrange, Size                                 |
 
 ### Table Layout
 
@@ -712,7 +712,10 @@ another document and show a new one:
 ```
 
 The dialog asks for the document, which of the two is the original, and whose name the changes
-take. `revised` is `"current"` or `"other"`: `compared` belongs with that one's `.docx` package.
+take. Under More options are Word's: what is compared, and by words or characters. Review ▸ Combine, beside it, puts both
+documents' tracked changes in one, and asks whose formatting stays where both changed it. `show` gets
+`{ combined, replace }` as its third argument: with `replaces: true` in `compare`, both dialogs ask whether the result
+goes in a new document or in place of this one, which the app keeps first (as a version). `revised` is `"current"` or `"other"`: `compared` belongs with that one's `.docx` package.
 
 Two files often have different pictures under one part name (`word/media/image1.png`). `embedImages`
 on both, as above, keeps each picture with its document; without it, one that only the original's
@@ -881,6 +884,9 @@ box also takes a length typed with its unit: `2 cm`, `1"`, `12 pt`.
   the ruler, field codes and keyboard shortcuts. Delete comment is on for the user's own comments
   only, as with `onlyOwnComments`.
   `FoliEditor` passes its own `commentOnly`.
+- **A protected document** (Word's Restrict Editing): the items that its protection refuses are off, and their tip says why.
+  Your own items stay on: give them `enabled: (state) => protectionAllowsInput(state)` or ask `documentProtection(state)`, both
+  from `@folijs/core`. What they do is refused all the same.
 - `hidden`: the toolbar is not shown, but its dialogs and the requests it answers still work.
   `FoliEditor` uses it in Word's Focus mode.
 

@@ -128,7 +128,12 @@ export class Balloons {
       lines.append(line);
       if (!full)
         this.placed.push({
-          box: { left, top, right: left + element.offsetWidth, bottom: top + tall },
+          box: {
+            left,
+            top,
+            right: left + (BALLOON_COLUMN - 2 * MARGIN) * scale,
+            bottom: top + tall,
+          },
           balloon,
         });
     }

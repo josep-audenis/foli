@@ -366,6 +366,7 @@ interface FoliDocument {
   stories?: Record<string, StoryJSON>; // kind, noteType, content (a doc), ext: headers, footers, notes
   controls?: Record<string, ControlJSON>; // kind, tag, alias, lock, items, dateFormat, date, checked,
   //   checkedState, uncheckedState, multiLine, placeholder (showing, docPart, text), binding, ext
+  //   `controls["foli:protection"]`, which no text names: the document's protection, in `ext` (ADR-0032)
   settings?: WordSettingsJSON; // evenAndOddHeaders, footnotes, endnotes
   properties?: DocumentPropertiesJSON; // title, creator, subject, keywords… (v14)
   content: NodeJSON; // a doc

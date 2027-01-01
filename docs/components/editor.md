@@ -257,7 +257,18 @@ delete), but cannot change the text:
 - By default the pane lets the user edit and delete only `author`'s comments, and resolve any.
   `onlyOwnComments` sets that rule separately, also outside comment-only mode.
 
-Neither mode is access control. Code can still change a read-only document through `editor`,
+### Protected documents
+
+A document protected in Word (Review ▸ Restrict Editing) is edited as its protection says: not at all, with comments
+only, with tracked changes only, or in its form's fields only. With a mode of yours too, the stricter holds. Review ▸
+Restrict Editing starts and stops it. An app that fills or rewrites such documents itself passes
+`protection="ignore"`:
+
+```tsx
+<FoliEditor initialContent={doc} protection="ignore" />;
+```
+
+None of these is access control. A document's protection is a guard against slips: it is not encrypted. Code can still change a read-only document through `editor`,
 and a user can change what the browser sends. Check what your server receives.
 
 You can switch either prop at any time; the editor and its undo history stay.
