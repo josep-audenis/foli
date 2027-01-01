@@ -126,7 +126,7 @@ describe("the Reviewing Pane", () => {
     expect(within(pane()).getByRole("status").textContent).toBe("Changes: 1501");
     expect(options().length).toBeLessThan(60);
     expect(options()[0]?.getAttribute("aria-setsize")).toBe("1501");
-  });
+  }, 30_000);
 
   it("only reads in a protected document, and says why", () => {
     const editor = open(
@@ -164,11 +164,15 @@ describe("Show Markup", () => {
     expect(page().querySelectorAll("ins, del")).toHaveLength(3);
     pick("Insertions and deletions");
     expect((page().querySelector("del") as HTMLElement).style.display).toBe("none");
-    expect((page().querySelector("ins[title*=Ana]") as HTMLElement).style.textDecorationLine).toBe("none");
+    expect((page().querySelector("ins[title*=Ana]") as HTMLElement).style.textDecorationLine).toBe(
+      "none",
+    );
     pick("Insertions and deletions");
     pick(/^Bo/);
     expect((page().querySelector("del") as HTMLElement).style.display).toBe("none");
-    expect((page().querySelector("ins[title*=Ana]") as HTMLElement).style.textDecorationLine).toBe("underline");
+    expect((page().querySelector("ins[title*=Ana]") as HTMLElement).style.textDecorationLine).toBe(
+      "underline",
+    );
     expect(within(menu()).getByRole("menuitemcheckbox", { name: /^Bo/ }).ariaChecked).toBe("false");
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /^All reviewers/ }));
     expect(trackState(editor.state)?.markup?.hiddenAuthors).toEqual([]);

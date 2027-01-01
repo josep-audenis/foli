@@ -81,7 +81,10 @@ const inputs = new WeakMap<EditorState, boolean>();
 /** `protectionAllowsInput` once for all the items asked about in one state. */
 function allowsInput(state: EditorState): boolean {
   let input = inputs.get(state);
-  if (input === undefined) inputs.set(state, (input = protectionAllowsInput(state)));
+  if (input === undefined) {
+    input = protectionAllowsInput(state);
+    inputs.set(state, input);
+  }
   return input;
 }
 

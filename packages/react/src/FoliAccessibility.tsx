@@ -238,6 +238,7 @@ function Kind({
       <ul>
         {issues.slice(0, listed).map((issue, i) => (
           <Issue
+            // biome-ignore lint/suspicious/noArrayIndexKey: two issues may read the same, and a place moves as one types.
             key={`${issue.story ?? ""} ${issue.text} ${i}`}
             t={t}
             issue={issue}

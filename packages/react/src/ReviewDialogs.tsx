@@ -226,7 +226,8 @@ export function CompareDialog({
     }
     setError(null);
     setComparing(true);
-    const { signal } = (stop.current = new AbortController());
+    stop.current = new AbortController();
+    const { signal } = stop.current;
     try {
       // What says so is drawn first.
       await new Promise((drawn) => setTimeout(drawn, 50));

@@ -31,7 +31,8 @@ describe("the digests", () => {
   });
 });
 
-describe("Word's passwords", () => {
+// A hundred thousand rounds each: seconds while every other test runs beside them.
+describe("Word's passwords", { timeout: 30_000 }, () => {
   // Written by Word 16 (`Document.Protect`), the password "Secret1".
   const word = {
     algorithm: "SHA-512",

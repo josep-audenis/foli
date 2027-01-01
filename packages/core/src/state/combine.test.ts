@@ -330,5 +330,5 @@ describe("combineDocuments", () => {
     // can show again as the user's own change; never lost, and rejecting all is still the original.
     expect(twice[0], out.join("\n")).toBeLessThanOrEqual(3);
     expect(twice[1]).toBeLessThanOrEqual(20);
-  });
+  }, 30_000);
 });

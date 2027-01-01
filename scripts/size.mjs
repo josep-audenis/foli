@@ -340,22 +340,29 @@ writeFileSync(appEntry, `export { FoliEditor } from "${dist("react")}";\n`);
  * eight themes and six style sets; in the view the look shown for a moment; in React five menus and
  * two dialogs (4 kB); in docx the theme part changed in place; in agent `set_look`; 43 more strings
  * in each language.
+ *
+ * All raised in 56 (core 219.8, view 247.0, React 490.4, `FoliEditor` only 479.7, docx 113.3, agent 234.0,
+ * collab 105.0, pdf's renderer 165.7 and a locale 23.7 kB; 224.0, 251.0, 498.0, 488.0, 117.0, 27.0,
+ * 238.0, 107.0, 168.0 and 24.5 allowed): review and protection. In core Compare's stories and options and
+ * Combine, the protection's filter with the hashes that Word's passwords need (the browser's has no MD5 and
+ * is missing without https), the Reviewing Pane's list and Check Accessibility; in view the balloons;
+ * in React three panes, two dialogs and their items; in a locale their strings.
  */
 const BUNDLES = [
-  { name: "@folijs/core", entry: dist("core"), budget: 209_920 },
-  { name: "@folijs/view", entry: dist("view"), budget: 250_880 },
-  { name: "@folijs/react", entry: dist("react"), budget: 479_232 },
-  { name: "FoliEditor only", entry: appEntry, budget: 468_992 },
-  { name: "@folijs/docx", entry: dist("docx"), budget: 117_760 },
+  { name: "@folijs/core", entry: dist("core"), budget: 229_376 },
+  { name: "@folijs/view", entry: dist("view"), budget: 257_024 },
+  { name: "@folijs/react", entry: dist("react"), budget: 509_952 },
+  { name: "FoliEditor only", entry: appEntry, budget: 499_712 },
+  { name: "@folijs/docx", entry: dist("docx"), budget: 119_808 },
   { name: "@folijs/pdf", entry: dist("pdf"), budget: 27_648 },
-  { name: "@folijs/agent", entry: dist("agent"), budget: 238_592 },
-  { name: "@folijs/collab", entry: dist("collab"), budget: 105_472 },
+  { name: "@folijs/agent", entry: dist("agent"), budget: 243_712 },
+  { name: "@folijs/collab", entry: dist("collab"), budget: 109_568 },
   // One shipped language (39.1), German the longest: its own entry, loaded only by an app that
   // imports it.
   {
     name: "a locale (@folijs/react/locales/de)",
     entry: join(root, "packages", "react", "dist", "locales", "de.js").replaceAll("\\", "/"),
-    budget: 23_040,
+    budget: 25_088,
   },
 ];
 /** Bundles built as they ship (minified scripts): their gzipped bytes, with their budget. */
@@ -363,7 +370,7 @@ const BUILT = [
   {
     name: "pdf's renderer",
     file: join(root, "packages", "pdf", "dist", "renderer.js"),
-    budget: 168_960,
+    budget: 172_032,
   },
 ];
 
