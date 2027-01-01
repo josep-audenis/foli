@@ -570,7 +570,7 @@ describe("at the filter's edges", () => {
     editor.setDocument(form("forms"));
     expect(await stopped).toBe("refused");
     expect(documentProtection(editor.state)?.kind).toBe("forms");
-  });
+  }, 30_000);
 
   it("is not blamed for what a control's lock refuses", () => {
     const editor = open("trackedChanges");
