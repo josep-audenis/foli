@@ -305,6 +305,7 @@ import {
 } from "./ListDialogs.js";
 import { ListMenu, type ListMenuKind } from "./ListMenu.js";
 import { loadLocalFonts, localFontFamilies, subscribeLocalFonts } from "./localFonts.js";
+import { useMenuInWindow } from "./menu-in-window.js";
 import {
   MessagesContext,
   type ToolbarMessage,
@@ -8590,19 +8591,6 @@ function AppDialog({
       {content({ editor, close: closeOnce })}
     </div>
   );
-}
-
-/** For a menu's element: under its button, but not past the window's edge. */
-function useMenuInWindow() {
-  const menu = useRef<HTMLDivElement>(null);
-  useIsomorphicLayoutEffect(() => {
-    const element = menu.current;
-    if (!element) return;
-    const { left, right } = element.getBoundingClientRect();
-    const past = right + 8 - element.ownerDocument.documentElement.clientWidth;
-    if (past > 0) element.style.translate = `${-Math.min(past, Math.max(0, left - 8))}px 0`;
-  }, []);
-  return menu;
 }
 
 /** A color menu's palette for `state`. */
