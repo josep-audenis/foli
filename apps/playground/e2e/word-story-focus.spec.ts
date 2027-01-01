@@ -104,6 +104,8 @@ for (const [kind, next] of [
 ] as const) {
   test(`${kind}: typing in the find panel stays there`, async ({ page }) => {
     await open(page, kind);
+    // The panel hears its keys once it is drawn for the document just loaded.
+    await page.waitForFunction(() => window.foliEdit.editor.navigation !== null);
     await page.keyboard.press("ControlOrMeta+h");
     const query = page.getByLabel("Find what");
     await query.click();
