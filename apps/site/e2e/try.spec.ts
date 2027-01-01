@@ -405,6 +405,56 @@ test("Compare shows what changed since a chosen file, as tracked changes, in a f
   await expect(page.getByLabel("Recent").locator("option")).toHaveCount(2);
 });
 
+// Phase 56.3: two copies' tracked changes in one document, in place of the one open.
+test("Combine from the keyboard: the other copy's changes join this one's, kept as a version first", async ({
+  page,
+}) => {
+  test.slow(); // axe on the whole editor takes seconds per run in Firefox
+  await open(page);
+  await page.getByRole("tab", { name: "Review" }).click();
+  const button = page.getByRole("button", { name: "Combine", exact: true });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Combine" });
+  const choose = dialog.getByRole("button", { name: "Choose a document…" });
+  await expect(choose).toBeFocused();
+  const chosen = page.waitForEvent("filechooser");
+  await page.keyboard.press("Enter");
+  await (await chosen).setFiles("corpus/word/02-services-agreement-redlined.docx");
+  await expect(dialog).toContainText("02-services-agreement-redlined.docx");
+  await dialog.getByText("More options").focus();
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("radio", { name: "A new document" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("radio", { name: "The document open now" })).toBeChecked();
+  await axe(page);
+  await dialog.getByRole("button", { name: "Combine", exact: true }).focus();
+  const name = await page.locator(".foli-title-name").textContent();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByText("The document as it was is kept as a version.")).toBeVisible();
+  await expect(page.locator(".foli-title-name")).toHaveText(name as string);
+  await expect(page1(page).locator("ins, del").first()).toBeVisible();
+});
+
+test("the Compare dialog fits a narrow window", async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.getByRole("tab", { name: "Review" }).click();
+  // What does not fit is under More.
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Compare", exact: true }).last().click();
+  const dialog = page.getByRole("dialog", { name: "Compare" });
+  await dialog.getByText("More options").click();
+  const box = await dialog.boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(390);
+  for (const inner of await dialog.locator("fieldset, button").all()) {
+    const at = await inner.boundingBox();
+    expect((at?.x ?? 0) + (at?.width ?? 999)).toBeLessThanOrEqual(390);
+  }
+});
+
 test("Compare shows each file's own picture where both have one of the same part name", async ({
   page,
 }) => {

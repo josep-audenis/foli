@@ -840,6 +840,12 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
     line("M17 9h2"),
     line("M17 13h2"),
   ],
+  combine: [
+    ["rect", { x: "2", y: "3", width: "7", height: "10", rx: "1" }],
+    ["rect", { x: "15", y: "3", width: "7", height: "10", rx: "1" }],
+    line("M5.5 13v2a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3v-2"),
+    line("M12 18v4"),
+  ],
   tableDelete: [box, line("M3 9h18"), line("M9 3v18"), line("m13 13 5 5"), line("m18 13-5 5")],
   altText: [
     ["rect", { x: "3", y: "3", width: "18", height: "11", rx: "1" }],

@@ -3613,6 +3613,14 @@ const RIBBON_ITEMS: readonly Item[] = [
     enabled: isWord,
     dialog: (props: ToolbarDialogProps) => <CompareDialog {...props} />,
   },
+  {
+    // Word's Review ▸ Compare ▸ Combine (56.3).
+    key: "combine",
+    label: "Combine",
+    text: "Combine",
+    enabled: isWord,
+    dialog: (props: ToolbarDialogProps) => <CompareDialog {...props} combine />,
+  },
   // Table Layout, Picture Format and the Arrange groups (49.6).
   ...CELL_PLACES,
   {
@@ -4681,6 +4689,7 @@ export type ToolbarItemName =
   | "reviewingPane"
   | "showMarkup"
   | "compare"
+  | "combine"
   | "cellTopLeft"
   | "cellCenterLeft"
   | "cellBottomLeft"
@@ -4748,6 +4757,7 @@ type ToolbarDialogItemName =
   | "formula"
   | "wordCount"
   | "compare"
+  | "combine"
   | "altText"
   | "language"
   | "keyboardShortcuts"
@@ -4908,7 +4918,7 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "tableOfFigures:G updateFigures:V crossReference:RF",
   review:
     "spelling:Q wordCount:W newComment:C2 deleteComment:D previousComment:V nextComment:N " +
-    "showComments:P1 reviewView:TD compare:M restrictEditing:PE " +
+    "showComments:P1 reviewView:TD compare:M combine:B restrictEditing:PE " +
     "showMarkup:TM reviewingPane:TP",
   view:
     "readMode:F printLayout:P webLayout:L1 outlineView:U focusMode:O ruler:R navigationPane:K " +
@@ -5229,7 +5239,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
           t.previousChange,
           t.nextChange,
         ),
-        group("Compare", large(t.compare)),
+        group("Compare", large(t.compare), t.combine),
         group("Protect", large(t.restrictEditing)),
       ],
     },
@@ -5540,7 +5550,7 @@ export const itemShown = (
 ) =>
   (defaults || key !== "setAsDefault") &&
   (comments || !COMMENT_ITEMS.has(key)) &&
-  (comparable || key !== "compare") &&
+  (comparable || (key !== "compare" && key !== "combine")) &&
   (autoFormats || key !== "autoFormat");
 
 /** The built-in items a comment-only toolbar keeps: commenting, review navigation, the view. */

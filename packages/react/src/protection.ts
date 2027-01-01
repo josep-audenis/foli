@@ -35,6 +35,7 @@ const READING: ReadonlySet<string> = new Set([
   "previousChange",
   "nextChange",
   "compare",
+  "combine",
   "restrictEditing",
   "accessibility",
   "navigate",

@@ -2393,6 +2393,17 @@
   border: 1px solid var(--foli-border-color);
   border-radius: 4px;
 }
+.foli-compare details {
+  flex-basis: 100%;
+}
+.foli-compare details fieldset {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.foli-compare .foli-compare-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+}
 .foli-clipboard-dialog h2,
 .foli-clipboard-dialog p,
 .foli-clipboard-dialog dl {
