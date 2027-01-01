@@ -34,7 +34,12 @@ const MARKERS = new Set([
 const TABLE = /^table(Row|Cell)?$/;
 
 const compare = (a: FoliDocument, b: FoliDocument) =>
-  compareDocuments(a, b, { author: "Compare", date: "2026-11-30T12:00:00Z" });
+  compareDocuments(a, b, {
+    author: "Compare",
+    date: "2026-11-30T12:00:00Z",
+    // The original's comments, kept beside the revised one's, are in neither body.
+    settings: { comments: false },
+  });
 const resolved = (d: FoliDocument, accept: boolean) => {
   const editor = createEditor({ document: d });
   editor.run(accept ? acceptAllChanges() : rejectAllChanges());

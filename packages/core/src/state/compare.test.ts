@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MarkJSON, NodeJSON } from "../model/index.js";
 import type { FoliDocument } from "../v3/document.js";
-import { compareDocuments, diff } from "./compare.js";
+import { compareDocuments, compareDocumentsAsync, diff } from "./compare.js";
 import { createEditor } from "./editor.js";
 import { acceptAllChanges, rejectAllChanges, trackedChanges } from "./review.js";
 
@@ -229,6 +229,197 @@ describe("compareDocuments and notes (43.8)", () => {
     });
     expect(stories).toEqual(["footnote:2", "footnote:1"]);
     expect(Object.keys(result.stories ?? {}).sort()).toEqual(["footnote:1", "footnote:2"]);
+  });
+});
+
+/** A document with a header, a note, a text box and a comment, each with the words given. */
+const full = (said: string, more: Partial<FoliDocument> = {}): FoliDocument => {
+  const story = (kind: string, content: NodeJSON[]) =>
+    ({ kind, content: { type: "doc", content } }) as never;
+  return {
+    ...doc(
+      p([
+        { type: "commentStart", attrs: { id: 0 } },
+        text("Noted"),
+        { type: "commentEnd", attrs: { id: 0 } },
+        { type: "commentReference", attrs: { id: 0 } },
+        { type: "noteReference", attrs: { story: "footnote:1" } },
+        { type: "textBox", attrs: { story: "box", width: 900_000, height: 300_000 } },
+        text(" here."),
+      ]),
+    ),
+    schemaVersion: 20,
+    section: { headers: { default: "h1" } },
+    comments: [{ id: 0, author: said, content: [p(`Comment ${said}`)] }],
+    stories: {
+      h1: story("header", [p(`Head ${said}`)]),
+      "footnote:1": story("footnote", [p(`Foot ${said}`)]),
+      box: story("textBox", [p(`Box ${said}`)]),
+    },
+    ...more,
+  };
+};
+const storyText = (d: FoliDocument, id: string) => JSON.stringify(d.stories?.[id]?.content);
+/** Each story's and the body's changes, `+text` and `-text`. */
+const all = (d: FoliDocument) =>
+  Object.fromEntries(
+    [
+      ["body", d.content] as const,
+      ...Object.entries(d.stories ?? {}).map(([id, s]) => [id, s.content] as const),
+    ].map(([id, content]) => {
+      const found: string[] = [];
+      const walk = (node: NodeJSON) => {
+        for (const mark of node.type.startsWith("comment") ? [] : (node.marks ?? []))
+          if (mark.type === "insertion") found.push(`+${node.text ?? node.type}`);
+          else if (mark.type === "deletion") found.push(`-${node.text ?? node.type}`);
+          else if (mark.type === "formatChange") found.push(`~${node.text ?? node.type}`);
+        node.content?.forEach(walk);
+      };
+      walk(content);
+      return [id, found];
+    }),
+  );
+
+describe("headers, notes, text boxes and comments (56.3)", () => {
+  it("compares each with the one in its place", () => {
+    const result = compare(full("old"), full("new"));
+    expect(all(result)).toEqual({
+      body: [],
+      h1: ["-old", "+new"],
+      "footnote:1": ["-old", "+new"],
+      box: ["-old", "+new"],
+    });
+    const editor = createEditor({ document: result });
+    editor.run(rejectAllChanges());
+    for (const id of ["h1", "footnote:1", "box"])
+      expect(storyText(editor.getDocument(), id)).toBe(
+        storyText(createEditor({ document: full("old") }).getDocument(), id),
+      );
+  });
+
+  it("keeps both documents' comments, one they share once", () => {
+    const result = compare(full("old"), full("new"));
+    expect(result.comments.map((c) => [c.id, c.author])).toEqual([
+      [0, "new"],
+      [1, "old"],
+    ]);
+    const ids = JSON.stringify(result.content).match(/"commentReference","attrs":{"id":\d/g);
+    expect(ids).toHaveLength(2);
+    expect(compare(full("old"), full("old")).comments).toHaveLength(1);
+    const without = compareDocuments(full("old"), full("new"), {
+      author: "C",
+      settings: { comments: false },
+    });
+    expect(without.comments.map((c) => c.author)).toEqual(["new"]);
+  });
+
+  it("shows a header only one of them has", () => {
+    const { h1: _, ...stories } = full("new").stories ?? {};
+    const none = full("new", { section: {}, stories });
+    const added = compare(none, full("new"));
+    expect(all(added).h1).toEqual(["+Head new"]);
+    const gone = compare(full("old"), none);
+    const id = gone.section.headers?.default as string;
+    expect(all(gone)[id]).toEqual(["-Head old"]);
+  });
+
+  it("finds a story changed behind a paragraph that reads the same, renumbered notes too", () => {
+    const b = full("old");
+    const renamed = JSON.parse(JSON.stringify(b).replaceAll("footnote:1", "footnote:7"));
+    expect(all(compare(b, renamed))["footnote:7"]).toEqual([]);
+    expect(all(compare(b, renamed)).body).toEqual([]);
+  });
+
+  it("gives a result that is not protected", () => {
+    const controls = {
+      "foli:protection": {
+        kind: "other",
+        ext: '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>',
+      },
+    } as never;
+    const result = compare(full("old", { controls }), full("new", { controls }));
+    expect(result.controls).toBeUndefined();
+    expect(all(result).h1).toEqual(["-old", "+new"]);
+  });
+});
+
+describe("what is compared (56.3)", () => {
+  const made = (a: NodeJSON, b: NodeJSON, options: object) =>
+    compareDocuments(doc(a), doc(b), { author: "C", date: DATE, ...options });
+  const off = (setting: string) => ({ settings: { [setting]: false } });
+
+  it("leaves out what is not wanted, as the revised document has it", () => {
+    const [a, b] = [p("The Cat sat  down"), p("The cat sat down")];
+    expect(all(made(a, b, {})).body).toEqual(["-Cat", "+cat", "-  ", "+ "]);
+    expect(all(made(a, b, off("case"))).body).toEqual(["-  ", "+ "]);
+    expect(all(made(a, b, off("whiteSpace"))).body).toEqual(["-Cat", "+cat"]);
+    const neither = made(a, b, { settings: { case: false, whiteSpace: false } });
+    expect(neither.content).toEqual(body(doc(b)));
+    expect(all(made(p("end"), p("end  ."), off("whiteSpace"))).body).toEqual(["+."]);
+
+    const bold = p([text("word", [{ type: "bold" }])], "Heading1");
+    expect(all(made(p("word"), bold, {})).body).toEqual(["~word"]);
+    expect(made(p("word"), bold, off("formatting")).content).toEqual(body(doc(bold)));
+
+    const [t, u] = [table(["a", "b"]), table(["a", "c"])];
+    const end = p("End");
+    const tables = (options: object) =>
+      compareDocuments(doc(t, end), doc(u, end), { author: "C", ...options });
+    expect(all(tables({})).body).toEqual(["-b", "+c"]);
+    expect(tables(off("tables")).content).toEqual(body(doc(u, end)));
+    expect(
+      compareDocuments(doc(t, end), doc(end), { author: "C", ...off("tables") }).content,
+    ).toEqual(body(doc(end)));
+
+    for (const [setting, id] of [
+      ["headers", "h1"],
+      ["notes", "footnote:1"],
+      ["textBoxes", "box"],
+    ] as const) {
+      const result = compareDocuments(full("old"), full("new"), { author: "C", ...off(setting) });
+      expect(storyText(result, id)).toBe(
+        storyText(createEditor({ document: full("new") }).getDocument(), id),
+      );
+      expect(Object.values(all(result)).flat()).toHaveLength(4);
+    }
+  });
+
+  it("compares fields, or only that there is one", () => {
+    const field = (result: string) =>
+      p([
+        { type: "fieldStart" },
+        { type: "fieldCode", attrs: { text: " PAGE " } },
+        { type: "fieldSeparator" },
+        text(result),
+        { type: "fieldEnd" },
+      ]);
+    expect(all(made(field("1"), field("2"), {})).body).toHaveLength(10);
+    expect(made(field("1"), field("2"), off("fields")).content).toEqual(body(doc(field("2"))));
+    expect(all(made(field("1"), p("x"), off("fields"))).body).toContain("-1");
+  });
+
+  it("shows the characters changed, a joined emoji whole", () => {
+    const level = { level: "character" };
+    expect(all(made(p("the colour of it"), p("the color of it"), level)).body).toEqual(["-u"]);
+    const [family, smaller] = ["👨‍👩‍👧", "👨‍👩‍👦"];
+    expect(all(made(p(`same words ${family}`), p(`same words ${smaller}`), level)).body).toEqual([
+      `-${family}`,
+      `+${smaller}`,
+    ]);
+  });
+});
+
+describe("compareDocumentsAsync", () => {
+  it("gives the same, and stops", async () => {
+    const many = (word: string) =>
+      doc(...Array.from({ length: 3000 }, (_, i) => p(`Line ${i} ${i % 3 ? "same" : word} text.`)));
+    const options = { author: "C", date: DATE };
+    const [a, b] = [many("old"), many("new")];
+    expect(await compareDocumentsAsync(a, b, options)).toEqual(compareDocuments(a, b, options));
+    const stop = new AbortController();
+    const running = compareDocumentsAsync(a, b, { ...options, signal: stop.signal });
+    stop.abort(new Error("stopped"));
+    await expect(running).rejects.toThrow("stopped");
   });
 });
 

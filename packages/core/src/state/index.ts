@@ -79,7 +79,12 @@ export {
   replyToComment,
   resolveComment,
 } from "./comments.js";
-export { type CompareOptions, compareDocuments } from "./compare.js";
+export {
+  type CompareOptions,
+  type CompareSettings,
+  compareDocuments,
+  compareDocumentsAsync,
+} from "./compare.js";
 export {
   addRepeatingItem,
   type ControlInsertOptions,

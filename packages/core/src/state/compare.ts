@@ -6,49 +6,91 @@
  * the same columns row by row and cell by cell. What is only in the original is a tracked
  * deletion, what is only in the revised one an insertion, a run's or paragraph's formatting
  * changed a formatting change. Atomic content (a picture, an equation, a field) is equal or
- * deleted and inserted whole. The body only: the headers, footers, notes, comments, styles,
- * numbering and settings are the revised document's.
+ * deleted and inserted whole. Headers, footers, notes and text boxes are compared as the body is
+ * (56.3), each with the one in its place; comments of both are kept. The styles, numbering and
+ * settings are the revised document's.
  *
  * The work is bounded: a diff fills a table of at most `MAX_CELLS` cells (and all of them
  * together `BUDGET`); beyond, it matches on what appears once in both (patience), and what is
  * still too large is deleted and inserted whole.
  */
 import { deepEqual } from "../model/attrs.js";
-import { Fragment, type Mark, type Node, type TextNode } from "../model/index.js";
 import {
+  Fragment,
+  type Mark,
+  type Node,
+  type NodeJSON,
+  type Schema,
+  type TextNode,
+} from "../model/index.js";
+import {
+  type CommentJSON,
   type FoliDocument,
   parseDocument,
   type ResourceJSON,
   SCHEMA_VERSION,
+  type SectionJSON,
   type StoryJSON,
 } from "../v3/document.js";
 import { RUN_PROPERTY_MARKS } from "../v3/schema.js";
-import { createEditor, type EditorDocument } from "./editor.js";
+import { createEditor, type Editor, type EditorDocument } from "./editor.js";
+import { PROTECTION } from "./protecteddoc.js";
 import { acceptAllChanges } from "./review.js";
+import { documentSections, type StorySide, type StoryVariant, storyOfSection } from "./sections.js";
 import { now, propertiesOf, sameProperties } from "./track.js";
+import { type WordContext, wordContext } from "./word.js";
+
+/**
+ * What Word's Compare dialog asks to compare: each unless it is false. What is not compared is as
+ * the revised document has it, its difference unsaid.
+ */
+export interface CompareSettings {
+  /** "Cat" and "cat" are two words. */
+  case?: boolean;
+  /** Spaces and tabs. */
+  whiteSpace?: boolean;
+  /** Characters' and paragraphs' formatting. */
+  formatting?: boolean;
+  tables?: boolean;
+  /** Headers and footers. */
+  headers?: boolean;
+  /** Footnotes and endnotes. */
+  notes?: boolean;
+  textBoxes?: boolean;
+  fields?: boolean;
+  /** The comments only the original has are kept beside the revised document's. */
+  comments?: boolean;
+}
 
 export interface CompareOptions {
   /** Whose changes they are shown as (Word asks: "Label changes with"). */
   author: string;
   /** Their date, as Word writes it (UTC, to the second). Default: now. */
   date?: string;
+  settings?: CompareSettings;
+  /** What is shown changed in a word that differs: all of it (the default), or its characters. */
+  level?: "word" | "character";
 }
 
 /** Cells of one diff's table; beyond, patience, then delete and insert. */
-const MAX_CELLS = 4_000_000;
+export const MAX_CELLS = 4_000_000;
 /** Cells of all diffs of one comparison together. */
-const BUDGET = 50_000_000;
+export const BUDGET = 50_000_000;
 /** Region pairs tried as alike before pairing in order. */
 const MAX_PAIRS = 2_500;
 
-const EQ = 0;
-const DEL = 1;
-const INS = 2;
+/** @internal */
+export const EQ = 0;
+/** @internal */
+export const DEL = 1;
+/** @internal */
+export const INS = 2;
 /** An operation: equal, deleted (of `a`) or inserted (of `b`), with the indexes it concerns. */
 type Op = [op: number, i: number, j: number];
 
 /** Inline nodes that are no content: the revised document's are kept, the original's dropped. */
-const MARKERS = new Set([
+/** @internal */
+export const MARKERS = new Set([
   "bookmarkStart",
   "bookmarkEnd",
   "commentStart",
@@ -57,23 +99,77 @@ const MARKERS = new Set([
   "controlStart",
   "controlEnd",
 ]);
-const RUN_MARKS = new Set<string>(RUN_PROPERTY_MARKS);
+/** @internal */
+export const RUN_MARKS = new Set<string>(RUN_PROPERTY_MARKS);
 /** Word's comparison granularity: words, runs of spaces, each other character. */
-const WORD = /[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu;
+export const WORD = /[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu;
+/** Each character as read: with its marks, a joined emoji whole. */
+const CHARACTER = /\P{M}(?:\p{M}|\p{EMod}|\u200d\P{M})*|\p{M}+/gsu;
+const COMMENT_MARKERS = new Set(["commentStart", "commentEnd", "commentReference"]);
 
 /**
  * The revised document showing, as tracked changes in `author`'s name, how it differs from the
- * original: what to accept to get the revised one, to reject to get the original's body back.
+ * original: what to accept to get the revised one, to reject to get the original's text back.
  * Either may hold tracked changes: they are compared as if accepted. The result has the revised
- * document's envelope (styles, settings, sections, headers, footers, notes and comments).
+ * document's envelope (styles, settings, sections), without its protection, which would keep the
+ * changes from being accepted.
  */
 export function compareDocuments(
   original: EditorDocument,
   revised: EditorDocument,
   options: CompareOptions,
 ): FoliDocument {
-  const a = accepted(original);
+  return atOnce(comparing(original, revised, options));
+}
+
+/**
+ * `compareDocuments` a little at a time, for a page that stays usable meanwhile; `signal` stops it
+ * (the promise rejects with its reason).
+ */
+export function compareDocumentsAsync(
+  original: EditorDocument,
+  revised: EditorDocument,
+  options: CompareOptions & { signal?: AbortSignal },
+): Promise<FoliDocument> {
+  return inSteps(comparing(original, revised, options), options.signal);
+}
+
+/** Work that can pause at each `yield`. @internal */
+export type Steps<T> = Generator<undefined, T, undefined>;
+/** @internal */
+export function atOnce<T>(steps: Steps<T>): T {
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value as T;
+  }
+}
+/** At most so long without letting the page go on, in ms. */
+const SLICE_MS = 30;
+/** @internal */
+export async function inSteps<T>(steps: Steps<T>, signal?: AbortSignal): Promise<T> {
+  for (;;) {
+    signal?.throwIfAborted();
+    const until = Date.now() + SLICE_MS;
+    do {
+      const { done, value } = steps.next();
+      if (done) return value as T;
+    } while (Date.now() < until);
+    await new Promise((next) => setTimeout(next));
+  }
+}
+
+function* comparing(
+  original: EditorDocument,
+  revised: EditorDocument,
+  options: CompareOptions,
+): Steps<FoliDocument> {
+  const on = (setting: keyof CompareSettings) => options.settings?.[setting] !== false;
+  const ours = accepted(original);
+  yield;
   const b = accepted(revised);
+  yield;
+  const comments = mergeComments(ours.doc.comments, b.doc.comments);
+  const a = { ...ours, node: withCommentIds(ours.node, comments.ids) };
   const schema = b.node.type.schema;
   const date = options.date ?? now();
   let id = Math.max(maxId(a.doc), maxId(b.doc)) + 1;
@@ -81,11 +177,39 @@ export function compareDocuments(
   const reviewMark = (type: "insertion" | "deletion") => schema.mark(type, record());
   const budget = { cells: BUDGET };
   const tokensOf = new WeakMap<Node, Token[]>();
+  /** The comments of the original alone whose place is in the result, by their id there. */
+  const anchored = new Set<number>();
+  const cut = {
+    word: options.level === "character" ? CHARACTER : WORD,
+    text: (word: string) => {
+      const cased = on("case") ? word : word.toLowerCase();
+      return on("whiteSpace") ? cased : cased.replace(/\s+/g, " ");
+    },
+    fields: on("fields"),
+  };
   const tokens = (block: Node) => {
-    const list = tokensOf.get(block) ?? tokenize(block);
-    tokensOf.set(block, list);
+    let list = tokensOf.get(block);
+    if (!list) {
+      list = tokenize(block, cut);
+      tokensOf.set(block, list);
+    }
     return list;
   };
+  const wordsOf = new WeakMap<Node, readonly string[]>();
+  /** What two blocks are alike by: their words, whatever the level. */
+  const words = (block: Node) => {
+    let list = wordsOf.get(block);
+    if (!list) {
+      list = (block.textContent.match(WORD) ?? [])
+        .filter((word) => word.trim().length > 1)
+        .map(cut.text);
+      wordsOf.set(block, list);
+    }
+    return list;
+  };
+  /** The stories in one place of both, still to compare. */
+  const pairs: [ours: string, theirs: string][] = [];
+  const compared = new Map<string, Node>();
 
   // The original's notes, boxes and pictures its deleted content refers to, kept: under a key of
   // their own where the revised document has that key for something else.
@@ -166,9 +290,17 @@ export function compareDocuments(
   const marked = (nodes: readonly Node[], mark: Mark, deleting: boolean): Node[] =>
     nodes.flatMap((node) =>
       MARKERS.has(node.type.name) && deleting
-        ? []
+        ? commentMarker(node)
         : [(deleting ? fromOriginal(node) : node).mark(mark.addToSet(node.marks))],
     );
+  /** A marker only the original has: kept for a comment only it has, when those are wanted. */
+  const commentMarker = (node: Node): Node[] => {
+    if (!COMMENT_MARKERS.has(node.type.name) || !on("comments")) return [];
+    const id = node.attrs.id as number;
+    if (!comments.isAdded(id)) return [];
+    anchored.add(id);
+    return [node];
+  };
   const children = (node: Node) => Array.from({ length: node.childCount }, (_, i) => node.child(i));
 
   /** A block only in the original, as deleted (none for blocks a change cannot record). */
@@ -195,7 +327,9 @@ export function compareDocuments(
     node.isTextblock
       ? node.type.create(
           deletedAttrs(node),
-          children(node).flatMap((c) => (MARKERS.has(c.type.name) ? [] : [fromOriginal(c)])),
+          children(node).flatMap((c) =>
+            MARKERS.has(c.type.name) ? commentMarker(c) : [fromOriginal(c)],
+          ),
           node.marks,
         )
       : node.isLeaf
@@ -240,9 +374,9 @@ export function compareDocuments(
 
   /** A paragraph of both: its words compared, its formatting and its runs'. */
   const paragraph = (p: Node, q: Node): Node => {
-    if (p.eq(q)) return q;
+    if (p.eq(q) && !refers(q)) return q;
     const attrs = { ...q.attrs };
-    if (!sameProperties(p.attrs, q.attrs))
+    if (on("formatting") && !sameProperties(p.attrs, q.attrs))
       attrs.formatChange = { ...record(), previous: propertiesOf(p.attrs) };
     const x = tokens(p);
     const y = tokens(q);
@@ -251,6 +385,13 @@ export function compareDocuments(
     let insertion: Mark | null = null;
     let format: { previous: string; mark: Mark } | null = null;
     for (const [op, i, j] of diff(keys(x), keys(y), budget)) {
+      if (op !== EQ && !on("whiteSpace")) {
+        const { key, nodes } = (op === DEL ? x[i] : y[j]) as Token;
+        if (key === "t " || nodes[0]?.type.name === "tab") {
+          if (op === INS) out.push(...nodes);
+          continue;
+        }
+      }
       if (op === DEL) {
         format = null;
         deletion ??= reviewMark("deletion");
@@ -266,8 +407,16 @@ export function compareDocuments(
       deletion = insertion = null;
       const before = (x[i] as Token).nodes;
       (y[j] as Token).nodes.forEach((node, k) => {
-        const previous = runMarks(before[k] as Node);
-        if (MARKERS.has(node.type.name) || previous === runMarks(node)) {
+        const was = before[k];
+        if (typeof node.attrs.story === "string" && typeof was?.attrs.story === "string")
+          pairs.push([was.attrs.story, node.attrs.story]);
+        const previous = was ? runMarks(was) : "";
+        if (
+          !on("formatting") ||
+          !was ||
+          MARKERS.has(node.type.name) ||
+          previous === runMarks(node)
+        ) {
           format = null;
           out.push(node);
           return;
@@ -284,28 +433,30 @@ export function compareDocuments(
   };
 
   /** A table of both: row by row when it has the same columns, else deleted and inserted. */
-  const table = (t: Node, u: Node): Node[] => {
-    if (t.eq(u)) return [u];
+  const table = function* (t: Node, u: Node): Steps<Node[]> {
+    if (t.eq(u) && !refers(u)) return [u];
     if ((t.attrs.grid as unknown[]).length !== (u.attrs.grid as unknown[]).length)
       return [...deleted(t), ...inserted(u)];
     const x = children(t);
     const y = children(u);
-    const rows = regions(
+    const rows = yield* regions(
       diff(x.map(json), y.map(json), budget),
-      (i, j) => alike(x[i] as Node, y[j] as Node, tokens),
+      (i, j) => alike(x[i] as Node, y[j] as Node, words),
       (i) => deletedRow(x[i] as Node),
       (j) => inserted(y[j] as Node)[0] as Node,
-      (i, j) => {
+      function* (i, j) {
         const row = y[j] as Node;
         const before = x[i] as Node;
-        if (before.eq(row)) return row;
-        const cells = children(row).map((cell, c) =>
-          cell.type.create(
-            cell.attrs,
-            blocks(children(before.child(c)), children(cell)),
-            cell.marks,
-          ),
-        );
+        if (before.eq(row) && !refers(row)) return row;
+        const cells: Node[] = [];
+        for (const [c, cell] of children(row).entries())
+          cells.push(
+            cell.type.create(
+              cell.attrs,
+              yield* blocks(children(before.child(c)), children(cell)),
+              cell.marks,
+            ),
+          );
         return row.type.create(row.attrs, cells, row.marks);
       },
     );
@@ -313,26 +464,32 @@ export function compareDocuments(
   };
 
   /** Blocks of both versions compared: the revised ones with what changed tracked. */
-  const blocks = (x: readonly Node[], y: readonly Node[]): Node[] => {
+  const blocks = function* (all: readonly Node[], y: readonly Node[]): Steps<Node[]> {
+    // Tables not compared: the revised document's, as they are.
+    const x = on("tables") ? all : all.filter((block) => block.type.name !== "table");
     const key = (block: Node) =>
       block.isTextblock
-        ? `p${String(block.attrs.style ?? "")}\u0001${keys(tokens(block))
+        ? `p${on("formatting") ? String(block.attrs.style ?? "") : ""}\u0001${keys(tokens(block))
             .filter((k) => k[0] !== "m")
             .join("\u0001")}`
         : json(block);
-    const out = regions(
+    const found = yield* regions(
       diff(x.map(key), y.map(key), budget),
-      (i, j) => alike(x[i] as Node, y[j] as Node, tokens),
+      (i, j) => alike(x[i] as Node, y[j] as Node, words),
       (i) => deleted(x[i] as Node),
-      (j) => inserted(y[j] as Node),
-      (i, j) => {
+      (j) => {
+        const block = y[j] as Node;
+        return block.type.name === "table" && !on("tables") ? [block] : inserted(block);
+      },
+      function* (i, j) {
         const p = x[i] as Node;
         const q = y[j] as Node;
         if (p.isTextblock && q.isTextblock) return [paragraph(p, q)];
-        if (p.type.name === "table" && q.type.name === "table") return table(p, q);
+        if (p.type.name === "table" && q.type.name === "table") return yield* table(p, q);
         return p.eq(q) ? [q] : [...deleted(p), ...inserted(q)];
       },
-    ).flat();
+    );
+    const out = found.flat();
     // Word's tables never touch (it would merge them): a deleted one and an inserted one apart,
     // by a paragraph inserted and deleted, which accepting and rejecting both remove.
     for (let k = out.length - 1; k > 0; k--)
@@ -343,27 +500,231 @@ export function compareDocuments(
     return out;
   };
 
-  const body = schema.topNodeType.create(null, blocks(children(a.node), children(b.node)));
-  const stories = { ...kept.stories, ...b.doc.stories };
+  const body = schema.topNodeType.create(null, yield* blocks(children(a.node), children(b.node)));
+  // Headers and footers: each section's own with the one the original shows there.
+  const gone: { section: number; side: StorySide; variant: StoryVariant; id: string }[] = [];
+  if (on("headers"))
+    for (const { section, side, variant, ours, theirs } of headerPlaces(a.sections, b.sections)) {
+      if (theirs) pairs.push([ours ?? "", theirs]);
+      else if (ours) gone.push({ section, side, variant, id: keyOf("stories", ours) });
+    }
+  // A story compared may hold others (a header's text box).
+  const wanted = { header: "headers", footer: "headers", textBox: "textBoxes" } as const;
+  for (let pair = pairs.pop(); pair; pair = pairs.pop()) {
+    const [ours, theirs] = pair;
+    const was = a.stories.get(ours);
+    const is = b.stories.get(theirs);
+    if (!is || compared.has(theirs)) continue;
+    if (!on(is.kind in wanted ? wanted[is.kind as keyof typeof wanted] : "notes")) continue;
+    compared.set(theirs, is.doc);
+    const content = yield* blocks(was ? children(was.doc) : [], children(is.doc));
+    compared.set(theirs, schema.topNodeType.create(null, was ? content : lastKept(content)));
+  }
+  const stories: Record<string, StoryJSON> = { ...kept.stories, ...b.doc.stories };
+  for (const [id, node] of compared)
+    stories[id] = { ...(b.doc.stories?.[id] as StoryJSON), content: node.toJSON() };
+  for (const { id } of gone) {
+    const story = stories[id] as StoryJSON;
+    const { doc } = schemaStory(schema, story);
+    stories[id] = {
+      ...story,
+      content: schema.topNodeType.create(null, lastKept(children(doc).flatMap(deleted))).toJSON(),
+    };
+  }
   const resources = { ...kept.resources, ...b.doc.resources };
+  const content = body.toJSON();
+  const controls = withoutProtection(b.doc.controls);
+  const { controls: _, ...envelope } = b.doc;
   return parseDocument({
-    ...b.doc,
+    ...envelope,
+    ...withHeaders(content, b.doc.section, gone),
     schemaVersion: SCHEMA_VERSION,
+    comments: [...b.doc.comments, ...comments.kept(anchored)],
+    ...(controls ? { controls } : {}),
     ...(Object.keys(resources).length ? { resources } : {}),
     ...(Object.keys(stories).length ? { stories } : {}),
-    content: body.toJSON(),
   });
 }
 
-/** `document` with its tracked changes accepted, and its body. */
-function accepted(document: EditorDocument): { doc: FoliDocument; node: Node } {
-  const editor = createEditor({ document });
-  editor.run(acceptAllChanges());
-  return { doc: editor.getDocument(), node: editor.state.doc };
+/** Blocks all inserted or all deleted: the last paragraph's mark is not, as a story keeps one. */
+function lastKept(blocks: Node[]): Node[] {
+  const last = blocks.at(-1);
+  return last?.isTextblock
+    ? [
+        ...blocks.slice(0, -1),
+        last.type.create({ ...last.attrs, revision: null }, last.content, last.marks),
+      ]
+    : blocks;
 }
 
-/** The largest id of a change (anything with an id and an author) in a document, or -1. */
-function maxId(value: unknown): number {
+const schemaStory = (schema: Schema, story: StoryJSON) => ({
+  doc: schema.nodeFromJSON(story.content),
+});
+
+/** Whether a block equal in both may still differ: in the notes and boxes it refers to. */
+function refers(block: Node): boolean {
+  let found = false;
+  block.descendants((node) => {
+    found ||= typeof node.attrs.story === "string";
+    return !found;
+  });
+  return found;
+}
+
+/**
+ * Where headers and footers stand in both documents, section by section: where the second has one
+ * of its own, with what the first shows there; and where only the first has one. @internal
+ */
+export function* headerPlaces(
+  a: readonly SectionJSON[],
+  b: readonly SectionJSON[],
+): Generator<{
+  section: number;
+  side: StorySide;
+  variant: StoryVariant;
+  ours: string | null;
+  theirs: string | null;
+}> {
+  for (const [section, setup] of b.entries())
+    for (const side of ["header", "footer"] as const)
+      for (const variant of ["default", "first", "even"] as const) {
+        const own = setup[side === "header" ? "headers" : "footers"]?.[variant];
+        const ours = storyOfSection(a, section, side, variant);
+        if (own) yield { section, side, variant, ours: ours?.id ?? null, theirs: own };
+        else if (ours?.section === section && !storyOfSection(b, section, side, variant))
+          yield { section, side, variant, ours: ours.id, theirs: null };
+      }
+}
+
+/** `content` and `section` with a reference to each of `added` in its section's setup. @internal */
+export function withHeaders(
+  content: NodeJSON,
+  section: SectionJSON,
+  added: readonly { section: number; side: StorySide; variant: StoryVariant; id: string }[],
+): { content: NodeJSON; section: SectionJSON } {
+  if (!added.length) return { content, section };
+  const add = (setup: SectionJSON, index: number): SectionJSON =>
+    added
+      .filter((header) => header.section === index)
+      .reduce(
+        (next, { side, variant, id }) => {
+          const key = side === "header" ? "headers" : "footers";
+          next[key] = { ...next[key], [variant]: id };
+          return next;
+        },
+        { ...setup },
+      );
+  let index = 0;
+  const blocks = (content.content ?? []).map((block) =>
+    block.attrs?.section
+      ? {
+          ...block,
+          attrs: { ...block.attrs, section: add(block.attrs.section as SectionJSON, index++) },
+        }
+      : block,
+  );
+  return { content: { ...content, content: blocks }, section: add(section, index) };
+}
+
+/** A document's controls without its protection: a comparison's changes are there to be settled. @internal */
+export function withoutProtection(controls: FoliDocument["controls"]): FoliDocument["controls"] {
+  const { [PROTECTION]: _, ...rest } = controls ?? {};
+  return Object.keys(rest).length ? rest : undefined;
+}
+
+/** What of two documents' comments is the same, and what the first's are called beside the second's. */
+interface MergedComments {
+  /** Each comment of the first: its id in the second (one author, date and text), or a free one. */
+  readonly ids: ReadonlyMap<number, number>;
+  /** Whether an id is that of a comment only the first has. */
+  isAdded(id: number): boolean;
+  /** Those only the first has whose place was found, or which answer one that is there. */
+  kept(anchored: ReadonlySet<number>): CommentJSON[];
+}
+
+/** @internal */
+export function mergeComments(
+  from: readonly CommentJSON[],
+  to: readonly CommentJSON[],
+): MergedComments {
+  const identity = (c: CommentJSON) => JSON.stringify([c.author, c.date ?? "", textOf(c.content)]);
+  const there = new Map<string, number[]>();
+  for (const comment of to) {
+    const key = identity(comment);
+    const list = there.get(key);
+    if (list) list.push(comment.id);
+    else there.set(key, [comment.id]);
+  }
+  const ids = new Map<number, number>();
+  const added = new Set<number>();
+  let free = to.reduce((max, c) => Math.max(max, c.id), -1) + 1;
+  for (const comment of from) {
+    const match = there.get(identity(comment))?.shift();
+    if (match === undefined) added.add(free);
+    ids.set(comment.id, match ?? free++);
+  }
+  return {
+    ids,
+    isAdded: (id) => added.has(id),
+    kept: (anchored) => {
+      const here = new Set([...anchored, ...to.map((c) => c.id)]);
+      return from.flatMap((comment) => {
+        const id = ids.get(comment.id) as number;
+        const { parent: was, ...rest } = comment;
+        const parent = was === undefined ? undefined : ids.get(was);
+        if (!added.has(id) || !(here.has(id) || (parent !== undefined && here.has(parent))))
+          return [];
+        here.add(id);
+        return [{ ...rest, id, ...(parent === undefined ? {} : { parent }) }];
+      });
+    },
+  };
+}
+
+/** `node` with its comments' markers under their ids of `ids`; one without any as it is. */
+function withCommentIds(node: Node, ids: ReadonlyMap<number, number>): Node {
+  if (COMMENT_MARKERS.has(node.type.name)) {
+    const id = ids.get(node.attrs.id as number);
+    return id === undefined || id === node.attrs.id
+      ? node
+      : node.type.create({ ...node.attrs, id }, null, node.marks);
+  }
+  let changed = false;
+  const content = Array.from({ length: node.childCount }, (_, i) => {
+    const child = withCommentIds(node.child(i), ids);
+    changed ||= child !== node.child(i);
+    return child;
+  });
+  return changed ? node.type.create(node.attrs, content, node.marks) : node;
+}
+const textOf = (nodes: readonly NodeJSON[]): string =>
+  nodes.map((node) => node.text ?? textOf(node.content ?? [])).join("\n");
+
+/** `document` with its tracked changes accepted, and its body. */
+function accepted(document: EditorDocument) {
+  // Its protection is for who edits it, not for who compares it.
+  const editor = createEditor({ document, protection: "ignore" });
+  editor.run(acceptAllChanges());
+  return opened(editor);
+}
+/** What is read of a document to compare it. @internal */
+export function opened(editor: Editor): {
+  doc: FoliDocument;
+  node: Node;
+  stories: WordContext["stories"];
+  sections: readonly SectionJSON[];
+} {
+  const { state } = editor;
+  return {
+    doc: editor.getDocument(),
+    node: state.doc,
+    stories: (wordContext(state) as WordContext).stories,
+    sections: documentSections(state).map(({ setup }) => setup),
+  };
+}
+
+/** The largest id of a change (anything with an id and an author) in a document, or -1. @internal */
+export function maxId(value: unknown): number {
   let max = -1;
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) v.forEach(walk);
@@ -377,8 +738,10 @@ function maxId(value: unknown): number {
   return max;
 }
 
-const json = (node: Node) => JSON.stringify(node.toJSON());
-const runMarks = (node: Node) =>
+/** @internal */
+export const json = (node: Node) => JSON.stringify(node.toJSON());
+/** @internal */
+export const runMarks = (node: Node) =>
   JSON.stringify(node.marks.filter((m) => RUN_MARKS.has(m.type.name)).map((m) => m.toJSON()));
 
 /**
@@ -392,12 +755,19 @@ interface Token {
 }
 const keys = (tokens: readonly Token[]) => tokens.map((t) => t.key);
 
-function tokenize(block: Node): Token[] {
+/** How tokens are cut and told apart. */
+interface Cut {
+  readonly word: RegExp;
+  readonly text: (word: string) => string;
+  readonly fields: boolean;
+}
+
+function tokenize(block: Node, cut: Cut): Token[] {
   const out: Token[] = [];
   let field: Token | null = null;
   let depth = 0;
   const close = (t: Token) => {
-    t.key = `f${JSON.stringify(t.nodes.map((n) => n.toJSON()))}`;
+    t.key = cut.fields ? `f${JSON.stringify(t.nodes.map((n) => n.toJSON()))}` : "f";
   };
   block.forEach((node) => {
     const name = node.type.name;
@@ -415,10 +785,13 @@ function tokenize(block: Node): Token[] {
       depth = 1;
       out.push(field);
     } else if (node.isText)
-      for (const [word] of (node as TextNode).text.matchAll(WORD))
-        out.push({ key: `t${word}`, nodes: [(node as TextNode).withText(word)] });
+      for (const [word] of (node as TextNode).text.matchAll(cut.word))
+        out.push({ key: `t${cut.text(word)}`, nodes: [(node as TextNode).withText(word)] });
     else {
       const { marks: _, ...rest } = node.toJSON();
+      // A note or a box is the same by its place: what it says is compared on its own.
+      if (rest.attrs && typeof rest.attrs.story === "string")
+        rest.attrs = { ...rest.attrs, story: "" };
       out.push({ key: (MARKERS.has(name) ? "m" : "n") + JSON.stringify(rest), nodes: [node] });
     }
   });
@@ -428,7 +801,7 @@ function tokenize(block: Node): Token[] {
 }
 
 /** Whether two blocks of a changed region are one changed block: alike paragraphs, or tables. */
-function alike(p: Node, q: Node, tokens: (block: Node) => Token[]): boolean {
+function alike(p: Node, q: Node, wordsOf: (block: Node) => readonly string[]): boolean {
   if (p.type.name === "table" && q.type.name === "table") return true;
   // Rows: of as many cells, and alike in their words as paragraphs are.
   const row = p.type.name === "tableRow" && q.type.name === "tableRow";
@@ -436,8 +809,9 @@ function alike(p: Node, q: Node, tokens: (block: Node) => Token[]): boolean {
   // Dice's coefficient over their words: half of them shared.
   const words = (node: Node) => {
     const out: string[] = [];
-    const add = (block: Node) =>
-      out.push(...keys(tokens(block)).filter((k) => k[0] === "t" && k.trim().length > 1));
+    const add = (block: Node) => {
+      for (const word of wordsOf(block)) out.push(word);
+    };
     if (node.isTextblock) add(node);
     else
       node.descendants((child) => {
@@ -466,17 +840,18 @@ function alike(p: Node, q: Node, tokens: (block: Node) => Token[]): boolean {
  * The output of a diff, its runs of deletions and insertions (a changed region) paired where
  * alike (as many as can be, in order; in order alone when the region is large).
  */
-function regions<T>(
+function* regions<T>(
   ops: readonly Op[],
   similar: (i: number, j: number) => boolean,
   del: (i: number) => T,
   ins: (j: number) => T,
-  pair: (i: number, j: number) => T,
-): T[] {
+  pair: (i: number, j: number) => Steps<T>,
+): Steps<T[]> {
   const out: T[] = [];
   let dels: number[] = [];
   let inss: number[] = [];
-  const flush = () => {
+  const flush = function* (): Steps<void> {
+    yield;
     const m = dels.length;
     const n = inss.length;
     if (m && n && m * n <= MAX_PAIRS) {
@@ -485,7 +860,7 @@ function regions<T>(
       for (const [op, i, j] of lcs(m, n, (i, j) => similar(d[i] as number, s[j] as number)))
         out.push(
           op === EQ
-            ? pair(d[i] as number, s[j] as number)
+            ? yield* pair(d[i] as number, s[j] as number)
             : op === DEL
               ? del(d[i] as number)
               : ins(s[j] as number),
@@ -494,7 +869,7 @@ function regions<T>(
       for (let k = 0; k < Math.max(m, n); k++) {
         const i = dels[k];
         const j = inss[k];
-        if (i !== undefined && j !== undefined && similar(i, j)) out.push(pair(i, j));
+        if (i !== undefined && j !== undefined && similar(i, j)) out.push(yield* pair(i, j));
         else {
           if (i !== undefined) out.push(del(i));
           if (j !== undefined) out.push(ins(j));
@@ -507,11 +882,12 @@ function regions<T>(
     if (op === DEL) dels.push(i);
     else if (op === INS) inss.push(j);
     else {
-      flush();
-      out.push(pair(i, j));
+      if (dels.length || inss.length) yield* flush();
+      out.push(yield* pair(i, j));
+      if (!(out.length & 63)) yield;
     }
   }
-  flush();
+  yield* flush();
   return out;
 }
 
@@ -618,7 +994,8 @@ function anchors(
 }
 
 /** A longest common subsequence of `m` and `n` items by `eq`, as operations in order. */
-function lcs(m: number, n: number, eq: (i: number, j: number) => boolean): Op[] {
+/** @internal */
+export function lcs(m: number, n: number, eq: (i: number, j: number) => boolean): Op[] {
   const w = n + 1;
   const table = new Uint32Array((m + 1) * w);
   for (let i = m - 1; i >= 0; i--)
