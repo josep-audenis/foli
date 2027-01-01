@@ -212,7 +212,6 @@ export class WordRenderer {
   /** For the clipboard (`clipboardBlocks`): links as links, list numbers as Word's HTML has them. */
   readonly #clipboard: boolean;
   /** How tracked changes show. */
-  /** How changes show. */
   readonly #review: ReviewLook;
   /** Where pictures' images are shown from. */
   readonly #image: ImageSource | undefined;

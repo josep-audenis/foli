@@ -223,8 +223,9 @@ export async function unprotectDocument(editor: Editor, password = ""): Promise<
     const kept = keptOf(editor.state);
     if (!kept?.protection) return "notProtected";
     if (kept.protection.password === "unknown") return "unknownPassword";
-    if (kept.hash && !(await checkPassword(password, kept.hash))) return "wrongPassword";
+    const isRight = !kept.hash || (await checkPassword(password, kept.hash));
     if (wordContext(editor.state)?.id !== id) return "refused";
+    if (!isRight) return "wrongPassword";
     // Another protection by now (someone stopped it and started again): asked again of that one.
     if (keptOf(editor.state) !== kept) continue;
     editor.run(setProtection(null, null));

@@ -88,9 +88,15 @@ test("balloons stand beside the page, where their changes are", async ({ page })
   expect(await page.evaluate(() => window.foliEdit.editor.state.doc.textContent)).toMatch(
     /^Kept (X)?gone(X)? and newThen/,
   );
+  // Printed, by the browser's own command too: what was in a balloon is in the line.
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await page.emulateMedia({ media: "print" });
-  await expect(balloons(page).first()).toBeHidden();
+  await expect(balloons(page)).toHaveCount(0);
+  await expect(editor(page).getByText("gone")).toBeVisible();
   await page.emulateMedia({ media: "screen" });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(balloons(page)).toHaveCount(3);
+  await expect(editor(page).getByText("gone")).toBeHidden();
   await markup(page, "Show all revisions inline");
   await expect(balloons(page)).toHaveCount(0);
   await expect(editor(page).getByText("gone")).toBeVisible();

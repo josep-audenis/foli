@@ -6,6 +6,7 @@ import {
   type FoliDocument,
   type ProtectionKind,
   parseDocument,
+  protectDocument,
   toggleRestrictPane,
   trackState,
 } from "@folijs/core";
@@ -14,6 +15,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { createRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  FoliContextMenu,
   FoliEditor,
   type FoliEditorHandle,
   type FoliEditorProps,
@@ -116,8 +118,35 @@ describe("a protected document's toolbar", () => {
     expect((await screen.findByText(/only its form fields/)).getAttribute("role")).toBe("status");
     act(() => editor.select(8));
     expect(off("Bold")).toBe(false);
+    // Not the paragraph, which is more than the field.
+    expect([off("Center"), off("Bulleted list"), off("Italic")]).toEqual([true, true, false]);
     tab("Layout");
     expect(off("Margins")).toBe(true);
+  });
+
+  it("formats whole paragraphs in a field that has them", () => {
+    const whole = form("forms");
+    const [line] = (whole.content as { content: { content: object[] }[] }).content;
+    const [, , text] = (line as { content: object[] }).content;
+    const content = {
+      type: "doc",
+      content: [{ type: "paragraph", attrs: { controls: ["a"] }, content: [text] }],
+    };
+    const controls = { ...whole.controls, a: { kind: "richText" } };
+    const initialContent = parseDocument({ ...whole, content, controls } as FoliDocument);
+    const editor = open("forms", { initialContent });
+    tab("Home");
+    act(() => editor.select(2));
+    expect(off("Center")).toBe(false);
+    fireEvent.click(button("Center"));
+    expect(JSON.stringify(editor.getDocument().content)).toContain('"center"');
+  });
+
+  it("offers no comment in a form's context menu, whatever the app lets one do", () => {
+    const editor = open("forms", { commentOnly: true });
+    act(() => editor.select(7, 9));
+    render(<FoliContextMenu editor={editor} commentOnly at={{ x: 1, y: 1 }} onClose={() => {}} />);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Copy"]);
   });
 });
 
@@ -164,7 +193,22 @@ describe("Restrict Editing", () => {
     const editor = open("forms", { readOnly: true });
     act(() => void editor.run(toggleRestrictPane));
     expect(screen.queryByRole("region", { name: "Restrict Editing" })).toBeNull();
+    // Said in the status bar, where nothing can be opened from it.
+    expect(screen.getByText("Protected").tagName).toBe("SPAN");
   });
+
+  it("leaves the focus in the document when a wrong password is found out", async () => {
+    const editor = open(null);
+    await act(async () => void (await protectDocument(editor, "trackedChanges", "pw")));
+    act(() => void editor.run(toggleRestrictPane));
+    const field = within(pane()).getByLabelText<HTMLInputElement>("Password");
+    field.value = "no";
+    fireEvent.click(within(pane()).getByRole("button", { name: "Stop protection" }));
+    const page = screen.getByRole("textbox", { name: "Document" });
+    act(() => page.focus());
+    await waitFor(() => within(pane()).getByRole("alert"), { timeout: 15_000 });
+    expect(document.activeElement).toBe(page);
+  }, 50_000);
 
   it("is not followed by an app that says so, and stays in the document", () => {
     const editor = open("readOnly", { protection: "ignore" });

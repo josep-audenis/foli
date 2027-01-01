@@ -234,6 +234,7 @@ export {
   type EditorOptions,
   EditorState,
   type EditorStateConfig,
+  type EntryToSettle,
   editComment,
   ensureStory,
   entryText,

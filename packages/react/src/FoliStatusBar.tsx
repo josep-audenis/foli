@@ -70,6 +70,8 @@ export interface FoliStatusBarProps {
   onZoomChange?: ((zoom: number) => void) | undefined;
   /** The zoom that fits a page's width or the whole page (`FoliCanvasHandle.fitZoom`). */
   fitZoom?: ((kind: "width" | "page") => number) | undefined;
+  /** The app lets nobody change the document: "Protected" opens no pane (56.4). */
+  readOnly?: boolean | undefined;
   messages?: StatusBarMessages | undefined;
   className?: string | undefined;
 }
@@ -103,6 +105,7 @@ export function FoliStatusBar({
   zoom = 1,
   onZoomChange,
   fitZoom,
+  readOnly = false,
   messages: ownMessages,
   className,
 }: FoliStatusBarProps) {
@@ -224,7 +227,8 @@ export function FoliStatusBar({
           {t(tracking ? "Track changes: on" : "Track changes: off")}
         </button>
       )}
-      {protection && (
+      {protection && readOnly && <span>{t("Protected")}</span>}
+      {protection && !readOnly && (
         <button
           type="button"
           className="foli-status-protected"

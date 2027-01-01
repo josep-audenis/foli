@@ -32,6 +32,8 @@ export interface FoliRestrictEditingProps {
   readOnly?: boolean | undefined;
   /** The toolbar's translations (`FoliToolbarProps.messages`). */
   messages?: ToolbarMessages | undefined;
+  /** What takes the focus back when the pane closes: the document (`FoliStyles`). */
+  onClickCommand?: (() => void) | undefined;
 }
 
 const KINDS: readonly (readonly [ProtectionKind, ToolbarMessage])[] = [
@@ -50,9 +52,13 @@ export function FoliRestrictEditing({ readOnly = false, ...props }: FoliRestrict
   const t = useMemo(() => translator(messages), [messages]);
   const lang = useLang();
   if (readOnly || !shown) return null;
+  const close = () => {
+    body.run(toggleRestrictPane);
+    props.onClickCommand?.();
+  };
   return (
     <div className="foli-styles foli-restrict" lang={lang}>
-      <Pane t={t} label="Restrict Editing" onClose={() => body.run(toggleRestrictPane)}>
+      <Pane t={t} label="Restrict Editing" onClose={close}>
         {protection ? (
           <Stop
             key="stop"
@@ -228,18 +234,20 @@ function Stop({
   const [busy, setBusy] = useState(false);
   const first = useTakenFocus<HTMLInputElement & HTMLButtonElement>();
   const field = useRef<HTMLInputElement | null>(null);
-  const stop = async (event: FormEvent) => {
+  const stop = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
     if (busy) return;
     setBusy(true);
     const given = field.current?.value ?? "";
     try {
       const result = await unprotectDocument(editor, given);
       setWrong(result === "wrongPassword");
-      if (result === "wrongPassword") {
-        taken(field.current);
-        field.current?.focus();
-      }
+      // Refused: another document is open by now, whose password it is not.
+      if (result !== "stopped") taken(field.current);
+      const active = document.activeElement;
+      const isHere = !active || active === document.body || form.contains(active);
+      if (result === "wrongPassword" && isHere) field.current?.focus();
     } finally {
       setBusy(false);
     }

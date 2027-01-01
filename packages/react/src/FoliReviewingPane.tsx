@@ -36,6 +36,8 @@ export interface FoliReviewingPaneProps {
   readOnly?: boolean | undefined;
   /** The toolbar's translations (`FoliToolbarProps.messages`). */
   messages?: ToolbarMessages | undefined;
+  /** What takes the focus back when the pane closes: the document (`FoliStyles`). */
+  onClickCommand?: (() => void) | undefined;
 }
 
 /** The pane, while its switch is on (`reviewingPaneShown`). `FoliEditor` has it beside the pages. */
@@ -46,9 +48,13 @@ export function FoliReviewingPane({ readOnly = false, ...props }: FoliReviewingP
   const t = useMemo(() => translator(messages), [messages]);
   const lang = useLang();
   if (!shown) return null;
+  const close = () => {
+    body.run(toggleReviewingPane);
+    props.onClickCommand?.();
+  };
   return (
     <div className="foli-styles foli-reviewing" lang={lang}>
-      <Pane t={t} label="Reviewing Pane" onClose={() => body.run(toggleReviewingPane)}>
+      <Pane t={t} label="Reviewing Pane" onClose={close}>
         <Changes t={t} editor={body} readOnly={readOnly} />
       </Pane>
     </div>
@@ -79,8 +85,21 @@ const familyOf = ({ kind }: ReviewEntry): keyof typeof KIND_LABELS =>
         ? "deletion"
         : "formatting";
 
-/** The same line after the document changed: its first change, where it is. */
 const keyOf = (entry: ReviewEntry) => `${entry.story ?? ""} ${entry.kind} ${entry.ids[0]}`;
+/**
+ * Where `entry` is in `entries`, -1 when it is gone. In a list read again: the nearest line of its
+ * first change, as one change can be on several (another typed in it; a file that repeats ids).
+ */
+function placeOf(entry: ReviewEntry | null, entries: readonly ReviewEntry[]): number {
+  const same = entry ? entries.indexOf(entry) : -1;
+  if (!entry || same >= 0) return same;
+  const key = keyOf(entry);
+  const away = (i: number) => Math.abs((entries[i] as ReviewEntry).from - entry.from);
+  let found = -1;
+  for (const [i, other] of entries.entries())
+    if (keyOf(other) === key && (found < 0 || away(i) < away(found))) found = i;
+  return found;
+}
 
 /** After the last change to the document, how long until the list is read again. */
 const READ_MS = 150;
@@ -98,9 +117,14 @@ const partsOf = (editor: Editor) => {
 function Changes({ t, editor, readOnly }: { t: Translate; editor: Editor; readOnly: boolean }) {
   const id = useId();
   const [entries, setEntries] = useState(() => reviewList(editor.state));
-  const [current, setCurrent] = useState({ key: "", index: 0 });
+  const [current, setCurrent] = useState<{ entry: ReviewEntry | null; index: number }>({
+    entry: null,
+    index: 0,
+  });
   const [view, setView] = useState({ top: 0, height: 480, row: ROW });
   const list = useRef<HTMLDivElement>(null);
+  const count = useRef<HTMLParagraphElement>(null);
+  const listFocused = useRef(false);
   const protection = useEditorState(documentProtection, { editor })?.kind ?? null;
 
   // Read again a moment after the last change, not at each key.
@@ -123,7 +147,7 @@ function Changes({ t, editor, readOnly }: { t: Translate; editor: Editor; readOn
   }, [editor]);
 
   // The same line where it is now; gone (accepted, rejected), the one that took its place.
-  const found = entries.findIndex((entry) => keyOf(entry) === current.key);
+  const found = placeOf(current.entry, entries);
   const at = found >= 0 ? found : Math.min(current.index, entries.length - 1);
   const entry = entries[at];
 
@@ -142,10 +166,18 @@ function Changes({ t, editor, readOnly }: { t: Translate; editor: Editor; readOn
     );
   });
 
+  // The last change settled, by this person or another: the list goes, the focus to what is left.
+  const isEmpty = entries.length === 0;
+  useEffect(() => {
+    if (!isEmpty || !listFocused.current) return;
+    listFocused.current = false;
+    count.current?.focus();
+  }, [isEmpty]);
+
   const select = (index: number, show = true) => {
     const next = entries[index];
     if (!next) return;
-    setCurrent({ key: keyOf(next), index });
+    setCurrent({ entry: next, index });
     const element = list.current;
     if (!element || !show) return;
     const top = index * view.row;
@@ -158,7 +190,7 @@ function Changes({ t, editor, readOnly }: { t: Translate; editor: Editor; readOn
   const now = (asked: ReviewEntry) => {
     const fresh = reviewList(editor.state);
     setEntries(fresh);
-    return fresh.find((e) => keyOf(e) === keyOf(asked));
+    return fresh[placeOf(asked, fresh)];
   };
 
   const go = (asked: ReviewEntry | undefined) => {
@@ -182,7 +214,7 @@ function Changes({ t, editor, readOnly }: { t: Translate; editor: Editor; readOn
     if (!target) return;
     const command = (accept ? acceptEntries : rejectEntries)([target]);
     editor.run(named(accept ? "Accept change" : "Reject change", command, { repeat: false }));
-    setCurrent({ key: "", index: at });
+    setCurrent({ entry: null, index: at });
     setEntries(reviewList(editor.state));
   };
 
@@ -212,7 +244,7 @@ function Changes({ t, editor, readOnly }: { t: Translate; editor: Editor; readOn
 
   return (
     <>
-      <p role="status" className="foli-reviewing-count">
+      <p ref={count} role="status" tabIndex={-1} className="foli-reviewing-count">
         {t("Changes: {count}", { count: entries.length })}
       </p>
       {entries.length > 0 && (
@@ -249,6 +281,12 @@ function Changes({ t, editor, readOnly }: { t: Translate; editor: Editor; readOn
           aria-activedescendant={at >= first && at < last ? `${id}-${at}` : undefined}
           className="foli-reviewing-list"
           onKeyDown={onKeyDown}
+          onFocus={() => {
+            listFocused.current = true;
+          }}
+          onBlur={() => {
+            listFocused.current = false;
+          }}
           onScroll={(event) => {
             const { scrollTop: top } = event.currentTarget;
             setView((was) => ({ ...was, top }));

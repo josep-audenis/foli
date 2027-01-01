@@ -1,5 +1,7 @@
 /** What a document's protection (Phase 56, ADR-0032) turns off in the toolbars, and why it says. */
 import {
+  controlAt,
+  controlProperties,
   documentProtection,
   type EditorState,
   type ProtectionKind,
@@ -64,9 +66,15 @@ const FILLING: ReadonlySet<string> = new Set(
   (
     "paste cut formatPainter font size growFont shrinkFont changeCase clearFormatting bold italic " +
     "underline underlineStyle strike code subscript superscript highlight textColor fontSettings " +
+    "style styleGallery link equation symbol dateTime date picture"
+  ).split(" "),
+);
+/** What it takes only where whole paragraphs are in it, as in no field that is in a line. */
+const FILLING_PARAGRAPHS: ReadonlySet<string> = new Set(
+  (
     "bulletList orderedList multilevelList outdent indent align-start align-center align-end " +
-    "align-justify lineSpacing shading borders paragraphSettings style styleGallery link equation " +
-    "symbol dateTime date picture table indentLeft indentRight spaceBefore spaceAfter"
+    "align-justify lineSpacing shading borders paragraphSettings table indentLeft indentRight " +
+    "spaceBefore spaceAfter"
   ).split(" "),
 );
 const SETTLING: ReadonlySet<string> = new Set([
@@ -88,6 +96,22 @@ function allowsInput(state: EditorState): boolean {
   return input;
 }
 
+/** @internal Whether a form lets the paragraphs of the selection be changed, not only text in them. */
+export function fillsParagraphs(state: EditorState): boolean {
+  const { $from, $to } = state.selection;
+  return protectionAllowsInput(state, $from.start(), $to.end());
+}
+
+/** Whether a form's item is on where the selection is. */
+function fills(state: EditorState, key: string): boolean {
+  if (FILLING_PARAGRAPHS.has(key)) return allowsInput(state) && fillsParagraphs(state);
+  if (!FILLING.has(key) || !allowsInput(state)) return false;
+  if (key !== "equation") return true;
+  // A field of plain text holds none.
+  const field = controlAt(state.doc, state.selection.from);
+  return !field || controlProperties(state, field.id)?.kind !== "text";
+}
+
 /** @internal Why the built-in item `key` is off in `state` for the document's protection, null when it is not. */
 export function closedBy(state: EditorState, key: string): ProtectionKind | null {
   const kind = documentProtection(state)?.kind;
@@ -97,6 +121,6 @@ export function closedBy(state: EditorState, key: string): ProtectionKind | null
       ? !SETTLING.has(key)
       : READING.has(key) ||
         (kind === "comments" && COMMENTING.has(key)) ||
-        (kind === "forms" && FILLING.has(key) && allowsInput(state));
+        (kind === "forms" && fills(state, key));
   return on ? null : kind;
 }

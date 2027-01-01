@@ -69,6 +69,56 @@ describe("reviewList", () => {
     expect(editor.state.doc.textContent).toBe("middlegone");
   });
 
+  it("settles the line meant, not others of the same id", () => {
+    const ins = (text: string, id: number, author = "Ana") => ({
+      type: "text",
+      text,
+      marks: [{ type: "insertion", attrs: by(id, author) }],
+    });
+    const split = () =>
+      open(
+        document([
+          {
+            type: "paragraph",
+            content: [ins("Hello ", 1), ins("wide ", 2, "Bo"), ins("world", 1)],
+          },
+          p("-"),
+          p("First", undefined, [{ type: "insertion", attrs: by(7) }]),
+          p("-"),
+          p("Second", undefined, [{ type: "insertion", attrs: by(7) }]),
+        ]),
+      );
+    const editor = split();
+    const [hello, , world, , second] = reviewList(editor.state);
+    expect(editor.run(rejectEntries([world as never, second as never]))).toBe(true);
+    expect(editor.state.doc.textContent).toBe("Hello wide -First-");
+    // Its place as it was before the other edit: still that line.
+    expect(editor.run(rejectEntries([hello as never]))).toBe(true);
+    expect(editor.state.doc.textContent).toBe("wide -First-");
+    // By ids alone: wherever they are.
+    const all = split();
+    expect(all.run(rejectEntries([{ story: null, ids: [1] }]))).toBe(true);
+    expect(all.state.doc.textContent).toBe("wide -First-Second");
+  });
+
+  it("settles a long list in time that grows with it, not with its square", () => {
+    const many = (n: number) =>
+      open(
+        document(
+          Array.from({ length: n }, (_, i) =>
+            p(`a${i}`, undefined, [{ type: "insertion", attrs: by(2 * i, i % 2 ? "Ana" : "Bo") }]),
+          ),
+        ),
+      );
+    const editor = many(20_000);
+    const list = reviewList(editor.state);
+    expect(list).toHaveLength(20_000);
+    const start = performance.now();
+    expect(editor.can(acceptEntries(list))).toBe(true);
+    // 10 ms here; over a second when the ids were copied for each.
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it("reads a header's changes and resolves them from the body, as one undo step", () => {
     const editor = open(
       document([p("body", undefined, [{ type: "deletion", attrs: by(1) }]), p("end")], {

@@ -12,6 +12,7 @@ import {
   setPictureAlt,
   trackState,
 } from "@folijs/core";
+import { wordContext } from "@folijs/core/internal";
 import {
   createContext,
   type FormEvent,
@@ -153,6 +154,9 @@ export function AltTextDialog({ editor, close }: ToolbarDialogProps) {
   );
 }
 
+/** What a document is made of: the caret moving changes none of it. */
+const partsOf = ({ state }: Editor) => [state.doc, wordContext(state)?.envelope];
+
 /** What the dialogs can leave out, as Word lists it. */
 const SETTINGS = [
   ["comments", "Comments"],
@@ -232,6 +236,7 @@ export function CompareDialog({
       // What says so is drawn first.
       await new Promise((drawn) => setTimeout(drawn, 50));
       if (signal.aborted) return;
+      const asked = partsOf(body);
       const now = body.getDocument();
       const mine = compare.current ? await compare.current(now) : now;
       const [original, revised] = older ? [other.document, mine] : [mine, other.document];
@@ -245,9 +250,11 @@ export function CompareDialog({
         ? await combineDocumentsAsync(original, revised, { ...options, formattingFrom })
         : await compareDocumentsAsync(original, revised, options);
       if (signal.aborted) return;
+      // Changed, swapped for another or protected meanwhile: the result is a document of its own.
+      const isSame = partsOf(body).every((part, i) => part === asked[i]);
       await compare.show(made, older !== combine ? "current" : "other", {
         combined: combine,
-        replace: replaces && replace,
+        replace: replaces && replace && isSame,
       });
       close(true);
     } catch (cause) {

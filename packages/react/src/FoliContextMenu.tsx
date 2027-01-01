@@ -23,6 +23,7 @@ import { making, wordContext } from "@folijs/core/internal";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { cutOrCopy, pasteClipboard } from "./clipboard.js";
 import { useLang, useMessages } from "./messages.js";
+import { fillsParagraphs } from "./protection.js";
 
 /** One entry of the right-click menu. */
 export interface ContextMenuItem {
@@ -218,11 +219,12 @@ export interface FoliContextMenuProps {
 const READ_ONLY = new Set(["copy"]);
 const COMMENT_ONLY = new Set(["copy", "newComment"]);
 /** What a protected form offers in a field: text and how it looks, not what is around it. */
-const FILLING = new Set(
-  "cut copy paste font paragraph listIndents restartNumbering continueNumbering numberingValue link".split(
-    " ",
-  ),
-);
+const FILLING = new Set(["cut", "copy", "paste", "font", "link"]);
+/** And where whole paragraphs are in the field. */
+const FILLING_PARAGRAPHS = new Set([
+  ...FILLING,
+  ..."paragraph listIndents restartNumbering continueNumbering numberingValue".split(" "),
+]);
 
 /**
  * Word's right-click menu for the document: a WAI-ARIA menu at the pointer (`.foli-menu`, as the
@@ -248,12 +250,16 @@ export function FoliContextMenu({
   // The app's mode and the document's protection: the stricter holds.
   const kind = documentProtection(state)?.kind;
   const allowed =
-    readOnly || kind === "readOnly" || (kind === "forms" && !protectionAllowsInput(state))
+    readOnly ||
+    kind === "readOnly" ||
+    (kind === "forms" && (commentOnly || !protectionAllowsInput(state)))
       ? READ_ONLY
       : commentOnly || kind === "comments"
         ? COMMENT_ONLY
         : kind === "forms"
-          ? FILLING
+          ? fillsParagraphs(state)
+            ? FILLING_PARAGRAPHS
+            : FILLING
           : null;
   // Once, when it opens: the dry runs read the document.
   const [shown] = useState(() =>

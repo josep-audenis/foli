@@ -410,6 +410,7 @@ export {
 export {
   type ChangedProperty,
   changedProperties,
+  type EntryToSettle,
   entryText,
   type ReviewEntry,
   type ReviewEntryKind,

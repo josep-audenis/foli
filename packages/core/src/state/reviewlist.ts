@@ -4,6 +4,7 @@
  * one line (several paragraphs typed or deleted together, a move's two ends).
  */
 import type { Node } from "../model/index.js";
+import type { SectionJSON } from "../v3/document.js";
 import { RUN_PROPERTY_MARKS } from "../v3/schema.js";
 import { type Change, type ChangeKind, changesOfBlock, trackedChanges } from "./review.js";
 import type { EditorState } from "./state.js";
@@ -141,6 +142,78 @@ export function balloonEntries(block: Node): readonly ReviewEntry[] {
 
 /** Each part's lines, kept while it stays as it is. */
 const kept = new WeakMap<Node, { section: unknown; entries: readonly ReviewEntry[] }>();
+/** The lines of one part: `tree` is its. @internal */
+export function entriesIn(
+  tree: Node,
+  section: SectionJSON | undefined,
+  story: string | null,
+  part: ReviewEntry["part"],
+): readonly ReviewEntry[] {
+  let found = kept.get(tree);
+  if (found?.section !== section || found?.entries[0]?.story !== story) {
+    found = { section, entries: entriesOf(trackedChanges(tree, section), story, part) };
+    kept.set(tree, found);
+  }
+  return found.entries;
+}
+
+/** An entry to settle: with its place, only what is there. */
+export type EntryToSettle = Pick<ReviewEntry, "story" | "ids"> &
+  Partial<Pick<ReviewEntry, "kind" | "from" | "to">>;
+
+/**
+ * The changes of one part that `wanted` are about, a move's both ends. Ids can be in several
+ * places (a text typed in, a file that repeats them): of an entry with its place, the lines of
+ * `now` nearest to it with its ids. @internal
+ */
+export function changesOfEntries(
+  all: readonly Change[],
+  now: readonly ReviewEntry[],
+  wanted: readonly EntryToSettle[],
+): Change[] {
+  const family = (kind: ReviewEntryKind) => JOINS[kind as ChangeKind] ?? kind;
+  const lines = new Map<number, ReviewEntry[]>();
+  for (const entry of now)
+    for (const id of entry.ids) {
+      const list = lines.get(id);
+      if (list) list.push(entry);
+      else lines.set(id, [entry]);
+    }
+  /** By id, where its changes are meant: null anywhere. */
+  const places = new Map<number, Set<ReviewEntry> | null>();
+  for (const { ids, kind, from } of wanted)
+    for (const id of ids) {
+      if (from === undefined) places.set(id, null);
+      if (from === undefined || places.get(id) === null) continue;
+      let nearest: ReviewEntry | undefined;
+      for (const line of lines.get(id) ?? [])
+        if (
+          (kind === undefined || family(line.kind) === family(kind)) &&
+          (!nearest || Math.abs(line.from - from) < Math.abs(nearest.from - from))
+        )
+          nearest = line;
+      if (!nearest) continue;
+      const list = places.get(id) ?? new Set();
+      list.add(nearest);
+      places.set(id, list);
+    }
+  const isMeant = (c: Change) => {
+    const at = places.get(c.id);
+    if (at === undefined) return false;
+    if (at === null) return true;
+    for (const line of at)
+      if (
+        line.kind === "move"
+          ? c.move !== null
+          : family(line.kind) === family(c.kind) && c.from >= line.from && c.to <= line.to
+      )
+        return true;
+    return false;
+  };
+  const moves = new Set<string>();
+  for (const c of all) if (c.move !== null && isMeant(c)) moves.add(c.move);
+  return all.filter((c) => (c.move === null ? isMeant(c) : moves.has(c.move)));
+}
 
 /**
  * Every tracked change of the document, the headers', footers', notes' and text boxes' after the
@@ -149,20 +222,13 @@ const kept = new WeakMap<Node, { section: unknown; entries: readonly ReviewEntry
 export function reviewList(state: EditorState): readonly ReviewEntry[] {
   const body = storyBody(state)?.state ?? state;
   const context = wordContext(body);
-  const list = (tree: Node, story: string | null, part: ReviewEntry["part"]) => {
-    const section = story === null ? context?.envelope.section : undefined;
-    let found = kept.get(tree);
-    if (found?.section !== section || found?.entries[0]?.story !== story) {
-      found = { section, entries: entriesOf(trackedChanges(tree, section), story, part) };
-      kept.set(tree, found);
-    }
-    return found.entries;
-  };
   const stories = [...(context?.stories ?? [])];
   const inStories = PARTS.flatMap((part) =>
-    stories.filter(([, s]) => s.kind === part).flatMap(([id, s]) => list(s.doc, id, part)),
+    stories
+      .filter(([, s]) => s.kind === part)
+      .flatMap(([id, s]) => entriesIn(s.doc, undefined, id, part)),
   );
-  const own = list(body.doc, null, "body");
+  const own = entriesIn(body.doc, context?.envelope.section, null, "body");
   return inStories.length ? [...own, ...inStories] : own;
 }
 

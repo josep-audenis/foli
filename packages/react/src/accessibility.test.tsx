@@ -144,6 +144,35 @@ describe("FoliAccessibility", () => {
     expect(count()).toBe("Accessibility issues: 2");
   });
 
+  it("keeps alt text being written with its picture, and lets it go with it", () => {
+    vi.useFakeTimers();
+    const other = { type: "picture", attrs: { ...picture.attrs, width: 457200 } };
+    const editor = open([p("Hello "), p("one ", picture, "!")]);
+    fireEvent.click(button("Add alt text"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "The first" } });
+    const wait = () =>
+      act(() => {
+        vi.advanceTimersByTime(1100);
+      });
+    // Another person's, before it.
+    const node = editor.state.schema.nodeFromJSON(other);
+    act(() => editor.dispatch(editor.state.tr.insert(1, node)));
+    wait();
+    const field = screen.getByRole<HTMLInputElement>("textbox");
+    expect(field.value).toBe("The first");
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+    const alts: unknown[] = [];
+    editor.state.doc.descendants((n) => {
+      if (n.type.name === "picture") alts.push(n.attrs.alt ?? null);
+    });
+    expect(alts).toEqual([null, "The first"]);
+    // The other one, taken away while its text is written.
+    fireEvent.click(button("Add alt text"));
+    act(() => editor.dispatch(editor.state.tr.delete(1, 2)));
+    wait();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("only reads where the app or the document's protection says so", async () => {
     open([p(faint)], true);
     button("faint · 1.3:1");

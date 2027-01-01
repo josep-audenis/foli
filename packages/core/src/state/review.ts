@@ -20,7 +20,13 @@ import { controlEdit, controlsPlugin, readOnlyAt } from "./controls.js";
 import { closeHistory } from "./history.js";
 import { MARK_ATTRS } from "./mark.js";
 import { documentProtection } from "./protecteddoc.js";
-import { type ReviewEntry, reviewList } from "./reviewlist.js";
+import {
+  changesOfEntries,
+  type EntryToSettle,
+  entriesIn,
+  type ReviewEntry,
+  reviewList,
+} from "./reviewlist.js";
 import { absorbSection, lastSection, resolveSectionChange } from "./sections.js";
 import { NodeSelection, TextSelection } from "./selection.js";
 import { type Command, EditorState, type Transaction } from "./state.js";
@@ -37,6 +43,7 @@ import {
   untracked,
 } from "./track.js";
 import {
+  type Story,
   setEnvelopeValue,
   storyAfter,
   storyBody,
@@ -676,7 +683,7 @@ function command(
   /** The changes themselves, in place of those `range` touches. */
   pick?: (state: EditorState) => readonly Change[],
   /** With `everywhere`: those of a story. */
-  pickIn?: (id: string, doc: Node) => readonly Change[],
+  pickIn?: (id: string, story: Story) => readonly Change[],
 ): Command {
   const run: Command = (state, dispatch) => {
     // No kind of protection lets a change be accepted or rejected.
@@ -706,7 +713,7 @@ function command(
     const stories = everywhere
       ? [...(wordContext(state)?.stories ?? [])].flatMap(([id, story]) => {
           const inStory = (
-            pickIn?.(id, story.doc) ??
+            pickIn?.(id, story) ??
             changesIn(story.doc, undefined, 0, story.doc.content.size, filter)
           ).filter(open(story.doc));
           return inStory.length ? [{ id, story, changes: inStory }] : [];
@@ -773,26 +780,44 @@ function withIds(all: readonly Change[], ids: readonly number[]): Change[] {
 }
 
 /** Accepts or rejects entries of `reviewList`, wherever they are: one undo step. */
-const resolveEntries = (
-  accept: boolean,
-  entries: readonly Pick<ReviewEntry, "story" | "ids">[],
-): Command => {
-  const ids = new Map<string | null, number[]>();
-  for (const e of entries) ids.set(e.story, [...(ids.get(e.story) ?? []), ...e.ids]);
+const resolveEntries = (accept: boolean, entries: readonly EntryToSettle[]): Command => {
+  const parts = new Map<string | null, EntryToSettle[]>();
+  for (const e of entries) {
+    const part = parts.get(e.story);
+    if (part) part.push(e);
+    else parts.set(e.story, [e]);
+  }
+  const pick = (
+    tree: Node,
+    section: SectionJSON | undefined,
+    story: string | null,
+    part: ReviewEntry["part"],
+  ) => {
+    const wanted = parts.get(story);
+    if (!wanted) return [];
+    return changesOfEntries(
+      trackedChanges(tree, section),
+      entriesIn(tree, section, story, part),
+      wanted,
+    );
+  };
   return command(
     accept,
     () => [],
     undefined,
     true,
-    (state) => (ids.has(null) ? byId(ids.get(null) as number[])(state) : []),
-    (id, doc) => (ids.has(id) ? withIds(trackedChanges(doc), ids.get(id) as number[]) : []),
+    (state) => pick(state.doc, wordContext(state)?.envelope.section, null, "body"),
+    (id, story) => pick(story.doc, undefined, id, story.kind),
   );
 };
-/** Accepts entries of `reviewList` (Word's Reviewing Pane), in any part of the document. */
-export const acceptEntries = (entries: readonly Pick<ReviewEntry, "story" | "ids">[]): Command =>
+/**
+ * Accepts entries of `reviewList` (Word's Reviewing Pane), in any part of the document: an entry
+ * with its place (`from`) only there, one without wherever its ids are.
+ */
+export const acceptEntries = (entries: readonly EntryToSettle[]): Command =>
   resolveEntries(true, entries);
 /** Rejects them, as `acceptEntries` accepts them. */
-export const rejectEntries = (entries: readonly Pick<ReviewEntry, "story" | "ids">[]): Command =>
+export const rejectEntries = (entries: readonly EntryToSettle[]): Command =>
   resolveEntries(false, entries);
 
 /**

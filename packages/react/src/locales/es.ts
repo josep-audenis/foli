@@ -36,11 +36,11 @@ export const es: CompleteLocale = {
       "No se puede insertar una referencia cruzada aquí.",
     "A new document": "Un documento nuevo",
     "A screen reader can lose its place in a table with merged cells. Split them where you can.":
-      "Un lector de pantalla puede perderse en una tabla con celdas combinadas. Divídelas donde puedas.",
+      "Un lector de pantalla puede perderse en una tabla con celdas combinadas. Divídalas donde pueda.",
     "A screen reader needs the text's language to say it right. Select the text and choose Review, Language.":
-      "Un lector de pantalla necesita el idioma del texto para leerlo bien. Selecciona el texto y elige Revisar, Idioma.",
+      "Un lector de pantalla necesita el idioma del texto para leerlo bien. Seleccione el texto y elija Revisar, Idioma.",
     "A screen reader says the header row's text with each cell. Make the first row a header row.":
-      "Un lector de pantalla dice el texto de la fila de encabezado con cada celda. Haz que la primera fila sea de encabezado.",
+      "Un lector de pantalla dice el texto de la fila de encabezado con cada celda. Haga que la primera fila sea de encabezado.",
     "A table cannot be inserted here: put the caret in a paragraph.":
       "No se puede insertar una tabla aquí: coloque el cursor en un párrafo.",
     "A, B, C": "A, B, C",
@@ -152,11 +152,11 @@ export const es: CompleteLocale = {
     "Password again": "Vuelva a escribir la contraseña",
     "Paste options": "Opciones de pegado",
     "People find their way by the headings. Use the level that follows the heading before.":
-      "La gente se orienta por los títulos. Usa el nivel que sigue al título anterior.",
+      "La gente se orienta por los títulos. Use el nivel que sigue al título anterior.",
     "People who cannot see the picture hear its alt text instead. Describe it, or mark it as decorative.":
-      "Quien no puede ver la imagen oye su texto alternativo. Descríbela o márcala como decorativa.",
+      "Quien no puede ver la imagen oye su texto alternativo. Descríbala o márquela como decorativa.",
     "People who go from link to link hear only its text. Say where it goes, not “click here”.":
-      "Quien va de enlace en enlace solo oye su texto. Di adónde lleva, no «haz clic aquí».",
+      "Quien va de enlace en enlace solo oye su texto. Diga adónde lleva, no «haz clic aquí».",
     "Previous comment": "Comentario anterior",
     Protect: "Proteger",
     Protected: "Protegido",

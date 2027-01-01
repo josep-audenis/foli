@@ -565,6 +565,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
               editor={editor}
               readOnly={appReadOnly || commentOnly}
               messages={toolbarProps?.messages}
+              onClickCommand={() => canvasRef.current?.focus()}
             />
           )}
           {!focusing && (
@@ -572,6 +573,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
               editor={editor}
               readOnly={appReadOnly || commentOnly}
               messages={toolbarProps?.messages}
+              onClickCommand={() => canvasRef.current?.focus()}
             />
           )}
           {!focusing && (
@@ -579,6 +581,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
               editor={editor}
               readOnly={appReadOnly || commentOnly}
               messages={toolbarProps?.messages}
+              onClickCommand={() => canvasRef.current?.focus()}
             />
           )}
           {comments !== false && !focusing && (
@@ -634,6 +637,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
         {statusBar !== false && !focusing && (
           <FoliStatusBar
             saved={saving && !titleBar}
+            readOnly={appReadOnly || commentOnly}
             {...(statusBar === true ? {} : statusBar)}
             editor={editor}
             zoom={zoom}

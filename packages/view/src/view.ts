@@ -1115,6 +1115,8 @@ export class EditorView {
   /** The balloons beside the pages (56.1), while the view shows any. */
   private readonly balloons: Balloons;
   private balloonsShown = false;
+  /** On paper there are no balloons: what they hold is in the line meanwhile. */
+  private printing = false;
   private balloonText: (entry: ReviewEntry, state: EditorState) => string = balloonText;
   private marksShown = false;
   private marksFrame = 0;
@@ -1259,6 +1261,9 @@ export class EditorView {
     }
     if (this.layout === "read")
       host.ownerDocument.defaultView?.addEventListener("resize", this.onReadResize);
+    if (this.paged)
+      for (const event of ["beforeprint", "afterprint"])
+        host.ownerDocument.defaultView?.addEventListener(event, this.onPrint);
     this.addedTabIndex = !host.hasAttribute("tabindex");
     if (this.addedTabIndex) host.tabIndex = 0;
     // Spaces typed into the model must stay visible and caret-addressable.
@@ -1411,6 +1416,8 @@ export class EditorView {
     if (this.editor.storyView === this.stories) this.editor.storyView = null;
     this.destroyed = true;
     this.previewing(false);
+    for (const event of ["beforeprint", "afterprint"])
+      this.host.ownerDocument.defaultView?.removeEventListener(event, this.onPrint);
     this.host.style.removeProperty("overflow-anchor");
     // The zoom is the view's: a view made on the element later starts at 100%.
     this.host.style.removeProperty("zoom");
@@ -3415,8 +3422,20 @@ export class EditorView {
   /** How changes are drawn here: balloons stand beside pages only. */
   private lookOf(state: EditorState): ReviewLook {
     const look = reviewLook(state);
-    return this.paged ? look : inLine(look);
+    return this.paged && !this.printing ? look : inLine(look);
   }
+
+  /** The pages as they are printed, from the app's own command or the browser's, and back. */
+  private readonly onPrint = ({ type }: Event): void => {
+    if (this.composing || !(this.printing || this.balloonsShown)) return;
+    this.printing = type === "beforeprint";
+    this.review = this.lookOf(this.state);
+    this.showBalloons();
+    // Every block is drawn again: how its changes look is not in what it is known by.
+    this.word = null;
+    this.render();
+    this.writeSelection(false);
+  };
 
   /** Balloons on or off, as `review` says: the column beside the pages too. */
   private showBalloons(): void {

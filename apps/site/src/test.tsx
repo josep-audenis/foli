@@ -492,6 +492,8 @@ function Try() {
 
   /** The document Review ▸ Compare opened, until it is compared. */
   const other = useRef<{ name: string; pkg: DocxPackage; source: Uint8Array } | null>(null);
+  /** The file it is compared with: another may be open when that is done. */
+  const mine = useRef<Opened | null>(null);
   /** Review ▸ Compare (49.5) with a file of this computer. */
   const compare: ToolbarCompare = {
     open: async () => {
@@ -508,14 +510,15 @@ function Try() {
       };
     },
     current: async (document) => {
-      const pkg = openedRef.current?.pkg;
+      mine.current = openedRef.current;
+      const pkg = mine.current?.pkg;
       return pkg ? (await import("@folijs/docx")).embedImages(document, pkg).document : document;
     },
     // Shown as a file of its own, with the revised document's pictures: the one open stays under
     // Recent as it is. In its place when asked, kept as a version first.
     replaces: true,
     show: async (made, revised, { combined, replace }) => {
-      const now = openedRef.current;
+      const now = mine.current;
       const chosen = other.current;
       if (!now || !chosen) return;
       const from = revised === "other" ? chosen : now;

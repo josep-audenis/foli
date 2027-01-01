@@ -7,6 +7,7 @@ import type { MarkJSON, Node, TextNode } from "../model/index.js";
 import type { CellFormat } from "../v3/resolve.js";
 import { themedColor } from "../v3/themecolor.js";
 import { named } from "./change.js";
+import { MARKERS } from "./compare.js";
 import { chainCommands } from "./dialogs.js";
 import type { Editor } from "./editor.js";
 import { headingLevel } from "./fieldupdate.js";
@@ -274,6 +275,8 @@ function checkTree(
       const at = pos + 1 + offset;
       const end = at + child.nodeSize;
       if (!child.isText) drawn(child, at);
+      // A comment's or a bookmark's end in a link does not end it.
+      if (MARKERS.has(child.type.name)) return;
       const target = child.marks.find((m) => m.type.name === "link");
       const key = target ? JSON.stringify([target.attrs.href, target.attrs.anchor]) : "";
       if (link && link.key !== key) closeLink();
@@ -428,7 +431,12 @@ function fixOf(issue: AccessibilityIssue, fix: AccessibilityFix): Command {
         let at = from + 1;
         let r = 0;
         for (; isGone(table.child(r)); r++) at += table.child(r).nodeSize;
-        return TextSelection.near(state.doc.resolve(at + 2));
+        // A paragraph of its first cell's own (one ends it): not one of a table in that cell.
+        const cell = table.child(r).child(0);
+        let inside = at + 2;
+        for (let k = 0; k < cell.childCount && !cell.child(k).isTextblock; k++)
+          inside += cell.child(k).nodeSize;
+        return TextSelection.near(state.doc.resolve(inside));
       }, toggleHeaderRow);
     case "skippedHeading":
       return on(caret, setStyleNamed(`heading ${issue.expected}`));

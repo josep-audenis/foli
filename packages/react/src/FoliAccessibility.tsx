@@ -36,6 +36,8 @@ export interface FoliAccessibilityProps {
   readOnly?: boolean | undefined;
   /** The toolbar's translations (`FoliToolbarProps.messages`). */
   messages?: ToolbarMessages | undefined;
+  /** What takes the focus back when the pane closes: the document (`FoliStyles`). */
+  onClickCommand?: (() => void) | undefined;
 }
 
 /** The pane, while its switch is on (`accessibilityPaneShown`). `FoliEditor` has it beside the pages. */
@@ -46,9 +48,13 @@ export function FoliAccessibility({ readOnly = false, ...props }: FoliAccessibil
   const t = useMemo(() => translator(messages), [messages]);
   const lang = useLang();
   if (!shown) return null;
+  const close = () => {
+    body.run(toggleAccessibilityPane);
+    props.onClickCommand?.();
+  };
   return (
     <div className="foli-styles foli-accessibility" lang={lang}>
-      <Pane t={t} label="Accessibility" onClose={() => body.run(toggleAccessibilityPane)}>
+      <Pane t={t} label="Accessibility" onClose={close}>
         <Issues t={t} editor={body} readOnly={readOnly} />
       </Pane>
     </div>
@@ -115,17 +121,55 @@ const LISTED = 50;
 /** What a check reads: the caret moving changes none of it. */
 const partsOf = (editor: Editor) => [editor.state.doc, wordContext(editor.state)?.envelope];
 
-/** `issue` among what a new check found: where it is now. */
-function again(issue: AccessibilityIssue, found: readonly AccessibilityIssue[]) {
-  const same = found.filter(
-    (i) => i.kind === issue.kind && i.story === issue.story && i.text === issue.text,
-  );
-  const away = (i: AccessibilityIssue) => Math.abs(i.from - issue.from);
+/** An issue, and what of the document it is about: the same object wherever that moves. */
+interface Found {
+  readonly issue: AccessibilityIssue;
+  readonly node: object | null;
+}
+const check = ({ state }: Editor): Found[] =>
+  checkAccessibility(state).map((issue) => {
+    const { story, from } = issue;
+    const tree = story === null ? state.doc : wordContext(state)?.stories.get(story)?.doc;
+    return { issue, node: tree?.nodeAt(from) ?? null };
+  });
+
+/** `asked` among what a new check found: where it is now. */
+function again({ issue, node }: Found, found: readonly Found[]): Found | undefined {
+  const all = found.filter((f) => f.issue.kind === issue.kind && f.issue.story === issue.story);
+  const own = all.filter((f) => f.node === node);
+  // A picture that is not there any more: no other one is meant.
+  const same =
+    own.length || issue.kind === "altText" ? own : all.filter((f) => f.issue.text === issue.text);
+  const away = (f: Found) => Math.abs(f.issue.from - issue.from);
   return same.sort((a, b) => away(a) - away(b))[0];
 }
 
+const ids = new WeakMap<object, number>();
+let nextId = 0;
+const idOf = (node: object) => {
+  const id = ids.get(node) ?? nextId++;
+  ids.set(node, id);
+  return id;
+};
+/**
+ * What each line is known by: of alt text the picture, so that what is being written stays with
+ * it (and goes with it).
+ * shortcut: a picture that is changed meanwhile (resized, moved by a cut) is another, and what was
+ * being written for it goes; to be kept by its place once the editor tells what each edit moved.
+ */
+function keysOf(list: readonly Found[]): string[] {
+  const seen = new Map<number, number>();
+  return list.map(({ issue, node }, i) => {
+    if (issue.kind !== "altText" || !node) return `${issue.story ?? ""} ${issue.text} ${i}`;
+    const id = idOf(node);
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return `${id} ${n}`;
+  });
+}
+
 function Issues({ t, editor, readOnly }: { t: Translate; editor: Editor; readOnly: boolean }) {
-  const [issues, setIssues] = useState(() => checkAccessibility(editor.state));
+  const [issues, setIssues] = useState(() => check(editor));
   const status = useRef<HTMLParagraphElement>(null);
   const protection = useEditorState(documentProtection, { editor })?.kind ?? null;
   const closed = protection && protection !== "trackedChanges" ? t(PROTECTED[protection]) : null;
@@ -133,15 +177,15 @@ function Issues({ t, editor, readOnly }: { t: Translate; editor: Editor; readOnl
   // Checked again once the document rests, not at each key.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const check = () => setIssues(checkAccessibility(editor.state));
-    check();
+    const read = () => setIssues(check(editor));
+    read();
     let seen = partsOf(editor);
     const stop = editor.subscribe(() => {
       const parts = partsOf(editor);
       if (parts.every((part, i) => part === seen[i])) return;
       seen = parts;
       clearTimeout(timer);
-      timer = setTimeout(check, CHECK_MS);
+      timer = setTimeout(read, CHECK_MS);
     });
     return () => {
       clearTimeout(timer);
@@ -150,12 +194,12 @@ function Issues({ t, editor, readOnly }: { t: Translate; editor: Editor; readOnl
   }, [editor]);
 
   /** The issue as the document has it at this moment (the list may be a moment behind). */
-  const now = (issue: AccessibilityIssue) => {
-    const found = checkAccessibility(editor.state);
+  const now = (asked: Found) => {
+    const found = check(editor);
     setIssues(found);
-    return again(issue, found);
+    return again(asked, found)?.issue;
   };
-  const go = (asked: AccessibilityIssue) => {
+  const go = (asked: Found) => {
     const issue = now(asked);
     if (!issue) return;
     // A table: its start, not all of it selected.
@@ -164,15 +208,15 @@ function Issues({ t, editor, readOnly }: { t: Translate; editor: Editor; readOnl
     const range = { story: issue.story, from, to: table ? from : issue.to };
     if (editor.storyView?.reveal(range) && !table) editor.storyView.hint?.(range);
   };
-  const fix = (asked: AccessibilityIssue, how?: AccessibilityFix) => {
+  const fix = (asked: Found, how?: AccessibilityFix) => {
     const issue = closed === null ? now(asked) : undefined;
     if (!issue || !fixAccessibility(editor, issue, how)) return;
-    setIssues(checkAccessibility(editor.state));
+    setIssues(check(editor));
     // What was pressed goes with what it fixed: the count, which is read.
     status.current?.focus();
   };
 
-  const kinds = [...new Set(issues.map((issue) => issue.kind))];
+  const kinds = [...new Set(issues.map(({ issue }) => issue.kind))];
   return (
     <>
       <p ref={status} role="status" tabIndex={-1} className="foli-accessibility-count">
@@ -183,7 +227,7 @@ function Issues({ t, editor, readOnly }: { t: Translate; editor: Editor; readOnl
       <div>
         {(Object.keys(SEVERITY_LABELS) as AccessibilitySeverity[]).map((severity) => {
           const own = kinds.filter((kind) =>
-            issues.some((issue) => issue.kind === kind && issue.severity === severity),
+            issues.some(({ issue }) => issue.kind === kind && issue.severity === severity),
           );
           if (!own.length) return null;
           return (
@@ -194,7 +238,7 @@ function Issues({ t, editor, readOnly }: { t: Translate; editor: Editor; readOnl
                   key={kind}
                   t={t}
                   kind={kind}
-                  issues={issues.filter((issue) => issue.kind === kind)}
+                  issues={issues.filter(({ issue }) => issue.kind === kind)}
                   open={kind === kinds[0] || kinds.length < 4}
                   readOnly={readOnly}
                   closed={closed}
@@ -222,26 +266,27 @@ function Kind({
 }: {
   t: Translate;
   kind: AccessibilityIssueKind;
-  issues: readonly AccessibilityIssue[];
+  issues: readonly Found[];
   open: boolean;
   readOnly: boolean;
   closed: string | null;
-  go: (issue: AccessibilityIssue) => void;
-  fix: (issue: AccessibilityIssue, how?: AccessibilityFix) => void;
+  go: (found: Found) => void;
+  fix: (found: Found, how?: AccessibilityFix) => void;
 }) {
   const [opened] = useState(open);
   const [listed, setListed] = useState(LISTED);
+  const shown = issues.slice(0, listed);
+  const keys = keysOf(shown);
   return (
     <details open={opened} className="foli-accessibility-kind">
       <summary>{`${t(ISSUE_LABELS[kind])} (${issues.length})`}</summary>
       <p>{t(WHY_LABELS[kind])}</p>
       <ul>
-        {issues.slice(0, listed).map((issue, i) => (
+        {shown.map((found, i) => (
           <Issue
-            // biome-ignore lint/suspicious/noArrayIndexKey: two issues may read the same, and a place moves as one types.
-            key={`${issue.story ?? ""} ${issue.text} ${i}`}
+            key={keys[i]}
             t={t}
-            issue={issue}
+            found={found}
             readOnly={readOnly}
             closed={closed}
             go={go}
@@ -264,18 +309,18 @@ function Kind({
 
 function Issue({
   t,
-  issue,
+  found,
   readOnly,
   closed,
   go,
   fix,
 }: {
   t: Translate;
-  issue: AccessibilityIssue;
+  found: Found;
   readOnly: boolean;
   closed: string | null;
-  go: (issue: AccessibilityIssue) => void;
-  fix: (issue: AccessibilityIssue, how?: AccessibilityFix) => void;
+  go: (found: Found) => void;
+  fix: (found: Found, how?: AccessibilityFix) => void;
 }) {
   const id = useId();
   const lang = useLang();
@@ -285,6 +330,7 @@ function Issue({
   useEffect(() => {
     if (writing) field.current?.focus();
   }, [writing]);
+  const { issue } = found;
   const { kind } = issue;
   const label = FIX_LABELS[kind];
   const needsText = kind === "altText" || kind === "title";
@@ -302,7 +348,7 @@ function Issue({
     event.preventDefault();
     const text = field.current?.value.trim();
     if (!text) field.current?.focus();
-    else fix(issue, kind === "title" ? { title: text } : { alt: text });
+    else fix(found, kind === "title" ? { title: text } : { alt: text });
   };
   return (
     <li>
@@ -312,7 +358,7 @@ function Issue({
           id={`${id}-what`}
           className="foli-accessibility-go"
           dir="auto"
-          onClick={() => go(issue)}
+          onClick={() => go(found)}
         >
           {what || t("Go to")}
         </button>
@@ -328,7 +374,7 @@ function Issue({
           onClick={() => {
             if (closed !== null) return;
             if (needsText) setWriting(true);
-            else fix(issue);
+            else fix(found);
           }}
         >
           {t(label, { level: issue.expected ?? 0 })}
@@ -354,7 +400,7 @@ function Issue({
           />
           <button type="submit">{t("OK")}</button>
           {kind === "altText" && (
-            <button type="button" onClick={() => fix(issue, { decorative: true })}>
+            <button type="button" onClick={() => fix(found, { decorative: true })}>
               {t("Decorative")}
             </button>
           )}

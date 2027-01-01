@@ -68,7 +68,7 @@ export interface CompareOptions {
 /** @internal Cells of one diff's table; beyond, patience, then part by part. */
 export const MAX_CELLS = 4_000_000;
 /** The side of the table moved along what is longer and has nothing that occurs once. */
-const WINDOW = 1000;
+const WINDOW = 500;
 /** @internal Cells of all diffs of one comparison together. */
 export const BUDGET = 50_000_000;
 /** Region pairs tried as alike before pairing in order. */
@@ -1024,12 +1024,18 @@ function range(
       budget.cells -= w * h;
       const [from, to] = [i, j];
       const half = [w < e - i ? i + w / 2 : e, h < f - j ? j + h / 2 : f] as const;
-      for (const [op, r, c] of lcs(w, h, (r, c) => x[from + r] === y[to + c])) {
+      const ops = lcs(w, h, (r, c) => x[from + r] === y[to + c]);
+      // Less than that is what any two texts share: the spaces, and some words in order.
+      const isAlike = ops.filter(([op]) => op === EQ).length >= 0.75 * Math.min(w, h);
+      for (const [op, r, c] of isAlike ? ops : []) {
         if (i >= half[0] || j >= half[1]) break;
         out.push([op, op === INS ? -1 : from + r, op === DEL ? -1 : to + c]);
         if (op !== INS) i++;
         if (op !== DEL) j++;
       }
+      if (isAlike) continue;
+      for (; i < half[0]; i++) out.push([DEL, i, -1]);
+      for (; j < half[1]; j++) out.push([INS, -1, j]);
     }
     for (; i < e; i++) out.push([DEL, i, -1]);
     for (; j < f; j++) out.push([INS, -1, j]);

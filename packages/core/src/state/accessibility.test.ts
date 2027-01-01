@@ -234,6 +234,13 @@ describe("checkAccessibility", () => {
       ["linkText", "haz clic aquí »"],
       ["linkText", "…"],
     ]);
+    // A bookmark's end in a link does not cut it in two.
+    const mark = (type: string) => ({
+      type,
+      attrs: { id: 0, ...(type.endsWith("Start") ? { name: "b" } : {}) },
+    });
+    const cut = [t("More ", a), mark("bookmarkStart"), t("on pricing", a), mark("bookmarkEnd")];
+    expect(found(open([p({}, ...(cut as NodeJSON[]))]))).toEqual([]);
   });
 
   it("finds a document without a title, or text in no language, once", () => {
@@ -276,6 +283,16 @@ describe("fixAccessibility", () => {
       editor.run(undo);
       expect(JSON.stringify(editor.getDocument()), kind).toBe(before);
     }
+  });
+
+  it("gives the table its header row, not one in its first cell", () => {
+    const inner = table({}, row({}, "in", "side"), row({}, "a", "b"));
+    const cell = { type: "tableCell", content: [inner, p({}, "after")] } as unknown as NodeJSON;
+    const editor = open([table({}, row({}, cell, "x"), row({}, "1", "2")), p({}, "End")]);
+    const [outer, other] = found(editor, "tableHeader");
+    expect(fixAccessibility(editor, outer as AccessibilityIssue)).toBe(true);
+    expect(editor.state.doc.child(0).child(0).attrs.header).toBe(true);
+    expect(found(editor, "tableHeader")).toEqual([other]);
   });
 
   it("does nothing for what has changed meanwhile, or takes a person", () => {

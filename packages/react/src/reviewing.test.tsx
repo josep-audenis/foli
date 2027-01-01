@@ -117,6 +117,44 @@ describe("the Reviewing Pane", () => {
     await waitFor(() => expect(options().some((o) => o.textContent?.includes("Cy"))).toBe(true));
   });
 
+  it("knows lines of one change from one another", () => {
+    // One insertion with another person's in it, and a file that gives two changes one id.
+    const inside = {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "first ", marks: [ins(1)] },
+        { type: "text", text: "mine", marks: [ins(2, "Bo")] },
+        { type: "text", text: " last", marks: [ins(1)] },
+      ],
+    } as NodeJSON;
+    const editor = open(changed([inside, p("plain"), p("third", ins(1)), p("end")]));
+    act(() => void editor.run(toggleReviewingPane));
+    const list = within(pane()).getByRole("listbox");
+    const chosen = () => options().findIndex((o) => o.ariaSelected === "true");
+    const places = [0, 1, 2, 3].map(() => {
+      fireEvent.keyDown(list, { key: "ArrowDown" });
+      return chosen();
+    });
+    expect(places).toEqual([1, 2, 3, 4]);
+    fireEvent.click(options()[3] as HTMLElement);
+    expect(
+      editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to),
+    ).toBe("third");
+    fireEvent.click(within(pane()).getByRole("button", { name: "Reject" }));
+    expect(editor.state.doc.textContent).toBe("first mine lastplainend");
+  });
+
+  it("gives the focus back: to the document when it closes, to the count when its list goes", async () => {
+    const editor = open(changed([p("one", ins(1)), p("end")], { stories: {}, section: {} }));
+    act(() => void editor.run(toggleReviewingPane));
+    act(() => within(pane()).getByRole("listbox").focus());
+    act(() => void editor.commands.acceptAllChanges());
+    await waitFor(() => expect(within(pane()).queryByRole("listbox")).toBeNull());
+    expect(document.activeElement).toBe(within(pane()).getByRole("status"));
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(document.activeElement?.className).toContain("foli-content");
+  });
+
   it("draws only what is in sight of thousands", () => {
     const many = Array.from({ length: 3000 }, (_, i) =>
       i % 2 ? p("plain") : p(`change ${i}`, ins(i + 100)),
@@ -189,6 +227,17 @@ describe("Show Markup", () => {
     pick(/^Show all revisions inline/);
     expect((page().querySelector("del") as HTMLElement).style.display).toBe("");
     expect(page().hasAttribute("data-foli-balloons")).toBe(false);
+  });
+
+  it("prints the deletions in the line: paper has no balloons", () => {
+    open(changed(BODY));
+    review();
+    pick(/^Show revisions in balloons/);
+    const shown = () => (page().querySelector("del") as HTMLElement).style.display;
+    fireEvent(window, new Event("beforeprint"));
+    expect([shown(), page().hasAttribute("data-foli-balloons")]).toEqual(["", false]);
+    fireEvent(window, new Event("afterprint"));
+    expect([shown(), page().hasAttribute("data-foli-balloons")]).toEqual(["none", true]);
   });
 
   it("accepts all changes shown, leaving the rest", () => {
