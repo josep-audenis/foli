@@ -241,6 +241,7 @@ const NAMES = {
   resolveComment: 1,
   showComments: 1,
   compare: 1,
+  restrictEditing: 1,
   cellTopLeft: 1,
   cellCenterLeft: 1,
   cellBottomLeft: 1,

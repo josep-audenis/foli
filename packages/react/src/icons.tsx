@@ -814,6 +814,11 @@ const DRAWN: Readonly<Record<string, readonly Shape[]>> = {
   nextComment: [bubble, line("M9 10h6"), line("m12.5 7.5 2.5 2.5-2.5 2.5")],
   resolveComment: [bubble, line("m9 10 2 2 4-4")],
   showComments: [bubble, line("M8.5 8.500h7"), line("M8.5 11.500h5")],
+  // A padlock.
+  restrictEditing: [
+    ["rect", { x: "4", y: "11", width: "16", height: "11", rx: "2" }],
+    line("M8 11V7a4 4 0 0 1 8 0v4"),
+  ],
   compare: [
     ["rect", { x: "2", y: "4", width: "8", height: "16", rx: "1" }],
     ["rect", { x: "14", y: "4", width: "8", height: "16", rx: "1" }],

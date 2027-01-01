@@ -360,10 +360,12 @@ export {
   protectionOf,
 } from "./protecteddoc.js";
 export {
+  formStop,
   nextFormField,
   previousFormField,
   protectDocument,
   protectionAllowsInput,
+  tabGoesToField,
   type UnprotectResult,
   unprotectDocument,
 } from "./protection.js";
@@ -616,6 +618,7 @@ export {
   type WordDefinitions,
 } from "./wordclip.js";
 export {
+  accessibilityPaneShown,
   alignmentGuidesShown,
   autoHyphenation,
   type BorderPreset,
@@ -652,6 +655,8 @@ export {
   paragraphsHaveBorder,
   pasteFormat,
   type RunEffects,
+  restrictPaneShown,
+  reviewingPaneShown,
   rulerShown,
   runFormatAt,
   runPositionAt,
@@ -686,11 +691,14 @@ export {
   stylesPaneShown,
   type TabStop,
   type TextCase,
+  toggleAccessibilityPane,
   toggleAlignmentGuides,
   toggleCommentsPane,
   toggleFormattingMarks,
   toggleFormattingPane,
   toggleGridlines,
+  toggleRestrictPane,
+  toggleReviewingPane,
   toggleRuler,
   toggleStylesPane,
   toggleVerticalAlign,

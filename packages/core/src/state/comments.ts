@@ -13,6 +13,7 @@ import { ReplaceStep, type Step } from "../transform/steps.js";
 import type { CommentJSON } from "../v3/document.js";
 import { closeHistory } from "./history.js";
 import { freshId } from "./ids.js";
+import { documentProtection } from "./protecteddoc.js";
 import { revealSelection } from "./review.js";
 import { AllSelection, Selection, TextSelection } from "./selection.js";
 import {
@@ -557,8 +558,9 @@ export function onlyCommentSteps(
 
 const commentOnlyKey = new PluginKey("commentOnly");
 
-/** Whether `state` is in comment-only mode (`commentOnly()` among its plugins). */
+/** Whether `state` lets only comments change: `commentOnly()` among its plugins, or its document's protection. */
 export const isCommentOnly = (state: EditorState): boolean =>
+  documentProtection(state)?.kind === "comments" ||
   state.plugins.some((plugin) => plugin.spec.key === commentOnlyKey);
 
 /**

@@ -1,11 +1,14 @@
 import {
   countWords,
+  documentProtection,
   type Editor,
   type EditorState,
   languageAt,
   named,
   openDialog,
+  restrictPaneShown,
   setTrackChanges,
+  toggleRestrictPane,
   trackState,
 } from "@folijs/core";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -30,6 +33,7 @@ export const statusBarMessages = [
   "Close",
   "Track changes: on",
   "Track changes: off",
+  "Protected",
   "Zoom",
   "Zoom out",
   "Zoom in",
@@ -146,6 +150,9 @@ export function FoliStatusBar({
   }, [editor]);
   const head = useEditorState(headOf, { editor });
   const tracking = useEditorState(trackingOf, { editor });
+  const protection = useEditorState(documentProtection, { editor });
+  const restricting = useEditorState(restrictPaneShown, { editor });
+  const closed = protection !== null && protection.kind !== "trackedChanges";
   const count = useEditorState(wordsOf, { editor });
   const selected = useEditorState(selectedOf, { editor });
   const shownLanguage = useEditorState(languageOf, { editor });
@@ -192,7 +199,8 @@ export function FoliStatusBar({
           type="button"
           className="foli-status-language"
           aria-haspopup="dialog"
-          onClick={() => editor.run(openDialog("language"))}
+          aria-disabled={closed || undefined}
+          onClick={() => !closed && editor.run(openDialog("language"))}
         >
           {languageName(shownLanguage, lang ?? "en")}
         </button>
@@ -207,11 +215,23 @@ export function FoliStatusBar({
           type="button"
           className="foli-status-track"
           aria-pressed={tracking}
+          aria-disabled={protection !== null || undefined}
           onClick={() =>
+            protection === null &&
             editor.run(named("Track changes", setTrackChanges(!tracking), { repeat: false }))
           }
         >
           {t(tracking ? "Track changes: on" : "Track changes: off")}
+        </button>
+      )}
+      {protection && (
+        <button
+          type="button"
+          className="foli-status-protected"
+          aria-pressed={restricting}
+          onClick={() => editor.run(toggleRestrictPane)}
+        >
+          {t("Protected")}
         </button>
       )}
       <span className="foli-status-spacer" />

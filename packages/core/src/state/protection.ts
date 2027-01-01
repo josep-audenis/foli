@@ -202,38 +202,71 @@ export async function unprotectDocument(editor: Editor, password = ""): Promise<
 
 // ---------- going through a form ----------
 
-/** The places of this tree a form takes input at, in order. */
-const fieldsOf = (state: EditorState) =>
-  fillableRanges(state.doc, wordContext(state)?.envelope.controls);
+/** A place Tab stops at: a field of this tree, or a text box with fields, by its story. */
+type FormStop = { readonly story: string } | { readonly go: Transaction };
 
 /**
- * The field after the selection (`forward` false: before it), all of what it holds selected, the
- * first again after the last. Only while the document is a protected form.
+ * Where Tab (`forward` false: Shift+Tab) goes from `state`'s selection, or from `pos`, in a
+ * protected form: a field of this tree, all it holds selected as Word does, or with `boxes` a text
+ * box that has fields, by its place in the text. Past the last one the first again with `wrap`,
+ * else undefined. @internal
  */
-function goToField(forward: boolean): Command {
-  return (state, dispatch) => {
-    if (documentProtection(state)?.kind !== "forms") return false;
-    const fields = fieldsOf(state);
-    if (!fields.length) return false;
-    const { from, to } = state.selection;
-    const next = forward
-      ? (fields.find((f) => f.contentFrom > to || (f.contentFrom === to && from !== to)) ??
-        fields[0])
-      : (fields.filter((f) => f.contentTo < from).at(-1) ?? fields.at(-1));
-    if (!next) return false;
-    dispatch?.(
-      state.tr
-        .setSelection(
-          TextSelection.between(
-            state.doc.resolve(next.contentFrom),
-            state.doc.resolve(next.contentTo),
-          ),
-        )
-        .setMeta(revealSelection, true),
-    );
+export function formStop(
+  state: EditorState,
+  forward: boolean,
+  { wrap = false, boxes = false, pos }: { wrap?: boolean; boxes?: boolean; pos?: number } = {},
+): FormStop | undefined {
+  const context = wordContext(state);
+  if (documentProtection(state)?.kind !== "forms" || !context) return undefined;
+  const { controls } = context.envelope;
+  const stops: { at: number; end: number; story?: string }[] = fillableRanges(
+    state.doc,
+    controls,
+  ).map((field) => ({ at: field.contentFrom, end: field.contentTo }));
+  if (boxes)
+    state.doc.descendants((node, at) => {
+      const { story } = node.attrs;
+      const held = typeof story === "string" ? context.stories.get(story) : undefined;
+      if (held?.kind === "textBox" && fillableRanges(held.doc, controls).length)
+        stops.push({ at, end: at, story: story as string });
+      return true;
+    });
+  stops.sort((a, b) => a.at - b.at);
+  const { from, to } = state.selection;
+  const next = forward
+    ? (stops.find((s) =>
+        pos === undefined ? s.at > to || (s.at === to && from !== to) : s.at > pos,
+      ) ?? (wrap ? stops[0] : undefined))
+    : (stops.filter((s) => s.end < (pos ?? from)).at(-1) ?? (wrap ? stops.at(-1) : undefined));
+  if (!next) return undefined;
+  if (next.story !== undefined) return { story: next.story };
+  const { doc } = state;
+  const selection = TextSelection.between(doc.resolve(next.at), doc.resolve(next.end));
+  return { go: state.tr.setSelection(selection).setMeta(revealSelection, true) };
+}
+
+/**
+ * Whether Tab is a form's here: not in the text of a section the form leaves open, where it is Tab.
+ * @internal
+ */
+export function tabGoesToField(state: EditorState): boolean {
+  if (documentProtection(state)?.kind !== "forms") return false;
+  const { from, to } = state.selection;
+  const fields = fillableRanges(state.doc, wordContext(state)?.envelope.controls);
+  return (
+    !protectionAllowsInput(state) || fields.some((f) => f.contentFrom <= from && to <= f.contentTo)
+  );
+}
+
+/** The field after the selection or before it, round at the ends, while the document is a form. */
+const goToField =
+  (forward: boolean): Command =>
+  (state, dispatch) => {
+    const stop = tabGoesToField(state) && formStop(state, forward, { wrap: true });
+    if (!stop || !("go" in stop)) return false;
+    dispatch?.(stop.go);
     return true;
   };
-}
 /** Tab in a protected form: the next field. */
 export const nextFormField: Command = goToField(true);
 /** Shift+Tab in a protected form: the field before. */

@@ -1505,6 +1505,53 @@
   overflow-wrap: anywhere;
 }
 
+/* Restrict Editing (56.4). */
+.foli-restrict p {
+  margin: 8px 0;
+}
+.foli-restrict fieldset {
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+.foli-restrict legend {
+  padding: 0 0 4px;
+}
+.foli-restrict form label {
+  display: block;
+  padding: 2px 0;
+}
+.foli-restrict input[type="radio"] {
+  margin-inline: 0 6px;
+}
+.foli-restrict input[type="password"] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  margin-bottom: 4px;
+  font: inherit;
+}
+.foli-restrict .foli-restrict-error {
+  color: var(--foli-error-color, #b3261e);
+}
+/* Why an edit was refused, for a moment. */
+.foli-protected-note {
+  position: fixed;
+  inset-block-end: 40px;
+  inset-inline: 0;
+  z-index: 21;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  margin-inline: auto;
+  padding: 8px 16px;
+  border: 1px solid var(--foli-border-color);
+  border-radius: 4px;
+  background: var(--foli-toolbar-background);
+  color: var(--foli-toolbar-color);
+  pointer-events: none;
+}
+
 /* New Style and Modify Style: the preview on the page's own ground. */
 .foli-style-preview {
   max-height: 10em;

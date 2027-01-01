@@ -43,6 +43,7 @@ import {
   distributeColumns,
   distributeRows,
   documentLook,
+  documentProtection,
   documentSections,
   type Editor,
   type EditorState,
@@ -127,6 +128,7 @@ import {
   requestedStyle,
   requestsLinkEditor,
   resolveComment,
+  restrictPaneShown,
   rulerShown,
   type SectionJSON,
   type SectionSetup,
@@ -208,6 +210,7 @@ import {
   toggleHeaderRow,
   toggleList,
   toggleMark,
+  toggleRestrictPane,
   toggleRuler,
   toggleStylesPane,
   toggleVerticalAlign,
@@ -317,6 +320,7 @@ import {
 } from "./messages.js";
 import { PASTE_LABELS, PasteSpecialDialog } from "./PasteDialog.js";
 import { type DialogColor, sameColor, shade, shadeLink, shadesOf } from "./palette.js";
+import { closedBy, PROTECTED } from "./protection.js";
 import {
   AltTextDialog,
   ClipboardDialog,
@@ -3499,6 +3503,15 @@ const RIBBON_ITEMS: readonly Item[] = [
     command: toggleCommentsPane,
   },
   {
+    // Word's Review ▸ Protect (56.4).
+    key: "restrictEditing",
+    label: "Restrict Editing",
+    text: "Restrict Editing",
+    enabled: isWord,
+    pressed: restrictPaneShown,
+    command: toggleRestrictPane,
+  },
+  {
     key: "compare",
     label: "Compare",
     text: "Compare",
@@ -4569,6 +4582,7 @@ export type ToolbarItemName =
   | "nextComment"
   | "resolveComment"
   | "showComments"
+  | "restrictEditing"
   | "compare"
   | "cellTopLeft"
   | "cellCenterLeft"
@@ -4797,7 +4811,7 @@ const ITEM_TIPS: Readonly<Record<string, string>> = {
     "tableOfFigures:G updateFigures:V crossReference:RF",
   review:
     "spelling:Q wordCount:W newComment:C2 deleteComment:D previousComment:V nextComment:N " +
-    "showComments:P1 reviewView:TD compare:M",
+    "showComments:P1 reviewView:TD compare:M restrictEditing:PE",
   view:
     "readMode:F printLayout:P webLayout:L1 outlineView:U focusMode:O ruler:R navigationPane:K " +
     "zoom100:J onePage:1 multiplePages:2 pageWidth:I",
@@ -4877,7 +4891,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
     home: ["Editing", "Paragraph", "Font", "Clipboard"],
     insert: ["Links", "Pages", "Text", "Symbols", "Illustrations", "Header & Footer", "Tables"],
     layout: ["Arrange", "Paragraph", "Page Setup"],
-    review: ["Language", "Comments", "Compare", "Tracking", "Proofing"],
+    review: ["Language", "Protect", "Comments", "Compare", "Tracking", "Proofing"],
     tableLayout: ["Draw", "Data", "Table", "Merge", "Cell Size", "Alignment", "Rows & Columns"],
   };
   const drawIcons = (tab: ToolbarTab): ToolbarTab => {
@@ -5116,6 +5130,7 @@ const RIBBON: readonly ToolbarTab[] = (() => {
           t.nextChange,
         ),
         group("Compare", large(t.compare)),
+        group("Protect", large(t.restrictEditing)),
       ],
     },
     {
@@ -5269,6 +5284,12 @@ const FOLI_ITEMS = [
     }),
   ),
 ] as readonly Item[];
+const FOLI_KEYS: ReadonlySet<string> = new Set(FOLI_ITEMS.map((item) => item.key));
+/** Why the document's protection turns `item` off; an app's own is the app's to turn off. */
+const protectedFrom = (item: Item, state: EditorState) => {
+  const key = givenKey(item);
+  return FOLI_KEYS.has(key) ? closedBy(state, key) : null;
+};
 /**
  * Whether `item` is Foli's own, a copy with another label or icon too: it does what that does.
  * `menu`: whether the menu of its arrow is.
@@ -5435,6 +5456,9 @@ const COMMENT_ONLY_ITEMS: ReadonlySet<string> = new Set([
   "resolveComment",
   "showComments",
   "wordCount",
+  "reviewingPane",
+  "showMarkup",
+  "accessibility",
   "copy",
   "find",
   "selectMenu",
@@ -5461,6 +5485,7 @@ const statesOf =
       pressed: item.pressed?.(state, editor),
       enabled:
         (commentOnly && !COMMENT_ONLY_ITEMS.has(givenKey(item))) ||
+        protectedFrom(item, state) !== null ||
         ((commentOnly || ownComments) &&
           givenKey(item) === "deleteComment" &&
           // Of the thread at the caret, when it is the author's; not every comment at once.
@@ -5738,6 +5763,13 @@ export function FoliToolbar({
   };
   // A story open on its page takes the formatting commands; the body otherwise.
   const editor = useActiveEditor(body);
+  // Drawn again when it changes: what is off says why.
+  const protection = useEditorState(documentProtection, { editor });
+  /** What a pointer over `item` shows: its name, and why it is off when the document's protection is. */
+  const why = (item: Item, name: string) => {
+    const kind = protection && protectedFrom(item, editor.state);
+    return kind ? `${name}. ${tr(PROTECTED[kind])}` : name;
+  };
   // The tabs shown now (a tab with `visible` comes and goes with the selection), as their keys.
   const shownKeys = useEditorState(
     (state, active) =>
@@ -6462,7 +6494,7 @@ export function FoliToolbar({
   });
   linkOwner.current.commands = commands;
   linkOwner.current.disabled = disabled;
-  linkOwner.current.commentOnly = commentOnly;
+  linkOwner.current.commentOnly = commentOnly || closedBy(editor.state, "fontSettings") !== null;
   linkOwner.current.open = dialog !== null;
   /** `name`: what its undo step is called (52.2), Repeat making it again; `on`: a toggle's state. */
   const runHere = (
@@ -7489,7 +7521,12 @@ export function FoliToolbar({
         {backstage && backstageOpen && (
           <FoliBackstage
             {...backstage}
-            readOnly={backstage.readOnly || disabled || commentOnly}
+            readOnly={
+              backstage.readOnly ||
+              disabled ||
+              commentOnly ||
+              closedBy(body.state, "documentProperties") !== null
+            }
             editor={body}
             onBack={closeBackstage}
           />
@@ -7705,8 +7742,8 @@ export function FoliToolbar({
                             className={`foli-toolbar-select foli-toolbar-${item.key}`}
                             aria-label={trLabel(item.label)}
                             title={
-                              drawn === value
-                                ? trLabel(item.label)
+                              drawn === value || off
+                                ? why(item, trLabel(item.label))
                                 : drawn === null
                                   ? tr("{font} is not on this device: shown in another font", {
                                       font: value,
@@ -7807,7 +7844,7 @@ export function FoliToolbar({
                               ? name
                               : undefined
                           }
-                          title={name}
+                          title={why(item, name)}
                           aria-pressed={item.pressed ? Boolean(state?.pressed) : undefined}
                           aria-haspopup={opens ? "menu" : item.dialog ? "dialog" : undefined}
                           aria-expanded={opens ? menu === item.key : undefined}

@@ -2,6 +2,7 @@ import {
   commentOnly as commentOnlyPlugin,
   commentsPaneShown,
   type DocumentTarget,
+  documentProtection,
   type Editor,
   type EditorDocument,
   type Extension,
@@ -9,6 +10,7 @@ import {
   focusModeOn,
   hint,
   Plugin,
+  protectionAllowsInput,
   type ReviewView,
   rulerShown,
   setFocusMode,
@@ -44,6 +46,7 @@ import { FoliLayoutOptions } from "./FoliLayoutOptions.js";
 import { FoliMiniToolbar, type FoliMiniToolbarProps } from "./FoliMiniToolbar.js";
 import { FoliNavigation } from "./FoliNavigation.js";
 import { FoliOutline } from "./FoliOutline.js";
+import { FoliRestrictEditing, ProtectedNote } from "./FoliRestrictEditing.js";
 import { FoliRuler, type FoliRulerProps } from "./FoliRuler.js";
 import { FoliStatusBar, type FoliStatusBarProps } from "./FoliStatusBar.js";
 import { FoliStyles } from "./FoliStyles.js";
@@ -374,7 +377,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     [editor],
   );
 
-  const readOnly = canvas.readOnly === true;
+  // The app's mode and the document's protection: the stricter holds (ADR-0032).
+  const appReadOnly = canvas.readOnly === true;
+  const protection = useEditorState(documentProtection, { editor })?.kind ?? null;
+  const readOnly = appReadOnly || protection === "readOnly";
+  const textClosed = readOnly || commentOnly || protection === "comments";
+  /** Nothing around a form's fields changes either. */
+  const layoutClosed = textClosed || protection === "forms";
   // The rulers: as the View tab's Ruler says, turned on when the editor is made with `ruler`
   // (before the first paint: no shift).
   const rulerOn = ruler !== undefined && ruler !== false;
@@ -394,7 +403,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
     ...(typeof ruler === "object" ? ruler : {}),
     editor,
     zoom,
-    disabled: readOnly || commentOnly,
+    disabled: layoutClosed,
   };
   // The open header's, footer's or note's editor, else the body's: what the menu acts on.
   const activeEditor = useActiveEditor(editor);
@@ -415,7 +424,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             themes={toolbarProps?.themes}
             {...(titleBar === true ? {} : titleBar)}
             editor={editor}
-            disabled={readOnly}
+            disabled={appReadOnly}
             commentOnly={commentOnly}
             comments={comments !== false}
             onlyOwnComments={onlyOwnComments}
@@ -439,7 +448,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
               : {})}
             {...toolbarProps}
             editor={editor}
-            disabled={readOnly}
+            disabled={appReadOnly}
             commentOnly={commentOnly}
             comments={comments !== false}
             onlyOwnComments={onlyOwnComments}
@@ -470,6 +479,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
               if (!selection || selection.isCollapsed || !selection.rangeCount) return;
               // A selected picture or text box has its Layout Options instead.
               if ("node" in activeEditor.state.selection) return;
+              if (!protectionAllowsInput(activeEditor.state) && protection !== "comments") return;
               if (!element?.closest(".foli-content") || !body.contains(element)) return;
               const rect = selection.getRangeAt(0).getClientRects?.()[0];
               if (rect) setMiniAt({ x: rect.left, y: rect.top });
@@ -501,17 +511,13 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             setTimeout(() => setMenuAt({ x, y }));
           }}
         >
-          <FoliNavigation
-            editor={editor}
-            readOnly={readOnly || commentOnly}
-            units={toolbarProps?.units}
-          />
+          <FoliNavigation editor={editor} readOnly={layoutClosed} units={toolbarProps?.units} />
           {rulersShown && layout !== "outline" && !focusing && (
             <FoliRuler {...rulerProps} orientation="vertical" />
           )}
           {layout === "outline" ? (
             // Word's Outline view (37.5) in place of the pages.
-            <FoliOutline editor={editor} readOnly={readOnly || commentOnly} />
+            <FoliOutline editor={editor} readOnly={layoutClosed} />
           ) : (
             <FoliCanvas
               ref={canvasRef}
@@ -519,7 +525,8 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
               {...canvas}
               zoom={zoom}
               onZoomChange={onZoomChange}
-              readOnly={readOnly || commentOnly}
+              // Its protection the view follows itself.
+              readOnly={appReadOnly || commentOnly}
             />
           )}
           {/* "auto": mounted while hidden, so a comment made from the toolbar opens for writing. */}
@@ -538,16 +545,23 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           {!focusing && (
             <FoliStyles
               editor={editor}
-              readOnly={readOnly || commentOnly}
+              readOnly={layoutClosed}
               dialogs={toolbar !== false}
               messages={toolbarProps?.messages}
               onClickCommand={() => canvasRef.current?.focus()}
             />
           )}
+          {!focusing && (
+            <FoliRestrictEditing
+              editor={editor}
+              readOnly={appReadOnly || commentOnly}
+              messages={toolbarProps?.messages}
+            />
+          )}
           {comments !== false && !focusing && (
             <FoliComments
               editor={editor}
-              readOnly={readOnly}
+              readOnly={readOnly || protection === "forms"}
               hidden={(comments === "auto" && !hasComments) || !commentsShown}
               onlyOwnComments={onlyOwnComments ?? commentOnly}
               mentions={mentions}
@@ -560,7 +574,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
             editor={editor}
             units={toolbarProps?.units}
             messages={toolbarProps?.messages}
-            disabled={readOnly || commentOnly}
+            disabled={layoutClosed}
             onClickCommand={() => canvasRef.current?.focus()}
           />
         )}
@@ -568,7 +582,7 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           <FoliChangeOptions
             editor={editor}
             messages={toolbarProps?.messages}
-            disabled={readOnly || commentOnly}
+            disabled={textClosed}
           />
         )}
         {miniAt && (
@@ -586,13 +600,14 @@ export const FoliEditor = forwardRef<FoliEditorHandle, FoliEditorProps>(function
           <FoliContextMenu
             {...(contextMenu === true || contextMenu === false ? {} : contextMenu)}
             editor={activeEditor}
-            readOnly={readOnly}
+            readOnly={appReadOnly}
             commentOnly={commentOnly}
             at={menuAt}
             onClose={() => setMenuAt(null)}
             onFocusDocument={() => canvasRef.current?.focus()}
           />
         )}
+        <ProtectedNote editor={editor} messages={toolbarProps?.messages} />
         {statusBar !== false && !focusing && (
           <FoliStatusBar
             saved={saving && !titleBar}

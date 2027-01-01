@@ -71,6 +71,7 @@ export {
   type PrintPreviewMessages,
   printPreviewMessages,
 } from "./FoliPrintPreview.js";
+export { FoliRestrictEditing, type FoliRestrictEditingProps } from "./FoliRestrictEditing.js";
 export {
   FoliRuler,
   type FoliRulerProps,

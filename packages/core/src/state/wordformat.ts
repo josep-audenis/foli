@@ -2523,8 +2523,30 @@ export const toggleCommentsPane: Command = noComments.set(null);
 const stylesPane = viewSwitch("stylesPane");
 const formattingPane = viewSwitch("formattingPane");
 
-/** @internal Whether the styles pane and the applied formatting's show (a story asks its body's). */
-export const stylePanesPlugins = (): Plugin[] => [stylesPane.plugin(), formattingPane.plugin()];
+const restrictPane = viewSwitch("restrictPane");
+const reviewingPane = viewSwitch("reviewingPane");
+const accessibilityPane = viewSwitch("accessibilityPane");
+
+/** @internal Whether each pane beside the pages shows (a story asks its body's). */
+export const stylePanesPlugins = (): Plugin[] =>
+  [stylesPane, formattingPane, restrictPane, reviewingPane, accessibilityPane].map((pane) =>
+    pane.plugin(),
+  );
+
+/** Whether the app shows Word's Restrict Editing pane (56.4), as `stylesPaneShown`. */
+export const restrictPaneShown = restrictPane.shown;
+/** Word's Review ▸ Restrict Editing: the pane shows, or is put away (`restrictPaneShown`). */
+export const toggleRestrictPane: Command = restrictPane.set(null);
+
+/** Whether the app shows Word's Reviewing Pane (56.2), as `stylesPaneShown`. */
+export const reviewingPaneShown = reviewingPane.shown;
+/** Word's Review ▸ Reviewing Pane: it shows, or is put away (`reviewingPaneShown`). */
+export const toggleReviewingPane: Command = reviewingPane.set(null);
+
+/** Whether the app shows what Check Accessibility found (56.6), as `stylesPaneShown`. */
+export const accessibilityPaneShown = accessibilityPane.shown;
+/** Word's Review ▸ Check Accessibility: its pane shows, or is put away (`accessibilityPaneShown`). */
+export const toggleAccessibilityPane: Command = accessibilityPane.set(null);
 
 /**
  * Whether the app shows Word's Styles pane (Home ▸ Styles' corner, Ctrl+Alt+Shift+S): the

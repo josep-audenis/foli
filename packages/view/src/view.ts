@@ -22,6 +22,7 @@ import {
   deleteBackward,
   deleteForward,
   deleteSelection,
+  documentProtection,
   drawTableLine,
   type Editor,
   type EditorState,
@@ -80,6 +81,7 @@ import {
   pasteCells,
   pasteFormat,
   presence,
+  protectionAllowsInput,
   type ResourceJSON,
   type ReviewView,
   type RulerGeometry,
@@ -131,6 +133,7 @@ import {
   editsStory,
   fitPaste,
   fitPastedV2,
+  formStop,
   gridOf,
   IMAGE_BUDGET,
   imageDataSize,
@@ -143,6 +146,7 @@ import {
   StoryStep,
   sameSpot,
   setComments,
+  tabGoesToField,
   textWidthAt,
   themedBorders,
   themedDrawing,
@@ -950,6 +954,8 @@ export class EditorView {
   private pending: MutationRecord[] = [];
   private readonly observer: MutationObserver;
   private readonly unsubscribe: () => void;
+  /** As the app says (`editable`); `editable`: and the layout and the document's protection. */
+  private editableAsked = true;
   private editable = true;
   /** Escape was the last key: Tab now leaves the editor. */
   private tabLeaves = false;
@@ -1127,14 +1133,14 @@ export class EditorView {
       this.story || !options.layout || options.layout === "outline" ? "print" : options.layout;
     this.paged = !this.story && this.layout === "print";
     // Read Mode reads, `editable` given or not.
-    this.editable = this.layout !== "read";
+    this.editable = this.takesInput();
     this.noteMark = options.noteMark;
     const view = this;
     this.tableChrome = new TableChrome<ModelNode>({
       host,
       ready: () =>
         this.editable &&
-        !isCommentOnly(this.state) &&
+        !this.formClosed() &&
         !this.composing &&
         !this.painter &&
         !this.tableMode &&
@@ -1433,16 +1439,8 @@ export class EditorView {
     if (options.editable !== undefined) {
       // Finish a running composition while its text can still go into the model.
       if (!options.editable && this.composing) this.onCompositionEnd();
-      // Read Mode reads: nothing is typed into it (code may still change the document).
-      this.editable = options.editable && this.layout !== "read";
-      if (!this.editable) {
-        this.closeStory(false);
-        this.tableChrome.hide();
-        this.drawTable(null);
-      }
-      // A selected picture's handle only while it can be resized.
-      this.endResize();
-      this.showSelectedPicture();
+      this.editableAsked = options.editable;
+      this.applyEditable();
     }
     if (options.placeholder !== undefined) this.placeholder = options.placeholder;
     if (options.onZoom !== undefined) this.onZoom = options.onZoom;
@@ -1478,14 +1476,60 @@ export class EditorView {
       }
     }
 
-    // Read-only: no caret and no browser editing; the text stays selectable and copyable.
-    host.setAttribute("contenteditable", String(this.editable && !this.mount));
-    if (this.editable && !this.mount) host.removeAttribute("aria-readonly");
-    else host.setAttribute("aria-readonly", "true");
+    this.showEditable();
     if (this.placeholder) host.setAttribute("aria-placeholder", this.placeholder);
     else host.removeAttribute("aria-placeholder");
     this.showPlaceholder();
   }
+
+  /**
+   * Whether anything typed here goes into the document: Read Mode reads, and so does a document
+   * protected for reading or for comments (code may still change either one's).
+   */
+  private takesInput(): boolean {
+    const kind = documentProtection(this.state)?.kind;
+    return (
+      this.editableAsked && this.layout !== "read" && kind !== "readOnly" && kind !== "comments"
+    );
+  }
+
+  /** What editing leaves on the page goes or comes, as `takesInput` says now. */
+  private applyEditable(): void {
+    this.editable = this.takesInput();
+    if (!this.editable) {
+      // What was being composed when the protection came is refused whole.
+      if (this.composing) this.onCompositionEnd();
+      this.closeStory(false);
+      this.tableChrome.hide();
+      this.drawTable(null);
+    }
+    // A selected picture's handle only while it can be resized.
+    this.endResize();
+    this.showSelectedPicture();
+  }
+
+  /** Read-only: no caret and no browser editing; the text stays selectable and copyable. */
+  private showEditable(): void {
+    const { host } = this;
+    host.setAttribute("contenteditable", String(this.editable && !this.mount));
+    if (this.editable && !this.mount) host.removeAttribute("aria-readonly");
+    else host.setAttribute("aria-readonly", "true");
+  }
+
+  /**
+   * In a protected form, a phone's keyboard only where something can be typed. An app's own
+   * `inputmode` stays.
+   */
+  private showInputMode(): void {
+    const closed =
+      documentProtection(this.state)?.kind === "forms" && !protectionAllowsInput(this.state);
+    if (closed === this.keyboardOff) return;
+    if (closed && this.host.hasAttribute("inputmode")) return;
+    this.keyboardOff = closed;
+    if (closed) this.host.setAttribute("inputmode", "none");
+    else this.host.removeAttribute("inputmode");
+  }
+  private keyboardOff = false;
 
   /**
    * Marks the only block while the document is one empty textblock; CSS shows the text. Hidden
@@ -1580,6 +1624,11 @@ export class EditorView {
     if (lost) this.closeStory(true);
     // The open story has its own editor, which hears nothing of this.
     if (codesChanged || marksChanged) this.mount?.view.update(this.mount.view.editor.state);
+    if (documentProtection(state)?.kind !== documentProtection(previous)?.kind) {
+      this.applyEditable();
+      this.showEditable();
+    }
+    this.showInputMode();
     this.showSelectedNode();
     // Redrawn blocks may have held the DOM selection. On a notice, or a transaction without steps
     // that sets no selection, a DOM that shows another one holds a move of the user's that
@@ -4097,6 +4146,25 @@ export class EditorView {
       event.preventDefault();
       this.closeStory(true);
     });
+    // Past a text box's last field: the body's next one (56.5).
+    if (place.side === "textBox")
+      wrapper.addEventListener(
+        "keydown",
+        (event) => {
+          const name = keyName(event);
+          if ((name !== "Tab" && name !== "Shift-Tab") || event.isComposing || view.composing)
+            return;
+          if (view.tabLeaves || !tabGoesToField(view.state)) return;
+          if (formStop(view.state, name === "Tab")) return;
+          const pos = this.textBoxPos(place.id);
+          if (pos === null) return;
+          event.preventDefault();
+          event.stopPropagation();
+          this.closeStory(false);
+          this.goToStop(name === "Tab", pos);
+        },
+        true,
+      );
     this.mount = { ...place, wrapper, view, moved: false };
     // With several views of the editor, the one in use answers for its story.
     wrapper.addEventListener("focusin", () => this.claimStories());
@@ -5199,9 +5267,10 @@ export class EditorView {
     // Picture Format ▸ Crop (33.5): the edges' crop handles in place of the resize handle.
     const cropping = !!span && croppingAt(this.state) === selection.from;
     const handled = !!span?.querySelector("[data-foli-resize], [data-foli-crop]");
+    const changeable = this.editable && protectionAllowsInput(this.state);
     if (
       span === this.selectedPicture &&
-      (!span || (handled === this.editable && cropping === this.selectedCropping))
+      (!span || (handled === changeable && cropping === this.selectedCropping))
     )
       return;
     this.selectedPicture?.removeAttribute(PICTURE_SELECTED_ATTR);
@@ -5214,7 +5283,7 @@ export class EditorView {
     if (!span) return;
     injectStyles(this.host);
     span.setAttribute(PICTURE_SELECTED_ATTR, "");
-    if (!this.editable) return;
+    if (!changeable) return;
     const doc = this.host.ownerDocument;
     for (const side of cropping ? (["left", "top", "right", "bottom"] as const) : []) {
       const handle = doc.createElement("span");
@@ -5587,6 +5656,7 @@ export class EditorView {
       this.fieldKey(name) ||
       (name === "Alt-ArrowDown" && this.controlChrome.open()) ||
       this.noteKey(name) ||
+      this.formKey(name) ||
       this.navigationKey(name)
     );
   }
@@ -6907,7 +6977,7 @@ export class EditorView {
    */
   async insertFiles(files: readonly File[]): Promise<number> {
     const upload = this.upload;
-    if (!upload || !this.editable) return 0;
+    if (!upload || !this.editable || !protectionAllowsInput(this.state)) return 0;
     // The insertion point, mapped through every change until the pictures go in.
     let at = this.state.selection.from;
     const replace = !this.state.selection.empty;
@@ -7340,9 +7410,14 @@ export class EditorView {
   /** Draw Table or its eraser, while on (53.6). */
   private tableMode: { mode: "draw" | "erase"; ended?: () => void; stop: () => void } | null = null;
 
+  /** Whether what is around the fields is closed: by comment-only mode, or a form's protection. */
+  private formClosed(state = this.state): boolean {
+    return isCommentOnly(state) || documentProtection(state)?.kind === "forms";
+  }
+
   /** Whether lines of tables can be drawn: not where nothing can be written, nor while tracking. */
   private drawsTables(state: EditorState): boolean {
-    return this.editable && !isCommentOnly(state) && trackState(state)?.on !== true;
+    return this.editable && !this.formClosed(state) && trackState(state)?.on !== true;
   }
 
   /** Word's Draw Table and Eraser on (until Escape, or null). Whether one is on. */
@@ -7806,6 +7881,39 @@ export class EditorView {
       event.preventDefault();
     }
   };
+
+  /**
+   * Tab and Shift+Tab in a protected form (56.5), through its text boxes too; without one with
+   * fields, core's keys do.
+   */
+  private formKey(name: string): boolean {
+    if ((name !== "Tab" && name !== "Shift-Tab") || this.story) return false;
+    if (!this.editable || !tabGoesToField(this.state)) return false;
+    return this.goToStop(name === "Tab");
+  }
+
+  /** To a form's next field from the selection, or from `pos`. */
+  private goToStop(forward: boolean, pos?: number): boolean {
+    const boxes = this.regions !== null;
+    const stop = formStop(this.state, forward, {
+      wrap: true,
+      boxes,
+      ...(pos === undefined ? {} : { pos }),
+    });
+    if (!stop) return false;
+    if ("go" in stop) {
+      this.dispatch(stop.go);
+      this.focus();
+      return true;
+    }
+    if (!this.openTextBox(stop.story)) return false;
+    const { view } = this.mount as StoryMount;
+    const { doc } = view.state;
+    const edge = forward ? { pos: -1 } : { pos: doc.content.size + 1 };
+    const field = formStop(view.state, forward, edge);
+    if (field && "go" in field) view.dispatch(field.go);
+    return true;
+  }
 
   /** Word's keys for notes, and Shift+Alt+N from a reference to its note. */
   private noteKey(name: string): boolean {
