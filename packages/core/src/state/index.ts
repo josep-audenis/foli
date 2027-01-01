@@ -37,6 +37,7 @@ export {
   type SendableSteps,
   sendableSteps,
 } from "./collab.js";
+export { type CombineOptions, combineDocuments, combineDocumentsAsync } from "./combine.js";
 export {
   arrowAcrossLeaf,
   baseKeymap,

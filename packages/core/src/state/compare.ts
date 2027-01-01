@@ -104,8 +104,8 @@ export const RUN_MARKS = new Set<string>(RUN_PROPERTY_MARKS);
 /** Word's comparison granularity: words, runs of spaces, each other character. */
 export const WORD = /[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu;
 /** Each character as read: with its marks, a joined emoji whole. */
-const CHARACTER = /\P{M}(?:\p{M}|\p{EMod}|\u200d\P{M})*|\p{M}+/gsu;
-const COMMENT_MARKERS = new Set(["commentStart", "commentEnd", "commentReference"]);
+export const CHARACTER = /\P{M}(?:\p{M}|\p{EMod}|\u200d\P{M})*|\p{M}+/gsu;
+export const COMMENT_MARKERS = new Set(["commentStart", "commentEnd", "commentReference"]);
 
 /**
  * The revised document showing, as tracked changes in `author`'s name, how it differs from the
@@ -490,14 +490,7 @@ function* comparing(
       },
     );
     const out = found.flat();
-    // Word's tables never touch (it would merge them): a deleted one and an inserted one apart,
-    // by a paragraph inserted and deleted, which accepting and rejecting both remove.
-    for (let k = out.length - 1; k > 0; k--)
-      if (out[k]?.type.name === "table" && out[k - 1]?.type.name === "table") {
-        const revision = { insertion: record(), deletion: record() };
-        out.splice(k, 0, schema.nodes.paragraph?.create({ revision }) as Node);
-      }
-    return out;
+    return tablesApart(out, record);
   };
 
   const body = schema.topNodeType.create(null, yield* blocks(children(a.node), children(b.node)));
@@ -546,8 +539,22 @@ function* comparing(
   });
 }
 
-/** Blocks all inserted or all deleted: the last paragraph's mark is not, as a story keeps one. */
-function lastKept(blocks: Node[]): Node[] {
+/**
+ * Word's tables never touch (it would merge them): a deleted one and an inserted one apart, by a
+ * paragraph inserted and deleted, which accepting and rejecting both remove. @internal
+ */
+export function tablesApart(out: Node[], record: () => object): Node[] {
+  for (let k = out.length - 1; k > 0; k--)
+    if (out[k]?.type.name === "table" && out[k - 1]?.type.name === "table") {
+      const revision = { insertion: record(), deletion: record() };
+      const { paragraph } = (out[k] as Node).type.schema.nodes;
+      out.splice(k, 0, paragraph?.create({ revision }) as Node);
+    }
+  return out;
+}
+
+/** Blocks all inserted or all deleted: the last paragraph's mark is not, as a story keeps one. @internal */
+export function lastKept(blocks: Node[]): Node[] {
   const last = blocks.at(-1);
   return last?.isTextblock
     ? [
